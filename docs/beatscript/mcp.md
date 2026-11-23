@@ -18,8 +18,9 @@ Each tool carries the MCP hints, and a test holds them to what the tool does (`h
 | eval, load, queue, stop | replace, change or stop what a browser tab or a paired device is playing | writes, destructive |
 | push_private | plays a program on a paired device in place of what it plays, stored nowhere | writes, destructive |
 | feedback | sends a message to the site's owner | writes, open world |
+| beta_join | asks to join the Android beta, or takes the request back | writes, destructive, open world |
 
-`destructive` (`destructiveHint`) marks a tool that changes what is already there: the text in an editor, what is playing, the queue. The other
+`destructive` (`destructiveHint`) marks a tool that changes what is already there: the text in an editor, what is playing, the queue, a beta request. The other
 writes only add. `open world` (`openWorldHint`) marks a tool whose effect is seen outside the account: a public page, or a message to a person.
 generate, render, record and share also record the lyric words of a program the site stores, for the pronunciation lexicon; a share that
 is not signed in stores nothing, so it records nothing unless the program is here already. The rest record nothing. What is kept: [the lexicon harvest](https://github.com/stackdump/beatscript/blob/main/docs/beatscript/lexicon-harvest.md).
@@ -46,6 +47,16 @@ The station's tracks are computed in the page by the engine (no server, nothing 
 Answers two text blocks: the first a JSON summary `{title, cid, canonical_bytes, stored, rights, link, short_url, audio, player, render, audio_note, store_hint, html_bytes, publish}`, the second the page (a whole HTML document). A program that uses samples or loops, or says `use restricted`, has nothing to play in a page and is refused.
 
 No sign-in, and it stores nothing, unless store; billed as a check (a render not cached yet is limited as render's are, a store as share's). Text at most 16384 bytes.
+
+## beta_join
+
+Asks to join the BeatScript Android beta, says whether an email has been added, or takes it off: the site's Android beta form as a tool. The server lists it only while the sign-up is open.
+
+action is signup (the default), status or remove. email is the Google account email used on the person's Android phone. signup takes an optional name (at most 80 characters) and needs consent true, the person's own agreement that the email is kept; without it the answer is `consent_required` and nothing is stored.
+
+signup answers `{status: "received", message}`, the same whether or not the email was on the list. status answers `{added: false}`, or `{added: true, url}` with the Google Play link once the email has been added, which is done by hand. remove answers `{status: "removed", message}`, whether or not the email was there, and clears the name.
+
+An address has 5 signups an hour, and 30 status and remove calls together, counted with the form's. The email is used only for the beta: [what is kept](https://beatscript.app/privacy#android-beta). No email is sent. No sign-in.
 
 ## check
 
