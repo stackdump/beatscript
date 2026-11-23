@@ -217,6 +217,36 @@ impl Beta {
         out
     }
 
+    /// The person's own entry point for the MCP tool `beta_join`, with the web form's rules: `signup` needs an explicit
+    /// `consent` true; the answers never say whether an address was already there; `key` is the caller (its address).
+    pub fn join(&self, action: &str, email: &str, name: &str, consent: bool, key: &str) -> Result<Value, ApiError> {
+        let email = clean_email(email).ok_or_else(|| ApiError::new(400, "bad_request", "that does not look like an email address"))?;
+        let wait = |l: &Limiter| l.allow(key).map_err(|s| ApiError::new(429, "rate_limited", format!("too many requests; try again in {s}s")).retry(s));
+        match action {
+            "" | "signup" => {
+                wait(&self.sign_ip)?;
+                if !consent {
+                    return Err(ApiError::new(400, "consent_required", "ask the person first: their Google account email is kept only to add them to the beta and they can remove it any time. Pass consent true once they agree."));
+                }
+                match self.signup(&email, &clean_name(name)) {
+                    Ok(()) => Ok(json!({"status": "received", "message": "Thanks. You are on the list: once you are added to the BeatScript Android beta, beta_join status with this email gives the link to join. The email is used only for this and can be removed any time."})),
+                    Err(e) if e == "full" => Err(ApiError::new(503, "full", "the beta list is full for now; try again later")),
+                    Err(e) => Err(ApiError::internal(e)),
+                }
+            }
+            "status" => {
+                wait(&self.ask_ip)?;
+                Ok(if self.is_added(&email) { json!({"added": true, "url": self.url}) } else { json!({"added": false}) })
+            }
+            "remove" => {
+                wait(&self.ask_ip)?;
+                self.remove(&email).map_err(ApiError::internal)?;
+                Ok(json!({"status": "removed", "message": "Done. If this email was on the list it has been taken off."}))
+            }
+            _ => Err(ApiError::new(400, "bad_request", "action is signup, status or remove")),
+        }
+    }
+
     /// The owner's one entry point, shared by the admin endpoint and the MCP tool: `list`, `added` (email), `remove`
     /// (email), `purge`.
     pub fn act(&self, action: &str, email: &str, status: &str) -> Result<Value, ApiError> {
@@ -392,6 +422,23 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(std::fs::metadata(d.join("b.json")).unwrap().permissions().mode() & 0o777, 0o600);
         }
+    }
+
+    #[test]
+    fn join_needs_consent_and_hides_whether_known() {
+        let d = tmp("join");
+        let b = beta(&d);
+        assert_eq!(b.join("signup", "a@b.com", "", false, "k").unwrap_err().code, "consent_required");
+        assert!(b.list("").is_empty());
+        let first = b.join("signup", "A@b.com", "Ann", true, "k").unwrap();
+        assert_eq!(first, b.join("signup", "a@b.com", "", true, "k").unwrap());
+        assert_eq!(b.join("status", "a@b.com", "", false, "k").unwrap(), json!({"added": false}));
+        b.mark_added("a@b.com").unwrap();
+        assert_eq!(b.join("status", "a@b.com", "", false, "k").unwrap()["added"], json!(true));
+        b.join("remove", "a@b.com", "", false, "k").unwrap();
+        assert_eq!(b.list("removed").len(), 1);
+        assert!(b.join("signup", "nope", "", true, "k").is_err());
+        assert!(b.join("bogus", "a@b.com", "", true, "k").is_err());
     }
 
     #[test]

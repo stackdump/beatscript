@@ -417,6 +417,21 @@ impl Tools {
 
     fn build_list(&self) -> Vec<Value> {
         let mut v = tool_list(&self.public, self.max_prog, self.check_per_min, self.render_per_hour, self.queue);
+        if self.beta_join_tool() {
+            v.push(tool(
+                "beta_join",
+                "Join the Android beta",
+                "Ask to join the BeatScript Android beta, check whether you have been added, or take yourself off. action signup (default) stores a request from the Google account email used on the person's Android phone, with an optional name; it needs consent true, so ask the person first and pass it only once they agree. The email is kept only for this and can be removed any time. status says whether that email has been added and, if so, gives the link to join; remove takes it off. Nobody is emailed: requests are added by hand.".into(),
+                [false, true, true, true],
+                vec![
+                    ("action", sprop("signup (default), status or remove.", &[("enum", json!(["signup", "status", "remove"]))])),
+                    ("email", sprop("The Google account email used on the person's Android phone.", &[("maxLength", json!(254))])),
+                    ("name", sprop("Optional: what to call them.", &[("maxLength", json!(80))])),
+                    ("consent", json!({"type": "boolean", "description": "signup only: true once the person has agreed to keep their email for the beta."})),
+                ],
+                &["email"],
+            ));
+        }
         if self.beta_tool() {
             v.push(tool(
                 "beta_signups",
@@ -430,8 +445,8 @@ impl Tools {
                 ],
                 &[],
             ));
-            v.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
         }
+        v.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
         v
     }
 }
@@ -709,13 +724,28 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
 
 impl Tools {
     pub fn has(&self, name: &str) -> bool {
-        TOOL_NAMES.contains(&name) || (name == "beta_signups" && self.beta_tool())
+        TOOL_NAMES.contains(&name) || (name == "beta_signups" && self.beta_tool()) || (name == "beta_join" && self.beta_join_tool())
     }
 
     /// The owner's beta list tool exists only when the beta flag is set and an owner is named (`-beta-owners`).
     fn beta_tool(&self) -> bool {
         let b = crate::beta::get(&self.app);
         b.enabled() && b.has_owners()
+    }
+
+    /// The person's own beta tool exists whenever the sign-up is on (`-android-beta-url`).
+    fn beta_join_tool(&self) -> bool {
+        crate::beta::get(&self.app).enabled()
+    }
+
+    /// `beta_join`: sign up, check or leave, with the web form's rules.
+    fn beta_join(&self, c: &Caller, a: Args) -> R {
+        a.only(&["action", "email", "name", "consent"])?;
+        let action = a.str("action", 20)?.unwrap_or_default();
+        let email = a.str("email", 254)?.unwrap_or_default();
+        let name = a.str("name", 400)?.unwrap_or_default();
+        let consent = a.boolean("consent")?;
+        crate::beta::get(&self.app).join(&action, &email, &name, consent, &c.ip).map(sorted).map_err(Fail::from)
     }
 
     /// `beta_signups`: list the Android beta requests, mark one added, remove one, purge the removed. Owners only.
@@ -949,6 +979,7 @@ impl Tools {
             }
             "push_private" => self.push_private(c, a).map(Text::Json),
             "station" => self.station_tool(c, a).map(Text::Json),
+            "beta_join" if self.beta_join_tool() => self.beta_join(c, a).map(Text::Json),
             "beta_signups" if self.beta_tool() => self.beta_signups(c, a).map(Text::Json),
             _ => Err(Fail::new(404, "not_found", "no such tool")),
         }
