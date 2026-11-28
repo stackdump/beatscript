@@ -819,6 +819,10 @@ one, and its linked data says the same, so a host that is no booth can say what 
   own cue points are its sections. `jump SAMPLE.NAME` goes to one, and is refused for now with what to write instead: where a cue is
   in the deck's music needs the sample's beat grid, `grid=beatgrid@N` (taste call 5), which waits for its determinism proof.
 - `for N bars` puts each back: a stem's roles come back on, a loop lets go; a jump has no off.
+- **The `do` half.** A stinger pad and the vocoder are registry verbs, with no syntax of their own: `control: do deck stinger
+  deck=A hit=2` (the window's Hit 1 to 4: check says `hit` is required and a number), `control: do vocoder set modulator="deck:B"
+  on=true`. The monitor ops (PFL, the cue mix, the phones level, an audition) change nothing on the master: they have no line,
+  by design, and the booth's take records them.
 
 ## The whole surface: `do`
 

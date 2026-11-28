@@ -37,6 +37,8 @@ const A_DECK: &[Action] = &[
     Action::new("role", "switch a role", Effect::Write),
     Action::new("macro", "fire a net macro", Effect::Write),
     Action::new("master_macro", "fire a master macro", Effect::Write),
+    Action::new("stinger", "fire a stinger, one of the deck's curated four (a one-shot unmutes its net for its bars, a macro fires, a loop launches on the loop row)", Effect::Write)
+        .with(&[Param::new("hit", "integer", "which: 1 to 4, the window's Hit pads").req()]),
     Action::new("panic", "end everything running on the deck", Effect::Write),
     Action::new("rewind", "to the start", Effect::Write),
     Action::new("focus", "focus the deck", Effect::Write),
@@ -1234,7 +1236,7 @@ pub(super) const NOUNS: &[Noun] = &[
          own steps too), jump (beats: negative is back; a beat jump in the deck's place in the \
          beat: a sample deck by its grid, a net deck in whole steps on its next bar line while it \
          plays; refused with why: no grid, past the song's end), seek (seconds, from_seconds?), scratch (seconds net, beats?, strokes?, duration?, position?: a jog gesture), \
-         role (role, on), macro (id: a net macro), master_macro (id, bars?), panic, rewind, \
+         role (role, on), macro (id: a net macro), master_macro (id, bars?), stinger (hit: 1-4), panic, rewind, \
          focus, sound (palette: an id or null = the default | step: ±n along the playable ones; \
          neither lists them: the track's whole sound from a palette, the same song from the next \
          bar, kept for the deck's new tracks, logged as setPalette), copy (from, to: the \

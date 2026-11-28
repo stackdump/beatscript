@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### The registry's `deck stinger` (2026-11-28)
+
+- `control: do deck stinger deck=A hit=2` fires one of a deck's four curated stingers (the window's Hit 1 to 4): `hit` is
+  required. The booth's activity tail writes it for a stinger pad (stackdump/djrust-vevr-se, the coverage ratchet's batch R11),
+  and the vocoder as its `vocoder set` line; the monitor ops (PFL, the cue mix, the phones level) have no line by design.
+
 ### The DJ tier, Selecta: stems, loops, beat jumps and cue points (2026-11-28)
 
 - `deck A: mute vocals`, `unmute bass`, `solo drums`: one of a deck's four stems (drums, bass, vocals the melody, other
