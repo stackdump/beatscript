@@ -222,6 +222,7 @@ fn params(v: Option<&JsonValue>) -> Vec<ParamSpec> {
                     doc: String::new(),
                     minimum: p.get("minimum").and_then(JsonValue::as_f64),
                     maximum: p.get("maximum").and_then(JsonValue::as_f64),
+                    asset: p.get("asset").and_then(JsonValue::as_bool).unwrap_or(false),
                 })
                 .collect()
         })

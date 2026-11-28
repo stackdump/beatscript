@@ -1,6 +1,8 @@
 //! Local sounds a program may use without owning the right to give them away (docs/BEATSCRIPT.md, "Restricted
 //! sounds"): `sample NAME from "SRC" [license TAG] [else VOICE]`, `loop "NAME-OR-HASH" as NAME [else VOICE]` (an
-//! Apple Loop) and `use restricted`.
+//! Apple Loop) and `use restricted`; and a `do` line that sets an asset-bearing param (one the registry marks `"asset":
+//! true`: `do deck file asset="sha256:..."`, `do loops library_load asset="sha256:..."`), which names a file of this
+//! machine the same way ([`do_uses`]). The registry is the one list of those params: nothing here names them.
 //!
 //! A sample is a *name for a file*. The program holds the file's SHA-256, never its bytes and never its path
 //! (the canonical text says `from "sha256:..."`), so a link, the repo or a store cannot carry the sound. Nothing
@@ -122,11 +124,18 @@ pub struct AssetUse {
     pub via_import: Option<String>,
     /// What the host found (None: not looked up, or not found).
     pub info: Option<AssetInfo>,
+    /// The asset-bearing param of a `do` line that names it (`asset`; `name` is then the call's `noun verb`), None for a
+    /// `sample` / `loop` line. Its rights are `restricted-private`: the line carries no tag, and nothing says the file is open.
+    pub param: Option<String>,
 }
 
 impl AssetUse {
     /// `harp (a local sample, sha256:9f2c…)`: for a sentence that names the asset.
     pub fn label(&self) -> String {
+        if let Some(p) = &self.param {
+            let h = self.src.strip_prefix("sha256:").map_or(self.src.clone(), |h| format!("sha256:{}…", h.chars().take(8).collect::<String>()));
+            return format!("`do {} {p}=` (an audio file by its content address, {h})", self.name);
+        }
         let what = match (self.kind, self.origin) {
             (SampleKind::Loop, _) => "an Apple Loop",
             (_, _) => "a local sample",
@@ -240,7 +249,98 @@ fn decl_use(d: &SampleDecl, span: Span, via: Option<String>) -> AssetUse {
         SampleKind::Loop => (AssetRights::AllRightsReserved, Origin::AppleLoops),
         SampleKind::Sample => (d.license.as_ref().and_then(|w| AssetRights::parse(&w.text)).unwrap_or(AssetRights::RestrictedPrivate), Origin::Local),
     };
-    AssetUse { name: d.name.text.clone(), src: d.src.text.clone(), kind: d.kind, rights, origin, otherwise: d.otherwise.as_ref().map(|w| w.text.clone()), span, via_import: via, info: None }
+    AssetUse { name: d.name.text.clone(), src: d.src.text.clone(), kind: d.kind, rights, origin, otherwise: d.otherwise.as_ref().map(|w| w.text.clone()), span, via_import: via, info: None, param: None }
+}
+
+/// The assets the `do` lines of `tokens` name: every param the registry marks asset-bearing ([`ParamSpec::asset`]), on a
+/// `do NOUN [VERB] key=value ...` line or its sugar. Read from the tokens, so a line in a `def` or `repeat` body counts as
+/// well as one in a section, and a value that is a `$param` counts too (it is filled in later, but it is still an asset).
+/// No registry: nothing is known to be asset-bearing.
+fn do_uses_in(tokens: &[crate::lex::Token], src: &str, env: &Env, via: Option<(&str, Span)>, out: &mut Vec<AssetUse>) {
+    use crate::lex::Tok;
+    let Some(reg) = env.registry else { return };
+    let word = |i: usize| match tokens.get(i).map(|t| &t.tok) {
+        Some(Tok::Word(w)) => Some(w.as_str()),
+        _ => None,
+    };
+    let line_end = |from: usize| tokens[from..].iter().position(|t| matches!(t.tok, Tok::Newline | Tok::Eof | Tok::LBrace | Tok::RBrace)).map_or(tokens.len(), |n| from + n);
+    let mut i = 0;
+    while i < tokens.len() {
+        let (noun_at, noun) = match word(i) {
+            Some("do") => match word(i + 1) {
+                Some(n) => (i + 1, n),
+                None => {
+                    i += 1;
+                    continue;
+                }
+            },
+            Some(w) => match crate::parse::sugar_noun(w) {
+                Some(n) => (i, n),
+                None => {
+                    i += 1;
+                    continue;
+                }
+            },
+            None => {
+                i += 1;
+                continue;
+            }
+        };
+        let end = line_end(noun_at);
+        // the scan goes on from the word after the noun (not the line's end: a sugar word may be another word of the line, as
+        // in `before record 4 bars: do deck file ...`); the noun itself is not read again, as sugar
+        let next = noun_at + 1;
+        let Some(spec) = reg.noun(noun) else {
+            i = next;
+            continue;
+        };
+        let verb = word(noun_at + 1).filter(|_| !matches!(tokens.get(noun_at + 2).map(|t| &t.tok), Some(Tok::Eq)));
+        let call = verb.map_or_else(|| spec.name.clone(), |v| format!("{} {v}", spec.name));
+        let mut k = noun_at + 1;
+        while k + 1 < end {
+            if let (Some(key), Some(Tok::Eq)) = (word(k), tokens.get(k + 1).map(|t| &t.tok)) {
+                if spec.param(key).is_some_and(|p| p.asset) {
+                    let v = tokens.get(k + 2).filter(|_| k + 2 < end);
+                    let value = match v.map(|t| &t.tok) {
+                        Some(Tok::Str(s) | Tok::Word(s)) => s.clone(),
+                        Some(Tok::Dollar(d)) => format!("${d}"),
+                        _ => v.map_or(String::new(), |t| t.span.text(src).to_string()),
+                    };
+                    let span = match via {
+                        Some((_, at)) => at,
+                        None => tokens[k].span.to(v.map_or(tokens[k + 1].span, |t| t.span)),
+                    };
+                    out.push(AssetUse {
+                        name: call.clone(),
+                        src: value,
+                        kind: SampleKind::Sample,
+                        rights: AssetRights::RestrictedPrivate,
+                        origin: Origin::Local,
+                        otherwise: None,
+                        span,
+                        via_import: via.map(|(cid, _)| cid.to_string()),
+                        info: None,
+                        param: Some(key.to_string()),
+                    });
+                }
+            }
+            k += 1;
+        }
+        i = next;
+    }
+}
+
+/// The assets a program's `do` lines name (its own text's, and those of the defs it imports), by the registry's
+/// asset-bearing flag. A program that has any uses assets and is private, as one with a `sample` line is.
+pub fn do_uses(parsed: &Parsed, src: &str, env: &Env) -> Vec<AssetUse> {
+    let mut out = Vec::new();
+    for imp in &parsed.imports {
+        for d in &imp.defs {
+            do_uses_in(&d.body, src, env, Some((&imp.cid, imp.span)), &mut out);
+        }
+    }
+    do_uses_in(&crate::lex::lex(src).tokens, src, env, None, &mut out);
+    out
 }
 
 /// The assets a parsed program names (its own declarations, and those of the snippets it imports), and whether it
@@ -300,7 +400,8 @@ pub fn report(uses: Vec<AssetUse>, declared_private: bool) -> RightsReport {
 /// be public without having the sounds.
 pub fn rights_of_text(text: &str, env: &Env) -> RightsReport {
     let parsed = crate::parse::parse_with(text, env);
-    let (uses, private) = declared(&parsed, text);
+    let (mut uses, private) = declared(&parsed, text);
+    uses.extend(do_uses(&parsed, text, env));
     report(uses, private || env.private)
 }
 
@@ -363,6 +464,8 @@ pub fn resolve(parsed: &mut Parsed, src: &str, env: &Env, diags: &mut Vec<Diagno
             }
         }
     }
+    // a `do` line's asset (the registry's asset-bearing params): restricted, with no file looked up and no line rewritten
+    uses.extend(do_uses(parsed, src, env));
     let rep = report(uses, declared_private);
     if rep.private_required && !rep.declared_private {
         let a = rep.assets.iter().find(|a| a.rights == AssetRights::RestrictedPrivate).expect("a restricted asset set the tier");
@@ -370,7 +473,8 @@ pub fn resolve(parsed: &mut Parsed, src: &str, env: &Env, diags: &mut Vec<Diagno
             Some(cid) => format!("it imports {}, which uses {}: the program must declare `use restricted`", djengine::rights::short_cid(cid), a.label()),
             None => format!("{} is restricted: the program must declare `use restricted` (or `#! visibility: private`) and stays private", a.label()),
         };
-        diags.push(Diagnostic::error(a.span, msg).help("add `use restricted` at the top; or give the sample a license (`license cc0`, `cc-by`, `all-rights-reserved`) if you may"));
+        let help = if a.param.is_some() { "add `use restricted` at the top: a file named by its content address is private" } else { "add `use restricted` at the top; or give the sample a license (`license cc0`, `cc-by`, `all-rights-reserved`) if you may" };
+        diags.push(Diagnostic::error(a.span, msg).help(help));
     }
     rep
 }
@@ -390,6 +494,10 @@ pub fn substitute(text: &str, env: &Env) -> Result<String, String> {
         return Err(format!("the program does not read: {}", d.message));
     }
     let (uses, _) = declared(&parsed, text);
+    // a file a `do` line names has no stand-in voice: there is nothing to swap it for
+    if let Some(u) = do_uses(&parsed, text, env).first() {
+        return Err(format!("{} has no `else` voice: a file put on a deck or the row by its content address cannot be swapped for one of ours", u.label()));
+    }
     if uses.is_empty() && !parsed.program.stmts.iter().any(|s| matches!(s.kind, StmtKind::UseRestricted)) {
         return Err("there is nothing to substitute: the program names no samples".into());
     }

@@ -28,6 +28,9 @@ fn param_json(p: &ParamSpec) -> JsonValue {
     if let Some(m) = p.maximum {
         o.set("maximum", JsonValue::Number(m));
     }
+    if p.asset {
+        o.set("asset", JsonValue::Bool(true));
+    }
     JsonValue::Object(o)
 }
 

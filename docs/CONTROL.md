@@ -54,6 +54,10 @@ MCP tool list and the glance table below, so none of them can drift from what dj
   language and every noun; `noun`, its doc, verbs and params; `noun` + `action`, one verb;
   `search`, nouns and verbs by word. Each verb has an `effect`: `read`, `write`, or `live` (reaches
   the speakers, gear, network or disk: ask first unless asked).
+- **Asset-bearing params.** A param whose value is the content address of outside audio (`sha256:<hex>` of a file's
+  bytes) carries `"asset": true` beside its `type` in the noun's schema: today `deck file asset=` and `loops library_load
+  asset=`. BeatScript's `check` reads the flag from the registry (it keeps no list of its own): a `do` line that sets one
+  makes the program private and marks its report `uses_assets` (docs/BEATSCRIPT.md, "Restricted sounds").
 - **Old callers keep working.** Every method and verb of before is unchanged; `djctl app <noun>
   <verb> k=v …` and `djctl app <noun>.<verb>` are only shorter ways to write `action=`.
 
@@ -426,7 +430,7 @@ the browser's search box) have no path and need none.
 | banner | the MPK pads are in PROG mode / a pad learn waits | `pads` (`notice`, `learn`, `cancel`) |
 | status bar | perf (and F3) | `perf on|off|toggle`, `panels.perf` |
 | deck | genre / seed / structure + Compose, Random | `deck load` (`genre`, `seed`, `structure`) |
-| deck | Browse…, file drop | `deck file` (`path`), `browse load` |
+| deck | Browse…, file drop | `deck file` (`path`, or `asset`: `sha256:<hex>`, asset-bearing), `browse load` |
 | deck | Demo loop | `deck demo` |
 | deck | SOUND ◀ ▶ and the palette picker | `deck sound` (`step`, `palette`), `decks.X.palette` |
 | deck | Copy to A/B | `deck copy` |

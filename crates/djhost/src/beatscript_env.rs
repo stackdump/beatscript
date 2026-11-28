@@ -35,7 +35,9 @@ fn schema_params(n: &Noun) -> Vec<ParamSpec> {
         };
         let doc = v.get("description").and_then(JsonValue::as_str).unwrap_or("").to_string();
         let (minimum, maximum) = (v.get("minimum").and_then(JsonValue::as_f64), v.get("maximum").and_then(JsonValue::as_f64));
-        out.push(ParamSpec { name: name.to_string(), types, options, required: false, doc, minimum, maximum });
+        // `"asset": true`: the value is outside audio by its content address (djlive assets.rs reads it)
+        let asset = v.get("asset").and_then(JsonValue::as_bool).unwrap_or(false);
+        out.push(ParamSpec { name: name.to_string(), types, options, required: false, doc, minimum, maximum, asset });
     }
     // params the verbs declare that the schema does not list
     for a in n.actions {

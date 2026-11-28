@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Asset-bearing `do` params: a file or loop by its content address, and the store refuses them (2026-11-28)
+
+- The control registry has `deck file asset=` and `loops library_load asset=`: a file on a deck, or a loop on the row, by
+  the SHA-256 of its bytes (`sha256:<hex>`, quoted), found through the machine's asset manifest. This is how a booth's
+  activity tail names audio that is not a program; a tail never holds a path.
+- Such a param is marked `"asset": true` beside its `type` in the noun's schema (`describe`, the MCP tools and the web
+  snapshot carry it; `djlive::env::ParamSpec::asset`). `check` reads that flag from the registry: a `do` line that sets one
+  (in a section, a `def` or `repeat` body, or its sugar) is a `restricted-private` asset, so the report says `uses_assets`
+  and `restricted`, and without `use restricted` it is an error at the param. Before, check did not count it, and
+  beatscript.app could have stored a program that names a private file.
+- beatscript.app's storage gate (and `PUT /api/programs`) now refuses a program that uses assets or is private as
+  `restricted` before it asks whether the program checks, so a `do ... asset=` line with no `use restricted` is refused as
+  `restricted`, not as `bad_request`.
+
 ### Build your own: `/docs/sdk`, the supported surfaces and how each is pinned (2026-11-28)
 
 - A new page, [Build your own](https://beatscript.app/docs/sdk) (docs/beatscript/sdk.md): the language and its CIDs, the
