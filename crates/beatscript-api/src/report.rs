@@ -379,6 +379,11 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
     if let Some(f) = flow {
         fields.push(("flow", f));
     }
+    // the DJ tier (Selecta: a cue point, a deck's stem, loop or jump): said only of a program that uses it, so no other report
+    // changes; a host that is no booth reads it to say what it would not play
+    if c.booth {
+        fields.push(("needs", JsonValue::Array(vec![JsonValue::str("booth")])));
+    }
     // `launch` lines (a pad brings a scene in): said only when the program has some, so no other report changes
     if !c.launches.is_empty() {
         fields.push(("launches", c.launches.to_json()));

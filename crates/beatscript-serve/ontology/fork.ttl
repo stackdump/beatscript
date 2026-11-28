@@ -111,6 +111,27 @@ concept:stage-view a skos:Concept ; skos:prefLabel "stage view"@en ; skos:altLab
     skos:scopeNote "The web page's record mode (?record=1), from which the demo video is rendered frame by frame, is the same page without the person: no full-screen toggle, no play button, no tracklist line."@en ;
     ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/api#stage-view"^^xsd:anyURI .
 
+# --- the DJ tier: Selecta (docs/dj-language.md, docs/BEATSCRIPT.md "The DJ tier: Selecta") -------------------------------
+# (the keywords themselves, solo, jump, cue and the four stems, come from the grammar in generated/beatscript.ttl)
+
+concept:selecta a skos:Concept ; skos:prefLabel "Selecta"@en ; skos:altLabel "the DJ tier"@en ; ns:status "stable" ;
+    skos:definition "The DJ constructs of the BeatScript language: a tier of the one grammar (its productions say [booth]), with no version line and no CID of its own. check says needs: booth of a program that uses one, and so does its linked data, so a host that is no booth can say what it would not play. Tonight: a deck's stems, its loop and beat jump, and the cue points of a sample."@en ;
+    ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/BEATSCRIPT.md#the-dj-tier-selecta"^^xsd:anyURI ;
+    rdfs:seeAlso concept:device-kind-booth, concept:product-beatscript-language .
+concept:dj-stem a skos:Concept ; skos:prefLabel "DJ stem"@en ; ns:status "stable" ;
+    skos:definition "One of the four parts a deck's music splits into for mute, unmute and solo: drums (kick, snare, hihat, clap), bass, vocals (the melody, the lead, where a sing goes) and other (harmony, arp). On a net deck a stem is its roles; solo mutes the other three. deck A: mute vocals"@en ;
+    skos:broader concept:selecta .
+concept:slip-loop a skos:Concept ; skos:prefLabel "slip loop"@en ; skos:altLabel "deck loop"@en ; ns:status "stable" ;
+    skos:definition "A deck held in a loop of N beats (loop 4 beats) until loop off, or until a for that held it is up. The registry's deck loop op=beats, and op=exit to let go."@en ;
+    skos:broader concept:selecta .
+concept:beat-jump a skos:Concept ; skos:prefLabel "beat jump"@en ; ns:status "stable" ;
+    skos:definition "A deck moved N beats or N bars along its music, keeping its place in the beat; negative is back (jump -8 beats). The registry's deck jump."@en ;
+    skos:broader concept:selecta .
+concept:cue-point a skos:Concept ; skos:prefLabel "cue point"@en ; ns:status "stable" ;
+    skos:definition "A named place in a sample the program declares: cue tune.drop at bar 32 beat 2. A program's own cue points are its sections. jump tune.drop goes to one once a sample has a beat grid (grid=beatgrid@N), which waits for its determinism proof; until then check refuses the jump and says what to write instead."@en ;
+    skos:scopeNote "Hot cues are no syntax: a pad that jumps a deck to a cue point is a binding of the controller mapping."@en ;
+    skos:broader concept:selecta .
+
 # --- conventions for the generator's own genres -----------------------------------------------------------------
 # The genres djrust's generator has beyond beats' catalogue (acid, deephouse, electro, italo) are generated from its
 # tables (generated/beatscript.ttl, since 0.4.0). What the tables do not say is a convention, written here as bitwrap's

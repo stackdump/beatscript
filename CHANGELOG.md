@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### The DJ tier, Selecta: stems, loops, beat jumps and cue points (2026-11-28)
+
+- `deck A: mute vocals`, `unmute bass`, `solo drums`: one of a deck's four stems (drums, bass, vocals the melody, other
+  harmony and arp), a `deck role` call for each of its roles; `solo` mutes the other three. `deck A: loop 4 beats` and
+  `loop off` (the registry's `deck loop op=beats` / `op=exit`), `deck A: jump -8 beats` and `jump 16 bars` (`deck jump`).
+  `cue tune.drop at bar 32 beat 2` names a place in a sample; `jump tune.drop` checks the cue and is refused with what to
+  write instead until a sample has a beat grid (taste call 5). `for` puts a stem and a loop back. Taste calls 1, 2 and 6 to 8
+  of docs/dj-language.md (project-datum 6722), the coverage ratchet's batch R10.
+- The productions say `[booth]` in grammar.ebnf; check answers `needs: ["booth"]` of a program that uses one, and its
+  JSON-LD says `needs` too (a new `needs` term in /schema.jsonld). No other report, and no CID, changes: the words are free
+  names still (`let solo = ...`, `section jump`). The ontology has concept:selecta, dj-stem, slip-loop, beat-jump and
+  cue-point; BEATSCRIPT.md "The DJ tier: Selecta", the check tool's description.
+
 ### Asset-bearing `do` params: a file or loop by its content address, and the store refuses them (2026-11-28)
 
 - The control registry has `deck file asset=` and `loops library_load asset=`: a file on a deck, or a loop on the row, by
