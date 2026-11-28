@@ -308,6 +308,25 @@ python3 -I crates/beatscript-serve/deploy/mcp-exposure.py $U
 # bitwrap.io, except the history and attribution deploy/bitwrap-allowlist.tsv lists
 python3 -I deploy/check-data-on-beatscript-app.py $U
 site/deploy/deploy.sh verify-beatscript
+# --- R15: the installed app (manifest, its icons, the service worker and the precache list the server writes into it) ---
+c=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U/manifest.webmanifest); echo "/manifest.webmanifest $c"
+case "$c" in '200 application/manifest+json'*) ;; *) echo '/manifest.webmanifest: want 200 application/manifest+json'; exit 1;; esac
+curl -s -m 20 $U/manifest.webmanifest | python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["name"]=="BeatScript" and m["start_url"]=="/" and m["scope"]=="/", m; assert m["share_target"]["action"]=="/", m; assert m["handle_links"]=="not-preferred", m'; echo 'manifest: BeatScript, scope /, share_target /, handle_links not-preferred'
+for p in /icons/icon-192.png /icons/icon-512.png /icons/maskable-512.png /icons/apple-touch-icon.png; do
+  c=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U$p); echo "$p $c"; case "$c" in '200 image/png'*) ;; *) echo "$p: want 200 image/png"; exit 1;; esac
+done
+curl -s -m 20 $U/ | grep -qF '<link rel="manifest" href="/manifest.webmanifest">'; echo '/ links the manifest'
+SW=$(curl -s -m 20 $U/sw.js)
+printf '%s' "$SW" | grep -qF '/*beatscript:assets*/null' && { echo '/sw.js: the server did not write the precache list'; exit 1; }
+curl -s -D - -o /dev/null -m 20 $U/sw.js | tr -d '\r' | grep -qi '^cache-control: no-cache'; echo '/sw.js: no-cache, the precache list written in'
+printf '%s' "$SW" | python3 -c 'import json,re,subprocess,sys; s=sys.stdin.read(); u=sys.argv[1]
+a=json.loads(re.search(r"const ASSETS = (\{.*?\});\n", s, re.S).group(1)); f={x["path"]: x["v"] for x in a["files"]}
+for need in ("/js/app.js", "/js/pwa.js", "/manifest.webmanifest", "/wasm/beatscript_bg.wasm"): assert need in f, need
+for p in ("/js/app.js", "/wasm/beatscript_bg.wasm"):
+    h=subprocess.run(["curl","-s","-D","-","-o","/dev/null","-m","30",f"{u}{p}?v={f[p]}"],capture_output=True,text=True).stdout.lower()
+    assert "cache-control: public, max-age=31536000, immutable" in h, (p, h)
+print("/sw.js lists", len(f), "files; their ?v= URLs are immutable")' "$U"
+c=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U/.well-known/assetlinks.json); echo "/.well-known/assetlinks.json $c"; case "$c" in '200 application/json'*) ;; *) echo 'assetlinks: want 200 application/json'; exit 1;; esac
 # live smoke: 5 = share (incl. the rights line linking /authorship), 13 = caret on the glyph, 14 = gutter rows
 CHROME=${CHROME:-/usr/bin/google-chrome} BEATSCRIPT_CHROME_ARGS=--disable-audio-output node site/test/smoke.mjs --server $U --only 5,13,14
 # --- 6689/6690 reference programs ---

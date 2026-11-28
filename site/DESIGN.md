@@ -479,6 +479,51 @@ Page state is driven by the SSE events from the server (so MCP `eval`/`load`/`st
 - *Read from the server:* `/api/info` `public_url` (share links), `compose.limits.max_prompt_chars`; optional response header `X-Btw-Bpm` on `/api/render` (else the program's `tempo`, else 120: a program with no `tempo` plays at the render's own tempo, which the page cannot know without it).
 - *Record mode* (the demo video; `site/tools/record-demo.mjs`): `?record=1&cid=<CID>|example=<name>` hides the chrome (a header, the editor, a slim transport bar), follow on, plays; `&clock=manual` uses no audio and no wall clock. `window.__btw`: `ready` (Promise), `setTime(s)`, `frame([s])` (one service+marks+paint pass, synchronous), `info()` -> `{cid,name,bpm,bars,seconds,sections}`, `reset()` (the runtime only counts forward: a rewind is a reset), `recorder.start()/stop()` (MediaRecorder on the master gain; `stop()` resolves to base64 webm/opus). Markers are inline styles written from `marks()` by one function of (marks, text, time): no CSS animation, no rAF dependence, the follow-scroll ease is computed from the fake clock; the same fake times are the same pixels (smoke step 9 compares screenshot hashes). Frames must be rendered in increasing time order.
 
+## The installed app (R15) — `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `js/pwa-model.js`
+
+The PWA is the front door and public test surface (plan item 10a, project-datum 6791). It is **ready for the real-device gate**
+(`docs/real-device-gate.md`: iPad mini Safari, a mid-range Android Chrome, a desktop), not the front door until that passes.
+
+- **Manifest** (`/manifest.webmanifest`, linked from `index.html` with the iOS `apple-touch-icon`): name BeatScript, `id`/`start_url`/`scope` `/`,
+  standalone, theme `#16213e` (the CSS's `--panel`, the page's `theme-color`), background `--bg`. Icons are generated from the site's own
+  art by `site/scripts/pwa-icons.mjs` (headless Chrome): `favicon.svg` (purpose any) and `icons/maskable.svg` (maskable, and the 180 px
+  apple-touch-icon); the PNGs are committed. `share_target` GET `/` with `share_url`/`share_text`/`share_title`; `launch_handler`
+  `focus-existing`; `handle_links: not-preferred`, so the installed web app never competes with the Android app's `/p` and `/pair` App Links
+  (assetlinks.json is unchanged and the worker never touches `/.well-known/`).
+- **One source for the precache list.** beatscript-serve serves `/sw.js` with its list written in (site.rs `Static::sw_script`, in place of
+  the `/*beatscript:assets*/null` marker): every file directly in `js/`, `css/`, `icons/`, plus `favicon.svg`, `manifest.webmanifest`,
+  `wasm/beatscript.js` and the wasm, each as `{path, v}` where `v` is R8's `file_tag` ETag, so `/<path>?v=<v>` is the immutable URL. A
+  changed file is a changed list, so a changed sw.js: that is how a browser finds an update. Served by anything else, the marker stays
+  `null` and the worker keeps nothing (also the way to switch the cache off in an emergency: ship a sw.js without the marker).
+- **Routing** (`sw.js` `route()`, tested in `site/test/pwa-unit.mjs`): a navigation to `/`, `/index.html` or `/p` (any query or fragment) is
+  the precached `/`, so the page, its modules and the wasm it preloads are always one version; shell files are cache first from the
+  precache; `/api/info`, `/api/examples`, `/api/instruments` and `/examples/<name>.beatscript` are network first with a public copy for
+  offline; **everything else passes** to the network untouched: anything not GET, other origins, any request with `Authorization`, the rest
+  of `/api/` (auth, devices, pair, session, programs, shares, render, compose, generate, private), `/p/<cid>` in every form, `/.well-known/`,
+  the docs, the radio. A response that says `private` or `no-store`, or is not a whole 200, is never kept. The JSON-LD, the docs and the
+  `/p/<cid>` pages are always the server's (crawlers never run the worker).
+- **Updates never interrupt playback.** A new worker installs in the background and waits. `js/pwa.js` offers "A new version of
+  BeatScript is ready" with Reload and Later only while nothing plays (`pwa-model.js` `updateOffer`); if playing starts while it is
+  offered, the offer steps aside until the next stop. Reload tells the waiting worker to take over (`skip-waiting`) and reloads once.
+  Declined, it is not offered again in that page. The app checks for an update hourly while open, never while playing.
+- **Storage.** `navigator.storage.persist()` is asked once, only when the app was installed (display-mode standalone) or the person signed
+  in (the account key lives in this browser); never on a plain visit (`shouldPersist`).
+- **Offline notice.** While the network is gone the strip says what still works (editor, engine, examples already opened) and what needs
+  the network (sharing, stream, sign-in, compose, radio).
+- **No install nag.** Nothing listens for `beforeinstallprompt` (a unit test checks); installing is the browser's own menu.
+- **Share in.** `/?share_url=…` (or text, title) opens a link or CID with the page's `openAny` (a `/p/<CID>` URL on any host is that CID,
+  fetched and checked), or puts a shared program (text starting `#!`) in the editor; nothing plays; the share's parameters leave the
+  address. A launch into a running app (focus-existing) does the same through `launchQueue`.
+- **CSP: unchanged.** `worker-src 'self'` already allows `/sw.js`; `manifest-src` falls back to `default-src 'self'`; the worker fetches
+  only same-origin URLs (`connect-src 'self'`).
+- **Tests.** `node --test site/test/pwa-unit.mjs` (manifest, icons, routing table, decisions); `cargo test -p beatscript-serve --bins
+  sw_script` (the list is exactly the shell on disk, each `v` is its file's tag and its `?v=` URL is served immutable; the real site's
+  worker lists every shell file); `node site/test/pwa-browser.mjs --bin <beatscript-serve>` (headless Chrome: installable, precache equals
+  the list, nothing private kept, offline open and check, update waits while playing then reloads to the new cache, share in).
+- **What a PWA cannot do here** (the adopter tier keeps these: native iPad, Android, desktop): Web MIDI on iPadOS, reliable engine playback
+  with the screen locked or in the background on iOS (the stream on an `<audio>` element is the best a page gets), a web share target on
+  iOS, the touch DJ pages, local SoundFonts and HEOS.
+
 ## Cards (G4) — share previews in a BeatScript style
 Reuse beats' mechanism (`internal/share/share_page.go` for the `og:` / `twitter:` meta page, `internal/share/share_card_png.go` for the PNG: `fogleman/gg` + `golang.org/x/image` fonts, all already in `go.mod`;
 PNG because X/Mastodon/Bluesky drop SVG), but a distinct look: **code-first, no waveform/deck look**.

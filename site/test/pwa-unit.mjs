@@ -41,6 +41,7 @@ test('manifest: share_target, launch_handler and links leave the Android app its
   const st = manifest.share_target;
   assert.equal(st.action, '/');
   assert.equal(st.method, 'GET');
+  assert.equal(st.enctype, 'application/x-www-form-urlencoded');
   assert.deepEqual(Object.values(st.params).sort(), [...SHARE_PARAMS].sort());
   assert.deepEqual(manifest.launch_handler.client_mode, ['focus-existing', 'auto']);
   // the native app claims /p and /pair through assetlinks.json: the installed web app does not compete for them
