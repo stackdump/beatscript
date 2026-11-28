@@ -10,6 +10,12 @@
 <meta name="author" content="Matt York">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="css/beatscript.css">
+<!-- the import chain to the engine, fetched at once rather than one module after another (main.js -> app.js -> wasm.js ->
+     wasm/beatscript.js); the server adds the wasm's own preload (data-beatscript-wasm) -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/wasm.js">
+<link rel="modulepreload" href="wasm/beatscript.js">
 </head>
 <body>
 <a class="skip" href="#ed">Skip to the editor</a>
