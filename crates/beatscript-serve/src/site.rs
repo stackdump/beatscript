@@ -332,7 +332,8 @@ pub const SW_MARKER: &str = "/*beatscript:assets*/null";
 pub const SHELL_DIRS: &[&str] = &["js", "css", "icons"];
 
 /// The app shell's single files under the root, precached when they are there (the wasm is built, never committed).
-pub const SHELL_FILES: &[&str] = &["favicon.svg", "manifest.webmanifest", "wasm/beatscript.js", WASM_PATH];
+/// index.html is listed so that a change to the page alone is a changed worker too (the worker serves `/` from its cache).
+pub const SHELL_FILES: &[&str] = &["favicon.svg", "index.html", "manifest.webmanifest", "wasm/beatscript.js", WASM_PATH];
 
 /// Text this small goes as it is.
 const GZIP_MIN: usize = 1024;
@@ -796,7 +797,7 @@ mod tests {
         let files: Vec<(String, String)> = a["files"].as_array().unwrap().iter().map(|f| (f["path"].as_str().unwrap().to_string(), f["v"].as_str().unwrap().to_string())).collect();
         let paths: Vec<&str> = files.iter().map(|(p, _)| p.as_str()).collect();
         // exactly the shell: the directories' own files and the single files, no dotfile, no subdirectory, no docs
-        assert_eq!(paths, ["/css/beatscript.css", "/favicon.svg", "/icons/icon-192.png", "/js/app.js", "/manifest.webmanifest", "/wasm/beatscript.js", "/wasm/beatscript_bg.wasm"]);
+        assert_eq!(paths, ["/css/beatscript.css", "/favicon.svg", "/icons/icon-192.png", "/index.html", "/js/app.js", "/manifest.webmanifest", "/wasm/beatscript.js", "/wasm/beatscript_bg.wasm"]);
         // each v is the file's own tag, and its versioned URL is the immutable one (one source: file_tag)
         for (p, v) in &files {
             let bytes = std::fs::read(d.join(p.trim_start_matches('/'))).unwrap();
@@ -819,6 +820,11 @@ mod tests {
         assert_ne!(g(&h2, header::ETAG), t1);
         let (_, h3, _) = get("/sw.js", Some(&format!("v={}", g(&h2, header::ETAG).trim_matches('"'))));
         assert_eq!(g(&h3, header::CACHE_CONTROL), "no-cache");
+        // so does a change to the page alone
+        let (_, h4, _) = get("/sw.js", None);
+        std::fs::write(d.join("index.html"), "<html><head><title>new</title></head><body></body></html>").unwrap();
+        let (_, h5, _) = get("/sw.js", None);
+        assert_ne!(g(&h4, header::ETAG), g(&h5, header::ETAG));
         // a worker without the marker is served as it is
         std::fs::write(d.join(SW_PATH), "self.y = 1;\n").unwrap();
         let (_, _, plain) = get("/sw.js", None);
@@ -852,7 +858,7 @@ mod tests {
             }
         }
         assert_eq!(listed.len(), want);
-        for need in ["/manifest.webmanifest", "/js/pwa.js", "/js/app.js", "/css/beatscript.css", "/icons/apple-touch-icon.png"] {
+        for need in ["/manifest.webmanifest", "/js/pwa.js", "/js/app.js", "/css/beatscript.css", "/icons/apple-touch-icon.png", "/index.html"] {
             assert!(listed.contains_key(need), "{need}");
         }
         let out = String::from_utf8(st.sw_script(&src)).unwrap();

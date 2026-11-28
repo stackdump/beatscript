@@ -491,21 +491,28 @@ The PWA is the front door and public test surface (plan item 10a, project-datum 
   `focus-existing`; `handle_links: not-preferred`, so the installed web app never competes with the Android app's `/p` and `/pair` App Links
   (assetlinks.json is unchanged and the worker never touches `/.well-known/`).
 - **One source for the precache list.** beatscript-serve serves `/sw.js` with its list written in (site.rs `Static::sw_script`, in place of
-  the `/*beatscript:assets*/null` marker): every file directly in `js/`, `css/`, `icons/`, plus `favicon.svg`, `manifest.webmanifest`,
-  `wasm/beatscript.js` and the wasm, each as `{path, v}` where `v` is R8's `file_tag` ETag, so `/<path>?v=<v>` is the immutable URL. A
+  the `/*beatscript:assets*/null` marker): every file directly in `js/`, `css/`, `icons/`, plus `favicon.svg`, `index.html` (so a change to
+  the page alone is an update), `manifest.webmanifest`, `wasm/beatscript.js` and the wasm, each as `{path, v}` where `v` is R8's `file_tag` ETag, so `/<path>?v=<v>` is the immutable URL. A
   changed file is a changed list, so a changed sw.js: that is how a browser finds an update. Served by anything else, the marker stays
   `null` and the worker keeps nothing (also the way to switch the cache off in an emergency: ship a sw.js without the marker).
+- **Install is one version or nothing.** Each file is fetched at its `?v=` URL and kept only if the server answered it `immutable` (it does
+  only when v names the bytes it sends; mid-deploy it answers a stale v with the current bytes, `no-cache`), and `/` only if the wasm it
+  preloads is the listed one. Anything else fails the install, its cache is dropped, and the browser tries again on a later visit.
 - **Routing** (`sw.js` `route()`, tested in `site/test/pwa-unit.mjs`): a navigation to `/`, `/index.html` or `/p` (any query or fragment) is
   the precached `/`, so the page, its modules and the wasm it preloads are always one version; shell files are cache first from the
-  precache; `/api/info`, `/api/examples`, `/api/instruments` and `/examples/<name>.beatscript` are network first with a public copy for
+  precache, for the shell's windows and workers only (a window on another page, `/radio`, `/embed/…`, the docs, has the server's newest
+  HTML, so it gets the server's modules too); `/api/info`, `/api/examples`, `/api/instruments` and `/examples/<name>.beatscript` are network first with a public copy for
   offline; **everything else passes** to the network untouched: anything not GET, other origins, any request with `Authorization`, the rest
   of `/api/` (auth, devices, pair, session, programs, shares, render, compose, generate, private), `/p/<cid>` in every form, `/.well-known/`,
   the docs, the radio. A response that says `private` or `no-store`, or is not a whole 200, is never kept. The JSON-LD, the docs and the
   `/p/<cid>` pages are always the server's (crawlers never run the worker).
 - **Updates never interrupt playback.** A new worker installs in the background and waits. `js/pwa.js` offers "A new version of
-  BeatScript is ready" with Reload and Later only while nothing plays (`pwa-model.js` `updateOffer`); if playing starts while it is
-  offered, the offer steps aside until the next stop. Reload tells the waiting worker to take over (`skip-waiting`) and reloads once.
-  Declined, it is not offered again in that page. The app checks for an update hourly while open, never while playing.
+  BeatScript is ready" with Reload and Later only while nothing plays in **any** of the app's windows (they tell each other over the
+  BroadcastChannel `beatscript-pwa`; `pwa-model.js` `updateOffer`); if playing starts anywhere while it is offered, the offer steps aside
+  until everything stops. Reload tells the waiting worker to take over (`skip-waiting`); the new worker serves every window, so every
+  window reloads at once (a window that plays anyway, a race at the edge, reloads at its next stop). Each keeps its editor's text, name
+  and CID in sessionStorage across the reload (`RESTORE_KEY`, two minutes) and puts it back first thing (`openShared`): nothing written
+  is lost. Declined, it is not offered again in that page. The app checks for an update hourly while open, never while playing.
 - **Storage.** `navigator.storage.persist()` is asked once, only when the app was installed (display-mode standalone) or the person signed
   in (the account key lives in this browser); never on a plain visit (`shouldPersist`).
 - **Offline notice.** While the network is gone the strip says what still works (editor, engine, examples already opened) and what needs
@@ -519,7 +526,8 @@ The PWA is the front door and public test surface (plan item 10a, project-datum 
 - **Tests.** `node --test site/test/pwa-unit.mjs` (manifest, icons, routing table, decisions); `cargo test -p beatscript-serve --bins
   sw_script` (the list is exactly the shell on disk, each `v` is its file's tag and its `?v=` URL is served immutable; the real site's
   worker lists every shell file); `node site/test/pwa-browser.mjs --bin <beatscript-serve>` (headless Chrome: installable, precache equals
-  the list, nothing private kept, offline open and check, update waits while playing then reloads to the new cache, share in).
+  the list, nothing private kept, offline open and check, update waits while this or a second window plays, then reloads both to the new
+  cache with the edited text kept, share in); `deploy/live-checks.sh` checks the manifest, icons and sw.js's list live.
 - **What a PWA cannot do here** (the adopter tier keeps these: native iPad, Android, desktop): Web MIDI on iPadOS, reliable engine playback
   with the screen locked or in the background on iOS (the stream on an `<audio>` element is the best a page gets), a web share target on
   iOS, the touch DJ pages, local SoundFonts and HEOS.

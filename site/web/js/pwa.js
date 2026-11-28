@@ -1,23 +1,44 @@
 // The installed app (R15), the DOM side: registers the service worker (sw.js), opens what is shared into the app
 // (manifest share_target) or launched into a running one (launch_handler focus-existing), offers a waiting update only
-// while nothing plays, asks the browser to keep the app's storage once the person installed it or signed in, and says
-// when the network is gone. The decisions are pwa-model.js. No install prompt, ever: installing is the browser's own menu.
+// while nothing plays in any of the app's windows, asks the browser to keep the app's storage once the person installed
+// it or signed in, and says when the network is gone. The decisions are pwa-model.js. No install prompt, ever:
+// installing is the browser's own menu.
+//
+// Taking an update reloads every window of the app (the worker that takes over serves the new version to all of them,
+// so a window left on the old page would load new modules beside old ones). Before it reloads, a window keeps its
+// editor's text in sessionStorage and puts it back after (RESTORE_KEY): nothing written is lost. Windows tell each
+// other whether they play over a BroadcastChannel, so the offer waits while any of them does.
 //
 // Test hook: window.__beatscript.pwa (record.js's object when there is one, else window.__beatscriptPwa) =
-// {registered, controlled, waiting, offered, shared, persisted, offline}.
+// {registered, controlled, waiting, offered, shared, restored, persisted, offline}.
 
-import { sharedInput, withoutShare, updateOffer, UPDATE_TEXT, shouldPersist, OFFLINE_TEXT } from './pwa-model.js';
+import { sharedInput, withoutShare, updateOffer, UPDATE_TEXT, shouldPersist, OFFLINE_TEXT, RESTORE_KEY, restoreRecord, restoreFrom } from './pwa-model.js';
 import { fragmentOf } from './link.js';
 
 const HOUR = 3600 * 1000;
+const SHARED_KEYS = ['share_url', 'share_text', 'share_title'];
+/** The address the app was opened at, before loadInitial rewrites it (a share's parameters, a #link): the launch queue's first item. */
+const FIRST_URL = typeof location !== 'undefined' ? location.href : '';
+const TAB = Math.random().toString(36).slice(2);
+
+const session = () => { try { return globalThis.sessionStorage || null; } catch { return null; } };
 
 /**
- * What the address names when the page starts from a share: opened (and the share's parameters taken out of the
- * address). True when it was a share, so loadInitial does nothing else. Called from App.loadInitial.
+ * What the page opens with, before anything else (App.loadInitial): the program this window had before the update's
+ * reload, or what was shared into the app (its parameters then leave the address). True when it was one of those.
  */
 export async function openShared(app, params = app.q) {
-  const s = sharedInput(params);
+  const ss = session();
+  const raw = ss ? ss.getItem(RESTORE_KEY) : null;
+  if (raw) {
+    ss.removeItem(RESTORE_KEY);
+    const r = restoreFrom(raw, Date.now());
+    if (r) {
+      try { app.setProgram(r.text, { name: r.name, cid: r.cid, keepHash: true }); state(app).restored = true; return true; } catch (e) { console.warn('beatscript: the text kept across the update did not load', e); }
+    }
+  }
   if (!SHARED_KEYS.some((k) => params.has(k))) return false;
+  const s = sharedInput(params);
   history.replaceState(null, '', location.pathname + withoutShare(location.search) + location.hash);
   state(app).shared = s ? s.kind : 'nothing';
   if (!s) {
@@ -32,11 +53,9 @@ export async function openShared(app, params = app.q) {
   return true;
 }
 
-const SHARED_KEYS = ['share_url', 'share_text', 'share_title'];
-
 function state(app) {
   if (!app._pwa) {
-    app._pwa = { registered: false, controlled: false, waiting: false, offered: false, shared: null, persisted: null, offline: false };
+    app._pwa = { registered: false, controlled: false, waiting: false, offered: false, shared: null, restored: false, persisted: null, offline: false };
     const hook = typeof window !== 'undefined' ? window.__beatscript : null;
     if (hook && typeof hook === 'object') hook.pwa = app._pwa; else if (typeof window !== 'undefined') window.__beatscriptPwa = app._pwa;
   }
@@ -58,12 +77,11 @@ export function installPwa(app) {
 /** launch_handler focus-existing: a link or a share opened while the app runs comes here instead of a new window. */
 function launched(app) {
   if (typeof window === 'undefined' || !('launchQueue' in window)) return;
-  const first = location.href;
   let seenFirst = false;
   window.launchQueue.setConsumer(async (p) => {
     if (!p || !p.targetURL) return;
-    // the launch that opened this page is the page itself: already loaded
-    if (!seenFirst && p.targetURL === first) { seenFirst = true; return; }
+    // the launch that opened this page is the page itself: already loaded (FIRST_URL is the address before loadInitial)
+    if (!seenFirst && p.targetURL === FIRST_URL) { seenFirst = true; return; }
     seenFirst = true;
     let u;
     try { u = new URL(p.targetURL); } catch { return; }
@@ -102,6 +120,13 @@ async function persist(app, st) {
   try { st.persisted = await sm.persist(); } catch { st.persisted = false; }
 }
 
+/** Keep this window's program for after the reload, then reload. */
+function keepAndReload(app) {
+  const ss = session();
+  try { if (ss && app.editor) ss.setItem(RESTORE_KEY, restoreRecord({ text: app.editor.text, name: app.name, cid: app.cid }, Date.now())); } catch { /* full or off: the reload goes on */ }
+  location.reload();
+}
+
 async function register(app, st) {
   const sw = navigator.serviceWorker;
   if (!sw || !window.isSecureContext) return;
@@ -114,39 +139,75 @@ async function register(app, st) {
   }
   st.registered = true;
   st.controlled = !!sw.controller;
-  let reloading = false;
+  let hadController = !!sw.controller;
   let declined = false;
-  sw.addEventListener('controllerchange', () => {
-    st.controlled = true;
-    if (reloading) location.reload();
-  });
+  let reloadPending = false;
+
+  // the app's other windows: which of them play (the offer waits for all), and the reload they all take together
+  const others = new Map();
+  const ch = typeof BroadcastChannel === 'function' ? new BroadcastChannel('beatscript-pwa') : null;
+  const say = (m) => { try { if (ch) ch.postMessage({ tab: TAB, ...m }); } catch { /* closed */ } };
+  const anyPlays = () => app.isPlaying() || [...others.values()].some(Boolean);
+
   const consider = () => {
     // a worker that waits while this page has none is the first install, not an update: it takes over by itself
     const waiting = !!(reg.waiting && sw.controller);
     st.waiting = waiting;
-    const d = updateOffer({ waiting, playing: app.isPlaying(), bannerBusy: !app.el.banner.hidden && !st.offered, declined });
+    // the offer was taken off the strip by something else (another banner, or its own close): offer it again when it may
+    if (st.offered && !app.el.banner.classList.contains('update')) st.offered = false;
+    const d = updateOffer({ waiting, playing: anyPlays(), bannerBusy: !app.el.banner.hidden && !st.offered, declined });
     if (d === 'offer' && !st.offered) {
       st.offered = true;
       app.banner({
         kind: 'update',
         text: UPDATE_TEXT,
         actions: [
-          { label: 'Reload', primary: true, run: () => { reloading = true; if (reg.waiting) reg.waiting.postMessage({ type: 'skip-waiting' }); else location.reload(); } },
+          { label: 'Reload', primary: true, run: () => take() },
           { label: 'Later', run: () => { declined = true; st.offered = false; app.banner(null); } },
         ],
       });
-    } else if (d === 'wait' && st.offered && app.isPlaying()) {
-      // it started playing while offered: the offer steps aside and comes back when the music stops
+    } else if (d === 'wait' && st.offered && anyPlays()) {
+      // it started playing here or in another window while offered: the offer steps aside until the music stops
       st.offered = false;
       if (app.el.banner.classList.contains('update')) app.banner(null);
     }
   };
-  reg.addEventListener('updatefound', () => {
-    const w = reg.installing;
-    if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') consider(); });
+  const take = () => {
+    if (anyPlays()) { consider(); return; } // something started in the meantime
+    reloadPending = true;
+    if (reg.waiting) reg.waiting.postMessage({ type: 'skip-waiting' }); else keepAndReload(app);
+  };
+
+  if (ch) {
+    ch.onmessage = (ev) => {
+      const m = ev.data || {};
+      if (!m.tab || m.tab === TAB) return;
+      if (m.type === 'playing') { others.set(m.tab, !!m.playing); consider(); }
+      if (m.type === 'gone') { others.delete(m.tab); consider(); }
+      if (m.type === 'hello') say({ type: 'playing', playing: app.isPlaying() });
+    };
+    say({ type: 'hello' });
+    window.addEventListener('pagehide', () => say({ type: 'gone' }));
+  }
+
+  // a new controller: the first install claiming this page (nothing to do), or an update one of the app's windows took,
+  // which every window follows at once, keeping its text, unless it plays (then at its next stop; the offer waited for
+  // every window, so that is a race at the edge, not the rule)
+  sw.addEventListener('controllerchange', () => {
+    st.controlled = true;
+    if (!hadController) { hadController = true; return; }
+    if (reloadPending || !app.isPlaying()) keepAndReload(app);
+    else st.reloadAtStop = true;
   });
-  app.on((type) => { if (type === 'stop' || type === 'program' || type === 'eval') consider(); });
+  const watch = (w) => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') consider(); }); };
+  reg.addEventListener('updatefound', () => watch(reg.installing));
+  watch(reg.installing); // one that was already installing when register() answered
+  app.on((type) => {
+    if (type === 'stop' && st.reloadAtStop) { keepAndReload(app); return; }
+    if (type === 'stop' || type === 'eval') say({ type: 'playing', playing: app.isPlaying() });
+    if (type === 'stop' || type === 'program' || type === 'eval') consider();
+  });
   consider();
   // an app left open for days still hears of a new version; never while it plays
-  setInterval(() => { if (!app.isPlaying()) reg.update().catch(() => {}); }, HOUR);
+  setInterval(() => { if (!anyPlays()) reg.update().catch(() => {}); }, HOUR);
 }

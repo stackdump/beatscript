@@ -321,7 +321,7 @@ printf '%s' "$SW" | grep -qF '/*beatscript:assets*/null' && { echo '/sw.js: the 
 curl -s -D - -o /dev/null -m 20 $U/sw.js | tr -d '\r' | grep -qi '^cache-control: no-cache'; echo '/sw.js: no-cache, the precache list written in'
 printf '%s' "$SW" | python3 -c 'import json,re,subprocess,sys; s=sys.stdin.read(); u=sys.argv[1]
 a=json.loads(re.search(r"const ASSETS = (\{.*?\});\n", s, re.S).group(1)); f={x["path"]: x["v"] for x in a["files"]}
-for need in ("/js/app.js", "/js/pwa.js", "/manifest.webmanifest", "/wasm/beatscript_bg.wasm"): assert need in f, need
+for need in ("/js/app.js", "/js/pwa.js", "/manifest.webmanifest", "/wasm/beatscript_bg.wasm", "/index.html"): assert need in f, need
 for p in ("/js/app.js", "/wasm/beatscript_bg.wasm"):
     h=subprocess.run(["curl","-s","-D","-","-o","/dev/null","-m","30",f"{u}{p}?v={f[p]}"],capture_output=True,text=True).stdout.lower()
     assert "cache-control: public, max-age=31536000, immutable" in h, (p, h)

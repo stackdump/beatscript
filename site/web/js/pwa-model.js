@@ -51,12 +51,34 @@ export function withoutShare(search) {
 
 /**
  * Offer the waiting update now? 'offer', 'wait' (later: something plays, or the banner says something else) or 'none'.
- * Never while a program plays: a reload would stop it. Once declined, not again in this page.
+ * `playing` is any of the app's windows: taking the update reloads them all, and a reload would stop the music. Once
+ * declined, not again in this page.
  */
 export function updateOffer({ waiting, playing, bannerBusy, declined }) {
   if (!waiting || declined) return 'none';
   if (playing || bannerBusy) return 'wait';
   return 'offer';
+}
+
+/** Where a window keeps its editor across the update's reload (sessionStorage: this tab only, gone when it closes). */
+export const RESTORE_KEY = 'beatscript.pwa.restore';
+
+/** What a window keeps across the update's reload: its program text, name and CID, and when. */
+export function restoreRecord({ text, name, cid }, now) {
+  return JSON.stringify({ text: String(text || ''), name: name || '', cid: cid || null, at: now });
+}
+
+/**
+ * The program to put back after the update's reload, or null: the record must read, carry text, and be at most two
+ * minutes old (a reload that did not happen then is not this one).
+ */
+export function restoreFrom(raw, now) {
+  if (!raw) return null;
+  let r;
+  try { r = JSON.parse(raw); } catch { return null; }
+  if (!r || typeof r.text !== 'string' || !r.text || typeof r.at !== 'number') return null;
+  if (now - r.at > 120000 || now < r.at) return null;
+  return { text: r.text, name: typeof r.name === 'string' ? r.name : '', cid: typeof r.cid === 'string' ? r.cid : null };
 }
 
 export const UPDATE_TEXT = 'A new version of BeatScript is ready. It loads when you reload; nothing you wrote is lost.';

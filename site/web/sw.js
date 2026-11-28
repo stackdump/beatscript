@@ -16,7 +16,8 @@
 // the docs, the radio, and every page but the shell. A response marked private or no-store is not kept either.
 //
 // Updates: a new worker installs in the background and waits. The page (js/pwa.js) offers a reload only while nothing
-// plays; the worker takes over when the page says so ({type: 'skip-waiting'}), never by itself.
+// plays in any of the app's windows; the worker takes over when the page says so ({type: 'skip-waiting'}), never by
+// itself, and every window then reloads to the new version (keeping the text in its editor) before the next sound.
 
 'use strict';
 
@@ -35,9 +36,10 @@ const DATA_PREFIX = ['/examples/'];
 /**
  * What to do with a request: 'shell' (the precached copy, cache first), 'page' (a shell page: the precached `/`, the
  * network when there is none), 'data' (network first, a public copy offline) or 'pass' (not handled: the network as usual).
- * Pure: {method, url, mode, headers: {get(name)}}, the worker's origin and ASSETS. Exported for site/test/pwa-unit.mjs.
+ * Pure: {method, url, mode, headers: {get(name)}}, the worker's origin, ASSETS and the path of the window that asked
+ * (null for a worker, or when it is not known). Exported for site/test/pwa-unit.mjs.
  */
-function route(req, origin, assets) {
+function route(req, origin, assets, clientPath) {
   if (req.method !== 'GET') return { kind: 'pass', why: 'method' };
   let u;
   try { u = new URL(req.url); } catch { return { kind: 'pass', why: 'url' }; }
@@ -50,6 +52,9 @@ function route(req, origin, assets) {
     if (SHELL_PAGES.includes(p) && assets) return { kind: 'page' };
     return { kind: 'pass', why: 'page' };
   }
+  // a page that is not the shell (/radio, /embed/…, the docs) is the server's newest: so are its modules, never the
+  // precached ones, which may be an older version (clientPath: the requesting window's path; null for a worker or unknown)
+  if (clientPath != null && !SHELL_PAGES.includes(clientPath)) return { kind: 'pass', why: 'other-page' };
   if (assets) {
     const f = assets.files.find((a) => a.path === p);
     if (f) {
@@ -70,20 +75,50 @@ function keepable(res) {
   return !/\b(private|no-store)\b/.test(cc);
 }
 
+/**
+ * Is a precache response the version it is filed under? beatscript-serve answers `/<path>?v=<v>` `immutable` only when v
+ * is the ETag of the bytes it sends (site.rs `CACHE_PINNED`); a stale or newer v gets the current bytes, `no-cache`.
+ * (The ETag itself will not do: the wasm's precompressed sidecar carries its own.)
+ */
+function sameVersion(res) {
+  return !!res && /\bimmutable\b/i.test(res.headers.get('cache-control') || '');
+}
+
+/** The wasm `/` preloads (`data-beatscript-wasm`), as its v, or null. */
+function preloadedWasm(html) {
+  const m = /<link[^>]*data-beatscript-wasm[^>]*>/.exec(html || '');
+  const v = m && /[?&]v=([0-9a-f]+)/.exec(m[0]);
+  return v ? v[1] : null;
+}
+
 const shellCache = () => `${SHELL_PREFIX}${ASSETS ? ASSETS.version : 'none'}`;
 
 if (typeof self !== 'undefined' && typeof self.addEventListener === 'function' && self.registration) {
   self.addEventListener('install', (event) => {
     if (!ASSETS) return;
     event.waitUntil((async () => {
-      const cache = await caches.open(shellCache());
-      // all or nothing: a half-filled shell would play a page whose modules are missing offline
-      const urls = ['/', ...ASSETS.files.map((f) => `${f.path}?v=${f.v}`)];
-      await Promise.all(urls.map(async (url) => {
-        const res = await fetch(url, { cache: url === '/' ? 'no-cache' : 'default' });
-        if (!res.ok) throw new Error(`precache ${url}: ${res.status}`);
-        await cache.put(url, res);
-      }));
+      const name = shellCache();
+      const cache = await caches.open(name);
+      try {
+        // all or nothing, and all one version: a file whose bytes are not the ones listed (a deploy half done: a stale or
+        // newer v is answered with the current bytes) fails the install, and the browser tries again on a later visit
+        await Promise.all(ASSETS.files.map(async (f) => {
+          const url = `${f.path}?v=${f.v}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`precache ${url}: ${res.status}`);
+          if (!sameVersion(res)) throw new Error(`precache ${url}: the server has other bytes now`);
+          await cache.put(url, res);
+        }));
+        const page = await fetch('/', { cache: 'no-cache' });
+        if (!page.ok) throw new Error(`precache /: ${page.status}`);
+        const wasm = ASSETS.files.find((f) => f.path === '/wasm/beatscript_bg.wasm');
+        const pre = preloadedWasm(await page.clone().text());
+        if (wasm && pre !== wasm.v) throw new Error(`precache /: it preloads wasm ${pre}, the list has ${wasm.v}`);
+        await cache.put('/', page);
+      } catch (e) {
+        await caches.delete(name);
+        throw e;
+      }
     })());
   });
 
@@ -104,6 +139,15 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function' &
     if (r.kind === 'pass') return;
     if (r.kind === 'shell') {
       event.respondWith((async () => {
+        // which page asked: a window that is not the shell gets the network (route's clientPath)
+        let clientPath = null;
+        if (event.clientId) {
+          try {
+            const c = await self.clients.get(event.clientId);
+            if (c && c.type === 'window') clientPath = new URL(c.url).pathname;
+          } catch { /* unknown: the shell's */ }
+        }
+        if (clientPath != null && route(event.request, self.location.origin, ASSETS, clientPath).kind === 'pass') return fetch(event.request);
         const hit = await caches.match(r.key, { cacheName: shellCache(), ignoreVary: true });
         return hit || fetch(event.request);
       })());
@@ -138,4 +182,4 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function' &
 }
 
 // for the unit test (node:vm), which gives this file a `module`
-if (typeof module !== 'undefined' && module) module.exports = { route, keepable, ASSETS, SHELL_PAGES, DATA_EXACT };
+if (typeof module !== 'undefined' && module) module.exports = { route, keepable, sameVersion, preloadedWasm, ASSETS, SHELL_PAGES, DATA_EXACT };

@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const web = path.join(here, '..', 'web');
 const read = (f) => fs.readFileSync(path.join(web, f), 'utf8');
-const { sharedInput, withoutShare, updateOffer, shouldPersist, SHARE_PARAMS, UPDATE_TEXT, OFFLINE_TEXT } = await import(pathToFileURL(path.join(web, 'js', 'pwa-model.js')).href);
+const { sharedInput, withoutShare, updateOffer, shouldPersist, SHARE_PARAMS, UPDATE_TEXT, OFFLINE_TEXT, restoreRecord, restoreFrom } = await import(pathToFileURL(path.join(web, 'js', 'pwa-model.js')).href);
 const { ICONS } = await import(pathToFileURL(path.join(here, '..', 'scripts', 'pwa-icons.mjs')).href);
 
 const manifest = JSON.parse(read('manifest.webmanifest'));
@@ -118,6 +118,38 @@ test('sw.js: the shell is precached and versioned; the public catalogue is netwo
   assert.equal(kind(req(`/wasm/beatscript_bg.wasm?v=${'0'.repeat(24)}`)), 'pass');
   for (const p of ['/api/info', '/api/examples', '/api/instruments', '/examples/first-beat.beatscript']) assert.equal(kind(req(p)), 'data', p);
   assert.equal(kind(req('/api/examples?q=1')), 'pass');
+});
+
+test('sw.js: a page that is not the shell gets the network for its modules too', () => {
+  // /radio, /embed/<cid>, the docs: their HTML is the server's newest, so their modules must not be the precache's
+  for (const page of ['/radio', '/radio/', '/embed/zabc', '/docs/cheatsheet', '/engine-test.html']) {
+    assert.equal(sw.route(req('/js/app.js'), ORIGIN, ASSETS, page).kind, 'pass', page);
+  }
+  for (const page of ['/', '/p', '/index.html']) assert.equal(sw.route(req('/js/app.js'), ORIGIN, ASSETS, page).kind, 'shell', page);
+  // a worker (the engine's composer, the render worker) or an unknown client: the shell's
+  assert.equal(sw.route(req('/js/app.js'), ORIGIN, ASSETS, null).kind, 'shell');
+});
+
+test('sw.js: the install keeps only the listed version, and a page that preloads that wasm', () => {
+  const res = (cc) => ({ headers: { get: (k) => (k === 'cache-control' ? cc : null) } });
+  assert.equal(sw.sameVersion(res('public, max-age=31536000, immutable')), true);
+  assert.equal(sw.sameVersion(res('no-cache')), false);
+  assert.equal(sw.sameVersion(null), false);
+  const v = 'f'.repeat(24);
+  assert.equal(sw.preloadedWasm(`<head><link rel="preload" href="/wasm/beatscript_bg.wasm?v=${v}" as="fetch" type="application/wasm" crossorigin data-beatscript-wasm>\n</head>`), v);
+  assert.equal(sw.preloadedWasm('<head></head>'), null);
+});
+
+test('restore: the editor’s text across the update’s reload, for two minutes', () => {
+  const t0 = 1_000_000;
+  const rec = restoreRecord({ text: '#! beatscript 2\nbpm 120', name: 'mine', cid: 'zabc' }, t0);
+  assert.deepEqual(restoreFrom(rec, t0 + 1000), { text: '#! beatscript 2\nbpm 120', name: 'mine', cid: 'zabc' });
+  assert.equal(restoreFrom(rec, t0 + 121000), null);
+  assert.equal(restoreFrom(rec, t0 - 1), null);
+  assert.equal(restoreFrom(restoreRecord({ text: '' }, t0), t0), null);
+  assert.equal(restoreFrom('{nope', t0), null);
+  assert.equal(restoreFrom(null, t0), null);
+  assert.deepEqual(restoreFrom(restoreRecord({ text: 'x' }, t0), t0), { text: 'x', name: '', cid: null });
 });
 
 test('sw.js: keeps only a whole, public, same-origin 200', () => {

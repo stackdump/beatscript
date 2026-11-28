@@ -7,8 +7,9 @@
 //   3. never kept: signed-in, private, paired, sealed and /p/<cid> responses are in no cache after the page asked for them
 //   4. offline: with the server stopped and the network off, a reload opens the app from the cache, the engine loads,
 //      an example opens and checks, and the offline notice shows
-//   5. update: a changed file is a changed worker; it waits, the offer does not show while a program plays, shows once
-//      it stops, and Reload brings the new version (new cache, the old one gone)
+//   5. update: a changed file is a changed worker; it waits, the offer does not show while a program plays in this or
+//      another window, shows once all have stopped, and Reload brings every window to the new version (new cache, the
+//      old one gone) with the editor's text kept
 //   6. share: /?share_text=<a program> puts that program in the editor and takes the share out of the address
 //
 //   node site/test/pwa-browser.mjs --bin target/release/beatscript-serve [--wasm site/web/wasm]
@@ -75,6 +76,22 @@ const done = async (code) => { try { await page.close(); } catch { /* gone */ } 
 process.on('unhandledRejection', async (e) => { console.error(e); await done(1); });
 
 const pwa = () => page.eval('JSON.stringify(window.__beatscript && window.__beatscript.pwa || window.__beatscriptPwa || null)').then((s) => JSON.parse(s));
+/** A second window of the same browser (same profile, so the same worker): {eval, waitFor, close}. */
+async function openTab(url) {
+  const t = await (await fetch(`http://127.0.0.1:${page.port}/json/new?${url}`, { method: 'PUT' })).json();
+  const ws = new WebSocket(t.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('tab socket')); });
+  let id = 0;
+  const pending = new Map();
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { const { res, rej } = pending.get(d.id); pending.delete(d.id); if (d.error) rej(new Error(d.error.message)); else res(d.result); } };
+  const cdp = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+  const tab = {
+    async eval(expression, awaitPromise = false) { const r = await cdp('Runtime.evaluate', { expression, awaitPromise, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.text); return r.result.value; },
+    async waitFor(expr, ms = 15000) { const t0 = Date.now(); for (;;) { let v; try { v = await tab.eval(expr); } catch { v = false; } if (v) return v; if (Date.now() - t0 > ms) throw new Error(`tab: timeout waiting for ${expr}`); await sleep(100); } },
+    async close() { try { await fetch(`http://127.0.0.1:${page.port}/json/close/${t.id}`); } catch { /* gone */ } try { ws.close(); } catch { /* closed */ } },
+  };
+  return tab;
+}
 const ready = (ms = 30000) => page.waitFor('!!(window.__app && window.__app.beatscript && window.__app.editor && window.__app.editor.text.length > 0)', ms);
 
 try {
@@ -138,25 +155,39 @@ try {
   await page.goto(`${ORIGIN}/`);
   await ready();
 
-  // ---- 5. update ----
+  // ---- 5. update, across two windows of the app ----
   const v1 = assets.version;
+  const tabB = await openTab(`${ORIGIN}/`);
+  await tabB.waitFor('!!(window.__app && window.__app.beatscript && window.__app.editor && window.__app.editor.text.length > 0) && !!navigator.serviceWorker.controller', 30000);
+  // A's editor carries an edit that must outlive the update's reload
+  await page.eval(`window.__app.editor.setText(window.__app.editor.text + '\\n# edited before the update\\n')`);
   fs.appendFileSync(path.join(web, 'js', 'pwa-model.js'), `\n// update round trip ${Date.now()}\n`);
   const assets2 = assetsOf(await (await fetch(`${ORIGIN}/sw.js`)).text());
   check('5. a changed file is a changed worker', assets2.version !== v1);
-  // play first: the offer must wait for the music to stop
-  const playing = await page.eval(`(async () => { const a = window.__app; try { await a.play('eval'); } catch {} for (let i = 0; i < 50 && !a.isPlaying(); i++) await new Promise((r) => setTimeout(r, 100)); return a.isPlaying(); })()`, true);
+  const playIn = (t) => t.eval(`(async () => { const a = window.__app; try { await a.play('eval'); } catch {} for (let i = 0; i < 50 && !a.isPlaying(); i++) await new Promise((r) => setTimeout(r, 100)); return a.isPlaying(); })()`, true);
+  const offered = () => page.eval(`(window.__beatscript && window.__beatscript.pwa || window.__beatscriptPwa || {}).offered === true`);
+  // A plays, then B plays: the offer must wait for both to stop
+  const aPlays = await playIn(page);
+  const bPlays = await playIn(tabB);
   await page.eval(`navigator.serviceWorker.getRegistration().then((r) => r.update())`, true);
-  // the new worker installs and waits (js/pwa.js notes it when it reaches 'installed')
   await page.waitFor(`(window.__beatscript && window.__beatscript.pwa || window.__beatscriptPwa || {}).waiting === true`, 30000).catch(() => {});
   const during = await pwa();
-  if (playing) check('5. while a program plays, the update waits and is not offered', during.waiting && !during.offered, JSON.stringify(during));
-  else check('5. (no audio here: the playing case was not exercised)', true);
-  await page.eval(`window.__app.stop()`);
+  if (aPlays && bPlays) {
+    check('5. while this window plays, the update waits and is not offered', during.waiting && !during.offered, JSON.stringify(during));
+    await page.eval(`window.__app.stop()`);
+    await sleep(1500);
+    check('5. while another window still plays, it is not offered either', !(await offered()), JSON.stringify(await pwa()));
+    await tabB.eval(`window.__app.stop()`);
+  } else {
+    check('5. (no audio here: the playing cases were not exercised)', true, `${aPlays} ${bPlays}`);
+    await page.eval(`window.__app.stop()`);
+  }
   await page.waitFor(`(window.__beatscript && window.__beatscript.pwa || window.__beatscriptPwa || {}).offered === true`, 10000).catch(() => {});
   const after = await pwa();
   const bannerTxt = await page.eval(`document.getElementById('banner').className + ' ' + document.getElementById('banner').textContent`);
-  check('5. once it stops, the update is offered', after.offered && /update/.test(bannerTxt) && /new version/.test(bannerTxt), `${JSON.stringify(after)} ${bannerTxt}`);
-  const reloaded = page.listen ? new Promise((res) => { const stop = page.listen((d) => { if (d.method === 'Page.loadEventFired') { stop(); res(true); } }); setTimeout(() => res(false), 20000); }) : Promise.resolve(false);
+  check('5. once every window has stopped, the update is offered', after.offered && /update/.test(bannerTxt) && /new version/.test(bannerTxt), `${JSON.stringify(after)} ${bannerTxt}`);
+  await tabB.eval(`window.__beforeUpdate = 1`);
+  const reloaded = new Promise((res) => { const stop = page.listen((d) => { if (d.method === 'Page.loadEventFired') { stop(); res(true); } }); setTimeout(() => res(false), 20000); });
   await page.eval(`[...document.querySelectorAll('#banner button')].find((b) => b.textContent === 'Reload').click()`);
   check('5. Reload reloads the page', await reloaded);
   await ready();
@@ -165,6 +196,12 @@ try {
   check('5. the new version is the cache, the old one is gone', names.includes(`beatscript-shell-${assets2.version}`) && !names.includes(`beatscript-shell-${v1}`), names.join(' '));
   const pwaJs = await page.eval(`fetch('/js/pwa-model.js').then((r) => r.text())`, true);
   check('5. the page now runs the new files', /update round trip/.test(pwaJs));
+  const kept = JSON.parse(await page.eval(`JSON.stringify({ edited: window.__app.editor.text.includes('# edited before the update'), restored: (window.__beatscript && window.__beatscript.pwa || window.__beatscriptPwa || {}).restored })`));
+  check('5. the edit in the editor outlived the reload', kept.edited && kept.restored, JSON.stringify(kept));
+  let bReloaded = false;
+  for (let i = 0; i < 100 && !bReloaded; i++) { try { bReloaded = (await tabB.eval('window.__beforeUpdate === undefined && !!(window.__app && window.__app.beatscript)')) === true; } catch { /* navigating */ } if (!bReloaded) await sleep(200); }
+  check('5. the other window reloaded to the new version too', bReloaded);
+  await tabB.close();
 
   // ---- 6. share ----
   const prog = '#! beatscript 2\n# shared into the app\n' + (await (await fetch(`${ORIGIN}/examples/${exName}.beatscript`)).text()).replace(/^#![^\n]*\n/, '');
