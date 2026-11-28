@@ -79,7 +79,10 @@ export async function loadBeatscript({ mock = false } = {}) {
     mod = (await import('./wasm-mock.js')).mockModule();
   } else {
     const glue = new URL('../wasm/beatscript.js', import.meta.url);
-    wasmUrl = new URL('../wasm/beatscript_bg.wasm', import.meta.url).href;
+    // the URL the page preloads (the server's <link rel=preload data-beatscript-wasm>, ?v=<its ETag>): the download
+    // began with the HTML, and the browser keeps it for good; without the link, beside this file
+    const pre = typeof document !== 'undefined' ? document.querySelector('link[rel="preload"][data-beatscript-wasm]') : null;
+    wasmUrl = pre && pre.href ? pre.href : new URL('../wasm/beatscript_bg.wasm', import.meta.url).href;
     mod = await import(glue.href);
     await mod.default({ module_or_path: wasmUrl });
   }
