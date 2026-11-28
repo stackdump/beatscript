@@ -5174,7 +5174,9 @@
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-loop-step"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-loop"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-release"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-roll"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-scrub"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-slip"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-snap"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-status"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-touch"/>
@@ -5183,6 +5185,7 @@
 		<ns:controlParameter>deck</ns:controlParameter>
 		<ns:controlParameter>dir</ns:controlParameter>
 		<ns:controlParameter>input</ns:controlParameter>
+		<ns:controlParameter>on</ns:controlParameter>
 		<ns:controlParameter>seconds</ns:controlParameter>
 		<ns:controlParameter>steps</ns:controlParameter>
 		<ns:controlParameter>strip</ns:controlParameter>
@@ -9082,6 +9085,13 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-roll">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb roll, accepted by: history.</skos:definition>
+		<skos:prefLabel xml:lang="en">roll</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-history"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-root">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
 		<skos:definition xml:lang="en">The control verb root, accepted by: loops.</skos:definition>
@@ -9276,6 +9286,13 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-setlist"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-track"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-vocal"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-slip">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb slip, accepted by: history.</skos:definition>
+		<skos:prefLabel xml:lang="en">slip</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-history"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-slot">

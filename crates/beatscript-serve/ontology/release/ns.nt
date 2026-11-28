@@ -4682,7 +4682,9 @@
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-loop-step> .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-loop> .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-release> .
+<https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-roll> .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-scrub> .
+<https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-slip> .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-snap> .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-status> .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-touch> .
@@ -4691,6 +4693,7 @@
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#controlParameter> "deck" .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#controlParameter> "dir" .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#controlParameter> "input" .
+<https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#controlParameter> "on" .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#controlParameter> "seconds" .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#controlParameter> "steps" .
 <https://beatscript.app/ontology/concept/noun-history> <https://beatscript.app/ontology/ns#controlParameter> "strip" .
@@ -8145,6 +8148,12 @@
 <https://beatscript.app/ontology/concept/verb-role> <http://www.w3.org/2004/02/skos/core#prefLabel> "role"@en .
 <https://beatscript.app/ontology/concept/verb-role> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
 <https://beatscript.app/ontology/concept/verb-role> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/verb-roll> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/verb-roll> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
+<https://beatscript.app/ontology/concept/verb-roll> <http://www.w3.org/2004/02/skos/core#definition> "The control verb roll, accepted by: history."@en .
+<https://beatscript.app/ontology/concept/verb-roll> <http://www.w3.org/2004/02/skos/core#prefLabel> "roll"@en .
+<https://beatscript.app/ontology/concept/verb-roll> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-history> .
+<https://beatscript.app/ontology/concept/verb-roll> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-root> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-root> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
 <https://beatscript.app/ontology/concept/verb-root> <http://www.w3.org/2004/02/skos/core#definition> "The control verb root, accepted by: loops."@en .
@@ -8317,6 +8326,12 @@
 <https://beatscript.app/ontology/concept/verb-share> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-track> .
 <https://beatscript.app/ontology/concept/verb-share> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-vocal> .
 <https://beatscript.app/ontology/concept/verb-share> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/verb-slip> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/verb-slip> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
+<https://beatscript.app/ontology/concept/verb-slip> <http://www.w3.org/2004/02/skos/core#definition> "The control verb slip, accepted by: history."@en .
+<https://beatscript.app/ontology/concept/verb-slip> <http://www.w3.org/2004/02/skos/core#prefLabel> "slip"@en .
+<https://beatscript.app/ontology/concept/verb-slip> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-history> .
+<https://beatscript.app/ontology/concept/verb-slip> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-slot> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-slot> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
 <https://beatscript.app/ontology/concept/verb-slot> <http://www.w3.org/2004/02/skos/core#definition> "The control verb slot, accepted by: td3."@en .

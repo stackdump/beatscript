@@ -3235,8 +3235,8 @@
 <https://beatscript.app/ontology/concept/noun-history> a skos:Concept , ns:ControlNoun ;
 	skos:definition "The control noun history: do history <verb>."@en ;
 	skos:prefLabel "history"@en ;
-	ns:acceptsVerb <https://beatscript.app/ontology/concept/verb-align> , <https://beatscript.app/ontology/concept/verb-beats> , <https://beatscript.app/ontology/concept/verb-grid> , <https://beatscript.app/ontology/concept/verb-jog> , <https://beatscript.app/ontology/concept/verb-live> , <https://beatscript.app/ontology/concept/verb-loop-bars> , <https://beatscript.app/ontology/concept/verb-loop-step> , <https://beatscript.app/ontology/concept/verb-loop> , <https://beatscript.app/ontology/concept/verb-release> , <https://beatscript.app/ontology/concept/verb-scrub> , <https://beatscript.app/ontology/concept/verb-snap> , <https://beatscript.app/ontology/concept/verb-status> , <https://beatscript.app/ontology/concept/verb-touch> ;
-	ns:controlParameter "bars" , "beats" , "deck" , "dir" , "input" , "seconds" , "steps" , "strip" , "unit" ;
+	ns:acceptsVerb <https://beatscript.app/ontology/concept/verb-align> , <https://beatscript.app/ontology/concept/verb-beats> , <https://beatscript.app/ontology/concept/verb-grid> , <https://beatscript.app/ontology/concept/verb-jog> , <https://beatscript.app/ontology/concept/verb-live> , <https://beatscript.app/ontology/concept/verb-loop-bars> , <https://beatscript.app/ontology/concept/verb-loop-step> , <https://beatscript.app/ontology/concept/verb-loop> , <https://beatscript.app/ontology/concept/verb-release> , <https://beatscript.app/ontology/concept/verb-roll> , <https://beatscript.app/ontology/concept/verb-scrub> , <https://beatscript.app/ontology/concept/verb-slip> , <https://beatscript.app/ontology/concept/verb-snap> , <https://beatscript.app/ontology/concept/verb-status> , <https://beatscript.app/ontology/concept/verb-touch> ;
+	ns:controlParameter "bars" , "beats" , "deck" , "dir" , "input" , "on" , "seconds" , "steps" , "strip" , "unit" ;
 	ns:defaultVerb <https://beatscript.app/ontology/concept/verb-status> ;
 	ns:status "stable" ;
 	ns:writtenAs "do history" .
@@ -5531,6 +5531,11 @@
 	skos:prefLabel "role"@en ;
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-deck> ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/verb-roll> a skos:Concept , ns:ControlVerb ;
+	skos:definition "The control verb roll, accepted by: history."@en ;
+	skos:prefLabel "roll"@en ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-history> ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-root> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb root, accepted by: loops."@en ;
 	skos:prefLabel "root"@en ;
@@ -5650,6 +5655,11 @@
 	skos:definition "The control verb share, accepted by: btw, setlist, track, vocal."@en ;
 	skos:prefLabel "share"@en ;
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-btw> , <https://beatscript.app/ontology/concept/noun-setlist> , <https://beatscript.app/ontology/concept/noun-track> , <https://beatscript.app/ontology/concept/noun-vocal> ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/verb-slip> a skos:Concept , ns:ControlVerb ;
+	skos:definition "The control verb slip, accepted by: history."@en ;
+	skos:prefLabel "slip"@en ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-history> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-slot> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb slot, accepted by: td3."@en ;

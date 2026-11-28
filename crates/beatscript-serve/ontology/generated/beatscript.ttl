@@ -6269,10 +6269,13 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-beats> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-jog> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-snap> ;
+    <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-roll> ;
+    <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-slip> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-grid> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-align> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-loop-bars> ;
     <https://beatscript.app/ontology/ns#defaultVerb> <https://beatscript.app/ontology/concept/verb-status> ;
+    <https://beatscript.app/ontology/ns#controlParameter> "on" ;
     <https://beatscript.app/ontology/ns#controlParameter> "unit" ;
     <https://beatscript.app/ontology/ns#controlParameter> "steps" ;
     <https://beatscript.app/ontology/ns#controlParameter> "bars" ;
@@ -8773,6 +8776,12 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
 
+<https://beatscript.app/ontology/concept/verb-roll> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#ControlVerb> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "roll"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The control verb roll, accepted by: history."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-history> .
+
 <https://beatscript.app/ontology/concept/verb-root> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#ControlVerb> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "root"@en ;
     <http://www.w3.org/2004/02/skos/core#definition> "The control verb root, accepted by: loops."@en ;
@@ -8944,6 +8953,12 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-setlist> ;
     <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-track> ;
     <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-vocal> .
+
+<https://beatscript.app/ontology/concept/verb-slip> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#ControlVerb> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "slip"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The control verb slip, accepted by: history."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-history> .
 
 <https://beatscript.app/ontology/concept/verb-slot> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#ControlVerb> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "slot"@en ;
