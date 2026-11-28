@@ -370,6 +370,10 @@ pub fn join(toks: &[String]) -> String {
     let mut prev = String::from("\n");
     for t in toks {
         if let Some(r) = t.strip_prefix(GHOST) {
+            // a rest takes no ghost: the lexer reads `~.` as a lone `.` (the grammar's `atom [ mark ]` allows it: a drift, written down)
+            if prev == "~" {
+                continue;
+            }
             s.push_str(r);
             prev = GHOST.to_string();
             continue;
