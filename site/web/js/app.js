@@ -25,6 +25,7 @@ import { lineStarts, lineOf, makeByteMapper, spanRange } from './geometry.js';
 import { early, install } from './record.js';
 import { pageMode } from './stage-model.js';
 import { installStage } from './stage.js';
+import { openShared, installPwa } from './pwa.js';
 import { Background } from './background.js';
 import { PresenceTracker, UpNext, pauseMessage } from './queue-model.js';
 import { Assist } from './assist.js';
@@ -121,6 +122,7 @@ export class App {
     await this.loadInitial();
     if (!this.manual) this.loop();
     await install(this);
+    installPwa(this); // the service worker, update offer, offline notice, storage (js/pwa.js); not in record mode
     if (!this.manual) this.startSession();
   }
 
@@ -346,6 +348,8 @@ export class App {
 
   async loadInitial() {
     const q = this.q;
+    // shared into the installed app (manifest share_target: ?share_url=, share_text=, share_title=): open what was shared
+    if (await openShared(this)) return;
     try {
       // the server put the program in the page (<beatscript-view data-editor>, /?cid=<CID>): load it from there
       const embedded = readProgramView(document);

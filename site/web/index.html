@@ -9,6 +9,10 @@
 <!-- beatscript:card-meta -->
 <meta name="author" content="Matt York">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<!-- the installed app (R15): manifest, its home-screen icon on iOS; the service worker is js/pwa.js's -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="BeatScript">
 <link rel="stylesheet" href="css/beatscript.css">
 <!-- the import chain to the engine, fetched at once rather than one module after another (main.js -> app.js -> wasm.js ->
      wasm/beatscript.js); the server adds the wasm's own preload (data-beatscript-wasm) -->
