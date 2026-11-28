@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### The installed app: a manifest, a service worker and a share target (R15, 2026-11-28)
+
+- beatscript.app installs as an app (`/manifest.webmanifest`: name BeatScript, standalone, icons drawn from the site's
+  own glyph by `site/scripts/pwa-icons.mjs`). Nothing asks you to install it; installing is the browser's own menu.
+- `/sw.js` precaches the app shell, so the installed app opens, edits and plays with no network. beatscript-serve writes
+  the precache list into it as it serves it, from the same ETags that make `?v=` URLs immutable, so there is one list
+  and a changed file is an update. The worker never keeps anything signed-in, private, paired, sealed, `/p/<cid>`,
+  `/.well-known/` or the docs: those always come from the server.
+- A new version waits until nothing plays, then offers Reload or Later. Shares into the app (Android) open a link, a CID
+  or a program's text; a launch into a running app reuses its window; `/p` links stay the Android app's
+  (`handle_links: not-preferred`). Storage is kept (`storage.persist()`) once installed or signed in. Offline, a notice
+  says what still works.
+- Not yet the front door: `docs/real-device-gate.md` is the check (iPad mini Safari, a mid-range Android Chrome, a
+  desktop) that must pass first. The CSP is unchanged.
+
 ### Build your own: `/docs/sdk`, the supported surfaces and how each is pinned (2026-11-28)
 
 - A new page, [Build your own](https://beatscript.app/docs/sdk) (docs/beatscript/sdk.md): the language and its CIDs, the
