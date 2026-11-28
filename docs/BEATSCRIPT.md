@@ -2657,6 +2657,17 @@ deck A: bass riff inst=harp
   with `visibility=public` refuse, naming it), and is not offered to a public store. **Forks inherit it** (a fork stays private
   and keeps the list), and so does a program that imports a snippet with restricted samples. A cc-by asset adds its credit like
   a CC BY import; an all-rights-reserved asset makes the program all rights reserved (a link may carry the hash; it has no bytes).
+- **The `do` surface names assets the same way.** `do deck file deck=A asset="sha256:<hex>"` puts a file on a deck and
+  `do loops library_load asset="sha256:<hex>"` puts a loop on the row: the `asset` parameter is the file's content address
+  (SHA-256 of its bytes, quoted, because `:` is not a word), found through the machine's own asset manifest and refused
+  by CID when it is missing, moved or changed. Such a param is **asset-bearing**: the control registry marks it with
+  `"asset": true` on the param in the noun's schema (`describe` and the MCP tools carry it), and `check` reads that flag, so
+  the registry is the one list of them. A `do` line that sets one is a `restricted-private` asset like a `sample` line with no
+  tag: the check report says `uses_assets` and `restricted`, and without `use restricted` (or `#! visibility: private`) it is
+  an **error at the param**. This holds in a `def` or `repeat` body too, and for a `$param` value. Such a program is private,
+  has no `else` stand-in (`substitute` refuses it), and beatscript.app refuses to store it (`restricted`). This is what a
+  booth's activity tail writes for audio it played that is not a program (djrust-vevr-se, docs/BTW-ASSETS.md); a tail never
+  holds a path or a file name.
 - **Reproducible where the files are:** the CID covers the asset hashes, so the same program on a machine that has the same
   files is the same program, and on one that does not it is a clear "missing asset" error.
 - **A stand-in for the public:** `else VOICE` names an original synthesized voice (checked like `inst=`: `bright-pluck` today,

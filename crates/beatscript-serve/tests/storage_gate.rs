@@ -49,10 +49,19 @@ const PLAIN4: &str = "tempo 132\ndeck A: kick x ~ x x\n";
 const PRIVATE: &str = "use restricted\nsample harp from \"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\" license restricted-private else bright-pluck\ntempo 120\ndeck A: kick x ~ x ~ | bass c2 ~ c2 ~ inst=harp\n";
 /// The same with an open-tagged sample and no `use restricted`: still a sample, still refused.
 const OPEN_SAMPLE: &str = "sample harp from \"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\" license cc0 else bright-pluck\ntempo 120\ndeck A: kick x ~ x ~ | bass c2 ~ c2 ~ inst=harp\n";
+/// A file put on a deck by its content address (`asset` is asset-bearing in the registry), with no `use restricted`: an asset,
+/// refused. Before the registry flag, check did not count it, and this text was stored.
+const DO_ASSET: &str = "tempo 120\ndeck A: kick x ~ x ~\ndo deck file deck=A asset=\"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\"\n";
+/// The same file as a loop on the row, with `use restricted`.
+const DO_LOOP_ASSET: &str = "use restricted\ntempo 120\ndeck A: kick x ~ x ~\ndo loops library_load asset=\"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\"\n";
+
+/// The CID of a text that checks; a text that does not (DO_ASSET) has none, and is sent under this one: the refusal comes
+/// before the CID is compared.
+const UNCHECKED_CID: &str = "z111111111111111111111111111111";
 
 fn cid_of(text: &str) -> String {
     let v: Value = serde_json::from_str(&beatscript_api::check_json(text)).unwrap();
-    v["cid"].as_str().unwrap().to_string()
+    v["cid"].as_str().unwrap_or(UNCHECKED_CID).to_string()
 }
 
 // ---------- the source tree ----------
@@ -402,7 +411,7 @@ fn write_paths_refuse_what_is_not_cc() {
     let r = s.call("PUT", &format!("/api/programs/{}", cid_of(PLAIN)), &[text_plain.clone()], PLAIN.as_bytes());
     assert_eq!(r.status, 201, "{}", r.body);
     assert_eq!(r.json()["meta"]["license"], "CC0-1.0");
-    for t in [PRIVATE, OPEN_SAMPLE] {
+    for t in [PRIVATE, OPEN_SAMPLE, DO_ASSET, DO_LOOP_ASSET] {
         let r = s.call("PUT", &format!("/api/programs/{}", cid_of(t)), &[text_plain.clone()], t.as_bytes());
         assert_eq!((r.status, r.json()["error"]["code"].as_str().map(str::to_string)), (422, Some("restricted".into())), "{}", r.body);
     }

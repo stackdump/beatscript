@@ -21,6 +21,10 @@ pub struct ParamSpec {
     /// The schema's `minimum` and `maximum`, when it gives them (what an editor's number scrubber clamps to).
     pub minimum: Option<f64>,
     pub maximum: Option<f64>,
+    /// Asset-bearing: the value is the content address of outside audio (`sha256:<hex>`, a file or loop of this machine's),
+    /// the schema's `"asset": true` on the param. A `do` line that sets one names an asset as a `sample` line does: the
+    /// program uses assets and is private (assets.rs, [`crate::assets::do_uses`]).
+    pub asset: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

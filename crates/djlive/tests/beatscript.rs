@@ -615,3 +615,61 @@ fn a_plan_summarises_what_it_adds_changes_and_removes_in_one_line() {
     assert_eq!(p.summary(), "+3 added · 2 changed · 1 removed");
     assert_eq!(Plan::default().summary(), "no changes");
 }
+
+// ---- asset-bearing do params
+
+/// A `do` param is an asset when the registry marks it so (`ParamSpec::asset`, the schema's `"asset": true`), and only then:
+/// check keeps no list of its own. Flip the flag and the same text stops naming an asset.
+#[test]
+fn a_do_param_the_registry_marks_asset_bearing_names_an_asset() {
+    let h = "sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881";
+    let reg_with = |flag: bool| {
+        let mut r = registry();
+        let asset = ParamSpec { asset: flag, ..p("asset", &["string"], &[], false) };
+        r.nouns.insert("deck".into(), noun("deck", "status", &[("status", &[]), ("file", &[])], vec![p("deck", &["string"], &["A", "B"], false), p("path", &["string"], &[], false), asset]));
+        r.nouns.insert("loops".into(), noun("loops", "status", &[("status", &[]), ("library_load", &[])], vec![p("id", &["string"], &[], false), ParamSpec { asset: flag, ..p("asset", &["string"], &[], false) }]));
+        r
+    };
+    let cat = catalog();
+    let text = format!("tempo 120\ndeck A: kick x ~ x ~\ndo deck file deck=A asset=\"{h}\"\n");
+    let rights = |reg: &StaticRegistry, t: &str| djlive::assets::rights_of_text(t, &Env { registry: Some(reg), catalog: Some(&cat), ..Env::default() });
+    let flagged = reg_with(true);
+    let r = rights(&flagged, &text);
+    assert!(r.uses_assets() && r.restricted(), "{r:?}");
+    assert_eq!((r.assets[0].name.as_str(), r.assets[0].src.as_str(), r.assets[0].param.as_deref()), ("deck file", h, Some("asset")));
+    // the same param, not marked: no asset
+    let plain = reg_with(false);
+    assert!(!rights(&plain, &text).uses_assets());
+    // a param that is not marked (`path`) is no asset either
+    assert!(!rights(&flagged, "tempo 120\ndo deck file deck=A path=\"a.wav\"\n").uses_assets());
+    // the sugar, and a line in a def body (read before the def is called), count
+    assert!(rights(&flagged, &format!("loops library_load asset=\"{h}\"\n")).uses_assets());
+    assert!(rights(&flagged, &format!("def cue(d) {{\n  do deck file deck=$d asset=\"{h}\"\n}}\ncue(A)\n")).uses_assets());
+    // check: without `use restricted` it is an error at the param, saying what to add; with it the program is private and uses assets
+    let env = Env { registry: Some(&flagged), catalog: Some(&cat), ..Env::default() };
+    let c = check_with(&text, &env);
+    let e = c.diagnostics.iter().find(|d| d.is_error()).expect("an error");
+    assert!(e.message.contains("must declare `use restricted`") && e.message.contains("do deck file asset="), "{}", e.message);
+    assert_eq!(e.span.text(&text), format!("asset=\"{h}\""));
+    let c = check_with(&format!("use restricted\n{text}"), &env);
+    assert!(c.ok(), "{}", djlive::diag::render_all(&c.diagnostics, &text));
+    let rights = &c.compiled.unwrap().rights;
+    assert!(rights.uses_assets() && rights.restricted());
+    // a file named by its address has no stand-in voice
+    assert!(djlive::assets::substitute(&format!("use restricted\n{text}"), &env).unwrap_err().contains("no `else` voice"));
+}
+
+/// A sugar word earlier in the line (a section named `record`) does not hide the `do` after it, and the sugar noun after `do` is
+/// not counted twice.
+#[test]
+fn a_do_asset_after_a_sugar_word_on_the_same_line_is_read_once() {
+    let h = "sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881";
+    let mut reg = registry();
+    reg.nouns.insert("loops".into(), noun("loops", "status", &[("status", &[]), ("library_load", &[])], vec![ParamSpec { asset: true, ..p("asset", &["string"], &[], false) }]));
+    reg.nouns.insert("deck".into(), noun("deck", "status", &[("status", &[]), ("file", &[])], vec![ParamSpec { asset: true, ..p("asset", &["string"], &[], false) }]));
+    let env = Env { registry: Some(&reg), ..Env::default() };
+    let r = djlive::assets::rights_of_text(&format!("before record 4 bars: do deck file asset=\"{h}\"\n"), &env);
+    assert_eq!(r.assets.len(), 1, "{r:?}");
+    let r = djlive::assets::rights_of_text(&format!("do loops library_load asset=\"{h}\"\n"), &env);
+    assert_eq!(r.assets.len(), 1, "{r:?}");
+}

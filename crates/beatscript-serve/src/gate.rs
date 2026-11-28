@@ -7,7 +7,8 @@
 //! - it checks, and its canonical text hashes to its CID;
 //! - its licence is a Creative Commons id ([`cc_license`]: CC0-1.0, the default, or CC-BY…-x.y);
 //! - its visibility is public, and its text does not say otherwise (`#! visibility:`);
-//! - it names no sample or loop asset and does not `use restricted`.
+//! - it names no sample or loop asset (a `sample` / `loop` line, or a `do` param the registry marks asset-bearing: `do deck
+//!   file asset=`, `do loops library_load asset=`) and does not `use restricted`.
 //!
 //! An [`Admitted`] can only be made here, and [`write_program`] (the only code that writes `programs/<cid>.json`)
 //! takes one, so a write path that skips the gate does not compile. It also carries what the text as sent says it
@@ -137,14 +138,17 @@ pub fn admit(text: &str, license: &str, visibility: &str) -> Result<Admitted, Re
         return Err(Refusal::new(422, "restricted", "a program that says it is not public (`#! visibility:`) is not stored on this site"));
     }
     let rep: Value = serde_json::from_str(&beatscript_api::check_json(text)).unwrap_or(Value::Null);
+    // a program that names an asset or says it is private is refused as that before anything else is asked of it: check reads
+    // both from the text even when the program does not check (a `do deck file asset=` line with no `use restricted` is an
+    // error and an asset), so the refusal says what the server will never keep, not only that the text has errors
+    if rep["restricted"] == true || rep["uses_assets"] == true {
+        return Err(Refusal::new(422, "restricted", "programs that use restricted sounds or sample/loop assets are not stored on this site"));
+    }
     if rep["ok"] != true {
         // a program that draws on one this site does not keep says which: store that one first (what a program needs comes before it)
         let first = rep["diagnostics"].as_array().and_then(|d| d.iter().find(|d| d["severity"] == "error")).and_then(|d| d["message"].as_str()).filter(|m| djlive::env::is_not_here(m));
         let why = first.map(|m| format!(": {m}; PUT the programs it draws on first")).unwrap_or_default();
         return Err(Refusal::new(422, "bad_request", format!("the program has {} error(s){why}", rep["errors"].as_i64().unwrap_or(0))));
-    }
-    if rep["restricted"] == true || rep["uses_assets"] == true {
-        return Err(Refusal::new(422, "restricted", "programs that use restricted sounds or sample/loop assets are not stored on this site"));
     }
     let (Some(cid), Some(canonical)) = (rep["cid"].as_str(), rep["canonical"].as_str()) else {
         return Err(Refusal::new(502, "checker_error", "the checker failed; try again"));
@@ -363,6 +367,26 @@ mod tests {
         // a sample is refused even when its own tag is open: the server stores no program that names a file
         assert_eq!(admit(&PRIVATE_SAMPLE.replacen("use restricted\n", "", 1).replace("restricted-private", "cc0"), "", "").unwrap_err().code, "restricted");
         assert_eq!(admit("deck A: kick x (\n", "", "").unwrap_err().code, "bad_request");
+    }
+
+    /// A `do` param the registry marks asset-bearing names a file of the booth by its content address: the program uses
+    /// assets, so it is refused as `restricted`, whether or not it says `use restricted` (without it, it is also an error).
+    #[test]
+    fn a_do_line_that_names_an_asset_is_refused() {
+        let h = "sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881";
+        for line in [format!("do deck file deck=A asset=\"{h}\""), format!("do loops library_load asset=\"{h}\""), format!("loops library_load asset=\"{h}\"")] {
+            let text = format!("tempo 120\ndeck A: kick x ~ x ~\n{line}\n");
+            for t in [text.clone(), format!("use restricted\n{text}")] {
+                let r = admit(&t, "", "").unwrap_err();
+                assert_eq!((r.status, r.code), (422, "restricted"), "{t}: {}", r.message);
+            }
+        }
+        // in a def's body too: the line is read from the tokens, before the def is called
+        let def = format!("tempo 120\ndef cue(d) {{\n  do deck file deck=$d asset=\"{h}\"\n}}\ncue(A)\ndeck A: kick x ~ x ~\n");
+        assert_eq!(admit(&def, "", "").unwrap_err().code, "restricted");
+        // a `path` is not asset-bearing in the registry; the same line with it is no asset (it is refused or not on its own merits)
+        let rep: Value = serde_json::from_str(&beatscript_api::check_json("tempo 120\ndeck A: kick x ~ x ~\ndo deck file deck=A path=\"a.wav\"\n")).unwrap();
+        assert_eq!(rep["uses_assets"], false, "{rep}");
     }
 
     fn read(dir: &Path, cid: &str) -> Value {

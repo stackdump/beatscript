@@ -1037,6 +1037,11 @@ async fn put_program(State(st): St, req: Request) -> Response<Body> {
         Ok(r) => r,
         Err(e) => return e.response(),
     };
+    // what the server never keeps is refused as that first, as gate::admit does: check flags an asset or a private program
+    // from the text even when the program does not check (a `do deck file asset=` line with no `use restricted`)
+    if rep["restricted"] == true || rep["uses_assets"] == true {
+        return ApiError::new(422, "restricted", "programs that use restricted sounds or sample/loop assets are not stored on this site").response();
+    }
     if rep["ok"] != true {
         let first = rep["diagnostics"]
             .as_array()
@@ -1044,9 +1049,6 @@ async fn put_program(State(st): St, req: Request) -> Response<Body> {
             .map_or("see the diagnostics".to_string(), |d| format!("{}:{} {}", i_of(d, "line"), i_of(d, "col"), s_of(d, "message")));
         let msg = format!("the program has {} error(s): {first}", i_of(&rep, "errors"));
         return error_details(422, "bad_request", &msg, json!({"check": rep}));
-    }
-    if rep["restricted"] == true || rep["uses_assets"] == true {
-        return ApiError::new(422, "restricted", "programs that use restricted sounds or sample/loop assets are not stored on this site").response();
     }
     let (got, canonical) = (s_of(&rep, "cid"), s_of(&rep, "canonical"));
     if got.is_empty() || canonical.is_empty() || !store::is_cid(&got) || djlive::compile::program_cid(&canonical) != got {
