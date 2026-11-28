@@ -1228,7 +1228,7 @@ pub(super) const NOUNS: &[Noun] = &[
          'render:<cid>' or 'render:<cid>[a..b]': the offline render of a public CC0 program, or \
          its bars a to b counted from 1, on the sample deck with the grid the program says, no \
          beat detection; a program that is not CC0 and public, or uses samples, is refused), demo, file \
-         (path: an audio file), next, seed_step (delta), tempo (bpm), pitch (value), \
+         (path: an audio file on this machine | asset: `sha256:<hex>`, the same file by its content address, found through the machine's asset manifest and refused by name when it is missing: a tail names a file by asset, never by path), next, seed_step (delta), tempo (bpm), pitch (value), \
          pitch_range (value), nudge (ratio, duration?), sync (align beat|bar), section (index), hot_cue / \
          clear_cue (slot), loop (op in|out|halve|double|exit|beats, beats; a net deck loops its \
          own steps too), jump (beats: negative is back; a beat jump in the deck's place in the \
@@ -1242,7 +1242,7 @@ pub(super) const NOUNS: &[Noun] = &[
          kit, palette and role mutes, or a sample deck's audio, landing on the source's next bar \
          at its tempo and place in the song; start=top: the net from its start, as a recorded \
          load). Returns the deck's state after.",
-        schema: r#"{"type":"object","properties":{"deck":{"type":"string","enum":["A","B"]},"action":{"type":"string"},"on":{"type":"boolean"},"genre":{"type":"string"},"seed":{"type":"number"},"structure":{"type":"string","description":"loop (endless) or minimal|standard|extended|ab|drop|build|jam"},"spec":{"type":"string"},"path":{"type":"string"},"delta":{"type":"integer"},"bpm":{"type":"number"},"value":{"type":"number"},"ratio":{"type":"number"},"align":{"type":"string","enum":["beat","bar"]},"index":{"type":"integer"},"slot":{"type":"integer"},"op":{"type":"string"},"beats":{"type":"number"},"seconds":{"type":"number"},"from_seconds":{"type":"number","description":"seek: where the playhead was (the record; the seek goes to `seconds`)"},"strokes":{"type":"integer","description":"scratch: direction changes of the platter"},"duration":{"type":"number","description":"scratch, nudge: how long the gesture lasted, in seconds (the record)"},"position":{"type":"number","description":"scratch: the deck's beat when the platter began to turn"},"role":{"type":"string"},"id":{"type":"string"},"bars":{"type":"integer"},"palette":{"type":["string","null"],"description":"sound palette id (studio, synth, synthwave, jazz, …); null = the default"},"step":{"type":"integer","description":"sound: move ±n palettes"},"from":{"type":"string","enum":["A","B"]},"to":{"type":"string","enum":["A","B"]},"start":{"type":"string","enum":["bar","top"]}},"required":["action"]}"#,
+        schema: r#"{"type":"object","properties":{"deck":{"type":"string","enum":["A","B"]},"action":{"type":"string"},"on":{"type":"boolean"},"genre":{"type":"string"},"seed":{"type":"number"},"structure":{"type":"string","description":"loop (endless) or minimal|standard|extended|ab|drop|build|jam"},"spec":{"type":"string"},"path":{"type":"string"},"asset":{"type":"string","description":"file, library_load: an audio file or loop by its content address, sha256:<64 hex> of its bytes (asset-bearing: the program that names it is private, never shared, and a machine without the file refuses it by CID)"},"delta":{"type":"integer"},"bpm":{"type":"number"},"value":{"type":"number"},"ratio":{"type":"number"},"align":{"type":"string","enum":["beat","bar"]},"index":{"type":"integer"},"slot":{"type":"integer"},"op":{"type":"string"},"beats":{"type":"number"},"seconds":{"type":"number"},"from_seconds":{"type":"number","description":"seek: where the playhead was (the record; the seek goes to `seconds`)"},"strokes":{"type":"integer","description":"scratch: direction changes of the platter"},"duration":{"type":"number","description":"scratch, nudge: how long the gesture lasted, in seconds (the record)"},"position":{"type":"number","description":"scratch: the deck's beat when the platter began to turn"},"role":{"type":"string"},"id":{"type":"string"},"bars":{"type":"integer"},"palette":{"type":["string","null"],"description":"sound palette id (studio, synth, synthwave, jazz, …); null = the default"},"step":{"type":"integer","description":"sound: move ±n palettes"},"from":{"type":"string","enum":["A","B"]},"to":{"type":"string","enum":["A","B"]},"start":{"type":"string","enum":["bar","top"]}},"required":["action"]}"#,
         params: &[],
         aliases: &[],
         local: false,
@@ -1373,7 +1373,7 @@ pub(super) const NOUNS: &[Noun] = &[
          source is a deck (A, B), V (the vocoder strip, after its fader; pre=true before it), \
          M (the master output) or an input strip's label (TD-3, PD705); default the focused \
          deck (`deck` is accepted for `source`). The take lands on the row and, from V, M or \
-         an input, in the library. volume (value), mute (on), library (saved loops), library_load (id), \
+         an input, in the library. volume (value), mute (on), library (saved loops), library_load (id | asset: `sha256:<hex>`, a loop by its content address), \
          library_save (id or slot), library_delete (id), library_row (put the library on the \
          row). to_deck (deck A|B, id or slot; neither = the newest clip): move a row clip onto \
          a deck (it leaves the loop channel and plays there in time with the other deck). \
@@ -1381,7 +1381,7 @@ pub(super) const NOUNS: &[Noun] = &[
          set (pitch: C, F#, Bb or 0-11; slot or the playing loops) | detect (look at the audio \
          again, letting go of a hand's root) | auto (on)): the pitch class keys transpose a \
          loop from; found from the file name (Am, F#min) or the audio, a hand wins.",
-        schema: r#"{"type":"object","properties":{"op":{"type":"string","enum":["status","set","detect","auto"]},"pitch":{"type":["string","integer"]},"action":{"type":"string"},"id":{"type":"string"},"slot":{"type":"integer"},"deck":{"type":"string"},"source":{"type":"string","description":"A, B, V, M or an input label"},"pre":{"type":"boolean","description":"V before its fader"},"on":{"type":"boolean"},"bars":{"type":"integer"},"value":{"type":"number"}}}"#,
+        schema: r#"{"type":"object","properties":{"op":{"type":"string","enum":["status","set","detect","auto"]},"pitch":{"type":["string","integer"]},"action":{"type":"string"},"id":{"type":"string"},"asset":{"type":"string","description":"library_load: a loop by its content address, sha256:<64 hex> of its bytes"},"slot":{"type":"integer"},"deck":{"type":"string"},"source":{"type":"string","description":"A, B, V, M or an input label"},"pre":{"type":"boolean","description":"V before its fader"},"on":{"type":"boolean"},"bars":{"type":"integer"},"value":{"type":"number"}}}"#,
         params: &[],
         aliases: &[],
         local: false,

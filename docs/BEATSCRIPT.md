@@ -2657,6 +2657,13 @@ deck A: bass riff inst=harp
   with `visibility=public` refuse, naming it), and is not offered to a public store. **Forks inherit it** (a fork stays private
   and keeps the list), and so does a program that imports a snippet with restricted samples. A cc-by asset adds its credit like
   a CC BY import; an all-rights-reserved asset makes the program all rights reserved (a link may carry the hash; it has no bytes).
+- **The `do` surface names assets the same way.** `do deck file deck=A asset="sha256:<hex>"` puts a file on a deck and
+  `do loops library_load asset="sha256:<hex>"` puts a loop on the row: the `asset` parameter is the file's content address
+  (SHA-256 of its bytes, quoted, because `:` is not a word), found through the machine's own asset manifest and refused
+  by CID when it is missing, moved or changed. A program that uses one declares it like any restricted sound (`use
+  restricted`, a `sample` line with `license restricted-private`), so it is private. This is what a booth's activity tail
+  writes for audio it played that is not a program (djrust-vevr-se, docs/BTW-ASSETS.md); a tail never holds a path or a
+  file name.
 - **Reproducible where the files are:** the CID covers the asset hashes, so the same program on a machine that has the same
   files is the same program, and on one that does not it is a clear "missing asset" error.
 - **A stand-in for the public:** `else VOICE` names an original synthesized voice (checked like `inst=`: `bright-pluck` today,
