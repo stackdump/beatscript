@@ -215,7 +215,7 @@ line end ends a statement (except before `|`).
 program     = { line } ;
 line        = [ statement ] NEWLINE ;                         (* a comment is "#" to the end of the line; it is not a token *)
 statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop
-            | evolve | wire | assert | sample | use | set | station ;
+            | evolve | wire | assert | sample | cue | use | set | station ;
 
 (* == Settings == *)
 setting     = "tempo" tempo
@@ -301,7 +301,11 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | ( "delay" | "reverb" | "crush" | "drive" | "resonance" ) change   (* 0 .. 1: how much *)
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
             | "load" SPEC                                     (* deck X: *)
-            | "play" | "stop" | "sync" | "mute" | "unmute" ;
+            | "play" | "stop" | "sync" | "mute" | "unmute"
+            | ( "mute" | "unmute" | "solo" ) STEM                (* deck X: one of its stems; solo mutes the other three [booth] *)
+            | "loop" ( arith "beats" | "off" )                  (* deck X: a slip loop, `for` lets go [booth] *)
+            | "jump" ( arith ( "beats" | "bars" ) | NAME "." NAME ) ;   (* deck X: a beat jump, back when negative; or to a cue point [booth] *)
+STEM        = "drums" | "bass" | "vocals" | "other" ;          (* a net deck's: its drum roles, bass, the melody (the lead), the rest *)
 engine      = "crossfader" change                             (* no target, or control: *)
             | "tempo" tempo                                   (* at bar 16: tempo 128 -> 140 over 4 bars *)
             | "swap" "pairs" [ "with" MOVE ]                  (* the booth's: the desktop app plays these *)
@@ -461,6 +465,7 @@ import      = "import" ( NAME | STRING ) ;                    (* a snippet's nam
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
             | "loop" STRING "as" NAME [ "else" NAME ] ;       (* restricted sounds: a local file, an Apple Loop by its hash *)
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
+cue         = "cue" NAME "." NAME "at" pos ;                   (* cue tune.drop at bar 32 beat 2: a named place in a sample [booth] *)
 use         = "use" "restricted"                                (* the program is private: it may use restricted assets *)
             | "use" use_source "as" NAME ;                        (* a name for a source, written out where it is used (docs/beatscript/ext-roles.md) *)
 use_source  = stored                                            (* <cid>.drop: a section; <cid>.drop.bass: a line; <cid>: a source for a role *)

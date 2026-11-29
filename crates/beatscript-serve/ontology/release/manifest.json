@@ -13,21 +13,21 @@
     "ns.nt": "9b724ffdd5150edc11e8cb278d27a40ac27ecfa58b9d94796192d7c66c5ac14c",
     "conventions.ttl": "9716c2863d08d577213f2fb609c3ebaf50f1835220a2e129f1abc7b1e44a03cc"
   },
-  "pack_content_sha256": "2bc13c82f7c38eba63a3f6a71cb106c1ca1d25f6dfeaad81888bb9bdabf47c86",
+  "pack_content_sha256": "b43210fefb531d816366e19611123f3f375b6cdd7408fcad31b111b51481c7aa",
   "pack_tool_version": "beatscript-serve-ontology-fork/1",
-  "pack_triples": 21072,
+  "pack_triples": 21177,
   "license": "CC0-1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
   "certificate_scope": "RDFS and OWL 2 RL schema rules only (rdfs2, rdfs3, rdfs5, rdfs7, rdfs9, rdfs11, eq-sym, prp-inv1, prp-inv2, prp-symp, prp-trp, scm-dom1, scm-dom2, scm-eqc1, scm-eqp1, scm-rng1, scm-rng2); other OWL axioms are not covered",
   "files": {
-    "cert/asserted.sha256": "ace4affbcda5e66a4bce53bbcf720b6bfee4fd9c7bfda91c2cda2845c9acaf7c",
-    "cert/asserted.tsv": "869d9e3a35f0747ec9b9db7f4920af902b6ad6703d8815cc369da56cfbc982b1",
-    "cert/derivations.tsv": "2fd85dfcf012e618c93a41b7e2ad8cc2569f679a0489a7c737f369dd0c7ee3fe",
+    "cert/asserted.sha256": "e5a4982ac4afab332edd1642e29eec03204a7537ddaa805e31cd3b4ca19aa2cf",
+    "cert/asserted.tsv": "fb367881fe32ed16bb82ac9a4d1fbbd1db43d394ac0b4a67c512cdb12b81628c",
+    "cert/derivations.tsv": "d7eeba272de59a6b4e5e6a851f99d3a72f492d4c8281f0d4e30059a1b4960849",
     "cert/scope.tsv": "2464cd751287051b9afdf7bb23ba05e2177452247a6e29fa155092434f487946",
-    "ns.jsonld": "6336a1acbe3e06e5ca90ec502f5aa6e829a3142bd095b715966e46ad987916b9",
-    "ns.nt": "22934a112a462f61d605e59ccd71049c46a8059d1dee204aaa46517d7b4ebb6a",
-    "ns.rdf": "b97c219e9b7a6e1fdb71bd6f1a2514b3635a189ebaa2c4677cfa86c483d0118f",
-    "ns.ttl": "d75911d86fa004af7ffb30c8bc2864912ab6410b632c810348fc94b7cbd9e7dc",
-    "pack.json": "4c2489655ce6a29f0b792568f3f59c7e497701dbfeaa2d4d467a60261d42f0b3"
+    "ns.jsonld": "df816af6fa05b6494005f080b579fda4641de2069aa98540d3be868d519ab1ed",
+    "ns.nt": "263cff257f3dfdc8f1f7e39787ea1fe2ab1bba1413348b43e83284a35132e3d4",
+    "ns.rdf": "8be883745f61375a8ff4f9442c4081a5a7fb6f8598775ae4e8a0476ad72285bd",
+    "ns.ttl": "77e91cffafbe07e07f5c76e23c1b7acd2a15fced3baafd8907cead03305ef7ae",
+    "pack.json": "a87f24c56b13b09fc17bf9c075eba648b119b374b0be8a0d7118111f7a49ba6b"
   }
 }
