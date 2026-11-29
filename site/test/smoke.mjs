@@ -281,7 +281,10 @@ try {
     await shot(6, 'open-link');
     await page.eval('[...document.querySelectorAll("#banner button")].find(b=>b.textContent==="Play").click()');
     await page.waitFor('document.getElementById("btn-play").classList.contains("on")', 8000);
-    check('the banner\'s Play starts it (the stream, at once)', (await page.eval('__app.driver.kind')) === 'stream');
+    // the button lights as soon as the press is taken, a stream that is still starting included (updateTransport: playing or
+    // pendingPlayer, lit by any redraw, such as the engine coming ready); the source is the driver's once it has started
+    const bannerKind = await page.waitFor('__app.driver.kind', 8000).catch(() => null);
+    check('the banner\'s Play starts it (the stream, at once)', bannerKind === 'stream', String(bannerKind));
     await page.key('Escape');
     // a link whose CID is not its text's is refused loudly
     const bad = frag.replace(/#z(.)/, (m, c) => `#z${c === '4' ? '5' : '4'}`);
