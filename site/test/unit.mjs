@@ -3725,3 +3725,218 @@ test('engine worklet: a move op arms the MoveScheduler, which acts through the D
   quantum();
   assert.deepEqual(calls, ['param A eqLow 0.6', 'param A eqLow 0', 'param A eqLow 0.6', 'param B eqLow 0']);
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// drafts and marks (library-model.js, library.js; docs/MARKS.md): the phone's rules, the account sync
+// ---------------------------------------------------------------------------------------------------------------
+
+const LM = await J('library-model.js');
+const CA = 'z4EBG9j6QXgY1YzgWMp8tdV3cWznt6reFvfEE5WVF5pA5Nm9G3R';
+const CB = 'z4EBG9j2S47J8ducGMzvAUXbt7cL8JNj8r5WiCi1DxupYtRtvK4';
+const CC = 'z4EBG9jGQynCTG74PKpp7FVKPg6rKBuA6JzPSYrD7ShfuFnbQ6G';
+const mk = (cid, bar, beat, at, extra = {}) => ({ cid, title: 't', bar, beat, at, source: 'engine', via: 'web', ...extra });
+
+test('library: a draft reads its program as the phone does (name, genre, tempo, key; untitled by short CID)', () => {
+  const d = LM.makeDraft('#! beatscript 2\n#! name: night drive\n#! genre: Techno\ntempo 128\nkey Am:dorian\ndeck A: kick x\n', CA, 5);
+  assert.deepEqual(d, { cid: CA, title: 'night drive', genre: 'techno', key: 'am:dorian', at: 5, bpm: 128 });
+  const u = LM.makeDraft('deck A: gen@1 dubstep seed=3\n', CB, 6);
+  assert.equal(u.title, `untitled ${CB.slice(0, 8)}…${CB.slice(-4)}`);
+  assert.equal(u.genre, 'dubstep');
+  assert.equal(u.bpm, undefined);
+});
+
+test('library: one draft per title (the newest version), untitled per CID, newest first, at most 40', () => {
+  let ds = [];
+  ds = LM.addDraft(ds, { cid: CA, title: 'a', at: 1 });
+  ds = LM.addDraft(ds, { cid: CB, title: 'a', at: 2 }); // the same title, a new version
+  assert.deepEqual(ds.map((d) => d.cid), [CB]);
+  ds = LM.addDraft(ds, { cid: CA, title: 'untitled x', at: 3 });
+  ds = LM.addDraft(ds, { cid: CC, title: 'untitled x', at: 4 }); // untitled: per CID, so both stay
+  assert.deepEqual(ds.map((d) => d.cid), [CC, CA, CB]);
+  // from the account, an older draft of a slot is ignored, whatever order they come in
+  assert.deepEqual(LM.addDraft(ds, { cid: CA, title: 'a', at: 1 }, 40, { onlyNewer: true }), ds);
+  let many = [];
+  for (let i = 0; i < 50; i++) many = LM.addDraft(many, { cid: `${CA.slice(0, -2)}${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`, title: `t${i}`, at: i });
+  assert.equal(many.length, LM.KEEP_DRAFTS);
+  assert.equal(many[0].title, 't49');
+});
+
+test('library: a mark is named by (cid, bar, beat to a hundredth, at); the same mark twice is one; at most 500', () => {
+  let ms = LM.addMark([], mk(CA, 3, 2.5, 10));
+  ms = LM.addMark(ms, mk(CA, 3, 2.501, 10)); // the same to a hundredth
+  assert.equal(ms.length, 1);
+  ms = LM.addMark(ms, mk(CA, 3, 2.5, 11));
+  assert.deepEqual(ms.map((m) => m.at), [11, 10]);
+  let many = [];
+  for (let i = 0; i < 520; i++) many = LM.addMark(many, mk(CA, 1, 1, i));
+  assert.equal(many.length, LM.KEEP_MARKS);
+  assert.equal(many[0].at, 519);
+});
+
+test('library: where the listener is (1-based bar and beat as the header shows it), the label, the link', () => {
+  assert.deepEqual(LM.barBeat(0), { bar: 1, beat: 1 });
+  assert.deepEqual(LM.barBeat(32.5625), { bar: 33, beat: 3.25 });
+  assert.deepEqual(LM.barBeat(-2), { bar: 1, beat: 1 }); // a count-in is bar 1
+  assert.deepEqual(LM.barBeat(4.9999), { bar: 5, beat: 4.99 });
+  assert.equal(LM.markLabel(mk(CA, 33, 3.25, 1, { section: 'drop' })), 'bar 33 beat 3 · drop');
+  assert.equal(LM.markBeat({ bar: 33, beat: 3.25 }), 130.25);
+  assert.equal(LM.markHref(mk(CA, 33, 1, 1)), `/?cid=${CA}#bar=33`);
+  assert.equal(LM.parseBarHash('#bar=33'), 33);
+  assert.equal(LM.parseBarHash('bar=1'), 1);
+  for (const bad of ['#bar=0', '#bar=-1', '#bar=x', '#bar=1000001', `#${CA}`, '', null]) assert.equal(LM.parseBarHash(bad), null, String(bad));
+});
+
+test('library sync: the body sends only what is new here, never a private program, never what the account refused', () => {
+  let lib = LM.emptyLibrary();
+  lib.marks = [mk(CA, 1, 1, 1), mk(CB, 2, 1, 2, { private: true }), mk(CC, 3, 1, 3, { synced: true }), mk(CA, 4, 1, 4, { skipped: 'license' })];
+  lib.drafts = [{ cid: CA, title: 'a', at: 1 }, { cid: CB, title: 'p', at: 2, private: true }];
+  const b = LM.syncBody(lib);
+  assert.equal(b.since, undefined);
+  assert.deepEqual(b.marks, [{ cid: CA, title: 't', bar: 1, beat: 1, at: 1, source: 'engine', via: 'web' }]);
+  assert.deepEqual(b.drafts, [{ cid: CA, title: 'a', at: 1 }]);
+  assert.equal(b.removed, undefined);
+  // a removal is sent, unless its program was private (it never reached the account)
+  lib = LM.removeMark(lib, lib.marks[0]);
+  lib = LM.removeMark(lib, lib.marks[0]); // the private one
+  lib = LM.removeDraft(lib, lib.drafts[1]);
+  assert.deepEqual(LM.syncBody(lib).removed, { marks: [{ cid: CA, bar: 1, beat: 1, at: 1 }], drafts: [] });
+  assert.ok(!JSON.stringify(LM.syncBody(lib)).includes(CB), 'nothing of the private program');
+});
+
+test('library sync: the answer marks what was stored, keeps what was refused, pulls, removes, resets; applying it twice is the same', () => {
+  let lib = LM.emptyLibrary();
+  lib.cursor = '7';
+  lib.marks = [mk(CA, 1, 1, 10), mk(CB, 2, 1, 11), mk(CC, 9, 1, 5, { synced: true })];
+  lib.drafts = [{ cid: CA, title: 'a', at: 10 }];
+  lib.outbox = { marks: [{ cid: CC, bar: 8, beat: 1, at: 4 }], drafts: [] };
+  const sent = LM.syncBody(lib);
+  assert.equal(sent.since, '7');
+  const ans = {
+    cursor: '12', reset: false,
+    marks: [{ id: 'mk_1', ...mk(CA, 1, 1, 10) }, { id: 'mk_2', ...mk(CA, 5, 2, 20, { via: 'car', source: 'render' }) }],
+    drafts: [{ id: 'dr_1', cid: CA, title: 'a', at: 10 }, { id: 'dr_2', cid: CB, title: 'from the phone', at: 30 }],
+    removed: { marks: [{ id: 'mk_9', cid: CC, bar: 9, beat: 1, at: 5 }], drafts: [] },
+    skipped: [{ cid: CB, code: 'not_stored', message: 'no program' }],
+  };
+  const a = LM.applySync(lib, sent, ans);
+  assert.equal(a.cursor, '12');
+  const byAt = Object.fromEntries(a.marks.map((m) => [m.at, m]));
+  assert.equal(byAt[10].synced, true);
+  assert.equal(byAt[10].id, 'mk_1');
+  assert.equal(byAt[11].skipped, 'not_stored');
+  assert.equal(byAt[20].via, 'car');
+  assert.equal(byAt[5], undefined, 'the account removed it');
+  assert.deepEqual(a.drafts.map((d) => d.title), ['from the phone', 'a']);
+  assert.deepEqual(a.outbox, { marks: [], drafts: [] }, 'the sent removals left the outbox');
+  assert.deepEqual(LM.applySync(a, sent, ans), a, 'idempotent');
+  assert.equal(LM.hasPending(a), false);
+  // reset: the account's lists are the whole library; what was synced and is not there goes, the rest stays
+  const r = LM.applySync(a, {}, { cursor: '40', reset: true, marks: [{ id: 'mk_2', ...mk(CA, 5, 2, 20) }], drafts: [] });
+  assert.deepEqual(r.marks.map((m) => m.at).sort(), [11, 20]);
+  assert.deepEqual(r.drafts, []);
+  assert.equal(LM.applySync(r, {}, null), r, 'no answer, no change');
+});
+
+test('library: stored and read back, anything malformed dropped; the JSON-LD names bs:Draft and bs:Mark and leaves out private ones', () => {
+  const lib = LM.emptyLibrary();
+  lib.marks = [mk(CA, 3, 1, 1795990000000, { section: 'drop' }), mk(CB, 1, 1, 2, { private: true })];
+  lib.drafts = [{ cid: CA, title: 'a', at: 1795980000000, bpm: 128 }];
+  lib.cursor = '3';
+  const back = LM.readLibrary(JSON.stringify(lib));
+  assert.deepEqual(back, lib);
+  const junk = LM.readLibrary(JSON.stringify({ marks: [{ cid: 'nope', bar: 1, beat: 1, at: 1 }, null], drafts: 'x', cursor: '../', outbox: 5 }));
+  assert.deepEqual(junk, LM.emptyLibrary());
+  assert.deepEqual(LM.readLibrary('{not json'), LM.emptyLibrary());
+  const ld = LM.libraryLd(lib, 'https://beatscript.app');
+  assert.equal(ld['@context'].bs, LM.LD_NS);
+  assert.deepEqual(ld['@graph'].map((x) => x['@type']), ['bs:Draft', 'bs:Mark']);
+  assert.equal(ld['@graph'][1]['bs:program']['@id'], `https://beatscript.app/p/${CA}`);
+  assert.equal(ld['@graph'][1]['schema:url'], `https://beatscript.app/?cid=${CA}#bar=3`);
+  assert.ok(!JSON.stringify(ld).includes(CB));
+});
+
+test('library (page side): a private build is a draft here that is never sent; a sync pushes, pulls and stores a refused mark once', async () => {
+  const { Library, sectionLine } = await J('library.js');
+  const store = new Map();
+  const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+  const calls = [];
+  const events = [];
+  const app = {
+    user: null,
+    emit: (t) => events.push(t),
+    api: {
+      marksSync: async (body) => {
+        calls.push(['sync', body]);
+        const first = calls.filter((c) => c[0] === 'sync').length === 1;
+        // the first time the account has no copy of the marked program: the mark is skipped (and not answered as stored)
+        return { cursor: String(calls.length), marks: first ? [] : body.marks || [], drafts: first ? [] : body.drafts || [], removed: { marks: [], drafts: [] }, skipped: first ? (body.marks || []).map((m) => ({ cid: m.cid, code: 'not_stored', message: 'x' })) : [] };
+      },
+      putProgram: async (cid, text) => { calls.push(['put', cid, text]); return {}; },
+    },
+  };
+  let t = 1000;
+  const lib = new Library(app, { storage, now: () => t });
+  lib.recordDraft('#! visibility: private\n#! name: secret\ndeck A: kick x\n', CB, true);
+  lib.recordDraft('#! name: open\ndeck A: kick x\n', CA, false);
+  lib.addMark(mk(CA, 2, 1, 50), '#! name: open\ndeck A: kick x\n');
+  clearTimeout(lib._timer);
+  assert.equal(await lib.sync(), false, 'signed out: nothing is sent');
+  assert.equal(calls.length, 0);
+  assert.match(lib.statusLine(), /Sign in to keep/);
+  app.user = { id: 'ed25519:aa' };
+  await lib.sync();
+  clearTimeout(lib._timer);
+  const body = calls[0][1];
+  assert.deepEqual(body.drafts.map((d) => d.cid), [CA]);
+  assert.ok(!JSON.stringify(body).includes(CB), 'the private draft stays here');
+  // the mark was refused as not stored: its public program was stored, and the next sync sends it again
+  assert.deepEqual(calls[1], ['put', CA, '#! name: open\ndeck A: kick x\n']);
+  await lib.sync();
+  clearTimeout(lib._timer);
+  assert.equal(calls[2][1].marks.length, 1);
+  assert.deepEqual(calls[2][1].drafts.map((d) => d.cid), [CA], 'its draft goes again too');
+  assert.equal(lib.marks[0].synced, true);
+  assert.match(lib.statusLine(), /Synced with your account just now/);
+  // kept across a reload
+  const again = new Library(app, { storage, now: () => t });
+  assert.deepEqual(again.drafts.map((d) => d.title), ['open', 'secret']);
+  assert.equal(again.text(CA), '#! name: open\ndeck A: kick x\n');
+  assert.ok(events.includes('library'));
+  // network down: quiet, said in the status line
+  app.api.marksSync = async () => { const e = new Error('offline'); e.code = 'network'; throw e; };
+  t += 1;
+  lib.removeMark(lib.marks[0]);
+  clearTimeout(lib._timer);
+  assert.equal(await lib.sync(), false);
+  assert.match(lib.statusLine(), /no network/);
+  assert.equal(LM.syncBody(lib.lib).removed.marks.length, 1, 'the removal waits in the outbox');
+  assert.equal(sectionLine('deck A: x\n  drop {\n', 'drop'), 1);
+  assert.equal(sectionLine('deck A: x\n', 'drop'), null);
+});
+
+test('library: the shadow run finds a line that sounds at a bar, or says it cannot (never throws)', async () => {
+  const { lineAtBeat } = await J('library.js');
+  const { STARTER: text } = await J('starter.js');
+  const line = lineAtBeat(facade, text, 4 * 2, 120);
+  assert.ok(line === null || (Number.isInteger(line) && line >= 0 && line < text.split('\n').length), String(line));
+  assert.equal(lineAtBeat(facade, 'this is not a program {{{', 0, 120), null);
+  assert.equal(lineAtBeat(null, text, 0), null);
+});
+
+test('library in the page: the menu button says "marks", the heart is in the transport hidden, and the api posts the sync', async () => {
+  const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+  const btn = html.match(/<button[^>]*id="btn-marks"[^>]*>.*?<\/button>/s)[0];
+  assert.match(btn, /<span class="lbl">marks<\/span>/);
+  assert.match(btn, /title="Drafts and marks: what you built and the spots you marked while listening"/);
+  const heart = html.match(/<button[^>]*id="btn-mark"[^>]*>/)[0];
+  assert.match(heart, /\shidden[\s>]/);
+  assert.match(heart, /aria-label="Mark this"/);
+  assert.ok(html.indexOf('id="btn-play"') < html.indexOf('id="btn-mark"') && html.indexOf('id="btn-mark"') < html.indexOf('id="t-hint"'));
+  const src = fs.readFileSync(path.join(web, 'js', 'panels.js'), 'utf8');
+  assert.match(src, /marks: 'Drafts and marks'/);
+  const calls = [];
+  const { makeApi } = await J('api.js');
+  const api = makeApi({ fetchFn: async (u, init) => { calls.push([init.method, u, init.body]); return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }); } });
+  await api.marksSync({ since: '3' });
+  assert.deepEqual(calls[0], ['POST', '/api/marks/sync', '{"since":"3"}']);
+});

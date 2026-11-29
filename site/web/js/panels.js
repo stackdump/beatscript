@@ -10,6 +10,7 @@ import { prefGet, prefSet, prefRemove } from './prefs.js';
 // the seeded generator's genres (beatscript-api::generate::genres, beats' catalogue): one list, shared with the radio's genre knob
 import { SEEDED_GENRES } from './station-model.js';
 import { generateBody } from './generate.js';
+import { libraryBody } from './library.js';
 
 const GENRES = ['ambient', 'dnb', 'dubstep', 'house', 'techno', 'trance', 'lofi', 'jazz', 'bossa', 'funk', 'hardcore', 'breakbeat', 'synthwave', 'garage'];
 
@@ -26,17 +27,35 @@ export class Panels {
       if (this.current === 'phone' && type === 'user') { this.phoneStop(); this.render(); }
       if ((this.current === 'compose' || this.current === 'user') && type === 'user') this.render();
       if (this.current === 'compose' && (type === 'check' || type === 'program')) this.refreshFork();
+      // the library changed (a mark, a removal, a sync): the list follows, without taking the focus
+      if (this.current === 'marks' && (type === 'library' || type === 'user')) this.quietRender();
+      if (this.current === 'marks' && type === 'library-status') this.libraryStatus();
     });
   }
 
   show(which) {
-    const tb = { generate: 'btn-generate', compose: 'btn-compose', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
+    const tb = { generate: 'btn-generate', compose: 'btn-compose', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', marks: 'btn-marks', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
     if (this.current === which) return this.close();
     this.close();
     this.current = which;
     this.trigger = this.el[tb];
     this.trigger.setAttribute('aria-expanded', 'true');
     this.render();
+    // opening the library pulls what the account has (the phone's marks) and sends what is new here
+    if (which === 'marks') this.app.library.sync().catch(() => {});
+  }
+
+  /** Re-render without moving the focus (the library changed under an open panel). */
+  quietRender() {
+    const was = this._noFocus;
+    this._noFocus = true;
+    try { this.render(); } finally { this._noFocus = was; }
+  }
+
+  /** Only the library's status line (a sync started or ended). */
+  libraryStatus() {
+    const n = this.el['drawer-body'].querySelector('.lib-status');
+    if (n) n.textContent = this.app.library.statusLine();
   }
 
   close() {
@@ -48,7 +67,7 @@ export class Panels {
     const inPanel = !ae || ae === document.body || this.el.drawer.contains(ae) || !!(this.app.pop && this.app.pop.contains(ae));
     this.el.drawer.hidden = true;
     this.popClose();
-    for (const b of ['btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
+    for (const b of ['btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-marks', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
     const was = this.trigger;
     this.current = null;
     this.trigger = null;
@@ -73,9 +92,9 @@ export class Panels {
     if (w === 'export') return this.exportPanel();
     if (w === 'open') return this.open();
     const body = this.el['drawer-body'];
-    const title = { generate: 'Generate', compose: 'Compose', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', user: this.app.user ? 'Account' : 'Sign in' }[w];
+    const title = { generate: 'Generate', compose: 'Compose', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', marks: 'Drafts and marks', user: this.app.user ? 'Account' : 'Sign in' }[w];
     this.el['drawer-title'].textContent = title;
-    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'compose' ? this.composeBody() : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : this.userBody()));
+    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'compose' ? this.composeBody() : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : w === 'marks' ? libraryBody(this) : this.userBody()));
     this.el.drawer.hidden = false;
     this.popClose();
     const first = body.querySelector('textarea:not(:disabled), input:not(:disabled), select:not(:disabled), button:not(:disabled)'); // a disabled control cannot take the focus
