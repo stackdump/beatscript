@@ -103,5 +103,9 @@ export function makeApi({ base = '', fetchFn = (...a) => fetch(...a) } = {}) {
     devices: () => req('GET', '/api/devices'),
     unpairDevice: rejecting((id) => req('DELETE', `/api/devices/${sidSeg(id)}`)),
     pushDevice: rejecting((id, body) => req('POST', `/api/devices/${sidSeg(id)}/push`, { json: body })),
+    // drafts and marks on the account (docs/MARKS.md): one round trip pushes what is new here and pulls what changed since `since`
+    marksSync: (body) => req('POST', '/api/marks/sync', { json: body || {} }),
+    marksList: () => req('GET', '/api/marks'),
+    draftsList: () => req('GET', '/api/drafts'),
   };
 }

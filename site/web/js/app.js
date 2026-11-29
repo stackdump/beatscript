@@ -33,6 +33,8 @@ import { Scrubber } from './scrub.js';
 import { prefGet, prefSet } from './prefs.js';
 import { STARTER } from './starter.js';
 import { storedText } from './provenance-model.js';
+import { Library, lineAtBeat, sectionLine } from './library.js';
+import { barBeat, markLabel, markBeat, programMeta, parseBarHash, shortCid as libCid } from './library-model.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -84,6 +86,9 @@ export class App {
       onChange: () => this.renderUpNext(),
     });
     this._queuedItem = null;
+    // the drafts built here and the marks made while listening (library.js): this browser's copy, synced to the account when signed in
+    this.library = new Library(this);
+    this._playTrigger = null;
   }
 
   // ---- boot --------------------------------------------------------------------------------------------
@@ -127,7 +132,7 @@ export class App {
   }
 
   dom() {
-    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-engine', 'src-stream', 'src-render', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-user', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools'];
+    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-engine', 'src-stream', 'src-render', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools'];
     this.el = {};
     for (const id of ids) this.el[id] = $(id);
     this.lights = [...this.el['h-phrase'].children];
@@ -152,6 +157,11 @@ export class App {
     el['btn-phone'].addEventListener('click', () => this.panel('phone'));
     el['btn-beta'].addEventListener('click', () => this.panel('beta'));
     el['btn-user'].addEventListener('click', () => this.panel('user'));
+    el['btn-marks'].addEventListener('click', () => this.panel('marks'));
+    el['btn-mark'].addEventListener('click', () => this.markNow().catch((e) => this.showError(e)));
+    // signed in (now, or on load): the library syncs with the account; back online, it tries again
+    this.on((type) => { if (type === 'user' && this.user && !this.record) this.library.scheduleSync(800); });
+    window.addEventListener('online', () => { if (this.user) this.library.scheduleSync(500); });
     el['drawer-close'].addEventListener('click', () => this.closePanel());
     // narrow screens: the tools are in a menu (css shows the button); picking one closes it, as do Esc and a click elsewhere
     el['btn-menu'].addEventListener('click', () => this.setMenu(el['btn-menu'].getAttribute('aria-expanded') !== 'true'));
@@ -241,6 +251,9 @@ export class App {
       this.stop();
     } else if (!typing && !mod && !e.altKey && (e.key === 'l' || e.key === 'L')) {
       this.setFollow(!this.follow.on);
+    } else if (!typing && !mod && !e.altKey && (e.key === 'm' || e.key === 'M') && this.isPlaying()) {
+      e.preventDefault();
+      this.markNow().catch((err) => this.showError(err)); // the heart: Mark this
     } else if (!typing && !mod && !e.altKey && (e.key === 'g' || e.key === 'G')) {
       e.preventDefault();
       this.panel('generate'); // the seeded generator (generate.js): G opens and closes it
@@ -350,12 +363,14 @@ export class App {
     const q = this.q;
     // shared into the installed app (manifest share_target: ?share_url=, share_text=, share_title=): open what was shared
     if (await openShared(this)) return;
+    // /?cid=<CID>#bar=<N>: a mark's link (docs/MARKS.md) opens the program with the caret at that bar
+    const atBar = parseBarHash(location.hash);
     try {
       // the server put the program in the page (<beatscript-view data-editor>, /?cid=<CID>): load it from there
       const embedded = readProgramView(document);
-      if (embedded && !q.get('example')) return await this.loadEmbedded(embedded);
-      if (q.get('example')) return await this.loadExample(q.get('example'), { quiet: true });
-      if (q.get('cid')) return await this.loadByCid(q.get('cid'));
+      if (embedded && !q.get('example')) { await this.loadEmbedded(embedded); return this.openAtBar(atBar); }
+      if (q.get('example')) { await this.loadExample(q.get('example'), { quiet: true }); return this.openAtBar(atBar); }
+      if (q.get('cid')) { await this.loadByCid(q.get('cid')); return this.openAtBar(atBar); }
     } catch (e) {
       this.showError(e);
       return;
@@ -437,6 +452,12 @@ export class App {
 
   /** #<CID>.<packed> (decode and verify, never play by itself) or a bare #<CID> (fetch it). */
   async openHash() {
+    // #bar=<N>: the caret to that bar of the program in the editor (a mark's link), not a program link
+    const bar = parseBarHash(location.hash);
+    if (bar != null) {
+      history.replaceState(null, '', location.pathname + location.search); // used: the same link again opens there again
+      return this.openAtBar(bar);
+    }
     const frag = fragmentOf(location.hash); // a malformed %-escape (#%) is a mangled link, not a crash
     if (!frag) return;
     await this.openAny(frag, { from: 'link' });
@@ -730,6 +751,7 @@ export class App {
     }
     if (this.busy) return;
     this.busy = true;
+    this._playTrigger = trigger;
     try {
       this.ensureAudio();
       this.watchAudio();
@@ -757,6 +779,7 @@ export class App {
       this.showError(e);
     } finally {
       this.busy = false;
+      this._playTrigger = null;
     }
   }
 
@@ -953,6 +976,7 @@ export class App {
   afterEval(text, report, res) {
     this.evalReport = report;
     this.cid = report.cid;
+    this.noteDraft(text, report);
     if (this.driver.run !== this._lastRun) {
       this._lastRun = this.driver.run;
       this.upNext.startTrack(this._queuedItem, report, 0);
@@ -1292,6 +1316,8 @@ export class App {
     el['btn-play'].classList.toggle('on', going);
     el['btn-play'].setAttribute('aria-label', going ? 'Stop' : 'Play');
     el['btn-play'].title = going ? 'Stop (Esc)' : 'Evaluate and play (Cmd/Ctrl+Enter)';
+    // the heart: while a program plays, keep this spot to change later (the same Mark this as the phone's)
+    el['btn-mark'].hidden = !playing || this.record || !(this.driver && this.driver.evalCid);
     const eng = this.engineSrc ? 'ready' : this.engineState;
     const pending = this.pendingPlayer && this.pendingPlayer.kind === 'render' ? this.pendingPlayer : null;
     const kind = pending ? 'render' : playing ? this.driver.kind : this.sourcePref === 'auto' ? (this.engineSrc ? 'engine' : 'stream') : this.sourcePref;
@@ -1421,6 +1447,72 @@ export class App {
     const up = r.from_cid && r.from_cid !== r.cid ? ` · upgraded to BeatScript 2 (was ${shortCid(r.from_cid)})` : '';
     this.toast(`Formatted · ${shortCid(r.cid)}${up}${n ? ` · ${n} comment${n === 1 ? '' : 's'} dropped (the canonical form has none; Cmd/Ctrl+Z restores them)` : ''}`, 'ok');
     this.runCheckNow();
+  }
+
+  // ---- drafts and marks (library.js, docs/MARKS.md) -------------------------------------------------------------------------------
+
+  /** A build from the editor (Cmd+Enter, Play, an opened or composed program): it becomes a draft. Not a scrub, the queue or record mode. */
+  noteDraft(text, report) {
+    const trig = this._playTrigger;
+    if (this.record || this.manual || this._queuedItem || (trig !== 'eval' && trig !== 'load') || !report || !report.cid) return;
+    this.library.recordDraft(text, report.cid, this.isPrivate(text, report));
+  }
+
+  /**
+   * The heart (Mark this): the playing program's CID and where it is, as the header shows it (1-based bar, beat to a
+   * hundredth), and what sounds. A public program is stored first when signed in (as streaming stores it) so the mark
+   * reaches the account; a private one's mark stays in this browser.
+   */
+  async markNow() {
+    const d = this.driver;
+    const f = d && d.last;
+    if (!d || !d.src || !d.evalCid || !f || !f.marks) return null;
+    const text = d.evalText;
+    const report = this.evalReport && this.evalReport.cid === d.evalCid ? this.evalReport : null;
+    const priv = this.isPrivate(text, report);
+    const { bar, beat } = barBeat(f.marks.bar);
+    const section = (f.status && f.status.section) || '';
+    const source = d.kind === 'stream' || d.kind === 'render' ? d.kind : 'engine';
+    const name = programMeta(text).name;
+    const m = { cid: d.evalCid, title: name || libCid(d.evalCid), bar, beat, at: Date.now(), source, via: 'web', ...(section ? { section } : {}), ...(priv ? { private: true } : {}) };
+    this.library.addMark(m, text);
+    this.toast(`Marked: ${m.title}, ${markLabel(m)}${priv ? '. The program is private, so the mark stays in this browser.' : ''}`, 'ok');
+    if (!priv && this.user && report && !this.stored.has(report.cid)) {
+      try { await this.ensureStored(report, text); } catch { /* refused or offline: the mark stays here, the sync says so */ }
+    }
+    return m;
+  }
+
+  /** A draft opened from the panel: its text here, else the server's copy by its CID. */
+  async openDraft(dr) {
+    const text = this.library.text(dr.cid);
+    if (text != null) this.setProgram(text, { cid: dr.cid });
+    else await this.loadByCid(dr.cid);
+    this.closePanel();
+  }
+
+  /** A mark opened from the panel: its program in the editor, the caret on the lines that sound at its bar. */
+  async openMark(m) {
+    const text = this.library.text(m.cid);
+    if (text != null && this.editor.text !== text) this.setProgram(text, { cid: m.cid });
+    else if (text == null && this.cid !== m.cid) await this.loadByCid(m.cid); // a mark from the phone: the account's public copy
+    this.closePanel();
+    this.openAtBar(m.bar, m.beat, m);
+  }
+
+  /**
+   * The caret to bar `bar` (beat `beat`) of the program in the editor: the first line that sounds there (a shadow run,
+   * no sound), else the mark's section line, else the top. Null `bar`: nothing.
+   */
+  openAtBar(bar, beat = 1, m = null) {
+    if (bar == null) return;
+    const text = this.editor.text;
+    const pos = { bar, beat };
+    let line = lineAtBeat(this.beatscript, text, markBeat(pos), (this.report && this.report.tempo) || 120);
+    if (line == null && m && m.section) line = sectionLine(text, m.section);
+    this.editor.jumpTo((line ?? 0) + 1, 1);
+    const label = m ? `Mark: ${m.title || libCid(m.cid)}, ${markLabel(m)}` : `Bar ${bar}`;
+    this.toast(`${label}. The caret is on ${line == null ? 'the top' : 'the first line that sounds there'}; press Play to hear it.`, 'info');
   }
 
   // ---- panels (compose, share, open, MCP, sign-in): loaded when first asked for ----------------------------------------------------

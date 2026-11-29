@@ -205,6 +205,17 @@ a.tb { text-decoration: none; color: inherit; }
 .play .ic-stop { display: none; }
 .play.on .ic-play { display: none; } .play.on .ic-stop { display: block; }
 .t-hint { color: var(--faint); font-size: 12px; white-space: nowrap; }
+.t-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--dim); flex: none; }
+.t-mark[hidden] { display: none; }
+.t-mark svg { width: 16px; height: 16px; fill: currentColor; }
+.t-mark:hover, .t-mark:focus-visible { color: var(--red); }
+.drawer .lib-h { margin: 6px 0 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+.drawer .lib-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.drawer .lib-row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.drawer .lib-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: none; font: inherit; cursor: pointer; }
+.drawer .lib-open:hover .lib-t { text-decoration: underline; }
+.drawer .lib-t { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drawer .lib-m { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .seg button { background: transparent; border: 0; padding: 5px 11px; font-size: 12.5px; color: var(--dim); }
 .seg button + button { border-left: 1px solid var(--line); }
@@ -316,6 +327,7 @@ a.tb { text-decoration: none; color: inherit; }
 
   .transport { flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 0; padding: 6px max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   .play { order: 1; width: 48px; height: 48px; }
+  .t-mark { order: 1; width: 44px; height: 44px; }
   .t-status { order: 2; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; flex: 0 1 auto; overflow: visible; font-size: 14px; color: var(--ink); }
   .t-status .st-long { display: none; }
   .t-status .st-short { display: inline; }
