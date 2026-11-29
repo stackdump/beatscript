@@ -221,7 +221,8 @@ As built (R2; `site/web/js/engine*.js`, tests `site/test/wasm-parity.mjs` and `e
 - `grid()` is advanced against the audio clock (shifted back by the output latency) and never runs past the next bar line by itself: the runtime counts a bar only when the worklet has reported it, so a section swap (the beat going back to the top) is not counted twice. The beat is `BeatState::of_net` (the transport's tick counts the step being played from 1: beat = (tick - 1 + phase) / 4), as the desktop's grid.
 - Which registry calls the engine honours and which it ignores (with one console note each) is the table at the top of `js/engine-calls.js`. In short: mixer (strip knobs, crossfader, master), deck play/stop, inserts filter/reverb/crush mapped onto the strip and master FX unit, and the FX unit's drive (`deck A: drive 0.6`, `master: drive 0.6`) as the engine's own `fx` action; everything else (delay, moves, loops, queue, auto-DJ, ...) is ignored.
 - `beatscript_share(text, sig, notes, origin?)` takes the site origin as an optional fourth argument; `beatscript_generation(text, scope|null, n)`; `BeatscriptRun` also has `check(text)` (eval's answer without staging).
-- Output buffer: the page's AudioContext asks for `latencyHint: 0.1` (was `'interactive'`). A quantum renders in ~0.3 ms, but the quantum in which a section's track lands (`install_step`'s last step) takes 20-26 ms on the audio thread, more than an interactive (~10 ms) or `'playback'` (~23 ms) buffer holds: every section change was a heard drop-out. `?latency=interactive|balanced|playback|<seconds>` overrides it. The landing step itself is the engine's (djrust) to split.
+- Output buffer: the page's AudioContext asks for `latencyHint: 0.1` (was `'interactive'`). A quantum renders in ~0.3 ms, but the quantum in which a section's track lands (`install_step`'s last step) takes 20-26 ms on the audio thread, more than an interactive (~10 ms) or `'playback'` (~23 ms) buffer holds: every section change was a heard drop-out. `?latency=interactive|balanced|playback|<seconds>` overrides it. The landing step itself is the engine's (djrust) to split: djrust branch `roadmap/r8-landing-spike` (R8) frees the track a landing replaced a few pieces a quantum and copies no share in the landing (~350 allocator calls where 2aeffaf made up to ~153 thousand; its `tests/landing_quantum.rs` gates it). Until the pin moves to that commit the landing is as described here.
+- Cold start (R8): `/` and `/p` carry a `<link rel=preload data-beatscript-wasm>` for `wasm/beatscript_bg.wasm?v=<its ETag>` (the server adds it; `js/wasm.js` fetches the URL it names), and `index.html` modulepreloads main.js, app.js, wasm.js and wasm/beatscript.js, so the module downloads while the HTML is parsed instead of after the import chain. A file asked for as `?v=<its ETag>` is `immutable` for a year; everything else stays `no-cache` + ETag. beatscript-serve gzips text of 1 KB or more itself (nginx's proxy does not), the wasm keeps its .br/.gz sidecars. h2 and brotli for the rest are nginx's.
 - Measuring: `test/audio-perf.mjs` plays a program on the real page and engine in headless Chrome and reads every `process()` call from a Chrome trace (wall and thread CPU time), `AudioContext.playbackStats` underruns, main-thread long tasks and, with `?perf=1` (`createEngine({perf})`, test only), the worklet's own report of its slow blocks and what they did. `test/engine-bench.mjs` times the same calls (render, tick, state, install_step, the landing step, prepare, BeatscriptRun.service/marks/status) in Node.
 - The wasm is built by `scripts/build-web-wasm.sh <dir>` (Rust worktree) into `site/web/wasm/` and is **not committed** (see "Public repo").
 
@@ -477,6 +478,59 @@ Page state is driven by the SSE events from the server (so MCP `eval`/`load`/`st
 - *`status()` is expensive* (it hashes every net: ~25 ms a call on a big song); the page asks for it at start, on a section change and every 8 bars, and carries bar/phrase/song_bar/section_bar/generation forward from `marks()` (~1 ms), so a frame costs ~1.5 ms.
 - *Read from the server:* `/api/info` `public_url` (share links), `compose.limits.max_prompt_chars`; optional response header `X-Btw-Bpm` on `/api/render` (else the program's `tempo`, else 120: a program with no `tempo` plays at the render's own tempo, which the page cannot know without it).
 - *Record mode* (the demo video; `site/tools/record-demo.mjs`): `?record=1&cid=<CID>|example=<name>` hides the chrome (a header, the editor, a slim transport bar), follow on, plays; `&clock=manual` uses no audio and no wall clock. `window.__btw`: `ready` (Promise), `setTime(s)`, `frame([s])` (one service+marks+paint pass, synchronous), `info()` -> `{cid,name,bpm,bars,seconds,sections}`, `reset()` (the runtime only counts forward: a rewind is a reset), `recorder.start()/stop()` (MediaRecorder on the master gain; `stop()` resolves to base64 webm/opus). Markers are inline styles written from `marks()` by one function of (marks, text, time): no CSS animation, no rAF dependence, the follow-scroll ease is computed from the fake clock; the same fake times are the same pixels (smoke step 9 compares screenshot hashes). Frames must be rendered in increasing time order.
+
+## The installed app (R15) — `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `js/pwa-model.js`
+
+The PWA is the front door and public test surface (plan item 10a, project-datum 6791). It is **ready for the real-device gate**
+(`docs/real-device-gate.md`: iPad mini Safari, a mid-range Android Chrome, a desktop), not the front door until that passes.
+
+- **Manifest** (`/manifest.webmanifest`, linked from `index.html` with the iOS `apple-touch-icon`): name BeatScript, `id`/`start_url`/`scope` `/`,
+  standalone, theme `#16213e` (the CSS's `--panel`, the page's `theme-color`), background `--bg`. Icons are generated from the site's own
+  art by `site/scripts/pwa-icons.mjs` (headless Chrome): `favicon.svg` (purpose any) and `icons/maskable.svg` (maskable, and the 180 px
+  apple-touch-icon); the PNGs are committed. `share_target` GET `/` with `share_url`/`share_text`/`share_title`; `launch_handler`
+  `focus-existing`; `handle_links: not-preferred`, so the installed web app never competes with the Android app's `/p` and `/pair` App Links
+  (assetlinks.json is unchanged and the worker never touches `/.well-known/`).
+- **One source for the precache list.** beatscript-serve serves `/sw.js` with its list written in (site.rs `Static::sw_script`, in place of
+  the `/*beatscript:assets*/null` marker): every file directly in `js/`, `css/`, `icons/`, plus `favicon.svg`, `index.html` (so a change to
+  the page alone is an update), `manifest.webmanifest`, `wasm/beatscript.js` and the wasm, each as `{path, v}` where `v` is R8's `file_tag` ETag, so `/<path>?v=<v>` is the immutable URL. A
+  changed file is a changed list, so a changed sw.js: that is how a browser finds an update. Served by anything else, the marker stays
+  `null` and the worker keeps nothing (also the way to switch the cache off in an emergency: ship a sw.js without the marker).
+- **Install is one version or nothing.** Each file is fetched at its `?v=` URL and kept only if the server answered it `immutable` (it does
+  only when v names the bytes it sends; mid-deploy it answers a stale v with the current bytes, `no-cache`), and `/` only if the wasm it
+  preloads is the listed one. Anything else fails the install, its cache is dropped, and the browser tries again on a later visit.
+- **Routing** (`sw.js` `route()`, tested in `site/test/pwa-unit.mjs`): a navigation to `/`, `/index.html` or `/p` (any query or fragment) is
+  the precached `/`, so the page, its modules and the wasm it preloads are always one version; shell files are cache first from the
+  precache, for the shell's windows and workers only (a window on another page, `/radio`, `/embed/…`, the docs, has the server's newest
+  HTML, so it gets the server's modules too); `/api/info`, `/api/examples`, `/api/instruments` and `/examples/<name>.beatscript` are network first with a public copy for
+  offline; **everything else passes** to the network untouched: anything not GET, other origins, any request with `Authorization`, the rest
+  of `/api/` (auth, devices, pair, session, programs, shares, render, compose, generate, private), `/p/<cid>` in every form, `/.well-known/`,
+  the docs, the radio. A response that says `private` or `no-store`, or is not a whole 200, is never kept. The JSON-LD, the docs and the
+  `/p/<cid>` pages are always the server's (crawlers never run the worker).
+- **Updates never interrupt playback.** A new worker installs in the background and waits. `js/pwa.js` offers "A new version of
+  BeatScript is ready" with Reload and Later only while nothing plays in **any** of the app's windows (they tell each other over the
+  BroadcastChannel `beatscript-pwa`; `pwa-model.js` `updateOffer`); if playing starts anywhere while it is offered, the offer steps aside
+  until everything stops. Reload tells the waiting worker to take over (`skip-waiting`); the new worker serves every window, so every
+  window reloads at once (a window that plays anyway, a race at the edge, reloads at its next stop). Each keeps its editor's text, name
+  and CID in sessionStorage across the reload (`RESTORE_KEY`, two minutes) and puts it back first thing (`openShared`): nothing written
+  is lost. Declined, it is not offered again in that page. The app checks for an update hourly while open, never while playing.
+- **Storage.** `navigator.storage.persist()` is asked once, only when the app was installed (display-mode standalone) or the person signed
+  in (the account key lives in this browser); never on a plain visit (`shouldPersist`).
+- **Offline notice.** While the network is gone the strip says what still works (editor, engine, examples already opened) and what needs
+  the network (sharing, stream, sign-in, compose, radio).
+- **No install nag.** Nothing listens for `beforeinstallprompt` (a unit test checks); installing is the browser's own menu.
+- **Share in.** `/?share_url=…` (or text, title) opens a link or CID with the page's `openAny` (a `/p/<CID>` URL on any host is that CID,
+  fetched and checked), or puts a shared program (text starting `#!`) in the editor; nothing plays; the share's parameters leave the
+  address. A launch into a running app (focus-existing) does the same through `launchQueue`.
+- **CSP: unchanged.** `worker-src 'self'` already allows `/sw.js`; `manifest-src` falls back to `default-src 'self'`; the worker fetches
+  only same-origin URLs (`connect-src 'self'`).
+- **Tests.** `node --test site/test/pwa-unit.mjs` (manifest, icons, routing table, decisions); `cargo test -p beatscript-serve --bins
+  sw_script` (the list is exactly the shell on disk, each `v` is its file's tag and its `?v=` URL is served immutable; the real site's
+  worker lists every shell file); `node site/test/pwa-browser.mjs --bin <beatscript-serve>` (headless Chrome: installable, precache equals
+  the list, nothing private kept, offline open and check, update waits while this or a second window plays, then reloads both to the new
+  cache with the edited text kept, share in); `deploy/live-checks.sh` checks the manifest, icons and sw.js's list live.
+- **What a PWA cannot do here** (the adopter tier keeps these: native iPad, Android, desktop): Web MIDI on iPadOS, reliable engine playback
+  with the screen locked or in the background on iOS (the stream on an `<audio>` element is the best a page gets), a web share target on
+  iOS, the touch DJ pages, local SoundFonts and HEOS.
 
 ## Cards (G4) — share previews in a BeatScript style
 Reuse beats' mechanism (`internal/share/share_page.go` for the `og:` / `twitter:` meta page, `internal/share/share_card_png.go` for the PNG: `fogleman/gg` + `golang.org/x/image` fonts, all already in `go.mod`;

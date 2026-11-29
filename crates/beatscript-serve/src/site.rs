@@ -5,6 +5,19 @@
 //! with a dotted segment or outside the directory is a 404 JSON, a directory is its `index.html`, `Cache-Control:
 //! no-cache` and a content ETag (sha256, 12 bytes, cached by size and mtime), `http.ServeContent`'s Range and
 //! If-None-Match, no Last-Modified. `/` and `/p` carry the generic share card (`card.InjectGeneric`).
+//!
+//! Beyond Go's, for a cold start (R8, plan item 10b):
+//! - a file asked for as `?v=<its ETag>` (the 24 hex digits) is `Cache-Control: public, max-age=31536000, immutable`:
+//!   that URL can only ever name these bytes. Any other `v`, or none, is `no-cache` as before.
+//! - `/` and `/p` carry `<link rel="preload" … data-beatscript-wasm>` for `wasm/beatscript_bg.wasm?v=<ETag>`, so the
+//!   module's 9 MB start downloading while the HTML is parsed, not after the import chain main.js → app.js → wasm.js →
+//!   beatscript.js; `js/wasm.js` fetches the URL the link names (and the browser caches it for good).
+//! - text (js, css, json, svg, md, …) of 1 KB or more is gzipped here for a client that takes gzip (nginx's proxy does
+//!   not: no `gzip_proxied`), cached by ETag. The wasm keeps its precompressed sidecars.
+//!
+//! The installed app (R15, plan item 10a): `/sw.js` is served with its precache list written in ([`Static::sw_script`]):
+//! the app shell ([`SHELL_DIRS`], [`SHELL_FILES`]), each file at the URL that names its bytes (`?v=<ETag>`, from the same
+//! `file_tag`). One source: a changed file is a changed list, so a changed sw.js, which is how a browser hears of an update.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -298,6 +311,44 @@ pub struct Static {
     /// The card meta goes into `/` and `/p` (Go does it once the card service is wired, which the deployed server is).
     inject: bool,
     etags: Mutex<HashMap<PathBuf, (u64, SystemTime, String)>>,
+    /// Gzipped text files, by path, for the ETag they were made from.
+    gz: Mutex<HashMap<PathBuf, (String, Bytes)>>,
+}
+
+/// What a versioned URL (`?v=<ETag>`) is cached for: a year, never revalidated.
+pub const CACHE_PINNED: &str = "public, max-age=31536000, immutable";
+
+/// The wasm module the page preloads (`index.html`'s `data-beatscript-wasm` link), under the site's root.
+pub const WASM_PATH: &str = "wasm/beatscript_bg.wasm";
+
+/// The service worker (R15), served with its precache list in place of [`SW_MARKER`].
+pub const SW_PATH: &str = "sw.js";
+
+/// What sw.js says where the list goes: `const ASSETS = /*beatscript:assets*/null;`. The marker and the `null` are replaced
+/// together, so the file served by anything else is a worker that keeps nothing.
+pub const SW_MARKER: &str = "/*beatscript:assets*/null";
+
+/// The app shell's directories under the root: every file directly in them is precached (no subdirectories, no dotfiles).
+pub const SHELL_DIRS: &[&str] = &["js", "css", "icons"];
+
+/// The app shell's single files under the root, precached when they are there (the wasm is built, never committed).
+/// index.html is listed so that a change to the page alone is a changed worker too (the worker serves `/` from its cache).
+pub const SHELL_FILES: &[&str] = &["favicon.svg", "index.html", "manifest.webmanifest", "wasm/beatscript.js", WASM_PATH];
+
+/// Text this small goes as it is.
+const GZIP_MIN: usize = 1024;
+
+/// Is a file of this extension text worth gzipping (the wasm has its own sidecars; media is compressed already)?
+fn gzippable(ext: &str) -> bool {
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "js" | "mjs" | "css" | "json" | "svg" | "md" | "txt" | "html" | "htm" | "webmanifest" | "map" | "beatscript" | "btw" | "ttl" | "jsonld" | "xml"
+    )
+}
+
+/// The value of `v` in a query string.
+fn version_of(query: Option<&str>) -> Option<&str> {
+    query?.split('&').find_map(|kv| kv.strip_prefix("v="))
 }
 
 /// `path.Clean`.
@@ -340,7 +391,80 @@ pub fn not_found() -> Response<Body> {
 impl Static {
     pub fn new(root: Option<PathBuf>, public_url: &str, inject: bool) -> Static {
         let root = root.map(|r| std::fs::canonicalize(&r).unwrap_or(r));
-        Static { root, public_url: public_url.to_string(), inject, etags: Mutex::new(HashMap::new()) }
+        Static { root, public_url: public_url.to_string(), inject, etags: Mutex::new(HashMap::new()), gz: Mutex::new(HashMap::new()) }
+    }
+
+    /// The ETag of the file at `full`, read only when its size or mtime changed since it was last tagged.
+    fn file_tag(&self, full: &Path) -> Option<String> {
+        let md = std::fs::metadata(full).ok().filter(|m| m.is_file())?;
+        let mtime = md.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+        if let Some((s, m, t)) = self.etags.lock().unwrap().get(full) {
+            if *s == md.len() && *m == mtime {
+                return Some(t.clone());
+            }
+        }
+        let data = std::fs::read(full).ok()?;
+        Some(self.etag(full, md.len(), mtime, &data))
+    }
+
+    /// The `<link rel="preload">` of the wasm, at the URL that names its bytes (`?v=<ETag>`); None without one.
+    pub fn wasm_preload(&self) -> Option<String> {
+        let full = self.root.as_ref()?.join(WASM_PATH);
+        let tag = self.file_tag(&full)?;
+        let v = tag.trim_matches('"');
+        Some(format!("<link rel=\"preload\" href=\"/{WASM_PATH}?v={v}\" as=\"fetch\" type=\"application/wasm\" crossorigin data-beatscript-wasm>"))
+    }
+
+    /// `data` (`full`, tagged `tag`) gzipped, made once per tag.
+    fn gzipped(&self, full: &Path, tag: &str, data: &[u8]) -> Bytes {
+        if let Some((t, b)) = self.gz.lock().unwrap().get(full) {
+            if t == tag {
+                return b.clone();
+            }
+        }
+        let b = Bytes::from(beatscript_serve::opendata::gzip(data));
+        self.gz.lock().unwrap().insert(full.to_path_buf(), (tag.to_string(), b.clone()));
+        b
+    }
+
+    /// The app shell the service worker precaches: (`/<path>`, its ETag's hex), sorted by path. The same `file_tag` that
+    /// makes `?v=` URLs immutable, so every entry's `<path>?v=<hex>` is a URL that is cached for good.
+    pub fn shell_assets(&self) -> Vec<(String, String)> {
+        let Some(root) = self.root.as_ref() else { return Vec::new() };
+        let mut rel: Vec<String> = Vec::new();
+        for d in SHELL_DIRS {
+            let Ok(rd) = std::fs::read_dir(root.join(d)) else { continue };
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                if name.starts_with('.') || !e.file_type().is_ok_and(|t| t.is_file()) {
+                    continue;
+                }
+                rel.push(format!("{d}/{name}"));
+            }
+        }
+        rel.extend(SHELL_FILES.iter().map(|f| f.to_string()));
+        rel.sort();
+        rel.dedup();
+        rel.into_iter()
+            .filter_map(|r| {
+                let tag = self.file_tag(&root.join(&r))?;
+                Some((format!("/{r}"), tag.trim_matches('"').to_string()))
+            })
+            .collect()
+    }
+
+    /// sw.js (`data`, as on disk) with its precache list in place of [`SW_MARKER`]: `{"version", "files": [{"path", "v"}]}`,
+    /// the version a hash of the list. Without the marker, the file as it is.
+    pub fn sw_script(&self, data: &[u8]) -> Vec<u8> {
+        let src = String::from_utf8_lossy(data);
+        if !src.contains(SW_MARKER) {
+            return data.to_vec();
+        }
+        let files: Vec<Value> = self.shell_assets().into_iter().map(|(path, v)| json!({ "path": path, "v": v })).collect();
+        let list = serde_json::to_string(&files).unwrap_or_else(|_| "[]".into());
+        let version = content::sha_hex(list.as_bytes(), 8);
+        let assets = format!("{{\"version\":\"{version}\",\"files\":{list}}}");
+        src.replacen(SW_MARKER, &assets, 1).into_bytes()
     }
 
     fn etag(&self, full: &Path, size: u64, mtime: SystemTime, data: &[u8]) -> String {
@@ -362,6 +486,11 @@ impl Static {
     /// [`serve`](Static::serve), with `view` (a program's `<beatscript-view>` block, djlive `progld`) put at the end of
     /// the body of `/` and `/p`: the editor loads it. The head, and its card meta, are as they always are.
     pub fn serve_with(&self, method: &Method, raw_path: &str, headers: &HeaderMap, view: Option<&str>) -> Response<Body> {
+        self.serve_full(method, raw_path, None, headers, view)
+    }
+
+    /// [`serve_with`](Static::serve_with), with the request's query (`v`: the ETag a versioned URL names).
+    pub fn serve_full(&self, method: &Method, raw_path: &str, query: Option<&str>, headers: &HeaderMap, view: Option<&str>) -> Response<Body> {
         if method != Method::GET && method != Method::HEAD {
             return method_not_allowed(method);
         }
@@ -386,17 +515,33 @@ impl Static {
             return not_found();
         }
         let Ok(data) = std::fs::read(&full) else { return not_found() };
-        let data = Bytes::from(data);
         let mtime = md.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-        let tag = self.etag(&full, md.len(), mtime, &data);
+        // the service worker carries the shell's list (R15): its bytes, and so its tag, change with any file in the shell
+        let sw = p == format!("/{SW_PATH}");
+        let (data, tag) = if sw {
+            let out = self.sw_script(&data);
+            let tag = format!("\"{}\"", content::sha_hex(&out, 12));
+            (Bytes::from(out), tag)
+        } else {
+            let data = Bytes::from(data);
+            let tag = self.etag(&full, md.len(), mtime, &data);
+            (data, tag)
+        };
         let mut h = HeaderMap::new();
-        h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+        // a URL that names these bytes (`?v=<ETag>`) never changes what it answers
+        let pinned = !sw && version_of(query).is_some_and(|v| v == tag.trim_matches('"'));
+        h.insert(header::CACHE_CONTROL, HeaderValue::from_static(if pinned { CACHE_PINNED } else { "no-cache" }));
         let ext = full.extension().and_then(|e| e.to_str()).unwrap_or("");
         let ct = content::type_by_ext(ext);
         let req = content::Req { method, headers };
         if self.inject && p == "/index.html" && url_path != "/index.html" {
             let path = if url_path.trim_end_matches('/') == "/p" { "/p" } else { "/" };
             let mut out = inject_generic(&data, &self.public_url, path);
+            if let Some(link) = self.wasm_preload() {
+                if let Some(at) = out.windows(7).position(|w| w == b"</head>") {
+                    out.splice(at..at, format!("{link}\n").into_bytes());
+                }
+            }
             if let Some(v) = view {
                 let at = out.windows(7).rposition(|w| w == b"</body>").unwrap_or(out.len());
                 out.splice(at..at, format!("{v}\n").into_bytes());
@@ -425,6 +570,20 @@ impl Static {
             }
             Sidecar::Refused => {
                 h.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
+            }
+            Sidecar::None if gzippable(ext) && data.len() >= GZIP_MIN => {
+                h.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
+                if accepts(ae, "gzip") {
+                    // the whole encoded file (as a sidecar is): its own ETag, the plain one's with -gz
+                    let gz = self.gzipped(&full, &tag, &data);
+                    h.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+                    h.insert(header::ETAG, HeaderValue::from_str(&format!("{}-gz\"", tag.trim_end_matches('"'))).unwrap());
+                    let mut rh = headers.clone();
+                    rh.remove(header::RANGE);
+                    let greq = content::Req { method, headers: &rh };
+                    let n = gz.len() as u64;
+                    return content::serve(h, &greq, n, Some(gz));
+                }
             }
             Sidecar::None => {}
         }
@@ -590,6 +749,180 @@ mod tests {
         std::fs::write(dir.path().join("js/app.js.gz"), b"GZ").unwrap();
         let (_, h, _) = get("/js/app.js", &[("accept-encoding", "gzip")]);
         assert_eq!(g(&h, header::CONTENT_ENCODING), "");
+    }
+
+    /// R15: `/sw.js` lists the app shell at the URLs that name its bytes, the same `file_tag` that pins `?v=` URLs: every
+    /// listed URL is served immutable, the list is exactly the shell on disk, and a changed file is a changed worker.
+    #[test]
+    fn sw_script_lists_the_versioned_shell() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        for sub in ["js", "css", "icons", "wasm", "docs"] {
+            std::fs::create_dir_all(d.join(sub)).unwrap();
+        }
+        std::fs::write(d.join("js/app.js"), "export const a = 1;\n").unwrap();
+        std::fs::write(d.join("js/.hidden.js"), "no").unwrap();
+        std::fs::create_dir_all(d.join("js/sub")).unwrap();
+        std::fs::write(d.join("js/sub/deep.js"), "no").unwrap();
+        std::fs::write(d.join("css/beatscript.css"), "body{}").unwrap();
+        std::fs::write(d.join("icons/icon-192.png"), b"\x89PNG-icon").unwrap();
+        std::fs::write(d.join("favicon.svg"), "<svg/>").unwrap();
+        std::fs::write(d.join("manifest.webmanifest"), "{}").unwrap();
+        std::fs::write(d.join(WASM_PATH), b"\0asm-M").unwrap();
+        std::fs::write(d.join("wasm/beatscript.js"), "export default 1;").unwrap();
+        std::fs::write(d.join("docs/page.html"), "not the shell").unwrap();
+        std::fs::write(d.join("index.html"), "<html><head></head><body></body></html>").unwrap();
+        let sw_src = "'use strict';\nconst ASSETS = /*beatscript:assets*/null;\nself.x = ASSETS;\n";
+        std::fs::write(d.join(SW_PATH), sw_src).unwrap();
+        let st = Static::new(Some(d.to_path_buf()), "https://x.test", true);
+        let get = |path: &str, query: Option<&str>| {
+            let r = st.serve_full(&Method::GET, path, query, &HeaderMap::new(), None);
+            let status = r.status().as_u16();
+            let hd = r.headers().clone();
+            let body = tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(axum::body::to_bytes(r.into_body(), usize::MAX)).unwrap();
+            (status, hd, body.to_vec())
+        };
+        let g = |h: &HeaderMap, n: header::HeaderName| h.get(n).map(|v| v.to_str().unwrap().to_string()).unwrap_or_default();
+        let assets_of = |body: &[u8]| -> Value {
+            let s = String::from_utf8(body.to_vec()).unwrap();
+            let at = s.find("const ASSETS = ").unwrap() + "const ASSETS = ".len();
+            let end = at + s[at..].find(";\n").unwrap();
+            serde_json::from_str(&s[at..end]).unwrap()
+        };
+        let (s, h, body) = get("/sw.js", None);
+        assert_eq!(s, 200);
+        assert_eq!(g(&h, header::CACHE_CONTROL), "no-cache");
+        assert!(g(&h, header::CONTENT_TYPE).starts_with("text/javascript"), "{h:?}");
+        let a = assets_of(&body);
+        let files: Vec<(String, String)> = a["files"].as_array().unwrap().iter().map(|f| (f["path"].as_str().unwrap().to_string(), f["v"].as_str().unwrap().to_string())).collect();
+        let paths: Vec<&str> = files.iter().map(|(p, _)| p.as_str()).collect();
+        // exactly the shell: the directories' own files and the single files, no dotfile, no subdirectory, no docs
+        assert_eq!(paths, ["/css/beatscript.css", "/favicon.svg", "/icons/icon-192.png", "/index.html", "/js/app.js", "/manifest.webmanifest", "/wasm/beatscript.js", "/wasm/beatscript_bg.wasm"]);
+        // each v is the file's own tag, and its versioned URL is the immutable one (one source: file_tag)
+        for (p, v) in &files {
+            let bytes = std::fs::read(d.join(p.trim_start_matches('/'))).unwrap();
+            assert_eq!(v, &content::sha_hex(&bytes, 12), "{p}");
+            let (s, h, b) = get(p, Some(&format!("v={v}")));
+            assert_eq!((s, g(&h, header::CACHE_CONTROL)), (200, CACHE_PINNED.to_string()), "{p}");
+            assert_eq!(b, bytes, "{p}");
+        }
+        // the page preloads the wasm at the URL the worker precached
+        let (_, _, page) = get("/", None);
+        let wasm_v = &files.iter().find(|(p, _)| p == "/wasm/beatscript_bg.wasm").unwrap().1;
+        assert!(String::from_utf8(page).unwrap().contains(&format!("/wasm/beatscript_bg.wasm?v={wasm_v}")));
+        // a changed file in the shell is a changed list, version and worker; the worker is never pinned
+        let v1 = a["version"].as_str().unwrap().to_string();
+        let t1 = g(&h, header::ETAG);
+        std::fs::write(d.join("js/app.js"), "export const a = 2;\n").unwrap();
+        let (_, h2, body2) = get("/sw.js", None);
+        let a2 = assets_of(&body2);
+        assert_ne!(a2["version"].as_str().unwrap(), v1);
+        assert_ne!(g(&h2, header::ETAG), t1);
+        let (_, h3, _) = get("/sw.js", Some(&format!("v={}", g(&h2, header::ETAG).trim_matches('"'))));
+        assert_eq!(g(&h3, header::CACHE_CONTROL), "no-cache");
+        // so does a change to the page alone
+        let (_, h4, _) = get("/sw.js", None);
+        std::fs::write(d.join("index.html"), "<html><head><title>new</title></head><body></body></html>").unwrap();
+        let (_, h5, _) = get("/sw.js", None);
+        assert_ne!(g(&h4, header::ETAG), g(&h5, header::ETAG));
+        // a worker without the marker is served as it is
+        std::fs::write(d.join(SW_PATH), "self.y = 1;\n").unwrap();
+        let (_, _, plain) = get("/sw.js", None);
+        assert_eq!(plain, b"self.y = 1;\n");
+    }
+
+    /// The real site's worker: every file in the shell directories of site/web is in the list, at its own tag.
+    #[test]
+    fn sw_script_on_the_real_site_lists_every_shell_file() {
+        let web = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/web");
+        let st = Static::new(Some(web.clone()), "https://beatscript.app", true);
+        let src = std::fs::read(web.join(SW_PATH)).unwrap();
+        assert_eq!(String::from_utf8_lossy(&src).matches(SW_MARKER).count(), 1, "sw.js must carry the marker once");
+        let listed: HashMap<String, String> = st.shell_assets().into_iter().collect();
+        let mut want = 0;
+        for d in SHELL_DIRS {
+            for e in std::fs::read_dir(web.join(d)).unwrap().flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                if name.starts_with('.') || !e.file_type().unwrap().is_file() {
+                    continue;
+                }
+                want += 1;
+                let bytes = std::fs::read(e.path()).unwrap();
+                assert_eq!(listed.get(&format!("/{d}/{name}")), Some(&content::sha_hex(&bytes, 12)), "{d}/{name}");
+            }
+        }
+        for f in SHELL_FILES {
+            if web.join(f).is_file() {
+                want += 1;
+                assert!(listed.contains_key(&format!("/{f}")), "{f}");
+            }
+        }
+        assert_eq!(listed.len(), want);
+        for need in ["/manifest.webmanifest", "/js/pwa.js", "/js/app.js", "/css/beatscript.css", "/icons/apple-touch-icon.png", "/index.html"] {
+            assert!(listed.contains_key(need), "{need}");
+        }
+        let out = String::from_utf8(st.sw_script(&src)).unwrap();
+        assert!(!out.contains(SW_MARKER));
+        assert!(out.contains("\"/js/pwa.js\""));
+    }
+
+    /// R8's cold start: a versioned URL is immutable, `/` preloads the wasm at its versioned URL, text is gzipped.
+    #[test]
+    fn static_versioned_preloaded_and_gzipped() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("wasm")).unwrap();
+        std::fs::create_dir_all(dir.path().join("js")).unwrap();
+        std::fs::write(dir.path().join(WASM_PATH), b"\0asm-THE-MODULE").unwrap();
+        let js = "export const x = 1;\n".repeat(200);
+        std::fs::write(dir.path().join("js/app.js"), &js).unwrap();
+        std::fs::write(dir.path().join("index.html"), "<html><head>\n<!-- beatscript:card-meta -->\n</head><body></body></html>").unwrap();
+        let st = Static::new(Some(dir.path().to_path_buf()), "https://x.test", true);
+        let get = |path: &str, query: Option<&str>, hs: &[(&str, &str)]| {
+            let mut h = HeaderMap::new();
+            for (k, v) in hs {
+                h.insert(header::HeaderName::from_bytes(k.as_bytes()).unwrap(), HeaderValue::from_str(v).unwrap());
+            }
+            let r = st.serve_full(&Method::GET, path, query, &h, None);
+            let status = r.status().as_u16();
+            let hd = r.headers().clone();
+            let body = tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(axum::body::to_bytes(r.into_body(), usize::MAX)).unwrap();
+            (status, hd, body.to_vec())
+        };
+        let g = |h: &HeaderMap, n: header::HeaderName| h.get(n).map(|v| v.to_str().unwrap().to_string()).unwrap_or_default();
+        let tag = format!("{}", content::sha_hex(b"\0asm-THE-MODULE", 12));
+        // the page preloads the wasm at the URL that names its bytes, before </head>
+        for page in ["/", "/p"] {
+            let (s, _, b) = get(page, None, &[]);
+            let b = String::from_utf8(b).unwrap();
+            assert_eq!(s, 200);
+            let link = format!("<link rel=\"preload\" href=\"/wasm/beatscript_bg.wasm?v={tag}\" as=\"fetch\" type=\"application/wasm\" crossorigin data-beatscript-wasm>");
+            let at = b.find(&link).unwrap_or_else(|| panic!("{page}: {b}"));
+            assert!(at < b.find("</head>").unwrap());
+        }
+        // that URL is cached for good; the plain one, or a stale v, revalidates
+        let (s, h, b) = get("/wasm/beatscript_bg.wasm", Some(&format!("v={tag}")), &[]);
+        assert_eq!((s, g(&h, header::CACHE_CONTROL).as_str(), b.as_slice()), (200, CACHE_PINNED, &b"\0asm-THE-MODULE"[..]));
+        for q in [None, Some("v=000000000000000000000000"), Some("x=1")] {
+            let (_, h, _) = get("/wasm/beatscript_bg.wasm", q, &[]);
+            assert_eq!(g(&h, header::CACHE_CONTROL), "no-cache", "{q:?}");
+        }
+        // a new module is a new tag: the old URL is no longer pinned
+        std::fs::write(dir.path().join(WASM_PATH), b"\0asm-THE-NEXT-MODULE").unwrap();
+        let (_, h, _) = get("/wasm/beatscript_bg.wasm", Some(&format!("v={tag}")), &[]);
+        assert_eq!(g(&h, header::CACHE_CONTROL), "no-cache");
+        // text: gzipped for a client that takes it, with its own ETag, conditional; plain otherwise
+        let (s, h, b) = get("/js/app.js", None, &[("accept-encoding", "gzip, br")]);
+        assert_eq!((s, g(&h, header::CONTENT_ENCODING).as_str(), g(&h, header::VARY).as_str()), (200, "gzip", "Accept-Encoding"));
+        assert!(b.len() < js.len() / 4, "{} of {}", b.len(), js.len());
+        assert_eq!(&b[..3], &[0x1f, 0x8b, 8]);
+        let back = miniz_oxide::inflate::decompress_to_vec(&b[10..b.len() - 8]).unwrap();
+        assert_eq!(back, js.as_bytes());
+        let etag = g(&h, header::ETAG);
+        assert!(etag.ends_with("-gz\""), "{etag}");
+        let (s, _, _) = get("/js/app.js", None, &[("accept-encoding", "gzip"), ("if-none-match", &etag)]);
+        assert_eq!(s, 304);
+        let (_, h, b) = get("/js/app.js", None, &[("accept-encoding", "identity")]);
+        assert_eq!((g(&h, header::CONTENT_ENCODING).as_str(), g(&h, header::VARY).as_str(), b.len()), ("", "Accept-Encoding", js.len()));
     }
 
     #[test]

@@ -846,7 +846,7 @@ async fn dispatch(State(app): State<AppState>, req: Request) -> Response<Body> {
             return app.site.serve_with(&method, &path, req.headers(), view.as_deref());
         }
     }
-    app.site.serve(&method, &path, req.headers())
+    app.site.serve_full(&method, &path, req.uri().query(), req.headers(), None)
 }
 
 /// The redirects Go's ServeMux makes before any handler runs: a path that is not clean (`//x`, `/a/../b`, `/./x`) goes

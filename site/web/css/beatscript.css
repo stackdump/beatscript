@@ -104,6 +104,9 @@ a.tb { text-decoration: none; color: inherit; }
 .upnext-player { margin-left: auto; white-space: nowrap; color: var(--link); }
 .upnext-paused + .upnext-player { margin-left: 10px; }
 .banner.ok { background: #14301f; border-color: #285a38; }
+/* the installed app (js/pwa.js): a waiting update, offered only while nothing plays; the network gone */
+.banner.update { background: #14301f; border-color: #285a38; }
+.banner.offline { background: #2e2814; border-color: #5a4a20; color: #f3e3b0; }
 .banner b { font-weight: 600; }
 .banner code { font-family: var(--mono); font-size: 12px; color: var(--amber); }
 .banner .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
