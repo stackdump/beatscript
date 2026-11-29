@@ -69,7 +69,7 @@ MCP tool list and the glance table below, so none of them can drift from what dj
 | `status` | `djapp_status` | app, output, inputs, gear, controllers, clock, counters, notes | (params only) |
 | `state` | `djapp_state` | the live state: decks, mixer, transport, loops, inputs, vocoder, tricks (`section` picks one) | (params only) |
 | `audio` | `djapp_audio` | audio devices and routing: list, switch the output, re-route an input strip | **devices** · output · input |
-| `deck` | `djapp_deck` | one deck: transport, load, tempo, sync, sections, cues, loops, macros, sound, copy | **state** · play · pause · toggle · stop · cue · load · demo · file · next · seed_step · tempo · pitch · pitch_range · nudge · sync · section · hot_cue · clear_cue · loop · jump · seek · scratch · role · macro · master_macro · panic · rewind · focus · sound · auto_gain · role_disable · copy |
+| `deck` | `djapp_deck` | one deck: transport, load, tempo, sync, sections, cues, loops, macros, sound, copy | **state** · play · pause · toggle · stop · cue · load · demo · file · next · seed_step · tempo · pitch · pitch_range · nudge · sync · section · hot_cue · clear_cue · loop · jump · seek · scratch · role · macro · master_macro · stinger · panic · rewind · focus · sound · auto_gain · role_disable · copy |
 | `perform` | `djapp_perform` | any DeckAction (the session JSON) through Engine::perform | (params only) |
 | `transport` | `djapp_transport` | the transport and master tempo: start / stop / tap / lock / free tempo / auto | **state** · start · stop · toggle · tap · lock · unlock · free_bpm · auto |
 | `mixer` | `djapp_mixer` | crossfader, master, headphones, a strip's volume / gain / EQ / PFL / mute / aux send | (params only) |

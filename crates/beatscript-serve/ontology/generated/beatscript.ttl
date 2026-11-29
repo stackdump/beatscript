@@ -6057,6 +6057,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-role> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-macro> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-master-macro> ;
+    <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-stinger> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-panic> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-rewind> ;
     <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-focus> ;
@@ -6094,7 +6095,8 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#controlParameter> "step" ;
     <https://beatscript.app/ontology/ns#controlParameter> "from" ;
     <https://beatscript.app/ontology/ns#controlParameter> "to" ;
-    <https://beatscript.app/ontology/ns#controlParameter> "start" .
+    <https://beatscript.app/ontology/ns#controlParameter> "start" ;
+    <https://beatscript.app/ontology/ns#controlParameter> "hit" .
 
 <https://beatscript.app/ontology/concept/noun-perform> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#ControlNoun> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "perform"@en ;
@@ -9114,6 +9116,12 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-td3> ;
     <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-wheel> .
+
+<https://beatscript.app/ontology/concept/verb-stinger> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#ControlVerb> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "stinger"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The control verb stinger, accepted by: deck."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
 
 <https://beatscript.app/ontology/concept/verb-stop> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#ControlVerb> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "stop"@en ;

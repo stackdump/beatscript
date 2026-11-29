@@ -5109,6 +5109,7 @@
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-seek"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-sound"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-state"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-stinger"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-stop"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-sync"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-tempo"/>
@@ -5124,6 +5125,7 @@
 		<ns:controlParameter>from</ns:controlParameter>
 		<ns:controlParameter>from_seconds</ns:controlParameter>
 		<ns:controlParameter>genre</ns:controlParameter>
+		<ns:controlParameter>hit</ns:controlParameter>
 		<ns:controlParameter>id</ns:controlParameter>
 		<ns:controlParameter>index</ns:controlParameter>
 		<ns:controlParameter>on</ns:controlParameter>
@@ -9541,6 +9543,13 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<skos:prefLabel xml:lang="en">step</skos:prefLabel>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-td3"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-wheel"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-stinger">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb stinger, accepted by: deck.</skos:definition>
+		<skos:prefLabel xml:lang="en">stinger</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-stop-all">

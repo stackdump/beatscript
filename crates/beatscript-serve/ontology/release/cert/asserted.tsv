@@ -4612,6 +4612,7 @@
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#acceptsVerb>	<https://beatscript.app/ontology/concept/verb-seek>
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#acceptsVerb>	<https://beatscript.app/ontology/concept/verb-sound>
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#acceptsVerb>	<https://beatscript.app/ontology/concept/verb-state>
+<https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#acceptsVerb>	<https://beatscript.app/ontology/concept/verb-stinger>
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#acceptsVerb>	<https://beatscript.app/ontology/concept/verb-stop>
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#acceptsVerb>	<https://beatscript.app/ontology/concept/verb-sync>
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#acceptsVerb>	<https://beatscript.app/ontology/concept/verb-tempo>
@@ -4627,6 +4628,7 @@
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#controlParameter>	"from"
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#controlParameter>	"from_seconds"
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#controlParameter>	"genre"
+<https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#controlParameter>	"hit"
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#controlParameter>	"id"
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#controlParameter>	"index"
 <https://beatscript.app/ontology/concept/noun-deck>	<https://beatscript.app/ontology/ns#controlParameter>	"on"
@@ -8555,6 +8557,12 @@
 <https://beatscript.app/ontology/concept/verb-step>	<https://beatscript.app/ontology/ns#actsOn>	<https://beatscript.app/ontology/concept/noun-td3>
 <https://beatscript.app/ontology/concept/verb-step>	<https://beatscript.app/ontology/ns#actsOn>	<https://beatscript.app/ontology/concept/noun-wheel>
 <https://beatscript.app/ontology/concept/verb-step>	<https://beatscript.app/ontology/ns#status>	"stable"
+<https://beatscript.app/ontology/concept/verb-stinger>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
+<https://beatscript.app/ontology/concept/verb-stinger>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#ControlVerb>
+<https://beatscript.app/ontology/concept/verb-stinger>	<http://www.w3.org/2004/02/skos/core#definition>	"The control verb stinger, accepted by: deck."@en
+<https://beatscript.app/ontology/concept/verb-stinger>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"stinger"@en
+<https://beatscript.app/ontology/concept/verb-stinger>	<https://beatscript.app/ontology/ns#actsOn>	<https://beatscript.app/ontology/concept/noun-deck>
+<https://beatscript.app/ontology/concept/verb-stinger>	<https://beatscript.app/ontology/ns#status>	"stable"
 <https://beatscript.app/ontology/concept/verb-stop-all>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
 <https://beatscript.app/ontology/concept/verb-stop-all>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#ControlVerb>
 <https://beatscript.app/ontology/concept/verb-stop-all>	<http://www.w3.org/2004/02/skos/core#definition>	"The control verb stop_all, accepted by: loops."@en
