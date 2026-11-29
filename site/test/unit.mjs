@@ -3850,7 +3850,7 @@ test('library: stored and read back, anything malformed dropped; the JSON-LD nam
   const ld = LM.libraryLd(lib, 'https://beatscript.app');
   assert.equal(ld['@context'].bs, LM.LD_NS);
   assert.deepEqual(ld['@graph'].map((x) => x['@type']), ['bs:Draft', 'bs:Mark']);
-  assert.equal(ld['@graph'][1]['bs:program']['@id'], `https://beatscript.app/p/${CA}`);
+  assert.equal(ld['@graph'][1]['bs:marksProgram']['@id'], `https://beatscript.app/p/${CA}`);
   assert.equal(ld['@graph'][1]['schema:url'], `https://beatscript.app/?cid=${CA}#bar=3`);
   assert.ok(!JSON.stringify(ld).includes(CB));
 });

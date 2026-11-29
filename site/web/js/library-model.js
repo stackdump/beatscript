@@ -278,8 +278,8 @@ export function libraryLd(lib, origin = 'https://beatscript.app') {
   return {
     '@context': { bs: LD_NS, schema: 'https://schema.org/' },
     '@graph': [
-      ...lib.drafts.filter((d) => !d.private).map((d) => ({ '@type': 'bs:Draft', 'schema:name': d.title, 'bs:program': { '@id': prog(d.cid) }, 'schema:dateCreated': iso(d.at), ...(d.genre ? { 'bs:genre': d.genre } : {}), ...(d.bpm != null ? { 'bs:tempo': d.bpm } : {}) })),
-      ...lib.marks.filter((m) => !m.private).map((m) => ({ '@type': 'bs:Mark', 'schema:name': m.title || shortCid(m.cid), 'bs:program': { '@id': prog(m.cid) }, 'bs:bar': m.bar, 'bs:beat': m.beat, 'schema:dateCreated': iso(m.at), ...(m.section ? { 'bs:section': m.section } : {}), 'schema:url': `${origin}${markHref(m)}` })),
+      ...lib.drafts.filter((d) => !d.private).map((d) => ({ '@type': 'bs:Draft', 'schema:name': d.title, 'bs:draftOf': { '@id': prog(d.cid), ...(d.bpm != null ? { 'bs:tempoBpm': d.bpm } : {}) }, 'schema:dateCreated': iso(d.at), ...(d.genre ? { 'schema:genre': d.genre } : {}) })),
+      ...lib.marks.filter((m) => !m.private).map((m) => ({ '@type': 'bs:Mark', 'schema:name': m.title || shortCid(m.cid), 'bs:marksProgram': { '@id': prog(m.cid) }, 'bs:atBar': m.bar, 'bs:atBeat': m.beat, 'bs:markedVia': m.via || 'web', 'schema:dateCreated': iso(m.at), ...(m.section ? { 'schema:description': `section ${m.section}` } : {}), 'schema:url': `${origin}${markHref(m)}` })),
     ],
   };
 }
