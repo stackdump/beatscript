@@ -215,7 +215,7 @@ line end ends a statement (except before `|`).
 program     = { line } ;
 line        = [ statement ] NEWLINE ;                         (* a comment is "#" to the end of the line; it is not a token *)
 statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop
-            | evolve | wire | assert | sample | use | set | station ;
+            | evolve | wire | assert | sample | cue | use | set | station ;
 
 (* == Settings == *)
 setting     = "tempo" tempo
@@ -301,7 +301,11 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | ( "delay" | "reverb" | "crush" | "drive" | "resonance" ) change   (* 0 .. 1: how much *)
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
             | "load" SPEC                                     (* deck X: *)
-            | "play" | "stop" | "sync" | "mute" | "unmute" ;
+            | "play" | "stop" | "sync" | "mute" | "unmute"
+            | ( "mute" | "unmute" | "solo" ) STEM                (* deck X: one of its stems; solo mutes the other three [booth] *)
+            | "loop" ( arith "beats" | "off" )                  (* deck X: a slip loop, `for` lets go [booth] *)
+            | "jump" ( arith ( "beats" | "bars" ) | NAME "." NAME ) ;   (* deck X: a beat jump, back when negative; or to a cue point [booth] *)
+STEM        = "drums" | "bass" | "vocals" | "other" ;          (* a net deck's: its drum roles, bass, the melody (the lead), the rest *)
 engine      = "crossfader" change                             (* no target, or control: *)
             | "tempo" tempo                                   (* at bar 16: tempo 128 -> 140 over 4 bars *)
             | "swap" "pairs" [ "with" MOVE ]                  (* the booth's: the desktop app plays these *)
@@ -461,6 +465,7 @@ import      = "import" ( NAME | STRING ) ;                    (* a snippet's nam
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
             | "loop" STRING "as" NAME [ "else" NAME ] ;       (* restricted sounds: a local file, an Apple Loop by its hash *)
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
+cue         = "cue" NAME "." NAME "at" pos ;                   (* cue tune.drop at bar 32 beat 2: a named place in a sample [booth] *)
 use         = "use" "restricted"                                (* the program is private: it may use restricted assets *)
             | "use" use_source "as" NAME ;                        (* a name for a source, written out where it is used (docs/beatscript/ext-roles.md) *)
 use_source  = stored                                            (* <cid>.drop: a section; <cid>.drop.bass: a line; <cid>: a source for a role *)
@@ -514,6 +519,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 | a part line (`kick x ~ x ~`) | — | yes (no time word) | — | — |
 | `swap pairs`, `move`, `load pair`, `queue`, `crossfader` | yes | — | — | yes |
 | `load SPEC`, `play`, `stop`, `sync`, `mute`, `unmute` | — | yes | — | — |
+| `mute STEM`, `unmute STEM`, `solo STEM`, `loop`, `jump` (the DJ tier) | — | yes | — | — |
 | `filter`, `delay`, `reverb`, `crush`, `resonance` | — | yes (that deck's insert) | yes (the Master's) | — |
 | `drive` | — | yes (that deck's drive) | yes (both decks' drive) | — |
 | `level`, `low`, `mid`, `high` | — | yes (the strip) | `level` only (the master level) | — |
@@ -627,6 +633,9 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `queue play` / `queue jump 3` | `queue {action: play}` / `queue {action: jump, n: 3}` |
 | `deck A: play` / `stop` / `sync` | `deck {action: play, deck: A}` / `stop` / `sync` |
 | `deck A: mute` | `mixer {deck: A, mute: true}` |
+| `deck A: solo drums` / `mute vocals` / `unmute bass` | `deck {action: role, deck: A, role: bass, on: false}`, a call for each role of the stem (`solo`: of the other three; `unmute`: `on: true`) |
+| `deck A: loop 4 beats` / `loop off` | `deck {action: loop, deck: A, op: beats, beats: 4}` / `{..., op: exit}` |
+| `deck A: jump -8 beats` / `jump 16 bars` | `deck {action: jump, deck: A, beats: -8}` / `beats: 64` |
 | `master: filter lp 2k` | `inserts {action: on, target: Master, effect: filter}`, `inserts {action: set, target: Master, param: filter.sweep, value: v}` (v from the hertz: the knob's own curve, below 0.5 low-pass, above 0.5 high-pass) |
 | `deck A: filter hp 400` | the same with `target: A` |
 | `master: filter off` | `inserts {action: on, target: Master, effect: filter, on: false}` |
@@ -782,6 +791,38 @@ and lists it as not played here. `macro` is no reserved word.
 An `arrange { }` switches the control deck pass by pass: `~ control off` (its lines do not fire in the sections from here on),
 `~ control on`, `@ control off` (the next section only), `~ control freeze off` (the lines of one call), `~3 control off` (every
 3rd pass). The head is what a switch reaches: `move echo_out on B` with no head keeps firing ("Arrange mutations").
+
+### The DJ tier: Selecta
+
+```text
+sample tune from "sha256:..." license restricted-private else bright-pluck
+cue tune.drop at bar 32 beat 2
+deck A: solo drums
+at bar 24 for 4 bars: deck A: loop 4 beats
+at bar 32: deck B: jump -8 beats
+at bar 40 for 8 bars: deck B: mute bass
+```
+
+The DJ constructs are a tier of the one grammar, called **Selecta** (docs/dj-language.md, taste calls 1, 2 and 6 to 8): no version
+line and no CID of their own, and the productions whose note says `[booth]`. `check` says `needs: ["booth"]` of a program that uses
+one, and its linked data says the same, so a host that is no booth can say what it would not play; every other report is as it was.
+
+- **Stems.** `mute STEM`, `unmute STEM` and `solo STEM` on a deck, a stem one of the four: `drums` (kick, snare, hihat, clap),
+  `bass`, `vocals` (the melody, the lead: where a `sing` goes, and what the engine's STEMS `mic` button mutes) and `other` (harmony,
+  arp). On a net deck a stem is its roles, so the line is a `deck role` call for each; `solo` mutes the other three and leaves its own
+  as it is. A bare `mute` is still the strip's. A sample's own stems wait for the booth's split (`stems@1`).
+- **Loops.** `loop N beats` holds the deck in a loop of N beats (more than 0, at most 64: `loop 1/2 beats` too), `loop off` lets
+  go; `for` lets go when its time is up (a slip loop, docs/dj-language.md).
+- **Beat jumps.** `jump N beats` or `jump N bars` moves the deck along its music, keeping its place in the beat; negative is
+  back. `jump 0 beats` is an error.
+- **Cue points.** `cue SAMPLE.NAME at bar N [beat B]` names a place in a sample the program declares, once, at the top; a program's
+  own cue points are its sections. `jump SAMPLE.NAME` goes to one, and is refused for now with what to write instead: where a cue is
+  in the deck's music needs the sample's beat grid, `grid=beatgrid@N` (taste call 5), which waits for its determinism proof.
+- `for N bars` puts each back: a stem's roles come back on, a loop lets go; a jump has no off.
+- **The `do` half.** A stinger pad and the vocoder are registry verbs, with no syntax of their own: `control: do deck stinger
+  deck=A hit=2` (the window's Hit 1 to 4: check says `hit` is required and a number), `control: do vocoder set modulator="deck:B"
+  on=true`. The monitor ops (PFL, the cue mix, the phones level, an audition) change nothing on the master: they have no line,
+  by design, and the booth's take records them.
 
 ## The whole surface: `do`
 

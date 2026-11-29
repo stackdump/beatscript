@@ -384,7 +384,7 @@ fn line_items(deck: bool) -> Vec<Item> {
     if deck {
         v.extend(djlive::parse::ROLES.iter().map(|r| Item::new(*r, kind::FIELD, 0).detail("role").doc(lang::role_doc(r))));
     }
-    for w in djlive::parse::ACTION_WORDS.iter().chain(["drive", "duck", "mix", "sing"].iter()) {
+    for w in djlive::parse::ACTION_WORDS.iter().chain(["drive", "duck", "mix", "sing", "solo", "loop", "jump"].iter()) {
         let doc = lang::action_doc(w);
         v.push(Item::new(*w, kind::KEYWORD, 2).detail("control").doc(doc));
     }

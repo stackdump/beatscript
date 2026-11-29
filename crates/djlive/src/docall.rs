@@ -375,6 +375,17 @@ pub fn undo_of(c: &Call) -> Option<Call> {
     if let Some(u) = flip("on").or_else(|| flip("mute")) {
         return Some(u);
     }
+    // a stem's roles turned off come back on (`at bar 32 for 8 bars: deck B: mute bass`), and a deck's loop lets go (`for 4 bars:
+    // deck A: loop 4 beats`): the DJ tier's put-backs
+    if c.noun == "deck" && o.get("action").and_then(JsonValue::as_str) == Some("role") && o.get("on").and_then(JsonValue::as_bool) == Some(false) {
+        let mut n = o.clone();
+        n.set("on", JsonValue::Bool(true));
+        return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });
+    }
+    if c.noun == "deck" && o.get("action").and_then(JsonValue::as_str) == Some("loop") && o.get("op").and_then(JsonValue::as_str) == Some("beats") {
+        let n = JsonObject::from_pairs([("action", JsonValue::str("loop")), ("deck", o.get("deck").cloned().unwrap_or(JsonValue::Null)), ("op", JsonValue::str("exit"))]);
+        return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });
+    }
     // a drive is put back by turning it to 0, where the FX unit does nothing (`for 4 bars: master: drive 0.6`)
     if c.noun == "fx" && o.get("action").and_then(JsonValue::as_str) == Some("set") && o.get("param").and_then(JsonValue::as_str) == Some("drive") {
         let mut n = o.clone();

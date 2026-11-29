@@ -73,7 +73,7 @@ Generated from docs/BEATSCRIPT.md. BeatScript writes a whole track as text: patt
 const TAIL: &str = "## On beatscript.app
 
 - Everything above checks here; `import` and `<cid>` need the program (a link carries it). `sample` checks (a local file needs `use restricted`), but a program with either is not public: never stored or rendered, it keeps only its inline link.
-- `loop` and the booth's lines (`move`, `swap pairs`, `deck B: load`, `deck A: sync`, `queue`, `crossfader`, `deck A: play` / `stop` / `mute`) check, and so do the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal` ...). The browser engine plays `wheel` and `move` (every move but a `phrase_sync` that steps a seed); it does not play `swap pairs`, `load`, `sync`, `queue`, `macro` (`render` and `listen` do) or the other sugar nouns: the page lists each as \"not played here\". The grammar above leaves the booth's lines out; they belong to the desktop app.
+- `loop`, the booth's lines (`move`, `swap pairs`, `load`, `sync`, `queue`, `crossfader`, `play`, `stop`, `mute`) and the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal`) check. The browser engine plays `wheel` and `move` (every move but a `phrase_sync` that steps a seed); it does not play `swap pairs`, `load`, `sync`, `queue`, `macro` (`render` and `listen` do) or the other sugar nouns: the page lists each as \"not played here\". The grammar above leaves them and the DJ tier out (`solo drums`, `loop 4 beats`, `jump -8 beats`, `cue`: `needs: booth`).
 - `inst=` and `kit=` take the voices and kits `/api/instruments` lists.
 - ✦generate (key G): the seeded generator, no model or sign-in; `[` `]` step the seed as it plays.
 ";
@@ -162,7 +162,7 @@ fn kept<'a>(bs: &'a [Block], k: &Keep) -> Vec<&'a Block> {
 
 /// What only the desktop app's booth does: a web page plays a track, it does not swap pairs, load a deck or
 /// work the queue, so the sheet leaves these lines out (the checker still reads them).
-const BOOTH_ONLY: &[&str] = &["swap", "move", "load", "queue", "play", "stop", "sync", "mute", "unmute", "crossfader", "deck A: play", "deck A: mute", "deck B: load"];
+const BOOTH_ONLY: &[&str] = &["swap", "move", "load", "queue", "play", "stop", "sync", "mute", "unmute", "crossfader", "deck A: play", "deck A: mute", "deck B: load", "deck A: solo", "deck A: loop", "deck A: jump"];
 
 /// Rows of BEATSCRIPT.md's tables that only say another way to write what the table already says (`on phrase:` is `every 8 bars`, `on next bar:`
 /// is no word, `end` is the default): BEATSCRIPT.md keeps them, the sheet does not need them.
@@ -338,10 +338,11 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
         match name.as_str() {
             // (`sample` and `use restricted` are of a program that is never public: the page checks them, it cannot play them;
             // `use SOURCE as NAME` only names what a program can write in place, and BEATSCRIPT.md teaches it: the sheet is at its cap)
-            "MOVE" | "SPEC" | "import" | "sample" | "license" | "use" | "use_source" => continue,
+            // (the DJ tier's `cue` and `STEM` are the booth's, as its `[booth]` alternatives of `action` are: the closing note names them)
+            "MOVE" | "SPEC" | "import" | "sample" | "license" | "use" | "use_source" | "cue" | "STEM" => continue,
             // (`engine` is what the control deck takes: the booth's lines, and a timed `tempo`)
             "action" | "engine" => {
-                lines.retain(|(c, _)| !booth_alt(c));
+                lines.retain(|(c, note)| !booth_alt(c) && !note.as_deref().is_some_and(|n| n.contains("[booth]")));
                 // the first alternative may be gone: the next one starts the production
                 if let Some(first) = lines.first_mut() {
                     first.0 = first.0.trim_start_matches('|').trim().to_string();
@@ -355,7 +356,7 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
             _ => {}
         }
         for (i, (code, comment)) in lines.iter().enumerate() {
-            let code = code.replace("| import | end", "| end").replace("| sample | use | set", "| set");
+            let code = code.replace("| import | end", "| end").replace("| sample | cue | use | set", "| set").replace("| sample | use | set", "| set");
             let line = if i == 0 { format!("{name} = {code}") } else { format!("    {code}") };
             out.push_str(&squeeze(&line));
             if let Some(c) = comment.as_ref().filter(|c| c.len() <= LONG) {

@@ -147,6 +147,12 @@ pub fn document(c: &Compiled, f: &Facts) -> JsonValue {
         d.set("section", JsonValue::Array(secs));
     }
     d.set("text", JsonValue::str(c.text.clone()));
+    // the DJ tier (Selecta, docs/dj-language.md): said only of a program that uses it, as check says it. A compact IRI, not a
+    // context term: the published BeatScript context is never edited (a change is a new context), and its `bs` prefix already
+    // makes this `https://beatscript.app/schema#needs`, which docs/SCHEMA.md defines
+    if c.booth {
+        d.set("bs:needs", JsonValue::Array(vec![JsonValue::str("booth")]));
+    }
     // what it is based on (refs.rs `based_on`): the engine calls and borrows its text makes, each with the CID it resolves to,
     // and what an eject vendored into it (its `# from:` lines, or the ones its save kept); outside the CID, like the doc comments.
     // A stored expansion's text makes none: what its recipe wrote out into it comes from the store (`based_on`), each `expanded`

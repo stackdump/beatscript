@@ -754,6 +754,7 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
         evolves: Vec::new(),
         set: Some(report),
         station: None,
+        booth: false,
         plays: texts,
         section_keys,
         // a set has no sections of its own to export and no `assert` (a set holds nothing but its tracks)

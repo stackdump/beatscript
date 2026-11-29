@@ -188,6 +188,10 @@ Each is named by its `@id` and `cid`, with its `name`, `author`, `licenseId` and
 
 <a id="visibility"></a>**visibility**: `public` or `private`. A private program is never stored or shared by the site.
 
+<a id="needs"></a>**needs**: what a program needs of the host that plays it, a set: `booth` for a program that uses the DJ tier
+(Selecta: a deck's stems, its loop or beat jump, a sample's cue points), as check says it. Said only when there is something;
+a program without it plays anywhere. The documents write it `bs:needs`.
+
 <a id="euclid"></a>**euclid**: the Euclidean rhythms the program's song plays (its `e(k, n[, rot])` calls, written out), one node
 for each distinct shape: a BeatScript ontology `EuclideanRhythm` with its pulses, steps and rotation, its `uses`, and the named
 rhythms of the same shape (`sameShapeAs`).

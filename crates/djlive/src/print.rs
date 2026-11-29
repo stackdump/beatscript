@@ -381,6 +381,7 @@ pub fn stmt(s: &Stmt) -> String {
         StmtKind::LetSection(l) => format!("let {} = {}", l.name.text, l.expr.canonical()),
         StmtKind::Import(i) => format!("import {}", import_word(&i.what.text)),
         StmtKind::UseRestricted => "use restricted".into(),
+        StmtKind::Cue(c) => format!("cue {}.{} at {}", c.source.text, c.name.text, c.at.canonical()),
         StmtKind::Use(u) => format!("use {} as {}", u.source.text, u.name.text),
         StmtKind::Wire(w) => w.text(),
         StmtKind::Assert(a) => a.text(),
@@ -689,6 +690,16 @@ pub fn action(a: &Action) -> String {
             s
         }
         Action::Transport(w) => w.text.clone(),
+        Action::Stem { verb, stem } => format!("{} {}", verb.text, stem.text),
+        Action::Loop { beats, .. } => match beats {
+            Some(n) => format!("loop {} beats", numn(n)),
+            None => "loop off".into(),
+        },
+        Action::Jump { by, .. } => match by {
+            crate::ast::JumpBy::Beats(n) => format!("jump {} beats", numn(n)),
+            crate::ast::JumpBy::Bars(n) => format!("jump {} bars", numn(n)),
+            crate::ast::JumpBy::Cue { source, name } => format!("jump {}.{}", source.text, name.text),
+        },
         Action::Change { name, mode, from, to, over } => {
             let mut s = name.text.clone();
             if let Some(m) = mode {

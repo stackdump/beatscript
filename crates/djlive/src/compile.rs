@@ -566,6 +566,9 @@ pub struct Compiled {
     pub set: Option<crate::set::SetReport>,
     /// A station (station.rs): its knobs, the walk and the first tracks. A station compiles to its track 0.
     pub station: Option<crate::station::StationReport>,
+    /// Does it use the DJ tier (Selecta: a cue point, a deck's stem, loop or jump, docs/dj-language.md)? check says
+    /// `needs: booth`, and so does its linked data.
+    pub booth: bool,
     /// The programs this one draws on, for a link to carry: the tracks a set plays and the snippets an `import` brings, each with
     /// what it draws on in turn, the ones a program needs before the one that needs them: (CID, canonical text), each once.
     pub plays: Vec<(String, String)>,
@@ -1067,8 +1070,9 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         crate::launch::enter_scene(&l.scene)
     });
     let lowered = expand::lower(&parsed, src, &mut diags);
-    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new() };
+    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new(), cues: BTreeMap::new(), booth: false };
     c.settings(&parsed.program);
+    c.cue_points(&parsed.program);
     let key = c.key.unwrap_or(Key::C_MAJOR);
     let section_keys = crate::scale::section_keys(&lowered, key, &mut diags);
     let mut segments = c.build(&lowered, key);
@@ -1132,6 +1136,7 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         rights,
         set: None,
         station: None,
+        booth: c.booth,
         plays: parse::closure_of(&parsed.imports),
         sing: c.sing_lines,
         launches: crate::launch::Launches { table: lowered.launches.clone(), scenes: Default::default() },
@@ -1212,6 +1217,18 @@ fn number_duplicates(mut cs: Vec<Control>) -> Vec<Control> {
     cs
 }
 
+/// The roles of a net deck that make one of the four DJ stems (docs/dj-language.md "Stems"): `vocals` is the lead, the melody,
+/// where a `sing` goes and what the engine's STEMS "mic" button mutes; `other` is the rest of the tonal parts.
+pub fn stem_roles(stem: &str) -> &'static [&'static str] {
+    match stem {
+        "drums" => &["kick", "snare", "hihat", "clap"],
+        "bass" => &["bass"],
+        "vocals" => &["melody"],
+        "other" => &["harmony", "arp"],
+        _ => &[],
+    }
+}
+
 pub(crate) struct Compiler<'a> {
     pub(crate) src: &'a str,
     pub(crate) env: Env<'a>,
@@ -1240,6 +1257,10 @@ pub(crate) struct Compiler<'a> {
     pub(crate) sung: Vec<crate::sing::SungPart>,
     /// Every `sing` line's windows, for the constraints (constraint.rs): the same whatever the host.
     pub(crate) sing_lines: Vec<crate::sing::SingLine>,
+    /// The cue points the program declares, `(sample, name) -> where` (`cue tune.drop at bar 32`, the DJ tier).
+    pub(crate) cues: BTreeMap<(String, String), crate::dur::Pos>,
+    /// Does the program use a construct of the DJ tier (a cue point, a stem, a deck's loop or jump)? check says `needs: booth`.
+    pub(crate) booth: bool,
 }
 
 /// A part gathered from the program, before its notes are read.
@@ -1280,6 +1301,29 @@ pub(crate) fn fnv(s: &str) -> u32 {
 impl<'a> Compiler<'a> {
     pub(crate) fn err(&mut self, d: Diagnostic) {
         self.diags.push(d);
+    }
+
+    /// `cue SAMPLE.NAME at bar N [beat B]`: a cue point of a sample the program declares, once (the DJ tier).
+    pub(crate) fn cue_points(&mut self, p: &Program) {
+        for s in &p.stmts {
+            let StmtKind::Cue(c) = &s.kind else { continue };
+            self.booth = true;
+            if !self.samples.contains_key(&c.source.text) {
+                let mut d = Diagnostic::error(c.source.span, format!("`{}` is no sample of this program: a cue point is a place in a sample it declares", c.source.text));
+                d = match parse::nearest(&c.source.text, self.samples.keys().map(String::as_str)) {
+                    Some(n) => d.help(format!("did you mean `cue {n}.{} ...`?", c.name.text)),
+                    None => d.help(format!("sample {} from \"sha256:...\"   then   cue {}.{} at {}   (a program's own cue points are its sections)", c.source.text, c.source.text, c.name.text, c.at.canonical())),
+                };
+                self.err(d);
+                continue;
+            }
+            let k = (c.source.text.clone(), c.name.text.clone());
+            if let Some(was) = self.cues.get(&k) {
+                self.err(Diagnostic::error(c.name.span, format!("`{}.{}` is a cue point already, at {}", c.source.text, c.name.text, was.canonical())).help("give this one another name, or keep one of the two"));
+                continue;
+            }
+            self.cues.insert(k, c.at);
+        }
     }
 
     pub(crate) fn settings(&mut self, p: &Program) {
@@ -2394,6 +2438,81 @@ impl<'a> Compiler<'a> {
                     other => Call::new("deck", [("action", other.into()), ("deck", d.name().into())]),
                 };
                 Some(Effect::Calls(vec![call]))
+            }
+            Action::Stem { verb, stem } => {
+                self.booth = true;
+                let Some(Target::Deck(d)) = target else {
+                    self.need_target(&format!("`{} {}`", verb.text, stem.text), target, on_target, &format!("needs a deck: `deck A: {} {}`", verb.text, stem.text));
+                    return None;
+                };
+                // a net deck's stems are its roles (docs/dj-language.md "Stems"); `solo` mutes the other three and leaves its own
+                let (stems, on): (Vec<&str>, bool) = match verb.text.as_str() {
+                    "solo" => (crate::ast::STEMS.iter().copied().filter(|s| *s != stem.text).collect(), false),
+                    v => (vec![stem.text.as_str()], v == "unmute"),
+                };
+                let calls = stems
+                    .iter()
+                    .flat_map(|s| stem_roles(s))
+                    .map(|r| Call::new("deck", [("action", "role".into()), ("deck", d.name().into()), ("role", (*r).into()), ("on", on.into())]))
+                    .collect();
+                Some(Effect::Calls(calls))
+            }
+            Action::Loop { head, beats } => {
+                self.booth = true;
+                let Some(Target::Deck(d)) = target else {
+                    self.need_target("`loop`", target, on_target, "needs a deck: `deck A: loop 4 beats`");
+                    return None;
+                };
+                let call = match beats {
+                    None => Call::new("deck", [("action", "loop".into()), ("deck", d.name().into()), ("op", "exit".into())]),
+                    Some(n) => {
+                        if !(n.value > 0.0 && n.value <= 64.0) {
+                            self.err(Diagnostic::error(n.span, "a loop holds more than 0 beats and at most 64").found(n.span.text(self.src).to_string()).help("deck A: loop 4 beats   (1/2, 1, 2, 4, 8, 16 ...)"));
+                            return None;
+                        }
+                        let _ = head;
+                        Call::new("deck", [("action", "loop".into()), ("deck", d.name().into()), ("op", "beats".into()), ("beats", JsonValue::Number(n.value))])
+                    }
+                };
+                Some(Effect::Calls(vec![call]))
+            }
+            Action::Jump { head, by } => {
+                self.booth = true;
+                let Some(Target::Deck(d)) = target else {
+                    self.need_target("`jump`", target, on_target, "needs a deck: `deck A: jump -8 beats`");
+                    return None;
+                };
+                let beats = match by {
+                    crate::ast::JumpBy::Beats(n) => (n.value, n.span),
+                    crate::ast::JumpBy::Bars(n) => (n.value * crate::dur::BEATS_PER_BAR as f64, n.span),
+                    crate::ast::JumpBy::Cue { source, name } => {
+                        let k = (source.text.clone(), name.text.clone());
+                        let sp = source.span.to(name.span);
+                        if !self.cues.contains_key(&k) {
+                            let have: Vec<String> = self.cues.keys().map(|(s, n)| format!("{s}.{n}")).collect();
+                            let mut dg = Diagnostic::error(sp, format!("`{}.{}` is no cue point of this program", source.text, name.text)).found(format!("`{}.{}`", source.text, name.text));
+                            dg = match parse::nearest(&format!("{}.{}", source.text, name.text), have.iter().map(String::as_str)) {
+                                Some(n) => dg.help(format!("did you mean `jump {n}`?")),
+                                None => dg.help(format!("declare it first: cue {}.{} at bar 32", source.text, name.text)),
+                            };
+                            self.err(dg);
+                            return None;
+                        }
+                        // where a cue is in the deck's music needs the sample's beat grid, which waits for its determinism proof
+                        // (taste call 5: `grid=beatgrid@N`); the jump is said, and refused, until then
+                        self.err(
+                            Diagnostic::error(sp, format!("a jump to a cue point needs `{}`'s beat grid, and the beat grid is not in the language yet", source.text))
+                                .help(format!("jump by beats or bars meanwhile: `deck {}: jump 16 bars`   (the grid, `grid=beatgrid@N` on the sample line, is the next step: docs/dj-language.md)", d.name())),
+                        );
+                        let _ = head;
+                        return None;
+                    }
+                };
+                if beats.0 == 0.0 || beats.0.abs() > 4096.0 {
+                    self.err(Diagnostic::error(beats.1, "a jump goes somewhere: back (negative) or on, at most 1024 bars").found(beats.1.text(self.src).to_string()).help("deck A: jump -8 beats   deck A: jump 16 bars"));
+                    return None;
+                }
+                Some(Effect::Calls(vec![Call::new("deck", [("action", "jump".into()), ("deck", d.name().into()), ("beats", JsonValue::Number(beats.0))])]))
             }
             Action::Change { name, mode, from, to, over } => self.change(span, target, tspan, name, mode.as_ref(), from.as_ref(), to.as_ref(), over.as_ref()),
             Action::Shaped { name, mode, motion } => self.shaped(span, target, tspan, name, mode.as_ref(), motion),

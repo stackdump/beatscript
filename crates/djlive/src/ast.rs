@@ -45,6 +45,8 @@ pub enum StmtKind {
     Sample(SampleDecl),
     /// `use restricted`: the program says it is private and may use restricted assets.
     UseRestricted,
+    /// `cue tune.drop at bar 32 beat 2`: a named position in a sample (the DJ tier, docs/dj-language.md).
+    Cue(CueDecl),
     /// `use theme ode_to_joy as tune`, `use <cid>.drop as hook`: a name for a source (uses.rs). Written out before the program is
     /// lowered, so the lowering never sees one.
     Use(UseDecl),
@@ -371,6 +373,29 @@ pub enum SampleKind {
     Loop,
 }
 
+/// `cue SOURCE.NAME at bar N [beat B]`: a cue point, a named position in a sample the program declares (the DJ tier). A
+/// program's own cue points are its sections, so it needs none for itself.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CueDecl {
+    /// The sample it is a position of (`sample NAME from ...`, `loop "..." as NAME`).
+    pub source: Word,
+    /// The cue point's name: `jump SOURCE.NAME` goes there.
+    pub name: Word,
+    /// Where it is in the source, bars and beats from its first bar line.
+    pub at: crate::dur::Pos,
+}
+
+/// The four DJ stems (docs/dj-language.md "Stems"): `mute | unmute | solo` take one.
+pub const STEMS: [&str; 4] = ["drums", "bass", "vocals", "other"];
+
+/// How far a `jump` goes: `jump -8 beats`, `jump 16 bars`, or to a cue point, `jump tune.drop`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum JumpBy {
+    Beats(Num),
+    Bars(Num),
+    Cue { source: Word, name: Word },
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SampleDecl {
     pub kind: SampleKind,
@@ -526,6 +551,9 @@ impl Body {
                 Action::Queue { .. } => "queue",
                 Action::Tempo(_) => "tempo",
                 Action::Transport(w) => w.text.as_str(),
+                Action::Stem { verb, .. } => verb.text.as_str(),
+                Action::Loop { .. } => "loop",
+                Action::Jump { .. } => "jump",
                 Action::Change { name, .. } | Action::Shaped { name, .. } => name.text.as_str(),
                 Action::Macro { .. } => "macro",
             }),
@@ -757,4 +785,12 @@ pub enum Action {
     /// `macro riser on A over 8 bars`, `macro@1 breakdown over 4 bars on A`: an entry of the DJ macro catalogue by name
     /// (macros.rs). `version` is 1 for a bare `macro`; `head` is the span of `macro` / `macro@N`.
     Macro { version: u32, head: Span, id: Word, deck: Option<Deck>, over: Option<(Dur, Span)> },
+    /// `deck A: mute vocals`, `unmute bass`, `solo drums`: one of a deck's four stems ([`STEMS`]); `solo` mutes the other
+    /// three (the DJ tier).
+    Stem { verb: Word, stem: Word },
+    /// `deck A: loop 4 beats`, `loop off`: a slip loop of the deck, `for` lets go (the DJ tier). `beats` is None for `off`.
+    Loop { head: Word, beats: Option<Num> },
+    /// `deck A: jump -8 beats`, `jump 16 bars`, `jump tune.drop`: a beat jump, keeping the phase, or a jump to a cue point
+    /// (the DJ tier).
+    Jump { head: Word, by: JumpBy },
 }

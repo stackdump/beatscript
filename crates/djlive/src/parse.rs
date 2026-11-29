@@ -1248,7 +1248,8 @@ impl<'a> Parser<'a> {
                 let otherwise = self.sample_else()?;
                 StmtKind::Sample(SampleDecl { kind: SampleKind::Loop, name, src, license: None, otherwise })
             }
-            "loop" => {
+            // `loop` alone: the song starts again at its end; `loop 4 beats` / `loop off` is a deck's (its line says which deck)
+            "loop" if !(matches!(self.peek_n(1), Tok::Num { .. } | Tok::Minus | Tok::LParen) || matches!(self.peek_n(1), Tok::Word(w) if w == "off")) => {
                 self.bump();
                 StmtKind::Loop
             }
@@ -1284,6 +1285,20 @@ impl<'a> Parser<'a> {
                 self.bump();
                 let block = self.station_block(start)?;
                 return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Station(block) });
+            }
+            // `cue tune.drop at bar 32 beat 2`: a cue point of a sample (the DJ tier); `cue` alone names nothing, so a def or a
+            // let called `cue` is read as it always was
+            "cue" if matches!(self.peek_n(1), Tok::Word(_)) && self.peek_n(2) == &Tok::Dot && matches!(self.peek_n(3), Tok::Word(_)) => {
+                self.bump();
+                let source = self.word("a sample's name")?;
+                self.bump();
+                let name = self.word("a cue point's name")?;
+                if !self.word_is("at") {
+                    return Err(self.expected(&["`at bar N`"], &format!("a cue point says where it is, found {}", self.found())).help(format!("cue {}.{} at bar 32 beat 2", source.text, name.text)));
+                }
+                self.bump();
+                let (at, _) = self.pos()?;
+                StmtKind::Cue(CueDecl { source, name, at })
             }
             "use" => {
                 self.bump();
@@ -2625,7 +2640,65 @@ impl<'a> Parser<'a> {
                 }
                 Ok(Action::Queue { verb, arg, n })
             }
+            // `deck A: mute vocals`, `unmute bass`, `solo drums`: a stem of the deck (the DJ tier); a bare `mute` is the strip's
+            "mute" | "unmute" | "solo" if w == "solo" || matches!(self.peek_n(1), Tok::Word(x) if x != "when") => {
+                let verb = self.word("mute, unmute or solo")?;
+                let stem = match self.peek().clone() {
+                    Tok::Word(t) if crate::ast::STEMS.contains(&t.as_str()) => self.word("a stem")?,
+                    Tok::Word(t) => {
+                        let at = self.span();
+                        let mut d = Diagnostic::error(at, format!("`{t}` is not one of a deck's stems")).expected(&crate::ast::STEMS).found(format!("`{t}`"));
+                        d = match nearest(&t, crate::ast::STEMS.iter().copied()) {
+                            Some(n) => d.help(format!("did you mean `{} {n}`?", verb.text)),
+                            None => d.help(format!("{} vocals   (the four stems: drums, bass, vocals, other)", verb.text)),
+                        };
+                        return Err(d);
+                    }
+                    _ => return Err(self.expected(&crate::ast::STEMS, &format!("`{}` takes the stem it {}, found {}", verb.text, if verb.text == "solo" { "keeps" } else { "turns" }, self.found())).help(format!("deck A: {} drums", verb.text))),
+                };
+                Ok(Action::Stem { verb, stem })
+            }
             "play" | "stop" | "sync" | "mute" | "unmute" => Ok(Action::Transport(self.word("a word")?)),
+            // `deck A: loop 4 beats`, `loop off`: a slip loop (the DJ tier)
+            "loop" => {
+                let head = self.word("loop")?;
+                if self.word_is("off") {
+                    self.bump();
+                    return Ok(Action::Loop { head, beats: None });
+                }
+                if !self.starts_arith() && !matches!(self.peek(), Tok::Num { .. } | Tok::Minus) {
+                    return Err(self.expected(&["a number of beats", "`off`"], &format!("`loop` takes how many beats it holds, or `off`, found {}", self.found())).help("deck A: loop 4 beats   deck A: loop off"));
+                }
+                let n = self.num("how many beats")?;
+                if !(self.word_is("beats") || self.word_is("beat")) {
+                    return Err(self.expected(&["`beats`"], &format!("a loop is counted in beats, found {}", self.found())).help(format!("deck A: loop {} beats", n.span.text(self.src))));
+                }
+                self.bump();
+                Ok(Action::Loop { head, beats: Some(n) })
+            }
+            // `deck A: jump -8 beats`, `jump 16 bars`, `jump tune.drop` (the DJ tier)
+            "jump" => {
+                let head = self.word("jump")?;
+                if matches!(self.peek(), Tok::Word(_)) && self.peek_n(1) == &Tok::Dot {
+                    let source = self.word("a sample's name")?;
+                    self.bump();
+                    let name = self.word("a cue point's name")?;
+                    return Ok(Action::Jump { head, by: JumpBy::Cue { source, name } });
+                }
+                if !self.starts_arith() && !matches!(self.peek(), Tok::Num { .. } | Tok::Minus) {
+                    return Err(self.expected(&["a number of beats or bars", "a cue point, SAMPLE.NAME"], &format!("`jump` takes how far, or a cue point, found {}", self.found())).help("deck A: jump -8 beats   deck A: jump 16 bars   deck A: jump tune.drop"));
+                }
+                let n = self.num("how far")?;
+                let by = if self.word_is("beats") || self.word_is("beat") {
+                    JumpBy::Beats(n)
+                } else if self.word_is("bars") || self.word_is("bar") {
+                    JumpBy::Bars(n)
+                } else {
+                    return Err(self.expected(&["`beats`", "`bars`"], &format!("a jump is counted in beats or bars, found {}", self.found())).help(format!("deck A: jump {} beats", n.span.text(self.src))));
+                };
+                self.bump();
+                Ok(Action::Jump { head, by })
+            }
             "filter" => {
                 let name = self.word("filter")?;
                 let mode = self.word("`lp`, `hp`, `off` or `open`")?;
