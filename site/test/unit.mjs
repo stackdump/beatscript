@@ -3940,3 +3940,28 @@ test('library in the page: the menu button says "marks", the heart is in the tra
   await api.marksSync({ since: '3' });
   assert.deepEqual(calls[0], ['POST', '/api/marks/sync', '{"since":"3"}']);
 });
+
+test('library: labels are cut and made one line before they are sent, so a long #! name: cannot stop a sync', () => {
+  assert.equal(LM.label('a\tb  ', 120), 'a b');
+  assert.equal(LM.label('x'.repeat(300), 120).length, 120);
+  assert.equal(LM.label('é'.repeat(130), 120), 'é'.repeat(120));
+  const w = LM.markWire({ cid: CA, title: `t\n${'y'.repeat(200)}`, bar: 1, beat: 1, at: 1795990000000, section: '\u0007' });
+  assert.equal(w.title.length, 120);
+  assert.ok(!('section' in w));
+  assert.equal(LM.draftWire({ cid: CA, title: '\t', at: 1795990000000 }).title, `untitled ${LM.shortCid(CA)}`);
+});
+
+test('library: it belongs to the account it syncs with; another account starts over and keeps only what never reached the first', () => {
+  const lib = LM.emptyLibrary();
+  lib.marks = [mk(CA, 3, 1, 1795990000000, { synced: true }), mk(CB, 1, 1, 1795990000001)];
+  lib.cursor = '41';
+  const a = LM.forAccount(lib, 'ed25519:aa');
+  assert.equal(a.account, 'ed25519:aa');
+  assert.equal(a.cursor, '41', 'a library never synced takes the account and keeps its cursor');
+  assert.equal(LM.forAccount(a, 'ed25519:aa'), a);
+  const b = LM.forAccount(a, 'eip155:0xbb');
+  assert.deepEqual([b.account, b.cursor, b.marks.length, b.marks[0].cid], ['eip155:0xbb', '', 1, CB]);
+  assert.equal(LM.readLibrary(JSON.stringify(b)).account, 'eip155:0xbb');
+  // an answer for another account changes nothing
+  assert.equal(LM.applySync(b, {}, { account: 'ed25519:aa', cursor: '99', marks: [] }), b);
+});

@@ -291,11 +291,16 @@ fn at_of(m: &Map<String, Value>, what: &str, now: i64) -> Result<i64, ApiError> 
     }
 }
 
+/// A label (a title, a section, a genre): one line, control characters as spaces, cut to `max` characters. A label is
+/// never a reason to refuse a record: a long `#! name:` must not stop a device's sync.
 fn line_of(m: &Map<String, Value>, k: &str, max: usize, what: &str) -> Result<Option<String>, ApiError> {
     match m.get(k) {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::String(s)) if s.trim().is_empty() => Ok(None),
-        Some(Value::String(s)) => clean_line(s, max).map(Some).ok_or_else(|| bad(format!("a {what}'s {k} is one line of at most {max} characters"))),
+        Some(Value::String(s)) => {
+            let one: String = s.chars().map(|c| if (c as u32) < 0x20 || c as u32 == 0x7f { ' ' } else { c }).collect();
+            let cut: String = one.trim().chars().take(max).collect();
+            Ok(clean_line(&cut, max))
+        }
         Some(_) => Err(bad(format!("a {what}'s {k} is a string"))),
     }
 }
@@ -357,6 +362,19 @@ fn removal_id(v: &Value, kind: &str) -> Result<String, ApiError> {
     let cid = cid_of(m, kind)?;
     let at = m.get("at").and_then(Value::as_i64).ok_or_else(|| bad(format!("a {kind} removal needs at")))?;
     Ok(if kind == "mark" { mark_id(&cid, bar_of(m)?, beat_of(m)?, at) } else { draft_id(&cid, at) })
+}
+
+/// The records a client sent: each one that does not read as a record is `skipped` (code `bad_item`, with its cid when
+/// it has one), never a refusal of the request, so one bad record cannot stop a device's sync for good.
+fn items_of<T>(vs: &[Value], read: impl Fn(&Value) -> Result<T, ApiError>, skipped: &mut Vec<Value>) -> Vec<T> {
+    let mut out = Vec::new();
+    for v in vs {
+        match read(v) {
+            Ok(t) => out.push(t),
+            Err(e) => skipped.push(json!({"cid": v.get("cid").and_then(Value::as_str).unwrap_or(""), "code": "bad_item", "message": e.message, "item": v})),
+        }
+    }
+    out
 }
 
 /// The gate's verdict per record: the admitted ones, and the skipped as `{cid, code, message}` (each CID once).
@@ -517,8 +535,10 @@ async fn add_marks(State(pl): State<St>, req: Request) -> Response<Body> {
         let ctx = begin(&pl, req, true).await?;
         let m = body_obj(&ctx.body, &["marks"])?;
         let now = now_ms();
-        let marks = list_of(&m, "marks")?.iter().map(|v| mark_of(v, now)).collect::<Result<Vec<_>, _>>()?;
-        let (marks, skipped) = admit(&pl, marks, |m| &m.cid);
+        let mut bad_items = Vec::new();
+        let marks = items_of(list_of(&m, "marks")?, |v| mark_of(v, now), &mut bad_items);
+        let (marks, mut skipped) = admit(&pl, marks, |m| &m.cid);
+        skipped.extend(bad_items);
         let (pl2, uid) = (pl.clone(), ctx.caller.uid.clone());
         let (a, lib) = blocking(move || pl2.listen.update(&uid, |lib| Ok(lib.add_marks(marks)))).await?;
         Ok(json_resp(200, &json!({"stored": a.stored, "marks": a.marks, "skipped": skipped, "cursor": cursor(&lib)}), None))
@@ -530,8 +550,10 @@ async fn add_drafts(State(pl): State<St>, req: Request) -> Response<Body> {
         let ctx = begin(&pl, req, true).await?;
         let m = body_obj(&ctx.body, &["drafts"])?;
         let now = now_ms();
-        let drafts = list_of(&m, "drafts")?.iter().map(|v| draft_of(v, now)).collect::<Result<Vec<_>, _>>()?;
-        let (drafts, skipped) = admit(&pl, drafts, |d| &d.cid);
+        let mut bad_items = Vec::new();
+        let drafts = items_of(list_of(&m, "drafts")?, |v| draft_of(v, now), &mut bad_items);
+        let (drafts, mut skipped) = admit(&pl, drafts, |d| &d.cid);
+        skipped.extend(bad_items);
         let (pl2, uid) = (pl.clone(), ctx.caller.uid.clone());
         let (a, lib) = blocking(move || pl2.listen.update(&uid, |lib| Ok(lib.add_drafts(drafts)))).await?;
         Ok(json_resp(200, &json!({"stored": a.stored, "drafts": a.drafts, "skipped": skipped, "cursor": cursor(&lib)}), None))
@@ -572,8 +594,9 @@ async fn sync(State(pl): State<St>, req: Request) -> Response<Body> {
             None | Some(Value::Null) => None,
             Some(_) => Some(u64::MAX),
         };
-        let marks = list_of(&m, "marks")?.iter().map(|v| mark_of(v, now)).collect::<Result<Vec<_>, _>>()?;
-        let drafts = list_of(&m, "drafts")?.iter().map(|v| draft_of(v, now)).collect::<Result<Vec<_>, _>>()?;
+        let mut bad_items = Vec::new();
+        let marks = items_of(list_of(&m, "marks")?, |v| mark_of(v, now), &mut bad_items);
+        let drafts = items_of(list_of(&m, "drafts")?, |v| draft_of(v, now), &mut bad_items);
         let (rm_marks, rm_drafts) = match m.get("removed") {
             None | Some(Value::Null) => (vec![], vec![]),
             Some(Value::Object(r)) => {
@@ -582,7 +605,8 @@ async fn sync(State(pl): State<St>, req: Request) -> Response<Body> {
                         return Err(bad(format!("unknown removed field {k:?} (allowed: marks, drafts)")));
                     }
                 }
-                (list_of(r, "marks")?.iter().map(|v| removal_id(v, "mark")).collect::<Result<Vec<_>, _>>()?, list_of(r, "drafts")?.iter().map(|v| removal_id(v, "draft")).collect::<Result<Vec<_>, _>>()?)
+                // a removal that names nothing readable names nothing here: dropped, as a removal of nothing is
+                (list_of(r, "marks")?.iter().filter_map(|v| removal_id(v, "mark").ok()).collect::<Vec<_>>(), list_of(r, "drafts")?.iter().filter_map(|v| removal_id(v, "draft").ok()).collect::<Vec<_>>())
             }
             Some(_) => return Err(bad("removed is an object {marks?, drafts?}")),
         };
@@ -593,20 +617,35 @@ async fn sync(State(pl): State<St>, req: Request) -> Response<Body> {
                 skipped.push(s);
             }
         }
+        skipped.extend(bad_items);
         let (pl2, uid) = (pl.clone(), ctx.caller.uid.clone());
-        let ((), lib) = blocking(move || pl2.listen.update(&uid, |lib| {
+        let ((am, ad), lib) = blocking(move || pl2.listen.update(&uid, |lib| {
             for id in &rm_marks {
                 lib.remove_mark(id);
             }
             for id in &rm_drafts {
                 lib.remove_draft(id);
             }
-            lib.add_marks(marks);
-            lib.add_drafts(drafts);
-            Ok(())
+            Ok((lib.add_marks(marks), lib.add_drafts(drafts)))
         }))
         .await?;
-        let (marks, drafts, removed, reset) = lib.since(since);
+        let (mut marks, mut drafts, removed, reset) = lib.since(since);
+        // the server's copy of every record sent comes back too, even one older than the cursor: a draft the account
+        // already holds a newer version of answers with that version, so the device takes it instead of thinking its own
+        // older one is on the account
+        let live = |id: &str| lib.marks.iter().any(|x| x.id == id) || lib.drafts.iter().any(|x| x.id == id);
+        for m in am.marks {
+            if live(&m.id) && !marks.iter().any(|x| x.id == m.id) {
+                marks.push(m);
+            }
+        }
+        for d in ad.drafts {
+            if live(&d.id) && !drafts.iter().any(|x| x.id == d.id) {
+                drafts.push(d);
+            }
+        }
+        marks.sort_by(|a, b| b.at.cmp(&a.at));
+        drafts.sort_by(|a, b| b.at.cmp(&a.at));
         let rm = |kind: &str| -> Vec<Value> {
             removed.iter().filter(|r| r.kind == kind).map(|r| {
                 let mut v = json!({"id": r.id, "cid": r.cid, "at": r.at});
@@ -758,6 +797,8 @@ mod tests {
         assert!(mark_of(&json!({"cid": C1, "bar": 1, "beat": 1.0, "at": T0 + 2 * DAY_MS}), now).is_err(), "the future");
         assert!(mark_of(&json!({"cid": C1, "bar": 1, "beat": 1.0, "at": T0, "text": "x"}), now).is_err(), "never text");
         assert!(mark_of(&json!({"cid": C1, "bar": 1, "beat": 1.0, "at": T0, "via": "fax"}), now).is_err());
+        let long = mark_of(&json!({"cid": C1, "bar": 1, "beat": 1.0, "at": T0, "title": format!("a\tb{}", "x".repeat(300)), "section": "\u{7}"}), now).unwrap();
+        assert_eq!((long.title.chars().count(), long.title.starts_with("a b"), long.section), (MAX_TITLE, true, None), "a label is cut, never refused");
         let m = mark_of(&json!({"cid": C1, "bar": 1, "beat": 4.999, "at": T0, "id": "mk_x", "seq": 9}), now).unwrap();
         assert_eq!((m.beat, m.source.as_str(), m.via.as_str(), m.seq), (4.99, "engine", "other", 0), "the server's own fields are its own");
         let d = draft_of(&json!({"cid": C1, "at": T0}), now).unwrap();

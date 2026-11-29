@@ -118,6 +118,9 @@ export class Library {
       return this._inflight;
     }
     this._inflight = (async () => {
+      // the library belongs to the account it syncs with: another account starts over (library-model forAccount)
+      const uid = this.app.user && (this.app.user.id || this.app.user.uid);
+      if (uid) this.lib = L.forAccount(this.lib, String(uid));
       const sent = L.syncBody(this.lib);
       this.setStatus('syncing');
       let ans;

@@ -514,22 +514,33 @@ async fn marks_sync_between_the_phone_and_the_web() {
 async fn marks_refuse_what_is_not_a_mark() {
     let t = setup();
     let at = now_ms();
-    for bad in [
-        json!({"marks": [{"cid": CID1, "bar": 0, "beat": 1.0, "at": at}]}),
-        json!({"marks": [{"cid": CID1, "bar": 1, "beat": 1.0, "at": at, "text": "tempo 120"}]}),
-        json!({"marks": [{"cid": "not-a-cid", "bar": 1, "beat": 1.0, "at": at}]}),
-        json!({"marks": {"cid": CID1}}),
-        json!({"removed": {"marks": [{"id": "mk_nothex"}]}}),
-        json!({"other": 1}),
-    ] {
+    // a request that is not a sync is refused
+    for bad in [json!({"marks": {"cid": CID1}}), json!({"other": 1}), json!({"removed": []})] {
         let r = t.call("POST", "/api/marks/sync", cookie(A), Some(bad.clone()), &[]).await;
         assert_eq!(r.status, 400, "{bad}: {}", r.json);
     }
+    // one record that is not a record is skipped, never the request: the good one beside it is stored, and the sync goes on
+    let r = t.call("POST", "/api/marks/sync", cookie(A), Some(json!({"marks": [
+        {"cid": CID1, "bar": 0, "beat": 1.0, "at": at},
+        {"cid": CID1, "bar": 1, "beat": 1.0, "at": at, "text": "tempo 120"},
+        {"cid": "not-a-cid", "bar": 1, "beat": 1.0, "at": at},
+        {"cid": CID1, "bar": 2, "beat": 1.0, "at": at, "title": "x".repeat(400)},
+    ], "removed": {"marks": [{"id": "mk_nothex"}]}})), &[]).await;
+    assert_eq!(r.status, 200, "{}", r.json);
+    assert_eq!(r.json["marks"].as_array().unwrap().len(), 1, "{}", r.json);
+    assert_eq!(r.json["marks"][0]["title"].as_str().unwrap().len(), 120);
+    assert_eq!(r.json["skipped"].as_array().unwrap().iter().filter(|s| s["code"] == "bad_item").count(), 3, "{}", r.json);
+    // a draft older than the account's version of its title answers with the account's version
+    let r = t.call("POST", "/api/marks/sync", cookie(A), Some(json!({"drafts": [{"cid": CID2, "title": "same", "at": at}]})), &[]).await;
+    let cur = r.json["cursor"].as_str().unwrap().to_string();
+    let r = t.call("POST", "/api/marks/sync", cookie(A), Some(json!({"since": cur, "drafts": [{"cid": CID1, "title": "same", "at": at - 1000}]})), &[]).await;
+    assert_eq!(r.json["drafts"].as_array().unwrap().len(), 1, "{}", r.json);
+    assert_eq!(r.json["drafts"][0]["cid"], CID2, "the newer version comes back");
     // a refused program is skipped, not an error, and nothing about it is kept
     let r = t.call("POST", "/api/marks", cookie(A), Some(json!({"marks": [{"cid": CID_ARR, "bar": 1, "beat": 1.0, "at": at}]})), &[]).await;
     assert_eq!(r.status, 200, "{}", r.json);
     assert_eq!(r.json["stored"], 0);
     assert_eq!(r.json["skipped"][0]["cid"], CID_ARR);
-    assert!(!t.dir.join("listen").read_dir().unwrap().any(|_| true), "no file for an account that stored nothing");
+    assert_eq!(t.call("GET", "/api/marks", cookie(B), None, &[]).await.json["marks"].as_array().unwrap().len(), 0);
     assert_eq!(t.call("DELETE", "/api/marks/mk_..%2F..%2Fx", cookie(A), None, &[]).await.status, 404);
 }

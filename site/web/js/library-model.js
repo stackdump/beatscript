@@ -141,6 +141,7 @@ export function readLibrary(json) {
   lib.drafts = (Array.isArray(o.drafts) ? o.drafts : []).filter((d) => d && isCid(d.cid) && num(d.at) && typeof d.title === 'string').slice(0, KEEP_DRAFTS);
   lib.marks = (Array.isArray(o.marks) ? o.marks : []).filter((m) => m && isCid(m.cid) && num(m.at) && num(m.bar) && num(m.beat)).slice(0, KEEP_MARKS);
   lib.cursor = typeof o.cursor === 'string' && /^\d{0,20}$/.test(o.cursor) ? o.cursor : '';
+  if (typeof o.account === 'string' && o.account.length <= 200) lib.account = o.account;
   const ob = o.outbox || {};
   lib.outbox = {
     marks: (Array.isArray(ob.marks) ? ob.marks : []).filter((m) => m && isCid(m.cid)).slice(-KEEP_MARKS),
@@ -152,15 +153,35 @@ export function readLibrary(json) {
 const LOCAL = ['private', 'synced', 'skipped', 'id', 'seq'];
 const strip = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => !LOCAL.includes(k) && v != null && v !== ''));
 
+/** A label as the account keeps it (docs/MARKS.md): one line, control characters as spaces, at most `max` characters. */
+export function label(s, max) {
+  if (typeof s !== 'string') return '';
+  return Array.from(s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()).slice(0, max).join('').trim();
+}
+
 /** What a mark is on the wire: its fields, without the local flags (an empty section left out). */
 export function markWire(m) {
   const w = strip(m);
-  return { cid: w.cid, title: w.title || '', bar: w.bar, beat: w.beat, at: w.at, source: w.source || 'engine', via: w.via || 'web', ...(w.section ? { section: w.section } : {}) };
+  const section = label(w.section, 80);
+  return { cid: w.cid, title: label(w.title, 120), bar: w.bar, beat: w.beat, at: w.at, source: w.source || 'engine', via: w.via || 'web', ...(section ? { section } : {}) };
+}
+
+/**
+ * The library as account `uid` syncs it. One this browser last synced with another account starts over: what reached
+ * that account goes from here (it is that account's), and so do the cursor and the removals for it; what was only
+ * ever here stays and joins this account. A library never synced takes `uid`.
+ */
+export function forAccount(lib, uid) {
+  if (!uid || lib.account === uid) return lib;
+  if (!lib.account) return { ...lib, account: uid };
+  return { ...lib, account: uid, cursor: '', outbox: { marks: [], drafts: [] }, marks: lib.marks.filter((m) => !m.synced), drafts: lib.drafts.filter((d) => !d.synced) };
 }
 
 export function draftWire(d) {
   const w = strip(d);
-  return { cid: w.cid, title: w.title, ...(w.genre ? { genre: w.genre } : {}), ...(w.bpm != null ? { bpm: w.bpm } : {}), ...(w.key ? { key: w.key } : {}), at: w.at };
+  const genre = label(w.genre, 64);
+  const key = label(w.key, 32);
+  return { cid: w.cid, title: label(w.title, 120) || `untitled ${shortCid(w.cid)}`, ...(genre ? { genre } : {}), ...(w.bpm != null ? { bpm: w.bpm } : {}), ...(key ? { key } : {}), at: w.at };
 }
 
 /** What may be sent: not private, not refused, not already on the account. */
@@ -213,6 +234,8 @@ function fromServer(r, wire) {
  */
 export function applySync(lib, sent, ans) {
   if (!ans || typeof ans !== 'object') return lib;
+  // an answer for another account than the one this library syncs with changes nothing here
+  if (typeof ans.account === 'string' && lib.account && ans.account !== lib.account) return lib;
   const skipped = new Map((Array.isArray(ans.skipped) ? ans.skipped : []).filter((s) => s && typeof s.cid === 'string').map((s) => [s.cid, String(s.code || 'skipped')]));
   const sentMarks = new Set(((sent && sent.marks) || []).map(markKey));
   const sentDrafts = new Set(((sent && sent.drafts) || []).map(draftKey));

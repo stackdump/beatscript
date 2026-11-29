@@ -71,8 +71,13 @@ DELETE /api/drafts/{id}              -> {deleted, cursor}
 POST   /api/marks/sync               the two-way sync, below
 ```
 
-`skipped` is `[{cid, code, message}]`: a refusal of one item, never of the request. A malformed item (a missing
-field, a bar of 0) is a 400 for the whole request: that is a client bug.
+`skipped` is `[{cid, code, message}]`: a refusal of one item, never of the request, so one record can never stop a
+device's sync. An item that does not read as a record (a missing field, a bar of 0, a time before 2020) is skipped
+with code `bad_item` (and the item itself, to tell which); a label (title, section, genre, key) is never a reason:
+it is made one line and cut to its length. Only a body that is not a sync at all is a 400.
+
+Marking a public program the site does not store yet stores it first (from the editor: the same as streaming it, CC0,
+with a note saying so), because a mark is deliberate; a draft never stores its program.
 
 ### `POST /api/marks/sync`
 
@@ -106,7 +111,11 @@ The answer:
 }
 ```
 
-- The pushes are applied first, so the answer includes the device's own new records (apply them idempotently).
+- The pushes are applied first, so the answer includes the device's own new records, and the account's copy of every
+  record sent: a draft older than the account's version of its title answers with that version (apply them
+  idempotently).
+- The answer names its `account`. A device's library belongs to the account it syncs with: signed in as another, it
+  starts over (what reached the first account goes from the device; what never left the device joins the new one).
 - `cursor` is opaque (a decimal string today). Keep it and send it back as `since` next time. A missing, malformed or
   future `since` is a full listing.
 - `reset: true`: the server no longer remembers removals as far back as `since`, so `marks` and `drafts` are the whole

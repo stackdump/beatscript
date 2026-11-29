@@ -996,6 +996,10 @@ async fn device_reply(State(s): State<HS>, req: Request) -> Response<Body> {
     };
     st.sort_marks();
     if st.source == "private" {
+        // as a private report: no text, CID or marks of a private program are kept
+        st.text.clear();
+        st.cid.clear();
+        st.marks = None;
         st.listen_marks = None;
     }
     let sid = s.hub.core.device_session_id(&d.owner, &d.id);
