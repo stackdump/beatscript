@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Drafts and marks on your account: the web editor and the Android app share them (2026-11-29)
+
+- The listening prototyper's library (project-datum 6813, roadmap 6814): **drafts** (the programs you built, one per
+  title, newest first) and **marks** (the heart, Mark this: a program's CID with the bar and beat that sounded) are kept
+  by the signed-in account, owner-scoped and private like the playlists: `GET|POST /api/marks`, `DELETE /api/marks/{id}`,
+  the same for `/api/drafts`, and `POST /api/marks/sync` (push, then pull since a cursor; idempotent by
+  `(cid, bar, beat, at)` for a mark and `(cid, at)` for a draft; removals remembered so an offline device learns of them).
+  Only programs the storage gate admits are kept (a private or sealed program's are skipped and stay on the device);
+  nothing carries program text. Contract: docs/MARKS.md; the page: /docs/marks.
+- The MCP `marks` tool (signed in, read-only) lists them with their CIDs and an `open` link at the bar.
+- The pairing report's listening marks are `listen_marks`, so `marks` keeps one meaning (the runtime's: what is firing).
+  A report from Android 0.3.48, which sent them as an array under `marks`, is read the same way; `get` describes both.
+- The ontology has ns:Draft, ns:Mark, ns:draftOf, ns:marksProgram, ns:atBar, ns:atBeat, ns:markedVia and
+  concept:listening-library.
+- beatscript.app: the menu's **marks** view (Drafts and Marks, the app's names), a heart beside the transport while
+  something plays, and `/?cid=<cid>#bar=<bar>` opens the editor at a mark.
+
 ### The registry's `deck stinger` (2026-11-28)
 
 - `control: do deck stinger deck=A hit=2` fires one of a deck's four curated stingers (the window's Hit 1 to 4): `hit` is

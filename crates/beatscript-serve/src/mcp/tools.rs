@@ -1482,7 +1482,9 @@ impl Tools {
             None => 50,
             Some(v) => v.as_u64().filter(|n| (1..=500).contains(n)).ok_or_else(|| bad("limit is a whole number from 1 to 500"))? as usize,
         };
-        let Some(store) = beatscript_serve::playlists::listen::installed() else {
+        // the routes' store (main installs it); a server built without them (the tests' app) reads the same files
+        let store = beatscript_serve::playlists::listen::installed().or_else(|| beatscript_serve::playlists::listen::Store::open(&self.app.cfg.data, 512 << 10).ok().map(Arc::new));
+        let Some(store) = store else {
             return Err(Fail::new(503, "unavailable", "drafts and marks are not kept on this server"));
         };
         beatscript_serve::playlists::listen::mcp_view(&store, c.uid.as_deref().unwrap_or(""), cid.as_deref(), limit, &self.public).map_err(|e| Fail::new(e.status, &e.code, e.message))

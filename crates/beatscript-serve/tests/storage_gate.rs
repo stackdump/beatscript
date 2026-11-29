@@ -169,6 +169,9 @@ fn every_write_route_is_gated() {
         "POST /api/playlists",           // tests/playlists.rs items_must_name_admitted_programs
         "PUT /api/playlists/{id}",       // same
         "POST /api/playlists/{id}/items", // same
+        "POST /api/marks",               // tests/playlists.rs marks_*: a mark or a draft names an admitted program, else it is skipped
+        "POST /api/marks/sync",          // same
+        "POST /api/drafts",              // same
         "POST /api/compose",             // compose::put (gated; needs a model, so covered by the source test)
         "POST /api/device/compose",      // same
         "POST /api/generate",            // generate_and_store -> compose::put (gated), as /api/compose
@@ -180,6 +183,7 @@ fn every_write_route_is_gated() {
         "/api/admin", "/api/playlists/{id}/share", "/api/playlists/{id}/items/{item}", "/api/playlists/p/{token}",
         "/api/beta/signup", "/api/beta/status", "/api/beta/remove", // the Android beta list (beta-signups.json): an email, no program
         "/api/lineage/{cid}", // reads stored programs' lineage, writes nothing
+        "/api/marks/{id}", "/api/drafts/{id}", // a removal of one of the account's drafts or marks: no program
     ];
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut files = Vec::new();

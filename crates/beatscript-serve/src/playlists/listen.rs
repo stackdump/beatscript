@@ -702,7 +702,10 @@ mod tests {
         // untitled: one per CID, and the title does not join them
         l.add_drafts(vec![dr(C1, "", T0 + 20)]);
         assert_eq!(l.drafts.len(), 2, "an untitled draft is its CID's own: it replaces no titled draft of another CID");
-        l.add_drafts((0..50).map(|i| dr(C1, &format!("t{i}"), T0 + 100 + i)).collect());
+        // fifty programs (fifty CIDs), fifty titles: the newest forty stay
+        let b58 = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+        let cids: Vec<String> = (0..50).map(|i| format!("{}{}{}", &C2[..C2.len() - 2], b58[i / 58] as char, b58[i % 58] as char)).collect();
+        l.add_drafts((0..50).map(|i| dr(&cids[i], &format!("t{i}"), T0 + 100 + i as i64)).collect());
         assert_eq!(l.drafts.len(), MAX_DRAFTS);
     }
 
