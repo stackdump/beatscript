@@ -2893,6 +2893,14 @@
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/license-cc0-1-0> ;
 	ns:isDefaultLicense true ;
 	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/listening-library> a skos:Concept ;
+	rdfs:seeAlso ns:Draft , ns:Mark ;
+	skos:altLabel "listening library"@en ;
+	skos:definition "Your drafts and your marks, kept by your account so the web editor and the Android app share them: each device keeps its own copy and syncs what changed since its last sync. Only Creative Commons programs the site stores reach the account; a private or sealed program's drafts and marks never leave the device. The menu's marks view on beatscript.app, Menu, Marks in the app, and the marks MCP tool read it."@en ;
+	skos:prefLabel "drafts and marks"@en ;
+	ns:homepage "https://beatscript.app/docs/marks"^^xsd:anyURI ;
+	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/markov-melody> a skos:Concept , ns:EngineConcept ;
 	skos:definition "A melody made by a chain in which the next scale degree depends on the current one and the position in the bar: strong beats land on the nearest chord tone, weak beats move by step or repeat. A density setting then turns the weakest-beat notes into rests, never the first step."@en ;
 	skos:prefLabel "Markov melody"@en ;
@@ -4313,7 +4321,7 @@
 	ns:toolParameter "form" , "phrase" , "roles" , "theme" ;
 	ns:toolTitle "A starting program for a genre"@en .
 <https://beatscript.app/ontology/concept/tool-beatscript-get> a ns:McpTool ;
-	skos:definition "What a browser tab at https://beatscript.app is doing now, as the page last reported it: the program text and cid, playing (true/false), source (engine or stream), section (name), section_num of sections_total, bar, bars_in_section, phase (0-7, the light in the phrase), marks (what is firing: active lines, token flashes, ramps and timed lines, with line:col spans into the text), diagnostics (the page's own check of the text), ts, mixer (what the listener hears: crossfader, master, and per deck its level, mute, EQ kills, filter, insert filter and vocoder; null from a page or phone too old to report it) and warnings (a playing deck that cannot be heard, and why: \"deck B inaudible: the crossfader is all the way to A\"). Use it after eval or load to confirm the change landed, and to see the program a user is playing and editing.\n\nNeeds a bearer token: it reads the tabs of the token's account, by default the most recently seen one. A tab that is not signed in is read by its session id (the page's MCP panel shows it), with your token. Read-only. No tab connected: a no_session error that says how to connect one."@en ;
+	skos:definition "What a browser tab at https://beatscript.app is doing now, as the page last reported it: the program text and cid, playing (true/false), source (engine or stream), section (name), section_num of sections_total, bar, bars_in_section, phase (0-7, the light in the phrase), marks (what is firing: active lines, token flashes, ramps and timed lines, with line:col spans into the text), diagnostics (the page's own check of the text), listen_marks (from a paired phone: the spots marked while listening, newest first, each a program cid with its bar and beat; the marks tool lists the account's own), ts, mixer (what the listener hears: crossfader, master, and per deck its level, mute, EQ kills, filter, insert filter and vocoder; null from a page or phone too old to report it) and warnings (a playing deck that cannot be heard, and why: \"deck B inaudible: the crossfader is all the way to A\"). Use it after eval or load to confirm the change landed, and to see the program a user is playing and editing.\n\nNeeds a bearer token: it reads the tabs of the token's account, by default the most recently seen one. A tab that is not signed in is read by its session id (the page's MCP panel shows it), with your token. Read-only. No tab connected: a no_session error that says how to connect one."@en ;
 	skos:prefLabel "get"@en ;
 	ns:inputSchema "{\"additionalProperties\":false,\"properties\":{\"device\":{\"description\":\"Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.\",\"maxLength\":64,\"pattern\":\"^[A-Za-z0-9_-]{6,64}$\",\"type\":\"string\"},\"session\":{\"description\":\"Session id of one browser tab, from the MCP panel of the page. Leave out to use your own signed-in tabs (every live one for eval/load/stop, the latest for get).\",\"maxLength\":64,\"pattern\":\"^[A-Za-z0-9_-]{6,64}$\",\"type\":\"string\"}},\"required\":[],\"type\":\"object\"}" ;
 	ns:needsToken true ;
@@ -4388,6 +4396,17 @@
 	ns:toolName "macros" ;
 	ns:toolParameter "version" ;
 	ns:toolTitle "The DJ macro catalogue a macro line names"@en .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> a ns:McpTool ;
+	skos:definition "Your drafts and marks, as the web editor (https://beatscript.app, menu, marks) and the BeatScript Android app (Menu, Marks) keep them on your account: a draft is a program you built (played or evaluated from the editor; one per title, the newest version), a mark is a spot you marked while listening (the heart, Mark this: in the car, on the phone, in a browser tab). Each mark gives the program's cid, its title, bar and beat (1-based, as the editor's header shows them), at (ms since the epoch), source (render, stream, engine or radio), via (car, phone, watch, web or other), section when there was one, and open (the editor at that bar). Each draft gives cid, title, genre, bpm, key, at and open. Newest first. Use it while composing to see what was marked to change: load the cid and look at the lines that sound at that bar. Read-only; only Creative Commons programs the site stores are here (a private program's drafts and marks stay on its device). https://beatscript.app/docs/marks.md.\n\nNeeds a bearer token: it reads the token's account."@en ;
+	skos:prefLabel "marks"@en ;
+	ns:inputSchema "{\"additionalProperties\":false,\"properties\":{\"cid\":{\"description\":\"Only the marks on this program (its CID). The drafts are listed whole.\",\"maxLength\":100,\"pattern\":\"^z[1-9A-HJ-NP-Za-km-z]{20,100}$\",\"type\":\"string\"},\"limit\":{\"description\":\"At most this many marks and this many drafts, newest first (default 50).\",\"maximum\":500,\"minimum\":1,\"type\":\"integer\"}},\"required\":[],\"type\":\"object\"}" ;
+	ns:needsToken true ;
+	ns:providedBy <https://beatscript.app/ontology/concept/product-beatscript-mcp> ;
+	ns:readOnly true ;
+	ns:status "stable" ;
+	ns:toolName "marks" ;
+	ns:toolParameter "cid" , "limit" ;
+	ns:toolTitle "Your drafts and marks"@en .
 <https://beatscript.app/ontology/concept/tool-beatscript-open> a ns:McpTool ;
 	skos:definition "Decode a BeatScript share link and return its canonical text, its text (the program formatted, with the `#!` header lines and comments the link carried: what to edit), its CID and whether the CID verifies against the text. Takes either form: a self-sealing link (https://beatscript.app/#<CID>.<packed>, a /c/<CID>.<packed> link, a bare #fragment or <CID>.<packed>) or a CID-only link (https://beatscript.app/p/<CID>, /c/<CID>, #<CID>, or a bare CID; the same forms on an older host open too), which is resolved from the programs the site has stored (shared signed in, or rendered) and the examples, and answers its rights in meta. Either way the text is recompiled and its CID recomputed: a program whose CID is not its text's is refused with cid_mismatch, and an unknown CID answers not_found. Do not trust or play a refused text. Comments and header lines carried in a link are not covered by the CID (a beats link's notes are unverified). Read-only, no sign-in."@en ;
 	skos:prefLabel "open"@en ;
@@ -7618,6 +7637,11 @@ ns:DoLine a owl:Class ;
 	rdfs:subClassOf ns:ProgramLine ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#DoLine> ;
 	ns:status "in-development" .
+ns:Draft a owl:Class ;
+	rdfs:comment "A program you built: played or evaluated from the editor, on beatscript.app or in the Android app. One draft per program title, the newest version (an untitled program is one draft per CID), newest first. The drafts are the library a listening session starts from. The account keeps the drafts of Creative Commons programs the site stores; any other draft stays on its device."@en ;
+	rdfs:label "draft"@en ;
+	rdfs:seeAlso <https://beatscript.app/ontology/concept/listening-library> ;
+	ns:status "stable" .
 ns:DrumKit a owl:Class ;
 	rdfs:comment "A set of drum sounds a part may name with kit=NAME."@en ;
 	rdfs:label "drum kit"@en ;
@@ -7804,6 +7828,12 @@ ns:MacroDefinition a owl:Class ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#MacroDefinition> ;
 	ns:categoricalReading <https://beatscript.app/ontology/concept/open-net-cospan> ;
 	ns:status "in-development" .
+ns:Mark a owl:Class ;
+	rdfs:comment "A spot you marked while listening (the heart, Mark this: in the car, on the lock screen, in the browser): a program's CID and the bar and beat that sounded, with when, what played it and from where. Opening a mark opens the program in the editor at that bar. Not the runtime's marks, which say what is firing now."@en ;
+	rdfs:label "mark"@en ;
+	rdfs:seeAlso <https://beatscript.app/ontology/concept/listening-library> ;
+	skos:altLabel "listening mark"@en ;
+	ns:status "stable" .
 ns:Mashup a owl:Class ;
 	rdfs:comment "Stems of different tracks played together, matched in key and tempo."@en ;
 	rdfs:label "mashup"@en ;
@@ -8145,6 +8175,18 @@ ns:arpInstrument a owl:ObjectProperty ;
 	rdfs:label "arp instrument"@en ;
 	rdfs:subPropertyOf ns:usesInstrument ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#arpInstrument> .
+ns:atBar a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The 1-based bar a mark was made at, as the editor's header shows it (bar 1 is the top)."@en ;
+	rdfs:domain ns:Mark ;
+	rdfs:label "at bar"@en ;
+	rdfs:range xsd:positiveInteger ;
+	ns:status "stable" .
+ns:atBeat a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The 1-based beat in the bar a mark was made at, to a hundredth (1.0 up to 4.99)."@en ;
+	rdfs:domain ns:Mark ;
+	rdfs:label "at beat"@en ;
+	rdfs:range xsd:decimal ;
+	ns:status "stable" .
 ns:author a owl:DatatypeProperty ;
 	rdfs:domain ns:TrackObject ;
 	rdfs:label "author"@en ;
@@ -8288,6 +8330,12 @@ ns:deviceKind a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:domain ns:PairedDevice ;
 	rdfs:label "device kind"@en ;
 	rdfs:range ns:DeviceKind ;
+	ns:status "stable" .
+ns:draftOf a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The program a draft is: the version that was built."@en ;
+	rdfs:domain ns:Draft ;
+	rdfs:label "draft of"@en ;
+	rdfs:range ns:Program ;
 	ns:status "stable" .
 ns:drumFills a owl:DatatypeProperty ;
 	rdfs:domain ns:Genre ;
@@ -8658,6 +8706,18 @@ ns:lyrics a owl:DatatypeProperty ;
 ns:markedBy a owl:ObjectProperty ;
 	rdfs:label "marked by"@en ;
 	rdfs:range ns:Keyword ;
+	ns:status "stable" .
+ns:markedVia a owl:DatatypeProperty ;
+	rdfs:comment "Where the mark was asked for: car, phone, watch, web or other."@en ;
+	rdfs:domain ns:Mark ;
+	rdfs:label "marked via"@en ;
+	rdfs:range xsd:string ;
+	ns:status "stable" .
+ns:marksProgram a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The program that was playing when the mark was made: the program as written, for a station track or a queue item its own CID."@en ;
+	rdfs:domain ns:Mark ;
+	rdfs:label "marks program"@en ;
+	rdfs:range ns:Program ;
 	ns:status "stable" .
 ns:maxBpm a owl:DatatypeProperty , owl:FunctionalProperty ;
 	rdfs:comment "The fastest tempo, in beats per minute, the genre is usually played at. A convention, not a rule."@en ;

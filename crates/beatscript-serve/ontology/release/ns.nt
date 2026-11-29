@@ -3936,6 +3936,15 @@
 <https://beatscript.app/ontology/concept/license-cc0-1-0> <http://www.w3.org/ns/prov#wasDerivedFrom> <https://ontology.bitwrap.io/concept/license-cc0-1-0> .
 <https://beatscript.app/ontology/concept/license-cc0-1-0> <https://beatscript.app/ontology/ns#isDefaultLicense> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
 <https://beatscript.app/ontology/concept/license-cc0-1-0> <https://beatscript.app/ontology/ns#status> "in-development" .
+<https://beatscript.app/ontology/concept/listening-library> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/listening-library> <http://www.w3.org/2000/01/rdf-schema#seeAlso> <https://beatscript.app/ontology/ns#Draft> .
+<https://beatscript.app/ontology/concept/listening-library> <http://www.w3.org/2000/01/rdf-schema#seeAlso> <https://beatscript.app/ontology/ns#Mark> .
+<https://beatscript.app/ontology/concept/listening-library> <http://www.w3.org/2004/02/skos/core#altLabel> "listening library"@en .
+<https://beatscript.app/ontology/concept/listening-library> <http://www.w3.org/2004/02/skos/core#definition> "Your drafts and your marks, kept by your account so the web editor and the Android app share them: each device keeps its own copy and syncs what changed since its last sync. Only Creative Commons programs the site stores reach the account; a private or sealed program's drafts and marks never leave the device. The menu's marks view on beatscript.app, Menu, Marks in the app, and the marks MCP tool read it."@en .
+<https://beatscript.app/ontology/concept/listening-library> <http://www.w3.org/2004/02/skos/core#prefLabel> "drafts and marks"@en .
+<https://beatscript.app/ontology/concept/listening-library> <https://beatscript.app/ontology/ns#homepage> "https://beatscript.app/docs/marks"^^<http://www.w3.org/2001/XMLSchema#anyURI> .
+<https://beatscript.app/ontology/concept/listening-library> <https://beatscript.app/ontology/ns#inProductFamily> <https://beatscript.app/ontology/concept/product-beatscript> .
+<https://beatscript.app/ontology/concept/listening-library> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/markov-melody> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/markov-melody> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#EngineConcept> .
 <https://beatscript.app/ontology/concept/markov-melody> <http://www.w3.org/2004/02/skos/core#definition> "A melody made by a chain in which the next scale degree depends on the current one and the position in the bar: strong beats land on the nearest chord tone, weak beats move by step or repeat. A density setting then turns the weakest-beat notes into rests, never the first step."@en .
@@ -6574,7 +6583,7 @@
 <https://beatscript.app/ontology/concept/tool-beatscript-genre-template> <https://beatscript.app/ontology/ns#toolParameter> "theme" .
 <https://beatscript.app/ontology/concept/tool-beatscript-genre-template> <https://beatscript.app/ontology/ns#toolTitle> "A starting program for a genre"@en .
 <https://beatscript.app/ontology/concept/tool-beatscript-get> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#McpTool> .
-<https://beatscript.app/ontology/concept/tool-beatscript-get> <http://www.w3.org/2004/02/skos/core#definition> "What a browser tab at https://beatscript.app is doing now, as the page last reported it: the program text and cid, playing (true/false), source (engine or stream), section (name), section_num of sections_total, bar, bars_in_section, phase (0-7, the light in the phrase), marks (what is firing: active lines, token flashes, ramps and timed lines, with line:col spans into the text), diagnostics (the page's own check of the text), ts, mixer (what the listener hears: crossfader, master, and per deck its level, mute, EQ kills, filter, insert filter and vocoder; null from a page or phone too old to report it) and warnings (a playing deck that cannot be heard, and why: \"deck B inaudible: the crossfader is all the way to A\"). Use it after eval or load to confirm the change landed, and to see the program a user is playing and editing.\n\nNeeds a bearer token: it reads the tabs of the token's account, by default the most recently seen one. A tab that is not signed in is read by its session id (the page's MCP panel shows it), with your token. Read-only. No tab connected: a no_session error that says how to connect one."@en .
+<https://beatscript.app/ontology/concept/tool-beatscript-get> <http://www.w3.org/2004/02/skos/core#definition> "What a browser tab at https://beatscript.app is doing now, as the page last reported it: the program text and cid, playing (true/false), source (engine or stream), section (name), section_num of sections_total, bar, bars_in_section, phase (0-7, the light in the phrase), marks (what is firing: active lines, token flashes, ramps and timed lines, with line:col spans into the text), diagnostics (the page's own check of the text), listen_marks (from a paired phone: the spots marked while listening, newest first, each a program cid with its bar and beat; the marks tool lists the account's own), ts, mixer (what the listener hears: crossfader, master, and per deck its level, mute, EQ kills, filter, insert filter and vocoder; null from a page or phone too old to report it) and warnings (a playing deck that cannot be heard, and why: \"deck B inaudible: the crossfader is all the way to A\"). Use it after eval or load to confirm the change landed, and to see the program a user is playing and editing.\n\nNeeds a bearer token: it reads the tabs of the token's account, by default the most recently seen one. A tab that is not signed in is read by its session id (the page's MCP panel shows it), with your token. Read-only. No tab connected: a no_session error that says how to connect one."@en .
 <https://beatscript.app/ontology/concept/tool-beatscript-get> <http://www.w3.org/2004/02/skos/core#prefLabel> "get"@en .
 <https://beatscript.app/ontology/concept/tool-beatscript-get> <https://beatscript.app/ontology/ns#inputSchema> "{\"additionalProperties\":false,\"properties\":{\"device\":{\"description\":\"Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.\",\"maxLength\":64,\"pattern\":\"^[A-Za-z0-9_-]{6,64}$\",\"type\":\"string\"},\"session\":{\"description\":\"Session id of one browser tab, from the MCP panel of the page. Leave out to use your own signed-in tabs (every live one for eval/load/stop, the latest for get).\",\"maxLength\":64,\"pattern\":\"^[A-Za-z0-9_-]{6,64}$\",\"type\":\"string\"}},\"required\":[],\"type\":\"object\"}" .
 <https://beatscript.app/ontology/concept/tool-beatscript-get> <https://beatscript.app/ontology/ns#needsToken> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
@@ -6670,6 +6679,18 @@
 <https://beatscript.app/ontology/concept/tool-beatscript-macros> <https://beatscript.app/ontology/ns#toolName> "macros" .
 <https://beatscript.app/ontology/concept/tool-beatscript-macros> <https://beatscript.app/ontology/ns#toolParameter> "version" .
 <https://beatscript.app/ontology/concept/tool-beatscript-macros> <https://beatscript.app/ontology/ns#toolTitle> "The DJ macro catalogue a macro line names"@en .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#McpTool> .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <http://www.w3.org/2004/02/skos/core#definition> "Your drafts and marks, as the web editor (https://beatscript.app, menu, marks) and the BeatScript Android app (Menu, Marks) keep them on your account: a draft is a program you built (played or evaluated from the editor; one per title, the newest version), a mark is a spot you marked while listening (the heart, Mark this: in the car, on the phone, in a browser tab). Each mark gives the program's cid, its title, bar and beat (1-based, as the editor's header shows them), at (ms since the epoch), source (render, stream, engine or radio), via (car, phone, watch, web or other), section when there was one, and open (the editor at that bar). Each draft gives cid, title, genre, bpm, key, at and open. Newest first. Use it while composing to see what was marked to change: load the cid and look at the lines that sound at that bar. Read-only; only Creative Commons programs the site stores are here (a private program's drafts and marks stay on its device). https://beatscript.app/docs/marks.md.\n\nNeeds a bearer token: it reads the token's account."@en .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <http://www.w3.org/2004/02/skos/core#prefLabel> "marks"@en .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <https://beatscript.app/ontology/ns#inputSchema> "{\"additionalProperties\":false,\"properties\":{\"cid\":{\"description\":\"Only the marks on this program (its CID). The drafts are listed whole.\",\"maxLength\":100,\"pattern\":\"^z[1-9A-HJ-NP-Za-km-z]{20,100}$\",\"type\":\"string\"},\"limit\":{\"description\":\"At most this many marks and this many drafts, newest first (default 50).\",\"maximum\":500,\"minimum\":1,\"type\":\"integer\"}},\"required\":[],\"type\":\"object\"}" .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <https://beatscript.app/ontology/ns#needsToken> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <https://beatscript.app/ontology/ns#providedBy> <https://beatscript.app/ontology/concept/product-beatscript-mcp> .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <https://beatscript.app/ontology/ns#readOnly> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <https://beatscript.app/ontology/ns#toolName> "marks" .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <https://beatscript.app/ontology/ns#toolParameter> "cid" .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <https://beatscript.app/ontology/ns#toolParameter> "limit" .
+<https://beatscript.app/ontology/concept/tool-beatscript-marks> <https://beatscript.app/ontology/ns#toolTitle> "Your drafts and marks"@en .
 <https://beatscript.app/ontology/concept/tool-beatscript-open> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#McpTool> .
 <https://beatscript.app/ontology/concept/tool-beatscript-open> <http://www.w3.org/2004/02/skos/core#definition> "Decode a BeatScript share link and return its canonical text, its text (the program formatted, with the `#!` header lines and comments the link carried: what to edit), its CID and whether the CID verifies against the text. Takes either form: a self-sealing link (https://beatscript.app/#<CID>.<packed>, a /c/<CID>.<packed> link, a bare #fragment or <CID>.<packed>) or a CID-only link (https://beatscript.app/p/<CID>, /c/<CID>, #<CID>, or a bare CID; the same forms on an older host open too), which is resolved from the programs the site has stored (shared signed in, or rendered) and the examples, and answers its rights in meta. Either way the text is recompiled and its CID recomputed: a program whose CID is not its text's is refused with cid_mismatch, and an unknown CID answers not_found. Do not trust or play a refused text. Comments and header lines carried in a link are not covered by the CID (a beats link's notes are unverified). Read-only, no sign-in."@en .
 <https://beatscript.app/ontology/concept/tool-beatscript-open> <http://www.w3.org/2004/02/skos/core#prefLabel> "open"@en .
@@ -10685,6 +10706,11 @@
 <https://beatscript.app/ontology/ns#DoLine> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://beatscript.app/ontology/ns#ProgramLine> .
 <https://beatscript.app/ontology/ns#DoLine> <http://www.w3.org/ns/prov#wasDerivedFrom> <https://ontology.bitwrap.io/ns#DoLine> .
 <https://beatscript.app/ontology/ns#DoLine> <https://beatscript.app/ontology/ns#status> "in-development" .
+<https://beatscript.app/ontology/ns#Draft> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://beatscript.app/ontology/ns#Draft> <http://www.w3.org/2000/01/rdf-schema#comment> "A program you built: played or evaluated from the editor, on beatscript.app or in the Android app. One draft per program title, the newest version (an untitled program is one draft per CID), newest first. The drafts are the library a listening session starts from. The account keeps the drafts of Creative Commons programs the site stores; any other draft stays on its device."@en .
+<https://beatscript.app/ontology/ns#Draft> <http://www.w3.org/2000/01/rdf-schema#label> "draft"@en .
+<https://beatscript.app/ontology/ns#Draft> <http://www.w3.org/2000/01/rdf-schema#seeAlso> <https://beatscript.app/ontology/concept/listening-library> .
+<https://beatscript.app/ontology/ns#Draft> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/ns#DrumKit> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://beatscript.app/ontology/ns#DrumKit> <http://www.w3.org/2000/01/rdf-schema#comment> "A set of drum sounds a part may name with kit=NAME."@en .
 <https://beatscript.app/ontology/ns#DrumKit> <http://www.w3.org/2000/01/rdf-schema#label> "drum kit"@en .
@@ -10871,6 +10897,12 @@
 <https://beatscript.app/ontology/ns#MacroDefinition> <http://www.w3.org/ns/prov#wasDerivedFrom> <https://ontology.bitwrap.io/ns#MacroDefinition> .
 <https://beatscript.app/ontology/ns#MacroDefinition> <https://beatscript.app/ontology/ns#categoricalReading> <https://beatscript.app/ontology/concept/open-net-cospan> .
 <https://beatscript.app/ontology/ns#MacroDefinition> <https://beatscript.app/ontology/ns#status> "in-development" .
+<https://beatscript.app/ontology/ns#Mark> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://beatscript.app/ontology/ns#Mark> <http://www.w3.org/2000/01/rdf-schema#comment> "A spot you marked while listening (the heart, Mark this: in the car, on the lock screen, in the browser): a program's CID and the bar and beat that sounded, with when, what played it and from where. Opening a mark opens the program in the editor at that bar. Not the runtime's marks, which say what is firing now."@en .
+<https://beatscript.app/ontology/ns#Mark> <http://www.w3.org/2000/01/rdf-schema#label> "mark"@en .
+<https://beatscript.app/ontology/ns#Mark> <http://www.w3.org/2000/01/rdf-schema#seeAlso> <https://beatscript.app/ontology/concept/listening-library> .
+<https://beatscript.app/ontology/ns#Mark> <http://www.w3.org/2004/02/skos/core#altLabel> "listening mark"@en .
+<https://beatscript.app/ontology/ns#Mark> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/ns#Mashup> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://beatscript.app/ontology/ns#Mashup> <http://www.w3.org/2000/01/rdf-schema#comment> "Stems of different tracks played together, matched in key and tempo."@en .
 <https://beatscript.app/ontology/ns#Mashup> <http://www.w3.org/2000/01/rdf-schema#label> "mashup"@en .
@@ -11214,6 +11246,20 @@
 <https://beatscript.app/ontology/ns#arpInstrument> <http://www.w3.org/2000/01/rdf-schema#label> "arp instrument"@en .
 <https://beatscript.app/ontology/ns#arpInstrument> <http://www.w3.org/2000/01/rdf-schema#subPropertyOf> <https://beatscript.app/ontology/ns#usesInstrument> .
 <https://beatscript.app/ontology/ns#arpInstrument> <http://www.w3.org/ns/prov#wasDerivedFrom> <https://ontology.bitwrap.io/ns#arpInstrument> .
+<https://beatscript.app/ontology/ns#atBar> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://beatscript.app/ontology/ns#atBar> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#FunctionalProperty> .
+<https://beatscript.app/ontology/ns#atBar> <http://www.w3.org/2000/01/rdf-schema#comment> "The 1-based bar a mark was made at, as the editor's header shows it (bar 1 is the top)."@en .
+<https://beatscript.app/ontology/ns#atBar> <http://www.w3.org/2000/01/rdf-schema#domain> <https://beatscript.app/ontology/ns#Mark> .
+<https://beatscript.app/ontology/ns#atBar> <http://www.w3.org/2000/01/rdf-schema#label> "at bar"@en .
+<https://beatscript.app/ontology/ns#atBar> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#positiveInteger> .
+<https://beatscript.app/ontology/ns#atBar> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/ns#atBeat> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://beatscript.app/ontology/ns#atBeat> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#FunctionalProperty> .
+<https://beatscript.app/ontology/ns#atBeat> <http://www.w3.org/2000/01/rdf-schema#comment> "The 1-based beat in the bar a mark was made at, to a hundredth (1.0 up to 4.99)."@en .
+<https://beatscript.app/ontology/ns#atBeat> <http://www.w3.org/2000/01/rdf-schema#domain> <https://beatscript.app/ontology/ns#Mark> .
+<https://beatscript.app/ontology/ns#atBeat> <http://www.w3.org/2000/01/rdf-schema#label> "at beat"@en .
+<https://beatscript.app/ontology/ns#atBeat> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#decimal> .
+<https://beatscript.app/ontology/ns#atBeat> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/ns#author> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
 <https://beatscript.app/ontology/ns#author> <http://www.w3.org/2000/01/rdf-schema#domain> <https://beatscript.app/ontology/ns#TrackObject> .
 <https://beatscript.app/ontology/ns#author> <http://www.w3.org/2000/01/rdf-schema#label> "author"@en .
@@ -11369,6 +11415,13 @@
 <https://beatscript.app/ontology/ns#deviceKind> <http://www.w3.org/2000/01/rdf-schema#label> "device kind"@en .
 <https://beatscript.app/ontology/ns#deviceKind> <http://www.w3.org/2000/01/rdf-schema#range> <https://beatscript.app/ontology/ns#DeviceKind> .
 <https://beatscript.app/ontology/ns#deviceKind> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/ns#draftOf> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#FunctionalProperty> .
+<https://beatscript.app/ontology/ns#draftOf> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
+<https://beatscript.app/ontology/ns#draftOf> <http://www.w3.org/2000/01/rdf-schema#comment> "The program a draft is: the version that was built."@en .
+<https://beatscript.app/ontology/ns#draftOf> <http://www.w3.org/2000/01/rdf-schema#domain> <https://beatscript.app/ontology/ns#Draft> .
+<https://beatscript.app/ontology/ns#draftOf> <http://www.w3.org/2000/01/rdf-schema#label> "draft of"@en .
+<https://beatscript.app/ontology/ns#draftOf> <http://www.w3.org/2000/01/rdf-schema#range> <https://beatscript.app/ontology/ns#Program> .
+<https://beatscript.app/ontology/ns#draftOf> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/ns#drumFills> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
 <https://beatscript.app/ontology/ns#drumFills> <http://www.w3.org/2000/01/rdf-schema#domain> <https://beatscript.app/ontology/ns#Genre> .
 <https://beatscript.app/ontology/ns#drumFills> <http://www.w3.org/2000/01/rdf-schema#label> "drum fills"@en .
@@ -11759,6 +11812,19 @@
 <https://beatscript.app/ontology/ns#markedBy> <http://www.w3.org/2000/01/rdf-schema#label> "marked by"@en .
 <https://beatscript.app/ontology/ns#markedBy> <http://www.w3.org/2000/01/rdf-schema#range> <https://beatscript.app/ontology/ns#Keyword> .
 <https://beatscript.app/ontology/ns#markedBy> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/ns#markedVia> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://beatscript.app/ontology/ns#markedVia> <http://www.w3.org/2000/01/rdf-schema#comment> "Where the mark was asked for: car, phone, watch, web or other."@en .
+<https://beatscript.app/ontology/ns#markedVia> <http://www.w3.org/2000/01/rdf-schema#domain> <https://beatscript.app/ontology/ns#Mark> .
+<https://beatscript.app/ontology/ns#markedVia> <http://www.w3.org/2000/01/rdf-schema#label> "marked via"@en .
+<https://beatscript.app/ontology/ns#markedVia> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .
+<https://beatscript.app/ontology/ns#markedVia> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/ns#marksProgram> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#FunctionalProperty> .
+<https://beatscript.app/ontology/ns#marksProgram> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
+<https://beatscript.app/ontology/ns#marksProgram> <http://www.w3.org/2000/01/rdf-schema#comment> "The program that was playing when the mark was made: the program as written, for a station track or a queue item its own CID."@en .
+<https://beatscript.app/ontology/ns#marksProgram> <http://www.w3.org/2000/01/rdf-schema#domain> <https://beatscript.app/ontology/ns#Mark> .
+<https://beatscript.app/ontology/ns#marksProgram> <http://www.w3.org/2000/01/rdf-schema#label> "marks program"@en .
+<https://beatscript.app/ontology/ns#marksProgram> <http://www.w3.org/2000/01/rdf-schema#range> <https://beatscript.app/ontology/ns#Program> .
+<https://beatscript.app/ontology/ns#marksProgram> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/ns#maxBpm> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
 <https://beatscript.app/ontology/ns#maxBpm> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#FunctionalProperty> .
 <https://beatscript.app/ontology/ns#maxBpm> <http://www.w3.org/2000/01/rdf-schema#comment> "The fastest tempo, in beats per minute, the genre is usually played at. A convention, not a rule."@en .
