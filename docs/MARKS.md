@@ -1,0 +1,140 @@
+# Drafts and marks: the listening prototyper's library, on the account
+
+Design lens: project-datum `principle:beatscript-listening-prototyper`. Build a few **drafts**, listen to them for a
+long stretch (phone, car, a browser tab), and **mark** the spots to change. The web editor and the Android app keep
+the same library, and the account carries it between them (Web and Android are a pair). The phone's own store is
+described in beatscript-app `docs/marks.md`.
+
+- A **draft** is a program you built: played or evaluated from the editor. One draft per program title (the newest
+  version); an untitled program is one draft per CID. At most 40, newest first.
+- A **mark** is one spot you marked while listening (the heart, "Mark this"): a program CID and a position in it. At
+  most 500, newest first. Opening a mark opens its program in the editor at that bar.
+
+Ontology: `bs:Draft`, `bs:Mark` (beatscript.app/ontology/). JSON-LD: the views carry `@type` `bs:Draft` / `bs:Mark`.
+
+## Rules
+
+- **Only Creative Commons programs reach the server.** A draft or a mark is stored only when its CID names an example
+  or a program the server already stores and its storage gate admits (the same check as a playlist item). Anything
+  else comes back in `skipped` (code `not_stored`, `license`, ...) and stays on the device. A private or sealed program
+  is never stored, so its drafts and marks never leave the device. Marks and drafts carry CIDs, positions and the
+  program's own title only, never program text.
+- **The account's own, private.** Every route is for the signed-in account (the site cookie, a `btw_` token, or a
+  paired phone's signed request, exactly as `/api/playlists`). Nothing is shared or listed publicly.
+- **Idempotent.** A mark is named by `(cid, bar, beat, at)`; sending it again changes nothing. A draft is named by
+  `(cid, at)`; a newer draft of the same title (or, untitled, the same CID) replaces the older one, an older one is
+  ignored, whatever order they arrive in.
+- **Offline first.** Each device's own store is its source of truth. Sync pushes what the device has and pulls what
+  changed since its cursor; nothing waits on the network.
+
+## Fields
+
+A mark:
+
+| field     | type   | |
+|-----------|--------|-|
+| `id`      | string | the server's: `mk_` + 16 hex of sha256(`beatscript-mark-v1\n<cid>\n<bar>\n<beat*100 rounded>\n<at>`) |
+| `cid`     | string | the program's CID |
+| `title`   | string | its `#! name:`, else empty (optional, at most 120 characters) |
+| `bar`     | int    | 1-based bar, as the header shows it (1 up to 100000) |
+| `beat`    | number | 1-based beat in the bar, to a hundredth (1.0 up to 4.99) |
+| `at`      | int    | wall time of the mark, ms since the Unix epoch |
+| `source`  | string | what sounded: `render`, `stream`, `engine` or `radio` |
+| `via`     | string | who asked: `car`, `phone`, `watch`, `web` or `other` |
+| `section` | string | the arrangement section that played (optional, at most 80 characters) |
+
+A draft:
+
+| field   | type   | |
+|---------|--------|-|
+| `id`    | string | `dr_` + 16 hex of sha256(`beatscript-draft-v1\n<cid>\n<at>`) |
+| `cid`   | string | the program's CID |
+| `title` | string | its `#! name:`, else `untitled <short cid>` (at most 120 characters) |
+| `genre` | string | optional |
+| `bpm`   | number | optional |
+| `key`   | string | optional |
+| `at`    | int    | wall time of the build, ms since the Unix epoch |
+
+The server adds `seq` (when it last changed, the cursor's unit) to each record it answers.
+
+## Routes
+
+All JSON, `Cache-Control: no-store`, errors as `/api/playlists`: `{"error":{"code","message","retry_after"?}}`.
+
+```text
+GET    /api/marks[?cid=<cid>]        {account, marks:[…newest first], cursor}
+POST   /api/marks                    {marks:[mark…]}           -> {stored, marks:[stored…], skipped:[…], cursor}
+DELETE /api/marks/{id}               -> {deleted, cursor}
+GET    /api/drafts                   {account, drafts:[…newest first], cursor}
+POST   /api/drafts                   {drafts:[draft…]}         -> {stored, drafts:[stored…], skipped:[…], cursor}
+DELETE /api/drafts/{id}              -> {deleted, cursor}
+POST   /api/marks/sync               the two-way sync, below
+```
+
+`skipped` is `[{cid, code, message}]`: a refusal of one item, never of the request. A malformed item (a missing
+field, a bar of 0) is a 400 for the whole request: that is a client bug.
+
+### `POST /api/marks/sync`
+
+One round trip for a device: push its new marks and drafts and its removals, pull everything that changed since its
+cursor.
+
+```json
+{
+  "since": "41",
+  "marks": [ {"cid": "z…", "bar": 33, "beat": 3.25, "at": 1795990000000, "source": "render", "via": "car"} ],
+  "drafts": [ {"cid": "z…", "title": "night drive", "at": 1795980000000} ],
+  "removed": {
+    "marks":  [ {"cid": "z…", "bar": 9, "beat": 1.0, "at": 1795970000000} ],
+    "drafts": [ {"cid": "z…", "at": 1795960000000} ]
+  }
+}
+```
+
+Every key is optional (`{}` is a pull of everything). A removal names a record by its fields, or by `{"id": "mk_…"}`.
+The answer:
+
+```json
+{
+  "account": "ed25519:…",
+  "cursor": "57",
+  "reset": false,
+  "marks": [ …marks added or changed after `since`, newest first ],
+  "drafts": [ …drafts added or changed after `since`, newest first ],
+  "removed": { "marks": [ {"id","cid","bar","beat","at"} ], "drafts": [ {"id","cid","at"} ] },
+  "skipped": [ {"cid": "z…", "code": "not_stored", "message": "…"} ]
+}
+```
+
+- The pushes are applied first, so the answer includes the device's own new records (apply them idempotently).
+- `cursor` is opaque (a decimal string today). Keep it and send it back as `since` next time. A missing, malformed or
+  future `since` is a full listing.
+- `reset: true`: the server no longer remembers removals as far back as `since`, so `marks` and `drafts` are the whole
+  library. Replace the synced part of the local copy with them (records that were never accepted, the skipped and the
+  private ones, stay).
+- Removals are remembered (the last 1000), so a device that was offline learns of them.
+
+## The editor at a mark
+
+Opening a mark loads its program (from the device's own copy, else `GET /api/programs/<cid>`) and puts the caret on
+the lines that sound at that bar. The web page takes it as `/?cid=<cid>#bar=<bar>`; the phone's Marks page does the
+same in its editor (`BeatscriptModel.openMark`).
+
+## MCP
+
+The `marks` tool (signed in, read-only) lists the account's marks and drafts with their program CIDs, newest first,
+so an assistant composing with you can see what you marked: `{marks:[…], drafts:[…]}`; `cid` narrows the marks to one
+program, `limit` caps each list (default 50).
+
+## Storage
+
+`<data>/listen/<key>.json`, one file per account, written atomically as `<data>/playlists/` is (the same key: the
+account's hash, so the name does not say whose it is). Deleting an account's library is deleting that file.
+
+## The pairing report's `listen_marks`
+
+A paired phone's `POST /api/device/report` (the site's SessionState, which `get` reads) carries its newest 20 public
+marks as `listen_marks`. `marks` in that report is the runtime's (what is firing: active lines, flashes, ramps), as a
+web page reports it, so the listening marks have a name of their own. A report from Android 0.3.48, which sent them as
+an array under `marks`, is read the same way: an array there is moved to `listen_marks`. A private report keeps
+neither.
