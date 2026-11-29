@@ -147,9 +147,11 @@ pub fn document(c: &Compiled, f: &Facts) -> JsonValue {
         d.set("section", JsonValue::Array(secs));
     }
     d.set("text", JsonValue::str(c.text.clone()));
-    // the DJ tier (Selecta, docs/dj-language.md): said only of a program that uses it, as check says it
+    // the DJ tier (Selecta, docs/dj-language.md): said only of a program that uses it, as check says it. A compact IRI, not a
+    // context term: the published BeatScript context is never edited (a change is a new context), and its `bs` prefix already
+    // makes this `https://beatscript.app/schema#needs`, which docs/SCHEMA.md defines
     if c.booth {
-        d.set("needs", JsonValue::Array(vec![JsonValue::str("booth")]));
+        d.set("bs:needs", JsonValue::Array(vec![JsonValue::str("booth")]));
     }
     // what it is based on (refs.rs `based_on`): the engine calls and borrows its text makes, each with the CID it resolves to,
     // and what an eject vendored into it (its `# from:` lines, or the ones its save kept); outside the CID, like the doc comments.
@@ -372,8 +374,6 @@ pub fn schema_context() -> JsonValue {
     c.set("hasPart", JsonValue::Object(JsonObject::from_pairs([("@id", JsonValue::str("schema:hasPart")), ("@container", JsonValue::str("@set"))])));
     // a documented section: `name` and `description` are schema.org's
     c.set("section", JsonValue::Object(JsonObject::from_pairs([("@id", JsonValue::str("bs:section")), ("@container", JsonValue::str("@list"))])));
-    // what a program needs of the host that plays it: `booth` for the DJ tier
-    c.set("needs", JsonValue::Object(JsonObject::from_pairs([("@id", JsonValue::str("bs:needs")), ("@container", JsonValue::str("@set"))])));
     JsonValue::Object(JsonObject::from_pairs([("@context", JsonValue::Object(c))]))
 }
 
