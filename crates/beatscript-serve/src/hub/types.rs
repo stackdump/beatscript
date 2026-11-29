@@ -136,6 +136,9 @@ pub struct SessionState {
     pub bars_in_section: i64,
     pub phase: i64,
     pub marks: Option<String>,
+    /// A paired phone's listening marks (the heart, "Mark this": docs/MARKS.md), raw JSON: an array. Not `marks`, which is the
+    /// runtime's (what is firing).
+    pub listen_marks: Option<String>,
     pub diagnostics: Option<String>,
     pub presence: Option<Presence>,
     pub ts: String,
@@ -167,6 +170,10 @@ impl SessionState {
             o.push_str(",\"marks\":");
             o.push_str(&compact(m));
         }
+        if let Some(m) = self.listen_marks.as_ref().filter(|m| m.trim_start().starts_with('[')) {
+            o.push_str(",\"listen_marks\":");
+            o.push_str(&compact(m));
+        }
         if let Some(m) = self.diagnostics.as_ref().filter(|m| !m.is_empty()) {
             o.push_str(",\"diagnostics\":");
             o.push_str(&compact(m));
@@ -186,8 +193,18 @@ impl SessionState {
     pub fn to_json(&self) -> String {
         format!("{{{}}}", self.fields_json())
     }
+    /// A report from Android 0.3.48 sent its listening marks as an array under `marks`; the runtime's marks are an
+    /// object. An array there is moved to `listen_marks`, so `marks` keeps one meaning.
+    pub fn sort_marks(&mut self) {
+        if self.marks.as_ref().is_some_and(|m| m.trim_start().starts_with('[')) {
+            let m = self.marks.take();
+            if self.listen_marks.is_none() {
+                self.listen_marks = m;
+            }
+        }
+    }
     pub fn bind(b: &mut Bind, n: &Node, st: &mut SessionState) {
-        const F: &[&str] = &["id", "text", "cid", "playing", "source", "section", "section_num", "sections_total", "bar", "bars_in_section", "phase", "marks", "diagnostics", "presence", "ts", "mixer"];
+        const F: &[&str] = &["id", "text", "cid", "playing", "source", "section", "section_num", "sections_total", "bar", "bars_in_section", "phase", "marks", "diagnostics", "presence", "ts", "mixer", "listen_marks"];
         b.object(n, "SessionState", SESSION_STATE_TYPE, F, |b, i, v| match i {
             0 => b.string(v, &mut st.id),
             1 => b.string(v, &mut st.text),
@@ -204,7 +221,8 @@ impl SessionState {
             12 => b.rawmsg(v, &mut st.diagnostics),
             13 => Presence::bind(b, v, &mut st.presence),
             14 => b.string(v, &mut st.ts),
-            _ => b.rawmsg(v, &mut st.mixer),
+            15 => b.rawmsg(v, &mut st.mixer),
+            _ => b.rawmsg(v, &mut st.listen_marks),
         });
     }
 }

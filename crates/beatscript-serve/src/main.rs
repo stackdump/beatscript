@@ -1075,6 +1075,8 @@ async fn main() {
         gate: beatscript_serve::playlists::ItemGate::new(cfg.programs.clone(), app.examples.list.iter().map(|e| e.cid.clone()).chain(app.store.example_cids())),
     };
     let (playlists, pl_warn) = beatscript_serve::playlists::Playlists::open(pl_cfg).expect("playlists dir");
+    // the MCP `marks` tool reads the same drafts and marks the routes keep
+    beatscript_serve::playlists::listen::install(playlists.listen.clone());
     for w in pl_warn {
         eprintln!("beatscript-serve: playlists: warning: {w}");
     }

@@ -33,7 +33,7 @@ mod listen;
 mod artifact;
 #[path = "embed.rs"] pub(crate) mod embed;
 
-pub const TOOL_NAMES: [&str; 24] = ["artifact", "embed", "check", "fmt", "expand", "generate", "eval", "load", "get", "share", "open", "render", "record", "list_examples", "instruments", "macros", "stop", "devices", "queue", "listen", "lineage", "genre_template", "push_private", "station"];
+pub const TOOL_NAMES: [&str; 25] = ["artifact", "embed", "check", "fmt", "expand", "generate", "eval", "load", "get", "share", "open", "render", "record", "list_examples", "instruments", "macros", "stop", "devices", "queue", "listen", "lineage", "genre_template", "push_private", "station", "marks"];
 
 /// The tools that need a signed-in caller.
 /// The account a `/mcp` bearer token acts as: an OAuth access token bound to `/mcp` (oauth.rs), or a pasted `btw_`
@@ -46,7 +46,7 @@ pub fn token_user(app: &crate::AppState, tok: &str) -> Option<String> {
 }
 
 pub fn auth_tool(n: &str) -> bool {
-    matches!(n, "eval" | "load" | "get" | "stop" | "devices" | "queue" | "beta_signups")
+    matches!(n, "eval" | "load" | "get" | "stop" | "devices" | "queue" | "marks" | "beta_signups")
 }
 
 /// What the HTTP request gives a call.
@@ -635,6 +635,17 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
             tool("stop", "Stop a browser tab", fill(text::STOP_DESC, &[p]), [false, false, true, false], vec![("session", session.clone()), ("device", device.clone())], &[]),
             tool("devices", "Your paired phones and booths", fill(text::DEVICES_DESC, &[p]), [true, false, true, false], vec![], &[]),
             tool(
+                "marks",
+                "Your drafts and marks",
+                fill(text::MARKS_DESC, &[p]),
+                [true, false, true, false],
+                vec![
+                    ("cid", sprop("Only the marks on this program (its CID). The drafts are listed whole.", &[("maxLength", json!(100)), ("pattern", json!(CID_PAT))])),
+                    ("limit", json!({"type": "integer", "minimum": 1, "maximum": 500, "description": "At most this many marks and this many drafts, newest first (default 50)."})),
+                ],
+                &[],
+            ),
+            tool(
                 "push_private",
                 "Send a private program to your phone",
                 fill(text::PUSH_PRIVATE_DESC, &[p]),
@@ -910,6 +921,7 @@ impl Tools {
             "macros" => macros_tool(a).map(Text::Json),
             "stop" => self.stop(c, a).map(Text::Json),
             "devices" => self.devices(c, a).map(Text::Json),
+            "marks" => self.marks_tool(c, a).map(Text::Json),
             "queue" => self.queue_tool(c, a).map(Text::Json),
             "genre_template" => {
                 a.only(&["genre", "phrase", "form", "theme", "roles"])?;
@@ -1457,6 +1469,23 @@ impl Tools {
             self.limit_cpu(c)?;
         }
         Ok(self.eng.station(&c.ip, &Value::Object(req).to_string())?)
+    }
+
+    /// The account's drafts and marks (docs/MARKS.md), read-only: what the web editor and the phone synced.
+    fn marks_tool(&self, c: &Caller, a: Args) -> R {
+        a.only(&["cid", "limit"])?;
+        let cid = a.str("cid", 100)?.filter(|s| !s.is_empty());
+        if cid.as_deref().is_some_and(|c| !is_cid(c)) {
+            return Err(bad("cid must be a program CID (z and base58)"));
+        }
+        let limit = match a.present("limit") {
+            None => 50,
+            Some(v) => v.as_u64().filter(|n| (1..=500).contains(n)).ok_or_else(|| bad("limit is a whole number from 1 to 500"))? as usize,
+        };
+        let Some(store) = beatscript_serve::playlists::listen::installed() else {
+            return Err(Fail::new(503, "unavailable", "drafts and marks are not kept on this server"));
+        };
+        beatscript_serve::playlists::listen::mcp_view(&store, c.uid.as_deref().unwrap_or(""), cid.as_deref(), limit, &self.public).map_err(|e| Fail::new(e.status, &e.code, e.message))
     }
 
     fn devices(&self, c: &Caller, a: Args) -> R {

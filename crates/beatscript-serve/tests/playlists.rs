@@ -440,3 +440,96 @@ async fn items_must_name_admitted_programs() {
     let r = t.call("PUT", &format!("/api/playlists/{id}"), cookie(A), Some(json!({"name": "x", "items": [add(CID2), add(CID_ARR)]})), &[]).await;
     assert_eq!(r.status.as_u16(), 422, "{}", r.json);
 }
+
+// ---------------- drafts and marks (docs/MARKS.md) ----------------
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64
+}
+
+#[tokio::test]
+async fn marks_sync_between_the_phone_and_the_web() {
+    let t = setup();
+    let at = now_ms() - 60_000;
+    assert_eq!(t.call("GET", "/api/marks", Cred::None, None, &[]).await.status, 401);
+    // the phone marks two spots in the car: one on a stored CC0 program, one on a program the server does not keep
+    let unstored = "z4EBG9j2Jd8NiGWk1tAmfMtgBnovr1cZU95BGGSMtDGQzhvUjnr";
+    let body = json!({"marks": [
+        {"cid": CID1, "title": "night drive", "bar": 33, "beat": 3.25, "at": at, "source": "render", "via": "car", "section": "drop"},
+        {"cid": unstored, "bar": 9, "beat": 1.0, "at": at + 1, "source": "engine", "via": "phone"},
+    ], "drafts": [{"cid": CID2, "title": "four", "at": at - 5}]});
+    let r = t.call("POST", "/api/marks/sync", Cred::Phone, Some(body.clone()), &[]).await;
+    assert_eq!(r.status, 200, "{}", r.json);
+    assert_eq!(r.json["account"], A);
+    assert_eq!(r.json["marks"].as_array().unwrap().len(), 1, "{}", r.json);
+    assert_eq!(r.json["marks"][0]["section"], "drop");
+    assert!(r.json["marks"][0]["id"].as_str().unwrap().starts_with("mk_"));
+    assert_eq!(r.json["drafts"][0]["cid"], CID2);
+    assert_eq!(r.json["skipped"][0]["cid"], unstored);
+    assert_eq!(r.json["skipped"][0]["code"], "not_stored");
+    let phone_cursor = r.json["cursor"].as_str().unwrap().to_string();
+    // the same push again (a retry): nothing changes, the cursor stays
+    let mut again = body.clone();
+    again["since"] = json!(phone_cursor);
+    let r = t.call("POST", "/api/marks/sync", Cred::Phone, Some(again), &[]).await;
+    assert_eq!(r.status, 200, "{}", r.json);
+    assert_eq!(r.json["cursor"], phone_cursor.as_str());
+    assert_eq!(r.json["marks"].as_array().unwrap().len(), 0);
+    // the web, signed in as the same account, sees them and opens the mark
+    let r = t.call("GET", "/api/marks", cookie(A), None, &[]).await;
+    assert_eq!(r.status, 200);
+    assert_eq!(r.json["marks"].as_array().unwrap().len(), 1);
+    let mid = r.json["marks"][0]["id"].as_str().unwrap().to_string();
+    assert_eq!(t.call("GET", &format!("/api/marks?cid={CID2}"), cookie(A), None, &[]).await.json["marks"].as_array().unwrap().len(), 0);
+    // another account sees nothing of it
+    assert_eq!(t.call("GET", "/api/marks", cookie(B), None, &[]).await.json["marks"].as_array().unwrap().len(), 0);
+    assert_eq!(t.call("DELETE", &format!("/api/marks/{mid}"), cookie(B), None, &[]).await.status, 404);
+    // the web marks one of its own and removes the phone's
+    let r = t.call("POST", "/api/marks", cookie(A), Some(json!({"marks": [{"cid": CID2, "bar": 4, "beat": 2.5, "at": at + 10, "source": "engine", "via": "web"}]})), &[]).await;
+    assert_eq!((r.status.as_u16(), r.json["stored"].as_u64()), (200, Some(1)), "{}", r.json);
+    let r = t.call("DELETE", &format!("/api/marks/{mid}"), cookie(A), None, &[]).await;
+    assert_eq!(r.status, 200, "{}", r.json);
+    assert_eq!(t.call("DELETE", &format!("/api/marks/{mid}"), cookie(A), None, &[]).await.status, 404);
+    // the phone's next sync pulls the web's mark and the removal
+    let r = t.call("POST", "/api/marks/sync", Cred::Phone, Some(json!({"since": phone_cursor})), &[]).await;
+    assert_eq!(r.status, 200, "{}", r.json);
+    assert_eq!(r.json["reset"], false);
+    assert_eq!(r.json["marks"].as_array().unwrap().len(), 1);
+    assert_eq!(r.json["marks"][0]["via"], "web");
+    assert_eq!(r.json["removed"]["marks"][0]["id"], mid.as_str());
+    assert_eq!(r.json["removed"]["marks"][0]["bar"], 33);
+    // the phone removes the web's mark by its fields, and a draft by its fields
+    let r = t.call("POST", "/api/marks/sync", Cred::Phone, Some(json!({"since": r.json["cursor"], "removed": {"marks": [{"cid": CID2, "bar": 4, "beat": 2.5, "at": at + 10}], "drafts": [{"cid": CID2, "at": at - 5}]}})), &[]).await;
+    assert_eq!(r.status, 200, "{}", r.json);
+    assert_eq!(r.json["removed"]["marks"].as_array().unwrap().len(), 1);
+    assert_eq!(r.json["removed"]["drafts"].as_array().unwrap().len(), 1);
+    let r = t.call("GET", "/api/drafts", Cred::Bearer(TOKEN_A), None, &[]).await;
+    assert_eq!(r.json["drafts"].as_array().unwrap().len(), 0);
+    // a cursor from nowhere is the whole library, as a reset
+    let r = t.call("POST", "/api/marks/sync", cookie(A), Some(json!({"since": "999999"})), &[]).await;
+    assert_eq!(r.json["reset"], true);
+}
+
+#[tokio::test]
+async fn marks_refuse_what_is_not_a_mark() {
+    let t = setup();
+    let at = now_ms();
+    for bad in [
+        json!({"marks": [{"cid": CID1, "bar": 0, "beat": 1.0, "at": at}]}),
+        json!({"marks": [{"cid": CID1, "bar": 1, "beat": 1.0, "at": at, "text": "tempo 120"}]}),
+        json!({"marks": [{"cid": "not-a-cid", "bar": 1, "beat": 1.0, "at": at}]}),
+        json!({"marks": {"cid": CID1}}),
+        json!({"removed": {"marks": [{"id": "mk_nothex"}]}}),
+        json!({"other": 1}),
+    ] {
+        let r = t.call("POST", "/api/marks/sync", cookie(A), Some(bad.clone()), &[]).await;
+        assert_eq!(r.status, 400, "{bad}: {}", r.json);
+    }
+    // a refused program is skipped, not an error, and nothing about it is kept
+    let r = t.call("POST", "/api/marks", cookie(A), Some(json!({"marks": [{"cid": CID_ARR, "bar": 1, "beat": 1.0, "at": at}]})), &[]).await;
+    assert_eq!(r.status, 200, "{}", r.json);
+    assert_eq!(r.json["stored"], 0);
+    assert_eq!(r.json["skipped"][0]["cid"], CID_ARR);
+    assert!(!t.dir.join("listen").read_dir().unwrap().any(|_| true), "no file for an account that stored nothing");
+    assert_eq!(t.call("DELETE", "/api/marks/mk_..%2F..%2Fx", cookie(A), None, &[]).await.status, 404);
+}

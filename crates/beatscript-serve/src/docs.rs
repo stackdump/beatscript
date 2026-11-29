@@ -76,6 +76,13 @@ const RADIO_BLURB: &str = "Stations: endless, deterministic runs of tracks, each
 const POLISH_MD: &str = include_str!("../../../docs/beatscript/polish.md");
 const POLISH_PATH: &str = "/docs/polish";
 const POLISH_TITLE: &str = "Polish a mix";
+/// Drafts and marks: the listening prototyper's library (docs/beatscript/marks.md, the `/api/marks` routes in
+/// beatscript_serve::playlists::listen, the MCP `marks` tool): `/docs/marks` and its markdown, listed in the docs index, its
+/// JSON-LD, llms.txt and the sitemap. Built in, like the polish page.
+const MARKS_MD: &str = include_str!("../../../docs/beatscript/marks.md");
+const MARKS_PATH: &str = "/docs/marks";
+const MARKS_TITLE: &str = "Drafts and marks";
+const MARKS_BLURB: &str = "Build a few drafts, listen for a while, and press the heart (Mark this) where you want to change something: the mark opens the editor at that bar. The web editor and the Android app share them through your account; a private program's never leave its device.";
 const POLISH_BLURB: &str = "The listen loop: check, listen, change one line, listen again with compare. What listen measures (bands, clashes, true peak, loudness range, width), the delivery targets, the order of fixes and the BeatScript lines that make each one.";
 
 /// Who authored a program and what rights it has (docs/AUTHORSHIP.md, `beatscript_serve::rights`): `/authorship` and
@@ -749,6 +756,7 @@ impl Docs {
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{FORMS_PATH}"), "name": FORMS_TITLE, "description": FORMS_BLURB, "url": format!("{p}{FORMS_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{FORMS_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{RADIO_PATH}"), "name": RADIO_TITLE, "description": RADIO_BLURB, "url": format!("{p}{RADIO_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{RADIO_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{POLISH_PATH}"), "name": POLISH_TITLE, "description": POLISH_BLURB, "url": format!("{p}{POLISH_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{POLISH_PATH}.md"), "encodingFormat": "text/markdown"}}));
+        parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{MARKS_PATH}"), "name": MARKS_TITLE, "description": MARKS_BLURB, "url": format!("{p}{MARKS_PATH}"), "about": [format!("{p}/ontology/ns#Draft"), format!("{p}/ontology/ns#Mark")], "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{MARKS_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{EMBED_PATH}"), "name": EMBED_TITLE, "description": EMBED_BLURB, "url": format!("{p}{EMBED_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{EMBED_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{SDK_PATH}"), "name": SDK_TITLE, "description": SDK_BLURB, "url": format!("{p}{SDK_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{SDK_PATH}.md"), "encodingFormat": "text/markdown"}, "about": {"@id": format!("{p}/ontology/concept/product-beatscript-sdk")}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{AUTHORSHIP_PATH}"), "name": AUTHORSHIP_TITLE, "description": AUTHORSHIP_BLURB, "url": format!("{p}{AUTHORSHIP_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{AUTHORSHIP_PATH}.md"), "encodingFormat": "text/markdown"}}));
@@ -773,6 +781,7 @@ impl Docs {
         b.push_str("<li><a href=\"/docs/found-phrases\">Found phrases</a>: borrowing public-domain text for its shape: a line chosen for its meter, matched to the groove, buried and spotlit. The technique behind the phrasebook and the phrase templates</li>\n");
         b.push_str("<li><a href=\"/docs/radio\">Radio: stations</a>: endless, deterministic stations, each one small program: position N is always the same track, and a knob turned moves you to a neighbouring station at the same position</li>\n");
         b.push_str("<li><a href=\"/docs/polish\">Polish a mix</a>: the listen loop: check, listen, change one line, listen again with compare; what listen measures, the delivery targets, the order of fixes and the lines that make them</li>\n");
+        b.push_str("<li><a href=\"/docs/marks\">Drafts and marks</a>: what you built and the spots you marked while listening, shared by the web editor and the Android app through your account; a mark opens the editor at its bar</li>\n");
         b.push_str("<li><a href=\"/docs/embed\">Embed a program</a>: one embed config for every surface: the player and the studio (the editor as an MCP server inside a Claude artifact or any page), iframe, the &lt;beatscript-player&gt; element, oEmbed, link previews that play, a README card, Jupyter, VS Code, plain audio</li>\n");
         b.push_str("<li><a href=\"/docs/sdk\">Build your own</a>: what you can build on and how each part is versioned: the player and embed, the MCP server, the engine crates (and the FFI the apps use) and the language service outside the studio</li>\n");
         b.push_str("<li><a href=\"/authorship\">Authorship and rights</a>: who authored a program and what rights it has, in plain language</li>\n");
@@ -826,6 +835,13 @@ impl Docs {
                 let r = render_markdown(RADIO_MD);
                 let nav = self.installed();
                 let html = shell(RADIO_TITLE, RADIO_BLURB, &format!("{}{RADIO_PATH}", self.public), "/docs/radio.md", "radio", &nav, &r.toc, &r.body);
+                Some(Answer::Body(HTML, Bytes::from(html), None, true))
+            }
+            "/docs/marks.md" => body(MD, Some(MARKS_MD.to_string())),
+            "/docs/marks" => {
+                let r = render_markdown(MARKS_MD);
+                let nav = self.installed();
+                let html = shell(MARKS_TITLE, MARKS_BLURB, &format!("{}{MARKS_PATH}", self.public), "/docs/marks.md", "marks", &nav, &r.toc, &r.body);
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
             "/docs/polish.md" => body(MD, Some(POLISH_MD.to_string())),
@@ -947,7 +963,7 @@ impl Docs {
         matches!(
             path,
             "/llms.txt" | "/llms-full.txt" | "/docs/BEATSCRIPT.md" | "/docs/BTW.md" | "/docs/cheatsheet.md" | "/docs/api.md" | "/docs/assets/docs.css" | "/docs/assets/docs.js" | "/docs/" | "/docs/cheatsheet" | "/docs/language" | "/docs/api" | "/docs/arrange.md" | "/docs/arrange" | "/schema" | "/schema.jsonld" | "/schema.md" | "/docs/open-data" | "/docs/open-data.md" | "/grammar" | "/grammar.ebnf" | "/grammar.css" | "/lineage.css" | "/mcp.css" | "/authorship" | "/authorship.md" | "/phrasebook" | "/docs/found-phrases" | "/docs/found-phrases.md" | "/docs/forms" | "/docs/forms.md" | "/themes"
-                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/polish" | "/docs/polish.md" | "/docs/sdk" | "/docs/sdk.md"
+                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/polish" | "/docs/polish.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md"
         )
     }
 
@@ -978,6 +994,7 @@ impl Docs {
         b.push_str(&format!("- [Forms]({p}{FORMS_PATH}.md): arrange shapes from classical music: quodlibet (themes take turns and cross-morph), passacaglia (a fixed ground under cumulative variations), canon (a theme chasing its own copy), rondo (a refrain returning mutated), fugue (a subject re-entering transposed), theme and variations (one source, a transform a section); each a template built from public-domain themes, `arrange from template(quodlibet, @psalm42_deep_calleth)` ([page]({p}{FORMS_PATH}))\n"));
         b.push_str(&format!("- [Radio: stations]({p}{RADIO_PATH}.md): a station is one small program (`station {{ from gen@2 techno seed=42; next seed=~; forms seeded passacaglia }}`) naming an endless, deterministic run of tracks: position N is always the same track (the same CID), the walk steps the seed (`seed=+N` counts on, `seed=~` draws from the CID of the track before), the forms take turns, and the segue from N to N+1 is the cross form of their seeds; a listener turns knobs (genre, seed, step, forms, tempo, key, length) and keeps N; the MCP `station` tool and POST {p}/api/station answer it ([page]({p}{RADIO_PATH}))\n"));
         b.push_str(&format!("- [Polish a mix]({p}{POLISH_PATH}.md): the loop for polishing a mix with the MCP `listen` tool: check, listen, change one line, listen again with `compare` (the previous version's CID or text: deltas, and the warnings fixed and introduced); what it measures per part and on the master (bands, centroid, width, correlation, crest; true peak, PLR, short-term max, loudness range), clashes between parts, delivery `targets` (streaming -14 LUFS / -1 dBTP, apple, broadcast, club), the order of fixes (not heard, clipping, clashes, balance, loudness, width) and the lines that make each one (`level`, `vel=`, `mix {{ B eq low -6 }}`, `duck B under A.kick 6db`, `filter hp`, `drive`), and what the language cannot do yet ([page]({p}{POLISH_PATH}))\n"));
+        b.push_str(&format!("- [Drafts and marks]({p}{MARKS_PATH}.md): the listening prototyper's library: drafts (the programs you built, one per title, newest first) and marks (the heart, Mark this: a program CID with the bar and beat that sounded, when, the source and from where), kept by your account for the web editor and the Android app (`POST {p}/api/marks/sync`, offline first, Creative Commons programs only: a private program's stay on its device); a mark opens `{p}/?cid=<cid>#bar=<bar>`; the MCP `marks` tool reads them ([page]({p}{MARKS_PATH}))\n"));
         b.push_str(&format!("- [Embed a program]({p}{EMBED_PATH}.md): one embed config ({p}/embed-config.schema.json) for every surface: <beatscript-track> and <beatscript-studio> (the editor as an MCP server inside a Claude artifact or any page: check, fmt, expand, generate, share and the rest offline, compose and store through the artifact's capabilities), an iframe of {p}/embed/<CID> (?compact=1, ?theme=light), the <beatscript-player cid=…> element ({p}/embed.js), oEmbed ({p}/oembed?url=<a /p/ or /c/ link>&format=json), /c/<CID> cards that play (twitter:player, og:audio), a README card ({p}/card/<CID>.svg), Jupyter, VS Code, Obsidian, and the rendered audio ({p}/api/render/<CID>?format=opus); per target, whether the engine runs and what it gets instead; the MCP embed tool writes each one ([page]({p}{EMBED_PATH}))\n"));
         b.push_str(&format!("- [Build your own]({p}{SDK_PATH}.md): the supported surfaces and how each is versioned (the language and its CIDs, the JSON reports, the embed config, the npm player and studio pinned by exact version and SRI, the MCP server and HTTP API, the ontology release, the engine crates as a git dependency pinned by rev); MIT code, CC0 programs and output; the engine crates for native builders (djlive, beatscript-api, beatscriptls, djengine, djhost and its features audio, sf2, midi, decode, network, off by default) and the UniFFI crate the Android and iPad apps use; check, fmt, expand and highlight outside the studio: the `beatscript` CLI, `beatscript lsp`, the MCP, `<beatscript-studio>`'s tools, the wasm module's exports, Rust and HTTP ([page]({p}{SDK_PATH}))\n"));
         b.push_str(&format!("- [Stage view]({p}/docs/api#stage-view): {p}/?view=stage&cid=<CID> (or &example=<name>, or a share link's #...) shows a program on a projector or second screen: full screen (a button and F; Esc leaves it and never stops the music), read-only, large high-contrast type that follows the system's light or dark theme and prefers-contrast, the firing markers and the follow-scroll on, and for a `set {{ }}` the tracklist line (`2/5  now <track>  ·  next <track>`); record mode (?record=1, the demo video) is the same page without the person\n"));

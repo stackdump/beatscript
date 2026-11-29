@@ -5,11 +5,13 @@
 //! - `model`: the playlist, its validation and its version hash.
 //! - `store`: one JSON file per account, written atomically; the share-token index.
 //! - `api`: the axum routes.
+//! - `listen`: drafts and marks, the listening prototyper's library (`/api/marks`, `/api/drafts`; docs/MARKS.md).
 
 #![allow(clippy::result_large_err)] // ApiError can carry the 409 copy; errors are the cold path
 
 pub mod api;
 pub mod auth;
+pub mod listen;
 pub mod model;
 pub mod store;
 
@@ -149,6 +151,7 @@ pub struct Playlists {
     pub cfg: Config,
     pub auth: auth::Auth,
     pub store: store::Store,
+    pub listen: Arc<listen::Store>,
     ip: Mutex<Limiter>,
     account: Mutex<Limiter>,
     writes: Mutex<Limiter>,
@@ -162,6 +165,7 @@ impl Playlists {
         if !auth.ready() {
             warnings.push(format!("no session key (BEATSCRIPT_SESSION_SECRET or {}/session.secret, which the Go server makes): /api/playlists answers 503 until there is one", cfg.data.display()));
         }
+        let listen = Arc::new(listen::Store::open(&cfg.data, cfg.limits.max_account_bytes)?);
         let l = &cfg.limits;
         let min = Duration::from_secs(60);
         let pl = Playlists {
@@ -171,6 +175,7 @@ impl Playlists {
             resolve: Mutex::new(Limiter::new(l.resolve_per_min, min)),
             auth,
             store,
+            listen,
             cfg,
         };
         Ok((Arc::new(pl), warnings))

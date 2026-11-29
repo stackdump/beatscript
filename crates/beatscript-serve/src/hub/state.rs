@@ -317,7 +317,7 @@ pub struct Core {
 }
 
 fn state_bytes(st: &Option<SessionState>) -> usize {
-    st.as_ref().map_or(0, |st| st.text.len() + st.marks.as_ref().map_or(0, |m| m.len()) + st.diagnostics.as_ref().map_or(0, |m| m.len()) + st.cid.len() + st.source.len() + st.section.len() + 512)
+    st.as_ref().map_or(0, |st| st.text.len() + st.marks.as_ref().map_or(0, |m| m.len()) + st.listen_marks.as_ref().map_or(0, |m| m.len()) + st.diagnostics.as_ref().map_or(0, |m| m.len()) + st.cid.len() + st.source.len() + st.section.len() + 512)
 }
 
 impl Inner {

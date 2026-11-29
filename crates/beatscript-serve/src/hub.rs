@@ -950,11 +950,13 @@ async fn device_report(State(s): State<HS>, req: Request) -> Response<Body> {
         Err(m) => return err(ApiError::new(400, "bad_request", format!("the body must be JSON: {m}"))),
     };
     let mut st = st;
+    st.sort_marks();
     if st.source == "private" {
         // a private program's report keeps no text, CID or marks here (its diagnostics say what is missing)
         st.text.clear();
         st.cid.clear();
         st.marks = None;
+        st.listen_marks = None;
     }
     let sid = s.hub.core.device_session_id(&d.owner, &d.id);
     if sid.is_empty() {
@@ -989,9 +991,13 @@ async fn device_reply(State(s): State<HS>, req: Request) -> Response<Body> {
         Err(e) => return err(e),
     };
     let parsed = gojson::unmarshal(&b).ok().map(|n| bind_reply(&b, &n));
-    let Some((None, rid, st)) = parsed.filter(|(e, rid, _)| e.is_none() && !rid.is_empty()) else {
+    let Some((None, rid, mut st)) = parsed.filter(|(e, rid, _)| e.is_none() && !rid.is_empty()) else {
         return err(ApiError::new(400, "bad_request", "body must be {request_id, state}"));
     };
+    st.sort_marks();
+    if st.source == "private" {
+        st.listen_marks = None;
+    }
     let sid = s.hub.core.device_session_id(&d.owner, &d.id);
     if sid.is_empty() || !s.hub.core.reply(&sid, Some(&User::of(&d.owner, "")), &rid, st) {
         return err(err_no_session());

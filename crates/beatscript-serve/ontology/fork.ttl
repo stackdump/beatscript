@@ -111,6 +111,31 @@ concept:stage-view a skos:Concept ; skos:prefLabel "stage view"@en ; skos:altLab
     skos:scopeNote "The web page's record mode (?record=1), from which the demo video is rendered frame by frame, is the same page without the person: no full-screen toggle, no play button, no tracklist line."@en ;
     ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/api#stage-view"^^xsd:anyURI .
 
+# --- the listening prototyper's library: drafts and marks (docs/MARKS.md) ----------------------------------------
+# (project-datum principle:beatscript-listening-prototyper: build a few drafts, listen for a long stretch, mark what to change)
+
+ns:Draft a owl:Class ; rdfs:label "draft"@en ; ns:status "stable" ;
+    rdfs:comment "A program you built: played or evaluated from the editor, on beatscript.app or in the Android app. One draft per program title, the newest version (an untitled program is one draft per CID), newest first. The drafts are the library a listening session starts from. The account keeps the drafts of Creative Commons programs the site stores; any other draft stays on its device."@en ;
+    rdfs:seeAlso concept:listening-library .
+ns:Mark a owl:Class ; rdfs:label "mark"@en ; skos:altLabel "listening mark"@en ; ns:status "stable" ;
+    rdfs:comment "A spot you marked while listening (the heart, Mark this: in the car, on the lock screen, in the browser): a program's CID and the bar and beat that sounded, with when, what played it and from where. Opening a mark opens the program in the editor at that bar. Not the runtime's marks, which say what is firing now."@en ;
+    rdfs:seeAlso concept:listening-library .
+ns:draftOf a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ns:Draft ; rdfs:range ns:Program ; rdfs:label "draft of"@en ; ns:status "stable" ;
+    rdfs:comment "The program a draft is: the version that was built."@en .
+ns:marksProgram a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ns:Mark ; rdfs:range ns:Program ; rdfs:label "marks program"@en ; ns:status "stable" ;
+    rdfs:comment "The program that was playing when the mark was made: the program as written, for a station track or a queue item its own CID."@en .
+ns:atBar a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:Mark ; rdfs:range xsd:positiveInteger ; rdfs:label "at bar"@en ; ns:status "stable" ;
+    rdfs:comment "The 1-based bar a mark was made at, as the editor's header shows it (bar 1 is the top)."@en .
+ns:atBeat a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:Mark ; rdfs:range xsd:decimal ; rdfs:label "at beat"@en ; ns:status "stable" ;
+    rdfs:comment "The 1-based beat in the bar a mark was made at, to a hundredth (1.0 up to 4.99)."@en .
+ns:markedVia a owl:DatatypeProperty ; rdfs:domain ns:Mark ; rdfs:range xsd:string ; rdfs:label "marked via"@en ; ns:status "stable" ;
+    rdfs:comment "Where the mark was asked for: car, phone, watch, web or other."@en .
+
+concept:listening-library a skos:Concept ; skos:prefLabel "drafts and marks"@en ; skos:altLabel "listening library"@en ; ns:status "stable" ;
+    skos:definition "Your drafts and your marks, kept by your account so the web editor and the Android app share them: each device keeps its own copy and syncs what changed since its last sync. Only Creative Commons programs the site stores reach the account; a private or sealed program's drafts and marks never leave the device. The menu's marks view on beatscript.app, Menu, Marks in the app, and the marks MCP tool read it."@en ;
+    ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/marks"^^xsd:anyURI ;
+    rdfs:seeAlso ns:Draft, ns:Mark .
+
 # --- the DJ tier: Selecta (docs/dj-language.md, docs/BEATSCRIPT.md "The DJ tier: Selecta") -------------------------------
 # (the keywords themselves, solo, jump, cue and the four stems, come from the grammar in generated/beatscript.ttl)
 

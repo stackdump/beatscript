@@ -42,6 +42,7 @@ pub fn router(pl: St) -> Router {
         .route("/api/playlists/{id}/items/{item}", axum::routing::delete(remove_item))
         .route("/api/playlists/{id}/items/{item}/move", post(move_item))
         .route("/api/playlists/{id}/share", post(share).delete(unshare))
+        .merge(super::listen::routes())
         .with_state(pl)
 }
 
@@ -52,7 +53,7 @@ fn finish(mut r: axum::http::response::Builder) -> axum::http::response::Builder
     r
 }
 
-fn json_resp(status: u16, v: &Value, etag: Option<&str>) -> Response<Body> {
+pub(super) fn json_resp(status: u16, v: &Value, etag: Option<&str>) -> Response<Body> {
     let mut r = finish(Response::builder().status(status)).header(header::CONTENT_TYPE, "application/json; charset=utf-8");
     if let Some(e) = etag {
         r = r.header(header::ETAG, format!("\"{e}\""));
@@ -60,7 +61,7 @@ fn json_resp(status: u16, v: &Value, etag: Option<&str>) -> Response<Body> {
     r.body(Body::from(go_json(v) + "\n")).unwrap()
 }
 
-fn err_resp(e: ApiError) -> Response<Body> {
+pub(super) fn err_resp(e: ApiError) -> Response<Body> {
     let mut o = Map::new();
     o.insert("code".into(), json!(e.code));
     o.insert("message".into(), json!(e.message));
@@ -81,7 +82,7 @@ fn err_resp(e: ApiError) -> Response<Body> {
     r
 }
 
-fn reply(r: Result<Response<Body>, ApiError>) -> Response<Body> {
+pub(super) fn reply(r: Result<Response<Body>, ApiError>) -> Response<Body> {
     r.unwrap_or_else(err_resp)
 }
 
@@ -102,16 +103,16 @@ fn one(pl: &Playlists, status: u16, p: &Playlist) -> Response<Body> {
 
 // ---------- the request ----------
 
-struct Ctx {
-    caller: Caller,
-    body: bytes::Bytes,
-    headers: HeaderMap,
+pub(super) struct Ctx {
+    pub(super) caller: Caller,
+    pub(super) body: bytes::Bytes,
+    pub(super) headers: HeaderMap,
 }
 
 /// Everything a playlist route does first, in this order: the per-address limit, the cross-site refusal (Go's
 /// `crossSite`), the body (read before auth: a phone's signature covers it), the account side being configured, the
 /// caller, and the per-account limits.
-async fn begin(pl: &Playlists, req: Request, write: bool) -> Result<Ctx, ApiError> {
+pub(super) async fn begin(pl: &Playlists, req: Request, write: bool) -> Result<Ctx, ApiError> {
     let (parts, body) = req.into_parts();
     let h = parts.headers;
     let peer = parts.extensions.get::<PeerAddr>().map(|p| p.0);
@@ -145,7 +146,7 @@ async fn begin(pl: &Playlists, req: Request, write: bool) -> Result<Ctx, ApiErro
     Ok(Ctx { caller, body, headers: h })
 }
 
-fn body_obj(b: &[u8], allowed: &[&str]) -> Result<Map<String, Value>, ApiError> {
+pub(super) fn body_obj(b: &[u8], allowed: &[&str]) -> Result<Map<String, Value>, ApiError> {
     if b.iter().all(u8::is_ascii_whitespace) {
         return Ok(Map::new());
     }
@@ -159,7 +160,7 @@ fn body_obj(b: &[u8], allowed: &[&str]) -> Result<Map<String, Value>, ApiError> 
     Ok(m)
 }
 
-fn opt_str<'a>(m: &'a Map<String, Value>, k: &str) -> Result<Option<&'a str>, ApiError> {
+pub(super) fn opt_str<'a>(m: &'a Map<String, Value>, k: &str) -> Result<Option<&'a str>, ApiError> {
     match m.get(k) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Ok(Some(s)),
