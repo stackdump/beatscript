@@ -468,13 +468,15 @@ async fn marks_sync_between_the_phone_and_the_web() {
     assert_eq!(r.json["skipped"][0]["cid"], unstored);
     assert_eq!(r.json["skipped"][0]["code"], "not_stored");
     let phone_cursor = r.json["cursor"].as_str().unwrap().to_string();
+    let first_seq = r.json["marks"][0]["seq"].clone();
     // the same push again (a retry): nothing changes, the cursor stays
     let mut again = body.clone();
     again["since"] = json!(phone_cursor);
     let r = t.call("POST", "/api/marks/sync", Cred::Phone, Some(again), &[]).await;
     assert_eq!(r.status, 200, "{}", r.json);
     assert_eq!(r.json["cursor"], phone_cursor.as_str());
-    assert_eq!(r.json["marks"].as_array().unwrap().len(), 0);
+    assert_eq!(r.json["marks"].as_array().unwrap().len(), 1, "the account's copy of what was sent comes back, the same record");
+    assert_eq!(r.json["marks"][0]["seq"], first_seq);
     // the web, signed in as the same account, sees them and opens the mark
     let r = t.call("GET", "/api/marks", cookie(A), None, &[]).await;
     assert_eq!(r.status, 200);
