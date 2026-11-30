@@ -18,3 +18,5 @@
 /site/test/parity/out*/
 node_modules/
 .DS_Store
+# the beatscript_blocks wasm package (crates/beatscript-blocks), built and deployed with the page like site/web/wasm
+/site/web/blocks/pkg/

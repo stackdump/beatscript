@@ -3226,6 +3226,7 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
     follow: ['beatscript-follow', 'btw-follow'], level: ['beatscript-level', 'btw-level'],
     composeMode: ['beatscript.composeMode', 'btw.composeMode'], betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
     source: ['beatscript-source', 'btw-source'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
+    editorView: ['beatscript.editorView', 'btw.editorView'],
   });
   // only the old key (a browser that used the page before the deploy): read, copied to the new key, the old one left
   for (const [name, [key, legacy]] of Object.entries(prefs.PREFS)) {
@@ -3985,4 +3986,61 @@ test('library: a phone mark has a ref and no time or via; the page reads it, key
   // the account's removal of it (by ref) removes it here
   const gone = LM.applySync(lib, {}, { cursor: '6', marks: [], drafts: [], removed: { marks: [{ id: 'mk_p', cid: CA, bar: 7, beat: 2, ref: R }], drafts: [] } });
   assert.equal(gone.marks.length, 0);
+});
+
+// ---- Blocks (js/blocks.js): the host's camera arithmetic, and the stand-in workspace's surface ---------------------------
+test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a point, pinch), the backing store, Effects', async () => {
+  const bm = await J('blocks-model.js');
+  assert.equal(bm.viewOf('blocks'), 'blocks');
+  for (const v of [null, '', 'code', 'Blocks', 'stage']) assert.equal(bm.viewOf(v), 'code');
+  const cam = { x: 10, y: 20, zoom: 2 };
+  assert.deepEqual(bm.toWorld(cam, 100, 50), { x: 60, y: 45 });
+  assert.deepEqual(bm.toCss(cam, 60, 45), { x: 100, y: 50 });
+  // the world point under the cursor stays under it
+  const z = bm.zoomAt(cam, 100, 50, 1.5);
+  assert.equal(z.zoom, 3);
+  const w = bm.toWorld(z, 100, 50);
+  assert.ok(Math.abs(w.x - 60) < 1e-9 && Math.abs(w.y - 45) < 1e-9);
+  assert.equal(bm.zoomAt(cam, 0, 0, 100).zoom, bm.ZOOM_MAX);
+  assert.equal(bm.zoomAt(cam, 0, 0, 0.001).zoom, bm.ZOOM_MIN);
+  // two fingers apart twice as far: twice the zoom, the midpoint's world point kept under the new midpoint
+  const p = bm.pinch({ x: 0, y: 0, zoom: 1 }, { x: 100, y: 100 }, { x: 200, y: 100 }, { x: 50, y: 100 }, { x: 250, y: 100 });
+  assert.equal(p.zoom, 2);
+  const m = bm.toWorld(p, 150, 100);
+  assert.ok(Math.abs(m.x - 150) < 1e-9 && Math.abs(m.y - 100) < 1e-9);
+  assert.deepEqual(bm.panBy({ x: 0, y: 0, zoom: 2 }, 20, -10), { x: -10, y: 5, zoom: 2 });
+  assert.deepEqual(bm.viewport({ x: 1, y: 2, zoom: 2 }, 800, 600, 2), { x: 1, y: 2, w: 400, h: 300, scale: 4 });
+  assert.deepEqual(bm.backing(400, 300, 2), { w: 800, h: 600, ratio: 2 });
+  const big = bm.backing(3000, 1000, 2);
+  assert.ok(big.w <= bm.MAX_BACKING && big.h <= bm.MAX_BACKING);
+  // a wheel pans; Ctrl+wheel (a trackpad pinch) zooms
+  assert.deepEqual(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: 30, deltaMode: 0, cx: 0, cy: 0 }), { x: 0, y: 30, zoom: 1 });
+  assert.ok(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: true, cx: 0, cy: 0 }).zoom > 1);
+  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, captured: true, snapRejected: false });
+  assert.equal(bm.effectsOf('not json').captured, true);
+  assert.equal(bm.effectsOf({ captured: false }).captured, false);
+  assert.deepEqual(bm.pointerOf('down', { x: 10, y: 0, zoom: 2 }, 20, 40, { pointerId: 3, pointerType: 'touch' }), { kind: 'down', x: 20, y: 20, pointer_id: 3, button: 0, shift: false, touch: true });
+  assert.equal(bm.isDrag(5, 0, false), true);
+  assert.equal(bm.isDrag(5, 0, true), false);
+});
+
+test('blocks stub: every example reads in and writes out the same text; a step tap and a field edit change only their line', async () => {
+  const { Workspace } = await import(pathToFileURL(path.join(web, 'blocks', 'stub', 'beatscript_blocks.js')).href);
+  const dir = path.join(here, '..', 'examples');
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.beatscript'))) {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.equal(Workspace.from_text(text).to_text(), text, f);
+  }
+  const text = fs.readFileSync(path.join(dir, 'first-beat.beatscript'), 'utf8');
+  const ws = Workspace.from_text(text);
+  const { ops } = JSON.parse(ws.layout('{}'));
+  const cell = ops.find((o) => o.op === 'cell' && o.step === 1);
+  assert.ok(cell, 'a grid cell');
+  ws.pointer(JSON.stringify({ kind: 'down', x: cell.x + 2, y: cell.y + 2, pointer_id: 1 }));
+  const fx = JSON.parse(ws.pointer(JSON.stringify({ kind: 'up', x: cell.x + 2, y: cell.y + 2, pointer_id: 1 })));
+  assert.equal(fx.text_changed, true);
+  assert.match(ws.to_text(), /deck A: kick x x ~ ~ x/);
+  assert.equal(ws.to_text().split('\n').filter((l, i) => l !== text.split('\n')[i]).length, 1);
+  ws.undo();
+  assert.equal(ws.to_text(), text);
 });

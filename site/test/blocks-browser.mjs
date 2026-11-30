@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+// blocks-browser.mjs: the Code | Blocks toggle (js/blocks.js) in headless Chrome, against mock-server.mjs with the real wasm.
+//
+//   node site/test/blocks-browser.mjs [--stub] [--strict-csp]
+//
+// --stub         the page uses the workspace's stand-in (?blocks=stub, site/web/blocks/stub/) even when the package is built
+// --strict-csp   the mock server sends the tightest policy the page lives with (mock-server.mjs STRICT_CSP)
+//
+// Checks: a toggle keeps the text and the CID on three examples (both ways) and the view is remembered across a reload;
+// a part dropped among the statements does not snap (the text and the CID stay), while a statement dropped among the
+// statements does; a tap on a grid step changes the program's text by that step and Cmd/Ctrl+Enter in the Blocks view
+// plays it; a touch tap does the same and a pinch zooms; a field edit (the tempo) writes the text; a program loaded the
+// way an MCP eval loads one is shown at once; a check error is drawn on its piece. Screenshots: site/test/shots/blocks-*.png.
+// Skips (exit 0) when the wasm is not built or Chrome is not installed (CHROME=/usr/bin/google-chrome on Linux). Exit 1 if any
+// check failed or the page logged a console error.
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import net from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { CHROME, launch, sleep } from './cdp.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const web = path.join(here, '..', 'web');
+const SHOTS = path.join(here, 'shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const flag = (k) => process.argv.includes(`--${k}`);
+const STUB = flag('stub') || !fs.existsSync(path.join(web, 'blocks', 'pkg', 'beatscript_blocks.js'));
+const QS = STUB ? '?blocks=stub' : '';
+
+if (!fs.existsSync(path.join(web, 'wasm', 'beatscript_bg.wasm'))) { console.log('SKIP blocks-browser: no built module in site/web/wasm'); process.exit(0); }
+if (!fs.existsSync(CHROME)) { console.log(`SKIP blocks-browser: no Chrome at ${CHROME}`); process.exit(0); }
+console.log(`blocks-browser: workspace = ${STUB ? 'stub (site/web/blocks/stub)' : 'wasm package (site/web/blocks/pkg)'}`);
+
+let failed = 0;
+const check = (name, ok, detail = '') => { console.log(`${ok ? '  ok  ' : ' FAIL '} ${name}${!ok && detail ? `\n         ${detail}` : ''}`); if (!ok) failed++; };
+
+const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const srv = spawn('node', [path.join(here, 'mock-server.mjs'), '--port', String(port), '--web', web, ...(flag('strict-csp') ? ['--csp', 'strict'] : [])], { stdio: ['ignore', 'ignore', 'inherit'] });
+process.on('exit', () => { try { srv.kill('SIGKILL'); } catch { /* gone */ } });
+const base = `http://127.0.0.1:${port}`;
+for (let i = 0; i < 80; i++) { try { if ((await fetch(`${base}/healthz`)).ok) break; } catch { /* starting */ } await sleep(100); }
+
+const page = await launch({ width: 1280, height: 800, args: ['--disable-audio-output', '--autoplay-policy=no-user-gesture-required'] });
+const A = 'window.__btw.app';
+const ready = () => page.eval('(async()=>{ for (let i=0;i<300 && !(window.__btw);i++) await new Promise(r=>setTimeout(r,50)); await window.__btw.ready.catch(()=>{}); for (let i=0;i<300 && !(window.__btw.app.beatscript);i++) await new Promise(r=>setTimeout(r,50)); return true })()', true);
+const state = () => page.eval(`(()=>{ const a=${A}; const d=a.blocks.debug(); return { text: a.editor.text, cid: a.report && a.report.cid, name: document.getElementById('h-name').textContent, view: d.view, pkg: d.pkg, ops: d.ops.length, wsText: d.text, cam: d.cam, blkHidden: document.getElementById('blk').hidden, edHidden: getComputedStyle(document.getElementById('ed')).display === 'none' }; })()`);
+const frame = () => page.eval('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))', true);
+const ops = () => page.eval(`${A}.blocks.debug().ops`);
+const client = (x, y) => page.eval(`${A}.blocks.clientOf(${x}, ${y})`);
+const mouse = (type, p, extra = {}) => page.cdp('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra });
+async function tapAt(p) { await page.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y }); await mouse('mousePressed', p); await mouse('mouseReleased', p); await frame(); }
+async function dragFromTo(a, b, steps = 12) {
+  await page.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: a.x, y: a.y });
+  await mouse('mousePressed', a);
+  for (let i = 1; i <= steps; i++) { await page.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps, button: 'left', buttons: 1 }); await sleep(10); }
+  await frame();
+  await mouse('mouseReleased', b);
+  await frame();
+}
+const touch = (type, pts) => page.cdp('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: p.id ?? i, radiusX: 4, radiusY: 4, force: 1 })) });
+const pieceOf = (list, pred) => list.find((o) => o.op === 'path' && o.bbox && pred(o));
+
+await page.goto(`${base}/${QS}`);
+await ready();
+await page.eval("try { localStorage.removeItem('beatscript.editorView') } catch {}; true");
+
+// ---- 1. a toggle keeps the text and the CID, three examples, both ways ----
+for (const ex of ['first-beat', 'matrix-130', 'acid-line']) {
+  await page.eval(`${A}.loadExample(${JSON.stringify(ex)}, { quiet: true })`, true);
+  if ((await state()).view === 'blocks') await page.click('#view-code');
+  await frame();
+  const before = await state();
+  await page.click('#view-blocks');
+  await page.waitFor(`${A}.blocks.debug().ops.length > 0`, 8000).catch(() => {});
+  await frame();
+  const inB = await state();
+  check(`${ex}: Blocks shows pieces (${inB.ops} ops, ${inB.pkg}) and hides the code editor`, inB.view === 'blocks' && inB.ops > 0 && !inB.blkHidden && inB.edHidden);
+  check(`${ex}: the CID and the text are the same in Blocks (${String(before.cid).slice(-8)})`, inB.cid === before.cid && inB.text === before.text && inB.wsText === before.text && inB.name === before.name, JSON.stringify({ before: before.cid, after: inB.cid }));
+  if (ex === 'first-beat') await page.shot(path.join(SHOTS, 'blocks-desktop.png'));
+  await page.click('#view-code');
+  await frame();
+  const back = await state();
+  check(`${ex}: back to Code, the same CID and text`, back.view === 'code' && back.cid === before.cid && back.text === before.text && !back.edHidden && back.blkHidden);
+}
+
+// ---- 2. the view is remembered per browser ----
+await page.click('#view-blocks');
+await page.goto(`${base}/${QS}`);
+await ready();
+await page.waitFor(`${A}.blocks && ${A}.blocks.debug().ops.length > 0`, 8000).catch(() => {});
+check('a reload opens in Blocks (localStorage beatscript.editorView)', (await state()).view === 'blocks' && (await page.eval("localStorage.getItem('beatscript.editorView')")) === 'blocks');
+
+await page.eval(`${A}.loadExample('first-beat', { quiet: true })`, true);
+await frame();
+
+// ---- 3. an incompatible drop does not snap; a compatible one does ----
+{
+  const s0 = await state();
+  const list = await ops();
+  const part = pieceOf(list, (o) => o.category === 'part');
+  const tempo = pieceOf(list, (o) => /song|tempo/.test(o.category || '') && list.some((t) => t.op === 'text' && t.piece_id === o.piece_id && /^tempo\b/.test(t.text)));
+  const header = pieceOf(list, (o) => o.category === 'header');
+  check('the pieces carry a category and a box (a part, the tempo, a header)', !!(part && tempo && header));
+  if (part && header) {
+    const from = await client(part.bbox.x + 8, part.bbox.y + 8);
+    const to = await client(header.bbox.x + 30, header.bbox.y + header.bbox.h + 3); // the slot between two statements
+    await dragFromTo(from, to);
+    const s1 = await state();
+    check('a part dropped among the statements does not snap: the text and the CID are unchanged', s1.text === s0.text && s1.cid === s0.cid, s1.text.split('\n').find((l, i) => l !== s0.text.split('\n')[i]));
+    check('… and the page says so (the shake)', await page.eval("document.getElementById('blk').classList.contains('blk-rejected')"));
+  }
+  if (tempo && header) {
+    const from = await client(tempo.bbox.x + 8, tempo.bbox.y + 8);
+    const to = await client(header.bbox.x + 8, header.bbox.y - 1); // above the first header line
+    await dragFromTo(from, to);
+    const s2 = await state();
+    check('a statement dropped among the statements snaps: the text has it moved', s2.text !== s0.text && s2.text.split('\n').sort().join('\n') === s0.text.split('\n').sort().join('\n'));
+    // Cmd/Ctrl+Z in the Blocks view undoes it
+    await page.eval("document.querySelector('.blk-canvas').focus(); true");
+    await page.key('z', { ctrl: true });
+    await page.key('z', { meta: true });
+    await frame();
+    const s3 = await state();
+    check('Cmd/Ctrl+Z undoes the move: the text and the CID are back', s3.text === s0.text && s3.cid === s0.cid);
+  }
+}
+
+// ---- 4. a tap on a grid step changes the text, and it plays ----
+{
+  const s0 = await state();
+  const list = await ops();
+  const cell = list.find((o) => o.op === 'cell' && o.step === 1 && !o.on);
+  check('a grid has a step that is off', !!cell);
+  if (cell) {
+    await tapAt(await client(cell.x + cell.w / 2, cell.y + cell.h / 2));
+    const s1 = await state();
+    const changed = s1.text.split('\n').filter((l, i) => l !== s0.text.split('\n')[i]);
+    check('a tap on step 2 changes one line of the text, and its CID', changed.length === 1 && s1.cid && s1.cid !== s0.cid, JSON.stringify(changed));
+    check('… the step is on in the grid', (await ops()).some((o) => o.op === 'cell' && o.piece_id === cell.piece_id && o.step === 1 && o.on));
+    await page.eval("document.querySelector('.blk-canvas').focus(); true");
+    await page.key('Enter', { ctrl: true });
+    const played = await page.waitFor(`${A}.isPlaying() && ${A}.evalReport && ${A}.evalReport.cid === ${JSON.stringify(s1.cid)}`, 15000).then(() => true, () => false);
+    check('Ctrl+Enter in Blocks evaluates the edited program: it plays, with the new CID', played, await page.eval(`JSON.stringify({ playing: ${A}.isPlaying(), cid: ${A}.evalReport && ${A}.evalReport.cid })`));
+    await page.shot(path.join(SHOTS, 'blocks-playing.png'));
+    // a second tap while it plays: the next eval lands on the next bar like the code editor's
+    await tapAt(await client(cell.x + cell.w / 2, cell.y + cell.h / 2));
+    await page.key('Enter', { meta: true });
+    const again = await page.waitFor(`${A}.evalReport && ${A}.evalReport.cid === ${JSON.stringify(s0.cid)}`, 15000).then(() => true, () => false);
+    check('a second tap and Cmd+Enter while playing evaluates again (the step off: the first CID)', again);
+    await page.eval(`${A}.stop(); true`);
+  }
+}
+
+// ---- 5. a field edit: the tempo ----
+{
+  const list = await ops();
+  const tempo = pieceOf(list, (o) => list.some((t) => t.op === 'text' && t.piece_id === o.piece_id && /^tempo\b/.test(t.text)));
+  if (tempo) {
+    await tapAt(await client(tempo.bbox.x + 30, tempo.bbox.y + tempo.bbox.h / 2));
+    const opened = await page.waitFor("document.querySelector('.blk-field')", 3000).then(() => true, () => false);
+    check('a tap on the tempo opens a native field over it', opened);
+    if (opened) {
+      await page.eval("(()=>{ const f=document.querySelector('.blk-field'); f.select && f.select(); return true })()");
+      await page.type('140');
+      await page.key('Enter');
+      await frame();
+      const s = await state();
+      check('Enter writes it: the text says tempo 140', /^tempo 140$/m.test(s.text) && !(await page.eval("!!document.querySelector('.blk-field')")));
+    }
+  } else check('a tempo piece', false);
+}
+
+// ---- 6. touch: a tap on a step, and a pinch ----
+{
+  await page.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await page.eval(`${A}.loadExample('first-beat', { quiet: true })`, true);
+  await frame();
+  const s0 = await state();
+  const cell = (await ops()).find((o) => o.op === 'cell' && o.step === 2 && !o.on);
+  if (cell) {
+    const p = await client(cell.x + cell.w / 2, cell.y + cell.h / 2);
+    await touch('touchStart', [p]);
+    await touch('touchEnd', []);
+    await frame();
+    const s1 = await state();
+    check('a touch tap on a step changes the text', s1.text !== s0.text && s1.cid !== s0.cid);
+  } else check('a step for the touch tap', false);
+  const c = await page.rect('.blk-canvas');
+  const mx = c.x + c.w * 0.6;
+  const my = c.y + c.h * 0.6;
+  const z0 = (await state()).cam.zoom;
+  await touch('touchStart', [{ x: mx - 40, y: my, id: 1 }]);
+  await touch('touchStart', [{ x: mx - 40, y: my, id: 1 }, { x: mx + 40, y: my, id: 2 }]);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: mx - 40 - i * 10, y: my, id: 1 }, { x: mx + 40 + i * 10, y: my, id: 2 }]);
+  await touch('touchEnd', []);
+  await frame();
+  const z1 = (await state()).cam.zoom;
+  check(`a pinch zooms (${z0.toFixed(2)} -> ${z1.toFixed(2)})`, z1 > z0 * 1.4);
+  await page.click('.blk-zoom [data-z="fit"]');
+}
+
+// ---- 7. a program loaded the way an MCP eval loads one is shown at once; a check error is drawn on its piece ----
+{
+  const text = '#! beatscript 2\ntempo 120\ndeck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~\n';
+  await page.eval(`${A}.setProgram(${JSON.stringify(text)}, { name: 'mcp' })`);
+  await frame();
+  const s = await state();
+  check('setProgram (what an MCP eval does) refreshes the Blocks view', s.wsText === text && s.view === 'blocks');
+  const bad = '#! beatscript 2\ntempo 120\ndeck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ inst=no-such-voice\n';
+  await page.eval(`${A}.setProgram(${JSON.stringify(bad)}, { name: 'bad' })`);
+  await frame();
+  const errs = (await ops()).filter((o) => o.op === 'highlight' && o.kind === 'error');
+  const report = await page.eval(`${A}.report && ${A}.report.diagnostics.length`);
+  check(`a check error is drawn on its piece (${report} diagnostic(s), ${errs.length} highlight(s))`, report > 0 && errs.length > 0);
+  await page.shot(path.join(SHOTS, 'blocks-error.png'));
+}
+
+// ---- 8. a phone ----
+await page.resize(390, 780);
+await page.eval(`${A}.loadExample('first-beat', { quiet: true })`, true);
+await sleep(200);
+await frame();
+await page.shot(path.join(SHOTS, 'blocks-mobile.png'));
+const m = await state();
+check('on a phone the Blocks view still draws', m.ops > 0 && m.view === 'blocks');
+
+const errors = page.errors().filter((l) => !/favicon/.test(l.text));
+check('no console errors', errors.length === 0, errors.map((e) => e.text).join('\n         '));
+await page.close();
+console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
+process.exit(failed ? 1 : 0);

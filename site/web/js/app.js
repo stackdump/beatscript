@@ -29,6 +29,7 @@ import { openShared, installPwa } from './pwa.js';
 import { Background } from './background.js';
 import { PresenceTracker, UpNext, pauseMessage } from './queue-model.js';
 import { Assist } from './assist.js';
+import { BlocksView } from './blocks.js';
 import { Scrubber } from './scrub.js';
 import { prefGet, prefSet } from './prefs.js';
 import { STARTER } from './starter.js';
@@ -113,6 +114,9 @@ export class App {
       onLayout: () => this.assist && this.assist.onLayout(),
     });
     this.painter = new MarkerPainter(this.editor);
+    // the Code | Blocks toggle (blocks.js): the same text, shown as pieces; not in record or stage mode, whose editor is the picture
+    if (!this.record && !this.stage) this.blocks = new BlocksView(this, $('blk'), { code: $('view-code'), blocks: $('view-blocks') });
+    else { const seg = $('view-seg'); if (seg) seg.hidden = true; }
     this.wire();
     if (this.stage) installStage(this);
     if (!this.record) this.presence.attach(window);
@@ -125,6 +129,7 @@ export class App {
     if (!this.record) boot.push(this.loadAuth());
     await Promise.all(boot);
     await this.loadInitial();
+    if (this.blocks) await this.blocks.init();
     if (!this.manual) this.loop();
     await install(this);
     installPwa(this); // the service worker, update offer, offline notice, storage (js/pwa.js); not in record mode

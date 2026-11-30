@@ -333,7 +333,17 @@ pub const SHELL_DIRS: &[&str] = &["js", "css", "icons"];
 
 /// The app shell's single files under the root, precached when they are there (the wasm is built, never committed).
 /// index.html is listed so that a change to the page alone is a changed worker too (the worker serves `/` from its cache).
-pub const SHELL_FILES: &[&str] = &["favicon.svg", "index.html", "manifest.webmanifest", "wasm/beatscript.js", WASM_PATH];
+/// The Blocks view's workspace (js/blocks.js): its wasm package when it is built, and the stand-in the page falls back to.
+pub const SHELL_FILES: &[&str] = &[
+    "favicon.svg",
+    "index.html",
+    "manifest.webmanifest",
+    "wasm/beatscript.js",
+    WASM_PATH,
+    "blocks/pkg/beatscript_blocks.js",
+    "blocks/pkg/beatscript_blocks_bg.wasm",
+    "blocks/stub/beatscript_blocks.js",
+];
 
 /// Text this small goes as it is.
 const GZIP_MIN: usize = 1024;

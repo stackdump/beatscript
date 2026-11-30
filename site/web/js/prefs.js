@@ -18,6 +18,8 @@ export const PREFS = Object.freeze({
   source: ['beatscript-source', 'btw-source'],
   // the radio player's "Play from" (auto, render, live): new with the player, so its old key was never written
   radioMode: ['beatscript.radioMode', 'btw.radioMode'],
+  // the editor's view, code or blocks (blocks.js): new with Blocks, so its old key was never written
+  editorView: ['beatscript.editorView', 'btw.editorView'],
 });
 
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };
