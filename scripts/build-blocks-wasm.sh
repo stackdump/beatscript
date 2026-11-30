@@ -10,7 +10,7 @@
 #   $BEATSCRIPT_BLOCKS_TARGET_DIR
 # - wasm-bindgen CLI, --target web, --out-name beatscript_blocks: exactly the version the lockfile pins (as
 #   build-web-wasm.sh checks it), on PATH or in ~/.local/opt/wasm-bindgen-X.Y.Z/bin
-# - wasm-opt when installed, else skipped with a note
+# - wasm-opt when installed (on PATH or ~/.local/opt/binaryen-*/bin), else skipped with a note
 # - where: as build-web-wasm.sh, through scripts/build-host.sh (BUILD_HOST=local builds here, in place; BUILD_HOST=<ssh
 #   host> rsyncs the tree there, builds, and copies the output back). Do not build on valoper: it runs out of memory.
 set -euo pipefail
@@ -47,8 +47,9 @@ target=${BEATSCRIPT_BLOCKS_TARGET_DIR:-$root/target-blocks}
 RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$root=/beatscript --remap-path-prefix=$HOME/.cargo=/cargo" \
   cargo build --release --target wasm32-unknown-unknown -p beatscript-blocks --lib --target-dir "$target"
 "$bindgen" --target web --out-name beatscript_blocks --out-dir "$out" "$target/wasm32-unknown-unknown/release/beatscript_blocks.wasm"
-if command -v wasm-opt >/dev/null; then
-  wasm-opt -O2 --enable-bulk-memory --enable-nontrapping-float-to-int "$out/beatscript_blocks_bg.wasm" -o "$out/beatscript_blocks_bg.wasm.opt" && mv "$out/beatscript_blocks_bg.wasm.opt" "$out/beatscript_blocks_bg.wasm"
+wasmopt=${WASM_OPT:-$(command -v wasm-opt || ls -d /opt/homebrew/bin/wasm-opt "$HOME"/.local/opt/binaryen-*/bin/wasm-opt "$HOME"/.local/opt/binaryen-*/*/bin/wasm-opt 2>/dev/null | tail -1 || true)}
+if [ -n "$wasmopt" ] && [ -x "$wasmopt" ]; then
+  "$wasmopt" -O2 --enable-bulk-memory --enable-nontrapping-float-to-int "$out/beatscript_blocks_bg.wasm" -o "$out/beatscript_blocks_bg.wasm.opt" && mv "$out/beatscript_blocks_bg.wasm.opt" "$out/beatscript_blocks_bg.wasm"
 else
   echo "build-blocks-wasm: wasm-opt not installed, the .wasm is unoptimised"
 fi
