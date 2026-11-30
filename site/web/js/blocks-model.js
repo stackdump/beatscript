@@ -182,3 +182,20 @@ export function pointerOf(kind, cam, cx, cy, ev = {}) {
 export function isDrag(dx, dy, touch) {
   return Math.hypot(dx, dy) > (touch ? 8 : 4);
 }
+
+/** The viewport width (world units) under which the crate folds its palette to its tabs (docs/blocks.md: about 730). */
+export const NARROW_WORLD = 730;
+
+/**
+ * The starting camera fitted to a laid-out program on a narrow screen: the program's left edge just right of the
+ * palette (pinned to the viewport's left, chrome path ops with piece 0), the same top and zoom. A wide screen, or a list
+ * with no bounds, keeps `cam`: there the program already starts right of the open palette.
+ */
+export function fitCamera(cam, list, cssW) {
+  if (!list || !list.bounds || !(cssW / cam.zoom < NARROW_WORLD)) return cam;
+  let pal = 0;
+  for (const o of list.ops || []) {
+    if (o.op === 'path' && o.piece_id === 0 && o.bbox && Math.abs(o.bbox.x - cam.x) < 2 && o.bbox.w < cssW / cam.zoom / 2) pal = Math.max(pal, o.bbox.x + o.bbox.w - cam.x);
+  }
+  return { x: list.bounds.x - pal - 10 / cam.zoom, y: cam.y, zoom: cam.zoom };
+}

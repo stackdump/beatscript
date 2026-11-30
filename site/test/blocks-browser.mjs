@@ -272,13 +272,24 @@ if (!STUB) {
 }
 
 // ---- 8. a phone ----
+// a phone loads the page at its own size (a resize after load keeps the desktop layout viewport)
+await page.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 await page.resize(390, 780);
+await page.goto(`${base}/${QS}`);
+await ready();
 await page.eval(`${A}.loadExample('first-beat', { quiet: true })`, true);
+await page.waitFor(`${A}.blocks.debug().ops.length > 0`, 8000).catch(() => {});
 await sleep(200);
 await frame();
 await page.shot(path.join(SHOTS, 'blocks-mobile.png'));
 const m = await state();
 check('on a phone the Blocks view still draws', m.ops > 0 && m.view === 'blocks');
+check('on a phone the top bar fits the screen (no sideways scroll)', await page.eval('document.documentElement.scrollWidth <= innerWidth && document.getElementById("btn-menu").getBoundingClientRect().right <= innerWidth'));
+if (!STUB) {
+  // the crate folds its palette to the group tabs on a narrow viewport; a program piece is on screen beside it
+  const vis = await page.eval(`(()=>{ const d=${A}.blocks.debug(); const z=d.cam.zoom; return d.pieces.filter((b)=> (b.rect.x - d.cam.x) * z < d.canvas.w && (b.rect.x + b.rect.w - d.cam.x) * z > 0 && (b.rect.y - d.cam.y) * z < d.canvas.h).length })()`);
+  check(`on a phone program pieces are on screen beside the folded palette (${vis})`, vis > 3);
+}
 
 const errors = page.errors().filter((l) => !/favicon/.test(l.text));
 check('no console errors', errors.length === 0, errors.map((e) => e.text).join('\n         '));

@@ -32,6 +32,22 @@ The stand-in, site/web/blocks/stub/beatscript_blocks.js, has the v1 surface plus
 - **Ops.** `path` (fill, then `stroke` at `stroke_width`), `text` (`bold`, `mono`, baseline, left), `cell` (radius 3),
   `highlight` (a 3-unit stroke; `error` and `warning` dashed). An op tag the host does not know is skipped.
 
+## Since contract v1's later commits (feat/blocks-core 5a7dfd5)
+
+The core answered requests 1, 2, 3, 4 and 6 below. The host now uses them:
+
+- **The long-press menu.** A press held still for 500 ms (or a secondary click) sends `long_press`. `Effects.menu` opens
+  a small native menu under the piece (Copy as text, Duplicate, Delete; arrow keys and Esc work). A choice calls
+  `act(piece_id, action)`, and `Effects.clipboard` goes to `navigator.clipboard`.
+- **The playhead.** Each frame's `marks.bar` gives the step within the bar. It is sent with `set_playhead(step)` only
+  when it changes, and with `-1` when nothing plays. The crate sets `playing` on those cells, and the host rings them.
+- **Piece boxes.** A click on a problem's row in Blocks centres the piece that `diagnostics()` maps it to (from
+  `DisplayList.pieces`). With no piece for it, the click falls back to the code editor's caret.
+- **The folded palette.** On a narrow viewport the host's starting camera puts the program's left edge just right of
+  the folded palette (the crate starts the program at x 374, which is off a phone's screen).
+
+Still open: request 5 (keyboard access between pieces) is v2.
+
 ## Requests (optional; the host works without each)
 
 1. **`category` on a piece's `path` op** (the `Category` already in the piece model, lower-case). It would give the e2e

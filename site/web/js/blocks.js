@@ -16,7 +16,7 @@ import { h } from './util.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
-  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag,
+  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera,
 } from './blocks-model.js';
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
@@ -151,7 +151,7 @@ export class BlocksView {
     this.wsText = text;
     this._say(null);
     if (this.playhead >= 0 && typeof ws.set_playhead === 'function') { try { ws.set_playhead(this.playhead); } catch { /* an older package */ } }
-    if (fresh || !this.cam) this.cam = initialCamera(this.cssW);
+    if (fresh || !this.cam) { this.cam = initialCamera(this.cssW); this.fit = true; }
     this.diagnostics(true);
   }
 
@@ -251,6 +251,12 @@ export class BlocksView {
     this.ops = list.ops || [];
     this.bounds = list.bounds || null;
     this.pieces = Array.isArray(list.pieces) ? list.pieces : [];
+    if (this.fit) {
+      // a starting camera: on a phone, the program just right of the folded palette (the crate starts it at x 374)
+      this.fit = false;
+      const cam2 = fitCamera(cam, list, this.cssW);
+      if (cam2 !== cam) { this.cam = cam2; this.paint(); return; }
+    }
     const s = this.ratio * cam.zoom;
     c.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
     this._dots(c, cam);
@@ -344,7 +350,7 @@ export class BlocksView {
       const b = e.target.closest('button');
       if (!b || !this.cam) return;
       const z = b.dataset.z;
-      if (z === 'fit') this.cam = initialCamera(this.cssW);
+      if (z === 'fit') { this.cam = initialCamera(this.cssW); this.fit = true; }
       else this.cam = zoomAt(this.cam, this.cssW / 2, this.cssH / 2, z === 'in' ? 1.25 : 0.8);
       this.draw();
     });

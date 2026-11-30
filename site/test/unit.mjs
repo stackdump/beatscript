@@ -4079,3 +4079,16 @@ test('blocks-model: the long-press menu, the clipboard, the playing step, a piec
   assert.equal(bm.pieceForDiag(diags, 5, 1), null);
   assert.equal(bm.pieceForDiag('not json', 1, 1), null);
 });
+
+test('blocks-model: on a phone the starting camera puts the program just right of the folded palette', async () => {
+  const bm = await J('blocks-model.js');
+  const cam = { x: -8, y: -8, zoom: 0.8 };
+  const list = { bounds: { x: 374, y: 20, w: 600, h: 400 }, ops: [
+    { op: 'path', piece_id: 0, bbox: { x: -8, y: -8, w: 90, h: 900 } }, // the folded palette, pinned left
+    { op: 'path', piece_id: 0, bbox: { x: 400, y: 380, w: 60, h: 60 } }, // the trash: not at the left edge
+    { op: 'path', piece_id: 5, bbox: { x: -8, y: 0, w: 300, h: 30 } }, // a piece, not chrome
+  ] };
+  assert.deepEqual(bm.fitCamera(cam, list, 390), { x: 374 - 90 - 12.5, y: -8, zoom: 0.8 });
+  assert.equal(bm.fitCamera(cam, list, 1280), cam, 'a wide screen keeps the camera');
+  assert.equal(bm.fitCamera(cam, { ops: [] }, 390), cam, 'no bounds: kept');
+});
