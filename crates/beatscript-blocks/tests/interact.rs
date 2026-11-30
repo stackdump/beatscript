@@ -8,7 +8,7 @@ const SRC: &str = "#! beatscript 2\n#! name: t\ntempo 120\nkey am\n\nsection a 4
 
 fn ws() -> Workspace {
     let mut w = Workspace::from_text(SRC).unwrap();
-    w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0 });
+    w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0, play: None });
     w
 }
 
@@ -129,7 +129,7 @@ fn a_statement_dragged_loose_is_still_in_the_program_and_the_trash_deletes() {
     assert_eq!(w.cid(), beatscript_blocks::env::cid_of(SRC).unwrap(), "a loose stack at the same height prints in the same order");
     // the trash
     let arrange = find(&w, PieceKind::Arrange, "arrange");
-    w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0 });
+    w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0, play: None });
     let r = w.geometry().rects[&arrange];
     let tr = w.geometry().trash;
     w.pointer(ev(PointerKind::Down, r.x + 4.0, r.y + 4.0));
@@ -201,4 +201,61 @@ fn move_piece_refuses_what_the_grammar_refuses() {
     let tempo = find(&w, PieceKind::Setting, "tempo");
     let fx = w.move_piece(tempo, Place::In { parent: sec, seg, index: 0 });
     assert!(!fx.snap_rejected && fx.text_changed, "{fx:?}");
+}
+
+#[test]
+fn a_long_press_offers_a_menu_and_its_actions_work() {
+    let mut w = ws();
+    let snare = find(&w, PieceKind::Part, "snare");
+    let r = w.geometry().rects[&snare];
+    let fx = w.pointer(ev(PointerKind::LongPress, r.x + 4.0, r.y + 4.0));
+    let menu = fx.menu.expect("a menu");
+    assert_eq!(menu.piece_id, snare);
+    assert_eq!(menu.actions, vec!["copy", "duplicate", "delete"]);
+    let fx = w.act(snare, "copy");
+    assert_eq!(fx.clipboard.as_deref(), Some("snare ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~"));
+    let fx = w.act(snare, "duplicate");
+    assert!(fx.text_changed, "{fx:?}");
+    assert!(w.to_text().contains("| snare ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ | snare ~ ~ ~ ~ x"));
+    let fx = w.act(snare, "delete");
+    assert!(fx.text_changed);
+    assert_eq!(w.to_text().matches("snare").count(), 1);
+    w.undo();
+    w.undo();
+    assert_eq!(w.to_text(), djlive::format::format(SRC, &beatscript_blocks::env::env()).unwrap());
+}
+
+#[test]
+fn the_playhead_marks_its_step_and_every_piece_has_a_box() {
+    let mut w = ws();
+    let dl = w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0, play: Some(4) });
+    let playing: Vec<u8> = dl.ops.iter().filter_map(|o| match o { Op::Cell { step, playing: true, .. } => Some(*step), _ => None }).collect();
+    assert!(!playing.is_empty() && playing.iter().all(|s| *s == 4), "{playing:?}");
+    w.set_playhead(None);
+    let dl = w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0, play: None });
+    assert!(!dl.ops.iter().any(|o| matches!(o, Op::Cell { playing: true, .. })));
+    let tempo = find(&w, PieceKind::Setting, "tempo");
+    let b = dl.pieces.iter().find(|b| b.piece_id == tempo).expect("a box for tempo");
+    assert_eq!(b.label, "tempo 120");
+    assert_eq!(b.category, Category::Settings);
+    assert!(b.rect.w > 0.0);
+}
+
+#[test]
+fn on_a_phone_the_palette_folds_to_its_tabs() {
+    let mut w = Workspace::from_text(SRC).unwrap();
+    let phone = Viewport { x: 0.0, y: 0.0, w: 390.0, h: 800.0, scale: 1.0, play: None };
+    w.layout(phone);
+    assert!(w.geometry().palette.is_empty(), "folded: no templates");
+    assert!(w.geometry().palette_panel.w < 120.0);
+    let (_, tab) = w.geometry().palette_tabs.iter().find(|(g, _)| g == "Parts").cloned().unwrap();
+    w.pointer(ev(PointerKind::Down, tab.x + 3.0, tab.y + 3.0));
+    w.pointer(ev(PointerKind::Up, tab.x + 3.0, tab.y + 3.0));
+    w.layout(phone);
+    assert!(!w.geometry().palette.is_empty(), "open on a tap of a tab");
+    let (_, tab) = w.geometry().palette_tabs.iter().find(|(g, _)| g == "Parts").cloned().unwrap();
+    w.pointer(ev(PointerKind::Down, tab.x + 3.0, tab.y + 3.0));
+    w.pointer(ev(PointerKind::Up, tab.x + 3.0, tab.y + 3.0));
+    w.layout(phone);
+    assert!(w.geometry().palette.is_empty(), "the open tab folds it again");
 }

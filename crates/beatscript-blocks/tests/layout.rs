@@ -4,7 +4,7 @@
 mod common;
 use beatscript_blocks::*;
 
-const VP: Viewport = Viewport { x: 0.0, y: 0.0, w: 1200.0, h: 800.0, scale: 1.0 };
+const VP: Viewport = Viewport { x: 0.0, y: 0.0, w: 1200.0, h: 800.0, scale: 1.0, play: None };
 
 fn snapshot(name: &str, src: &str) {
     let mut ws = Workspace::from_text(src).unwrap();

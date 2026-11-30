@@ -1245,5 +1245,355 @@
     "y": 734.0,
     "w": 52.0,
     "h": 52.0
-  }
+  },
+  "pieces": [
+    {
+      "piece_id": 1,
+      "rect": {
+        "x": 382.0,
+        "y": 32.0,
+        "w": 144.0,
+        "h": 18.0
+      },
+      "category": "comment",
+      "kind": "Header",
+      "label": "#! beatscript 2"
+    },
+    {
+      "piece_id": 28,
+      "rect": {
+        "x": 374.0,
+        "y": 60.0,
+        "w": 404.55,
+        "h": 234.0
+      },
+      "category": "structure",
+      "kind": "Section",
+      "label": "section drop 8 bars"
+    },
+    {
+      "piece_id": 2,
+      "rect": {
+        "x": 429.51,
+        "y": 67.0,
+        "w": 37.16,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "drop"
+    },
+    {
+      "piece_id": 3,
+      "rect": {
+        "x": 471.67,
+        "y": 67.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "8"
+    },
+    {
+      "piece_id": 8,
+      "rect": {
+        "x": 390.0,
+        "y": 94.0,
+        "w": 346.15,
+        "h": 34.0
+      },
+      "category": "control",
+      "kind": "Control",
+      "label": "master: filter lp 800 -> 9100 over 8 bars exp"
+    },
+    {
+      "piece_id": 4,
+      "rect": {
+        "x": 494.9,
+        "y": 101.0,
+        "w": 35.6,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "800"
+    },
+    {
+      "piece_id": 5,
+      "rect": {
+        "x": 552.46,
+        "y": 101.0,
+        "w": 42.800003,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "9100"
+    },
+    {
+      "piece_id": 6,
+      "rect": {
+        "x": 630.35004,
+        "y": 101.0,
+        "w": 57.2,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "8 bars"
+    },
+    {
+      "piece_id": 7,
+      "rect": {
+        "x": 692.55005,
+        "y": 101.0,
+        "w": 35.6,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "exp"
+    },
+    {
+      "piece_id": 27,
+      "rect": {
+        "x": 390.0,
+        "y": 128.0,
+        "w": 380.55,
+        "h": 150.0
+      },
+      "category": "deck",
+      "kind": "DeckLine",
+      "label": "deck B: bass <1 5> inst=sub-bass | melody markov(0.4, 7) inst=square-lead"
+    },
+    {
+      "piece_id": 26,
+      "rect": {
+        "x": 430.56,
+        "y": 135.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "B"
+    },
+    {
+      "piece_id": 17,
+      "rect": {
+        "x": 406.0,
+        "y": 166.0,
+        "w": 268.5,
+        "h": 44.0
+      },
+      "category": "part",
+      "kind": "Part",
+      "label": "bass <1 5> inst=sub-bass"
+    },
+    {
+      "piece_id": 9,
+      "rect": {
+        "x": 412.0,
+        "y": 178.0,
+        "w": 39.44,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "bass"
+    },
+    {
+      "piece_id": 14,
+      "rect": {
+        "x": 456.44,
+        "y": 170.0,
+        "w": 92.08,
+        "h": 36.0
+      },
+      "category": "pattern",
+      "kind": "Pattern",
+      "label": "<1 5>"
+    },
+    {
+      "piece_id": 13,
+      "rect": {
+        "x": 462.44,
+        "y": 174.0,
+        "w": 80.08,
+        "h": 28.0
+      },
+      "category": "pattern",
+      "kind": "Cycle",
+      "label": "<1 5>"
+    },
+    {
+      "piece_id": 10,
+      "rect": {
+        "x": 477.98,
+        "y": 178.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "1"
+    },
+    {
+      "piece_id": 11,
+      "rect": {
+        "x": 504.98,
+        "y": 178.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "5"
+    },
+    {
+      "piece_id": 15,
+      "rect": {
+        "x": 553.52,
+        "y": 174.0,
+        "w": 114.98,
+        "h": 28.0
+      },
+      "category": "value",
+      "kind": "Param",
+      "label": "inst=sub-bass"
+    },
+    {
+      "piece_id": 16,
+      "rect": {
+        "x": 590.9,
+        "y": 178.0,
+        "w": 71.600006,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "sub-bass"
+    },
+    {
+      "piece_id": 25,
+      "rect": {
+        "x": 406.0,
+        "y": 214.0,
+        "w": 356.55,
+        "h": 44.0
+      },
+      "category": "part",
+      "kind": "Part",
+      "label": "melody markov(0.4, 7) inst=square-lead"
+    },
+    {
+      "piece_id": 18,
+      "rect": {
+        "x": 412.0,
+        "y": 226.0,
+        "w": 52.76,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "melody"
+    },
+    {
+      "piece_id": 22,
+      "rect": {
+        "x": 469.76,
+        "y": 218.0,
+        "w": 145.20999,
+        "h": 36.0
+      },
+      "category": "pattern",
+      "kind": "Pattern",
+      "label": "markov(0.4, 7)"
+    },
+    {
+      "piece_id": 21,
+      "rect": {
+        "x": 475.76,
+        "y": 222.0,
+        "w": 133.20999,
+        "h": 28.0
+      },
+      "category": "pattern",
+      "kind": "Call",
+      "label": "markov(0.4, 7)"
+    },
+    {
+      "piece_id": 19,
+      "rect": {
+        "x": 530.95,
+        "y": 226.0,
+        "w": 35.6,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "0.4"
+    },
+    {
+      "piece_id": 20,
+      "rect": {
+        "x": 574.55,
+        "y": 226.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "7"
+    },
+    {
+      "piece_id": 23,
+      "rect": {
+        "x": 619.97,
+        "y": 222.0,
+        "w": 136.58,
+        "h": 28.0
+      },
+      "category": "value",
+      "kind": "Param",
+      "label": "inst=square-lead"
+    },
+    {
+      "piece_id": 24,
+      "rect": {
+        "x": 657.35,
+        "y": 226.0,
+        "w": 93.200005,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "square-lead"
+    },
+    {
+      "piece_id": 30,
+      "rect": {
+        "x": 374.0,
+        "y": 294.0,
+        "w": 120.0,
+        "h": 34.0
+      },
+      "category": "structure",
+      "kind": "Arrange",
+      "label": "arrange drop"
+    },
+    {
+      "piece_id": 29,
+      "rect": {
+        "x": 430.29,
+        "y": 301.0,
+        "w": 37.16,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "drop"
+    }
+  ]
 }

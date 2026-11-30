@@ -357,6 +357,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -369,6 +370,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -381,6 +383,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -393,6 +396,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -925,5 +929,235 @@
     "y": 734.0,
     "w": 52.0,
     "h": 52.0
-  }
+  },
+  "pieces": [
+    {
+      "piece_id": 1,
+      "rect": {
+        "x": 382.0,
+        "y": 32.0,
+        "w": 144.0,
+        "h": 18.0
+      },
+      "category": "comment",
+      "kind": "Header",
+      "label": "#! beatscript 2"
+    },
+    {
+      "piece_id": 2,
+      "rect": {
+        "x": 374.0,
+        "y": 60.0,
+        "w": 120.0,
+        "h": 28.0
+      },
+      "category": "comment",
+      "kind": "Comment",
+      "label": "# a note"
+    },
+    {
+      "piece_id": 4,
+      "rect": {
+        "x": 374.0,
+        "y": 88.0,
+        "w": 120.0,
+        "h": 34.0
+      },
+      "category": "settings",
+      "kind": "Setting",
+      "label": "tempo 120  # fast"
+    },
+    {
+      "piece_id": 3,
+      "rect": {
+        "x": 422.88,
+        "y": 95.0,
+        "w": 35.6,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "120"
+    },
+    {
+      "piece_id": 17,
+      "rect": {
+        "x": 374.0,
+        "y": 122.0,
+        "w": 195.20001,
+        "h": 218.0
+      },
+      "category": "structure",
+      "kind": "Section",
+      "label": "section a 4 bars"
+    },
+    {
+      "piece_id": 5,
+      "rect": {
+        "x": 429.51,
+        "y": 129.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "a"
+    },
+    {
+      "piece_id": 6,
+      "rect": {
+        "x": 456.51,
+        "y": 129.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "4"
+    },
+    {
+      "piece_id": 15,
+      "rect": {
+        "x": 390.0,
+        "y": 156.0,
+        "w": 170.0,
+        "h": 92.0
+      },
+      "category": "deck",
+      "kind": "DeckLine",
+      "label": "deck A: kick x ~ x ~"
+    },
+    {
+      "piece_id": 14,
+      "rect": {
+        "x": 430.56,
+        "y": 163.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "A"
+    },
+    {
+      "piece_id": 13,
+      "rect": {
+        "x": 406.0,
+        "y": 194.0,
+        "w": 119.44,
+        "h": 34.0
+      },
+      "category": "part",
+      "kind": "Part",
+      "label": "kick x ~ x ~"
+    },
+    {
+      "piece_id": 7,
+      "rect": {
+        "x": 412.0,
+        "y": 201.0,
+        "w": 36.44,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "kick"
+    },
+    {
+      "piece_id": 12,
+      "rect": {
+        "x": 453.44,
+        "y": 198.0,
+        "w": 66.0,
+        "h": 26.0
+      },
+      "category": "pattern",
+      "kind": "Pattern",
+      "label": "x ~ x ~"
+    },
+    {
+      "piece_id": 8,
+      "rect": {
+        "x": 457.44,
+        "y": 201.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 9,
+      "rect": {
+        "x": 472.44,
+        "y": 201.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 10,
+      "rect": {
+        "x": 487.44,
+        "y": 201.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 11,
+      "rect": {
+        "x": 502.44,
+        "y": 201.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 16,
+      "rect": {
+        "x": 390.0,
+        "y": 248.0,
+        "w": 171.20001,
+        "h": 76.0
+      },
+      "category": "raw",
+      "kind": "Raw",
+      "label": "evolve every 4 bars"
+    },
+    {
+      "piece_id": 19,
+      "rect": {
+        "x": 374.0,
+        "y": 340.0,
+        "w": 120.0,
+        "h": 34.0
+      },
+      "category": "structure",
+      "kind": "Arrange",
+      "label": "arrange a"
+    },
+    {
+      "piece_id": 18,
+      "rect": {
+        "x": 430.29,
+        "y": 347.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "a"
+    }
+  ]
 }

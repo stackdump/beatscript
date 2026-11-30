@@ -18,6 +18,10 @@ pub struct Viewport {
     pub h: f32,
     #[serde(default = "one")]
     pub scale: f32,
+    /// The transport's step within the bar (0-based), or -1 when stopped; absent: as last set. Cells of that step are
+    /// drawn `playing`. (Workspace::set_playhead does the same.)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub play: Option<i32>,
 }
 
 fn one() -> f32 {
@@ -27,7 +31,7 @@ fn one() -> f32 {
 impl Viewport {
     /// A viewport that culls nothing.
     pub fn everything() -> Viewport {
-        Viewport { x: -1.0e6, y: -1.0e6, w: 2.0e6, h: 2.0e6, scale: 1.0 }
+        Viewport { x: -1.0e6, y: -1.0e6, w: 2.0e6, h: 2.0e6, scale: 1.0, play: None }
     }
 }
 
@@ -96,6 +100,21 @@ pub struct DisplayList {
     /// The trash: a piece dropped on it is deleted.
     #[serde(default)]
     pub trash: Rect,
+    /// Every piece of the program laid out, in paint order: its rectangle and a label (for an accessibility tree, or
+    /// to scroll a piece into view).
+    #[serde(default)]
+    pub pieces: Vec<PieceBox>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PieceBox {
+    pub piece_id: PieceId,
+    pub rect: Rect,
+    pub category: Category,
+    /// The piece kind (`Setting`, `DeckLine`, `Part`, `Field` ...).
+    pub kind: String,
+    /// What it says: a field's value, a statement's first line.
+    pub label: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -107,7 +126,7 @@ pub enum Op {
     /// Text at a baseline, left-aligned.
     Text { piece_id: PieceId, x: f32, y: f32, text: String, size: f32, color: Rgba, bold: bool, mono: bool },
     /// One step of a pattern's grid: a rounded rectangle (radius 3).
-    Cell { piece_id: PieceId, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, color: Rgba },
+    Cell { piece_id: PieceId, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, playing: bool, color: Rgba },
     /// A stroke of `color`, 3 units wide, along `d`.
     Highlight { piece_id: PieceId, d: String, kind: HighlightKind, color: Rgba },
 }
@@ -129,6 +148,9 @@ pub enum PointerKind {
     Move,
     Up,
     Cancel,
+    /// A press held still (the host decides how long; about 500 ms): asks for the piece's menu (`Effects.menu`). It ends
+    /// the pointer's press, so no `up` need follow.
+    LongPress,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -185,6 +207,20 @@ pub struct Effects {
     /// The last drop could not snap where it was let go.
     pub snap_rejected: bool,
     pub cursor: Cursor,
+    /// Show a menu of these actions for a piece (a long press); the host calls `act(piece_id, action)` with the one chosen.
+    #[serde(default)]
+    pub menu: Option<MenuRequest>,
+    /// Put this text on the clipboard (the `copy` action).
+    #[serde(default)]
+    pub clipboard: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MenuRequest {
+    pub piece_id: PieceId,
+    pub rect: Rect,
+    /// Of `copy`, `duplicate`, `delete`.
+    pub actions: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -27,6 +27,7 @@ pub enum FfiPointerKind {
     Move,
     Up,
     Cancel,
+    LongPress,
 }
 
 fn json<T: serde::Serialize>(v: &T) -> String {
@@ -58,7 +59,7 @@ impl BlocksWorkspace {
         self.inner.lock().unwrap().cid()
     }
     pub fn layout(&self, x: f32, y: f32, w: f32, h: f32, scale: f32) -> String {
-        json(&self.inner.lock().unwrap().layout(Viewport { x, y, w, h, scale }))
+        json(&self.inner.lock().unwrap().layout(Viewport { x, y, w, h, scale, play: None }))
     }
     pub fn pointer(&self, kind: FfiPointerKind, x: f32, y: f32, pointer_id: u32) -> String {
         let kind = match kind {
@@ -66,6 +67,7 @@ impl BlocksWorkspace {
             FfiPointerKind::Move => PointerKind::Move,
             FfiPointerKind::Up => PointerKind::Up,
             FfiPointerKind::Cancel => PointerKind::Cancel,
+            FfiPointerKind::LongPress => PointerKind::LongPress,
         };
         json(&self.inner.lock().unwrap().pointer(PointerEvent { kind, x, y, pointer_id }))
     }
@@ -80,5 +82,17 @@ impl BlocksWorkspace {
     }
     pub fn diagnostics(&self) -> String {
         json(&self.inner.lock().unwrap().diagnostics())
+    }
+    pub fn set_playhead(&self, step: Option<u32>) -> String {
+        json(&self.inner.lock().unwrap().set_playhead(step))
+    }
+    pub fn set_palette_group(&self, group: String) -> String {
+        json(&self.inner.lock().unwrap().set_palette_group(&group))
+    }
+    pub fn set_palette(&self, on: bool) {
+        self.inner.lock().unwrap().set_palette(on)
+    }
+    pub fn act(&self, piece_id: u32, action: String) -> String {
+        json(&self.inner.lock().unwrap().act(piece_id, &action))
     }
 }

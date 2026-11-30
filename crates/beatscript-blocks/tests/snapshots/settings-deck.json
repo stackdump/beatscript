@@ -265,6 +265,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -277,6 +278,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -289,6 +291,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -301,6 +304,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -313,6 +317,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -325,6 +330,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -337,6 +343,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -349,6 +356,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -361,6 +369,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -373,6 +382,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -385,6 +395,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -397,6 +408,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -409,6 +421,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -421,6 +434,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -433,6 +447,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -445,6 +460,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -513,6 +529,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -525,6 +542,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -537,6 +555,7 @@
       "h": 20.0,
       "on": false,
       "accent": false,
+      "playing": false,
       "color": "#0000002e"
     },
     {
@@ -549,6 +568,7 @@
       "h": 20.0,
       "on": true,
       "accent": false,
+      "playing": false,
       "color": "#ffffffff"
     },
     {
@@ -1022,5 +1042,427 @@
     "y": 734.0,
     "w": 52.0,
     "h": 52.0
-  }
+  },
+  "pieces": [
+    {
+      "piece_id": 1,
+      "rect": {
+        "x": 382.0,
+        "y": 32.0,
+        "w": 144.0,
+        "h": 18.0
+      },
+      "category": "comment",
+      "kind": "Header",
+      "label": "#! beatscript 2"
+    },
+    {
+      "piece_id": 3,
+      "rect": {
+        "x": 374.0,
+        "y": 60.0,
+        "w": 120.0,
+        "h": 34.0
+      },
+      "category": "settings",
+      "kind": "Setting",
+      "label": "tempo 128"
+    },
+    {
+      "piece_id": 2,
+      "rect": {
+        "x": 422.88,
+        "y": 67.0,
+        "w": 35.6,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "128"
+    },
+    {
+      "piece_id": 5,
+      "rect": {
+        "x": 374.0,
+        "y": 94.0,
+        "w": 120.0,
+        "h": 34.0
+      },
+      "category": "settings",
+      "kind": "Setting",
+      "label": "key am"
+    },
+    {
+      "piece_id": 4,
+      "rect": {
+        "x": 407.66998,
+        "y": 101.0,
+        "w": 28.400002,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "am"
+    },
+    {
+      "piece_id": 35,
+      "rect": {
+        "x": 374.0,
+        "y": 128.0,
+        "w": 335.44,
+        "h": 132.0
+      },
+      "category": "deck",
+      "kind": "DeckLine",
+      "label": "deck A: kick x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ | hihat ~ x ~ x vel=60..90"
+    },
+    {
+      "piece_id": 34,
+      "rect": {
+        "x": 414.56,
+        "y": 135.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "A"
+    },
+    {
+      "piece_id": 24,
+      "rect": {
+        "x": 390.0,
+        "y": 166.0,
+        "w": 311.44,
+        "h": 34.0
+      },
+      "category": "part",
+      "kind": "Part",
+      "label": "kick x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~"
+    },
+    {
+      "piece_id": 6,
+      "rect": {
+        "x": 396.0,
+        "y": 173.0,
+        "w": 36.44,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "kick"
+    },
+    {
+      "piece_id": 23,
+      "rect": {
+        "x": 437.44,
+        "y": 170.0,
+        "w": 258.0,
+        "h": 26.0
+      },
+      "category": "pattern",
+      "kind": "Pattern",
+      "label": "x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~"
+    },
+    {
+      "piece_id": 7,
+      "rect": {
+        "x": 441.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 8,
+      "rect": {
+        "x": 456.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 9,
+      "rect": {
+        "x": 471.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 10,
+      "rect": {
+        "x": 486.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 11,
+      "rect": {
+        "x": 505.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 12,
+      "rect": {
+        "x": 520.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 13,
+      "rect": {
+        "x": 535.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 14,
+      "rect": {
+        "x": 550.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 15,
+      "rect": {
+        "x": 569.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 16,
+      "rect": {
+        "x": 584.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 17,
+      "rect": {
+        "x": 599.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 18,
+      "rect": {
+        "x": 614.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 19,
+      "rect": {
+        "x": 633.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 20,
+      "rect": {
+        "x": 648.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 21,
+      "rect": {
+        "x": 663.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 22,
+      "rect": {
+        "x": 678.44,
+        "y": 173.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 33,
+      "rect": {
+        "x": 390.0,
+        "y": 204.0,
+        "w": 224.68,
+        "h": 36.0
+      },
+      "category": "part",
+      "kind": "Part",
+      "label": "hihat ~ x ~ x vel=60..90"
+    },
+    {
+      "piece_id": 25,
+      "rect": {
+        "x": 396.0,
+        "y": 212.0,
+        "w": 40.519997,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "hihat"
+    },
+    {
+      "piece_id": 30,
+      "rect": {
+        "x": 441.52,
+        "y": 209.0,
+        "w": 66.0,
+        "h": 26.0
+      },
+      "category": "pattern",
+      "kind": "Pattern",
+      "label": "~ x ~ x"
+    },
+    {
+      "piece_id": 26,
+      "rect": {
+        "x": 445.52,
+        "y": 212.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 27,
+      "rect": {
+        "x": 460.52,
+        "y": 212.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 28,
+      "rect": {
+        "x": 475.52,
+        "y": 212.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "~"
+    },
+    {
+      "piece_id": 29,
+      "rect": {
+        "x": 490.52,
+        "y": 212.0,
+        "w": 13.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "x"
+    },
+    {
+      "piece_id": 31,
+      "rect": {
+        "x": 512.52,
+        "y": 208.0,
+        "w": 96.159996,
+        "h": 28.0
+      },
+      "category": "value",
+      "kind": "Param",
+      "label": "vel=60..90"
+    },
+    {
+      "piece_id": 32,
+      "rect": {
+        "x": 545.48004,
+        "y": 212.0,
+        "w": 57.2,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "60..90"
+    }
+  ]
 }

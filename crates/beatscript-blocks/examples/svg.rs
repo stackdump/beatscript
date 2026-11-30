@@ -7,7 +7,7 @@ fn main() {
     let w: f32 = std::env::args().nth(2).and_then(|s| s.parse().ok()).unwrap_or(1400.0);
     let h: f32 = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(1000.0);
     if let Some(g) = std::env::args().nth(4) { ws.set_palette_group(&g); }
-    let dl = ws.layout(Viewport { x: 0.0, y: 0.0, w, h, scale: 1.0 });
+    let dl = ws.layout(Viewport { x: 0.0, y: 0.0, w, h, scale: 1.0, play: None });
     println!("<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' viewBox='0 0 {w} {h}'><rect width='100%' height='100%' fill='#ffffff'/>");
     let c = |r: &Rgba| { let v = r.0; format!("rgba({},{},{},{:.3})", v >> 24, (v >> 16) & 255, (v >> 8) & 255, (v & 255) as f32 / 255.0) };
     let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");

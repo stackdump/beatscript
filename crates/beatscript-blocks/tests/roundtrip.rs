@@ -52,3 +52,37 @@ fn comments_and_headers_survive() {
     assert!(ws.to_text().contains("# fast"));
     assert_eq!(ws.tree().headers.len(), 2);
 }
+
+#[test]
+fn a_pick_up_and_a_drop_back_in_place_changes_nothing() {
+    use beatscript_blocks::{PointerEvent, PointerKind, Viewport};
+    let mut tried = 0;
+    for (name, src) in common::corpus() {
+        let mut ws = Workspace::from_text(&src).unwrap();
+        let text0 = ws.to_text();
+        let cid0 = ws.cid();
+        ws.layout(Viewport::everything());
+        // every top-level statement and every part, picked up by its corner and put back where it was
+        let t = ws.tree().clone();
+        let movers: Vec<u32> = t.live().into_iter().filter(|id| ws.draggable(*id) == Some(*id) && matches!(t.get(*id).kind, PieceKind::Part | PieceKind::Setting | PieceKind::DeckLine | PieceKind::Section | PieceKind::Let)).take(12).collect();
+        for m in movers {
+            ws.layout(Viewport::everything());
+            let Some(r) = ws.geometry().rects.get(&m).copied() else { continue };
+            let (x, y) = (r.x + 3.0, r.y + 3.0);
+            let e = |kind, x, y| PointerEvent { kind, x, y, pointer_id: 7 };
+            ws.pointer(e(PointerKind::Down, x, y));
+            ws.pointer(e(PointerKind::Move, x + 30.0, y + 30.0));
+            ws.pointer(e(PointerKind::Move, x, y));
+            let fx = ws.pointer(e(PointerKind::Up, x, y));
+            tried += 1;
+            if fx.text_changed {
+                let now = ws.to_text();
+                let diff: Vec<String> = text0.lines().zip(now.lines()).filter(|(a, b)| a != b).map(|(a, b)| format!("- {a}\n+ {b}")).take(4).collect();
+                panic!("{name}: piece {m} ({:?}) put back where it was changed the text:\n{}\n(lines {} -> {})", t.get(m).kind, diff.join("\n"), text0.lines().count(), now.lines().count());
+            }
+            assert_eq!(ws.to_text(), text0, "{name}");
+        }
+        assert_eq!(ws.cid(), cid0, "{name}");
+    }
+    assert!(tried > 300, "{tried}");
+}
