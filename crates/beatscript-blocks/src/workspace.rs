@@ -1,13 +1,62 @@
 //! The workspace: a program as pieces, and everything a host asks of it (docs/blocks.md).
+//!
+//! Every change goes the same way: the tree is copied (the undo step), changed, printed, and the text it prints is read
+//! back by the parser. A change whose text does not read is not made: the copy is put back and `Effects.error` says why.
+//! So a workspace's text always reads.
 
 use crate::api::*;
-use crate::model::{print, Ranges, Tree};
+use crate::generated::PieceKind;
+use crate::layout::{self, Ctx, Geo, Layouter, Target};
+use crate::model::{print, Place, Ranges, SegKind, TopStack, Tree};
+use crate::palette::{graft, Palette};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
+/// How far a pointer moves before a press is a drag.
+const DRAG_SLOP: f32 = 5.0;
+/// How close a dragged piece must be to a place to snap there.
+const SNAP_X: f32 = 70.0;
+const SNAP_Y: f32 = 26.0;
+
+#[derive(Clone, Debug)]
+struct Drag {
+    items: Vec<PieceId>,
+    statement: bool,
+    before: Tree,
+    dx: f32,
+    dy: f32,
+    x: f32,
+    y: f32,
+    h: f32,
+    target: Option<Target>,
+    over_trash: bool,
+}
+
+#[derive(Clone, Debug)]
+struct Press {
+    x0: f32,
+    y0: f32,
+    piece: Option<PieceId>,
+    cell: Option<layout::CellHit>,
+    palette_item: Option<PieceId>,
+    drag: Option<Drag>,
+}
 
 pub struct Workspace {
     pub(crate) tree: Tree,
     /// The text the tree prints, and where each piece went in it.
     pub(crate) text: String,
     pub(crate) ranges: Ranges,
+    palette: Palette,
+    show_palette: bool,
+    palette_group: String,
+    geo: Geo,
+    last_vp: Viewport,
+    undo: Vec<Tree>,
+    redo: Vec<Tree>,
+    presses: BTreeMap<u32, Press>,
+    selected: Option<PieceId>,
+    diag_cache: RefCell<Option<(String, Diagnostics)>>,
 }
 
 impl Workspace {
@@ -16,9 +65,27 @@ impl Workspace {
         let text = djlive::format::format(src, &env).map_err(|ds| crate::env::diags_of(&ds, src))?;
         let parsed = djlive::parse::parse_with(&text, &env);
         let comments: Vec<(usize, usize)> = parsed.comments.iter().map(|s| (s.start, s.end)).collect();
-        let tree = crate::build::build(&text, &comments);
-        let mut ws = Workspace { tree, text: String::new(), ranges: Ranges::new() };
+        let mut tree = crate::build::build(&text, &comments);
+        if let Some(s) = tree.stacks.first_mut() {
+            (s.x, s.y) = layout::ORIGIN;
+        }
+        let mut ws = Workspace {
+            tree,
+            text: String::new(),
+            ranges: Ranges::new(),
+            palette: Palette::new(),
+            show_palette: true,
+            palette_group: "Settings".into(),
+            geo: Geo::default(),
+            last_vp: Viewport { x: 0.0, y: 0.0, w: 1024.0, h: 768.0, scale: 1.0 },
+            undo: Vec::new(),
+            redo: Vec::new(),
+            presses: BTreeMap::new(),
+            selected: None,
+            diag_cache: RefCell::new(None),
+        };
         ws.reprint();
+        ws.relayout();
         Ok(ws)
     }
 
@@ -40,22 +107,638 @@ impl Workspace {
         &self.tree
     }
 
-    pub fn layout(&mut self, _viewport: Viewport) -> DisplayList {
-        DisplayList::default()
+    /// Show the palette down the left of the viewport (on by default).
+    pub fn set_palette(&mut self, on: bool) {
+        self.show_palette = on;
     }
-    pub fn pointer(&mut self, _ev: PointerEvent) -> Effects {
-        Effects::default()
+
+    pub fn palette(&self) -> &Palette {
+        &self.palette
     }
-    pub fn edit_field(&mut self, _piece_id: PieceId, _value: &str) -> Effects {
-        Effects::default()
+
+    /// Show this group of the palette (its tabs do the same when tapped).
+    pub fn set_palette_group(&mut self, group: &str) -> Effects {
+        if self.palette.items.iter().any(|(g, _)| *g == group) {
+            self.palette_group = group.to_string();
+            self.relayout();
+            return Effects { redraw: true, ..Effects::default() };
+        }
+        Effects { error: Some(format!("no palette group {group:?}")), ..Effects::default() }
     }
+
+    /// The geometry of the last layout (for tests and hosts that want to find a piece).
+    pub fn geometry(&self) -> &Geo {
+        &self.geo
+    }
+
+    // == Layout ==
+
+    /// The geometry again, after a change (input needs it before the host lays out); no diagnostics, which only colour.
+    fn relayout(&mut self) {
+        let vp = self.last_vp;
+        self.layout_with(vp, false);
+    }
+
+    pub fn layout(&mut self, viewport: Viewport) -> DisplayList {
+        self.layout_with(viewport, true)
+    }
+
+    fn layout_with(&mut self, viewport: Viewport, with_diagnostics: bool) -> DisplayList {
+        self.last_vp = viewport;
+        let mut marks: BTreeMap<PieceId, HighlightKind> = BTreeMap::new();
+        let diags = if with_diagnostics { self.diagnostics().items } else { Vec::new() };
+        for d in diags {
+            if let Some(p) = d.piece_id {
+                let k = match d.severity {
+                    Severity::Error => HighlightKind::Error,
+                    Severity::Warning => HighlightKind::Warning,
+                    Severity::Info => continue,
+                };
+                if marks.get(&p) != Some(&HighlightKind::Error) {
+                    marks.insert(p, k);
+                }
+            }
+        }
+        let key = self.program_key();
+        let cx = Ctx { tree: &self.tree, marks: &marks, selected: self.selected, key: key.clone() };
+        let mut lo = Layouter::new(&cx);
+        let mut bounds = Rect::default();
+        let vrect = Rect::new(viewport.x, viewport.y, viewport.w, viewport.h);
+        for si in 0..self.tree.stacks.len() {
+            let before = lo.ops.len();
+            let r = lo.stack(si);
+            lo.geo.stacks.push(r);
+            bounds = bounds.union(&r);
+            if !r.intersects(&vrect) && !(r.w == 0.0 && r.h == 0.0) {
+                lo.ops.truncate(before);
+            }
+        }
+        let mut ops = std::mem::take(&mut lo.ops);
+        let mut geo = std::mem::take(&mut lo.geo);
+        // the dragged pieces, where the pointers hold them
+        let mut ghost_ops = Vec::new();
+        for press in self.presses.values() {
+            let Some(d) = &press.drag else { continue };
+            if let Some(t) = &d.target {
+                let bar = if t.across { Rect::new(t.x, t.y - 2.0, t.len, 4.0) } else { Rect::new(t.x - 2.0, t.y, 4.0, t.len) };
+                ghost_ops.push(Op::Highlight { piece_id: d.items[0], d: layout::rounded(bar, 2.0), kind: HighlightKind::Snap, color: layout::highlight_color(HighlightKind::Snap) });
+            }
+            let mut y = d.y - d.dy;
+            for id in &d.items {
+                let (_, h) = lo.ghost(*id, d.x - d.dx, y, false);
+                y += h;
+            }
+            ghost_ops.append(&mut lo.ops);
+        }
+        // the palette, over the content at the left of the view
+        let mut palette_ids = Vec::new();
+        if self.show_palette {
+            let panel = Rect::new(viewport.x, viewport.y, layout::PALETTE_W, viewport.h);
+            ops.push(Op::Path { piece_id: 0, d: layout::rect_path(panel), fill: Rgba(0xf6f8faf0), stroke: Rgba(0xd0d7deff), stroke_width: 1.0, category: Category::Raw, bbox: panel });
+            geo.palette_panel = panel;
+            let pmarks = BTreeMap::new();
+            let pcx = Ctx { tree: &self.palette.tree, marks: &pmarks, selected: None, key };
+            let mut pl = Layouter::new(&pcx);
+            // the group tabs, wrapped
+            let mut groups: Vec<&str> = Vec::new();
+            for (g, _) in &self.palette.items {
+                if !groups.contains(g) {
+                    groups.push(g);
+                }
+            }
+            let (mut tx, mut ty) = (viewport.x + 10.0, viewport.y + 10.0);
+            for g in groups {
+                let w = crate::metrics::text_width(g, 12.0, false) + 18.0;
+                if tx + w > viewport.x + layout::PALETTE_W - 8.0 {
+                    tx = viewport.x + 10.0;
+                    ty += 28.0;
+                }
+                let r = Rect::new(tx, ty, w, 22.0);
+                let on = g == self.palette_group;
+                ops.push(Op::Path { piece_id: 0, d: layout::pill(r), fill: Rgba(if on { 0x24292fff } else { 0xeaeef2ff }), stroke: Rgba(0xd0d7deff), stroke_width: 1.0, category: Category::Raw, bbox: r });
+                ops.push(Op::Text { piece_id: 0, x: r.x + 9.0, y: r.y + 15.0, text: g.to_string(), size: 12.0, color: Rgba(if on { 0xffffffff } else { 0x24292fff }), bold: on, mono: false });
+                geo.palette_tabs.push((g.to_string(), r));
+                tx += w + 6.0;
+            }
+            let mut y = ty + 36.0;
+            for (g, id) in &self.palette.items {
+                if *g != self.palette_group {
+                    continue;
+                }
+                let x = viewport.x + 16.0;
+                let (w, h) = pl.ghost(*id, x, y, false);
+                geo.palette.push((*id, Rect::new(x, y, w, h)));
+                palette_ids.extend(self.palette.tree.subtree(*id));
+                y += h + 12.0;
+            }
+            ops.append(&mut pl.ops);
+        }
+        // the trash
+        let trash = Rect::new(viewport.x + viewport.w - layout::TRASH - 14.0, viewport.y + viewport.h - layout::TRASH - 14.0, layout::TRASH, layout::TRASH);
+        let hot = self.presses.values().any(|p| p.drag.as_ref().is_some_and(|d| d.over_trash));
+        ops.push(Op::Path { piece_id: 0, d: layout::rounded(trash, 10.0), fill: Rgba(if hot { 0xe5383bff } else { 0x8c959fcc }), stroke: Rgba(0x57606aff), stroke_width: 1.0, category: Category::Raw, bbox: trash });
+        ops.push(Op::Text { piece_id: 0, x: trash.x + 13.0, y: trash.y + 34.0, text: "\u{2715}".into(), size: 24.0, color: Rgba(0xffffffff), bold: true, mono: false });
+        geo.trash = trash;
+        ops.append(&mut ghost_ops);
+        self.geo = geo;
+        DisplayList { bounds, ops, palette_ids, trash }
+    }
+
+    /// The text of the program's `key` setting, if it has one at the top level.
+    fn program_key(&self) -> Option<String> {
+        for id in self.tree.live() {
+            let p = self.tree.get(id);
+            if p.kind == PieceKind::Setting && matches!(p.segs.first().map(|s| &s.kind), Some(SegKind::Kw(k)) if k == "key") {
+                if let Some(SegKind::Child(c)) = p.segs.get(1).map(|s| &s.kind) {
+                    return Some(self.tree.get(*c).text.clone());
+                }
+            }
+        }
+        None
+    }
+
+    // == Input ==
+
+    pub fn pointer(&mut self, ev: PointerEvent) -> Effects {
+        match ev.kind {
+            PointerKind::Down => self.down(ev),
+            PointerKind::Move => self.moved(ev),
+            PointerKind::Up => self.up(ev),
+            PointerKind::Cancel => self.cancel(ev),
+        }
+    }
+
+    fn down(&mut self, ev: PointerEvent) -> Effects {
+        let (x, y) = (ev.x, ev.y);
+        let mut press = Press { x0: x, y0: y, piece: None, cell: None, palette_item: None, drag: None };
+        if self.show_palette && self.geo.palette_panel.contains(x, y) {
+            press.palette_item = self.geo.palette.iter().find(|(_, r)| r.contains(x, y)).map(|(id, _)| *id);
+            let grab = press.palette_item.is_some();
+            self.presses.insert(ev.pointer_id, press);
+            return Effects { hit: true, cursor: if grab { Cursor::Grab } else { Cursor::Default }, ..Effects::default() };
+        }
+        if let Some(c) = self.geo.cell_at(x, y).cloned() {
+            press.piece = self.tree.parent_of(c.pattern);
+            press.cell = Some(c);
+        } else {
+            press.piece = self.geo.piece_at(x, y);
+        }
+        let hit = press.piece.is_some() || press.cell.is_some();
+        if hit {
+            self.presses.insert(ev.pointer_id, press);
+        }
+        Effects { hit, cursor: if hit { Cursor::Grab } else { Cursor::Default }, ..Effects::default() }
+    }
+
+    fn moved(&mut self, ev: PointerEvent) -> Effects {
+        let Some(mut press) = self.presses.remove(&ev.pointer_id) else {
+            return Effects::default();
+        };
+        if press.drag.is_none() {
+            if (ev.x - press.x0).hypot(ev.y - press.y0) < DRAG_SLOP {
+                self.presses.insert(ev.pointer_id, press);
+                return Effects { hit: true, cursor: Cursor::Grab, ..Effects::default() };
+            }
+            press.drag = self.start_drag(&press);
+            if press.drag.is_none() {
+                self.presses.insert(ev.pointer_id, press);
+                return Effects { hit: true, ..Effects::default() };
+            }
+            // what the pieces left behind looks like now: the places to snap to come from it
+            self.presses.insert(ev.pointer_id, press.clone());
+            self.relayout();
+            self.presses.remove(&ev.pointer_id);
+        }
+        if let Some(d) = press.drag.as_mut() {
+            d.x = ev.x;
+            d.y = ev.y;
+            d.over_trash = self.geo.trash.contains(ev.x, ev.y);
+            d.target = if d.over_trash { None } else { self.best_target(d) };
+        }
+        self.presses.insert(ev.pointer_id, press);
+        Effects { redraw: true, hit: true, cursor: Cursor::Grabbing, ..Effects::default() }
+    }
+
+    fn start_drag(&mut self, press: &Press) -> Option<Drag> {
+        let before = self.tree.clone();
+        if let Some(item) = press.palette_item {
+            let r = self.geo.palette.iter().find(|(i, _)| *i == item).map(|(_, r)| *r)?;
+            let id = graft(&self.palette.tree, item, &mut self.tree);
+            let statement = self.tree.get(id).is_statement();
+            return Some(Drag { items: vec![id], statement, before, dx: press.x0 - r.x, dy: press.y0 - r.y, x: press.x0, y: press.y0, h: r.h, target: None, over_trash: false });
+        }
+        let root = self.draggable(press.piece?)?;
+        let r = *self.geo.rects.get(&root)?;
+        let items = self.detach(root)?;
+        let statement = self.tree.get(root).is_statement();
+        if let Some(p) = self.tree.pieces.get_mut(&items[0]) {
+            p.blank_before = false;
+        }
+        self.selected = None;
+        Some(Drag { items, statement, before, dx: press.x0 - r.x, dy: press.y0 - r.y, x: press.x0, y: press.y0, h: r.h, target: None, over_trash: false })
+    }
+
+    /// The piece a press on `id` drags: the statement it is in, or the list item it is (a part, a term, a param, a name
+    /// in an arrange, a call in an argument).
+    pub fn draggable(&self, id: PieceId) -> Option<PieceId> {
+        let mut cur = id;
+        loop {
+            match self.tree.place_of(cur)? {
+                Place::Top { .. } => return Some(cur),
+                Place::In { parent, seg, .. } => {
+                    let pk = &self.tree.get(parent).segs[seg].kind;
+                    match pk {
+                        SegKind::Stack { .. } => return Some(cur),
+                        SegKind::List { accepts, .. } if matches!(*accepts, "pitem" | "term" | "param" | "sexpr" | "arg" | "pattern") => return Some(cur),
+                        _ => cur = parent,
+                    }
+                }
+                Place::Child { parent, .. } => cur = parent,
+            }
+        }
+    }
+
+    /// Take `id` out of its place: a statement with everything below it in its stack, any other piece alone.
+    fn detach(&mut self, id: PieceId) -> Option<Vec<PieceId>> {
+        let place = self.tree.place_of(id)?;
+        let is_stack = match place {
+            Place::Top { .. } => true,
+            Place::In { parent, seg, .. } => matches!(self.tree.get(parent).segs[seg].kind, SegKind::Stack { .. }),
+            Place::Child { .. } => return None,
+        };
+        let index = match place {
+            Place::Top { index, .. } | Place::In { index, .. } => index,
+            Place::Child { .. } => 0,
+        };
+        let items = self.tree.items_at(place)?;
+        Some(if is_stack { items.drain(index..).collect() } else { vec![items.remove(index)] })
+    }
+
+    fn best_target(&self, d: &Drag) -> Option<Target> {
+        let first = self.tree.get(d.items[0]);
+        let (ax, ay) = if d.statement { (d.x - d.dx, d.y - d.dy) } else { (d.x - d.dx, d.y - d.dy + d.h / 2.0) };
+        let mut best: Option<(f32, &Target)> = None;
+        for t in &self.geo.targets {
+            if !crate::snap::accepts(t.accepts, first.kind, first.nt) {
+                continue;
+            }
+            let dist = if t.across {
+                if (ax - t.x).abs() > SNAP_X || (ay - t.y).abs() > SNAP_Y {
+                    continue;
+                }
+                (ax - t.x).hypot(ay - t.y)
+            } else {
+                if (ax - t.x).abs() > 28.0 || ay < t.y - 10.0 || ay > t.y + t.len + 10.0 {
+                    continue;
+                }
+                (ax - t.x).abs()
+            };
+            if best.is_none_or(|(b, _)| dist < b) {
+                best = Some((dist, t));
+            }
+        }
+        best.map(|(_, t)| t.clone())
+    }
+
+    /// Move a piece (a statement takes the ones below it in its stack) to `place`, as a drag dropped there would: refused
+    /// when the slot does not take it or the result does not read. For tests and for hosts with a keyboard.
+    pub fn move_piece(&mut self, id: PieceId, place: Place) -> Effects {
+        let Some(root) = self.draggable(id).filter(|r| *r == id) else {
+            return Effects { snap_rejected: true, error: Some("that piece does not move on its own".into()), ..Effects::default() };
+        };
+        let p = self.tree.get(root);
+        let (kind, nt) = (p.kind, p.nt);
+        if !crate::snap::accepts(self.tree.accepts_at(place), kind, nt) {
+            return Effects { snap_rejected: true, error: Some(format!("a {} does not go there", what(nt))), ..Effects::default() };
+        }
+        // the place must not be inside what moves
+        if let Place::In { parent, .. } = place {
+            if self.tree.subtree(root).contains(&parent) {
+                return Effects { snap_rejected: true, error: Some("a piece does not go inside itself".into()), ..Effects::default() };
+            }
+        }
+        let before = self.tree.clone();
+        let old_place = self.tree.place_of(root);
+        let Some(items) = self.detach(root) else {
+            return Effects { snap_rejected: true, ..Effects::default() };
+        };
+        // the index counts the pieces as they were: moving down the same list, the ones taken out come before it
+        let place = match (old_place, place) {
+            (Some(Place::Top { stack: a, index: i }), Place::Top { stack: b, index: j }) if a == b && j > i => Place::Top { stack: b, index: j.saturating_sub(items.len()).max(i) },
+            (Some(Place::In { parent: a, seg: sa, index: i }), Place::In { parent: b, seg: sb, index: j }) if a == b && sa == sb && j > i => Place::In { parent: b, seg: sb, index: j.saturating_sub(items.len()).max(i) },
+            (_, p) => p,
+        };
+        if let Some(p) = self.tree.pieces.get_mut(&items[0]) {
+            p.blank_before = false;
+        }
+        match self.tree.items_at(place) {
+            Some(list) => {
+                let at = match place {
+                    Place::Top { index, .. } | Place::In { index, .. } => index.min(list.len()),
+                    Place::Child { .. } => 0,
+                };
+                for (k, it) in items.iter().enumerate() {
+                    list.insert(at + k, *it);
+                }
+            }
+            None => return self.reject(before, "that place is gone".into()),
+        }
+        self.tidy_empty();
+        self.tree.tidy();
+        self.commit(before, Effects { redraw: true, ..Effects::default() }).unwrap_or_else(|e| e)
+    }
+
+    /// Delete a piece (a statement alone, not the ones below it), as the trash would.
+    pub fn delete_piece(&mut self, id: PieceId) -> Effects {
+        let Some(place) = self.tree.place_of(id) else { return Effects { error: Some("no such piece in the program".into()), ..Effects::default() } };
+        let before = self.tree.clone();
+        match self.tree.items_at(place) {
+            Some(list) => list.retain(|x| *x != id),
+            None => return Effects { error: Some("that piece is part of another; delete that one".into()), ..Effects::default() },
+        }
+        self.tree.forget(id);
+        self.tidy_empty();
+        self.tree.tidy();
+        self.commit(before, Effects { redraw: true, ..Effects::default() }).unwrap_or_else(|e| e)
+    }
+
+    fn up(&mut self, ev: PointerEvent) -> Effects {
+        let Some(press) = self.presses.remove(&ev.pointer_id) else {
+            return Effects::default();
+        };
+        if let Some(d) = press.drag {
+            return self.drop(d);
+        }
+        if press.palette_item.is_some() {
+            return Effects { hit: true, ..Effects::default() };
+        }
+        if let Some((g, _)) = self.geo.palette_tabs.iter().find(|(_, r)| r.contains(ev.x, ev.y)).cloned() {
+            let mut fx = self.set_palette_group(&g);
+            fx.hit = true;
+            return fx;
+        }
+        if let Some(c) = press.cell {
+            return self.toggle(c.term);
+        }
+        let Some(id) = press.piece else { return Effects::default() };
+        if let Some(req) = self.edit_request(id) {
+            self.selected = Some(id);
+            return Effects { redraw: true, hit: true, edit: Some(req), cursor: Cursor::Text, ..Effects::default() };
+        }
+        self.selected = self.draggable(id).or(Some(id));
+        Effects { redraw: true, hit: true, ..Effects::default() }
+    }
+
+    fn cancel(&mut self, ev: PointerEvent) -> Effects {
+        if let Some(Press { drag: Some(d), .. }) = self.presses.remove(&ev.pointer_id) {
+            self.tree = d.before;
+            self.reprint();
+            self.relayout();
+        }
+        Effects { redraw: true, ..Effects::default() }
+    }
+
+    fn drop(&mut self, d: Drag) -> Effects {
+        let before = d.before.clone();
+        let mut fx = Effects { redraw: true, hit: true, ..Effects::default() };
+        if d.over_trash {
+            for id in &d.items {
+                self.tree.forget(*id);
+            }
+        } else if let Some(t) = &d.target {
+            let index = match t.place {
+                Place::Top { index, .. } | Place::In { index, .. } => index,
+                Place::Child { .. } => 0,
+            };
+            match self.tree.items_at(t.place) {
+                Some(items) => {
+                    let at = index.min(items.len());
+                    for (k, id) in d.items.iter().enumerate() {
+                        items.insert(at + k, *id);
+                    }
+                }
+                None => return self.reject(before, "that place is gone".into()),
+            }
+        } else if d.statement {
+            self.tree.stacks.push(TopStack { x: d.x - d.dx, y: d.y - d.dy, items: d.items.clone() });
+        } else {
+            let nt = self.tree.get(d.items[0]).nt;
+            return self.reject(before, format!("a {} goes in a slot that takes one; drop it there, or on the trash", what(nt)));
+        }
+        self.tidy_empty();
+        self.tree.tidy();
+        self.commit(before, fx.clone()).unwrap_or_else(|e| {
+            fx = e;
+            fx.clone()
+        })
+    }
+
+    /// Put `before` back: the change did not make a program that reads.
+    fn reject(&mut self, before: Tree, why: String) -> Effects {
+        self.tree = before;
+        self.reprint();
+        self.relayout();
+        Effects { redraw: true, hit: true, snap_rejected: true, error: Some(why), ..Effects::default() }
+    }
+
+    /// Print the changed tree and keep it if its text reads (then `before` is an undo step); else put `before` back.
+    fn commit(&mut self, before: Tree, mut fx: Effects) -> Result<Effects, Effects> {
+        let old = std::mem::take(&mut self.text);
+        self.reprint();
+        if let Err(why) = reads(&self.text) {
+            self.text = old;
+            return Err(self.reject(before, why));
+        }
+        fx.text_changed = self.text != old;
+        if self.tree != before {
+            self.undo.push(before);
+            self.redo.clear();
+        }
+        self.relayout();
+        Ok(fx)
+    }
+
+    /// A deck line with no parts, a part with no pattern, a group or cycle with nothing in it: gone.
+    fn tidy_empty(&mut self) {
+        loop {
+            let mut gone = None;
+            for id in self.tree.live() {
+                let p = self.tree.get(id);
+                let empty_list = |k: &SegKind| matches!(k, SegKind::List { items, .. } if items.is_empty());
+                let dead = match p.kind {
+                    PieceKind::DeckLine => p.segs.iter().any(|s| matches!(&s.kind, SegKind::List { accepts: "pitem", items, .. } if items.is_empty())),
+                    PieceKind::Pattern | PieceKind::Cycle | PieceKind::Group => p.segs.iter().any(|s| empty_list(&s.kind)),
+                    _ => false,
+                };
+                if dead {
+                    gone = Some(id);
+                    break;
+                }
+            }
+            let Some(id) = gone else { return };
+            // a pattern takes its part with it
+            let id = if self.tree.get(id).kind == PieceKind::Pattern && self.tree.parent_of(id).is_some_and(|p| self.tree.get(p).kind == PieceKind::Part) { self.tree.parent_of(id).unwrap() } else { id };
+            match self.tree.place_of(id) {
+                Some(place @ (Place::Top { .. } | Place::In { .. })) => {
+                    if let Some(items) = self.tree.items_at(place) {
+                        items.retain(|x| *x != id);
+                    }
+                    self.tree.forget(id);
+                }
+                _ => return,
+            }
+        }
+    }
+
+    fn toggle(&mut self, term: PieceId) -> Effects {
+        let before = self.tree.clone();
+        let p = self.tree.get_mut(term);
+        if p.text.starts_with('~') {
+            p.text = if p.memo.is_empty() { "x".into() } else { std::mem::take(&mut p.memo) };
+        } else {
+            p.memo = std::mem::replace(&mut p.text, "~".into());
+        }
+        self.commit(before, Effects { redraw: true, hit: true, ..Effects::default() }).unwrap_or_else(|e| e)
+    }
+
+    /// The native input a tap on `id` asks for, if it is a field (or a raw piece, a comment, a header line).
+    fn edit_request(&self, id: PieceId) -> Option<EditRequest> {
+        let p = self.tree.try_get(id)?;
+        let mut kind = p.field.clone()?;
+        if p.kind == PieceKind::Field && p.nt == "atom" {
+            kind = FieldKind::Choice { options: crate::vocab::atom_options(&p.role, self.program_key().as_deref()) };
+        }
+        let rect = *self.geo.rects.get(&id)?;
+        Some(EditRequest { piece_id: id, rect, kind, value: p.text.clone() })
+    }
+
+    pub fn edit_field(&mut self, piece_id: PieceId, value: &str) -> Effects {
+        let refuse = |why: &str| Effects { redraw: false, error: Some(why.to_string()), ..Effects::default() };
+        if !self.tree.live().contains(&piece_id) {
+            return refuse("no such piece in the program");
+        }
+        let p = self.tree.get(piece_id).clone();
+        if p.field.is_none() {
+            return refuse("this piece has no field to edit");
+        }
+        let v = value.trim_end_matches(['\n', '\r']);
+        let new = match p.kind {
+            PieceKind::Field | PieceKind::RawValue => {
+                let v = v.trim();
+                if v.is_empty() {
+                    return refuse("a value is needed");
+                }
+                if v.contains('\n') {
+                    return refuse("one line only");
+                }
+                if matches!(p.nt, "NAME" | "sexpr") && !crate::vocab::is_name(v) {
+                    return refuse("a name: letters, digits, - and _");
+                }
+                crate::vocab::canonical_value(p.nt, v)
+            }
+            PieceKind::Comment => {
+                if v.contains('\n') {
+                    return refuse("a comment is one line");
+                }
+                if v.trim_start().starts_with('#') {
+                    v.trim().to_string()
+                } else {
+                    format!("# {}", v.trim())
+                }
+            }
+            PieceKind::Header => {
+                if !v.starts_with("#!") || v.contains('\n') {
+                    return refuse("a header line starts with #!");
+                }
+                v.to_string()
+            }
+            _ => v.to_string(),
+        };
+        if new == p.text {
+            return Effects::default();
+        }
+        let before = self.tree.clone();
+        self.tree.get_mut(piece_id).text = new;
+        self.commit(before, Effects { redraw: true, ..Effects::default() }).unwrap_or_else(|e| e)
+    }
+
     pub fn undo(&mut self) -> Effects {
-        Effects::default()
+        let Some(prev) = self.undo.pop() else { return Effects::default() };
+        let now = std::mem::replace(&mut self.tree, prev);
+        self.redo.push(now);
+        self.after_history()
     }
+
     pub fn redo(&mut self) -> Effects {
-        Effects::default()
+        let Some(next) = self.redo.pop() else { return Effects::default() };
+        let now = std::mem::replace(&mut self.tree, next);
+        self.undo.push(now);
+        self.after_history()
     }
+
+    fn after_history(&mut self) -> Effects {
+        let old = std::mem::take(&mut self.text);
+        self.presses.clear();
+        self.reprint();
+        self.relayout();
+        Effects { redraw: true, text_changed: self.text != old, ..Effects::default() }
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    // == Diagnostics ==
+
     pub fn diagnostics(&self) -> Diagnostics {
-        Diagnostics::default()
+        if let Some((t, d)) = self.diag_cache.borrow().as_ref() {
+            if *t == self.text {
+                return d.clone();
+            }
+        }
+        let env = crate::env::env();
+        let chk = djlive::compile::check_with(&self.text, &env);
+        let mut out = crate::env::diags_of(&chk.diagnostics, &self.text);
+        for (d, src) in out.items.iter_mut().zip(chk.diagnostics.iter()) {
+            d.piece_id = self.piece_at_offset(src.span.start, src.span.end);
+        }
+        *self.diag_cache.borrow_mut() = Some((self.text.clone(), out.clone()));
+        out
+    }
+
+    /// The innermost piece whose text covers bytes `[start, end)`.
+    pub fn piece_at_offset(&self, start: usize, end: usize) -> Option<PieceId> {
+        self.ranges
+            .iter()
+            .filter(|(_, (s, e))| *s <= start && (start < *e || (start == *e && end == start)) && end <= (*e).max(start))
+            .min_by_key(|(_, (s, e))| e - s)
+            .map(|(id, _)| *id)
+    }
+
+    /// Where a piece's text is in `to_text()`.
+    pub fn range_of(&self, id: PieceId) -> Option<(usize, usize)> {
+        self.ranges.get(&id).copied()
+    }
+}
+
+/// Does `text` read (no parse errors)? The first error's message when not.
+fn reads(text: &str) -> Result<(), String> {
+    let parsed = djlive::parse::parse_with(text, &crate::env::env());
+    match parsed.diagnostics.iter().find(|d| d.is_error()) {
+        Some(d) => Err(d.message.clone()),
+        None => Ok(()),
+    }
+}
+
+fn what(nt: &str) -> &'static str {
+    match nt {
+        "part" => "part",
+        "param" => "setting like vel=",
+        "atom" | "call" => "step or pattern call",
+        "sexpr" => "section name",
+        _ => "piece",
     }
 }

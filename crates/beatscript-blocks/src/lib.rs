@@ -10,6 +10,10 @@ pub mod generated;
 pub mod model;
 pub mod build;
 pub mod vocab;
+pub mod snap;
+pub mod layout;
+pub mod metrics;
+pub mod palette;
 pub mod workspace;
 
 #[cfg(feature = "uniffi")]
