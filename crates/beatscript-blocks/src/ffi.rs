@@ -1,0 +1,84 @@
+//! The Android surface (docs/blocks.md, "The Android surface"): a `uniffi::Object` in library mode (UniFFI 0.32). The
+//! methods take `&self` (a Mutex inside) and return the same JSON strings as the WASM package.
+
+use crate::api::*;
+use std::sync::Mutex;
+
+#[derive(Debug, uniffi::Error)]
+pub enum BlocksException {
+    /// The text did not read: Diagnostics JSON.
+    Parse { diagnostics_json: String },
+}
+
+
+impl std::error::Error for BlocksException {}
+
+impl std::fmt::Display for BlocksException {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            BlocksException::Parse { diagnostics_json } => write!(f, "the program does not read: {diagnostics_json}"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, uniffi::Enum)]
+pub enum FfiPointerKind {
+    Down,
+    Move,
+    Up,
+    Cancel,
+}
+
+fn json<T: serde::Serialize>(v: &T) -> String {
+    serde_json::to_string(v).unwrap_or_default()
+}
+
+#[derive(uniffi::Object)]
+pub struct BlocksWorkspace {
+    inner: Mutex<crate::Workspace>,
+}
+
+#[uniffi::export]
+pub fn contract_version() -> u32 {
+    CONTRACT_VERSION
+}
+
+#[uniffi::export]
+impl BlocksWorkspace {
+    #[uniffi::constructor]
+    pub fn from_text(src: String) -> Result<std::sync::Arc<BlocksWorkspace>, BlocksException> {
+        crate::Workspace::from_text(&src)
+            .map(|w| std::sync::Arc::new(BlocksWorkspace { inner: Mutex::new(w) }))
+            .map_err(|d| BlocksException::Parse { diagnostics_json: d.to_json() })
+    }
+    pub fn to_text(&self) -> String {
+        self.inner.lock().unwrap().to_text()
+    }
+    pub fn cid(&self) -> String {
+        self.inner.lock().unwrap().cid()
+    }
+    pub fn layout(&self, x: f32, y: f32, w: f32, h: f32, scale: f32) -> String {
+        json(&self.inner.lock().unwrap().layout(Viewport { x, y, w, h, scale }))
+    }
+    pub fn pointer(&self, kind: FfiPointerKind, x: f32, y: f32, pointer_id: u32) -> String {
+        let kind = match kind {
+            FfiPointerKind::Down => PointerKind::Down,
+            FfiPointerKind::Move => PointerKind::Move,
+            FfiPointerKind::Up => PointerKind::Up,
+            FfiPointerKind::Cancel => PointerKind::Cancel,
+        };
+        json(&self.inner.lock().unwrap().pointer(PointerEvent { kind, x, y, pointer_id }))
+    }
+    pub fn edit_field(&self, piece_id: u32, value: String) -> String {
+        json(&self.inner.lock().unwrap().edit_field(piece_id, &value))
+    }
+    pub fn undo(&self) -> String {
+        json(&self.inner.lock().unwrap().undo())
+    }
+    pub fn redo(&self) -> String {
+        json(&self.inner.lock().unwrap().redo())
+    }
+    pub fn diagnostics(&self) -> String {
+        json(&self.inner.lock().unwrap().diagnostics())
+    }
+}
