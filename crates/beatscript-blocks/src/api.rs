@@ -90,13 +90,20 @@ pub struct DisplayList {
     /// The whole content (not only what the viewport shows).
     pub bounds: Rect,
     pub ops: Vec<Op>,
+    /// The ids of the palette's pieces (templates: dragging one makes a new piece; they are not in the program).
+    #[serde(default)]
+    pub palette_ids: Vec<PieceId>,
+    /// The trash: a piece dropped on it is deleted.
+    #[serde(default)]
+    pub trash: Rect,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Op {
-    /// A piece's outline: SVG path data (absolute `M L Q A Z` only). Fill, then stroke.
-    Path { piece_id: PieceId, d: String, fill: Rgba, stroke: Rgba, stroke_width: f32 },
+    /// A piece's outline: SVG path data (absolute `M L Q A Z` only). Fill, then stroke. `piece_id` 0 is chrome (the
+    /// palette's panel, the trash, the header hat).
+    Path { piece_id: PieceId, d: String, fill: Rgba, stroke: Rgba, stroke_width: f32, category: Category, bbox: Rect },
     /// Text at a baseline, left-aligned.
     Text { piece_id: PieceId, x: f32, y: f32, text: String, size: f32, color: Rgba, bold: bool, mono: bool },
     /// One step of a pattern's grid: a rounded rectangle (radius 3).
