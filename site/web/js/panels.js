@@ -345,9 +345,20 @@ export class Panels {
     else out.push(h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => { try { await app.api.revokeTokens(); this.wipeToken(); app.toast('All your MCP tokens and app connections are revoked.', 'ok'); if (this.reloadConnections) this.reloadConnections(); } catch (e) { app.showError(e); } } }, 'Revoke all my tokens'));
     out.push(result);
     out.push(h('p', { class: 'note' }, 'Or connect without a token: claude.ai and Claude Code sign in by OAuth. Add ', h('code', {}, `${origin.replace(/\/$/, '')}/mcp`), ' as a connector (or ', h('code', {}, `claude mcp add --transport http beatscript ${origin.replace(/\/$/, '')}/mcp`), ') and approve it here when asked.'));
+    out.push(this.notesView());
     if (app.user) out.push(this.connectionsView());
     out.push(h('p', { class: 'note' }, 'Read-only tools (check, fmt, share, open, instruments, list_examples) need no token. Docs for assistants: ', h('a', { href: '/llms.txt', class: 'link' }, '/llms.txt'), '.'));
     return out;
+  }
+
+  /** What assistants said they did on this page (the flashes, mcp-notes-model.js), newest first; text only. */
+  notesView() {
+    const list = (this.app.notes && this.app.notes.history) || [];
+    const when = (t) => { try { return new Date(t).toLocaleTimeString(); } catch { return ''; } };
+    return h('div', { class: 'mcp-history' }, h('div', { class: 'note' }, 'From your assistant'),
+      list.length
+        ? h('ul', {}, list.map((n) => h('li', {}, h('span', { class: 'mcp-history-at' }, when(n.at)), ' ', n.text)))
+        : h('p', { class: 'note' }, 'Nothing yet: what an assistant does here (eval, load, stop, the queue) is said in a note at the top of the page, and listed here.'));
   }
 
   /** The signed-in account's OAuth connections (each with Disconnect) and pasted tokens (when each was made). */

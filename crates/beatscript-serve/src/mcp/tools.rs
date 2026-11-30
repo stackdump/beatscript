@@ -250,6 +250,53 @@ fn one_line(v: &str, max: usize) -> Option<String> {
     Some(v.to_string())
 }
 
+/// The longest flash note a tool takes, in characters.
+pub const NOTE_MAX: usize = 280;
+
+/// The `note` argument's description (eval, load, stop, queue).
+const NOTE_ARG: &str = "Optional: a one-line note shown to the listener as a flash message, e.g. 'Added robot-choir vocals to the buildup and drop'. Plain text, no HTML, at most 280 characters; line breaks become spaces. Leave it out and a short one is made from the program (its `#! name:` line) and what was done. The answer's flash is the note that was sent.";
+
+/// A flash note: one line (tabs and line breaks become spaces, runs of spaces one), trimmed. None when it is empty, has
+/// another control character, is longer than [`NOTE_MAX`] characters, or holds markup (`<` before a letter, `/`, `!` or `?`).
+pub fn clean_note(raw: &str) -> Result<Option<String>, &'static str> {
+    if raw.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r')) {
+        return Err("argument \"note\" must be plain text (no control characters)");
+    }
+    let t = raw.split(|c: char| c.is_whitespace() || matches!(c, '\u{2028}' | '\u{2029}')).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    if t.chars().count() > NOTE_MAX {
+        return Err("argument \"note\" is one line of at most 280 characters");
+    }
+    let b = t.as_bytes();
+    if b.windows(2).any(|w| w[0] == b'<' && (w[1].is_ascii_alphabetic() || matches!(w[1], b'/' | b'!' | b'?'))) {
+        return Err("argument \"note\" is plain text: no HTML");
+    }
+    Ok((!t.is_empty()).then_some(t))
+}
+
+/// `s` cut to [`NOTE_MAX`] characters (an ellipsis when cut): a default note never outgrows a given one.
+fn cap_note(s: &str) -> String {
+    let t: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    if t.chars().count() <= NOTE_MAX {
+        return t;
+    }
+    let mut o: String = t.chars().take(NOTE_MAX - 1).collect();
+    o.push('…');
+    o
+}
+
+/// What a default note calls a program: its `#! name:` line, else `fallback` (an example's name), else "A program".
+fn note_name(text: &str, fallback: &str) -> String {
+    let name = text.lines().find_map(|l| l.trim().strip_prefix("#!").map(str::trim).and_then(|h| h.strip_prefix("name")).and_then(|h| h.trim_start().strip_prefix(':')).map(|n| n.trim().to_string())).unwrap_or_default();
+    let name = if name.is_empty() { fallback.trim().to_string() } else { name };
+    let name: String = name.chars().filter(|c| !c.is_control() && *c != '<' && *c != '>').take(80).collect();
+    if name.trim().is_empty() { "A program".into() } else { format!("\u{201c}{}\u{201d}", name.trim()) }
+}
+
+/// The default note of an eval or load: `"<name>" loaded by MCP` (or "... loaded and playing").
+fn default_load_note(text: &str, fallback: &str, play: bool) -> String {
+    cap_note(&format!("{} loaded by MCP{}", note_name(text, fallback), if play { ", playing" } else { "" }))
+}
+
 /// Go's `%v` of a float64.
 fn gv(f: f64) -> String {
     gojson::float(f)
@@ -285,6 +332,12 @@ impl Args {
             return Err(bad(format!("argument {} contains a NUL byte", q(k))));
         }
         Ok(Some(v.to_string()))
+    }
+
+    /// The `note` argument, cleaned ([`clean_note`]); None when absent or blank.
+    fn note(&self) -> Result<Option<String>, Fail> {
+        let Some(raw) = self.str("note", NOTE_MAX * 4)? else { return Ok(None) };
+        clean_note(&raw).map_err(bad)
     }
 
     fn num(&self, k: &str, lo: f64, hi: f64) -> Result<Option<f64>, Fail> {
@@ -448,6 +501,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
         );
         let device = sprop("Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.", &[("maxLength", json!(64)), ("pattern", json!(ID_PAT))]);
         let play = json!({"type": "boolean", "description": "Start playing too (default false: load it and leave it stopped, or leave a playing tab as it is)."});
+        let note = sprop(NOTE_ARG, &[("maxLength", json!(NOTE_MAX))]);
         let cid_stored = sprop("CID of a program already stored (for instance the cid render or a signed-in share returned).", &[("maxLength", json!(100)), ("pattern", json!(CID_PAT))]);
         let example = sprop("Name of an example, from list_examples.", &[("maxLength", json!(64)), ("pattern", json!(NAME_PAT))]);
         let stored_text = sprop("The program text. It must pass check; it is stored publicly (CC0-1.0).", &[("maxLength", mpv.clone())]);
@@ -527,7 +581,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 "Play a program in a browser tab",
                 fill(text::EVAL_DESC, &[p, &mp]),
                 [false, true, true, false],
-                vec![("text", sprop("The program text. It must pass check.", &[("maxLength", mpv.clone())])), ("play", play.clone()), ("session", session.clone()), ("device", device.clone())],
+                vec![("text", sprop("The program text. It must pass check.", &[("maxLength", mpv.clone())])), ("play", play.clone()), ("session", session.clone()), ("device", device.clone()), ("note", note.clone())],
                 &["text"],
             ),
             tool(
@@ -542,6 +596,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                     ("play", play.clone()),
                     ("session", session.clone()),
                     ("device", device.clone()),
+                    ("note", note.clone()),
                 ],
                 &[],
             ),
@@ -632,7 +687,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 vec![("version", json!({"type": "integer", "minimum": 1, "description": "Optional: which table, macro@N (default 1: what a bare `macro` is)."}))],
                 &[],
             ),
-            tool("stop", "Stop a browser tab", fill(text::STOP_DESC, &[p]), [false, false, true, false], vec![("session", session.clone()), ("device", device.clone())], &[]),
+            tool("stop", "Stop a browser tab", fill(text::STOP_DESC, &[p]), [false, false, true, false], vec![("session", session.clone()), ("device", device.clone()), ("note", note.clone())], &[]),
             tool("devices", "Your paired phones and booths", fill(text::DEVICES_DESC, &[p]), [true, false, true, false], vec![], &[]),
             tool(
                 "marks",
@@ -672,6 +727,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                     ("to", json!({"type": "integer", "minimum": 0, "maximum": 1023, "description": "move: the index in up_next the item goes to (0 plays next; past the end is last)."})),
                     ("session", session),
                     ("device", device),
+                    ("note", sprop(&format!("add and skip: {NOTE_ARG}"), &[("maxLength", json!(NOTE_MAX))])),
                 ],
                 &["action"],
             ),
@@ -1240,9 +1296,10 @@ impl Tools {
     // ---------- eval, load, stop, get ----------
 
     fn eval(&self, c: &Caller, a: Args) -> R {
-        a.only(&["text", "play", "session", "device"])?;
+        a.only(&["text", "play", "session", "device", "note"])?;
         let text = self.program(&a, "text")?;
         let play = a.boolean("play")?;
+        let note = a.note()?;
         let session = self.target(c, &a)?;
         let rep = self.check_program(c, &text)?;
         let r = Rep(&rep);
@@ -1255,9 +1312,10 @@ impl Tools {
         // (checked as it was sent, so an error is at the line and column the sender wrote; it arrives formatted)
         // a set names its members, so that to a booth it goes as `set` (site/PAIRING.md "The booth")
         let set = crate::hub::set_members(&rep, |c| self.stored(c).is_some_and(|(t, _, _)| crate::hub::set_plays(&t).is_some())).map(|m| crate::hub::set_extra(&m));
-        let n = self.push(c, &session, SessionEvent { kind: "eval", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: r.cid().into(), play, set })?;
+        let note = note.unwrap_or_else(|| default_load_note(&text, "", play));
+        let n = self.push(c, &session, SessionEvent { kind: "eval", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: r.cid().into(), play, set, note: note.clone() })?;
         Ok(sorted(json!({
-            "sent": true, "delivered": n, "cid": r.cid(), "play": play, "warnings": r.warnings(), "infos": r.infos(), "lexicon": self.harvest(&text, Some(&rep)),
+            "sent": true, "delivered": n, "cid": r.cid(), "play": play, "flash": note, "warnings": r.warnings(), "infos": r.infos(), "lexicon": self.harvest(&text, Some(&rep)),
             "warning_diagnostics": warnings_of(&rep),
             "note": "Sent. The tab evaluates it like Cmd+Enter: the change lands on the next bar. Call get to see what is playing and any diagnostics the page reports.",
         })))
@@ -1282,16 +1340,22 @@ impl Tools {
     }
 
     fn load(&self, c: &Caller, a: Args) -> R {
-        a.only(&["cid", "example", "url", "play", "session", "device"])?;
+        a.only(&["cid", "example", "url", "play", "session", "device", "note"])?;
         let (mut cid, example, url) = self.one_program(&a)?;
         let play = a.boolean("play")?;
+        let note = a.note()?;
         let session = self.target(c, &a)?;
+        // the stored text is canonical (no header lines): its name for the default note is the stored one
+        let mut stored_name = String::new();
         let (text, source) = if !cid.is_empty() {
             if !is_cid(&cid) {
                 return Err(bad("argument \"cid\" is not a CID (it starts with z)"));
             }
             match self.stored(&cid) {
-                Some((t, src, _)) => (t, src),
+                Some((t, src, meta)) => {
+                    stored_name = meta["name"].as_str().unwrap_or("").to_string();
+                    (t, src)
+                }
                 None => return Err(Fail::new(404, "not_found", format!("no stored program has CID {cid}. Programs are stored by render and by share when signed in; for any other program pass its text to eval, or a share link as url."))),
             }
         } else if !example.is_empty() {
@@ -1306,15 +1370,17 @@ impl Tools {
             cid = rep["cid"].as_str().unwrap_or("").into();
             (rep["canonical"].as_str().unwrap_or("").to_string(), "link")
         };
-        let n = self.push(c, &session, SessionEvent { kind: "load", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: cid.clone(), play, set: None })?;
-        Ok(sorted(json!({"sent": true, "delivered": n, "cid": cid, "source": source, "play": play, "lexicon": self.harvest(&text, None), "note": "Loaded into the tab. Call get to see what is playing."})))
+        let note = note.unwrap_or_else(|| default_load_note(&text, if stored_name.is_empty() { &example } else { &stored_name }, play));
+        let n = self.push(c, &session, SessionEvent { kind: "load", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: cid.clone(), play, set: None, note: note.clone() })?;
+        Ok(sorted(json!({"sent": true, "delivered": n, "cid": cid, "source": source, "play": play, "flash": note, "lexicon": self.harvest(&text, None), "note": "Loaded into the tab. Call get to see what is playing."})))
     }
 
     fn stop(&self, c: &Caller, a: Args) -> R {
-        a.only(&["session", "device"])?;
+        a.only(&["session", "device", "note"])?;
+        let note = a.note()?.unwrap_or_else(|| "Stopped by MCP".into());
         let session = self.target(c, &a)?;
-        let n = self.push(c, &session, SessionEvent { kind: "stop", ..Default::default() })?;
-        Ok(sorted(json!({"sent": true, "delivered": n, "note": "Stopped: held filters and mutes are put back."})))
+        let n = self.push(c, &session, SessionEvent { kind: "stop", note: note.clone(), ..Default::default() })?;
+        Ok(sorted(json!({"sent": true, "delivered": n, "flash": note, "note": "Stopped: held filters and mutes are put back."})))
     }
 
     async fn get(&self, c: &Caller, a: Args) -> R {
@@ -1866,10 +1932,14 @@ impl Tools {
     }
 
     fn queue_tool(&self, c: &Caller, a: Args) -> R {
-        a.only(&["action", "items", "item", "to", "session", "device"])?;
+        a.only(&["action", "items", "item", "to", "session", "device", "note"])?;
         let action = a.str("action", 10)?.unwrap_or_default();
         if !matches!(action.as_str(), "list" | "add" | "remove" | "move" | "clear" | "skip") {
             return Err(bad("argument \"action\" must be one of list, add, remove, move, clear, skip"));
+        }
+        let given_note = a.note()?;
+        if a.present("note").is_some() && !matches!(action.as_str(), "add" | "skip") {
+            return Err(bad("note is for actions add and skip"));
         }
         if a.0.contains_key("items") && action != "add" {
             return Err(bad("items is for action add"));
@@ -1896,7 +1966,7 @@ impl Tools {
         if action != "list" {
             self.limit_queue(c)?;
         }
-        let mut op = QueueOp { action: action.clone(), items: Vec::new(), remove: item, to: to.unwrap_or(0.0) as usize };
+        let mut op = QueueOp { action: action.clone(), items: Vec::new(), remove: item, to: to.unwrap_or(0.0) as usize, note: String::new() };
         let mut lexicon = beatscript_serve::diagnostics::Recorded::default();
         if action == "add" {
             op.items = self.queue_items(c, &a)?;
@@ -1917,12 +1987,21 @@ impl Tools {
             }
         }
         let op_item = op.remove.trim().to_string();
+        op.note = match action.as_str() {
+            "add" => given_note.unwrap_or_else(|| queue_add_note(&op.items)),
+            "skip" => given_note.unwrap_or_else(|| cap_note(&if op_item.is_empty() { "Skipped to the next program by MCP".to_string() } else { format!("Skipped to {op_item} by MCP") })),
+            _ => String::new(),
+        };
+        let flash = op.note.clone();
         let (v, sent) = match self.hub.queue(c.uid.as_deref().unwrap_or(""), &session, op) {
             Err(e) if e.err.code == "no_session" => return Err(self.no_session(&session)),
             Err(e) => return Err(e),
             Ok(x) => x,
         };
         let mut out = json!({"action": action, "queue": v, "lexicon": lexicon.json()});
+        if !flash.is_empty() {
+            out["flash"] = json!(flash);
+        }
         match action.as_str() {
             "skip" => {
                 out["skipped"] = json!(sent);
@@ -2067,6 +2146,17 @@ fn needs_fixing(rep: &Value, what: &str) -> Fail {
 
 /// `private`.
 /// The storage gate for what the server holds in a queue: an example, or a program the gate admits.
+/// The default note of a queue add: `Queued by MCP: "a", "b" and 2 more`.
+fn queue_add_note(items: &[QueueItem]) -> String {
+    let name = |it: &QueueItem| {
+        let t = if !it.title.is_empty() { it.title.clone() } else if !it.example.is_empty() { it.example.clone() } else { it.cid.chars().take(10).collect() };
+        note_name("", &t)
+    };
+    let shown: Vec<String> = items.iter().take(2).map(name).collect();
+    let more = items.len().saturating_sub(2);
+    cap_note(&format!("Queued by MCP: {}{}", shown.join(", "), if more > 0 { format!(" and {more} more") } else { String::new() }))
+}
+
 fn queue_gate(text: &str, meta: &Value) -> Result<(), Fail> {
     if meta["source"] == "example" {
         return Ok(());
@@ -2297,6 +2387,163 @@ mod tests {
             assert_eq!(go_base64(s.as_bytes()).map(|_| ()), want.map(|_: ()| ()), "{s}");
         }
         assert_eq!(go_base64(b"Y2hlY2s=").unwrap(), b"check");
+    }
+
+    /// A hub that records what the tools push (events and queue ops), and delivers every one.
+    #[derive(Default)]
+    struct Records {
+        events: Mutex<Vec<SessionEvent>>,
+        ops: Mutex<Vec<QueueOp>>,
+    }
+
+    impl HubApi for Records {
+        fn push(&self, _: &str, _: &str, ev: SessionEvent) -> Result<usize, Fail> {
+            self.events.lock().unwrap().push(ev);
+            Ok(1)
+        }
+        fn state<'a>(&'a self, _: &'a str, _: &'a str) -> super::super::hubapi::BoxFut<'a, Result<Value, Fail>> {
+            Box::pin(async { Ok(json!({})) })
+        }
+        fn sessions(&self, _: &str) -> Vec<super::super::hubapi::SessionInfo> {
+            Vec::new()
+        }
+        fn devices(&self, _: &str) -> Vec<Value> {
+            Vec::new()
+        }
+        fn device_session(&self, _: &str, _: &str) -> Result<String, Fail> {
+            Ok("dev-session".into())
+        }
+        fn queue(&self, _: &str, _: &str, op: QueueOp) -> Result<(Value, bool), Fail> {
+            let skip = op.action == "skip";
+            self.ops.lock().unwrap().push(op);
+            Ok((json!({"up_next": [], "listener": "present"}), skip))
+        }
+    }
+
+    fn try_answer(t: &Tools, name: &str, args: Value) -> Result<Value, Fail> {
+        let c = Caller { uid: Some("u-test".into()), ip: "127.0.0.1".into(), key: "u:u-test".into() };
+        let Value::Object(m) = args else { panic!("args") };
+        t.dispatch(name, &c, Args(m)).map(|x| match x {
+            Text::Json(v) => v,
+            Text::Raw(s) => serde_json::from_str(&s).unwrap(),
+            Text::Page(v, _) => v,
+        })
+    }
+
+    #[test]
+    fn clean_note_takes_one_line_of_plain_text_and_caps_it() {
+        assert_eq!(clean_note("  Added robot-choir vocals\nto the drop\t "), Ok(Some("Added robot-choir vocals to the drop".into())));
+        assert_eq!(clean_note("   \n "), Ok(None));
+        assert_eq!(clean_note("bass -> lead, 3 < 4 > 2"), Ok(Some("bass -> lead, 3 < 4 > 2".into())), "a bare < or > is text");
+        for html in ["<b>hi</b>", "x </i>", "<!-- c -->", "<?xml ?>", "<img src=x onerror=alert(1)>"] {
+            assert!(clean_note(html).is_err(), "{html}");
+        }
+        assert!(clean_note("bell\u{7}").is_err());
+        assert!(clean_note("esc\u{1b}[31m").is_err());
+        let max: String = "é".repeat(NOTE_MAX);
+        assert_eq!(clean_note(&max), Ok(Some(max.clone())), "the cap is characters, not bytes");
+        assert!(clean_note(&format!("{max}x")).is_err());
+        // line breaks count as one space each after collapsing
+        assert_eq!(clean_note(&format!("{}\n\n\n{}", "a".repeat(139), "b".repeat(140))).unwrap().unwrap().chars().count(), NOTE_MAX);
+    }
+
+    #[test]
+    fn default_notes_name_the_program() {
+        assert_eq!(default_load_note("#! beatscript 2\n#! name: Night Drive\ntempo 120\n", "", false), "\u{201c}Night Drive\u{201d} loaded by MCP");
+        assert_eq!(default_load_note("tempo 120\n", "first-beat", true), "\u{201c}first-beat\u{201d} loaded by MCP, playing");
+        assert_eq!(default_load_note("tempo 120\n", "", false), "A program loaded by MCP");
+        assert_eq!(default_load_note("#! name: <script>\n", "", false), "\u{201c}script\u{201d} loaded by MCP", "no markup survives into a default");
+        let long = format!("#! name: {}\n", "n".repeat(400));
+        assert!(default_load_note(&long, "", false).chars().count() <= NOTE_MAX);
+        let items = |n: usize| (0..n).map(|i| QueueItem { title: format!("t{i}"), ..Default::default() }).collect::<Vec<_>>();
+        assert_eq!(queue_add_note(&items(1)), "Queued by MCP: \u{201c}t0\u{201d}");
+        assert_eq!(queue_add_note(&items(4)), "Queued by MCP: \u{201c}t0\u{201d}, \u{201c}t1\u{201d} and 2 more");
+    }
+
+    /// eval, load, stop and queue (add, skip) take note, check it, and pass it to the hub as the event's note; left out,
+    /// a default goes; the schema says the same cap.
+    #[test]
+    fn note_is_validated_capped_and_passed_through_to_the_hub() {
+        let dir = std::env::temp_dir().join(format!("btw-tools-note-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let app = crate::test_app(&dir);
+        crate::ontology::install_genres();
+        let mut t = Tools::new(&app);
+        let hub = Arc::new(Records::default());
+        t.set_hub(hub.clone());
+        let prog = "#! name: Note Test\ntempo 120\ndeck A: kick x ~ x ~\n";
+        let last = || hub.events.lock().unwrap().last().cloned().unwrap();
+
+        // eval: given, trimmed to one line
+        let v = try_answer(&t, "eval", json!({"text": prog, "note": "Added a kick\nto deck A"})).unwrap();
+        assert_eq!(v["flash"], "Added a kick to deck A");
+        assert_eq!((last().kind, last().note), ("eval", "Added a kick to deck A".to_string()));
+        // eval: default from the name line
+        try_answer(&t, "eval", json!({"text": prog, "play": true})).unwrap();
+        assert_eq!(last().note, "\u{201c}Note Test\u{201d} loaded by MCP, playing");
+        // eval to a device: the same note on the device's session
+        try_answer(&t, "eval", json!({"text": prog, "device": "phone-123", "note": "to the phone"})).unwrap();
+        assert_eq!(last().note, "to the phone");
+
+        // refused notes send nothing
+        let before = hub.events.lock().unwrap().len();
+        for bad in [json!("<b>x</b>"), json!("a".repeat(NOTE_MAX + 1)), json!(7), json!("ring\u{7}")] {
+            let e = try_answer(&t, "eval", json!({"text": prog, "note": bad})).unwrap_err();
+            assert_eq!(e.err.code, "bad_request", "{bad}: {}", e.err.message);
+            assert!(try_answer(&t, "stop", json!({"note": bad})).is_err());
+        }
+        assert!(try_answer(&t, "eval", json!({"text": prog, "note": "x".repeat(NOTE_MAX * 4 + 1)})).is_err(), "too many bytes");
+        assert_eq!(hub.events.lock().unwrap().len(), before);
+        // exactly the cap is taken
+        try_answer(&t, "eval", json!({"text": prog, "note": "y".repeat(NOTE_MAX)})).unwrap();
+        assert_eq!(last().note.chars().count(), NOTE_MAX);
+
+        // load: an example by name, default note from its name line or name
+        let cid = try_answer(&t, "render", json!({"text": prog})).unwrap()["cid"].as_str().unwrap().to_string();
+        let v = try_answer(&t, "load", json!({"cid": cid})).unwrap();
+        assert_eq!((last().kind, last().note.as_str()), ("load", "\u{201c}Note Test\u{201d} loaded by MCP"));
+        assert_eq!(v["flash"], json!(last().note));
+        try_answer(&t, "load", json!({"cid": cid, "note": "Swapped in the stored one"})).unwrap();
+        assert_eq!(last().note, "Swapped in the stored one");
+
+        // stop
+        try_answer(&t, "stop", json!({})).unwrap();
+        assert_eq!((last().kind, last().note), ("stop", "Stopped by MCP".to_string()));
+        try_answer(&t, "stop", json!({"note": "Stopping for the night"})).unwrap();
+        assert_eq!(last().note, "Stopping for the night");
+
+        // queue: add and skip carry it; other actions refuse it and send none
+        let lastop = || hub.ops.lock().unwrap().last().cloned().unwrap();
+        let v = try_answer(&t, "queue", json!({"action": "add", "items": [{"cid": cid, "title": "Opener"}], "note": "Queued the opener"})).unwrap();
+        assert_eq!((lastop().note, v["flash"].clone()), ("Queued the opener".to_string(), json!("Queued the opener")));
+        try_answer(&t, "queue", json!({"action": "add", "items": [{"cid": cid, "title": "Opener"}]})).unwrap();
+        assert_eq!(lastop().note, "Queued by MCP: \u{201c}Opener\u{201d}");
+        let v = try_answer(&t, "queue", json!({"action": "skip"})).unwrap();
+        assert_eq!(lastop().note, "Skipped to the next program by MCP");
+        assert_eq!(v["flash"], "Skipped to the next program by MCP");
+        try_answer(&t, "queue", json!({"action": "skip", "note": "On to the next one"})).unwrap();
+        assert_eq!(lastop().note, "On to the next one");
+        assert!(try_answer(&t, "queue", json!({"action": "add", "items": [{"cid": cid}], "note": "<i>x</i>"})).is_err());
+        let n = hub.ops.lock().unwrap().len();
+        for a in ["list", "clear"] {
+            assert!(try_answer(&t, "queue", json!({"action": a, "note": "x"})).is_err(), "{a}");
+        }
+        assert_eq!(hub.ops.lock().unwrap().len(), n);
+        let v = try_answer(&t, "queue", json!({"action": "list"})).unwrap();
+        assert!(v.get("flash").is_none());
+        assert_eq!(lastop().note, "");
+
+        // the schema: each of the four tools takes note, capped at NOTE_MAX characters
+        for tl in tool_list("https://beatscript.app", 16384, 60, 30, (50, 20, 30, 8, 30)) {
+            let name = tl["name"].as_str().unwrap();
+            let p = &tl["inputSchema"]["properties"]["note"];
+            assert_eq!(!p.is_null(), matches!(name, "eval" | "load" | "stop" | "queue"), "{name}");
+            if !p.is_null() {
+                assert_eq!(p["maxLength"], json!(NOTE_MAX), "{name}");
+                assert!(p["description"].as_str().unwrap().contains("flash message"), "{name}");
+            }
+        }
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
 

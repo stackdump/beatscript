@@ -49,6 +49,9 @@ pub struct SessionEvent {
     pub cid: String,
     pub play: bool,
     pub extra: Option<String>,
+    /// A one-line plain-text note for the listener (what an MCP client did), shown as a flash; "" for none.
+    /// Omitted when empty, and an older page or phone ignores the field.
+    pub note: String,
 }
 
 impl SessionEvent {
@@ -69,6 +72,10 @@ impl SessionEvent {
         }
         if self.play {
             o.push_str(",\"play\":true");
+        }
+        if !self.note.is_empty() {
+            o.push_str(",\"note\":");
+            jstr(&mut o, &self.note);
         }
         if let Some(x) = self.extra.as_ref().filter(|x| !x.is_empty()) {
             o.push_str(",\"extra\":");
@@ -321,6 +328,8 @@ pub struct QueueOp {
     pub remove: String,
     /// move: the index the item goes to (0 is first; past the end is last)
     pub to: usize,
+    /// the listener's flash note, on the queue event this op sends ("" for none)
+    pub note: String,
 }
 
 /// `api.SessionInfo`.

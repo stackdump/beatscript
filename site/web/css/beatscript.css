@@ -268,6 +268,13 @@ a.tb { text-decoration: none; color: inherit; }
 .toasts { position: fixed; left: 50%; bottom: calc(var(--bar-h, 54px) + 16px); transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: min(560px, calc(100% - 24px)); }
 .toast { background: #1c2340; border: 1px solid var(--line-2); border-radius: 6px; padding: 9px 14px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.45); pointer-events: auto; max-width: 100%; }
 .toast.warn { border-color: #6a5a2a; } .toast.error { border-color: #7a2a3a; background: #2a1520; } .toast.ok { border-color: #285a38; }
+.mcp-notes { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 61; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: min(560px, calc(100% - 24px)); }
+.mcp-note { display: flex; gap: 8px; align-items: baseline; background: #1a2a3a; border: 1px solid #2f5a7a; border-radius: 6px; padding: 8px 12px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.45); pointer-events: auto; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; animation: mcp-note-in .18s ease-out; }
+.mcp-note-who { font: 600 10px/1 var(--mono); letter-spacing: .06em; color: #7fb6e0; flex: none; }
+@keyframes mcp-note-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .mcp-note { animation: none; } }
+.mcp-history ul { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; max-height: 12em; overflow: auto; }
+.mcp-history-at { color: var(--dim); font: 11px var(--mono); }
 .toast pre { margin: 6px 0 0; font: 12px/1.45 var(--mono); white-space: pre-wrap; color: var(--dim); }
 .noscript { padding: 20px; }
 
@@ -381,7 +388,7 @@ a.tb { text-decoration: none; color: inherit; }
 /* ---- record mode: ?record=1 (a demo video is rendered from this, frame by frame) ----------------------- */
 html.record { --fs: 20px; --lh: 27px; --padx: 22px; --pady: 14px; --gut-w: 92px; }
 html.record, html.record body { overflow: hidden; }
-html.record .top, html.record .problems, html.record .drawer, html.record .decks, html.record .toasts, html.record .banner, html.record .skip, html.record .ed-tip, html.record .t-hint, html.record #btn-fmt, html.record .t-level, html.record #t-source, html.record #rd-ctl, html.record #btn-decks, html.record #btn-follow, html.record #btn-play { display: none !important; }
+html.record .top, html.record .problems, html.record .drawer, html.record .decks, html.record .toasts, html.record .mcp-notes, html.record .banner, html.record .skip, html.record .ed-tip, html.record .t-hint, html.record #btn-fmt, html.record .t-level, html.record #t-source, html.record #rd-ctl, html.record #btn-decks, html.record #btn-follow, html.record #btn-play { display: none !important; }
 html.record .hdr { min-height: 58px; font-size: 20px; padding: 0 26px; gap: 24px; background: #0f1424; }
 html.record .h-bar, html.record .h-gen, html.record .h-state { font-size: 17px; }
 html.record .h-phrase i { width: 13px; height: 13px; }

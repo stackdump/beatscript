@@ -22,7 +22,7 @@ impl HubApi for Hub {
         // a set to a booth's session goes as `set`, with its members (site/PAIRING.md "The booth")
         let booth = ev.set.is_some() && !uid.is_empty() && self.booth_session(uid, session);
         let (typ, extra) = if booth { ("set", ev.set) } else { (ev.kind, None) };
-        let ev = SessionEvent { typ: typ.to_string(), text: ev.text, cid: ev.cid, play: ev.play, extra, ..Default::default() };
+        let ev = SessionEvent { typ: typ.to_string(), text: ev.text, cid: ev.cid, play: ev.play, extra, note: ev.note, ..Default::default() };
         Hub::push(self, user(uid).as_ref(), session, &ev).map_err(Fail::from)
     }
 
@@ -51,7 +51,7 @@ impl HubApi for Hub {
             .into_iter()
             .map(|i| QueueItem { cid: i.cid, title: i.title, source: i.source, example: i.example, bars: i.bars, minutes: i.minutes, text: i.text, ..Default::default() })
             .collect();
-        Hub::queue(self, user(uid).as_ref(), session, QueueOp { action: op.action, items, remove: op.remove, to: op.to }).map(|(v, sent)| (val(v.to_json()), sent)).map_err(Fail::from)
+        Hub::queue(self, user(uid).as_ref(), session, QueueOp { action: op.action, items, remove: op.remove, to: op.to, note: op.note }).map(|(v, sent)| (val(v.to_json()), sent)).map_err(Fail::from)
     }
 
     fn push_private(&self, uid: &str, device: &str, what: hubapi::PrivatePush, max_program_bytes: usize) -> Result<Value, Fail> {

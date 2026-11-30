@@ -192,6 +192,7 @@ pub fn queue_event_item(v: &QueueView, action: Option<&str>, item: Option<&str>)
 /// (an id from the view, q1 ..., or a CID: the first queued item with it) for remove, move and skip.
 fn queue_op(h: &mut Inner, sid: &str, op: QueueOp, cfg: &QueueConfig, max_state: usize, now: i64) -> Result<(QueueView, bool), ApiError> {
     let hbytes = h.bytes;
+    let note = op.note.clone();
     let Some(s) = h.sessions.get_mut(sid) else { return Err(err_no_session()) };
     let q = s.queue.get_or_insert_with(QueueState::fresh);
     q.settle();
@@ -260,14 +261,14 @@ fn queue_op(h: &mut Inner, sid: &str, op: QueueOp, cfg: &QueueConfig, max_state:
             if q.items.is_empty() || !v.paused_reason.is_empty() || v.listener != LISTENER_PRESENT {
                 return Ok((v, false));
             }
-            let sent = h.deliver(sid, &queue_event_item(&v, Some("skip"), pick.as_deref()));
+            let sent = h.deliver(sid, &SessionEvent { note, ..queue_event_item(&v, Some("skip"), pick.as_deref()) });
             return Ok((v, sent));
         }
         a => return Err(ApiError::new(400, "bad_request", format!("unknown queue action {} (add, list, remove, move, clear, skip)", super::gojson::go_quote(a)))),
     }
     let v = queue_view(Some(q), sid, cfg, now);
     h.bytes = (h.bytes as isize + delta).max(0) as usize;
-    h.deliver(sid, &queue_event(&v, None));
+    h.deliver(sid, &SessionEvent { note, ..queue_event(&v, None) });
     Ok((v, false))
 }
 
@@ -972,6 +973,33 @@ mod tests {
         assert!(sent);
         assert!(!sub.rx.try_recv().unwrap().extra.unwrap().contains("\"item\""));
         assert_eq!(skip("q9").unwrap_err().code, "not_found");
+    }
+
+    /// The MCP note rides on the queue event a skip or an add sends, as the event's `note` field (omitted when there is
+    /// none, so an older page sees the event it always did), and on a plain push.
+    #[test]
+    fn note_rides_on_the_event() {
+        let e = qenv(QueueConfig::default());
+        let mut sub = e.h.subscribe(&e.id, Some(&e.u)).unwrap();
+        let item = QueueItem { cid: format!("zCID{}a", "x".repeat(20)), source: "store".into(), ..Default::default() };
+        e.h.queue(Some(&e.u), &e.id, QueueOp { action: "add".into(), items: vec![item.clone(), item], note: "Queued <two> \"tracks\"".into(), ..Default::default() }).unwrap();
+        let ev = sub.rx.try_recv().unwrap();
+        assert_eq!(ev.note, "Queued <two> \"tracks\"");
+        let j = ev.to_json();
+        let v: serde_json::Value = serde_json::from_str(&j).unwrap();
+        assert_eq!(v["note"], "Queued <two> \"tracks\"", "{j}");
+        assert!(!j.contains("<two>"), "HTML-escaped as Go's encoder does: {j}");
+        e.next(listening());
+        while sub.rx.try_recv().is_ok() {}
+        let (_, sent) = e.h.queue(Some(&e.u), &e.id, QueueOp { action: "skip".into(), note: "Skipped ahead".into(), ..Default::default() }).unwrap();
+        assert!(sent);
+        assert_eq!(sub.rx.try_recv().unwrap().note, "Skipped ahead");
+        // no note: no field
+        e.op("clear").unwrap();
+        assert!(!sub.rx.try_recv().unwrap().to_json().contains("\"note\""));
+        // a plain push carries it too
+        e.h.push(Some(&e.u), &e.id, &SessionEvent { typ: "stop".into(), note: "Stopped by MCP".into(), ..Default::default() }).unwrap();
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&sub.rx.try_recv().unwrap().to_json()).unwrap()["note"], "Stopped by MCP");
     }
 
     #[test]

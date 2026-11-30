@@ -3986,3 +3986,97 @@ test('library: a phone mark has a ref and no time or via; the page reads it, key
   const gone = LM.applySync(lib, {}, { cursor: '6', marks: [], drafts: [], removed: { marks: [{ id: 'mk_p', cid: CA, bar: 7, beat: 2, ref: R }], drafts: [] } });
   assert.equal(gone.marks.length, 0);
 });
+
+// ---------- the MCP note (mcp-notes-model.js): an assistant's one-line note, shown as a flash, kept as text ----------
+
+const NOTES = await J('mcp-notes-model.js');
+
+/** A document that builds a tree and refuses markup: innerHTML/outerHTML/insertAdjacentHTML throw, so a test passes only when the note is text nodes. */
+function fakeDoc() {
+  const node = (tag) => {
+    const n = {
+      tag, children: [], attrs: {}, listeners: {}, className: '',
+      appendChild(c) { this.children.push(c); return c; },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      addEventListener(t, f) { (this.listeners[t] ||= []).push(f); },
+      get textContent() { return this.children.map((c) => c.textContent).join(''); },
+      insertAdjacentHTML() { throw new Error('markup'); },
+    };
+    for (const k of ['innerHTML', 'outerHTML']) Object.defineProperty(n, k, { get() { throw new Error(`read ${k}`); }, set() { throw new Error(`set ${k}`); } });
+    return n;
+  };
+  return { createElement: node, createTextNode: (t) => ({ text: true, textContent: String(t) }) };
+}
+
+test('mcp note: rendered as text, so markup in a note stays characters', () => {
+  const doc = fakeDoc();
+  for (const evil of ['<img src=x onerror=alert(1)>', '<script>alert(1)</script>', '&lt;b&gt; & "quotes" \'too\'', '<a href="javascript:alert(1)">x</a>']) {
+    const el = NOTES.renderNote(doc, { id: 1, text: evil });
+    const text = el.children.find((c) => c.className === 'mcp-note-text');
+    assert.equal(text.textContent, evil, 'the note is the very characters it was given');
+    assert.ok(text.children.every((c) => c.text === true), 'only text nodes under the text span');
+    assert.equal(el.children.filter((c) => !c.text).every((c) => c.tag === 'span'), true, 'no element but the two spans');
+    assert.equal(el.attrs.role, 'status');
+  }
+});
+
+test('mcp note: tap, Enter and Escape dismiss', () => {
+  const doc = fakeDoc();
+  const gone = [];
+  const el = NOTES.renderNote(doc, { id: 7, text: 'hi' }, (id) => gone.push(id));
+  el.listeners.click[0]();
+  el.listeners.keydown[0]({ key: 'Enter' });
+  el.listeners.keydown[0]({ key: 'Escape' });
+  el.listeners.keydown[0]({ key: 'a' });
+  assert.deepEqual(gone, [7, 7, 7]);
+});
+
+test('mcp note: cleaned to one line of at most 280 characters, non-strings dropped', () => {
+  assert.equal(NOTES.cleanNote('  Added robot-choir vocals\nto the buildup\tand drop  '), 'Added robot-choir vocals to the buildup and drop');
+  assert.equal(NOTES.cleanNote('a‮b​c\u0007d'), 'a b c d', 'bidi overrides, zero-width and control characters go');
+  assert.equal(NOTES.cleanNote('x'.repeat(400)).length, NOTES.NOTE_MAX);
+  assert.ok(NOTES.cleanNote('x'.repeat(400)).endsWith('…'));
+  for (const v of [undefined, null, 7, {}, ['a'], '', '   ']) assert.equal(NOTES.cleanNote(v), '');
+  assert.equal(NOTES.cleanNote('<b>kept as text</b>'), '<b>kept as text</b>', 'cleaning is not escaping: rendering keeps it text');
+});
+
+test('mcp note: at most three on screen (the oldest goes), history newest first and capped', () => {
+  const f = new NOTES.NoteFeed({ stack: 3, history: 4 });
+  assert.equal(f.push('   '), null, 'an empty note shows nothing');
+  const ids = ['a', 'b', 'c'].map((t, i) => f.push(t, 'eval', 1000 + i).note.id);
+  assert.deepEqual(f.shown.map((n) => n.text), ['a', 'b', 'c']);
+  const r = f.push('d', 'queue');
+  assert.deepEqual(r.dropped.map((n) => n.id), [ids[0]]);
+  assert.deepEqual(f.shown.map((n) => n.text), ['b', 'c', 'd']);
+  assert.equal(f.dismiss(ids[1]), true);
+  assert.equal(f.dismiss(ids[1]), false);
+  assert.deepEqual(f.shown.map((n) => n.text), ['c', 'd']);
+  f.push('e');
+  assert.deepEqual(f.history.map((n) => n.text), ['e', 'd', 'c', 'b'], 'dismissed notes stay in the history; the oldest falls off');
+  assert.equal(NOTES.NOTE_SHOW_MS, 6000);
+});
+
+test('mcp note: the session link shows an event\'s note instead of the generic toast, for every kind of event', async () => {
+  const { SessionLink } = await J('session.js');
+  const said = [];
+  const app = {
+    api: { report: async () => {}, reply: async () => {} }, on() {}, user: null,
+    toast: (m) => said.push(['toast', m]), mcpNote: (m, t) => said.push(['note', t, m]), showError: (e) => { throw e; },
+    setProgram() {}, isPlaying: () => false, play: async () => {}, stop() {}, reportState: () => ({}),
+    loadByCid: async () => {}, upNext: { setView() {}, advance() {} },
+  };
+  const s = new SessionLink(app);
+  await s.onEvent('eval', JSON.stringify({ type: 'eval', text: 'tempo 120\n', note: 'Added <b>robot-choir</b>\nvocals' }));
+  await s.onEvent('eval', JSON.stringify({ type: 'eval', text: 'tempo 120\n' }));
+  await s.onEvent('stop', JSON.stringify({ type: 'stop', note: 'Stopped by MCP' }));
+  await s.onEvent('queue', JSON.stringify({ type: 'queue', note: 'Queued by MCP: “x”', extra: { queue: { up_next: [] } } }));
+  await s.onEvent('queue', JSON.stringify({ type: 'queue', extra: { queue: { up_next: [] } } }));
+  await s.onEvent('load', JSON.stringify({ type: 'load', cid: 'zX', note: 7 }));
+  assert.deepEqual(said, [
+    ['note', 'eval', 'Added <b>robot-choir</b> vocals'],
+    ['toast', 'An assistant sent a program to this page.'],
+    ['note', 'stop', 'Stopped by MCP'],
+    ['note', 'queue', 'Queued by MCP: “x”'],
+    ['toast', 'An assistant loaded a program into this page.'],
+  ]);
+});

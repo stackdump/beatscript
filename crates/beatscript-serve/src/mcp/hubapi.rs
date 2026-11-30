@@ -22,6 +22,9 @@ pub struct SessionEvent {
     /// A set's members (`hub::set_extra`) when the text is a set: to a booth's session it goes as a `set` event with
     /// them; anywhere else it is dropped and the event is sent as `kind`.
     pub set: Option<String>,
+    /// The flash note for the listener (`note`, sanitized by the tool): one line of plain text, "" for none. Goes on the
+    /// event as `note`, which a page or phone too old to know it ignores.
+    pub note: String,
 }
 
 /// `api.SessionInfo`, what `get` needs of it.
@@ -55,6 +58,8 @@ pub struct QueueOp {
     pub remove: String,
     /// move: the index the item goes to
     pub to: usize,
+    /// add and skip: the flash note for the listener, carried on the queue event ("" for none)
+    pub note: String,
 }
 
 /// A private push (`push_private`): text the server seals for the phone, or an envelope a client sealed itself.

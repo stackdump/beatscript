@@ -3,6 +3,8 @@
 // state back about every 500 ms while it plays and whenever it changes. Reconnects with backoff; a session
 // the server forgot is made again.
 
+import { cleanNote } from './mcp-notes-model.js';
+
 export class SessionLink {
   constructor(app) {
     this.app = app;
@@ -104,7 +106,8 @@ export class SessionLink {
    * page does not take it on trust: it can set the editor's text, load a CID or an example by name, play and stop, and
    * nothing else. There is no event that navigates, fetches a URL of its own choosing or reaches the DOM as markup:
    * text goes to the editor (size-limited by setProgram), a CID or an example name is checked against its pattern before
-   * it becomes part of a path, and a link is opened by the module (which fetches nothing).
+   * it becomes part of a path, and a link is opened by the module (which fetches nothing). An event's `note` (what the
+   * assistant says it did, one line) is shown as a flash, as text: mcp-notes-model.js cleans it and makes it a text node.
    */
   async onEvent(type, data) {
     let ev = {};
@@ -112,6 +115,9 @@ export class SessionLink {
     if (!ev || typeof ev !== 'object' || Array.isArray(ev)) ev = {};
     const app = this.app;
     const str = (v) => (typeof v === 'string' ? v : undefined);
+    const note = cleanNote(ev.note);
+    // the assistant's own words when it gave some (or the server's default), else the page's generic line
+    const said = (generic) => { if (note) app.mcpNote(note, type); else if (generic) app.toast(generic, 'info'); };
     try {
       if (type === 'get') {
         const rid = str(ev.request_id);
@@ -122,12 +128,14 @@ export class SessionLink {
         const extra = ev.extra && typeof ev.extra === 'object' ? ev.extra : {};
         if (app.upNext && extra.queue && typeof extra.queue === 'object') app.upNext.setView(extra.queue);
         if (app.upNext && extra.action === 'skip') app.upNext.advance('skip', typeof extra.item === 'string' && extra.item.length <= 100 ? extra.item : undefined);
+        said();
         return;
       } else if (type === 'stop') {
         app.stop();
+        said();
       } else if (type === 'eval') {
         if (typeof ev.text === 'string') app.setProgram(ev.text, { name: 'from a client' });
-        app.toast('An assistant sent a program to this page.', 'info');
+        said('An assistant sent a program to this page.');
         if (ev.play === true || app.isPlaying()) await app.play('eval');
       } else if (type === 'load') {
         const extra = ev.extra && typeof ev.extra === 'object' ? ev.extra : {};
@@ -135,7 +143,7 @@ export class SessionLink {
         else if (str(extra.example)) await app.loadExample(extra.example);
         else if (str(extra.url)) await app.openAny(extra.url);
         else if (typeof ev.text === 'string') app.setProgram(ev.text, { name: 'from a client' });
-        app.toast('An assistant loaded a program into this page.', 'info');
+        said('An assistant loaded a program into this page.');
         if (ev.play === true) await app.play('load');
       }
     } catch (e) {

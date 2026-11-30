@@ -28,6 +28,7 @@ import { installStage } from './stage.js';
 import { openShared, installPwa } from './pwa.js';
 import { Background } from './background.js';
 import { PresenceTracker, UpNext, pauseMessage } from './queue-model.js';
+import { NoteFeed, renderNote, NOTE_SHOW_MS } from './mcp-notes-model.js';
 import { Assist } from './assist.js';
 import { Scrubber } from './scrub.js';
 import { prefGet, prefSet } from './prefs.js';
@@ -51,6 +52,8 @@ export class App {
     this.manual = mode.manual;
     this.reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.api = makeApi();
+    // what an assistant did, said to the listener (mcp-notes-model.js): flashes at the top, and the MCP panel's history
+    this.notes = new NoteFeed();
     this.beatscript = null;
     this.driver = null;
     this.follow = new Follow();
@@ -1550,6 +1553,31 @@ export class App {
     const t = h('div', { class: `toast ${kind}` }, trunc(msg), ...(detail && detail.length ? [h('pre', {}, trunc(detail.slice(0, 60).join('\n'), 4000))] : []));
     this.el.toasts.append(t);
     setTimeout(() => t.remove(), kind === 'error' ? 9000 : 5000);
+  }
+
+  /**
+   * An MCP client's note (session.js: the `note` of an eval, load, stop or queue event): a flash at the top for
+   * NOTE_SHOW_MS, tapped away, at most three at once; and a line in the MCP panel's history. Text only, never markup.
+   */
+  mcpNote(text, type) {
+    const r = this.notes.push(text, type);
+    if (!r) return;
+    if (this.record) return; // a recording shows no chrome; the history still has it
+    let box = document.getElementById('mcp-notes');
+    if (!box) {
+      box = h('div', { id: 'mcp-notes', class: 'mcp-notes', 'aria-live': 'polite' });
+      document.body.append(box);
+    }
+    for (const d of r.dropped) box.querySelector(`[data-note="${d.id}"]`)?.remove();
+    const gone = (id) => {
+      this.notes.dismiss(id);
+      box.querySelector(`[data-note="${id}"]`)?.remove();
+    };
+    const el = renderNote(document, r.note, gone);
+    el.dataset.note = String(r.note.id);
+    box.append(el);
+    setTimeout(() => gone(r.note.id), NOTE_SHOW_MS);
+    this.emit('mcp-note');
   }
 
   showError(e) {
