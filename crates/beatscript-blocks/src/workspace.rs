@@ -30,6 +30,8 @@ struct Drag {
     h: f32,
     target: Option<Target>,
     over_trash: bool,
+    /// Where it was taken from (none for a palette piece).
+    origin: Option<Place>,
 }
 
 #[derive(Clone, Debug)]
@@ -56,6 +58,10 @@ pub struct Workspace {
     redo: Vec<Tree>,
     presses: BTreeMap<u32, Press>,
     selected: Option<PieceId>,
+    /// The step the transport is on (0-based within the bar), for `Cell.playing`.
+    playhead: Option<u32>,
+    /// On a narrow viewport the palette is its tabs until one is tapped.
+    palette_open: bool,
     diag_cache: RefCell<Option<(String, Diagnostics)>>,
 }
 
@@ -77,11 +83,13 @@ impl Workspace {
             show_palette: true,
             palette_group: "Settings".into(),
             geo: Geo::default(),
-            last_vp: Viewport { x: 0.0, y: 0.0, w: 1024.0, h: 768.0, scale: 1.0 },
+            last_vp: Viewport { x: 0.0, y: 0.0, w: 1024.0, h: 768.0, scale: 1.0, play: None },
             undo: Vec::new(),
             redo: Vec::new(),
             presses: BTreeMap::new(),
             selected: None,
+            playhead: None,
+            palette_open: false,
             diag_cache: RefCell::new(None),
         };
         ws.reprint();
@@ -116,9 +124,22 @@ impl Workspace {
         &self.palette
     }
 
-    /// Show this group of the palette (its tabs do the same when tapped).
+    /// The step the transport is on (0-based, within the bar; `None`: stopped). Cells of that step draw `playing`.
+    pub fn set_playhead(&mut self, step: Option<u32>) -> Effects {
+        let changed = self.playhead != step;
+        self.playhead = step;
+        Effects { redraw: changed, ..Effects::default() }
+    }
+
+    /// Show this group of the palette (its tabs do the same when tapped; on a narrow viewport a tap on the open group's tab
+    /// folds the palette back to its tabs).
     pub fn set_palette_group(&mut self, group: &str) -> Effects {
         if self.palette.items.iter().any(|(g, _)| *g == group) {
+            if self.palette_narrow() && self.palette_open && self.palette_group == group {
+                self.palette_open = false;
+            } else {
+                self.palette_open = true;
+            }
             self.palette_group = group.to_string();
             self.relayout();
             return Effects { redraw: true, ..Effects::default() };
@@ -140,7 +161,15 @@ impl Workspace {
     }
 
     pub fn layout(&mut self, viewport: Viewport) -> DisplayList {
+        if let Some(p) = viewport.play {
+            self.playhead = if p < 0 { None } else { Some(p as u32) };
+        }
         self.layout_with(viewport, true)
+    }
+
+    /// Is the viewport narrow enough (a phone) that the palette folds to its tabs?
+    fn palette_narrow(&self) -> bool {
+        self.last_vp.w < 2.0 * layout::PALETTE_W + 40.0
     }
 
     fn layout_with(&mut self, viewport: Viewport, with_diagnostics: bool) -> DisplayList {
@@ -160,7 +189,7 @@ impl Workspace {
             }
         }
         let key = self.program_key();
-        let cx = Ctx { tree: &self.tree, marks: &marks, selected: self.selected, key: key.clone() };
+        let cx = Ctx { tree: &self.tree, marks: &marks, selected: self.selected, key: key.clone(), playhead: self.playhead };
         let mut lo = Layouter::new(&cx);
         let mut bounds = Rect::default();
         let vrect = Rect::new(viewport.x, viewport.y, viewport.w, viewport.h);
@@ -193,11 +222,13 @@ impl Workspace {
         // the palette, over the content at the left of the view
         let mut palette_ids = Vec::new();
         if self.show_palette {
-            let panel = Rect::new(viewport.x, viewport.y, layout::PALETTE_W, viewport.h);
+            let folded = self.palette_narrow() && !self.palette_open;
+            let pw = if folded { layout::PALETTE_TABS_W } else { layout::PALETTE_W };
+            let panel = Rect::new(viewport.x, viewport.y, pw, viewport.h);
             ops.push(Op::Path { piece_id: 0, d: layout::rect_path(panel), fill: Rgba(0xf6f8faf0), stroke: Rgba(0xd0d7deff), stroke_width: 1.0, category: Category::Raw, bbox: panel });
             geo.palette_panel = panel;
             let pmarks = BTreeMap::new();
-            let pcx = Ctx { tree: &self.palette.tree, marks: &pmarks, selected: None, key };
+            let pcx = Ctx { tree: &self.palette.tree, marks: &pmarks, selected: None, key, playhead: None };
             let mut pl = Layouter::new(&pcx);
             // the group tabs, wrapped
             let mut groups: Vec<&str> = Vec::new();
@@ -209,7 +240,7 @@ impl Workspace {
             let (mut tx, mut ty) = (viewport.x + 10.0, viewport.y + 10.0);
             for g in groups {
                 let w = crate::metrics::text_width(g, 12.0, false) + 18.0;
-                if tx + w > viewport.x + layout::PALETTE_W - 8.0 {
+                if tx + w > viewport.x + pw - 8.0 {
                     tx = viewport.x + 10.0;
                     ty += 28.0;
                 }
@@ -222,7 +253,7 @@ impl Workspace {
             }
             let mut y = ty + 36.0;
             for (g, id) in &self.palette.items {
-                if *g != self.palette_group {
+                if *g != self.palette_group || folded {
                     continue;
                 }
                 let x = viewport.x + 16.0;
@@ -240,8 +271,22 @@ impl Workspace {
         ops.push(Op::Text { piece_id: 0, x: trash.x + 13.0, y: trash.y + 34.0, text: "\u{2715}".into(), size: 24.0, color: Rgba(0xffffffff), bold: true, mono: false });
         geo.trash = trash;
         ops.append(&mut ghost_ops);
+        let pieces = geo
+            .order
+            .iter()
+            .filter(|id| !self.palette.contains(**id) && self.tree.try_get(**id).is_some())
+            .map(|id| {
+                let p = self.tree.get(*id);
+                let text = if p.segs.is_empty() { p.text.clone() } else { crate::model::piece_text(&self.tree, *id) };
+                let mut label: String = text.trim_start().lines().next().unwrap_or("").trim_end_matches(" {").to_string();
+                if label.chars().count() > 80 {
+                    label = label.chars().take(79).collect::<String>() + "\u{2026}";
+                }
+                PieceBox { piece_id: *id, rect: geo.rects[id], category: p.category(), kind: format!("{:?}", p.kind), label }
+            })
+            .collect();
         self.geo = geo;
-        DisplayList { bounds, ops, palette_ids, trash }
+        DisplayList { bounds, ops, palette_ids, trash, pieces }
     }
 
     /// The text of the program's `key` setting, if it has one at the top level.
@@ -265,6 +310,61 @@ impl Workspace {
             PointerKind::Move => self.moved(ev),
             PointerKind::Up => self.up(ev),
             PointerKind::Cancel => self.cancel(ev),
+            PointerKind::LongPress => self.long_press(ev),
+        }
+    }
+
+    fn long_press(&mut self, ev: PointerEvent) -> Effects {
+        if let Some(Press { drag: Some(_), .. }) = self.presses.get(&ev.pointer_id) {
+            return Effects { hit: true, cursor: Cursor::Grabbing, ..Effects::default() };
+        }
+        self.presses.remove(&ev.pointer_id);
+        let piece = self.geo.cell_at(ev.x, ev.y).and_then(|c| self.tree.parent_of(c.pattern)).or_else(|| self.geo.piece_at(ev.x, ev.y));
+        let Some(root) = piece.and_then(|p| self.draggable(p)) else {
+            return Effects { hit: piece.is_some(), ..Effects::default() };
+        };
+        self.selected = Some(root);
+        let rect = self.geo.rects.get(&root).copied().unwrap_or_default();
+        let actions = self.actions(root);
+        Effects { redraw: true, hit: true, menu: Some(MenuRequest { piece_id: root, rect, actions }), ..Effects::default() }
+    }
+
+    /// What a piece's menu offers.
+    pub fn actions(&self, id: PieceId) -> Vec<String> {
+        let mut out = vec!["copy".to_string()];
+        if self.draggable(id) == Some(id) {
+            out.push("duplicate".into());
+            out.push("delete".into());
+        }
+        out
+    }
+
+    /// Do one of a piece's menu actions: `copy` (its text to `Effects.clipboard`), `duplicate` (a copy after it) or
+    /// `delete`.
+    pub fn act(&mut self, piece_id: PieceId, action: &str) -> Effects {
+        if !self.tree.live().contains(&piece_id) {
+            return Effects { error: Some("no such piece in the program".into()), ..Effects::default() };
+        }
+        match action {
+            "copy" => Effects { clipboard: Some(crate::model::piece_text(&self.tree, piece_id).trim_start_matches('\n').to_string()), ..Effects::default() },
+            "delete" => self.delete_piece(piece_id),
+            "duplicate" => {
+                let Some(place) = self.tree.place_of(piece_id) else { return Effects::default() };
+                let before = self.tree.clone();
+                let src = self.tree.clone();
+                let copy = graft(&src, piece_id, &mut self.tree);
+                self.tree.get_mut(copy).blank_before = false;
+                let at = match place {
+                    Place::Top { index, .. } | Place::In { index, .. } => index + 1,
+                    Place::Child { .. } => return Effects { error: Some("that piece is part of another; duplicate that one".into()), ..Effects::default() },
+                };
+                match self.tree.items_at(place) {
+                    Some(list) => list.insert(at.min(list.len()), copy),
+                    None => return Effects::default(),
+                }
+                self.commit(before, Effects { redraw: true, ..Effects::default() }).unwrap_or_else(|e| e)
+            }
+            other => Effects { error: Some(format!("no action {other:?}: one of copy, duplicate, delete")), ..Effects::default() },
         }
     }
 
@@ -325,17 +425,15 @@ impl Workspace {
             let r = self.geo.palette.iter().find(|(i, _)| *i == item).map(|(_, r)| *r)?;
             let id = graft(&self.palette.tree, item, &mut self.tree);
             let statement = self.tree.get(id).is_statement();
-            return Some(Drag { items: vec![id], statement, before, dx: press.x0 - r.x, dy: press.y0 - r.y, x: press.x0, y: press.y0, h: r.h, target: None, over_trash: false });
+            return Some(Drag { items: vec![id], statement, before, dx: press.x0 - r.x, dy: press.y0 - r.y, x: press.x0, y: press.y0, h: r.h, target: None, over_trash: false, origin: None });
         }
         let root = self.draggable(press.piece?)?;
         let r = *self.geo.rects.get(&root)?;
+        let origin = self.tree.place_of(root);
         let items = self.detach(root)?;
         let statement = self.tree.get(root).is_statement();
-        if let Some(p) = self.tree.pieces.get_mut(&items[0]) {
-            p.blank_before = false;
-        }
         self.selected = None;
-        Some(Drag { items, statement, before, dx: press.x0 - r.x, dy: press.y0 - r.y, x: press.x0, y: press.y0, h: r.h, target: None, over_trash: false })
+        Some(Drag { items, statement, before, dx: press.x0 - r.x, dy: press.y0 - r.y, x: press.x0, y: press.y0, h: r.h, target: None, over_trash: false, origin })
     }
 
     /// The piece a press on `id` drags: the statement it is in, or the list item it is (a part, a term, a param, a name
@@ -376,18 +474,21 @@ impl Workspace {
 
     fn best_target(&self, d: &Drag) -> Option<Target> {
         let first = self.tree.get(d.items[0]);
-        let (ax, ay) = if d.statement { (d.x - d.dx, d.y - d.dy) } else { (d.x - d.dx, d.y - d.dy + d.h / 2.0) };
+        // a place across (a stack, a column of parts) is met by the piece's top edge; a place in a row by its middle
+        let (ax, top) = (d.x - d.dx, d.y - d.dy);
         let mut best: Option<(f32, &Target)> = None;
         for t in &self.geo.targets {
             if !crate::snap::accepts(t.accepts, first.kind, first.nt) {
                 continue;
             }
             let dist = if t.across {
+                let ay = top;
                 if (ax - t.x).abs() > SNAP_X || (ay - t.y).abs() > SNAP_Y {
                     continue;
                 }
                 (ax - t.x).hypot(ay - t.y)
             } else {
+                let ay = top + d.h / 2.0;
                 if (ax - t.x).abs() > 28.0 || ay < t.y - 10.0 || ay > t.y + t.len + 10.0 {
                     continue;
                 }
@@ -428,8 +529,15 @@ impl Workspace {
             (Some(Place::In { parent: a, seg: sa, index: i }), Place::In { parent: b, seg: sb, index: j }) if a == b && sa == sb && j > i => Place::In { parent: b, seg: sb, index: j.saturating_sub(items.len()).max(i) },
             (_, p) => p,
         };
-        if let Some(p) = self.tree.pieces.get_mut(&items[0]) {
-            p.blank_before = false;
+        let back = match (old_place, place) {
+            (Some(Place::Top { stack: a, index: i }), Place::Top { stack: b, index: j }) => a == b && i == j,
+            (Some(Place::In { parent: a, seg: sa, index: i }), Place::In { parent: b, seg: sb, index: j }) => a == b && sa == sb && i == j,
+            _ => false,
+        };
+        if !back {
+            if let Some(p) = self.tree.pieces.get_mut(&items[0]) {
+                p.blank_before = false;
+            }
         }
         match self.tree.items_at(place) {
             Some(list) => {
@@ -506,6 +614,12 @@ impl Workspace {
                 self.tree.forget(*id);
             }
         } else if let Some(t) = &d.target {
+            if Some(t.place) != d.origin {
+                // a blank line above it stays where it was
+                if let Some(p) = self.tree.pieces.get_mut(&d.items[0]) {
+                    p.blank_before = false;
+                }
+            }
             let index = match t.place {
                 Place::Top { index, .. } | Place::In { index, .. } => index,
                 Place::Child { .. } => 0,
@@ -520,6 +634,9 @@ impl Workspace {
                 None => return self.reject(before, "that place is gone".into()),
             }
         } else if d.statement {
+            if let Some(p) = self.tree.pieces.get_mut(&d.items[0]) {
+                p.blank_before = false;
+            }
             self.tree.stacks.push(TopStack { x: d.x - d.dx, y: d.y - d.dy, items: d.items.clone() });
         } else {
             let nt = self.tree.get(d.items[0]).nt;

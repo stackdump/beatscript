@@ -25,7 +25,9 @@ pub const CELL_H: f32 = 20.0;
 pub const CELL_GAP: f32 = 2.0;
 pub const BEAT_GAP: f32 = 4.0;
 pub const LINE_H: f32 = 16.0;
-pub const PALETTE_W: f32 = 270.0;
+pub const PALETTE_W: f32 = 344.0;
+/// The palette folded to its tabs (a narrow viewport).
+pub const PALETTE_TABS_W: f32 = 96.0;
 pub const TRASH: f32 = 52.0;
 /// Where stack 0 sits, right of the palette.
 pub const ORIGIN: (f32, f32) = (PALETTE_W + 30.0, 20.0);
@@ -251,6 +253,8 @@ pub struct Ctx<'a> {
     pub selected: Option<PieceId>,
     /// The program's key (for nothing yet but labels).
     pub key: Option<String>,
+    /// The transport's step within the bar.
+    pub playhead: Option<u32>,
 }
 
 pub struct Layouter<'a> {
@@ -383,10 +387,13 @@ impl<'a> Layouter<'a> {
         (w, h)
     }
 
+    /// A pattern drawn as a grid of cells: every term one step, and (for a tonal part or a let) every hit a plain `x`, so
+    /// a cell hides no note. Any other pattern is a row of term pieces, each with its text.
     pub fn is_grid(&self, id: PieceId) -> bool {
         let t = self.t();
         let terms = self.grid_terms(id);
-        !terms.is_empty() && terms.len() <= 32 && terms.iter().all(|c| t.get(*c).is_cell())
+        let drums = crate::vocab::DRUMS.contains(&t.get(id).role.as_str());
+        terms.len() >= 2 && terms.len() <= 32 && terms.iter().all(|c| t.get(*c).is_cell() && (drums || t.get(*c).text.starts_with('~') || t.get(*c).is_plain_hit()))
     }
 
     pub fn grid_terms(&self, id: PieceId) -> Vec<PieceId> {
@@ -624,6 +631,7 @@ impl<'a> Layouter<'a> {
                         h: cr.h,
                         on,
                         accent,
+                        playing: self.cx.playhead.is_some_and(|p| p as usize % terms.len().max(1) == i),
                         color: if accent { CELL_ACCENT } else if on { CELL_ON } else { CELL_OFF },
                     });
                     if self.record {

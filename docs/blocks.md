@@ -10,8 +10,9 @@ pointer input and text-field values. There are three hosts: the web page (`beats
 Android app (UniFFI, part 3) and native tests. No third-party block library is used. The shapes, colours and geometry are
 our own.
 
-Status: **contract v1**. The names below are fixed. Fields may be added; none will be renamed or removed without a
-version bump of `CONTRACT_VERSION` (now `1`).
+Status: **contract v1**, implemented on branch `feat/blocks-core`. The names below are fixed. Fields, methods and enum
+variants may be added; none will be renamed or removed without a version bump of `CONTRACT_VERSION` (now `1`). A host
+skips JSON fields and op tags it does not know.
 
 ## The Rust API
 
@@ -21,12 +22,19 @@ use beatscript_blocks::{Workspace, Viewport, PointerEvent, PointerKind, Effects,
 let mut ws = Workspace::from_text(src)?;        // Err(Diagnostics) when the text does not read
 let text: String = ws.to_text();                // the formatted text (comments and `#!` lines kept)
 let cid: String = ws.cid();                     // == djlive::program_cid of the canonical text
-let dl: DisplayList = ws.layout(Viewport { x: 0.0, y: 0.0, w: 800.0, h: 600.0, scale: 1.0 });
+let dl: DisplayList = ws.layout(Viewport { x: 0.0, y: 0.0, w: 800.0, h: 600.0, scale: 1.0, play: None });
 let fx: Effects = ws.pointer(PointerEvent { kind: PointerKind::Down, x: 120.0, y: 40.0, pointer_id: 1 });
 let fx: Effects = ws.edit_field(piece_id, "128");   // the value typed into the native input that fx.edit asked for
 let fx: Effects = ws.undo();
 let fx: Effects = ws.redo();
 let d: Diagnostics = ws.diagnostics();          // the program's `check` diagnostics, each mapped to a piece id
+
+// added in v1, beside the names above
+ws.act(piece_id, "duplicate");                  // a menu action from Effects.menu: copy | duplicate | delete
+ws.set_playhead(Some(4));                       // the transport's step within the bar (Cell.playing); None: stopped
+ws.set_palette_group("Parts");                  // the palette's group (its tabs do this when tapped)
+ws.set_palette(false);                          // no palette (on by default)
+ws.move_piece(id, place); ws.delete_piece(id);  // what a drop or the trash does, without a pointer (Rust only)
 ```
 
 - `from_text` reads the text with the BeatScript parser (`djlive`). On success, `to_text()` equals the
@@ -38,24 +46,42 @@ let d: Diagnostics = ws.diagnostics();          // the program's `check` diagnos
   field to edit it. A `Down` that hits no piece returns `Effects { hit: false, .. }`, and the host may then pan. Several
   `pointer_id`s may be down at once; each drags its own piece.
 - `edit_field(piece_id, value)` sets a field piece's value. A value that does not read for that field is refused
-  (`Effects.error` says why) and nothing changes. Every accepted change is one undo step.
-- After any effect with `text_changed: true`, `to_text()` and `cid()` give the new program.
+  (`Effects.error` says why) and nothing changes. Every accepted change is one undo step. Pitch words are spelled the
+  canonical way on the way in (`Bb4` becomes `a#4`).
+- **Every change is checked by reading it back.** A drop, a cell toggle, an edit, a duplicate or a delete is made, printed
+  and parsed. If the text does not read, the change is put back and `Effects.error` says why, so a workspace's text always
+  reads (it may still have `check` errors, such as an unknown voice; those are diagnostics, not refusals).
+- After any effect with `text_changed: true`, `to_text()` and `cid()` give the new program. `text_changed` is false for
+  a pick-up and a drop back in place, a tap that selects, a pan, a layout, and a move of a loose stack that does not change
+  the order statements print in.
+- After an edit, `to_text()` is the tree's own printing. That is the formatter's layout for every piece the crate builds,
+  but a value is kept as it was typed (`128.0` stays `128.0`), so a host that wants the canonical text runs `fmt`. The CID
+  is always that of the canonical text.
+- `pointer_id`s are opaque: they are only compared for equality (a host may pass the low 32 bits of a longer id).
 
 ### Coordinates
 
 Everything is in **world units** (1 unit is 1 CSS px at zoom 1). The **host owns pan and zoom**. It converts a screen
 point to world coordinates (`(screen - origin) / zoom + scroll`) before calling `pointer`, and it applies its own
 transform when it draws the ops. `Viewport { x, y, w, h, scale }` is the visible world rectangle plus the zoom. `layout`
-uses it only to cull, so ops wholly outside it may be left out. Loose stacks have world positions that the crate keeps, and
-a dropped stack keeps the world point where it was dropped.
+uses it only to cull: a top-level stack wholly outside it has no ops, but it is still in `bounds` and `pieces`. Loose
+stacks have world positions that the crate keeps, and a dropped stack keeps the world point where it was dropped. The
+program's first stack starts at world (374, 20), right of the palette. The palette and the trash are drawn **pinned to
+the viewport** (at its left edge and bottom-right corner, in world units at the viewport's position), so they stay put as
+the host pans; they zoom with the content.
+
+Top-level stacks print in order of position: top to bottom, then left to right. So dragging a statement out to the canvas
+keeps it in the program, and where it is put decides where it prints.
 
 ## The piece model
 
 A program is a tree of **pieces**. Every piece has:
 
 - `id: u32`. Ids are stable for the life of a `Workspace`, across edits and undo.
-- `kind: PieceKind`. This is generated from the grammar's nonterminals (see "Generated from grammar.ebnf" below). A
-  piece of kind `Raw` holds text that v1 does not model (see "What v1 covers").
+- `kind: PieceKind`. This is generated from the grammar's nonterminals (see "Generated from grammar.ebnf" below):
+  `Setting`, `Let`, `Def`, `Section`, `Arrange`, `End`, `Loop`, `DeckLine`, `Control`, `Invoke` (statements); `Part`,
+  `Pattern`, `Call`, `Cycle`, `Group`, `Param`, `Field` (values); `Comment`, `Header`; and `Raw` / `RawValue` for text that
+  v1 does not model (see "What v1 covers").
 - `category: Category`. This sets the fill colour: `Settings`, `Structure`, `Deck`, `Part`, `Pattern`, `Control`, `Value`,
   `Comment`, `Raw`.
 - `connectors`. A **statement** piece has a top notch and a bottom tab and stacks vertically. A **value** piece has a left
@@ -65,8 +91,15 @@ A program is a tree of **pieces**. Every piece has:
 Each connector is typed by a grammar nonterminal. A slot accepts a piece **iff** the slot's nonterminal derives the
 piece's nonterminal in `grammar.ebnf`, closed over single-nonterminal alternatives. For example, a section's mouth is
 typed `line` and accepts every statement kind; a deck line's parts slot is typed `pitem` and accepts `part`, `stack` and
-`then`; a `tempo` slot accepts a number value but not a pattern. `snap::accepts(slot, kind)` is the one function that
-decides this, and the snap preview and the drop both call it.
+`then`; a pattern's slot is typed `term` and accepts a step, a call, a `<...>` cycle and a `[...]` group; a call's
+argument slot is typed `arg` and accepts a call but not a step. `snap::accepts(slot, kind, nonterminal)` is the one
+function that decides this, and the snap preview, the drop and `move_piece` all call it.
+
+What a drag moves: a statement takes every statement below it in its stack (as in Scratch); a part, a term, a param, a
+section name in an `arrange` or a call in an argument moves alone. A press on a field drags the piece it belongs to. A
+value dropped where no slot takes it goes back where it came from (`snap_rejected`, with a short `error`); a statement
+dropped there becomes a loose stack. A drop on the trash deletes. A deck line left with no parts, or a pattern left with
+no terms, is removed with its part.
 
 A **field** is a value piece whose content is one token or a short text: a number, a name, a note, a chord, a voice or kit.
 A field's `FieldKind` tells the host what native input to show:
@@ -81,24 +114,42 @@ A field's `FieldKind` tells the host what native input to show:
 `Choice` options are enumerated from the instrument catalogue (voices and kits), the key list, and the notes, chords and
 Roman numerals of the program's key.
 
-A **pattern** piece carries a step grid. A part's pattern that is a plain run of up to 16 single slots (each one `x`,
-`~`, a note, a degree or a numeral) is shown as 16 cells, and tapping a cell toggles it between a rest and a hit. Any other
-pattern (calls such as `e(5,8)`, `<...>` cycles, groups, marks, `arp()`, `markov()` and so on) is shown as a row of term
-pieces. Each call is a value piece with its arguments as fields. A cell edit keeps the rest of the pattern exactly as it
-was.
+A **pattern** piece carries a step grid. A pattern of 2 to 32 single steps is shown as cells when a cell hides nothing:
+a drum part's steps (`x`, `x!`, `~`, with their marks), or any pattern whose hits are all plain `x`. Tapping a cell toggles
+it between a rest and a hit, and turning it back on restores the hit it had (`x!`, `c2^`). Any other pattern is a row of
+term pieces: a tonal part's notes, degrees and numerals as pills (tapping one asks for a `Choice` of the key's notes,
+degrees and numerals), calls such as `e(5, 8)`, `arp()`, `markov()`, `every()` with their arguments, `<...>` cycles and
+`[...]` groups (which may hold grids of their own), and names of lets. A cell edit keeps the rest of the pattern exactly
+as it was.
+
+The **palette** is a set of template pieces in groups (Settings, Blocks, Deck, Parts, Patterns, Params, Mix, Notes),
+drawn down the left of the viewport with a row of group tabs. Dragging a template makes a new piece. Tapping a tab shows
+its group. On a narrow viewport (under about 730 units) the palette folds to its tabs, and tapping a tab opens it.
 
 ## The display list
 
 ```rust
-pub struct DisplayList { pub bounds: Rect, pub ops: Vec<Op> }   // bounds: the whole content, in world units
+pub struct DisplayList {
+    pub bounds: Rect,              // the whole program, in world units (valid when the viewport culls everything)
+    pub ops: Vec<Op>,
+    pub palette_ids: Vec<u32>,     // the palette's pieces (templates, not in the program)
+    pub trash: Rect,               // a piece dropped here is deleted
+    pub pieces: Vec<PieceBox>,     // every laid-out piece of the program, in paint order (an accessibility tree)
+}
+pub struct PieceBox { pub piece_id: u32, pub rect: Rect, pub category: Category, pub kind: String, pub label: String }
 pub enum Op {
-    Path { piece_id: u32, d: String, fill: Rgba, stroke: Rgba, stroke_width: f32 },   // a piece's puzzle outline
+    Path { piece_id: u32, d: String, fill: Rgba, stroke: Rgba, stroke_width: f32, category: Category, bbox: Rect },
     Text { piece_id: u32, x: f32, y: f32, text: String, size: f32, color: Rgba, bold: bool, mono: bool },   // baseline, left
-    Cell { piece_id: u32, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, color: Rgba },
+    Cell { piece_id: u32, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, playing: bool, color: Rgba },
     Highlight { piece_id: u32, d: String, kind: HighlightKind, color: Rgba },   // Error | Warning | Snap | Selected | Drop
 }
 pub struct Rgba(pub u32);   // 0xRRGGBBAA; serialised as "#rrggbbaa"
 ```
+
+`piece_id` 0 is chrome: the palette's panel and tabs, the trash, the header hat. A `Cell`'s `piece_id` is the step's own
+piece (a field), so a tap on it can be told from a tap on its part. `playing` is set on the cells of the step that
+`set_playhead` (or `Viewport.play`) names, counted within each pattern's own length. A `PieceBox`'s `label` is a field's
+value or a statement's first line, at most 80 characters.
 
 `d` is SVG path data that uses only `M`, `L`, `Q`, `A` and `Z` with absolute coordinates, so it goes straight into a
 `Path2D` on the web and `PathParser.createPathFromPathData` on Android. The ops are in paint order. A host draws a `Path`
@@ -111,7 +162,7 @@ lays out alike. The host may use any sans-serif font for non-`mono` text and any
 
 ```rust
 pub struct PointerEvent { pub kind: PointerKind, pub x: f32, pub y: f32, pub pointer_id: u32 }
-pub enum PointerKind { Down, Move, Up, Cancel }
+pub enum PointerKind { Down, Move, Up, Cancel, LongPress }   // LongPress: a press held still; ends the press
 pub struct Effects {
     pub redraw: bool,                 // call layout() and draw again
     pub text_changed: bool,           // to_text()/cid() changed (a drop, a cell toggle, an accepted edit, undo/redo)
@@ -120,13 +171,21 @@ pub struct Effects {
     pub error: Option<String>,        // an edit was refused, or a drop was rejected: say this near the piece
     pub snap_rejected: bool,          // the last drop could not snap where it was let go (it stays loose)
     pub cursor: Cursor,               // Default | Grab | Grabbing | Pointer | Text
+    pub menu: Option<MenuRequest>,    // a long press: show these actions, then call act(piece_id, action)
+    pub clipboard: Option<String>,    // the `copy` action: put this text on the clipboard
 }
 pub struct EditRequest { pub piece_id: u32, pub rect: Rect, pub kind: FieldKind, pub value: String }
+pub struct MenuRequest { pub piece_id: u32, pub rect: Rect, pub actions: Vec<String> }   // of copy, duplicate, delete
 pub struct Rect { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
 ```
 
 A host shows the native input that `edit` asks for, over `rect`. When the user commits, the host calls
-`edit_field(edit.piece_id, value)`. When the user cancels, the host calls nothing.
+`edit_field(edit.piece_id, value)`. When the user cancels, the host calls nothing. A tap asks for an edit on a field (a
+number, a name, a step, a param's value), a header line, a comment or a raw piece (its whole text, several lines for a
+raw block). A tap anywhere else on a piece selects it (`Highlight { kind: Selected }`).
+
+`Cancel` puts a dragged piece back where it was. A host that turns a second finger into a pinch sends `cancel` for the
+first finger's press.
 
 ## Diagnostics
 
@@ -155,7 +214,11 @@ const fx = JSON.parse(ws.pointer(JSON.stringify({ kind: "down", x, y, pointer_id
 const fx2 = JSON.parse(ws.edit_field(pieceId, value));
 ws.undo(); ws.redo();      // each returns Effects JSON
 JSON.parse(ws.diagnostics());
+ws.act(pieceId, "delete"); ws.set_playhead(step /* -1: stopped */); ws.set_palette_group("Parts"); ws.set_palette(false);
 ```
+
+`crates/beatscript-blocks/tests/wasm/smoke.mjs <pkgdir>` runs the package under node: it reads a program, lays it out,
+toggles a cell, undoes, edits the tempo and reads a broken program.
 
 The JSON is the serde form of the Rust types above. Structs are objects with the same snake_case field names. `Op` is
 tagged `{"op": "path" | "text" | "cell" | "highlight", ...}`, and the unit enums are lower-case strings (`"error"`,
@@ -170,27 +233,38 @@ With the `uniffi` feature (UniFFI **0.32**, library mode, no UDL), the crate exp
 val ws = BlocksWorkspace.fromText(src)          // throws BlocksException.Parse(diagnosticsJson)
 ws.toText(); ws.cid()
 val dl: String = ws.layout(x, y, w, h, scale)      // the same JSON as the WASM package
-val fx: String = ws.pointer(PointerKind.DOWN, x, y, pointerId.toUInt())
+val fx: String = ws.pointer(FfiPointerKind.DOWN, x, y, pointerId.toUInt())   // DOWN MOVE UP CANCEL LONG_PRESS
 ws.editField(pieceId, value); ws.undo(); ws.redo(); ws.diagnostics()
+ws.act(pieceId, "duplicate"); ws.setPlayhead(4u); ws.setPaletteGroup("Parts"); ws.setPalette(false)
 ```
 
 Methods take `&self` (there is a `Mutex` inside), as UniFFI objects require. They return the same JSON strings as the
 WASM package, so both hosts parse one schema. Typed UniFFI records for the display list may follow if parsing JSON on
 every frame proves too slow. The crate's `[lib] crate-type` includes `cdylib`, `staticlib` and `rlib`. wasm-bindgen is a
-dependency only on `wasm32`, and UniFFI only with the `uniffi` feature, so a git dependency from `djmobile` pulls in
-neither by default.
+dependency only on `wasm32`, and a caret one (`0.2.100`): djweb holds the exact pin (`=0.2.129`) for this workspace's own
+lock, so a git dependency from `djmobile` keeps its own resolution. UniFFI is a dependency only with the `uniffi` feature.
 
 ## Generated from grammar.ebnf
 
 `crates/beatscript-blocks/src/generated.rs` is written by `cargo run -p beatscript-blocks --bin blocks-codegen` from
 `crates/djlive/grammar.ebnf` and checked in. It holds:
 
-- `PieceKind`: one variant per grammar nonterminal that v1 models, plus `Raw`, `Comment` and `Header`.
-- `derives(slot_nonterminal, piece_nonterminal) -> bool`: the derivation closure that snapping uses.
-- the terminal keywords of each modelled production, which are the fixed labels on a piece.
+- `PieceKind`, with each kind's nonterminal, category and whether it is a statement.
+- `NONTERMINALS`: every production of the grammar.
+- `UNIT_EDGES`: the unit derivations `X -> Y` (an alternative of `X` that is, but for optional or repeated parts and
+  NEWLINEs, the one nonterminal `Y`). `snap::derives` is their reflexive, transitive closure; snapping obeys nothing else.
+- `COVERAGE`: v1's decision for each nonterminal it reaches (a piece, a field, folded into its parent, or raw).
+- `TERMINALS`: the terminals of each production a piece kind stands for.
 
-`tests/drift.rs` regenerates the file and fails if it differs from the checked-in copy. It also fails if a nonterminal
-reachable from `statement` through v1's productions has neither a piece kind nor a declared raw fallback.
+The hand-written part is `src/codegen.rs`'s `KINDS` and `COVERAGE` tables. `tests/drift.rs` regenerates the file and fails
+if it differs from the checked-in copy, if a nonterminal reachable from `statement` through v1's productions has no
+decision, or if a decision names a nonterminal the grammar no longer has. (Adding the drift test found the music-from-
+elsewhere productions, `seed`, `gen`, `template` and the rest, which are now raw.)
+
+How a program becomes pieces (`src/build.rs`, `src/model.rs`): the text is formatted, then read line by line along the
+canonical layout. Every piece prints its own text, and a piece whose printing is not exactly the line it was read from is
+not used: that line becomes a raw piece. The whole tree is held to printing the formatted text byte for byte, falling back
+to raw containers and then raw top-level chunks if it does not. So the round trip is lossless by construction.
 
 ## What v1 covers
 
@@ -202,14 +276,53 @@ and `reverb` and their ramps; and `arrange`.
 
 v2, shown as grey **raw** pieces (their text kept exactly, editable as text, never lost): `evolve`, `sing` and vocals, the
 `control` deck, and everything else that v1 does not model (`set`, `station`, `assert`, `wire`, `use`, `import`, `sample`,
-`cue`, `launch`, `repeat`, `mix`, `duck`, `do`, and the arrange-mutation blocks). A raw piece still snaps as a statement.
+`cue`, `launch`, `start`, `repeat`, `mix`, `duck`, `do`, macros and engine moves, the arrange-mutation blocks, named
+arrangements, `end at`/`end after`, `section ... from`, defs with typed ports, and parts whose music comes from elsewhere:
+`seed(...)`, `gen`, stored CIDs, templates). A raw piece still snaps where its statement would. A part that is
+`stack(...)`, `then(...)` or holds a `choose` or a string is a grey raw value in its deck line.
+
+Coverage today: over the 57 example programs and 20 `generate` outputs, 1625 of 1800 statements are modelled (90%). In
+`generate`'s programs the only raw pieces are `evolve` blocks.
 
 ## Invariants the tests hold
 
 - `tests/roundtrip.rs`: for every `examples/*.beatscript` and 20 `generate` outputs across genres,
-  `Workspace::from_text(t)?.cid() == cid(t)`, and `to_text()` equals `format(t)`. The same holds after a layout, a pick-up
-  and a drop back in place, and after an undo of every edit.
-- `tests/snap.rs`: property tests that a drop is accepted iff `snap::accepts` says so, and that every accepted drop leaves
-  a program that reads.
-- `tests/layout.rs`: snapshot tests of the display list for a few small programs.
-- `tests/drift.rs`: the generated file matches the grammar.
+  `Workspace::from_text(t)?.cid() == cid(t)`, and `to_text()` equals `format(t)`. In `generate`'s programs only v2 is raw.
+  A pick-up and a drop back in place (by pointer, over 300 pieces of the corpus) changes nothing.
+- `tests/snap.rs`: property tests over the corpus. For pseudo-random (piece, place) pairs, a move is refused when
+  `snap::accepts` says no; when it says yes it is made only if the program still reads; undo puts each one back, and
+  undoing everything gives the original text and CID. Also: the derivations say what the grammar says, and every palette
+  template reads.
+- `tests/interact.rs`: taps, edits (accepted and refused), cell toggles, drags between deck lines, a drop off any slot, a
+  loose stack, the trash, a palette drag, two pointers at once, a long-press menu and its actions, the playhead, piece
+  boxes, the folded palette, diagnostics mapped to pieces, undo and redo.
+- `tests/layout.rs`: snapshot tests of the display list for three small programs (`BLESS=1` rewrites them), and that
+  every layout of the corpus draws closed `M L Q A Z` paths and lays out every printed piece.
+- `tests/drift.rs`: the generated file matches the grammar, and v1's coverage has no gap.
+- `tests/wasm/smoke.mjs`: the built WASM package under node.
+
+Build and test on a build host (gir or workbit), not valoper: `cargo test -p beatscript-blocks`, `cargo build -p
+beatscript-blocks --features uniffi`, `scripts/build-blocks-wasm.sh <outdir>`. `cargo run -p beatscript-blocks --example
+svg -- prog.beatscript > out.svg` draws a display list as SVG, for looking at.
+
+## Open questions (the default taken, for now)
+
+1. **The palette zooms with the content.** It is pinned to the viewport but in world units, so zooming out shrinks it.
+   The alternative is a constant screen size, with its geometry divided by `scale`.
+2. **Loose stacks are in the program**, printed by position. Scratch's loose scripts do nothing, but here the text is the
+   source of truth, so nothing on the canvas can be outside it. The alternative is a scratch area that does not print,
+   which would make a block view and its text disagree.
+3. **Grids only where a cell hides nothing**: drum parts and all-`x` patterns. Tonal parts are rows of note pills. The
+   alternative is a grid with the note's name above each lit cell.
+4. **Rows don't wrap.** A long `let` (four `arp()` calls in a cycle) is one wide row. The alternative is wrapping at about
+   600 units.
+5. **One comment line is one piece.** The alternative is to merge a run of comment lines into one multi-line piece, as the
+   header hat does.
+6. **A statement drag takes the ones below it**, as in Scratch. The alternative is a single statement by default, with a
+   modifier or long-press for the stack.
+7. **After an edit, the text is the tree's printing**, with values as typed and pitch words canonical. The alternative is
+   to run `fmt` after every change and re-read, keeping piece ids by matching the trees.
+8. **A def call's arguments are text fields**, not pattern pieces, because a call's arguments are whatever its body makes
+   of them.
+9. **The `#!` header lines are a hat on the first stack** that can't be dragged (the version line must stay first). Each
+   line is editable as text.

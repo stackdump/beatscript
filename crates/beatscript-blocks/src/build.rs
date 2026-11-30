@@ -659,8 +659,31 @@ fn bracketed(s: &str, open: char, close: char) -> Option<(&str, &str)> {
 }
 
 impl Piece {
-    /// Is it a leaf term the grid shows as one cell (a hit, a rest, a note, a degree, a numeral, with marks)?
+    /// Is it a leaf term the grid shows as one cell: a hit, a rest, a note, a degree or a Roman numeral, with its marks
+    /// (`x!`, `c2^`, `x:3`), and not a let's name?
     pub fn is_cell(&self) -> bool {
-        self.kind == PieceKind::Field && self.nt == "atom" && !self.text.contains([' ', '(', '[', '<', '$', '*', '?']) && !self.text.is_empty()
+        self.kind == PieceKind::Field && self.nt == "atom" && is_step(&self.text)
     }
+
+    /// Is it a hit with nothing to say but that it is one (`x`, `x!`, `x.`)?
+    pub fn is_plain_hit(&self) -> bool {
+        let core = self.text.trim_end_matches(|c: char| "!^&.".contains(c));
+        core == "x"
+    }
+}
+
+/// One step of a pattern as the grid holds it.
+pub fn is_step(s: &str) -> bool {
+    if s.is_empty() || s.contains([' ', '(', '[', '<', '$', '*', '?']) {
+        return false;
+    }
+    let core = s.split(':').next().unwrap_or("").trim_end_matches(|c: char| "!^&.".contains(c));
+    core == "x" || core == "~" || (!core.is_empty() && core.chars().all(|c| c.is_ascii_digit())) || djlive::music::parse_note(core).is_some_and(|(_, o)| o.is_some()) || is_roman(core)
+}
+
+fn is_roman(s: &str) -> bool {
+    let s = s.strip_prefix(['b', '#']).unwrap_or(s);
+    let s = s.split('/').next().unwrap_or("");
+    let n = s.chars().take_while(|c| "iIvV".contains(*c)).count();
+    n > 0 && s[n..].chars().all(|c| c.is_ascii_digit() || c == '°' || c == '+')
 }

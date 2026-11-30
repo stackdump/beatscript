@@ -54,4 +54,18 @@ impl WasmWorkspace {
     pub fn diagnostics(&self) -> String {
         json(&self.inner.diagnostics())
     }
+    /// The transport's step within the bar; -1: stopped. Returns Effects JSON.
+    pub fn set_playhead(&mut self, step: i32) -> String {
+        json(&self.inner.set_playhead(if step < 0 { None } else { Some(step as u32) }))
+    }
+    pub fn set_palette_group(&mut self, group: &str) -> String {
+        json(&self.inner.set_palette_group(group))
+    }
+    pub fn set_palette(&mut self, on: bool) {
+        self.inner.set_palette(on)
+    }
+    /// A menu action (`copy`, `duplicate`, `delete`) on a piece. Returns Effects JSON.
+    pub fn act(&mut self, piece_id: u32, action: &str) -> String {
+        json(&self.inner.act(piece_id, action))
+    }
 }

@@ -20,8 +20,8 @@
 # 4. No Apple loop audio (.caf/.aif/.aiff): programs reference loops by hash only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-targets=(djweb beatscript-serve beatscript-api beatscriptls djlive djengine beatscript-seal beatscript beatscript-round)
-members=(beatscript-api beatscript-cli beatscriptls beatscript-round beatscript-seal beatscript-serve djengine djhost djlive djweb)
+targets=(djweb beatscript-serve beatscript-api beatscriptls djlive djengine beatscript-seal beatscript beatscript-round beatscript-blocks)
+members=(beatscript-api beatscript-blocks beatscript-cli beatscriptls beatscript-round beatscript-seal beatscript-serve djengine djhost djlive djweb)
 banned='^(djlexicon-booth|windwheel|djrust-wallet) '
 fail=0
 
