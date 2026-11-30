@@ -203,6 +203,11 @@
             "pattern": "^[A-Za-z0-9_-]{6,64}$",
             "type": "string"
           },
+          "note": {
+            "description": "Optional: a one-line note shown to the listener as a flash message, e.g. 'Added robot-choir vocals to the buildup and drop'. Plain text, no HTML, at most 280 characters; line breaks become spaces. Leave it out and a short one is made from the program (its `#! name:` line) and what was done. The answer's flash is the note that was sent.",
+            "maxLength": 280,
+            "type": "string"
+          },
           "play": {
             "description": "Start playing too (default false: load it and leave it stopped, or leave a playing tab as it is).",
             "type": "boolean"
@@ -702,6 +707,11 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
             "type": "string"
           },
+          "note": {
+            "description": "Optional: a one-line note shown to the listener as a flash message, e.g. 'Added robot-choir vocals to the buildup and drop'. Plain text, no HTML, at most 280 characters; line breaks become spaces. Leave it out and a short one is made from the program (its `#! name:` line) and what was done. The answer's flash is the note that was sent.",
+            "maxLength": 280,
+            "type": "string"
+          },
           "play": {
             "description": "Start playing too (default false: load it and leave it stopped, or leave a playing tab as it is).",
             "type": "boolean"
@@ -928,6 +938,11 @@
             },
             "maxItems": 20,
             "type": "array"
+          },
+          "note": {
+            "description": "add and skip: Optional: a one-line note shown to the listener as a flash message, e.g. 'Added robot-choir vocals to the buildup and drop'. Plain text, no HTML, at most 280 characters; line breaks become spaces. Leave it out and a short one is made from the program (its `#! name:` line) and what was done. The answer's flash is the note that was sent.",
+            "maxLength": 280,
+            "type": "string"
           },
           "session": {
             "description": "Session id of one browser tab, from the MCP panel of the page. Leave out to use your own signed-in tabs (every live one for eval/load/stop, the latest for get).",
@@ -1211,6 +1226,11 @@
             "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.",
             "maxLength": 64,
             "pattern": "^[A-Za-z0-9_-]{6,64}$",
+            "type": "string"
+          },
+          "note": {
+            "description": "Optional: a one-line note shown to the listener as a flash message, e.g. 'Added robot-choir vocals to the buildup and drop'. Plain text, no HTML, at most 280 characters; line breaks become spaces. Leave it out and a short one is made from the program (its `#! name:` line) and what was done. The answer's flash is the note that was sent.",
+            "maxLength": 280,
             "type": "string"
           },
           "session": {
