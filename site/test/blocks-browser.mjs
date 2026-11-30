@@ -149,6 +149,10 @@ const grabOf = (t) => ({ x: t.x + 3, y: t.y - Math.max(3, (t.size || 12) * 0.35)
     await page.key('Enter', { ctrl: true });
     const played = await page.waitFor(`${A}.isPlaying() && ${A}.evalReport && ${A}.evalReport.cid === ${JSON.stringify(s1.cid)}`, 15000).then(() => true, () => false);
     check('Ctrl+Enter in Blocks evaluates the edited program: it plays, with the new CID', played, await page.eval(`JSON.stringify({ playing: ${A}.isPlaying(), cid: ${A}.evalReport && ${A}.evalReport.cid })`));
+    if (!STUB) {
+      const lit = await page.waitFor(`${A}.blocks.debug().ops.some((o) => o.op === 'cell' && o.playing)`, 8000).then(() => true, () => false);
+      check('while it plays, the grids light the sounding step (set_playhead)', lit, JSON.stringify(await page.eval(`${A}.blocks.debug().playhead`)));
+    }
     await page.shot(path.join(SHOTS, 'blocks-playing.png'));
     // a second tap while it plays: the next eval lands on the next bar like the code editor's
     await tapAt(await client(cell.x + cell.w / 2, cell.y + cell.h / 2));
@@ -224,6 +228,47 @@ const grabOf = (t) => ({ x: t.x + 3, y: t.y - Math.max(3, (t.size || 12) * 0.35)
   const report = await page.eval(`${A}.report && ${A}.report.diagnostics.length`);
   check(`a check error is drawn on its piece (${report} diagnostic(s), ${errs.length} highlight(s))`, report > 0 && errs.length > 0);
   await page.shot(path.join(SHOTS, 'blocks-error.png'));
+}
+
+// ---- 7b. a long press asks for the piece's menu; Duplicate copies the statement; a problem's row brings its piece into view ----
+if (!STUB) {
+  await page.eval(`${A}.loadExample('first-beat', { quiet: true })`, true);
+  await page.click('.blk-zoom [data-z="fit"]');
+  await frame();
+  const s0 = await state();
+  const tempo = texts(await ops()).find((t) => /^tempo\b/.test(t.text));
+  if (tempo) {
+    const p = await client(grabOf(tempo).x - 2, grabOf(tempo).y);
+    await page.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y });
+    await mouse('mousePressed', p);
+    await sleep(750);
+    await mouse('mouseReleased', p);
+    await frame();
+    const menu = await page.eval(`${A}.blocks.debug().menu`);
+    check(`a long press opens the piece's menu (${JSON.stringify(menu)})`, Array.isArray(menu) && menu.includes('duplicate') && menu.includes('delete'));
+    if (menu && menu.includes('duplicate')) {
+      await page.shot(path.join(SHOTS, 'blocks-menu.png'));
+      await page.click('.blk-menu [data-act="duplicate"]');
+      await frame();
+      const s1 = await state();
+      const n = (t) => t.split('\n').filter((l) => /^tempo\b/.test(l)).length;
+      check('Duplicate writes the statement twice into the text', n(s1.text) === n(s0.text) + 1 && s1.cid !== s0.cid, s1.text.slice(0, 300));
+      await page.eval("document.querySelector('.blk-canvas').focus(); true");
+      await page.key('z', { ctrl: true });
+      await frame();
+      check('… and Ctrl+Z takes it back: the CID is the first one', (await state()).cid === s0.cid);
+    }
+  } else check('a tempo piece for the long press', false);
+  // a problem's row: the piece it is on comes into view
+  const bad = '#! beatscript 2\ntempo 120\n' + Array.from({ length: 30 }, (_, i) => `# filler ${i}`).join('\n') + '\ndeck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ inst=no-such-voice\n';
+  await page.eval(`${A}.setProgram(${JSON.stringify(bad)}, { name: 'far' })`);
+  await page.click('.blk-zoom [data-z="fit"]');
+  await frame();
+  const cam0 = (await state()).cam;
+  await page.eval("(()=>{ const l=document.getElementById('pr-list'); l.hidden=false; const b=l.querySelector('.pr-row'); b && b.click(); return !!b })()");
+  await frame();
+  const cam1 = (await state()).cam;
+  check(`a problem's row scrolls the Blocks view to its piece (y ${Math.round(cam0.y)} -> ${Math.round(cam1.y)})`, cam1.y > cam0.y + 100);
 }
 
 // ---- 8. a phone ----

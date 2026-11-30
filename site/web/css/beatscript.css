@@ -521,3 +521,6 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 @media (max-width: 480px) { .view-seg button { padding: 0 8px; min-height: 44px; } .blk-zoom .tb { min-width: 44px; min-height: 44px; } .top .brand-name { display: none; } }
 @media (max-width: 360px) { .view-seg button { padding: 0 6px; font-size: 12px; } }
 .view-seg[hidden] { display: none; }
+.blk-menu { position: absolute; z-index: 6; display: flex; flex-direction: column; min-width: 160px; padding: 4px; gap: 2px; border-radius: 6px; background: #10162a; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+.blk-menu .tb { justify-content: flex-start; min-height: 40px; }
+.blk-menu .tb.danger { color: #ff8a8a; }

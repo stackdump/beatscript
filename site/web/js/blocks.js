@@ -16,6 +16,7 @@ import { h } from './util.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
+  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag,
 } from './blocks-model.js';
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
@@ -55,6 +56,9 @@ export class BlocksView {
     this.pointers = new Map(); // pointerId -> {x, y, start: {x, y}, captured, panning}
     this.pinchFrom = null;
     this.field = null; // the open field editor {el, pieceId}
+    this.menu = null; // the open long-press menu {el, pieceId}
+    this.pieces = []; // the last layout's piece boxes (docs/blocks.md PieceBox)
+    this.playhead = -1; // the step sent with set_playhead (-1: stopped)
     this.raf = 0;
     this.canvas = h('canvas', { class: 'blk-canvas', tabindex: '0', role: 'application', 'aria-label': 'The program as blocks. Drag a piece to move it; tap a step to toggle it.', 'aria-describedby': 'blk-help' });
     this.note = h('div', { class: 'blk-note', role: 'status', hidden: true });
@@ -115,6 +119,7 @@ export class BlocksView {
 
   hide() {
     this._closeField(false);
+    this._closeMenu();
     this.root.hidden = true;
   }
 
@@ -126,6 +131,7 @@ export class BlocksView {
     const text = this.app.editor.text;
     if (!force && this.ws && text === this.wsText) { this.diagnostics(); return; }
     this._closeField(false);
+    this._closeMenu();
     let ws;
     try {
       ws = this.pkg.mod.Workspace.from_text(text);
@@ -144,6 +150,7 @@ export class BlocksView {
     this.ws = ws;
     this.wsText = text;
     this._say(null);
+    if (this.playhead >= 0 && typeof ws.set_playhead === 'function') { try { ws.set_playhead(this.playhead); } catch { /* an older package */ } }
     if (fresh || !this.cam) this.cam = initialCamera(this.cssW);
     this.diagnostics(true);
   }
@@ -189,6 +196,8 @@ export class BlocksView {
     if (fx.snapRejected) this._bump(fx.error);
     else if (fx.error && this.app.toast) this.app.toast(fx.error, 'warn');
     if (fx.edit) this._openField(fx.edit);
+    if (fx.menu) this._openMenu(fx.menu);
+    if (fx.clipboard != null) this._copy(fx.clipboard);
     if (fx.redraw || fx.textChanged || fx.snapRejected) this.draw();
     return fx;
   }
@@ -241,6 +250,7 @@ export class BlocksView {
     try { list = parsed(this.ws.layout(JSON.stringify(viewport(cam, this.cssW, this.cssH, this.ratio))), { ops: [] }); } catch (e) { console.warn('beatscript: blocks layout', e); list = { ops: [] }; }
     this.ops = list.ops || [];
     this.bounds = list.bounds || null;
+    this.pieces = Array.isArray(list.pieces) ? list.pieces : [];
     const s = this.ratio * cam.zoom;
     c.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
     this._dots(c, cam);
@@ -347,21 +357,30 @@ export class BlocksView {
       if (this.pointers.size === 2) {
         // a second finger: the first one's press is cancelled and the two pinch
         const [a, b] = [...this.pointers.values()];
+        for (const q of this.pointers.values()) if (q.timer) { clearTimeout(q.timer); q.timer = 0; }
         for (const [id, q] of this.pointers) if (q.captured) { this._send('cancel', { pointerId: id }, q); q.captured = false; }
         this.pinchFrom = { cam: { ...this.cam }, a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } };
         return;
       }
       if (this.pointers.size > 2) return;
+      if (this.menu) this._closeMenu();
       const fx = this._send('down', e, p);
-      this.pointers.get(e.pointerId).captured = fx.hit;
+      const q = this.pointers.get(e.pointerId);
+      q.captured = fx.hit;
       e.preventDefault();
+      if (!fx.hit) return;
+      // a secondary click is a long press at once; a press held still for LONG_PRESS_MS is one too (the menu)
+      if (e.button === 2) { this._longPress(e.pointerId); return; }
+      q.timer = setTimeout(() => this._longPress(e.pointerId), LONG_PRESS_MS);
     });
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
     cv.addEventListener('pointermove', (e) => {
       const q = this.pointers.get(e.pointerId);
       const p = this._local(e);
       if (!q) { if (e.pointerType === 'mouse' && this.ws) this._send('move', e, p); return; }
       const last = { x: q.x, y: q.y };
       q.x = p.x; q.y = p.y;
+      if (q.timer && !isStill(p.x - q.start.x, p.y - q.start.y, q.touch)) { clearTimeout(q.timer); q.timer = 0; }
       if (this.pinchFrom && this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];
         this.cam = pinch(this.pinchFrom.cam, this.pinchFrom.a, this.pinchFrom.b, { x: a.x, y: a.y }, { x: b.x, y: b.y });
@@ -376,6 +395,7 @@ export class BlocksView {
     const end = (kind) => (e) => {
       const q = this.pointers.get(e.pointerId);
       if (!q) return;
+      if (q.timer) { clearTimeout(q.timer); q.timer = 0; }
       this.pointers.delete(e.pointerId);
       if (this.pinchFrom) { if (this.pointers.size < 2) this.pinchFrom = null; return; }
       if (q.captured) this._send(kind, e, this._local(e));
@@ -404,9 +424,13 @@ export class BlocksView {
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (!this.root.hidden) this._resize(); }).observe(this.root);
     // a page moved to a screen with another pixel ratio
     window.addEventListener('resize', () => { if (!this.root.hidden) this._resize(); });
-    this.app.on((type) => {
+    this.app.on((type, data) => {
       if (type === 'check' || type === 'program') this.sync();
+      else if (type === 'frame') this._play(playStep(data && data.marks));
+      else if (type === 'stop') this._play(-1);
     });
+    // a tap outside the open menu closes it
+    document.addEventListener('pointerdown', (e) => { if (this.menu && !this.menu.el.contains(e.target) && e.target !== this.canvas) this._closeMenu(); }, true);
   }
 
   _key(e) {
@@ -428,6 +452,88 @@ export class BlocksView {
       const d = 40;
       this.cam = panBy(this.cam, e.key === 'ArrowLeft' ? d : e.key === 'ArrowRight' ? -d : 0, e.key === 'ArrowUp' ? d : e.key === 'ArrowDown' ? -d : 0);
       this.draw();
+    }
+  }
+
+  /** A press held still (or a secondary click): the workspace's long press, which ends the press and may ask for a menu. */
+  _longPress(pointerId) {
+    const q = this.pointers.get(pointerId);
+    if (!q || !q.captured || !this.ws) return;
+    q.timer = 0;
+    q.captured = false; // LongPress ends the press (docs/blocks.md): the up that follows is not sent
+    this._send('long_press', { pointerId }, q);
+    if (navigator.vibrate && q.touch) { try { navigator.vibrate(12); } catch { /* not allowed */ } }
+  }
+
+  /** The transport's step within the bar (-1: stopped): the grids light that step's cells. Sent only when it changes. */
+  _play(step) {
+    if (step === this.playhead) return;
+    this.playhead = step;
+    if (!this.ws || !this.shown || typeof this.ws.set_playhead !== 'function') return;
+    try { this._apply(this.ws.set_playhead(step)); } catch (e) { console.warn('beatscript: blocks playhead', e); }
+  }
+
+  /** Bring the piece a problem (line, col) is on into view, and select nothing else. True when there was one. */
+  reveal(line, col) {
+    if (!this.ws || typeof this.ws.diagnostics !== 'function') return false;
+    let id;
+    try { id = pieceForDiag(this.ws.diagnostics(), line, col); } catch { return false; }
+    if (id == null) return false;
+    if (this.dirty) this.paint();
+    const box = this.pieces.find((b) => b.piece_id === id);
+    const rect = box ? box.rect : (this.ops.find((o) => o.op === 'path' && o.piece_id === id && o.bbox) || {}).bbox;
+    if (!rect) return false;
+    this.cam = cameraFor(this.cam || initialCamera(this.cssW), rect, this.cssW, this.cssH);
+    this.draw();
+    this.canvas.focus({ preventScroll: true });
+    return true;
+  }
+
+  // ---- the long-press menu ---------------------------------------------------------------------------------------------------------
+
+  _openMenu(m) {
+    this._closeMenu();
+    const r = m.rect ? rectToCss(this.cam, m.rect) : { x: 16, y: 16, w: 0, h: 0 };
+    const el = h('div', { class: 'blk-menu', role: 'menu', 'aria-label': 'Piece' });
+    for (const a of m.actions) {
+      const b = h('button', { type: 'button', role: 'menuitem', class: `tb tb-sm${a === 'delete' ? ' danger' : ''}`, 'data-act': a }, MENU_LABELS[a]);
+      b.addEventListener('click', () => {
+        const id = m.pieceId;
+        this._closeMenu();
+        if (!this.ws) return;
+        try { this._apply(this.ws.act(id, a)); } catch (e) { console.warn('beatscript: blocks menu', e); }
+        if (a === 'duplicate' || a === 'delete') this.canvas.focus({ preventScroll: true });
+      });
+      el.append(b);
+    }
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this._closeMenu(); this.canvas.focus({ preventScroll: true }); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const items = [...el.querySelectorAll('button')];
+      const i = items.indexOf(document.activeElement);
+      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+    });
+    // below the piece, kept on the canvas
+    el.style.left = `${Math.max(4, Math.min(r.x, this.cssW - 180))}px`;
+    el.style.top = `${Math.max(4, Math.min(r.y + r.h + 4, this.cssH - 44 * m.actions.length - 8))}px`;
+    this.root.append(el);
+    this.menu = { el, pieceId: m.pieceId };
+    el.querySelector('button').focus({ preventScroll: true });
+  }
+
+  _closeMenu() {
+    if (!this.menu) return;
+    this.menu.el.remove();
+    this.menu = null;
+  }
+
+  async _copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (this.app.toast) this.app.toast('Copied the piece as text.', 'ok');
+    } catch {
+      if (this.app.toast) this.app.toast('This browser did not allow the copy.', 'warn');
     }
   }
 
@@ -483,7 +589,7 @@ export class BlocksView {
   /** The last display list with the camera, so a test can find a piece and the CSS point over it. */
   debug() {
     const r = this.canvas.getBoundingClientRect();
-    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
+    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, pieces: this.pieces, playhead: this.playhead, menu: this.menu ? [...this.menu.el.querySelectorAll('button')].map((b) => b.dataset.act) : null, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
   }
 
   /** The CSS client point over a world point (tests). */

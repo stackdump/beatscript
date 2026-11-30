@@ -600,7 +600,8 @@ export class App {
     list.replaceChildren(...ds.map((d) => {
       const b = h('button', { type: 'button', class: 'pr-row', title: 'Jump to this' }, h('span', { class: 'pos' }, `${d.line}:${d.col}`), h('span', { class: `sev-${d.severity || 'error'}` }, `${d.severity || 'error'}: `), d.message,
         ...diagDetails(d).map((t) => h('span', { class: `more${t.startsWith('did you mean') ? ' help' : ''}` }, t)));
-      b.addEventListener('click', () => this.editor.jumpTo(d.line, d.col, d.end_col));
+      // in Blocks, the piece the problem is on comes into view; in Code (or with no piece for it) the caret goes there
+      b.addEventListener('click', () => { if (!(this.blocks && this.blocks.shown && this.blocks.reveal(d.line, d.col))) this.editor.jumpTo(d.line, d.col, d.end_col); });
       // one Apply button per candidate, only while the report still matches the text (a stale span is never edited)
       const fixes = this.reportText === this.editor.text ? suggestionsFor(d, this.reportText) : [];
       const apply = fixes.map((f) => {

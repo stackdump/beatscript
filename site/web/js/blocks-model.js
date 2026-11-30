@@ -115,7 +115,54 @@ export function effectsOf(v) {
     hit: e.hit !== false && e.captured !== false,
     error: typeof e.error === 'string' && e.error ? e.error : null,
     snapRejected: !!e.snap_rejected,
+    // a long press: the actions to offer ({piece_id, rect, actions}), then act(piece_id, action)
+    menu: menuOf(e.menu),
+    // the `copy` action: this text goes on the clipboard
+    clipboard: typeof e.clipboard === 'string' ? e.clipboard : null,
   };
+}
+
+/** A long press's menu request, or null: {pieceId, rect, actions} with only the actions this host knows. */
+export function menuOf(m) {
+  if (!m || typeof m !== 'object' || !Array.isArray(m.actions)) return null;
+  const actions = m.actions.filter((a) => typeof a === 'string' && MENU_LABELS[a]);
+  return actions.length ? { pieceId: m.piece_id, rect: m.rect || null, actions } : null;
+}
+
+/** The menu's words for the workspace's actions (docs/blocks.md: copy | duplicate | delete). */
+export const MENU_LABELS = { copy: 'Copy as text', duplicate: 'Duplicate', delete: 'Delete' };
+
+/** How long a still press is held before it is a long press (ms), and how far it may wander (CSS px). */
+export const LONG_PRESS_MS = 500;
+export function isStill(dx, dy, touch) {
+  return Math.hypot(dx, dy) <= (touch ? 10 : 5);
+}
+
+/**
+ * The step within the bar that is sounding, from a frame's marks (marks.bar is the fractional bar of the program, 16
+ * steps a bar), or -1 when nothing plays (the workspace's set_playhead(-1)).
+ */
+export function playStep(marks) {
+  if (!marks || !marks.running || !Number.isFinite(marks.bar)) return -1;
+  const frac = marks.bar - Math.floor(marks.bar + 1e-9);
+  return Math.min(15, Math.max(0, Math.floor(frac * 16 + 1e-9)));
+}
+
+/** The camera that puts a world rect in view (its top-left a margin in, or centred when it fits), at the same zoom. */
+export function cameraFor(cam, rect, cssW, cssH) {
+  const vw = cssW / cam.zoom;
+  const vh = cssH / cam.zoom;
+  const x = rect.w + 48 < vw ? rect.x + rect.w / 2 - vw / 2 : rect.x - 24;
+  const y = rect.h + 48 < vh ? rect.y + rect.h / 2 - vh / 2 : rect.y - 24;
+  return { x, y, zoom: cam.zoom };
+}
+
+/** The piece a diagnostic at (line, col) is on, from the workspace's diagnostics() ({items}): its id, or null. */
+export function pieceForDiag(diags, line, col) {
+  const items = diagsOf(diags);
+  const same = items.filter((d) => d.piece_id != null && d.line === line);
+  const hit = same.find((d) => d.col === col) || same[0];
+  return hit ? hit.piece_id : null;
 }
 
 /** The diagnostics from_text threw, or diagnostics() answered: [{message, line, col, piece_id?}] (contract v1: {items}). */

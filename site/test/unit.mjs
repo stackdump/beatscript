@@ -4016,7 +4016,7 @@ test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a poi
   // a wheel pans; Ctrl+wheel (a trackpad pinch) zooms
   assert.deepEqual(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: 30, deltaMode: 0, cx: 0, cy: 0 }), { x: 0, y: 30, zoom: 1 });
   assert.ok(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: true, cx: 0, cy: 0 }).zoom > 1);
-  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, hit: true, error: null, snapRejected: false });
+  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, hit: true, error: null, snapRejected: false, menu: null, clipboard: null });
   assert.equal(bm.effectsOf('not json').hit, true);
   assert.equal(bm.effectsOf({ hit: false }).hit, false);
   assert.equal(bm.effectsOf({ error: 'not a voice' }).error, 'not a voice');
@@ -4052,4 +4052,30 @@ test('blocks stub: every example reads in and writes out the same text; a step t
   assert.equal(ws.to_text().split('\n').filter((l, i) => l !== text.split('\n')[i]).length, 1);
   ws.undo();
   assert.equal(ws.to_text(), text);
+});
+
+test('blocks-model: the long-press menu, the clipboard, the playing step, a piece brought into view, a problem\'s piece', async () => {
+  const bm = await J('blocks-model.js');
+  const fx = bm.effectsOf(JSON.stringify({ redraw: true, menu: { piece_id: 7, rect: { x: 1, y: 2, w: 3, h: 4 }, actions: ['copy', 'duplicate', 'delete', 'frobnicate'] }, clipboard: 'tempo 128' }));
+  assert.deepEqual(fx.menu, { pieceId: 7, rect: { x: 1, y: 2, w: 3, h: 4 }, actions: ['copy', 'duplicate', 'delete'] });
+  assert.equal(fx.clipboard, 'tempo 128');
+  assert.equal(bm.effectsOf('{}').menu, null);
+  assert.equal(bm.effectsOf('{"menu":{"piece_id":1,"actions":["frobnicate"]}}').menu, null, 'no action this host knows: no menu');
+  assert.equal(bm.effectsOf('{}').clipboard, null);
+  assert.ok(bm.isStill(3, 4, false) && !bm.isStill(6, 0, false) && bm.isStill(6, 0, true) && !bm.isStill(11, 0, true));
+  assert.equal(bm.playStep(null), -1);
+  assert.equal(bm.playStep({ running: false, bar: 3.5 }), -1);
+  assert.equal(bm.playStep({ running: true, bar: 3 }), 0);
+  assert.equal(bm.playStep({ running: true, bar: 3.5 }), 8);
+  assert.equal(bm.playStep({ running: true, bar: 12.999 }), 15);
+  assert.equal(bm.playStep({ running: true, bar: 2 + 5 / 16 }), 5);
+  // a small piece is centred; a big one starts a margin in
+  const cam = { x: 0, y: 0, zoom: 2 };
+  assert.deepEqual(bm.cameraFor(cam, { x: 1000, y: 500, w: 100, h: 20 }, 800, 600), { x: 850, y: 360, zoom: 2 });
+  assert.deepEqual(bm.cameraFor(cam, { x: 1000, y: 500, w: 900, h: 900 }, 800, 600), { x: 976, y: 476, zoom: 2 });
+  const diags = JSON.stringify({ items: [{ line: 4, col: 9, message: 'a', piece_id: 12 }, { line: 4, col: 20, message: 'b', piece_id: 13 }, { line: 5, col: 1, message: 'c', piece_id: null }] });
+  assert.equal(bm.pieceForDiag(diags, 4, 20), 13);
+  assert.equal(bm.pieceForDiag(diags, 4, 1), 12);
+  assert.equal(bm.pieceForDiag(diags, 5, 1), null);
+  assert.equal(bm.pieceForDiag('not json', 1, 1), null);
 });
