@@ -48,6 +48,11 @@ The stand-in, site/web/blocks/stub/beatscript_blocks.js, has the v1 surface plus
    `key(event_json) -> Effects` taking Tab, arrows and Enter (focus the next piece, open its field) would let a keyboard
    user edit without a pointer. This is v2.
 
+6. **The palette on a phone.** The crate draws its palette, pinned to the viewport, at about 270 world units wide. At
+   390 CSS px and zoom 0.8 that is over half the screen. A collapsed palette when `viewport.w` is narrow (only the
+   category chips, opening on a tap) would leave the program room. The host can't do this itself without hiding the
+   palette.
+
 ## Stub-only
 
 `set_report(report_json)`: the stub cannot run check, so the host hands it the page's report. The host calls it only
