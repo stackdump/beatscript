@@ -95,7 +95,7 @@ export class Workspace {
 
   /** `Workspace.from_text(text)`: the wasm throws a {diagnostics} on text it cannot read; the stub reads any text. */
   static from_text(text) {
-    if (typeof text !== 'string') throw new Error(JSON.stringify({ diagnostics: [{ line: 1, col: 1, message: 'no text' }] }));
+    if (typeof text !== 'string') throw JSON.stringify({ items: [{ line: 1, col: 1, message: 'no text', severity: 'error', piece_id: null }] });
     return new Workspace(text);
   }
 
@@ -119,17 +119,17 @@ export class Workspace {
       if (s.kind === 'deck') {
         const mouth = Math.max(PART_H, s.parts.length * PART_H);
         const w = Math.max(width(s.head) , ...s.parts.map((p) => INSET + Math.max(16 * STEP + 70, width(`${p.role} ${p.params.join(' ')}`) + (p.grid ? 16 * STEP : 0) - 40) + 16));
-        const box = { id: `s${i}`, i, kind: 'deck', x: 0, y, w, h: HEAD + mouth + ARM, mouth, parts: [] };
+        const box = { id: i * 100, i, kind: 'deck', x: 0, y, w, h: HEAD + mouth + ARM, mouth, parts: [] };
         s.parts.forEach((p, j) => {
           const py = y + HEAD + j * PART_H;
-          box.parts.push({ id: `s${i}p${j}`, i, j, kind: 'part', x: INSET, y: py, w: w - INSET - 8, h: PART_H - 4 });
+          box.parts.push({ id: i * 100 + j + 1, i, j, kind: 'part', x: INSET, y: py, w: w - INSET - 8, h: PART_H - 4 });
         });
         this.boxes.push(box);
         y += box.h + 6;
       } else {
         const t = s.text;
         const h = ROW;
-        this.boxes.push({ id: `s${i}`, i, kind: s.kind, x: 0, y, w: width(t), h });
+        this.boxes.push({ id: i * 100, i, kind: s.kind, x: 0, y, w: width(t), h });
         y += h + 6;
       }
     });
@@ -150,8 +150,8 @@ export class Workspace {
       const p = this.stmts[pb.i].parts[pb.j];
       const x = pb.x + dx;
       const y = pb.y + dy;
-      ops.push({ op: 'path', d: stmtPath(x, y, pb.w, pb.h), fill: COLORS.part, stroke: '#00000040', piece_id: pb.id, category: 'part', bbox: { x, y, w: pb.w, h: pb.h }, alpha });
-      ops.push({ op: 'text', x: x + 12, y: y + 15, text: p.role, size: 12, color: '#ffffff', weight: 700, piece_id: pb.id });
+      ops.push({ op: 'path', d: stmtPath(x, y, pb.w, pb.h), fill: COLORS.part, stroke: '#00000040', stroke_width: 1, piece_id: pb.id, category: 'part', bbox: { x, y, w: pb.w, h: pb.h }, alpha });
+      ops.push({ op: 'text', x: x + 12, y: y + 15, text: p.role, size: 12, color: '#ffffff', bold: true, piece_id: pb.id });
       if (p.params.length) ops.push({ op: 'text', x: x + 12 + Math.max(50, p.role.length * 8 + 12), y: y + 15, text: p.grid ? p.params.join(' ') : p.params.join(' '), size: 11, color: '#ece6ff', piece_id: pb.id });
       for (const c of this._cells(pb)) ops.push({ op: 'cell', x: c.x + dx, y: c.y + dy, w: c.w, h: c.h, on: c.on, accent: c.accent, beat: c.k % 4 === 0, color: '#ffd23f', piece_id: pb.id, step: c.k });
     };
@@ -160,36 +160,36 @@ export class Workspace {
       const dragging = this.drag && this.drag.id === b.id && this.drag.moved;
       const alpha = dragging ? 0.35 : 1;
       if (b.kind === 'deck') {
-        ops.push({ op: 'path', d: deckPath(b.x, b.y, b.w, b.h, b.mouth), fill: COLORS.deck, stroke: '#00000040', piece_id: b.id, category: 'deck', bbox: { x: b.x, y: b.y, w: b.w, h: b.h }, alpha });
-        ops.push({ op: 'text', x: b.x + 12, y: b.y + 21, text: s.head, size: 13, color: '#ffffff', weight: 700, piece_id: b.id });
+        ops.push({ op: 'path', d: deckPath(b.x, b.y, b.w, b.h, b.mouth), fill: COLORS.deck, stroke: '#00000040', stroke_width: 1, piece_id: b.id, category: 'deck', bbox: { x: b.x, y: b.y, w: b.w, h: b.h }, alpha });
+        ops.push({ op: 'text', x: b.x + 12, y: b.y + 21, text: s.head, size: 13, color: '#ffffff', bold: true, piece_id: b.id });
         for (const pb of b.parts) {
           const pd = this.drag && this.drag.id === pb.id && this.drag.moved;
-          if (pd) ops.push({ op: 'path', d: stmtPath(pb.x, pb.y, pb.w, pb.h), fill: COLORS.part, stroke: '#00000040', piece_id: pb.id, alpha: 0.3 });
+          if (pd) ops.push({ op: 'path', d: stmtPath(pb.x, pb.y, pb.w, pb.h), fill: COLORS.part, stroke: '#00000040', stroke_width: 1, piece_id: pb.id, alpha: 0.3 });
           else drawPart(pb);
         }
       } else {
         const color = COLORS[b.kind] || COLORS.raw;
-        ops.push({ op: 'path', d: stmtPath(b.x, b.y, b.w, b.h), fill: color, stroke: '#00000040', piece_id: b.id, category: b.kind, bbox: { x: b.x, y: b.y, w: b.w, h: b.h }, alpha });
-        ops.push({ op: 'text', x: b.x + 12, y: b.y + 21, text: s.text || ' ', size: 12, color: '#ffffff', weight: b.kind === 'comment' || b.kind === 'header' ? 400 : 600, mono: true, piece_id: b.id });
+        ops.push({ op: 'path', d: stmtPath(b.x, b.y, b.w, b.h), fill: color, stroke: '#00000040', stroke_width: 1, piece_id: b.id, category: b.kind, bbox: { x: b.x, y: b.y, w: b.w, h: b.h }, alpha });
+        ops.push({ op: 'text', x: b.x + 12, y: b.y + 21, text: s.text || ' ', size: 12, color: '#ffffff', bold: !(b.kind === 'comment' || b.kind === 'header'), mono: true, piece_id: b.id });
       }
       const d = this.diags.get(b.i);
       if (d) {
-        ops.push({ op: 'highlight', kind: 'error', d: stmtPath(b.x - 2, b.y - 2, b.w + 4, b.h + 4), color: '#ff5d5d', piece_id: b.id, message: d.message });
+        ops.push({ op: 'highlight', kind: 'error', d: stmtPath(b.x - 2, b.y - 2, b.w + 4, b.h + 4), color: '#ff5d5dff', piece_id: b.id });
         ops.push({ op: 'text', x: b.x + b.w + 10, y: b.y + 21, text: `⚠ ${d.message}`, size: 12, color: '#ff8a8a', piece_id: b.id });
       }
     }
     if (this.drag && this.drag.moved) {
       const t = this._target();
-      if (t && t.ok) ops.push({ op: 'highlight', kind: 'snap', rect: { x: t.x, y: t.y - 2, w: t.w, h: 4 }, color: '#ffffff' });
+      if (t && t.ok) ops.push({ op: 'highlight', kind: 'snap', d: `M${t.x},${t.y} L${t.x + t.w},${t.y}`, color: '#ffffffff', piece_id: this.drag.id });
       const src = this._find(this.drag.id);
       if (src.kind === 'part') drawPart(src, this.drag.dx, this.drag.dy, 0.92);
       else {
         const s = this.stmts[src.i];
-        ops.push({ op: 'path', d: src.kind === 'deck' ? deckPath(src.x + this.drag.dx, src.y + this.drag.dy, src.w, src.h, src.mouth) : stmtPath(src.x + this.drag.dx, src.y + this.drag.dy, src.w, src.h), fill: COLORS[src.kind] || COLORS.raw, stroke: '#00000060', piece_id: src.id, alpha: 0.92, shadow: true });
-        ops.push({ op: 'text', x: src.x + this.drag.dx + 12, y: src.y + this.drag.dy + 21, text: s.kind === 'deck' ? s.head : s.text, size: 12, color: '#ffffff', weight: 600, mono: true, piece_id: src.id });
+        ops.push({ op: 'path', d: src.kind === 'deck' ? deckPath(src.x + this.drag.dx, src.y + this.drag.dy, src.w, src.h, src.mouth) : stmtPath(src.x + this.drag.dx, src.y + this.drag.dy, src.w, src.h), fill: COLORS[src.kind] || COLORS.raw, stroke: '#00000060', stroke_width: 1, piece_id: src.id, alpha: 0.92, shadow: true });
+        ops.push({ op: 'text', x: src.x + this.drag.dx + 12, y: src.y + this.drag.dy + 21, text: s.kind === 'deck' ? s.head : s.text, size: 12, color: '#ffffff', bold: true, mono: true, piece_id: src.id });
       }
     }
-    if (this.flash) ops.push({ op: 'highlight', kind: 'selected', rect: this.flash, color: '#ffd23f' });
+    if (this.flash) ops.push({ op: 'highlight', kind: 'selected', d: `M${this.flash.x},${this.flash.y} h${this.flash.w} v${this.flash.h} h-${this.flash.w} Z`, color: '#ffd23fff', piece_id: 0 });
     void viewportJson;
     return JSON.stringify({ ops, bounds: { x: 0, y: 0, w: Math.max(...this.boxes.map((b) => b.w), 300), h: this.height } });
   }
@@ -250,11 +250,11 @@ export class Workspace {
 
   pointer(eventJson) {
     const e = typeof eventJson === 'string' ? JSON.parse(eventJson) : eventJson;
-    const fx = { redraw: false, text_changed: false, edit: null, cursor: null, captured: true, snap_rejected: false };
+    const fx = { redraw: false, text_changed: false, hit: true, edit: null, error: null, snap_rejected: false, cursor: 'default' };
     if (e.kind === 'down') {
       const hit = this._hit(e.x, e.y);
       this.flash = null;
-      if (!hit) { fx.captured = false; return JSON.stringify(fx); }
+      if (!hit) { fx.hit = false; return JSON.stringify(fx); }
       this.press = { ...hit, x: e.x, y: e.y };
       this.drag = hit.cell == null ? { id: hit.piece.id, x0: e.x, y0: e.y, px: e.x, py: e.y, dx: 0, dy: 0, moved: false } : null;
       fx.cursor = hit.cell == null ? 'grabbing' : 'pointer';
@@ -264,7 +264,7 @@ export class Workspace {
       if (!this.press) {
         const hit = this._hit(e.x, e.y);
         fx.cursor = !hit ? 'default' : hit.cell != null ? 'pointer' : 'grab';
-        fx.captured = !!hit;
+        fx.hit = !!hit;
         return JSON.stringify(fx);
       }
       if (this.drag) {
@@ -290,13 +290,13 @@ export class Workspace {
     this.press = null;
     this.drag = null;
     fx.redraw = true;
-    if (!press) { fx.captured = false; return JSON.stringify(fx); }
+    if (!press) { fx.hit = false; return JSON.stringify(fx); }
     if (drag && drag.moved) {
       this.drag = drag;
       const t = this._target();
       this.drag = null;
       if (!t) return JSON.stringify(fx);
-      if (!t.ok) { fx.snap_rejected = true; return JSON.stringify(fx); }
+      if (!t.ok) { fx.snap_rejected = true; fx.error = 'That piece does not fit there.'; return JSON.stringify(fx); }
       this._move(drag.id, t);
       fx.text_changed = true;
       return JSON.stringify(fx);
@@ -312,15 +312,15 @@ export class Workspace {
     const b = press.piece;
     if (b.kind === 'part') {
       const p = this.stmts[b.i].parts[b.j];
-      fx.edit = { piece_id: b.id, kind: 'text', value: p.grid ? p.params.join(' ') : p.src, label: p.grid ? `${p.role}: parameters` : 'part', rect: { x: b.x + 60, y: b.y + 2, w: b.w - 70, h: 20 } };
+      fx.edit = { piece_id: b.id, kind: { kind: 'text' }, value: p.grid ? p.params.join(' ') : p.src, label: p.grid ? `${p.role}: parameters` : 'part', rect: { x: b.x + 60, y: b.y + 2, w: b.w - 70, h: 20 } };
     } else if (b.kind === 'deck') {
       return JSON.stringify(fx);
     } else {
       const s = this.stmts[b.i];
       const tm = /^tempo (\d+(?:\.\d+)?)$/.exec(s.text.trim());
       fx.edit = tm
-        ? { piece_id: b.id, kind: 'number', value: tm[1], min: 20, max: 300, label: 'tempo', rect: { x: b.x + 8, y: b.y + 4, w: 120, h: b.h - 8 } }
-        : { piece_id: b.id, kind: 'text', value: s.text, label: b.kind, rect: { x: b.x + 4, y: b.y + 4, w: Math.max(b.w - 8, 320), h: b.h - 8 } };
+        ? { piece_id: b.id, kind: { kind: 'number' }, value: tm[1], rect: { x: b.x + 8, y: b.y + 4, w: 120, h: b.h - 8 } }
+        : { piece_id: b.id, kind: { kind: 'text' }, value: s.text, rect: { x: b.x + 4, y: b.y + 4, w: Math.max(b.w - 8, 320), h: b.h - 8 } };
     }
     return JSON.stringify(fx);
   }
@@ -346,7 +346,7 @@ export class Workspace {
   }
 
   edit_field(pieceId, value) {
-    const fx = { redraw: true, text_changed: false, edit: null, cursor: null, captured: true, snap_rejected: false };
+    const fx = { redraw: true, text_changed: false, hit: true, edit: null, error: null, snap_rejected: false, cursor: 'default' };
     const b = this._find(pieceId);
     const v = String(value);
     if (!b || v.includes('\n')) return JSON.stringify(fx);
@@ -366,7 +366,7 @@ export class Workspace {
   }
 
   undo() {
-    const fx = { redraw: true, text_changed: false, edit: null, cursor: null, captured: true, snap_rejected: false };
+    const fx = { redraw: true, text_changed: false, hit: true, edit: null, error: null, snap_rejected: false, cursor: 'default' };
     if (!this.undoStack.length) return JSON.stringify(fx);
     this.redoStack.push(clone(this.stmts));
     this.stmts = this.undoStack.pop();
@@ -376,7 +376,7 @@ export class Workspace {
   }
 
   redo() {
-    const fx = { redraw: true, text_changed: false, edit: null, cursor: null, captured: true, snap_rejected: false };
+    const fx = { redraw: true, text_changed: false, hit: true, edit: null, error: null, snap_rejected: false, cursor: 'default' };
     if (!this.redoStack.length) return JSON.stringify(fx);
     this.undoStack.push(clone(this.stmts));
     this.stmts = this.redoStack.pop();
@@ -385,18 +385,22 @@ export class Workspace {
     return JSON.stringify(fx);
   }
 
-  /** The page's check report: each diagnostic on the piece of its line. Answers [{piece_id, message, severity}]. */
-  set_diagnostics(reportJson) {
+  /** STUB ONLY (the crate checks its own text): the page's check report, kept for diagnostics() and the highlights. */
+  set_report(reportJson) {
     const r = typeof reportJson === 'string' ? JSON.parse(reportJson) : reportJson;
     this.diags = new Map();
-    const out = [];
     for (const d of (r && r.diagnostics) || []) {
       const i = (d.line || 1) - 1;
       if (i < 0 || i >= this.stmts.length || this.diags.has(i)) continue;
       this.diags.set(i, d);
-      out.push({ piece_id: `s${i}`, message: d.message, severity: d.severity || 'error' });
     }
-    return JSON.stringify(out);
+    return this.diagnostics();
+  }
+
+  /** `diagnostics()`: {items: [{message, severity, line, col, piece_id}]}, from what set_report was handed. */
+  diagnostics() {
+    const items = [...this.diags.entries()].map(([i, d]) => ({ message: d.message, severity: d.severity || 'error', line: d.line, col: d.col, piece_id: i * 100 }));
+    return JSON.stringify({ items });
   }
 
   /** The world rect of a piece (the host scrolls to it). */
@@ -404,6 +408,10 @@ export class Workspace {
     const b = this._find(pieceId);
     return JSON.stringify(b ? { x: b.x, y: b.y, w: b.w, h: b.h } : null);
   }
+}
+
+export function contract_version() {
+  return 1;
 }
 
 export default async function init() {

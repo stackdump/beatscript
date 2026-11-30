@@ -15,7 +15,7 @@
 import { h } from './util.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
-  viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, pointerOf, isDrag,
+  viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
 } from './blocks-model.js';
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
@@ -130,8 +130,8 @@ export class BlocksView {
     try {
       ws = this.pkg.mod.Workspace.from_text(text);
     } catch (e) {
-      const d = parsed(e && (e.message || e), null);
-      const first = d && d.diagnostics && d.diagnostics[0];
+      // the wasm throws a JSON string of Diagnostics ({items}); the stub an Error with one in its message
+      const first = diagsOf(typeof e === 'string' ? e : e && e.message)[0];
       this._free();
       this.wsText = text;
       this.ops = [];
@@ -145,7 +145,7 @@ export class BlocksView {
     this.wsText = text;
     this._say(null);
     if (fresh || !this.cam) this.cam = initialCamera(this.cssW);
-    this.diagnostics();
+    this.diagnostics(true);
   }
 
   _free() {
@@ -153,13 +153,20 @@ export class BlocksView {
     this.ws = null;
   }
 
-  /** The page's check of the text, on the pieces. */
-  diagnostics() {
+  /**
+   * The check's diagnostics on the pieces. The workspace runs check itself on its text (`diagnostics()`, contract v1), so
+   * that is asked only when its text is new (`fresh`); the stub cannot check and is handed the page's report instead.
+   */
+  diagnostics(fresh = false) {
     if (!this.ws) return;
-    const r = this.app.report;
-    if (r && this.app.reportText === this.wsText && typeof this.ws.set_diagnostics === 'function') {
-      try { this.ws.set_diagnostics(JSON.stringify({ diagnostics: r.diagnostics || [] })); } catch (e) { console.warn('beatscript: blocks diagnostics', e); }
-    }
+    try {
+      if (typeof this.ws.set_report === 'function') {
+        const r = this.app.report;
+        if (r && this.app.reportText === this.wsText) this.ws.set_report(JSON.stringify({ diagnostics: r.diagnostics || [] }));
+      } else if (fresh && typeof this.ws.diagnostics === 'function') {
+        this.ws.diagnostics();
+      }
+    } catch (e) { console.warn('beatscript: blocks diagnostics', e); }
     this.draw();
   }
 
@@ -172,23 +179,25 @@ export class BlocksView {
     this.app.onInput(text, {});
     // the check runs at once (not after the typing debounce) so the pieces show its diagnostics and an eval sees it
     this.app.runCheckNow();
+    this.diagnostics(true);
   }
 
   _apply(fxRaw) {
     const fx = effectsOf(fxRaw);
     if (fx.textChanged) this._commitText();
-    if (fx.cursor) this.canvas.style.cursor = fx.cursor;
-    if (fx.snapRejected) this._bump();
+    if (fx.cursor) this.canvas.style.cursor = fx.cursor; // default | grab | grabbing | pointer | text: CSS's own names
+    if (fx.snapRejected) this._bump(fx.error);
+    else if (fx.error && this.app.toast) this.app.toast(fx.error, 'warn');
     if (fx.edit) this._openField(fx.edit);
     if (fx.redraw || fx.textChanged || fx.snapRejected) this.draw();
     return fx;
   }
 
-  _bump() {
+  _bump(why) {
     this.root.classList.remove('blk-rejected');
     void this.root.offsetWidth; // restart the animation
     this.root.classList.add('blk-rejected');
-    this.app.toast && this.app.toast('That piece does not fit there.', 'info');
+    if (this.app.toast) this.app.toast(why || 'That piece does not fit there.', 'info');
   }
 
   _say(text, error = false) {
@@ -214,11 +223,14 @@ export class BlocksView {
   }
 
   draw() {
+    this.dirty = true;
     if (this.raf) return;
-    this.raf = requestAnimationFrame(() => { this.raf = 0; this.paint(); });
+    this.raf = requestAnimationFrame(() => { this.raf = 0; if (this.dirty) this.paint(); });
   }
 
+  /** layout() then draw. layout() also records what pointer() hit-tests against (docs/blocks.md), so _send runs it first when a redraw is due. */
   paint() {
+    this.dirty = false;
     const c = this.ctx;
     if (!c || this.root.hidden) return;
     const cam = this.cam || initialCamera(this.cssW);
@@ -256,20 +268,21 @@ export class BlocksView {
         if (op.shadow) { c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 12; c.shadowOffsetY = 4; }
         if (op.fill) { c.fillStyle = op.fill; c.fill(p); }
         c.shadowColor = 'transparent';
-        if (op.stroke) { c.strokeStyle = op.stroke; c.lineWidth = op.width || 1; c.stroke(p); }
+        const sw = op.stroke_width ?? op.width ?? 1;
+        if (op.stroke && sw > 0) { c.strokeStyle = op.stroke; c.lineWidth = sw; c.stroke(p); }
         break;
       }
       case 'text': {
         c.fillStyle = op.color || '#fff';
         const fam = op.mono ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' : 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
-        c.font = `${op.italic ? 'italic ' : ''}${op.weight || 400} ${op.size || 12}px ${fam}`;
+        c.font = `${op.italic ? 'italic ' : ''}${op.bold ? 700 : op.weight || 400} ${op.size || 12}px ${fam}`;
         c.textAlign = op.align || 'left';
         c.textBaseline = op.baseline || 'alphabetic';
         if (op.max_width) c.fillText(op.text, op.x, op.y, op.max_width); else c.fillText(op.text, op.x, op.y);
         break;
       }
       case 'cell': {
-        const r = Math.min(4, op.w / 4);
+        const r = Math.min(3, op.w / 4); // docs/blocks.md: a rounded rectangle, radius 3
         c.beginPath();
         c.roundRect ? c.roundRect(op.x, op.y, op.w, op.h, r) : c.rect(op.x, op.y, op.w, op.h);
         c.fillStyle = op.on ? (op.color || '#ffd23f') : (op.beat ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.22)');
@@ -280,8 +293,8 @@ export class BlocksView {
       }
       case 'highlight': {
         c.strokeStyle = op.color || '#ffd23f';
-        c.lineWidth = op.kind === 'snap' ? 3 : 2;
-        if (op.kind === 'error') c.setLineDash([5, 3]);
+        c.lineWidth = 3; // docs/blocks.md: a stroke of `color`, 3 units wide
+        if (op.kind === 'error' || op.kind === 'warning') c.setLineDash([5, 3]);
         if (op.d) c.stroke(new Path2D(op.d));
         else if (op.rect) {
           if (op.kind === 'snap') { c.fillStyle = op.color || '#fff'; c.fillRect(op.rect.x, op.rect.y, op.rect.w, op.rect.h); } else c.strokeRect(op.rect.x, op.rect.y, op.rect.w, op.rect.h);
@@ -306,9 +319,10 @@ export class BlocksView {
   }
 
   _send(kind, e, p) {
-    if (!this.ws) return { captured: false };
+    if (!this.ws) return { hit: false };
+    if (this.dirty) this.paint();
     let raw;
-    try { raw = this.ws.pointer(JSON.stringify(pointerOf(kind, this.cam, p.x, p.y, e))); } catch (err) { console.warn('beatscript: blocks pointer', err); return { captured: false }; }
+    try { raw = this.ws.pointer(JSON.stringify(pointerOf(kind, this.cam, p.x, p.y, e))); } catch (err) { console.warn('beatscript: blocks pointer', err); return { hit: false }; }
     return this._apply(raw);
   }
 
@@ -339,7 +353,7 @@ export class BlocksView {
       }
       if (this.pointers.size > 2) return;
       const fx = this._send('down', e, p);
-      this.pointers.get(e.pointerId).captured = fx.captured;
+      this.pointers.get(e.pointerId).captured = fx.hit;
       e.preventDefault();
     });
     cv.addEventListener('pointermove', (e) => {
@@ -423,7 +437,7 @@ export class BlocksView {
     this._closeField(false);
     const r = edit.rect ? rectToCss(this.cam, edit.rect) : { x: 16, y: 16, w: 240, h: 28 };
     let el;
-    if (edit.kind === 'select' && Array.isArray(edit.options)) {
+    if (edit.kind === 'select' && edit.options.length) {
       el = h('select', { class: 'blk-field', 'aria-label': edit.label || 'value' });
       for (const o of edit.options) {
         const v = typeof o === 'string' ? o : o.value;

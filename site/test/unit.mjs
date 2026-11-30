@@ -4016,10 +4016,19 @@ test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a poi
   // a wheel pans; Ctrl+wheel (a trackpad pinch) zooms
   assert.deepEqual(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: 30, deltaMode: 0, cx: 0, cy: 0 }), { x: 0, y: 30, zoom: 1 });
   assert.ok(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: true, cx: 0, cy: 0 }).zoom > 1);
-  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, captured: true, snapRejected: false });
-  assert.equal(bm.effectsOf('not json').captured, true);
-  assert.equal(bm.effectsOf({ captured: false }).captured, false);
-  assert.deepEqual(bm.pointerOf('down', { x: 10, y: 0, zoom: 2 }, 20, 40, { pointerId: 3, pointerType: 'touch' }), { kind: 'down', x: 20, y: 20, pointer_id: 3, button: 0, shift: false, touch: true });
+  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, hit: true, error: null, snapRejected: false });
+  assert.equal(bm.effectsOf('not json').hit, true);
+  assert.equal(bm.effectsOf({ hit: false }).hit, false);
+  assert.equal(bm.effectsOf({ error: 'not a voice' }).error, 'not a voice');
+  // contract v1's field kinds: number, name and text are inputs, choice is a picker
+  const ed = (kind) => bm.effectsOf({ edit: { piece_id: 7, rect: { x: 0, y: 0, w: 10, h: 10 }, kind, value: 128 } }).edit;
+  assert.equal(ed({ kind: 'number' }).kind, 'number');
+  assert.equal(ed({ kind: 'name' }).kind, 'text');
+  assert.deepEqual([ed({ kind: 'choice', options: ['a', 'b'] }).kind, ed({ kind: 'choice', options: ['a', 'b'] }).options], ['select', ['a', 'b']]);
+  assert.equal(ed({ kind: 'number' }).value, '128');
+  assert.deepEqual(bm.diagsOf('{"items":[{"message":"m","line":2,"col":1}]}'), [{ message: 'm', line: 2, col: 1 }]);
+  assert.deepEqual(bm.diagsOf('nope'), []);
+  assert.deepEqual(bm.pointerOf('down', { x: 10, y: 0, zoom: 2 }, 20, 40, { pointerId: 3, pointerType: 'touch' }), { kind: 'down', x: 20, y: 20, pointer_id: 3 });
   assert.equal(bm.isDrag(5, 0, false), true);
   assert.equal(bm.isDrag(5, 0, true), false);
 });

@@ -95,23 +95,40 @@ export function parsed(v, dflt) {
   try { return JSON.parse(v); } catch { return dflt; }
 }
 
-/** What an Effects asks of the host, normalised: every field present. */
+/** A field request's input, normalised: kind number | text | select (contract v1: {kind: number|name|text} or {kind: choice, options}). */
+export function editOf(edit) {
+  if (!edit || edit.piece_id == null) return null;
+  const k = edit.kind && typeof edit.kind === 'object' ? edit.kind : { kind: edit.kind, options: edit.options };
+  const kind = k.kind === 'number' ? 'number' : k.kind === 'choice' || k.kind === 'select' ? 'select' : 'text';
+  return { ...edit, kind, options: Array.isArray(k.options) ? k.options : [], value: edit.value == null ? '' : String(edit.value) };
+}
+
+/** What an Effects asks of the host (docs/blocks.md "Input and effects"), normalised: every field present. */
 export function effectsOf(v) {
   const e = parsed(v, {}) || {};
   return {
     redraw: !!e.redraw,
     textChanged: !!e.text_changed,
-    edit: e.edit && e.edit.piece_id != null ? e.edit : null,
+    edit: editOf(e.edit),
     cursor: typeof e.cursor === 'string' ? e.cursor : null,
-    captured: e.captured !== false,
+    // hit: false on a down that landed on no piece (the host pans); `captured` was the stub's first name for it
+    hit: e.hit !== false && e.captured !== false,
+    error: typeof e.error === 'string' && e.error ? e.error : null,
     snapRejected: !!e.snap_rejected,
   };
 }
 
-/** The pointer event the workspace is sent, in world units. */
+/** The diagnostics from_text threw, or diagnostics() answered: [{message, line, col, piece_id?}] (contract v1: {items}). */
+export function diagsOf(v) {
+  const d = parsed(v, null);
+  if (!d) return [];
+  return Array.isArray(d) ? d : Array.isArray(d.items) ? d.items : Array.isArray(d.diagnostics) ? d.diagnostics : [];
+}
+
+/** The pointer event the workspace is sent, in world units: {kind: down|move|up|cancel, x, y, pointer_id}. */
 export function pointerOf(kind, cam, cx, cy, ev = {}) {
   const w = toWorld(cam, cx, cy);
-  return { kind, x: w.x, y: w.y, pointer_id: ev.pointerId ?? 0, button: ev.button ?? 0, shift: !!ev.shiftKey, touch: ev.pointerType === 'touch' };
+  return { kind, x: w.x, y: w.y, pointer_id: ev.pointerId ?? 0 };
 }
 
 /** A move far enough to be a drag of the camera rather than a tap: px in CSS (a finger needs more slack than a mouse). */
