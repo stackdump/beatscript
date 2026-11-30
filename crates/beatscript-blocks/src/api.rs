@@ -1,0 +1,240 @@
+//! The types of the contract (docs/blocks.md): what a host hands in and what it is handed back. Every type here is
+//! serialised to the JSON the WASM package and the UniFFI object return, so a field added here is a field added to both.
+
+use serde::{Deserialize, Serialize};
+
+/// The contract's version. A rename or a removal in this file bumps it; an added field does not.
+pub const CONTRACT_VERSION: u32 = 1;
+
+/// A piece's id: stable for the life of a [`crate::Workspace`], across edits and undo.
+pub type PieceId = u32;
+
+/// The visible world rectangle and the zoom. `layout` uses it only to cull.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Viewport {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    #[serde(default = "one")]
+    pub scale: f32,
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+impl Viewport {
+    /// A viewport that culls nothing.
+    pub fn everything() -> Viewport {
+        Viewport { x: -1.0e6, y: -1.0e6, w: 2.0e6, h: 2.0e6, scale: 1.0 }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Rect {
+    pub fn new(x: f32, y: f32, w: f32, h: f32) -> Rect {
+        Rect { x, y, w, h }
+    }
+    pub fn contains(&self, x: f32, y: f32) -> bool {
+        x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
+    }
+    pub fn intersects(&self, o: &Rect) -> bool {
+        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
+    }
+    pub fn union(&self, o: &Rect) -> Rect {
+        if self.w <= 0.0 && self.h <= 0.0 {
+            return *o;
+        }
+        let x = self.x.min(o.x);
+        let y = self.y.min(o.y);
+        Rect { x, y, w: (self.x + self.w).max(o.x + o.w) - x, h: (self.y + self.h).max(o.y + o.h) - y }
+    }
+}
+
+/// A colour, 0xRRGGBBAA; serialised as `"#rrggbbaa"`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rgba(pub u32);
+
+impl Rgba {
+    pub fn hex(&self) -> String {
+        format!("#{:08x}", self.0)
+    }
+}
+
+impl Serialize for Rgba {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.hex())
+    }
+}
+
+impl<'de> Deserialize<'de> for Rgba {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Rgba, D::Error> {
+        let s = String::deserialize(d)?;
+        let h = s.trim_start_matches('#');
+        let v = u32::from_str_radix(h, 16).map_err(serde::de::Error::custom)?;
+        Ok(Rgba(if h.len() == 6 { (v << 8) | 0xff } else { v }))
+    }
+}
+
+/// The display list: ops in paint order, in world units.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DisplayList {
+    /// The whole content (not only what the viewport shows).
+    pub bounds: Rect,
+    pub ops: Vec<Op>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum Op {
+    /// A piece's outline: SVG path data (absolute `M L Q A Z` only). Fill, then stroke.
+    Path { piece_id: PieceId, d: String, fill: Rgba, stroke: Rgba, stroke_width: f32 },
+    /// Text at a baseline, left-aligned.
+    Text { piece_id: PieceId, x: f32, y: f32, text: String, size: f32, color: Rgba, bold: bool, mono: bool },
+    /// One step of a pattern's grid: a rounded rectangle (radius 3).
+    Cell { piece_id: PieceId, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, color: Rgba },
+    /// A stroke of `color`, 3 units wide, along `d`.
+    Highlight { piece_id: PieceId, d: String, kind: HighlightKind, color: Rgba },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HighlightKind {
+    Error,
+    Warning,
+    Snap,
+    Selected,
+    Drop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PointerKind {
+    Down,
+    Move,
+    Up,
+    Cancel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PointerEvent {
+    pub kind: PointerKind,
+    pub x: f32,
+    pub y: f32,
+    #[serde(default)]
+    pub pointer_id: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Cursor {
+    #[default]
+    Default,
+    Grab,
+    Grabbing,
+    Pointer,
+    Text,
+}
+
+/// What the native input for a field is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum FieldKind {
+    Number,
+    Name,
+    Text,
+    Choice { options: Vec<String> },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EditRequest {
+    pub piece_id: PieceId,
+    pub rect: Rect,
+    pub kind: FieldKind,
+    pub value: String,
+}
+
+/// What a host does after an event.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Effects {
+    /// Call `layout()` and draw again.
+    pub redraw: bool,
+    /// `to_text()` and `cid()` changed.
+    pub text_changed: bool,
+    /// A `Down` landed on a piece (false: the host may pan).
+    pub hit: bool,
+    /// Show a native input over `rect` for this field piece.
+    pub edit: Option<EditRequest>,
+    /// An edit was refused or a drop rejected: say this near the piece.
+    pub error: Option<String>,
+    /// The last drop could not snap where it was let go.
+    pub snap_rejected: bool,
+    pub cursor: Cursor,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    Error,
+    Warning,
+    Info,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Diag {
+    pub message: String,
+    pub severity: Severity,
+    /// 1-based, in the text the diagnostic is of.
+    pub line: u32,
+    /// 1-based, in characters.
+    pub col: u32,
+    pub piece_id: Option<PieceId>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Diagnostics {
+    pub items: Vec<Diag>,
+}
+
+impl Diagnostics {
+    pub fn has_errors(&self) -> bool {
+        self.items.iter().any(|d| d.severity == Severity::Error)
+    }
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).unwrap_or_else(|_| "{\"items\":[]}".into())
+    }
+}
+
+impl std::fmt::Display for Diagnostics {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for d in &self.items {
+            writeln!(f, "{}:{}: {:?}: {}", d.line, d.col, d.severity, d.message)?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for Diagnostics {}
+
+/// The colour category of a piece.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Category {
+    Settings,
+    Structure,
+    Deck,
+    Part,
+    Pattern,
+    Control,
+    Value,
+    Comment,
+    Raw,
+}

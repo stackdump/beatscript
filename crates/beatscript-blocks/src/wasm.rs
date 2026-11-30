@@ -1,0 +1,57 @@
+//! The WASM package `beatscript_blocks` (docs/blocks.md, "The WASM package"): one class, `Workspace`, whose methods keep
+//! the Rust names and take and return JSON strings.
+
+use crate::api::*;
+use wasm_bindgen::prelude::*;
+
+fn json<T: serde::Serialize>(v: &T) -> String {
+    serde_json::to_string(v).unwrap_or_else(|e| format!("{{\"error\":{:?}}}", e.to_string()))
+}
+
+#[wasm_bindgen]
+pub fn contract_version() -> u32 {
+    CONTRACT_VERSION
+}
+
+#[wasm_bindgen(js_name = Workspace)]
+pub struct WasmWorkspace {
+    inner: crate::Workspace,
+}
+
+#[wasm_bindgen(js_class = Workspace)]
+impl WasmWorkspace {
+    /// Throws a JSON string of Diagnostics when the text does not read.
+    pub fn from_text(src: &str) -> Result<WasmWorkspace, JsValue> {
+        crate::Workspace::from_text(src).map(|inner| WasmWorkspace { inner }).map_err(|d| JsValue::from_str(&d.to_json()))
+    }
+    pub fn to_text(&self) -> String {
+        self.inner.to_text()
+    }
+    pub fn cid(&self) -> String {
+        self.inner.cid()
+    }
+    /// `viewport`: `{x, y, w, h, scale}`. Returns DisplayList JSON.
+    pub fn layout(&mut self, viewport: &str) -> String {
+        let vp = serde_json::from_str::<Viewport>(viewport).unwrap_or_else(|_| Viewport::everything());
+        json(&self.inner.layout(vp))
+    }
+    /// `event`: `{kind: "down"|"move"|"up"|"cancel", x, y, pointer_id}`. Returns Effects JSON.
+    pub fn pointer(&mut self, event: &str) -> String {
+        match serde_json::from_str::<PointerEvent>(event) {
+            Ok(ev) => json(&self.inner.pointer(ev)),
+            Err(e) => json(&Effects { error: Some(format!("not a pointer event: {e}")), ..Effects::default() }),
+        }
+    }
+    pub fn edit_field(&mut self, piece_id: u32, value: &str) -> String {
+        json(&self.inner.edit_field(piece_id, value))
+    }
+    pub fn undo(&mut self) -> String {
+        json(&self.inner.undo())
+    }
+    pub fn redo(&mut self) -> String {
+        json(&self.inner.redo())
+    }
+    pub fn diagnostics(&self) -> String {
+        json(&self.inner.diagnostics())
+    }
+}
