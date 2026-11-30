@@ -513,6 +513,30 @@ async fn marks_sync_between_the_phone_and_the_web() {
 }
 
 #[tokio::test]
+async fn a_phone_mark_names_no_time() {
+    // Android 0.3.50+ sends {cid, bar, beat, ref, section?}: no wall time, no via (docs/MARKS.md)
+    let t = setup();
+    let rf = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+    let mark = json!({"cid": CID1, "bar": 12, "beat": 3.0, "ref": rf, "section": "drop"});
+    let r = t.call("POST", "/api/marks/sync", Cred::Phone, Some(json!({"marks": [mark.clone(), mark.clone()]})), &[]).await;
+    assert_eq!(r.status, 200, "{}", r.json);
+    let ms = r.json["marks"].as_array().unwrap();
+    assert_eq!(ms.len(), 1, "{}", r.json);
+    assert_eq!(ms[0]["ref"], rf);
+    assert!(ms[0].get("at").is_none() && ms[0].get("via").is_none(), "{}", r.json);
+    let cur = r.json["cursor"].clone();
+    // a retry changes nothing; the web reads it; removing it by its fields works
+    let r = t.call("POST", "/api/marks/sync", Cred::Phone, Some(json!({"since": cur, "marks": [mark]})), &[]).await;
+    assert_eq!(r.json["cursor"], cur);
+    let r = t.call("GET", "/api/marks", cookie(A), None, &[]).await;
+    assert_eq!(r.json["marks"][0]["ref"], rf);
+    let r = t.call("POST", "/api/marks/sync", Cred::Phone, Some(json!({"since": cur, "removed": {"marks": [{"cid": CID1, "bar": 12, "beat": 3.0, "ref": rf}]}})), &[]).await;
+    assert_eq!(r.json["removed"]["marks"][0]["ref"], rf, "{}", r.json);
+    assert!(r.json["removed"]["marks"][0].get("at").is_none());
+    assert_eq!(t.call("GET", "/api/marks", cookie(A), None, &[]).await.json["marks"].as_array().unwrap().len(), 0);
+}
+
+#[tokio::test]
 async fn marks_refuse_what_is_not_a_mark() {
     let t = setup();
     let at = now_ms();

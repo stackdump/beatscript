@@ -3965,3 +3965,24 @@ test('library: it belongs to the account it syncs with; another account starts o
   // an answer for another account changes nothing
   assert.equal(LM.applySync(b, {}, { account: 'ed25519:aa', cursor: '99', marks: [] }), b);
 });
+
+test('library: a phone mark has a ref and no time or via; the page reads it, keys it by its ref, removes it by its fields', () => {
+  const R = '0123456789abcdef0123456789abcdef';
+  let lib = LM.emptyLibrary();
+  const ans = { cursor: '5', marks: [{ id: 'mk_p', cid: CA, bar: 7, beat: 2, ref: R, source: 'engine', section: 'drop' }], drafts: [] };
+  lib = LM.applySync(lib, {}, ans);
+  assert.equal(lib.marks.length, 1);
+  assert.equal(lib.marks[0].ref, R);
+  assert.equal(lib.marks[0].at, undefined, 'no time invented');
+  assert.equal(lib.marks[0].via, undefined);
+  assert.deepEqual(LM.applySync(lib, {}, ans), lib, 'idempotent by ref');
+  assert.equal(LM.readLibrary(JSON.stringify(lib)).marks.length, 1, 'kept across a reload');
+  assert.equal(LM.whenLabel(lib.marks[0].at, 1795990000000), '');
+  const ld = JSON.stringify(LM.libraryLd(lib));
+  assert.ok(!ld.includes('dateCreated') && !ld.includes('markedVia'), ld);
+  const rm = LM.removeMark(lib, lib.marks[0]);
+  assert.deepEqual(LM.syncBody(rm).removed, { marks: [{ cid: CA, bar: 7, beat: 2, ref: R }], drafts: [] });
+  // the account's removal of it (by ref) removes it here
+  const gone = LM.applySync(lib, {}, { cursor: '6', marks: [], drafts: [], removed: { marks: [{ id: 'mk_p', cid: CA, bar: 7, beat: 2, ref: R }], drafts: [] } });
+  assert.equal(gone.marks.length, 0);
+});

@@ -5,6 +5,7 @@
 //
 //   Draft {cid, title, genre, bpm?, key, at}            one per title (untitled: per CID), newest first, at most 40
 //   Mark  {cid, title, bar, beat, at, source, via, section?}   one per (cid, bar, beat, at), newest first, at most 500
+//         a phone's mark has `ref` (an opaque name) in place of `at` and no `via`: one per (cid, bar, beat, ref)
 //
 // Each local record may carry three local-only flags, never sent: `private` (its program must stay here: never
 // synced), `synced` (the account has it), `skipped` (the account refused it: a code; kept here, not sent again).
@@ -14,6 +15,8 @@ export const KEEP_MARKS = 500;
 /** The ontology the view's JSON-LD names its types in (beatscript.app/ontology/: Draft, Mark). */
 export const LD_NS = 'https://beatscript.app/ontology/ns#';
 export const SOURCES = ['render', 'stream', 'engine', 'radio'];
+/** A phone mark's opaque name (docs/MARKS.md): 16 to 64 lowercase hex. */
+const isRef = (r) => typeof r === 'string' && /^[0-9a-f]{16,64}$/.test(r);
 
 const NAME = /^[ \t]*#![ \t]*name:[ \t]*(.+?)[ \t]*$/m;
 const GENRE_H = /^[ \t]*#![ \t]*genre:[ \t]*([\w-]+)/m;
@@ -66,12 +69,12 @@ export function addDraft(drafts, d, keep = KEEP_DRAFTS, { onlyNewer = false } = 
   const list = drafts || [];
   if (onlyNewer && list.some((x) => sameSlot(x, d) && x.at > d.at)) return list;
   const rest = list.filter((x) => !sameSlot(x, d));
-  return [d, ...rest].sort((a, b) => b.at - a.at).slice(0, keep);
+  return [d, ...rest].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, keep);
 }
 
-/** A mark's name: (cid, bar, beat to a hundredth, at). */
+/** A mark's name: (cid, bar, beat to a hundredth, at), or a phone's (cid, bar, beat, ref): a phone sends no time. */
 export function markKey(m) {
-  return `${m.cid}\n${m.bar}\n${Math.round(Number(m.beat) * 100)}\n${m.at}`;
+  return `${m.cid}\n${m.bar}\n${Math.round(Number(m.beat) * 100)}\n${typeof m.ref === 'string' ? `ref:${m.ref}` : m.at}`;
 }
 
 /** A draft's name: (cid, at). */
@@ -84,7 +87,7 @@ export function addMark(marks, m, keep = KEEP_MARKS) {
   const list = marks || [];
   const k = markKey(m);
   if (list.some((x) => markKey(x) === k)) return list;
-  return [m, ...list].sort((a, b) => b.at - a.at).slice(0, keep);
+  return [m, ...list].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, keep);
 }
 
 /**
@@ -139,7 +142,7 @@ export function readLibrary(json) {
   const isCid = (c) => typeof c === 'string' && /^z[1-9A-HJ-NP-Za-km-z]{20,100}$/.test(c);
   const num = (x) => typeof x === 'number' && Number.isFinite(x);
   lib.drafts = (Array.isArray(o.drafts) ? o.drafts : []).filter((d) => d && isCid(d.cid) && num(d.at) && typeof d.title === 'string').slice(0, KEEP_DRAFTS);
-  lib.marks = (Array.isArray(o.marks) ? o.marks : []).filter((m) => m && isCid(m.cid) && num(m.at) && num(m.bar) && num(m.beat)).slice(0, KEEP_MARKS);
+  lib.marks = (Array.isArray(o.marks) ? o.marks : []).filter((m) => m && isCid(m.cid) && (num(m.at) || isRef(m.ref)) && num(m.bar) && num(m.beat)).slice(0, KEEP_MARKS);
   lib.cursor = typeof o.cursor === 'string' && /^\d{0,20}$/.test(o.cursor) ? o.cursor : '';
   if (typeof o.account === 'string' && o.account.length <= 200) lib.account = o.account;
   const ob = o.outbox || {};
@@ -163,7 +166,8 @@ export function label(s, max) {
 export function markWire(m) {
   const w = strip(m);
   const section = label(w.section, 80);
-  return { cid: w.cid, title: label(w.title, 120), bar: w.bar, beat: w.beat, at: w.at, source: w.source || 'engine', via: w.via || 'web', ...(section ? { section } : {}) };
+  const when = isRef(w.ref) ? { ref: w.ref, ...(w.via ? { via: w.via } : {}) } : { at: w.at, via: w.via || 'web' };
+  return { cid: w.cid, title: label(w.title, 120), bar: w.bar, beat: w.beat, ...when, source: w.source || 'engine', ...(section ? { section } : {}) };
 }
 
 /**
@@ -192,7 +196,7 @@ export function removeMark(lib, m) {
   const k = markKey(m);
   const marks = lib.marks.filter((x) => markKey(x) !== k);
   const send = !m.private;
-  const outbox = send ? { ...lib.outbox, marks: [...lib.outbox.marks.filter((x) => markKey(x) !== k), { cid: m.cid, bar: m.bar, beat: m.beat, at: m.at }] } : lib.outbox;
+  const outbox = send ? { ...lib.outbox, marks: [...lib.outbox.marks.filter((x) => markKey(x) !== k), { cid: m.cid, bar: m.bar, beat: m.beat, ...(isRef(m.ref) ? { ref: m.ref } : { at: m.at }) }] } : lib.outbox;
   return { ...lib, marks, outbox };
 }
 
@@ -239,7 +243,7 @@ export function applySync(lib, sent, ans) {
   const skipped = new Map((Array.isArray(ans.skipped) ? ans.skipped : []).filter((s) => s && typeof s.cid === 'string').map((s) => [s.cid, String(s.code || 'skipped')]));
   const sentMarks = new Set(((sent && sent.marks) || []).map(markKey));
   const sentDrafts = new Set(((sent && sent.drafts) || []).map(draftKey));
-  const inMarks = (Array.isArray(ans.marks) ? ans.marks : []).filter((m) => m && typeof m.cid === 'string' && Number.isFinite(m.bar) && Number.isFinite(m.beat) && Number.isFinite(m.at));
+  const inMarks = (Array.isArray(ans.marks) ? ans.marks : []).filter((m) => m && typeof m.cid === 'string' && Number.isFinite(m.bar) && Number.isFinite(m.beat) && (Number.isFinite(m.at) || isRef(m.ref)));
   const inDrafts = (Array.isArray(ans.drafts) ? ans.drafts : []).filter((d) => d && typeof d.cid === 'string' && typeof d.title === 'string' && Number.isFinite(d.at));
   const rm = ans.removed || {};
   const rmMarks = new Set((Array.isArray(rm.marks) ? rm.marks : []).filter((m) => m && typeof m.cid === 'string').map(markKey));
@@ -302,13 +306,14 @@ export function libraryLd(lib, origin = 'https://beatscript.app') {
     '@context': { bs: LD_NS, schema: 'https://schema.org/' },
     '@graph': [
       ...lib.drafts.filter((d) => !d.private).map((d) => ({ '@type': 'bs:Draft', 'schema:name': d.title, 'bs:draftOf': { '@id': prog(d.cid), ...(d.bpm != null ? { 'bs:tempoBpm': d.bpm } : {}) }, 'schema:dateCreated': iso(d.at), ...(d.genre ? { 'schema:genre': d.genre } : {}) })),
-      ...lib.marks.filter((m) => !m.private).map((m) => ({ '@type': 'bs:Mark', 'schema:name': m.title || shortCid(m.cid), 'bs:marksProgram': { '@id': prog(m.cid) }, 'bs:atBar': m.bar, 'bs:atBeat': m.beat, 'bs:markedVia': m.via || 'web', 'schema:dateCreated': iso(m.at), ...(m.section ? { 'schema:description': `section ${m.section}` } : {}), 'schema:url': `${origin}${markHref(m)}` })),
+      ...lib.marks.filter((m) => !m.private).map((m) => ({ '@type': 'bs:Mark', 'schema:name': m.title || shortCid(m.cid), 'bs:marksProgram': { '@id': prog(m.cid) }, 'bs:atBar': m.bar, 'bs:atBeat': m.beat, ...(m.via || !m.ref ? { 'bs:markedVia': m.via || 'web' } : {}), ...(m.at ? { 'schema:dateCreated': iso(m.at) } : {}), ...(m.section ? { 'schema:description': `section ${m.section}` } : {}), 'schema:url': `${origin}${markHref(m)}` })),
     ],
   };
 }
 
 /** "3 min ago" / "yesterday" / a date: when a record was made, relative to `now` (ms). */
 export function whenLabel(at, now) {
+  if (!Number.isFinite(at) || at <= 0) return ''; // a phone's mark has no time
   const s = Math.max(0, Math.round((now - at) / 1000));
   if (s < 60) return 'just now';
   if (s < 3600) return `${Math.round(s / 60)} min ago`;

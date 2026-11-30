@@ -56,13 +56,25 @@ pub struct Mark {
     pub title: String,
     pub bar: u64,
     pub beat: f64,
+    /// Wall time of the mark (ms since the epoch): a web mark's. A phone sends no time (0 here, left out of answers):
+    /// its `ref` names the mark instead.
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub at: i64,
+    /// The phone's opaque name for the mark (hex, a hash of its own record): idempotency without a wall-clock time.
+    #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub mref: Option<String>,
     pub source: String,
+    /// Who asked (car, phone, watch, web, other): a web mark's; a phone sends none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub via: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
     #[serde(default)]
     pub seq: u64,
+}
+
+fn is_zero(n: &i64) -> bool {
+    *n == 0
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -88,7 +100,10 @@ pub struct Removed {
     pub kind: String,
     pub id: String,
     pub cid: String,
+    #[serde(default)]
     pub at: i64,
+    #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub mref: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bar: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -125,6 +140,24 @@ fn centi(beat: f64) -> i64 {
 
 pub fn mark_id(cid: &str, bar: u64, beat: f64, at: i64) -> String {
     format!("mk_{}", hex16(&["beatscript-mark-v1", cid, &bar.to_string(), &centi(beat).to_string(), &at.to_string()]))
+}
+
+/// A phone's mark: named by its `ref` (an opaque hash the phone makes of its own record) in place of a wall time.
+pub fn mark_ref_id(cid: &str, bar: u64, beat: f64, mref: &str) -> String {
+    format!("mk_{}", hex16(&["beatscript-mark-v2", cid, &bar.to_string(), &centi(beat).to_string(), mref]))
+}
+
+/// A mark's id from its own fields: the `ref` when it has one, else its time.
+fn id_of(m: &Mark) -> String {
+    match &m.mref {
+        Some(r) => mark_ref_id(&m.cid, m.bar, m.beat, r),
+        None => mark_id(&m.cid, m.bar, m.beat, m.at),
+    }
+}
+
+/// A mark `ref`: 16 to 64 lowercase hex characters.
+pub fn valid_ref(s: &str) -> bool {
+    (16..=64).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
 pub fn draft_id(cid: &str, at: i64) -> String {
@@ -167,13 +200,14 @@ impl Library {
         }
     }
 
-    /// Marks join the library: one already there (the same id) is left as it is. Newest first by `at`, at most
+    /// Marks join the library: one already there (the same id) is left as it is. Newest first (the order they joined
+    /// in: a phone's mark has no time), at most
     /// [`MAX_MARKS`] (the oldest go). A mark sent again after its removal comes back: the removal it undoes is
     /// forgotten. Returns the stored copies of every mark sent (new or already there), and how many were new.
     pub fn add_marks(&mut self, marks: Vec<Mark>) -> Applied {
         let mut out = Applied::default();
         for mut m in marks {
-            m.id = mark_id(&m.cid, m.bar, m.beat, m.at);
+            m.id = id_of(&m);
             if let Some(x) = self.marks.iter().find(|x| x.id == m.id) {
                 out.marks.push(x.clone());
                 continue;
@@ -184,7 +218,7 @@ impl Library {
             out.stored += 1;
             out.marks.push(m);
         }
-        self.marks.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.id.cmp(&b.id)));
+        self.marks.sort_by(|a, b| b.seq.cmp(&a.seq).then_with(|| a.id.cmp(&b.id)));
         self.marks.truncate(MAX_MARKS);
         out
     }
@@ -208,7 +242,7 @@ impl Library {
             let replaced: Vec<Draft> = self.drafts.iter().filter(|x| same(x)).cloned().collect();
             self.drafts.retain(|x| !same(x));
             for r in replaced {
-                self.remember(Removed { kind: "draft".into(), id: r.id, cid: r.cid, at: r.at, bar: None, beat: None, seq: 0 });
+                self.remember(Removed { kind: "draft".into(), id: r.id, cid: r.cid, at: r.at, mref: None, bar: None, beat: None, seq: 0 });
             }
             self.removed.retain(|r| !(r.kind == "draft" && r.id == d.id));
             d.seq = self.bump();
@@ -225,14 +259,14 @@ impl Library {
     pub fn remove_mark(&mut self, id: &str) -> bool {
         let Some(i) = self.marks.iter().position(|m| m.id == id) else { return false };
         let m = self.marks.remove(i);
-        self.remember(Removed { kind: "mark".into(), id: m.id, cid: m.cid, at: m.at, bar: Some(m.bar), beat: Some(m.beat), seq: 0 });
+        self.remember(Removed { kind: "mark".into(), id: m.id, cid: m.cid, at: m.at, mref: m.mref, bar: Some(m.bar), beat: Some(m.beat), seq: 0 });
         true
     }
 
     pub fn remove_draft(&mut self, id: &str) -> bool {
         let Some(i) = self.drafts.iter().position(|d| d.id == id) else { return false };
         let d = self.drafts.remove(i);
-        self.remember(Removed { kind: "draft".into(), id: d.id, cid: d.cid, at: d.at, bar: None, beat: None, seq: 0 });
+        self.remember(Removed { kind: "draft".into(), id: d.id, cid: d.cid, at: d.at, mref: None, bar: None, beat: None, seq: 0 });
         true
     }
 
@@ -315,9 +349,12 @@ fn beat_of(m: &Map<String, Value>) -> Result<f64, ApiError> {
 }
 
 pub fn mark_of(v: &Value, now: i64) -> Result<Mark, ApiError> {
-    let m = obj(v, "mark", &["cid", "title", "bar", "beat", "at", "source", "via", "section"])?;
+    let m = obj(v, "mark", &["cid", "title", "bar", "beat", "at", "ref", "source", "via", "section"])?;
     let cid = cid_of(m, "mark")?;
-    let (bar, beat, at) = (bar_of(m)?, beat_of(m)?, at_of(m, "mark", now)?);
+    let (bar, beat) = (bar_of(m)?, beat_of(m)?);
+    // a phone names its mark by `ref` and sends no time (docs/MARKS.md); a time it sends anyway is not kept
+    let mref = ref_of(m)?;
+    let at = if mref.is_some() { 0 } else { at_of(m, "mark", now)? };
     let source = match m.get("source").and_then(Value::as_str) {
         Some(s) if SOURCES.contains(&s) => s.to_string(),
         None => "engine".into(),
@@ -325,10 +362,21 @@ pub fn mark_of(v: &Value, now: i64) -> Result<Mark, ApiError> {
     };
     let via = match m.get("via").and_then(Value::as_str) {
         Some(s) if VIAS.contains(&s) => s.to_string(),
+        None if mref.is_some() => String::new(),
         None => "other".into(),
         _ => return Err(bad(format!("a mark's via is one of {}", VIAS.join(", ")))),
     };
-    Ok(Mark { id: mark_id(&cid, bar, beat, at), title: line_of(m, "title", MAX_TITLE, "mark")?.unwrap_or_default(), section: line_of(m, "section", MAX_SECTION, "mark")?, cid, bar, beat, at, source, via, seq: 0 })
+    let mut mk = Mark { id: String::new(), title: line_of(m, "title", MAX_TITLE, "mark")?.unwrap_or_default(), section: line_of(m, "section", MAX_SECTION, "mark")?, cid, bar, beat, at, mref, source, via, seq: 0 };
+    mk.id = id_of(&mk);
+    Ok(mk)
+}
+
+fn ref_of(m: &Map<String, Value>) -> Result<Option<String>, ApiError> {
+    match m.get("ref") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(r)) if valid_ref(r) => Ok(Some(r.clone())),
+        Some(_) => Err(bad("a mark's ref is 16 to 64 lowercase hex characters")),
+    }
 }
 
 pub fn draft_of(v: &Value, now: i64) -> Result<Draft, ApiError> {
@@ -360,7 +408,12 @@ fn removal_id(v: &Value, kind: &str) -> Result<String, ApiError> {
         return if valid_id(id, prefix) { Ok(id.clone()) } else { Err(bad(format!("{id:?} is no {kind} id"))) };
     }
     let cid = cid_of(m, kind)?;
-    let at = m.get("at").and_then(Value::as_i64).ok_or_else(|| bad(format!("a {kind} removal needs at")))?;
+    if kind == "mark" {
+        if let Some(r) = ref_of(m)? {
+            return Ok(mark_ref_id(&cid, bar_of(m)?, beat_of(m)?, &r));
+        }
+    }
+    let at = m.get("at").and_then(Value::as_i64).ok_or_else(|| bad(format!("a {kind} removal needs at (or a mark's ref)")))?;
     Ok(if kind == "mark" { mark_id(&cid, bar_of(m)?, beat_of(m)?, at) } else { draft_id(&cid, at) })
 }
 
@@ -644,11 +697,17 @@ async fn sync(State(pl): State<St>, req: Request) -> Response<Body> {
                 drafts.push(d);
             }
         }
-        marks.sort_by(|a, b| b.at.cmp(&a.at));
+        marks.sort_by(|a, b| b.seq.cmp(&a.seq));
         drafts.sort_by(|a, b| b.at.cmp(&a.at));
         let rm = |kind: &str| -> Vec<Value> {
             removed.iter().filter(|r| r.kind == kind).map(|r| {
-                let mut v = json!({"id": r.id, "cid": r.cid, "at": r.at});
+                let mut v = json!({"id": r.id, "cid": r.cid});
+                if r.at != 0 {
+                    v["at"] = json!(r.at);
+                }
+                if let Some(x) = &r.mref {
+                    v["ref"] = json!(x);
+                }
                 if let (Some(b), Some(bt)) = (r.bar, r.beat) {
                     v["bar"] = json!(b);
                     v["beat"] = json!(bt);
@@ -787,6 +846,34 @@ mod tests {
         assert_eq!(l.removed.len(), MAX_REMOVED);
         assert!(l.floor > 0);
         assert!(l.since(Some(1)).3, "older than the removals remembered: a reset");
+    }
+
+    #[test]
+    fn a_phone_mark_has_a_ref_and_no_time() {
+        const R: &str = "0123456789abcdef0123456789abcdef";
+        let m = mark_of(&json!({"cid": C1, "bar": 9, "beat": 2.5, "ref": R, "section": "drop"}), T0).unwrap();
+        assert_eq!((m.at, m.via.as_str(), m.mref.as_deref()), (0, "", Some(R)));
+        assert_eq!(m.id, mark_ref_id(C1, 9, 2.5, R));
+        assert_ne!(m.id, mark_id(C1, 9, 2.5, 0));
+        // what the account answers carries no time and no via
+        let v = serde_json::to_value(&m).unwrap();
+        assert!(v.get("at").is_none() && v.get("via").is_none(), "{v}");
+        assert_eq!(v["ref"], R);
+        // a time sent with a ref is not kept
+        let t = mark_of(&json!({"cid": C1, "bar": 9, "beat": 2.5, "ref": R, "at": T0}), T0).unwrap();
+        assert_eq!((t.at, t.id.as_str()), (0, m.id.as_str()));
+        // idempotent by ref; removable by its fields
+        let mut l = Library::default();
+        assert_eq!(l.add_marks(vec![m.clone(), m.clone()]).stored, 1);
+        assert_eq!(l.add_marks(vec![m.clone()]).stored, 0);
+        assert_eq!(removal_id(&json!({"cid": C1, "bar": 9, "beat": 2.5, "ref": R}), "mark").unwrap(), m.id);
+        assert!(l.remove_mark(&m.id));
+        assert_eq!(l.removed[0].mref.as_deref(), Some(R));
+        // a stored library from before (marks with at and via) still reads
+        let old: Mark = serde_json::from_value(json!({"id": "mk_0123456789abcdef", "cid": C1, "bar": 1, "beat": 1.0, "at": T0, "source": "render", "via": "car", "seq": 3})).unwrap();
+        assert_eq!((old.at, old.via.as_str(), old.mref), (T0, "car", None));
+        assert!(mark_of(&json!({"cid": C1, "bar": 1, "beat": 1.0, "ref": "XYZ"}), T0).is_err(), "a ref is hex");
+        assert!(mark_of(&json!({"cid": C1, "bar": 1, "beat": 1.0}), T0).is_err(), "neither a ref nor a time");
     }
 
     #[test]

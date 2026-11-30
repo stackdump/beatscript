@@ -21,7 +21,12 @@ Ontology: `bs:Draft`, `bs:Mark` (beatscript.app/ontology/). JSON-LD: the views c
   program's own title only, never program text.
 - **The account's own, private.** Every route is for the signed-in account (the site cookie, a `btw_` token, or a
   paired phone's signed request, exactly as `/api/playlists`). Nothing is shared or listed publicly.
-- **Idempotent.** A mark is named by `(cid, bar, beat, at)`; sending it again changes nothing. A draft is named by
+- **No timeline leaves the phone.** A phone sends a mark as `{cid, bar, beat, ref, section?}` only: no wall time, no
+  `via`, no title, no source. `ref` is an opaque name the phone makes of its own record (a salted hash), so a sync is
+  idempotent without saying when or where anything was marked. The time and the controller stay on the phone. The
+  pairing report's `listen_marks` carries `{cid, bar, beat, section?}`.
+- **Idempotent.** A mark is named by `(cid, bar, beat, ref)` from a phone, `(cid, bar, beat, at)` from the web;
+  sending it again changes nothing. A draft is named by
   `(cid, at)`; a newer draft of the same title (or, untitled, the same CID) replaces the older one, an older one is
   ignored, whatever order they arrive in.
 - **Offline first.** Each device's own store is its source of truth. Sync pushes what the device has and pulls what
@@ -33,14 +38,15 @@ A mark:
 
 | field     | type   | |
 |-----------|--------|-|
-| `id`      | string | the server's: `mk_` + 16 hex of sha256(`beatscript-mark-v1\n<cid>\n<bar>\n<beat*100 rounded>\n<at>`) |
+| `id`      | string | the server's: `mk_` + 16 hex of sha256(`beatscript-mark-v2\n<cid>\n<bar>\n<beat*100 rounded>\n<ref>`), or with `-v1` and `<at>` for a mark with no `ref` |
 | `cid`     | string | the program's CID |
 | `title`   | string | its `#! name:`, else empty (optional, at most 120 characters) |
 | `bar`     | int    | 1-based bar, as the header shows it (1 up to 100000) |
 | `beat`    | number | 1-based beat in the bar, to a hundredth (1.0 up to 4.99) |
-| `at`      | int    | wall time of the mark, ms since the Unix epoch |
-| `source`  | string | what sounded: `render`, `stream`, `engine` or `radio` |
-| `via`     | string | who asked: `car`, `phone`, `watch`, `web` or `other` |
+| `ref`     | string | a phone's mark: its opaque name, 16 to 64 lowercase hex (then `at` and `via` are absent) |
+| `at`      | int    | a web mark: wall time of the mark, ms since the Unix epoch |
+| `source`  | string | what sounded: `render`, `stream`, `engine` or `radio` (default `engine`) |
+| `via`     | string | a web mark: who asked: `car`, `phone`, `watch`, `web` or `other` |
 | `section` | string | the arrangement section that played (optional, at most 80 characters) |
 
 A draft:
@@ -87,10 +93,10 @@ cursor.
 ```json
 {
   "since": "41",
-  "marks": [ {"cid": "z…", "bar": 33, "beat": 3.25, "at": 1795990000000, "source": "render", "via": "car"} ],
+  "marks": [ {"cid": "z…", "bar": 33, "beat": 3.25, "ref": "3f9c…(32 hex)", "section": "drop"} ],
   "drafts": [ {"cid": "z…", "title": "night drive", "at": 1795980000000} ],
   "removed": {
-    "marks":  [ {"cid": "z…", "bar": 9, "beat": 1.0, "at": 1795970000000} ],
+    "marks":  [ {"cid": "z…", "bar": 9, "beat": 1.0, "ref": "3f9c…"} ],
     "drafts": [ {"cid": "z…", "at": 1795960000000} ]
   }
 }
@@ -106,7 +112,7 @@ The answer:
   "reset": false,
   "marks": [ …marks added or changed after `since`, newest first ],
   "drafts": [ …drafts added or changed after `since`, newest first ],
-  "removed": { "marks": [ {"id","cid","bar","beat","at"} ], "drafts": [ {"id","cid","at"} ] },
+  "removed": { "marks": [ {"id","cid","bar","beat","ref" or "at"} ], "drafts": [ {"id","cid","at"} ] },
   "skipped": [ {"cid": "z…", "code": "not_stored", "message": "…"} ]
 }
 ```
@@ -122,6 +128,8 @@ The answer:
   library. Replace the synced part of the local copy with them (records that were never accepted, the skipped and the
   private ones, stay).
 - Removals are remembered (the last 1000), so a device that was offline learns of them.
+- Marks are listed newest first in the order they reached the account (a phone's mark has no time). Older clients
+  that sent `at` and `via` are still read; their marks keep both.
 
 ## The editor at a mark
 
@@ -143,7 +151,8 @@ account's hash, so the name does not say whose it is). Deleting an account's lib
 ## The pairing report's `listen_marks`
 
 A paired phone's `POST /api/device/report` (the site's SessionState, which `get` reads) carries its newest 20 public
-marks as `listen_marks`. `marks` in that report is the runtime's (what is firing: active lines, flashes, ramps), as a
+marks as `listen_marks`, each `{cid, bar, beat, section?}` (Android 0.3.50+; 0.3.48 and 0.3.49 sent the whole local
+record). `marks` in that report is the runtime's (what is firing: active lines, flashes, ramps), as a
 web page reports it, so the listening marks have a name of their own. A report from Android 0.3.48, which sent them as
 an array under `marks`, is read the same way: an array there is moved to `listen_marks`. A private report keeps
 neither.

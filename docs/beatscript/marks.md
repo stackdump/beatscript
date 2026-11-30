@@ -6,8 +6,9 @@ editor, open the mark and you are at that bar.
 
 - A **draft** is a program you built: played or evaluated from the editor. Each title is one draft, its newest
   version (an untitled program is one draft per CID), newest first, at most 40.
-- A **mark** is one spot you marked while listening: the program's CID, the bar and beat that sounded, when, what
-  played it (render, stream, engine, radio) and from where (car, phone, watch, web). At most 500.
+- A **mark** is one spot you marked while listening: the program's CID and the bar and beat that sounded. At most 500.
+  The phone keeps when and from where (car, phone, watch) to itself: a phone's marks reach the account as the
+  program, the bar, the beat and the section only, so no listening or driving timeline leaves it.
 
 On beatscript.app they are in the menu under **marks**; in the Android app under **Menu › Marks**; in the car the
 drafts come first in the media library and the heart is on the player. The heart in the browser is beside the
@@ -21,8 +22,8 @@ marks and drafts are kept on the device and sent later. A removal on one is a re
 
 Only Creative Commons programs reach the account. A draft or a mark is kept there when its program is an example or a
 program the site stores (one you shared or streamed, CC0 by default). A private or sealed program's drafts and marks
-never leave the device they were made on, and nothing in the library carries a program's text: only its CID, its
-title and the position.
+never leave the device they were made on, and nothing in the library carries a program's text: only its CID and the
+position (a browser's marks also keep the program's title and when).
 
 ## Open a mark
 
