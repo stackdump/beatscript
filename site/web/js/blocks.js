@@ -16,7 +16,7 @@ import { h } from './util.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
-  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera,
+  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, reveal,
 } from './blocks-model.js';
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
@@ -62,7 +62,7 @@ export class BlocksView {
     this.pieces = []; // the last layout's piece boxes (docs/blocks.md PieceBox)
     this.playhead = -1; // the step sent with set_playhead (-1: stopped)
     this.raf = 0;
-    this.canvas = h('canvas', { class: 'blk-canvas', tabindex: '0', role: 'application', 'aria-label': 'The program as blocks. Drag a piece to move it; tap a step to toggle it.', 'aria-describedby': 'blk-help' });
+    this.canvas = h('canvas', { class: 'blk-canvas', tabindex: '0', role: 'application', 'aria-label': 'The program as blocks. Drag a piece to move it; tap a drum step to switch it, a note step to choose its note.', 'aria-describedby': 'blk-help' });
     this.note = h('div', { class: 'blk-note', role: 'status', hidden: true });
     this.zoomBox = h('div', { class: 'blk-zoom' },
       h('button', { type: 'button', class: 'tb tb-sm', 'data-z': 'in', title: 'Zoom in', 'aria-label': 'Zoom in' }, '+'),
@@ -210,6 +210,8 @@ export class BlocksView {
     if (fx.edit) this._openField(fx.edit);
     if (fx.menu) this._openMenu(fx.menu);
     if (fx.clipboard != null) this._copy(fx.clipboard);
+    if (fx.info) this._say(fx.info);
+    if (fx.reveal) this.cam = reveal(this.cam, fx.reveal, this.cssW, this.cssH);
     if (fx.redraw || fx.textChanged || fx.snapRejected) this.draw();
     return fx;
   }
@@ -584,6 +586,19 @@ export class BlocksView {
       });
     }
     el.addEventListener('blur', () => { if (this.field && this.field.el === el) this._closeField(true); });
+    // where the step's sound comes from, and links to the pieces that say so (the key line, oct=, the let or def)
+    let tip = null;
+    if (edit.hint || edit.links.length) {
+      tip = h('div', { class: 'blk-hint', role: 'note' }, edit.hint ? h('span', {}, edit.hint) : null);
+      for (const l of edit.links) {
+        const b = h('button', { type: 'button', class: 'blk-hint-link', 'data-piece': String(l.pieceId) }, l.label);
+        b.addEventListener('click', () => { this._closeField(false); try { this._apply(this.ws.focus(l.pieceId)); } catch (e) { console.warn('beatscript: blocks focus', e); } });
+        tip.append(' ', b);
+      }
+      // a press on the hint must not blur the picker before the click lands
+      tip.addEventListener('mousedown', (e) => e.preventDefault());
+      tip.addEventListener('pointerdown', (e) => e.preventDefault());
+    }
     const minH = 30; // a finger-sized field even when the piece is drawn small
     el.style.left = `${Math.max(0, r.x)}px`;
     el.style.top = `${Math.max(0, r.y + Math.min(0, (r.h - minH) / 2))}px`;
@@ -591,7 +606,12 @@ export class BlocksView {
     el.style.height = `${Math.max(minH, r.h)}px`;
     el.style.fontSize = `${Math.max(16, Math.min(18, r.h * 0.55))}px`; // 16px or more: iOS does not zoom the page into it
     this.root.append(el);
-    this.field = { el, pieceId: edit.piece_id, initial: el.value };
+    if (tip) {
+      tip.style.left = `${Math.max(0, r.x)}px`;
+      tip.style.top = `${Math.min(this.cssH - 40, r.y + Math.max(minH, r.h) + 4)}px`;
+      this.root.append(tip);
+    }
+    this.field = { el, tip, pieceId: edit.piece_id, initial: el.value };
     el.focus({ preventScroll: true });
     if (el.select) el.select();
   }
@@ -602,6 +622,7 @@ export class BlocksView {
     this.field = null;
     const v = f.el.value;
     f.el.remove();
+    if (f.tip) f.tip.remove();
     if (commit && this.ws && v !== f.initial) {
       try { this._apply(this.ws.edit_field(f.pieceId, v)); } catch (e) { console.warn('beatscript: blocks field', e); }
     }

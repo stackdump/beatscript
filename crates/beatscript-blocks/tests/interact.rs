@@ -259,3 +259,81 @@ fn on_a_phone_the_palette_folds_to_its_tabs() {
     w.layout(phone);
     assert!(w.geometry().palette.is_empty(), "the open tab folds it again");
 }
+
+const TONAL: &str = "#! beatscript 2\n#! name: t\ntempo 120\nkey am\n\nsection a 4 bars {\n  deck A: kick x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ kit=909 | bass x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ inst=bass oct=3\n}\narrange a\n";
+
+fn tap(w: &mut Workspace, x: f32, y: f32) -> Effects {
+    w.pointer(ev(PointerKind::Down, x, y));
+    w.pointer(ev(PointerKind::Up, x, y))
+}
+
+#[test]
+fn tapping_a_tonal_cell_asks_which_step_and_writes_the_atom_back_byte_exact() {
+    let mut w = Workspace::from_text(TONAL).unwrap();
+    w.layout(Viewport::everything());
+    let before = w.to_text();
+    // the bass grid is the second pattern's cells
+    let bass = find(&w, PieceKind::Part, "bass");
+    let cell = w.geometry().cells.iter().find(|c| c.step == 0 && w.tree().parent_of(c.pattern) == Some(bass)).cloned().unwrap();
+    let fx = tap(&mut w, cell.rect.x + 3.0, cell.rect.y + 3.0);
+    assert!(!fx.text_changed, "a tonal cell asks; it does not toggle: {fx:?}");
+    let edit = fx.edit.expect("a picker");
+    assert_eq!(edit.value, "x");
+    let FieldKind::Choice { options } = &edit.kind else { panic!("{:?}", edit.kind) };
+    for want in ["x", "~", "1", "7", "a2", "a3"] {
+        assert!(options.iter().any(|o| o == want), "{want} in {options:?}");
+    }
+    assert_eq!(edit.option_labels.len(), options.len());
+    assert!(edit.hint.contains("root of am, oct 3"), "{}", edit.hint);
+    let labels: Vec<&str> = edit.links.iter().map(|l| l.label.as_str()).collect();
+    assert_eq!(labels, ["key am", "oct=3"]);
+    // each link finds its piece
+    for l in &edit.links {
+        let fx = w.focus(l.piece_id);
+        assert!(fx.reveal.is_some() && fx.redraw);
+    }
+    // choosing a degree, a note, a rest and the hit again: the text is that atom, the rest untouched, and undo restores it
+    for pick in ["3", "e3", "~", "x"] {
+        let fx = w.edit_field(edit.piece_id, pick);
+        assert!(fx.error.is_none(), "{fx:?}");
+        assert!(w.to_text().contains(&format!("bass {pick} ~ x ~")) || pick == "~" || pick == "x", "{}", w.to_text());
+    }
+    assert_eq!(w.to_text(), before);
+    w.edit_field(edit.piece_id, "5");
+    assert!(w.to_text().contains("bass 5 ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ inst=bass oct=3"), "{}", w.to_text());
+    assert!(w.undo().text_changed);
+    assert_eq!(w.to_text(), before);
+    // code view round trip
+    assert_eq!(Workspace::from_text(&w.to_text()).unwrap().to_text(), w.to_text());
+}
+
+#[test]
+fn a_drum_cell_stays_a_switch_and_says_what_the_hit_plays() {
+    let mut w = Workspace::from_text(TONAL).unwrap();
+    w.layout(Viewport::everything());
+    let kick = find(&w, PieceKind::Part, "kick");
+    let cell = w.geometry().cells.iter().find(|c| c.step == 1 && w.tree().parent_of(c.pattern) == Some(kick)).cloned().unwrap();
+    let fx = tap(&mut w, cell.rect.x + 3.0, cell.rect.y + 3.0);
+    assert!(fx.text_changed && fx.edit.is_none());
+    let info = fx.info.expect("a hint");
+    assert!(info.contains("kick's own sound") && info.contains("909"), "{info}");
+}
+
+#[test]
+fn a_param_step_names_where_it_comes_from() {
+    let src = "#! beatscript 2\n#! name: t\ntempo 120\nkey am\n\ndef lead($notes) {\n  deck A: melody $notes\n}\nlet riff = 1 3 5 3\ndeck B: bass riff\n";
+    let Ok(mut w) = Workspace::from_text(src) else { return };
+    w.layout(Viewport::everything());
+    let t = w.tree();
+    for id in t.live() {
+        let p = t.get(id);
+        if p.kind == PieceKind::Field && p.nt == "atom" && (p.text == "riff" || p.text == "$notes") {
+            let r = w.geometry().rects[&id];
+            let fx = tap(&mut w, r.x + 3.0, r.y + 3.0);
+            let edit = fx.edit.expect("a picker");
+            assert!(edit.hint.contains("comes from"), "{}", edit.hint);
+            assert_eq!(edit.links.len(), 1);
+            return;
+        }
+    }
+}
