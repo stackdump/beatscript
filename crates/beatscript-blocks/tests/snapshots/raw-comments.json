@@ -137,9 +137,24 @@
       }
     },
     {
+      "op": "path",
+      "piece_id": 24,
+      "d": "M381.5 136.5 L390.5 136.5 L386 142.5 Z",
+      "fill": "#ffffffff",
+      "stroke": "#ffffffff",
+      "stroke_width": 0.0,
+      "category": "structure",
+      "bbox": {
+        "x": 381.0,
+        "y": 134.0,
+        "w": 10.0,
+        "h": 10.0
+      }
+    },
+    {
       "op": "text",
       "piece_id": 24,
-      "x": 382.0,
+      "x": 396.0,
       "y": 143.55,
       "text": "section",
       "size": 13.0,
@@ -150,13 +165,13 @@
     {
       "op": "path",
       "piece_id": 5,
-      "d": "M439.5 129 L441.5 129 A10 10 0 0 1 441.5 149 L439.5 149 A10 10 0 0 1 439.5 129 Z",
+      "d": "M453.5 129 L455.5 129 A10 10 0 0 1 455.5 149 L453.5 149 A10 10 0 0 1 453.5 129 Z",
       "fill": "#ffffffff",
       "stroke": "#b7b7b7ff",
       "stroke_width": 1.0,
       "category": "value",
       "bbox": {
-        "x": 429.51,
+        "x": 443.51,
         "y": 129.0,
         "w": 22.0,
         "h": 20.0
@@ -165,7 +180,7 @@
     {
       "op": "text",
       "piece_id": 5,
-      "x": 436.51,
+      "x": 450.51,
       "y": 143.2,
       "text": "a",
       "size": 12.0,
@@ -176,20 +191,20 @@
     {
       "op": "highlight",
       "piece_id": 5,
-      "d": "M439.5 129 L441.5 129 A10 10 0 0 1 441.5 149 L439.5 149 A10 10 0 0 1 439.5 129 Z",
+      "d": "M453.5 129 L455.5 129 A10 10 0 0 1 455.5 149 L453.5 149 A10 10 0 0 1 453.5 129 Z",
       "kind": "error",
       "color": "#e5383bff"
     },
     {
       "op": "path",
       "piece_id": 6,
-      "d": "M466.5 129 L468.5 129 A10 10 0 0 1 468.5 149 L466.5 149 A10 10 0 0 1 466.5 129 Z",
+      "d": "M480.5 129 L482.5 129 A10 10 0 0 1 482.5 149 L480.5 149 A10 10 0 0 1 480.5 129 Z",
       "fill": "#ffffffff",
       "stroke": "#b7b7b7ff",
       "stroke_width": 1.0,
       "category": "value",
       "bbox": {
-        "x": 456.51,
+        "x": 470.51,
         "y": 129.0,
         "w": 22.0,
         "h": 20.0
@@ -198,7 +213,7 @@
     {
       "op": "text",
       "piece_id": 6,
-      "x": 463.51,
+      "x": 477.51,
       "y": 143.2,
       "text": "4",
       "size": 12.0,
@@ -209,7 +224,7 @@
     {
       "op": "text",
       "piece_id": 24,
-      "x": 483.51,
+      "x": 497.51,
       "y": 143.55,
       "text": "bars",
       "size": 13.0,
@@ -220,7 +235,7 @@
     {
       "op": "text",
       "piece_id": 24,
-      "x": 513.6,
+      "x": 527.60004,
       "y": 143.55,
       "text": "{",
       "size": 13.0,
@@ -244,9 +259,24 @@
       }
     },
     {
+      "op": "path",
+      "piece_id": 15,
+      "d": "M397.5 170.5 L406.5 170.5 L402 176.5 Z",
+      "fill": "#ffffffff",
+      "stroke": "#ffffffff",
+      "stroke_width": 0.0,
+      "category": "deck",
+      "bbox": {
+        "x": 397.0,
+        "y": 168.0,
+        "w": 10.0,
+        "h": 10.0
+      }
+    },
+    {
       "op": "text",
       "piece_id": 15,
-      "x": 398.0,
+      "x": 412.0,
       "y": 177.55,
       "text": "deck",
       "size": 13.0,
@@ -257,13 +287,13 @@
     {
       "op": "path",
       "piece_id": 14,
-      "d": "M440.6 163 L442.6 163 A10 10 0 0 1 442.6 183 L440.6 183 A10 10 0 0 1 440.6 163 Z",
+      "d": "M454.6 163 L456.6 163 A10 10 0 0 1 456.6 183 L454.6 183 A10 10 0 0 1 454.6 163 Z",
       "fill": "#ffffffff",
       "stroke": "#b7b7b7ff",
       "stroke_width": 1.0,
       "category": "value",
       "bbox": {
-        "x": 430.56,
+        "x": 444.56,
         "y": 163.0,
         "w": 22.0,
         "h": 20.0
@@ -272,7 +302,7 @@
     {
       "op": "text",
       "piece_id": 14,
-      "x": 437.56,
+      "x": 451.56,
       "y": 177.2,
       "text": "A",
       "size": 12.0,
@@ -283,7 +313,7 @@
     {
       "op": "text",
       "piece_id": 15,
-      "x": 454.56,
+      "x": 468.56,
       "y": 177.55,
       "text": ":",
       "size": 13.0,
@@ -415,9 +445,24 @@
       }
     },
     {
+      "op": "path",
+      "piece_id": 23,
+      "d": "M397.5 262.5 L406.5 262.5 L402 268.5 Z",
+      "fill": "#ffffffff",
+      "stroke": "#ffffffff",
+      "stroke_width": 0.0,
+      "category": "structure",
+      "bbox": {
+        "x": 397.0,
+        "y": 260.0,
+        "w": 10.0,
+        "h": 10.0
+      }
+    },
+    {
       "op": "text",
       "piece_id": 23,
-      "x": 398.0,
+      "x": 412.0,
       "y": 269.55,
       "text": "evolve",
       "size": 13.0,
@@ -428,7 +473,7 @@
     {
       "op": "text",
       "piece_id": 23,
-      "x": 441.09,
+      "x": 455.09,
       "y": 269.55,
       "text": "every",
       "size": 13.0,
@@ -439,13 +484,13 @@
     {
       "op": "path",
       "piece_id": 16,
-      "d": "M488.1 255 L490.1 255 A10 10 0 0 1 490.1 275 L488.1 275 A10 10 0 0 1 488.1 255 Z",
+      "d": "M502.1 255 L504.1 255 A10 10 0 0 1 504.1 275 L502.1 275 A10 10 0 0 1 502.1 255 Z",
       "fill": "#ffffffff",
       "stroke": "#b7b7b7ff",
       "stroke_width": 1.0,
       "category": "value",
       "bbox": {
-        "x": 478.07,
+        "x": 492.07,
         "y": 255.0,
         "w": 22.0,
         "h": 20.0
@@ -454,7 +499,7 @@
     {
       "op": "text",
       "piece_id": 16,
-      "x": 485.07,
+      "x": 499.07,
       "y": 269.2,
       "text": "4",
       "size": 12.0,
@@ -465,7 +510,7 @@
     {
       "op": "text",
       "piece_id": 23,
-      "x": 505.07,
+      "x": 519.07,
       "y": 269.55,
       "text": "bars",
       "size": 13.0,
@@ -476,7 +521,7 @@
     {
       "op": "text",
       "piece_id": 23,
-      "x": 535.16003,
+      "x": 549.16003,
       "y": 269.55,
       "text": "{",
       "size": 13.0,
@@ -1141,7 +1186,9 @@
       },
       "category": "comment",
       "kind": "Header",
-      "label": "#! beatscript 2"
+      "label": "#! beatscript 2",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 2,
@@ -1153,7 +1200,9 @@
       },
       "category": "comment",
       "kind": "Comment",
-      "label": "# a note"
+      "label": "# a note",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 4,
@@ -1165,7 +1214,9 @@
       },
       "category": "settings",
       "kind": "Setting",
-      "label": "tempo 120  # fast"
+      "label": "tempo 120  # fast",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 3,
@@ -1177,7 +1228,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "120"
+      "label": "120",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 24,
@@ -1189,31 +1242,37 @@
       },
       "category": "structure",
       "kind": "Section",
-      "label": "section a 4 bars"
+      "label": "section a 4 bars",
+      "collapsible": true,
+      "collapsed": false
     },
     {
       "piece_id": 5,
       "rect": {
-        "x": 429.51,
+        "x": 443.51,
         "y": 129.0,
         "w": 22.0,
         "h": 20.0
       },
       "category": "value",
       "kind": "Field",
-      "label": "a"
+      "label": "a",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 6,
       "rect": {
-        "x": 456.51,
+        "x": 470.51,
         "y": 129.0,
         "w": 22.0,
         "h": 20.0
       },
       "category": "value",
       "kind": "Field",
-      "label": "4"
+      "label": "4",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 15,
@@ -1225,19 +1284,23 @@
       },
       "category": "deck",
       "kind": "DeckLine",
-      "label": "deck A: kick x ~ x ~"
+      "label": "deck A: kick x ~ x ~",
+      "collapsible": true,
+      "collapsed": false
     },
     {
       "piece_id": 14,
       "rect": {
-        "x": 430.56,
+        "x": 444.56,
         "y": 163.0,
         "w": 22.0,
         "h": 20.0
       },
       "category": "value",
       "kind": "Field",
-      "label": "A"
+      "label": "A",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 13,
@@ -1249,7 +1312,9 @@
       },
       "category": "part",
       "kind": "Part",
-      "label": "kick x ~ x ~"
+      "label": "kick x ~ x ~",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 7,
@@ -1261,7 +1326,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "kick"
+      "label": "kick",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 12,
@@ -1273,7 +1340,9 @@
       },
       "category": "pattern",
       "kind": "Pattern",
-      "label": "x ~ x ~"
+      "label": "x ~ x ~",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 8,
@@ -1285,7 +1354,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "x"
+      "label": "x",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 9,
@@ -1297,7 +1368,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "~"
+      "label": "~",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 10,
@@ -1309,7 +1382,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "x"
+      "label": "x",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 11,
@@ -1321,7 +1396,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "~"
+      "label": "~",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 23,
@@ -1333,19 +1410,23 @@
       },
       "category": "structure",
       "kind": "Evolve",
-      "label": "evolve every 4 bars"
+      "label": "evolve every 4 bars",
+      "collapsible": true,
+      "collapsed": false
     },
     {
       "piece_id": 16,
       "rect": {
-        "x": 478.07,
+        "x": 492.07,
         "y": 255.0,
         "w": 22.0,
         "h": 20.0
       },
       "category": "value",
       "kind": "Field",
-      "label": "4"
+      "label": "4",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 20,
@@ -1357,7 +1438,9 @@
       },
       "category": "part",
       "kind": "Rule",
-      "label": "kick: rotate 1"
+      "label": "kick: rotate 1",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 17,
@@ -1369,7 +1452,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "kick"
+      "label": "kick",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 19,
@@ -1381,7 +1466,9 @@
       },
       "category": "part",
       "kind": "Op",
-      "label": "rotate 1"
+      "label": "rotate 1",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 18,
@@ -1393,7 +1480,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "1"
+      "label": "1",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 22,
@@ -1405,7 +1494,9 @@
       },
       "category": "part",
       "kind": "Rule",
-      "label": "stop when gen == 4"
+      "label": "stop when gen == 4",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 21,
@@ -1417,7 +1508,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "== 4"
+      "label": "== 4",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 25,
@@ -1429,7 +1522,17 @@
       },
       "category": "raw",
       "kind": "Raw",
-      "label": "arrange"
+      "label": "arrange",
+      "collapsible": false,
+      "collapsed": false
     }
-  ]
+  ],
+  "focus": null,
+  "crumbs": [],
+  "palette_panel": {
+    "x": 0.0,
+    "y": 0.0,
+    "w": 344.0,
+    "h": 800.0
+  }
 }
