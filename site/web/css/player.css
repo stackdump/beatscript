@@ -119,6 +119,9 @@ canvas.vis { display: block; width: 160px; height: 56px; image-rendering: pixela
 /* ---- the playlist ------------------------------------------------------------------------------------------------------------ */
 .plist-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 6px; }
 .plist-tools .pbtn { min-height: 26px; font-size: 11px; }
+.plist-tools .gsel { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--lcd-amber); text-transform: uppercase; letter-spacing: .04em; }
+.plist-tools .gsel select { min-height: 26px; font-size: 12px; max-width: 9.5em; }
+@media (max-width: 640px) { .plist-tools .pbtn, .plist-tools .gsel select { min-height: 44px; } .plist-tools .gsel select { font-size: 16px; } }
 .locks { display: inline-flex; flex-wrap: wrap; gap: 3px; margin-left: auto; }
 .lk { font: 10px/1 var(--mono); color: var(--pl-dim); background: var(--pl-bg); border: 1px solid #22304a; border-radius: 2px; padding: 4px 6px; cursor: pointer; min-height: 24px; }
 .lk::before { content: "○ "; }
