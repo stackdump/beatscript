@@ -157,7 +157,7 @@ export class BlocksView {
     for (const id of THEME_IDS) {
       const t = THEMES[id];
       menu.append(h('button', { type: 'button', class: 'blk-style-opt', role: 'radio', 'aria-checked': String(id === this.themeId), 'data-theme': id },
-        h('span', { class: 'blk-sw', 'aria-hidden': 'true' }, ...t.swatch.map((c) => h('i', { style: `background:${c}` }))),
+        h('span', { class: 'blk-sw', 'aria-hidden': 'true' }, ...t.swatch.map((c) => { const i = h('i', {}); i.style.background = c; return i; })), // the CSSOM, not a style attribute: the page's CSP has no 'unsafe-inline' for styles
         h('span', { class: 'blk-style-txt' }, h('b', {}, t.name), h('small', {}, t.blurb))));
     }
     this.soundBox = h('button', { type: 'button', class: 'blk-style-opt blk-style-snd', role: 'switch', 'aria-checked': String(this.soundOn) },
