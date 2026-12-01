@@ -14,6 +14,10 @@ Status: **contract v1**, implemented on branch `feat/blocks-core`. The names bel
 variants may be added; none will be renamed or removed without a version bump of `CONTRACT_VERSION` (now `1`). A host
 skips JSON fields and op tags it does not know.
 
+## Core directives
+
+Blocks are derived from a syntax graph of the entire grammar. Every EBNF production is a node; a *cut* chooses where block boundaries fall (repetition → draggable stacks, alternation → slots/dropdowns, terminals → fields). The cut is a declared, versioned config, so grammar + cut config → blocks is a pure, deterministic function: the same inputs always yield the same block set. Taste calls (grouping, naming, which rules are fields vs blocks) may be proposed by a model, but only take effect once committed to the cut config. Cuts are validated by text→blocks→text round-tripping every example with unchanged CIDs, and may be scored (e.g. block count per typical program) to choose between candidates.
+
 ## The Rust API
 
 ```rust
