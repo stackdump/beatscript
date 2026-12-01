@@ -82,9 +82,11 @@ try {
   check('the logo and the example picker are shown', (await one('.brand-mark')).shown && (await one('#examples')).shown && (await one('#btn-menu')).shown);
   await tap('#btn-menu');
   await sleep(150);
-  const items = (await boxes('#tools .tb')).filter((b) => b.shown);
-  check(`the menu lists the eleven tools, each with its label, 44 px high, on screen (${items.map((b) => b.text.replace(/\s+/g, ' ')).join(', ')})`,
-    items.length === 11 && items.every((b) => b.h >= 44 && b.x >= 0 && b.right <= W + 0.5 && /[a-z]{2,}/.test(b.text)), JSON.stringify(items.map((b) => [b.id, b.text, b.h])));
+  // the priority-plus bar (fit.js): on a phone no tool fits beside the logo and the picker, so the menu has every one shown
+  const items = (await boxes('#tools-more .tb')).filter((b) => b.shown);
+  const tools = await page.eval('[...document.querySelectorAll("#tools .tb, #tools-more .tb")].filter((t) => !t.hidden).length');
+  check(`the menu lists the ${tools} tools, each with its label, 44 px high, on screen (${items.map((b) => b.text.replace(/\s+/g, ' ')).join(', ')})`,
+    items.length === tools && items.every((b) => b.h >= 44 && b.x >= 0 && b.right <= W + 0.5 && /[a-z]{2,}/.test(b.text)), JSON.stringify(items.map((b) => [b.id, b.text, b.h])));
   await shot('menu');
   await tap('#btn-menu');
   await sleep(100);
@@ -128,7 +130,7 @@ try {
   const segs = await boxes('#t-source button');
   const rng = await one('#level');
   check('the caret opens the sheet: the engine / stream toggle and the level', src.shown && lvl.shown, JSON.stringify({ src, lvl }));
-  check(`the toggle's buttons are 44 px and say engine and stream in full (${segs.map((b) => `${b.text} ${Math.round(b.w)}x${Math.round(b.h)}`).join(', ')})`, segs.length === 2 && segs.every((b) => b.h >= 44 && b.w >= 44 && !b.cut) && segs[0].text === 'engine' && segs[1].text === 'stream', JSON.stringify(segs));
+  check(`the toggle's buttons are 44 px and say engine, stream and render in full (${segs.map((b) => `${b.text} ${Math.round(b.w)}x${Math.round(b.h)}`).join(', ')})`, segs.length === 3 && segs.every((b) => b.h >= 44 && b.w >= 44 && !b.cut) && segs.map((b) => b.text).join() === 'engine,stream,render', JSON.stringify(segs));
   check(`the level slider is 44 px high (${Math.round(rng.h)})`, rng.shown && rng.h >= 44, JSON.stringify(rng));
   check('the sheet fits the screen and nothing in it is cut off', src.right <= W + 0.5 && lvl.right <= W + 0.5 && !(await page.eval('document.documentElement.scrollWidth > document.documentElement.clientWidth')) && !(await boxes('#transport *:not(.sr)')).some((b) => b.shown && b.cut), JSON.stringify((await boxes('#transport *:not(.sr)')).filter((b) => b.cut)));
   check('the caret turns over (aria-expanded)', (await page.eval('document.getElementById("btn-decks").getAttribute("aria-expanded")')) === 'true');

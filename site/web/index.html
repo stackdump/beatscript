@@ -30,7 +30,6 @@
       <select id="examples" aria-label="Examples"><option value="">examples</option></select>
     </label>
     <span class="spacer"></span>
-    <button type="button" class="tb tb-menu" id="btn-menu" aria-expanded="false" aria-controls="tools" aria-haspopup="true" title="Menu: fmt, share, open, export, generate, compose, mcp, mobile, marks, docs, radio, account"><span class="gl-ic" aria-hidden="true">☰</span><span class="lbl-m">menu</span></button>
     <div class="tools" id="tools">
     <button type="button" class="tb" id="btn-fmt" title="Format: the canonical text"><span class="gl-ic" aria-hidden="true">{ }</span><span class="lbl">fmt</span></button>
     <button type="button" class="tb" id="btn-share" title="Share: a link that seals its own text"><span class="gl-ic" aria-hidden="true">↗</span><span class="lbl">share</span></button>
@@ -47,6 +46,9 @@
     <a class="tb" id="lnk-radio" href="/radio" title="Radio: endless stations, position N always the same track"><span class="gl-ic" aria-hidden="true">&#x25CE;</span><span class="lbl">radio</span></a>
     <button type="button" class="tb" id="btn-user" title="Sign in" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">◉</span><span class="lbl" id="user-lbl">sign in</span></button>
     </div>
+    <button type="button" class="tb tb-menu" id="btn-menu" aria-expanded="false" aria-controls="tools-more" aria-haspopup="true" title="More: the tools that do not fit the bar"><span class="gl-ic" aria-hidden="true">☰</span><span class="lbl-m">menu</span></button>
+    <!-- the tools that do not fit the bar, moved here by js/fit.js lowest priority first (the same elements) -->
+    <div class="tools-more" id="tools-more"></div>
   </header>
 
   <div class="hdr" id="hdr">
@@ -95,6 +97,9 @@
       <button type="button" aria-pressed="false" data-src="stream" id="src-stream" title="The server's render, streamed">stream</button>
       <button type="button" aria-pressed="false" data-src="render" id="src-render" title="Render the whole track in this browser first, then play it as one audio file">render</button>
     </div>
+    <label class="t-source-pick" id="t-source-pick"><span class="sr">Sound source</span>
+      <select id="t-source-sel" aria-label="Sound source"><option value="engine">engine</option><option value="stream">stream</option><option value="render">render</option></select>
+    </label>
     <span class="rd-ctl" id="rd-ctl" hidden>
       <button type="button" class="tb tb-sm rd-pause" id="rd-pause" aria-label="Pause" title="Pause the render"><svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10"/><rect x="9" y="3" width="3" height="10"/></svg><svg class="ic-resume" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg></button>
       <input type="range" class="rd-seek" id="rd-seek" min="0" max="1" step="0.01" value="0" aria-label="Position in the render">

@@ -4097,3 +4097,19 @@ test('blocks-model: on a phone the starting camera puts the program just right o
   assert.equal(bm.fitCamera(cam, list, 1280), cam, 'a wide screen keeps the camera');
   assert.equal(bm.fitCamera(cam, { ops: [] }, 390), cam, 'no bounds: kept');
 });
+
+test('fit: the priority-plus top bar drops the lowest priority first, the rightmost of equals first; enough to free the excess', async () => {
+  const { dropOrder, countToDrop, TOOL_PRIORITY, BAR_STEPS } = await J('fit.js');
+  const ids = ['btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-marks', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-user'];
+  const order = dropOrder(ids);
+  assert.deepEqual(order.slice(0, 3), ['lnk-radio', 'lnk-grammar', 'lnk-docs']);
+  // fmt, share, open and export are the last to go; sign in goes only before them
+  assert.deepEqual(order.slice(-5), ['btn-user', 'btn-export', 'btn-open', 'btn-share', 'btn-fmt']);
+  assert.ok(ids.every((id) => TOOL_PRIORITY[id] > 0));
+  const widths = Object.fromEntries(ids.map((id) => [id, 70]));
+  assert.equal(countToDrop(order, widths, 0, 8, 78), 0, 'nothing over: nothing moves');
+  // 1 px over: the menu button (78 + 8) comes in, so two 70 px tools (78 each) must leave
+  assert.equal(countToDrop(order, widths, 1, 8, 78), 2);
+  assert.equal(countToDrop(order, widths, 10000, 8, 78), ids.length, 'never more than there are');
+  assert.deepEqual(BAR_STEPS, ['fit-legal', 'fit-hint', 'fit-source', 'fit-status', 'fit-meta']);
+});
