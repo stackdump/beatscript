@@ -99,3 +99,80 @@ fn arrange_combinations_are_pieces() {
     assert_eq!(t.live().iter().filter(|id| t.get(**id).kind == PieceKind::Combine).count(), 2);
     assert!(t.live().iter().all(|id| t.get(*id).kind != PieceKind::Raw));
 }
+
+/// Arrange mutations: a C-block whose body is lines of section names and `~`/`@` mutation lines, and whose tail after the
+/// `}` (`loop 4 then outro end`) is a foot of its own.
+const MUTATIONS: &str = "#! beatscript 2\ntempo 126\n\nsection intro 4 bars {\n  deck A: kick x ~ ~ ~\n}\nsection drop 8 bars {\n  deck A: kick x ~ x ~\n}\nsection outro 4 bars {\n  deck A: kick x ~ ~ ~\n}\nlet hats = x x x x\nlet acid_a = c2 ~ c3 ~\nlet hoov = c4 e4 g4 ~\narrange {\n  intro drop\n  ~ acid_a rot 2 | accent 0.2, hoov up 2\n  drop\n  ~3 control off  # quiet from the third pass\n  @ hoov rev\n  drop\n} loop 4 then outro end\n";
+
+#[test]
+fn an_arrange_block_is_a_c_block_with_a_foot_and_keeps_its_cid() {
+    let env = beatscript_blocks::env::env();
+    let mut w = Workspace::from_text(MUTATIONS).unwrap();
+    assert_eq!(w.to_text(), djlive::format::format(MUTATIONS, &env).unwrap());
+    assert_eq!(w.cid(), beatscript_blocks::env::cid_of(MUTATIONS).unwrap());
+    let t = w.tree();
+    assert!(t.live().iter().all(|id| !matches!(t.get(*id).kind, PieceKind::Raw | PieceKind::RawValue)), "nothing in this program is raw");
+    let block = find(&w, PieceKind::ArrangeBlock, "arrange {");
+    assert_eq!(t.get(block).category(), Category::Structure);
+    let Some(SegKind::Stack { items, accepts }) = t.get(block).segs.iter().map(|s| &s.kind).find(|k| matches!(k, SegKind::Stack { .. })) else { panic!("a mouth") };
+    assert_eq!(*accepts, "arr_gap");
+    let items = items.clone();
+    let kinds: Vec<PieceKind> = items.iter().map(|c| t.get(*c).kind).collect();
+    assert_eq!(kinds, vec![PieceKind::ArrLine, PieceKind::Mutation, PieceKind::ArrLine, PieceKind::Mutation, PieceKind::Mutation, PieceKind::ArrLine]);
+    // the mutation's targets and ops are pieces: `acid_a` `rot 2 | accent 0.2`, `hoov` `up 2`
+    let m = items[1];
+    let ops: Vec<String> = t.subtree(m).into_iter().filter(|c| t.get(*c).kind == PieceKind::Op).map(|c| piece_text(t, c)).collect();
+    assert_eq!(ops, vec!["rot 2", "accent 0.2", "up 2"]);
+    // the foot: `loop`, a count field, `then`, the coda's names, `end`; drawn under the body
+    let foot_count = t.get(block).children().into_iter().find(|c| t.get(*c).kind == PieceKind::Field && t.get(*c).text == "4").expect("the pass count is a field");
+    let dl = w.layout(vp());
+    let r = w.geometry().rects[&block];
+    let body_bottom = items.iter().map(|c| w.geometry().rects[c].y + w.geometry().rects[c].h).fold(0.0f32, f32::max);
+    let loop_y = dl.ops.iter().find_map(|o| match o { Op::Text { piece_id, text, y, .. } if *piece_id == block && text == "loop" => Some(*y), _ => None }).expect("the foot says loop");
+    assert!(loop_y > body_bottom && loop_y < r.y + r.h, "the foot is under the body: {loop_y} in ({body_bottom}, {})", r.y + r.h);
+    // the count edits like any number, and the text says so
+    let fx = w.edit_field(foot_count, "6");
+    assert!(fx.text_changed, "{fx:?}");
+    assert!(w.to_text().contains("} loop 6 then outro end\n"));
+    w.undo();
+    assert_eq!(w.cid(), beatscript_blocks::env::cid_of(MUTATIONS).unwrap());
+}
+
+#[test]
+fn an_arrange_block_takes_names_and_mutations_but_not_statements() {
+    let mut w = Workspace::from_text(MUTATIONS).unwrap();
+    w.layout(vp());
+    let block = find(&w, PieceKind::ArrangeBlock, "arrange {");
+    let si = w.tree().get(block).segs.iter().position(|s| matches!(s.kind, SegKind::Stack { .. })).unwrap();
+    // a section's statement does not go in
+    let deck = find(&w, PieceKind::DeckLine, "deck A: kick x ~ x ~");
+    let text = w.to_text();
+    let fx = w.move_piece(deck, Place::In { parent: block, seg: si, index: 0 });
+    assert!(fx.error.is_some() && w.to_text() == text, "{fx:?}");
+    // a mutation line moves within the body, and the program reads
+    let m = find(&w, PieceKind::Mutation, "@ hoov rev");
+    let fx = w.move_piece(m, Place::In { parent: block, seg: si, index: 0 });
+    assert!(fx.error.is_none() && fx.text_changed, "{fx:?}");
+    assert!(w.to_text().contains("arrange {\n  @ hoov rev\n"), "{}", w.to_text());
+    w.undo();
+    assert_eq!(w.to_text(), text);
+}
+
+#[test]
+fn named_and_bare_arrange_blocks_and_their_tails() {
+    for (src, tail) in [
+        ("arrange {\n  intro\n}\n", "}\n"),
+        ("arrange {\n  intro\n} loop\n", "} loop\n"),
+        ("arrange {\n  intro\n} end\n", "}\n"), // `end` is the default: the formatter drops it
+        ("arrange {\n  intro\n  ~ hats thin 0.25\n} loop 2 then end\n", "} loop 2 then end\n"),
+        ("arrange main: {\n  intro\n  ~ control on\n} then outro\n", "} then outro\n"),
+    ] {
+        let prog = format!("#! beatscript 2\ntempo 120\n\nsection intro 4 bars {{\n  deck A: kick x ~ ~ ~\n}}\nsection outro 4 bars {{\n  deck A: kick x ~ ~ ~\n}}\nlet hats = x x x x\n{src}");
+        let w = Workspace::from_text(&prog).unwrap_or_else(|d| panic!("{src}: {d:?}"));
+        assert_eq!(w.cid(), beatscript_blocks::env::cid_of(&prog).unwrap(), "{src}");
+        assert!(w.to_text().ends_with(tail), "{src}");
+        let t = w.tree();
+        assert!(t.live().iter().any(|id| t.get(*id).kind == PieceKind::ArrangeBlock), "{src}: {}", w.to_text());
+        assert!(t.live().iter().all(|id| t.get(*id).kind != PieceKind::Raw), "{src}");
+    }
+}

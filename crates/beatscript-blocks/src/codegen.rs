@@ -63,6 +63,9 @@ pub const KINDS: &[(&str, &str, &str, bool)] = &[
     ("MixLine", "mixitem", "Control", true),
     ("Station", "station", "Structure", true),
     ("Item", "station_line", "Structure", true),
+    ("ArrangeBlock", "arrange_block", "Structure", true),
+    ("ArrLine", "arr_gap", "Structure", true),
+    ("Mutation", "mutation", "Part", true),
 ];
 
 /// v1's decision for every nonterminal reachable from `statement` (and a few beside it).
@@ -160,7 +163,14 @@ pub const COVERAGE: &[(&str, Class)] = &[
     ("sexpr", Class::Field),
     ("end", Class::Piece("End")),
     ("loop", Class::Piece("Loop")),
-    ("arrange_block", Class::Raw),
+    // arrange mutations: a C-block whose body is lines of section names and `~`/`@` mutation lines, its tail a foot
+    ("arrange_block", Class::Piece("ArrangeBlock")),
+    ("arr_gap", Class::Piece("ArrLine")),
+    ("mutation", Class::Piece("Mutation")),
+    ("switch", Class::Inline),
+    ("mut_target", Class::Field),
+    ("mut_op", Class::Inline),
+    ("block_end", Class::Inline),
     // music from elsewhere (seeds, generator calls, stored programs, phrase templates): one field's text (`section x
     // from ...`, `arrange from ...`, `use ... as x`, a station's `from`)
     ("ref", Class::Field),

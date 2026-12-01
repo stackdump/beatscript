@@ -18,6 +18,7 @@ const TEMPLATES: &[(&str, &str, Tpl)] = &[
     ("Blocks", "repeat 4 every 4 bars {\n}\n", Tpl::Block),
     ("Blocks", "let groove = x ~ x ~ x ~ x ~", Tpl::Statement),
     ("Blocks", "arrange verse", Tpl::Statement),
+    ("Blocks", "arrange {\n  verse\n  ~ groove thin 0.25\n} loop 2 then end\n", Tpl::Block),
     ("Deck", "deck A: kick x ~ ~ ~ x ~ ~ ~", Tpl::Statement),
     ("Parts", "snare ~ ~ ~ ~ x ~ ~ ~", Tpl::Part),
     ("Parts", "hihat x x x x x x x x", Tpl::Part),

@@ -374,7 +374,10 @@ impl<'a> Layouter<'a> {
                 }
             }
             let mh = mh.max(24.0);
-            ((hw + 2.0 * PAD + self.chev(id)).max(ARM + mw + 8.0).max(170.0), head + mh + FOOT)
+            // a foot (an arrange block's tail) is a row of its own under the body
+            let (fw, fh) = self.inline_size(id, si + 1, p.segs.len());
+            let foot = if fw > 0.0 { (fh + 10.0).max(ROW_H - 6.0) } else { FOOT };
+            ((hw + 2.0 * PAD + self.chev(id)).max(ARM + mw + 8.0).max(fw + 2.0 * PAD).max(170.0), head + mh + foot)
         } else if let Some(li) = p.segs.iter().position(|s| matches!(s.kind, SegKind::List { dir: Dir::Column, .. })) {
             let (hw, hh) = self.inline_size(id, 0, li);
             let head = (hh + 12.0).max(ROW_H);
@@ -622,7 +625,9 @@ impl<'a> Layouter<'a> {
                 if let Some(si) = p.segs.iter().position(|s| matches!(s.kind, SegKind::Stack { .. })) {
                     let (_, hh) = self.inline_size(id, 0, si);
                     let head = (hh + 12.0).max(ROW_H);
-                    let mouth = h - head - FOOT;
+                    let (fw, fh) = self.inline_size(id, si + 1, p.segs.len());
+                    let foot = if fw > 0.0 { (fh + 10.0).max(ROW_H - 6.0) } else { FOOT };
+                    let mouth = h - head - foot;
                     let d = c_block(r, head, mouth, true);
                     self.path(id, d.clone(), fill, cat, r);
                     if cw > 0.0 {
@@ -637,6 +642,9 @@ impl<'a> Layouter<'a> {
                             cy += self.statement(*c, mx, cy);
                         }
                         self.target(Place::In { parent: id, seg: si, index: items.len() }, accepts, true, true, mx, cy, 120.0);
+                    }
+                    if fw > 0.0 {
+                        self.inline(id, si + 1, p.segs.len(), x + PAD, y + h - foot / 2.0, cat);
                     }
                     self.mark(id, &d);
                 } else if let Some(li) = p.segs.iter().position(|s| matches!(s.kind, SegKind::List { dir: Dir::Column, .. })) {

@@ -418,6 +418,11 @@ pub fn block_head(t: &mut Tree, head: &str) -> Option<(PieceKind, &'static str, 
             Some((PieceKind::Evolve, "evolve", vec![kw("evolve"), kw("every"), child(a), kw("bars")], "rule", Some(rule)))
         }
         ["station"] => Some((PieceKind::Station, "station", vec![kw("station")], "station_line", Some(station_line))),
+        ["arrange"] => Some((PieceKind::ArrangeBlock, "arrange_block", vec![kw("arrange")], "arr_gap", Some(arr_line))),
+        ["arrange", n] if n.ends_with(':') && vocab::is_name(n.trim_end_matches(':')) => {
+            let id = name(t, "NAME", n.trim_end_matches(':'))?;
+            Some((PieceKind::ArrangeBlock, "arrange_block", vec![kw("arrange"), child(id), glued(SegKind::Kw(":".into()))], "arr_gap", Some(arr_line)))
+        }
         _ if head == "mix" || head.ends_with(": mix") => {
             // `[timing:] [control:] mix {`
             let mut segs = Vec::new();
@@ -561,4 +566,113 @@ fn station_line(t: &mut Tree, code: &str) -> Option<u32> {
     }
     let f = text(t, if w == "from" { "gen" } else if w == "next" { "step" } else { "NAME" }, rest);
     Some(piece(t, PieceKind::Item, "station_line", vec![kw(w), child(f)]))
+}
+
+// == arrange mutations ==
+
+/// A line of an arrange block's body: section names in order, or a mutation (`~ acid_a rot 2 | accent 0.2, hoov up 2`,
+/// `@ hoov rev`, `~3 control off`).
+pub fn arr_line(t: &mut Tree, code: &str) -> Option<u32> {
+    if code.starts_with('~') || code.starts_with('@') {
+        return mutation(t, code);
+    }
+    let mut items = Vec::new();
+    for s in split_top(code, " ") {
+        items.push(sexpr(t, s)?);
+    }
+    if items.is_empty() {
+        return None;
+    }
+    let id = piece(t, PieceKind::ArrLine, "arr_gap", vec![Seg { sp: false, kind: SegKind::List { items, sep: " ".into(), accepts: "sexpr", dir: Dir::Row } }]);
+    (piece_text(t, id) == code).then_some(id)
+}
+
+/// `~`/`@` [N], then a switch (`control [NAME] on|off`) or targets each with their ops (`target op | op, target op`).
+fn mutation(t: &mut Tree, code: &str) -> Option<u32> {
+    let (pre, rest) = code.split_once(' ')?;
+    let (sym, n) = pre.split_at(1);
+    let mut segs = vec![Seg { sp: false, kind: SegKind::Kw(sym.to_string()) }];
+    if !n.is_empty() {
+        n.parse::<u32>().ok()?;
+        segs.push(glued(SegKind::Child(t.field("INT", n, FieldKind::Number))));
+    }
+    let w: Vec<&str> = rest.split(' ').collect();
+    if w[0] == "control" {
+        segs.push(kw("control"));
+        let (who, onoff) = match w.as_slice() {
+            ["control", v] => (None, *v),
+            ["control", who, v] => (Some(*who), *v),
+            _ => return None,
+        };
+        if let Some(who) = who {
+            segs.push(child(name(t, "NAME", who)?));
+        }
+        if !matches!(onoff, "on" | "off") {
+            return None;
+        }
+        segs.push(child(t.field("switch", onoff, FieldKind::Choice { options: vec!["on".into(), "off".into()] })));
+    } else {
+        for (i, clause) in split_top(rest, ", ").into_iter().enumerate() {
+            let (target, ops) = clause.split_once(' ')?;
+            if i > 0 {
+                segs.push(glued(SegKind::Kw(",".into())));
+            }
+            segs.push(child(t.field("mut_target", target, FieldKind::Text)));
+            let mut items = Vec::new();
+            for o in split_top(ops, " | ") {
+                items.push(mut_op(t, o)?);
+            }
+            segs.push(Seg { sp: true, kind: SegKind::List { items, sep: " | ".into(), accepts: "mut_op", dir: Dir::Row } });
+        }
+    }
+    let id = piece(t, PieceKind::Mutation, "mutation", segs);
+    (piece_text(t, id) == code).then_some(id)
+}
+
+/// One mutation operator: its word, then its arguments (numbers, or names such as `morph b 0.5`, `jux rev`).
+fn mut_op(t: &mut Tree, s: &str) -> Option<u32> {
+    let mut words = s.split(' ');
+    let word = words.next()?;
+    if !vocab::is_name(word) {
+        return None;
+    }
+    let mut segs = vec![kw(word)];
+    for a in words {
+        let f = if a.parse::<f64>().is_ok() { num(t, "NUMBER", a) } else { name(t, "NAME", a)? };
+        segs.push(child(f));
+    }
+    let id = piece(t, PieceKind::Op, "mut_op", segs);
+    (piece_text(t, id) == s).then_some(id)
+}
+
+/// What follows an arrange block's `}`: `end`, `loop`, `loop N [then NAME... end]` (unnamed), or `then NAME`, `loop [N]`,
+/// `end` (named). The pass count is a number field, the coda's sections a row of names.
+pub fn arrange_foot(t: &mut Tree, tail: &str, named: bool) -> Option<Vec<Seg>> {
+    let w: Vec<&str> = tail.split(' ').collect();
+    let mut segs = Vec::new();
+    match w.as_slice() {
+        ["end"] => segs.push(kw("end")),
+        ["loop"] => segs.push(kw("loop")),
+        ["loop", n] if n.parse::<u32>().is_ok() => {
+            segs.push(kw("loop"));
+            segs.push(child(t.field("INT", n, FieldKind::Number)));
+        }
+        ["then", n] if named => {
+            segs.push(kw("then"));
+            segs.push(child(name(t, "NAME", n)?));
+        }
+        ["loop", n, "then", rest @ .., "end"] if !named && n.parse::<u32>().is_ok() => {
+            segs.push(kw("loop"));
+            segs.push(child(t.field("INT", n, FieldKind::Number)));
+            segs.push(kw("then"));
+            let mut items = Vec::new();
+            for s in rest {
+                items.push(sexpr(t, s)?);
+            }
+            segs.push(Seg { sp: true, kind: SegKind::List { items, sep: " ".into(), accepts: "sexpr", dir: Dir::Row } });
+            segs.push(kw("end"));
+        }
+        _ => return None,
+    }
+    Some(segs)
 }
