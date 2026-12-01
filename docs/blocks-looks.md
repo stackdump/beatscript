@@ -12,7 +12,9 @@ Sounds are a separate switch in the same menu (`beatscript.blocksSound`), **off 
 | Modern | `c` | soft sheen and shadow, a lift under the mouse, a press you can feel on touch, a ring around a section that starts, a combo chip |
 | Classic | `classic` | the look Blocks shipped with, unchanged, no effects |
 
-`?blocks-theme=a|b|c|classic` picks a look for one page load without storing it (links for comparing).
+`?blocks-theme=a|b|c|classic` picks a look for one page load without storing it (links for comparing), and `?view=blocks` opens
+the Blocks view for one load. Together with `?cid=` they make a link that shows a program in a look:
+`https://beatscript.app/?cid=<cid>&view=blocks&blocks-theme=b`.
 
 A look is a layer over the workspace's display list (`docs/blocks.md`). It changes how ops are painted and what happens
 when a piece lands. It never changes a position, a size, a hit area, the snapping or the text, so **the CID is the

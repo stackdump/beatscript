@@ -53,7 +53,8 @@ export class BlocksView {
     this.app = app;
     this.root = root;
     this.tabs = tabs;
-    this.view = viewOf(prefGet('editorView', 'code'));
+    // ?view=blocks opens Blocks for this load (a link to show a program as pieces); it is not stored: the toggle's choice is
+    this.view = /(?:^|[?&])view=blocks(?:&|$)/.test(location.search) ? 'blocks' : viewOf(prefGet('editorView', 'code'));
     this.pkg = null; // {mod, kind}
     this.ws = null; // the Workspace
     this.wsText = null; // the text the workspace holds
