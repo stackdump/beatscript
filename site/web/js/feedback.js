@@ -43,7 +43,7 @@ export function feedbackBody(panels) {
     }
   });
   out.push(h('label', {}, 'Kind ', kind), h('label', {}, text), count);
-  if (app.cid) out.push(h('label', { class: 'note' }, cidBox, ' Include the program I am looking at (its CID, ', h('code', {}, app.cid.slice(0, 12) + '…'), ')'));
+  if (app.cid) out.push(h('label', { class: 'note fb-cid' }, cidBox, h('span', {}, 'Include the program I am looking at (its CID ', h('code', {}, app.cid.slice(0, 12) + '…'), ')')));
   out.push(h('p', { class: 'note' }, 'Sent: your message, its kind, this page\'s address and the app version. Nothing about your device, and no IP address is stored.'), how, send, status,
     h('p', { class: 'note' }, h('a', { href: '/privacy#feedback', class: 'link', target: '_blank', rel: 'noopener' }, 'Privacy: what is kept')));
   return out;

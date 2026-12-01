@@ -280,6 +280,8 @@ a.tb { text-decoration: none; color: inherit; }
 .drawer .row { display: flex; gap: 8px; } .drawer .row > * { flex: 1; min-width: 0; }
 .drawer .note { color: var(--dim); font-size: 12.5px; line-height: 1.5; margin: 0; }
 .drawer .note.warn { color: var(--warn); }
+.drawer label.fb-cid { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; }
+.drawer label.fb-cid input { margin: 2px 0 0; flex: none; }
 .drawer .note.legal { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .drawer .note.legal a { display: inline-flex; align-items: center; min-height: 24px; }
 .drawer pre.acct-key { user-select: all; -webkit-user-select: all; }
