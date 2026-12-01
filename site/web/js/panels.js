@@ -347,9 +347,25 @@ export class Panels {
     else out.push(h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => { try { await app.api.revokeTokens(); this.wipeToken(); app.toast('All your MCP tokens and app connections are revoked.', 'ok'); if (this.reloadConnections) this.reloadConnections(); } catch (e) { app.showError(e); } } }, 'Revoke all my tokens'));
     out.push(result);
     out.push(h('p', { class: 'note' }, 'Or connect without a token: claude.ai and Claude Code sign in by OAuth. Add ', h('code', {}, `${origin.replace(/\/$/, '')}/mcp`), ' as a connector (or ', h('code', {}, `claude mcp add --transport http beatscript ${origin.replace(/\/$/, '')}/mcp`), ') and approve it here when asked.'));
+    out.push(this.connectClaudeView());
     if (app.user) out.push(this.connectionsView());
     out.push(h('p', { class: 'note' }, 'Read-only tools (check, fmt, share, open, instruments, list_examples) need no token. Docs for assistants: ', h('a', { href: '/llms.txt', class: 'link' }, '/llms.txt'), '.'));
     return out;
+  }
+
+  /** claude.ai's install link for an unlisted connector: opens "Add custom connector" prefilled with this site's /mcp. */
+  connectClaudeUrl() {
+    const mcp = `${location.origin.replace(/\/$/, '')}/mcp`;
+    return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=BeatScript&connectorUrl=${encodeURIComponent(mcp)}`;
+  }
+
+  connectClaudeView() {
+    const signedIn = !!this.app.user;
+    return h('div', { class: 'connect-claude' },
+      h('a', { class: 'tb primary', id: 'connect-claude', href: this.connectClaudeUrl(), target: '_blank', rel: 'noopener' }, 'Connect to Claude'),
+      h('p', { class: 'note' }, signedIn
+        ? 'After Add, approve the sign-in in this tab: the BeatScript account signed in here is the one Claude drives.'
+        : h('span', { class: 'warn' }, 'This tab is not signed in. Sign in first, then connect: Claude drives the account this tab is signed in to, and a different one fails with no_session.')));
   }
 
   /** The signed-in account's OAuth connections (each with Disconnect) and pasted tokens (when each was made). */
