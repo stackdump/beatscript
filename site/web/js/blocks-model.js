@@ -46,6 +46,22 @@ export function zoomAt(cam, cx, cy, factor) {
   return { x: w.x - cx / zoom, y: w.y - cy / zoom, zoom };
 }
 
+/** What a grid cell op writes in itself: the pitch of a lit cell (c3, 3, V) at a size that fits the cell, else null (a rest, a plain x). */
+export function cellLabel(op) {
+  if (!op || !op.on || typeof op.label !== 'string' || !op.label) return null;
+  return { text: op.label, size: op.label.length > 2 ? 8 : 10 };
+}
+
+/** The camera that has the world rect `r` in view: unchanged when it already is (with a margin), else centred on it. */
+export function reveal(cam, r, cssW, cssH) {
+  const m = 24;
+  const a = toCss(cam, r.x, r.y);
+  const w = r.w * cam.zoom;
+  const h = r.h * cam.zoom;
+  if (a.x >= m && a.y >= m && a.x + w <= cssW - m && a.y + h <= cssH - m) return cam;
+  return { x: r.x + r.w / 2 - cssW / cam.zoom / 2, y: r.y + r.h / 2 - cssH / cam.zoom / 2, zoom: cam.zoom };
+}
+
 /** The camera panned by a CSS delta (the content follows the finger). */
 export function panBy(cam, dx, dy) {
   return { x: cam.x - dx / cam.zoom, y: cam.y - dy / cam.zoom, zoom: cam.zoom };
@@ -100,7 +116,11 @@ export function editOf(edit) {
   if (!edit || edit.piece_id == null) return null;
   const k = edit.kind && typeof edit.kind === 'object' ? edit.kind : { kind: edit.kind, options: edit.options };
   const kind = k.kind === 'number' ? 'number' : k.kind === 'choice' || k.kind === 'select' ? 'select' : 'text';
-  return { ...edit, kind, options: Array.isArray(k.options) ? k.options : [], value: edit.value == null ? '' : String(edit.value) };
+  // option_labels (one for each option, from the workspace) turn the plain option words into {value, label}
+  const labels = Array.isArray(edit.option_labels) ? edit.option_labels : [];
+  const options = (Array.isArray(k.options) ? k.options : []).map((o, i) => (typeof o === 'string' && typeof labels[i] === 'string' && labels[i] !== o ? { value: o, label: labels[i] } : o));
+  const links = (Array.isArray(edit.links) ? edit.links : []).filter((l) => l && typeof l.label === 'string' && Number.isInteger(l.piece_id)).map((l) => ({ label: l.label, pieceId: l.piece_id }));
+  return { ...edit, kind, options, value: edit.value == null ? '' : String(edit.value), hint: typeof edit.hint === 'string' ? edit.hint : '', links };
 }
 
 /** What an Effects asks of the host (docs/blocks.md "Input and effects"), normalised: every field present. */
@@ -121,6 +141,9 @@ export function effectsOf(v) {
     clipboard: typeof e.clipboard === 'string' ? e.clipboard : null,
     // the view focused on a piece, or came back out: the host fits its camera (focusCamera) or puts its own back
     focusChanged: !!e.focus_changed,
+    // a line to say (a drum cell's tap: what the hit plays), and a world rect to bring into view (a link was followed)
+    info: typeof e.info === 'string' && e.info ? e.info : null,
+    reveal: e.reveal && Number.isFinite(e.reveal.x) && Number.isFinite(e.reveal.y) ? e.reveal : null,
   };
 }
 

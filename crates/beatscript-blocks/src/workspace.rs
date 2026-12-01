@@ -510,15 +510,135 @@ impl Workspace {
 
     /// The text of the program's `key` setting, if it has one at the top level.
     fn program_key(&self) -> Option<String> {
+        self.key_piece().map(|c| self.tree.get(c).text.clone())
+    }
+
+    /// The field of the `key` line in force (the first one).
+    fn key_piece(&self) -> Option<PieceId> {
         for id in self.tree.live() {
             let p = self.tree.get(id);
             if p.kind == PieceKind::Setting && matches!(p.segs.first().map(|s| &s.kind), Some(SegKind::Kw(k)) if k == "key") {
                 if let Some(SegKind::Child(c)) = p.segs.get(1).map(|s| &s.kind) {
-                    return Some(self.tree.get(*c).text.clone());
+                    return Some(*c);
                 }
             }
         }
         None
+    }
+
+    /// The part a step is in (however deep in groups and cycles), if any.
+    fn part_of(&self, mut id: PieceId) -> Option<PieceId> {
+        while let Some(p) = self.tree.parent_of(id) {
+            if self.tree.get(p).kind == PieceKind::Part {
+                return Some(p);
+            }
+            id = p;
+        }
+        None
+    }
+
+    /// The value field of a part's `name=` param, if it has one.
+    fn param_field_of(&self, part: PieceId, name: &str) -> Option<PieceId> {
+        let key = format!("{name}=");
+        for seg in &self.tree.get(part).segs {
+            if let SegKind::List { items, accepts: "param", .. } = &seg.kind {
+                for it in items {
+                    let p = self.tree.get(*it);
+                    if matches!(p.segs.first().map(|s| &s.kind), Some(SegKind::Kw(k)) if *k == key) {
+                        if let Some(SegKind::Child(c)) = p.segs.get(1).map(|s| &s.kind) {
+                            return Some(*c);
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// The `let NAME` or `def NAME` statement that a step spelled `name` or `$name` comes from: (what it is, its name field).
+    fn source_of_name(&self, text: &str) -> Option<(&'static str, PieceId)> {
+        let (is_param, name) = match text.strip_prefix('$') {
+            Some(n) => (true, n),
+            None => (false, text),
+        };
+        for id in self.tree.live() {
+            let p = self.tree.get(id);
+            let Some(SegKind::Child(nid)) = p.segs.get(1).map(|s| &s.kind) else { continue };
+            if is_param {
+                if p.kind == PieceKind::Def {
+                    if let Some(SegKind::List { items, .. }) = p.segs.get(3).map(|s| &s.kind) {
+                        if let Some(pid) = items.iter().find(|i| self.tree.get(**i).text == name) {
+                            return Some(("a parameter of the def", *pid));
+                        }
+                    }
+                }
+            } else if p.kind == PieceKind::Let && self.tree.get(*nid).text == name {
+                return Some(("the let", *nid));
+            }
+        }
+        None
+    }
+
+    /// What a step field says about where its sound comes from, with the pieces to follow.
+    fn step_hint(&self, id: PieceId) -> (String, Vec<EditLink>) {
+        let p = self.tree.get(id);
+        let role = p.role.as_str();
+        let text = p.text.as_str();
+        let mut links = Vec::new();
+        if text.starts_with('$') || (crate::vocab::is_name(text) && text != "x" && !crate::build::is_step(text)) {
+            return match self.source_of_name(text) {
+                Some((what, src)) => {
+                    links.push(EditLink { label: format!("{what} {}", text.trim_start_matches('$')), piece_id: src });
+                    (format!("{text}: comes from {what} `{}`", text.trim_start_matches('$')), links)
+                }
+                None => (format!("{text}: not defined above"), links),
+            };
+        }
+        if crate::vocab::DRUMS.contains(&role) {
+            let kit = self.part_of(id).and_then(|part| self.param_field_of(part, "kit"));
+            let mut s = format!("a hit plays the {role}'s own sound");
+            if let Some(k) = kit {
+                s.push_str(&format!(" (kit {})", self.tree.get(k).text));
+                links.push(EditLink { label: "kit=".into(), piece_id: k });
+            }
+            return (s, links);
+        }
+        if role.is_empty() {
+            return (String::new(), links);
+        }
+        let key = self.program_key();
+        let oct_field = self.part_of(id).and_then(|part| self.param_field_of(part, "oct"));
+        let oct = oct_field.and_then(|f| self.tree.get(f).text.parse::<i32>().ok()).unwrap_or_else(|| djlive::music::role_octave(role));
+        let keyname = key.clone().unwrap_or_else(|| "c".into());
+        let mut s = String::new();
+        if text.starts_with('x') {
+            s = format!("a hit plays the root of {keyname}, oct {oct}");
+        } else if text.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+            s = format!("a scale degree of {keyname}, oct {oct}");
+        } else if !text.starts_with('~') {
+            s = format!("a chord or note of {keyname}");
+        }
+        if !s.is_empty() {
+            if let Some(k) = self.key_piece() {
+                links.push(EditLink { label: format!("key {keyname}"), piece_id: k });
+            } else {
+                s.push_str(" (no key line: c)");
+            }
+            if let Some(f) = oct_field {
+                links.push(EditLink { label: format!("oct={oct}"), piece_id: f });
+            }
+        }
+        (s, links)
+    }
+
+    /// Select a piece and ask the host to bring it into view (a link in a hint was followed). Not `focus`: that is the
+    /// click-to-zoom view state (`set_focus`).
+    pub fn reveal(&mut self, id: PieceId) -> Effects {
+        if !self.tree.live().contains(&id) {
+            return Effects { error: Some("no such piece in the program".into()), ..Effects::default() };
+        }
+        self.selected = Some(id);
+        Effects { redraw: true, hit: true, reveal: self.geo.rects.get(&id).copied(), ..Effects::default() }
     }
 
     // == Input ==
@@ -831,7 +951,19 @@ impl Workspace {
             return fx;
         }
         if let Some(c) = press.cell {
-            return self.toggle(c.term);
+            // a drum's cell (and a rhythm of only hits and rests) is a switch; a cell of a pattern with pitches in it asks which step it is
+            let drum = self.cell_is_switch(c.term, c.pattern);
+            if !drum {
+                if let Some(req) = self.edit_request(c.term) {
+                    self.selected = Some(c.term);
+                    return Effects { redraw: true, hit: true, edit: Some(req), cursor: Cursor::Text, ..Effects::default() };
+                }
+            }
+            let mut fx = self.toggle(c.term);
+            if drum {
+                fx.info = Some(self.step_hint(c.term).0).filter(|s| !s.is_empty());
+            }
+            return fx;
         }
         let Some(id) = press.piece else { return Effects::default() };
         if let Some(req) = self.edit_request(id) {
@@ -961,6 +1093,15 @@ impl Workspace {
         }
     }
 
+    /// Is the cell a plain switch (drum part, or a pattern of nothing but hits and rests, with no part to say which note)?
+    fn cell_is_switch(&self, term: PieceId, pattern: PieceId) -> bool {
+        if crate::vocab::DRUMS.contains(&self.tree.get(term).role.as_str()) {
+            return true;
+        }
+        let Some(SegKind::List { items, .. }) = self.tree.get(pattern).segs.first().map(|s| &s.kind) else { return false };
+        self.tree.get(term).role.is_empty() && items.iter().all(|i| matches!(self.tree.get(*i).text.trim_end_matches(|c: char| "!^&.".contains(c)), "x" | "~"))
+    }
+
     fn toggle(&mut self, term: PieceId) -> Effects {
         let before = self.tree.clone();
         let p = self.tree.get_mut(term);
@@ -976,11 +1117,20 @@ impl Workspace {
     fn edit_request(&self, id: PieceId) -> Option<EditRequest> {
         let p = self.tree.try_get(id)?;
         let mut kind = p.field.clone()?;
+        let (mut hint, mut links, mut option_labels) = (String::new(), Vec::new(), Vec::new());
         if p.kind == PieceKind::Field && p.nt == "atom" {
-            kind = FieldKind::Choice { options: crate::vocab::atom_options(&p.role, self.program_key().as_deref()) };
+            let key = self.program_key();
+            let mut options = crate::vocab::atom_options(&p.role, key.as_deref());
+            // a step that is none of the pickable ones (a `$param`, a let's name) stays what it is in the list
+            if !options.contains(&p.text) {
+                options.insert(0, p.text.clone());
+            }
+            option_labels = crate::vocab::atom_labels(&p.role, key.as_deref(), &options);
+            kind = FieldKind::Choice { options };
+            (hint, links) = self.step_hint(id);
         }
         let rect = *self.geo.rects.get(&id)?;
-        Some(EditRequest { piece_id: id, rect, kind, value: p.text.clone() })
+        Some(EditRequest { piece_id: id, rect, kind, value: p.text.clone(), hint, option_labels, links })
     }
 
     pub fn edit_field(&mut self, piece_id: PieceId, value: &str) -> Effects {

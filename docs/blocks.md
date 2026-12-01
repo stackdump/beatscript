@@ -121,11 +121,17 @@ A field's `FieldKind` tells the host what native input to show:
 `Choice` options are enumerated from the instrument catalogue (voices and kits), the key list, and the notes, chords and
 Roman numerals of the program's key.
 
-A **pattern** piece carries a step grid. A pattern of 2 to 32 single steps is shown as cells when a cell hides nothing:
-a drum part's steps (`x`, `x!`, `~`, with their marks), or any pattern whose hits are all plain `x`. Tapping a cell toggles
-it between a rest and a hit, and turning it back on restores the hit it had (`x!`, `c2^`). Any other pattern is a row of
-term pieces: a tonal part's notes, degrees and numerals as pills (tapping one asks for a `Choice` of the key's notes,
-degrees and numerals), calls such as `e(5, 8)`, `arp()`, `markov()`, `every()` with their arguments, `<...>` cycles and
+A **pattern** piece carries a step grid. A pattern of 2 to 32 steps is shown as cells while every step is one single atom
+(`x`, `~`, a note, a scale degree, a Roman numeral, with its marks). A lit cell is a hit or a pitch, an unlit one a rest
+(`~`); a lit cell holding a pitch writes it in itself (`Cell.label`: `c3`, `3`, `V`), and a plain `x` has no label. A pick
+leaves the grid a grid; only a group, a cycle, a call or a `$param` makes the pattern a row of pills. Tapping a **drum** cell (or a cell of a `let` rhythm that is only hits and rests) toggles it between a rest and a hit, restoring the hit it had
+(`x!`), and `Effects.info` says what the hit plays ("a hit plays the kick's own sound (kit 909)"). Tapping a **tonal**
+part's cell (bass, melody, harmony, arp) asks for a `Choice` instead: a rest, the hit, degrees 1 to 7, the numerals and the
+key's notes, each written back as that atom (`x` is the key's root, so the text round-trips byte for byte). The request carries `hint` ("a hit plays the root of am, oct 2"),
+`option_labels` (one per option: "3  degree 3: c3") and `links` (the `key` line, the part's `oct=`, or the let or def a
+`$param` or name comes from); the host offers each link and calls `reveal(piece_id)`, which selects the piece and answers with
+`Effects.reveal`, a world rectangle to scroll into view. Any other pattern is a row of
+term pieces: calls such as `e(5, 8)`, `arp()`, `markov()`, `every()` with their arguments, `<...>` cycles and
 `[...]` groups (which may hold grids of their own), and names of lets. A cell edit keeps the rest of the pattern exactly
 as it was.
 
@@ -147,7 +153,7 @@ pub struct PieceBox { pub piece_id: u32, pub rect: Rect, pub category: Category,
 pub enum Op {
     Path { piece_id: u32, d: String, fill: Rgba, stroke: Rgba, stroke_width: f32, category: Category, bbox: Rect },
     Text { piece_id: u32, x: f32, y: f32, text: String, size: f32, color: Rgba, bold: bool, mono: bool },   // baseline, left
-    Cell { piece_id: u32, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, playing: bool, color: Rgba },
+    Cell { piece_id: u32, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, playing: bool, color: Rgba, label: String /* the pitch a lit cell holds; omitted when empty */ },
     Highlight { piece_id: u32, d: String, kind: HighlightKind, color: Rgba },   // Error | Warning | Snap | Selected | Drop
 }
 pub struct Rgba(pub u32);   // 0xRRGGBBAA; serialised as "#rrggbbaa"
@@ -372,8 +378,9 @@ svg -- prog.beatscript > out.svg` draws a display list as SVG, for looking at.
 2. **Loose stacks are in the program**, printed by position. Scratch's loose scripts do nothing, but here the text is the
    source of truth, so nothing on the canvas can be outside it. The alternative is a scratch area that does not print,
    which would make a block view and its text disagree.
-3. **Grids only where a cell hides nothing**: drum parts and all-`x` patterns. Tonal parts are rows of note pills. The
-   alternative is a grid with the note's name above each lit cell.
+3. **A grid while every step is one atom.** A lit cell writes its pitch in itself (`c3`, `3`, `V`; a plain `x` stays blank),
+   so a pick never changes the piece's shape. The alternative was grids only for drums and all-`x` patterns, and a row of note
+   pills for the rest (a first pick turned the grid into pills under the finger).
 4. **Rows don't wrap.** A long `let` (four `arp()` calls in a cycle) is one wide row. The alternative is wrapping at about
    600 units.
 5. **One comment line is one piece.** The alternative is to merge a run of comment lines into one multi-line piece, as the

@@ -153,7 +153,8 @@ pub enum Op {
     /// Text at a baseline, left-aligned.
     Text { piece_id: PieceId, x: f32, y: f32, text: String, size: f32, color: Rgba, bold: bool, mono: bool },
     /// One step of a pattern's grid: a rounded rectangle (radius 3).
-    Cell { piece_id: PieceId, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, playing: bool, color: Rgba },
+    /// `label`: the pitch a lit cell holds, written in it (`c3`, `3`, `V`); empty for a rest and for a plain `x` (the key's root or the drum).
+    Cell { piece_id: PieceId, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, playing: bool, color: Rgba, #[serde(default, skip_serializing_if = "String::is_empty")] label: String },
     /// A stroke of `color`, 3 units wide, along `d`.
     Highlight { piece_id: PieceId, d: String, kind: HighlightKind, color: Rgba },
 }
@@ -216,6 +217,22 @@ pub struct EditRequest {
     pub rect: Rect,
     pub kind: FieldKind,
     pub value: String,
+    /// Where the step's sound comes from, in words ("root of am, oct 2"); empty when there is nothing to say.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hint: String,
+    /// What each option of a `Choice` is called, one for each (empty: the option's own text).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub option_labels: Vec<String>,
+    /// Pieces the hint names (the key line, an `oct=`, the let or def a step comes from): the host offers each as a link and
+    /// calls `focus(piece_id)` when it is followed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<EditLink>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EditLink {
+    pub label: String,
+    pub piece_id: PieceId,
 }
 
 /// What a host does after an event.
@@ -244,6 +261,12 @@ pub struct Effects {
     /// `bounds`, or puts back the camera it had before it went in.
     #[serde(default)]
     pub focus_changed: bool,
+    /// A line to say, not an error (a drum cell's tap: what the hit plays).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub info: Option<String>,
+    /// Bring this world rectangle into view (`reveal`: a link was followed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<Rect>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

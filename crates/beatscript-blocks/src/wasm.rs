@@ -79,6 +79,10 @@ impl WasmWorkspace {
     pub fn toggle_collapsed(&mut self, piece_id: u32) -> String {
         json(&self.inner.toggle_collapsed(piece_id))
     }
+    /// Select a piece and bring it into view (a link in a field's hint). Returns Effects JSON.
+    pub fn reveal(&mut self, piece_id: u32) -> String {
+        json(&self.inner.reveal(piece_id))
+    }
     /// A menu action (`copy`, `duplicate`, `delete`) on a piece. Returns Effects JSON.
     pub fn act(&mut self, piece_id: u32, action: &str) -> String {
         json(&self.inner.act(piece_id, action))

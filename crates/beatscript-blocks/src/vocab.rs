@@ -113,10 +113,8 @@ pub fn atom_field(role: &str) -> FieldKind {
 
 pub fn atom_options(role: &str, key: Option<&str>) -> Vec<String> {
     let mut out: Vec<String> = vec!["x".into(), "~".into()];
-    if role.is_empty() || DRUMS.contains(&role) {
-        if DRUMS.contains(&role) {
-            out.push("x!".into());
-        }
+    if DRUMS.contains(&role) {
+        out.push("x!".into());
         return out;
     }
     for d in 1..=7 {
@@ -139,6 +137,37 @@ pub fn atom_options(role: &str, key: Option<&str>) -> Vec<String> {
         }
     }
     out
+}
+
+/// What each of `options` (from [`atom_options`]) is called in a picker, one for each: `x` is "hit" (a tonal part's: the key's
+/// root), `3` is "degree 3" with the note it is in the key, a numeral is a chord.
+pub fn atom_labels(role: &str, key: Option<&str>, options: &[String]) -> Vec<String> {
+    let tonal = !DRUMS.contains(&role);
+    let k = key.and_then(djlive::music::Key::parse);
+    const SHARP: [&str; 12] = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
+    let oct = djlive::music::role_octave(role);
+    options
+        .iter()
+        .map(|o| match o.as_str() {
+            "x" if tonal => format!("x  hit (the key's root{})", k.as_ref().map(|k| format!(": {}", note_name(SHARP, k.degree(1, oct)))).unwrap_or_default()),
+            "x" => "x  hit".into(),
+            "x!" => "x!  accented hit".into(),
+            "~" => "~  rest".into(),
+            d if tonal && d.len() == 1 && d.chars().all(|c| c.is_ascii_digit()) => {
+                let n: u32 = d.parse().unwrap_or(1);
+                match &k {
+                    Some(k) => format!("{d}  degree {d}: {}", note_name(SHARP, k.degree(n, oct))),
+                    None => format!("{d}  degree {d}"),
+                }
+            }
+            n if tonal && n.chars().next().is_some_and(|c| "iIvV".contains(c)) => format!("{n}  chord {n}"),
+            n => n.to_string(),
+        })
+        .collect()
+}
+
+fn note_name(sharp: [&str; 12], m: i32) -> String {
+    format!("{}{}", sharp[(m.rem_euclid(12)) as usize], m.div_euclid(12) - 1)
 }
 
 /// A field's value spelled the canonical way: pitch words lower case with sharps (`Bb4` is `a#4`).

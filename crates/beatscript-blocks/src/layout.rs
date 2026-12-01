@@ -20,7 +20,7 @@ pub const FOOT: f32 = 16.0;
 pub const NOTCH_X: f32 = 14.0;
 pub const NOTCH_W: f32 = 18.0;
 pub const NOTCH_D: f32 = 5.0;
-pub const CELL_W: f32 = 13.0;
+pub const CELL_W: f32 = 16.0;
 pub const CELL_H: f32 = 20.0;
 pub const CELL_GAP: f32 = 2.0;
 pub const BEAT_GAP: f32 = 4.0;
@@ -427,13 +427,13 @@ impl<'a> Layouter<'a> {
         (w, h)
     }
 
-    /// A pattern drawn as a grid of cells: every term one step, and (for a tonal part or a let) every hit a plain `x`, so
-    /// a cell hides no note. Any other pattern is a row of term pieces, each with its text.
+    /// A pattern drawn as a grid of cells while every term is one single atom (`x`, `~`, a note, a scale degree, a Roman
+    /// numeral, with its marks): a lit cell writes its pitch in it, so a cell hides no note and a pick leaves the grid a grid.
+    /// Any other pattern (a group, an alternation, a call, a `$param`) is a row of term pieces, each with its text.
     pub fn is_grid(&self, id: PieceId) -> bool {
         let t = self.t();
         let terms = self.grid_terms(id);
-        let drums = crate::vocab::DRUMS.contains(&t.get(id).role.as_str());
-        terms.len() >= 2 && terms.len() <= 32 && terms.iter().all(|c| t.get(*c).is_cell() && (drums || t.get(*c).text.starts_with('~') || t.get(*c).is_plain_hit()))
+        terms.len() >= 2 && terms.len() <= 32 && terms.iter().all(|c| t.get(*c).is_cell())
     }
 
     pub fn grid_terms(&self, id: PieceId) -> Vec<PieceId> {
@@ -795,6 +795,7 @@ impl<'a> Layouter<'a> {
                         accent,
                         playing: self.cx.playhead.is_some_and(|p| p as usize % terms.len().max(1) == i),
                         color: if accent { CELL_ACCENT } else if on { CELL_ON } else { CELL_OFF },
+                        label: cell_label(&tp.text),
                     });
                     if self.record {
                         self.geo.cells.push(CellHit { term: *term, pattern: id, step: i, rect: cr });
@@ -913,6 +914,17 @@ fn part_shape(r: Rect) -> String {
         .l(x, y + rad)
         .q(x, y, x + rad, y)
         .z()
+}
+
+/// What a lit cell writes in itself: the atom without its marks (`c3^` is `c3`, `V7/3` is `V7/3`); nothing for a rest or a
+/// plain hit (`x`, `x!`, `x:3`).
+pub fn cell_label(text: &str) -> String {
+    let core = text.split(':').next().unwrap_or("").trim_end_matches(|c: char| "!^&.".contains(c));
+    if core == "x" || core == "~" || core.is_empty() {
+        String::new()
+    } else {
+        core.to_string()
+    }
 }
 
 pub fn cell_x(i: usize) -> f32 {

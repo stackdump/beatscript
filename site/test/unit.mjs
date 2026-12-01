@@ -4021,7 +4021,7 @@ test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a poi
   // a wheel pans; Ctrl+wheel (a trackpad pinch) zooms
   assert.deepEqual(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: 30, deltaMode: 0, cx: 0, cy: 0 }), { x: 0, y: 30, zoom: 1 });
   assert.ok(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: true, cx: 0, cy: 0 }).zoom > 1);
-  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, hit: true, error: null, snapRejected: false, menu: null, clipboard: null, focusChanged: false });
+  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, hit: true, error: null, snapRejected: false, menu: null, clipboard: null, focusChanged: false, info: null, reveal: null });
   assert.equal(bm.effectsOf('not json').hit, true);
   assert.equal(bm.effectsOf({ hit: false }).hit, false);
   assert.equal(bm.effectsOf({ error: 'not a voice' }).error, 'not a voice');
@@ -4031,6 +4031,22 @@ test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a poi
   assert.equal(ed({ kind: 'name' }).kind, 'text');
   assert.deepEqual([ed({ kind: 'choice', options: ['a', 'b'] }).kind, ed({ kind: 'choice', options: ['a', 'b'] }).options], ['select', ['a', 'b']]);
   assert.equal(ed({ kind: 'number' }).value, '128');
+  // a step's picker: labels turn the option words into {value, label}; the hint and its links come through; a link needs a piece
+  const step = bm.effectsOf({ edit: { piece_id: 9, rect: { x: 0, y: 0, w: 10, h: 10 }, kind: { kind: 'choice', options: ['x', '~', 'c3'] }, value: 'x', hint: 'a hit plays the root of am, oct 2', option_labels: ['x  hit', '~  rest', 'c3'], links: [{ label: 'key am', piece_id: 4 }, { label: 'bad' }] }, info: 'a hit plays the kick', reveal: { x: 1, y: 2, w: 3, h: 4 } });
+  assert.deepEqual(step.edit.options, [{ value: 'x', label: 'x  hit' }, { value: '~', label: '~  rest' }, 'c3']);
+  assert.deepEqual([step.edit.hint, step.edit.links], ['a hit plays the root of am, oct 2', [{ label: 'key am', pieceId: 4 }]]);
+  assert.deepEqual([step.info, step.reveal.w], ['a hit plays the kick', 3]);
+  assert.deepEqual([ed({ kind: 'number' }).hint, ed({ kind: 'number' }).links], ['', []]);
+  // a lit cell writes its pitch; a rest, a plain x and an unlabelled cell write nothing
+  assert.deepEqual(bm.cellLabel({ on: true, label: 'c3' }), { text: 'c3', size: 10 });
+  assert.deepEqual(bm.cellLabel({ on: true, label: 'a#3' }), { text: 'a#3', size: 8 });
+  assert.equal(bm.cellLabel({ on: false, label: 'c3' }), null);
+  assert.equal(bm.cellLabel({ on: true }), null);
+  assert.equal(bm.cellLabel(null), null);
+  // revealing a rect: left alone when in view, else centred
+  const cam0 = { x: 0, y: 0, zoom: 1 };
+  assert.equal(bm.reveal(cam0, { x: 100, y: 100, w: 50, h: 20 }, 800, 600), cam0);
+  assert.deepEqual(bm.reveal(cam0, { x: 1000, y: 800, w: 100, h: 20 }, 800, 600), { x: 650, y: 510, zoom: 1 });
   assert.deepEqual(bm.diagsOf('{"items":[{"message":"m","line":2,"col":1}]}'), [{ message: 'm', line: 2, col: 1 }]);
   assert.deepEqual(bm.diagsOf('nope'), []);
   assert.deepEqual(bm.pointerOf('down', { x: 10, y: 0, zoom: 2 }, 20, 40, { pointerId: 3, pointerType: 'touch' }), { kind: 'down', x: 20, y: 20, pointer_id: 3 });
