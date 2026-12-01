@@ -286,9 +286,23 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
                 a => skipped.push(format!("vocoder {a}")),
             }
         }
+        // a `macro` line: the engine's own DJ macro catalogue (djrust `live_op("effects", ..)`), as the booth and the phone fire it
         "effects" => match (text(p, "action").as_deref(), text(p, "id")) {
-            (Some("fire" | "release"), Some(id)) if !id.is_empty() => skipped.push(format!("macro {id}")),
-            _ => skipped.push("effects".into()),
+            (Some(action @ ("fire" | "release")), Some(id)) if !id.is_empty() => {
+                let target = text(p, "target").filter(|t| !t.is_empty()).unwrap_or_else(|| "A".into());
+                let mut q: Vec<(&str, JsonValue)> = vec![("action", action.into())];
+                let bars = num(p.get("bars"));
+                if action == "fire" && p.get("bars").is_some() && bars.is_finite() {
+                    q.push(("bars", JsonValue::Number(bars)));
+                }
+                q.push(("id", id.as_str().into()));
+                if action == "fire" && matches!(p.get("latch"), Some(JsonValue::Bool(true))) || action == "fire" && text(p, "latch").as_deref() == Some("true") {
+                    q.push(("latch", JsonValue::Bool(true)));
+                }
+                q.push(("target", target.as_str().into()));
+                ops.push(live("effects", obj(q)));
+            }
+            (a, _) => skipped.push(format!("effects {}", a.unwrap_or("?"))),
         },
         "moves" => {
             let deck = text(p, "deck").map(|d| d.trim().to_uppercase());

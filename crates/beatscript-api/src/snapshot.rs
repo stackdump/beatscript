@@ -132,9 +132,9 @@ pub fn browser_plays(noun: &str, p: &JsonValue) -> Result<(), String> {
             }
         }
         "vocal" => Err("a timed or performed `sing` line, or a `do vocal` line: the browser sings a `sing` line that starts with its section or the program".into()),
-        // a `macro` line (docs/beatscript/ext-control.md): named as the line names it, as the page's "not played here" does
+        // a `macro` line (docs/beatscript/ext-control.md): the engine's own DJ macro catalogue (djrust `live_op("effects", ..)`)
         "effects" => match (s("action"), s("id")) {
-            (Some("fire" | "release"), Some(id)) => Err(format!("`macro {id}` (the browser plays none of the DJ macro catalogue; render and listen do)")),
+            (Some("fire" | "release"), Some(_)) => Ok(()),
             (a, _) => Err(format!("`effects {}` (the Effects window is the booth's)", a.unwrap_or("?"))),
         },
         // the Wheel: windwheel's tonewheel, the booth's own instrument (djweb src/wheel.rs), every action of the noun

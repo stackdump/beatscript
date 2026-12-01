@@ -29,6 +29,9 @@
  *             bars?}  a {type:'move'} op: the worklet's MoveScheduler (below), a port of the booth's move scheduler
  *             (djhost perform.rs `Moves`), lands it on the deck's next bar or phrase line as the booth does
  *             {action: cancel, kind?, deck?} | {action: cancel_all}  the move let go as the booth lets it go
+ *   effects   {action: fire | release, target A | B | Master | Wheel, id, bars? | latch?}  a `macro` line
+ *             (docs/beatscript/ext-control.md): the DJ macro catalogue on the engine itself (djrust `live_op("effects", ..)`,
+ *             `Engine::fire_effect`, the same call the booth's render and the phone make), engaged on the target's next bar
  *   wheel     {action: load | key | sequence | brightness | play | pause | toggle | motor | level | interval | sync |
  *             step | follow | pluck | trigger | status | presets, ...}  the Wheel: windwheel's tonewheel, the booth's own
  *             instrument (djweb src/wheel.rs). One op per call, `{type:'wheel', action, params}`: engine.js has a load,
@@ -45,8 +48,7 @@
  *   a phrase_sync that steps a seed (do=seed, the default: a program's deck plays its own nets, not a seed; the booth's
  *   offline render does not play it either), a move on a deck other than A or B, moves status, loopsets, queue, autodj, td3,
  *   `deck load|sync`, mixer pfl / aux / headphone_*, and any other noun
- *   effects fire / release (a `macro` line, docs/beatscript/ext-control.md): noted by its id, `macro riser`, as the line says it; the
- *   offline render and `listen` play it, this engine plays none of the DJ catalogue yet
+ *   effects other than fire / release (the Effects window is the booth's)
  * The server's render (`beatscript render`: the stream, `listen`, the stems) reads every call through a port of this file
  * (crates/beatscript-cli/src/browser.rs, held to it op for op by tests/browser_calls.rs) on the same djrust engine, so it plays
  * what this engine plays; what is IGNORED here it plays the booth's way.
@@ -204,9 +206,13 @@ export function mapCall(noun, params) {
         break;
     }
     case 'effects': {
-        // a `macro` line: named as the line names it (`macro riser`), so the page's "not played here" reads as the program
-        if ((p.action === 'fire' || p.action === 'release') && typeof p.id === 'string' && p.id) skipped.push(`macro ${p.id}`);
-        else skipped.push('effects');
+        // a `macro` line: the engine's own DJ macro catalogue (djrust `live_op("effects", ..)`), as the booth and the phone fire it
+        if ((p.action === 'fire' || p.action === 'release') && typeof p.id === 'string' && p.id) {
+            const q = { action: p.action, id: p.id, target: typeof p.target === 'string' && p.target ? p.target : 'A' };
+            if (p.action === 'fire' && p.bars !== undefined && Number.isFinite(num(p.bars))) q.bars = num(p.bars);
+            if (p.action === 'fire' && (p.latch === true || p.latch === 'true')) q.latch = true;
+            ops.push(live('effects', q));
+        } else skipped.push(`effects ${p.action || '?'}`);
         break;
     }
     case 'moves': {

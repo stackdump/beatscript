@@ -1,0 +1,16 @@
+#! beatscript 2
+# macros and a sung line (site/test/parity/macros.mjs): the DJ macro catalogue by name, one engine call on every host, so the
+# page plays what the render plays. A filter sweep, a stutter, a pump, a riser and a tape stop, each on its own bars, over a
+# groove whose deck B sings.
+tempo 128
+key am
+master: level 0.3
+deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~
+deck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass | harmony <chord(am) chord(f) chord(c) chord(g)> inst=warm-pad | melody <[a4 c5 e5 c5] [g4 b4 d5 b4]>
+deck B: sing "we are the rave to-night" on melody voice=robot
+at bar 3: macro filter on A over 2 bars
+at bar 6: macro stutter on A over 1 bars
+at bar 8: macro pump on B over 2 bars
+at bar 11: macro riser on A over 2 bars
+at bar 14: macro tape_stop on A over 2 bars
+end at bar 16

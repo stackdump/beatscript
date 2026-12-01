@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### DJ macros play everywhere: the page and the phone fire the booth's call (2026-11-30)
+
+- A `macro` line (`macro riser on A over 4 bars`, the filter sweep, stutter, pump, tape stop, every entry of the DJ
+  catalogue) now plays on beatscript.app and in the Android app as it does in `render` and `listen` (project-datum 6816).
+  One implementation: djrust `Engine::fire_effect` / `release_effect` (the `effects` live op, djrust 99fc26f). The render
+  calls it through djhost `fx_view::fire`; the page's `mapCall` sends `live_op("effects", ..)` to the worklet (never
+  deduped, so a looped macro fires every pass, and let go when the program stops); the phone has an `effects` noun.
+- Why the page skipped them: `mapCall` named them "not played here" (the engine facade had no op for a macro line), and
+  `Dj::tick` did not service engagements as the booth's `Rig::tick` does, so an effect engaged for N bars never ended in
+  the browser (djrust bee061a). `check` no longer warns that the browser does not play a macro line. The pin is djrust
+  22433d7 (its engine is Send again, which the Android app needs).
+- Tests: crates/beatscript-cli/tests/macro_parity.rs (the render: each macro heard on its bars, nothing before the first)
+  and site/test/parity/macros.mjs (headless Chrome, the real wasm: the page's engine within 0 dB / 0 LU of the render on
+  every macro's bars, and the sung line heard on both), on repros/29-macros-sing.beatscript.
+
 ### Drafts and marks on your account: the web editor and the Android app share them (2026-11-29)
 
 - The listening prototyper's library (project-datum 6813, roadmap 6814): **drafts** (the programs you built, one per

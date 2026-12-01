@@ -322,7 +322,8 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
             // (no value of its own) is never deduped
             if (op.type === 'live') {
                 const j = JSON.parse(op.params);
-                if (j.swap || j.remove || op.phrase) { send(op); touched = true; return; }
+                // a macro (`effects`) fires each time its line comes round, the same params every pass: never deduped
+                if (j.swap || j.remove || op.phrase || op.method === 'effects') { send(op); touched = true; return; }
                 key += `:${op.method}:${j.instance ?? 0}:${Object.keys(j).sort().join(',')}`;
                 // an insert knob or switch is its own key per strip and knob, so a sweep and a resonance ramping together each dedupe
                 if (op.method === 'inserts') { key += `:${j.target}:${j.param ?? j.effect}`; inserted.add(j.target); }

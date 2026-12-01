@@ -47,7 +47,8 @@ audio is the same up to when a call lands (the page acts within a 25 ms pass, th
 | `move loop_roll` / `bass_swap` / `phrase_sync do=cut` | MoveScheduler | the booth's `Moves` | the booth's `Moves` |
 | `move vocoder_handoff` | the vocoder swapped on the deck's phrase line | not played | the booth's `Moves` (vocoder swap) |
 | `delay`, `crush` on a deck, the filter's mix | ignored | the booth's inserts | the booth's inserts (the render plays more) |
-| `macro` lines (`effects fire`/`release`), `duck` | ignored | played (DJ catalogue, the pump) | played (the render plays more) |
+| `macro` lines (`effects fire`/`release`) | played (djrust `live_op("effects")`, the DJ catalogue) | played (the same op) | played |
+| `duck` | ignored | played (the pump) | played (the render plays more) |
 | `phrase_sync` that steps a seed, `do trick`, `freeze`, a timed or performed vocal, `deck load/sync`, `queue`, `autodj`, `td3`, other nouns | ignored | not played | not played (named in the render's notes) |
 | a tempo curve or a section's own tempo | each section's net plays at its tempo; the `deck tempo` calls are ignored | the timeline at the opening tempo | the same: **a remaining gap** |
 
@@ -100,7 +101,7 @@ examples above held to 1 LU and 3 dB a bar and 0.5 LU a song, with the known gap
 2. **Tempo curves and a section's own tempo** (examples/beatscript/tempo.beatscript: 33 of 40 bars): the page's decks play
    each section's net at its tempo and its sections follow deck A's bars; the render's timeline runs at the opening tempo.
    Following it means a piecewise beat-to-frame map through the render (sections, the control timeline, the moves' clock).
-3. **What the render plays and the page does not**: a delay, a crush on a deck, `macro` lines, `duck`. These are the page's
+3. **What the render plays and the page does not**: a delay, a crush on a deck, `duck` (`macro` lines play on both since 2026-11-30). These are the page's
    gap (engine-calls.js IGNORED), not the render's.
 4. **When a call lands**: the page acts within a pass (25 ms live, 1024 frames in the harness), the render on the exact
    frame; under the insert filter's glide that is a fraction of a dB.

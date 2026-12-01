@@ -2280,10 +2280,14 @@ test('engine-calls: the actions that wind are the composer\'s (WHEEL_WINDS), the
   assert.deepEqual([...WHEEL_WINDS].sort(), ['brightness', 'key', 'load', 'sequence']);
 });
 
-test('engine-calls: a macro line (effects fire / release) is not played here, and is named as the line names it', () => {
-  assert.deepEqual(mapCall('effects', { action: 'fire', target: 'A', id: 'riser', bars: 8 }), { ops: [], ignored: 'macro riser' });
-  assert.deepEqual(mapCall('effects', { action: 'release', target: 'A', id: 'tape_stop' }), { ops: [], ignored: 'macro tape_stop' });
-  assert.deepEqual(mapCall('effects', { action: 'tap', id: 'riser' }), { ops: [], ignored: 'effects' });
+test('engine-calls: a macro line (effects fire / release) is the engine\'s own `effects` live op, as the booth and the phone fire it', () => {
+  const op = (params) => ({ type: 'live', method: 'effects', params: JSON.stringify(params) });
+  assert.deepEqual(mapCall('effects', { action: 'fire', target: 'A', id: 'riser', bars: 8 }), { ops: [op({ action: 'fire', bars: 8, id: 'riser', target: 'A' })] });
+  assert.deepEqual(mapCall('effects', { action: 'fire', target: 'Master', id: 'pump', latch: true }), { ops: [op({ action: 'fire', id: 'pump', latch: true, target: 'Master' })] });
+  assert.deepEqual(mapCall('effects', { action: 'fire', target: 'B', id: 'filter', bars: '2' }), { ops: [op({ action: 'fire', bars: 2, id: 'filter', target: 'B' })] }, 'bars as text');
+  assert.deepEqual(mapCall('effects', { action: 'release', target: 'A', id: 'tape_stop', bars: 2 }), { ops: [op({ action: 'release', id: 'tape_stop', target: 'A' })] }, 'a release takes no length');
+  assert.deepEqual(mapCall('effects', { action: 'fire', id: 'stutter' }), { ops: [op({ action: 'fire', id: 'stutter', target: 'A' })] }, 'no target: deck A');
+  assert.deepEqual(mapCall('effects', { action: 'tap', id: 'riser' }), { ops: [], ignored: 'effects tap' });
   for (const p of [null, undefined, 3, {}, { action: 'fire' }, { action: 'fire', id: 3 }]) assert.equal(mapCall('effects', p).ops.length, 0);
 });
 

@@ -322,9 +322,11 @@ when the call is made, counted as the time words count), `held_bars` for a held 
 and `played`, with the engine's reason in `refused` (and in `warnings`) when it did not play. `btw test` renders the arrangement only
 and lists a macro line among what it leaves out. `on next phrase` fires once in the control net, as the runtime fires it.
 
-**On beatscript.app.** The browser engine plays none of the catalogue: a macro line checks (with the warning "the browser does not
-play this: `macro riser` ...; render and listen do", `snapshot::browser_plays`), and the page lists it as "not played here: macro
-riser" (`engine-calls.js`), as it does the sugar nouns. Stream mode plays no control lines.
+**Everywhere the same.** The catalogue is the engine's own (djrust `fx::catalogue`), and a macro line is one engine call on every
+host: djrust `Engine::fire_effect` / `release_effect` (`host/deck/fire.rs`), reached as the `effects` live op. The booth and the
+offline render (`render`, `listen`, the stream) call it through djhost `fx_view::fire`; the page's engine (`Dj.live_op("effects",
+..)`, `engine-calls.js` `mapCall`) and the Android app (its `effects` noun) call the same op, so a riser, a filter sweep, a stutter or
+a tape stop sounds alike on all three (crates/beatscript-cli/tests/macro_parity.rs measures it).
 
 ### What it refuses
 

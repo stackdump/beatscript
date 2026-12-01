@@ -160,6 +160,9 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                     let inst = [];
                     try { inst = (JSON.parse(dj.vocoders()).instances || []).map((v) => v.instance); } catch { /* none */ }
                     for (const k of inst) dj.live_op('vocoder', JSON.stringify(k === 0 ? { instance: 0, on: false } : { instance: k, remove: true }));
+                    // and every macro it fired is let go (a latch or a held one-shot would outlive the program)
+                    for (const [target, id] of this.fired || []) { try { dj.live_op('effects', JSON.stringify({ action: 'release', target, id })); } catch { /* not on */ } }
+                    this.fired = [];
                     break;
                 }
                 if (msg.phrase) {
@@ -167,6 +170,12 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                     const ticks = 16 * (msg.phrase.bars || 8);
                     const pos = this.position(dj, msg.phrase.deck);
                     if (pos !== null) { this.phrased.push({ method: msg.method, params: msg.params, deck: msg.phrase.deck, ticks, last: pos, block: Math.floor(pos / ticks) }); break; }
+                }
+                if (msg.method === 'effects') {
+                    // a macro the engine refuses (a net macro on a deck with no net) throws to the warn below, and is not kept
+                    dj.live_op(msg.method, msg.params);
+                    try { const j = JSON.parse(msg.params); if (j.action === 'fire') (this.fired ||= []).push([j.target, j.id]); } catch { /* not JSON */ }
+                    break;
                 }
                 dj.live_op(msg.method, msg.params);
                 break;
