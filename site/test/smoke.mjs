@@ -360,6 +360,9 @@ try {
     await page.waitFor('document.querySelector("#drawer-body .okbox")', 4000);
     const tok = await q('#drawer-body .okbox pre');
     check('create MCP token shows the token once with the claude mcp add command', /^btw_/.test(tok || '') && /claude mcp add --transport http beatscript .*\/mcp --header "Authorization: Bearer btw_/.test(await q('#drawer-body .okbox')), String(tok));
+    const cc = await page.eval('(()=>{const a=document.getElementById("connect-claude");return a?JSON.stringify({href:a.href,target:a.target,rel:a.rel}):null})()');
+    const ccv = cc ? JSON.parse(cc) : {};
+    check('the MCP panel has a Connect to Claude link to the add-custom-connector dialog for this origin', ccv.href === 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=BeatScript&connectorUrl=' + encodeURIComponent((await page.eval('location.origin')) + '/mcp') && ccv.target === '_blank' && /noopener/.test(ccv.rel || ''), cc);
     await shot(11, 'mcp-token');
     await page.eval('__app.emit("session"); __app.emit("user"); 0'); // a reconnect or a sign-in event re-renders the open panel
     await sleep(150);
