@@ -22,6 +22,9 @@ export const PREFS = Object.freeze({
   editorView: ['beatscript.editorView', 'btw.editorView'],
   // set once the first Blocks edit of a non-canonical text has said it reformats (blocks.js FORMAT_NOTE)
   blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],
+  // the Blocks look (classic, a, b, c) and whether its landing sounds are on (blocks.js, blocks-theme.js): new with themes
+  blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'],
+  blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],
 });
 
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };

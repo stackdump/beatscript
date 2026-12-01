@@ -3232,6 +3232,7 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
     source: ['beatscript-source', 'btw-source'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
     editorView: ['beatscript.editorView', 'btw.editorView'],
     blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],
+    blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'], blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],
   });
   // only the old key (a browser that used the page before the deploy): read, copied to the new key, the old one left
   for (const [name, [key, legacy]] of Object.entries(prefs.PREFS)) {
@@ -4247,4 +4248,110 @@ test('blocks-model: follow in Blocks: the spans of what sounds, the camera that 
   assert.deepEqual(bm.easeCamera(a, b, 1), b);
   assert.deepEqual(bm.easeCamera(a, b, 0), a);
   assert.deepEqual(bm.easeCamera(a, b, 0.5), { x: 50, y: 25, zoom: 0.75 });
+});
+
+test('blocks-theme: the look a viewer gets (default A, a stored choice, the URL for one load), sounds off unless switched on', async () => {
+  const bt = await J('blocks-theme.js');
+  assert.deepEqual(bt.THEME_IDS, ['a', 'b', 'c', 'classic']);
+  assert.equal(bt.DEFAULT_THEME, 'a');
+  assert.equal(bt.themeOf(null), 'a', 'nothing stored: the default');
+  assert.equal(bt.themeOf('c'), 'c');
+  assert.equal(bt.themeOf('classic'), 'classic');
+  assert.equal(bt.themeOf('nonsense'), 'a', 'an unknown stored value is not a theme');
+  assert.equal(bt.themeOf('c', '?blocks-theme=b'), 'b', 'the URL wins for one load');
+  assert.equal(bt.themeOf('c', '?x=1&blocks-theme=classic&y=2'), 'classic');
+  assert.equal(bt.themeOf('c', '?blocks-theme=zzz'), 'c', 'an unknown URL value is ignored');
+  assert.equal(bt.soundOn(null), false);
+  assert.equal(bt.soundOn('0'), false);
+  assert.equal(bt.soundOn('1'), true);
+  assert.deepEqual(bt.soundFor('a', 'land', false), [], 'off by default: no sound');
+  assert.ok(bt.soundFor('a', 'land', true).length > 0);
+  assert.deepEqual(bt.soundFor('classic', 'land', true), [], 'classic has none');
+  for (const id of ['a', 'b', 'c']) assert.ok(bt.THEMES[id].land && bt.THEMES[id].play, `${id} has both a landing and a gentler playhead landing`);
+  for (const id of ['a', 'b', 'c']) assert.ok(bt.THEMES[id].play.flash < bt.THEMES[id].land.flash && bt.THEMES[id].play.squash < bt.THEMES[id].land.squash, `${id}: the playhead lands gentler`);
+  assert.equal(bt.THEMES.classic.land, null);
+});
+
+test('blocks-theme: a landing falls, squashes and settles, blinks, and ends; reduced motion keeps only a fade', async () => {
+  const bt = await J('blocks-theme.js');
+  const p = bt.THEMES.a.land;
+  assert.equal(bt.landFx(p, -1), null);
+  assert.equal(bt.landFx(p, p.dur), null, 'over');
+  const fall = bt.landFx(p, 0);
+  assert.ok(fall.dy < 0 && Math.abs(fall.dy + p.fall) < 1e-9, 'starts above, falling in');
+  const hit = bt.landFx(p, p.fallT + 1e-6);
+  assert.ok(hit.dy === 0 && hit.sy < 1 && hit.sx > 1, 'lands squashed: shorter and wider');
+  const late = bt.landFx(p, p.dur - 0.01);
+  assert.ok(Math.abs(late.sy - 1) < 0.03, 'settled by the end');
+  let blinks = 0; let was = false;
+  for (let t = 0; t < p.dur; t += 0.005) { const on = bt.landFx(p, t).flash > 0.1; if (on && !was) blinks++; was = on; }
+  assert.equal(blinks, p.blinks, 'blinks as many times as the theme says');
+  const g = bt.landFx(p, 0.2, { amp: 0.5 });
+  const f = bt.landFx(p, 0.2);
+  assert.ok(Math.abs(g.sy - 1) <= Math.abs(f.sy - 1) + 1e-9, 'a smaller amp squashes less');
+  for (const age of [0, 0.05, 0.2, 0.4]) {
+    const r = bt.landFx(p, age, { reduced: true });
+    assert.deepEqual([r.sx, r.sy, r.dy], [1, 1, 0], 'reduced motion: nothing moves');
+  }
+  assert.ok(bt.landFx(p, 0.05, { reduced: true }).flash > bt.landFx(p, 0.4, { reduced: true }).flash, 'reduced: the fade only fades');
+});
+
+test('blocks-theme: which pieces landed between two layouts (new, edited, moved), and none for a loaded program', async () => {
+  const bt = await J('blocks-theme.js');
+  const P = (id, x, y, kind, label, w = 100, h = 30) => ({ piece_id: id, rect: { x, y, w, h }, kind, label });
+  const before = [P(1, 0, 0, 'Setting', 'tempo 140'), P(2, 10, 5, 'Field', '140', 30, 18), P(3, 0, 34, 'Setting', 'key fm'), P(4, 10, 39, 'Field', 'fm', 20, 18),
+    P(5, 0, 68, 'Let', 'let a = x', 300, 30), P(6, 0, 102, 'Let', 'let b = y', 300, 30), P(7, 200, 110, 'Field', '0.1', 30, 18)];
+  // a swing piece (with its own 0.1 field) inserted after tempo: everything below moves down 34; only the new piece lands
+  const after = [P(1, 0, 0, 'Setting', 'tempo 140'), P(2, 10, 5, 'Field', '140', 30, 18), P(8, 0, 34, 'Setting', 'swing 0.1'), P(9, 10, 39, 'Field', '0.1', 30, 18),
+    P(3, 0, 68, 'Setting', 'key fm'), P(4, 10, 73, 'Field', 'fm', 20, 18), P(5, 0, 102, 'Let', 'let a = x', 300, 30), P(6, 0, 136, 'Let', 'let b = y', 300, 30), P(7, 200, 144, 'Field', '0.1', 30, 18)];
+  const ins = bt.landed(before, after);
+  assert.deepEqual(ins.map((l) => [l.id, l.kind]), [[8, 'new']], 'the inserted piece only: not its field, not the pieces it pushed down, not another field with the same value');
+  // a field edited in place lands, the line around it does not
+  const edited = before.map((p) => (p.piece_id === 2 ? { ...p, label: '150' } : p.piece_id === 1 ? { ...p, label: 'tempo 150' } : p));
+  assert.deepEqual(bt.landed(before, edited).map((l) => [l.id, l.kind]), [[2, 'edit']]);
+  // a piece moved (same look, new place) lands only when it is the one that was carried
+  const moved = [before[0], before[1], before[4], before[5], P(3, 0, 136, 'Setting', 'key fm'), P(4, 10, 141, 'Field', 'fm', 20, 18), before[6]];
+  assert.deepEqual(bt.landed(before, moved), [], 'no hint: a move is a reshuffle');
+  const carried = bt.landed(before, moved, { grabbed: { kind: 'Setting', label: 'key fm', w: 100, h: 30 }, at: { x: 50, y: 150 } });
+  assert.deepEqual(carried.map((l) => [l.id, l.kind]), [[3, 'moved']]);
+  // nothing before (the first layout), or a whole other program: nothing lands
+  assert.deepEqual(bt.landed([], after), []);
+  const other = after.map((p) => ({ ...p, label: `${p.label}!`, piece_id: p.piece_id + 100 }));
+  assert.deepEqual(bt.landed(before, other), [], 'a loaded program does not rain');
+  assert.equal(bt.pieceAt(after, 15, 40).piece_id, 9, 'the innermost piece under a point');
+  assert.equal(bt.pieceAt(after, 900, 900), null);
+});
+
+test('blocks-theme: the pixel letters (in-repo glyphs), where they are used, the colours, the caps', async () => {
+  const bt = await J('blocks-theme.js');
+  assert.ok(bt.pixelable('Section 8 bars {'), 'every character of ordinary labels has a glyph');
+  assert.ok(!bt.pixelable('é'), 'an unknown character: not pixelable');
+  assert.ok(!bt.pixelable(''));
+  assert.ok(bt.usePixel('TEMPO', 14, 2), 'a big label on a phone at 2x: pixel letters');
+  assert.ok(!bt.usePixel('kick', 10, 0.8), 'a small label at a small scale stays in the page font (legible beats themed)');
+  assert.ok(!bt.usePixel('é', 14, 2), 'what has no glyph stays in the page font');
+  const r = bt.pixelRects('AB', 10, 20, 24, 12);
+  assert.ok(r.length > 10 && r.every((p) => p.y >= 20 - 12 && p.y + p.h <= 20.001), 'the letters sit on the baseline');
+  assert.ok(r.every((p) => p.x >= 10 && p.x + p.w <= 34.001), 'and within the width the layout gave them');
+  assert.equal(bt.mix('#000000', '#ffffff', 0.5), 'rgba(128,128,128,1)');
+  assert.ok(bt.lightness('#ffffff') > 0.99 && bt.lightness('#000000') < 0.01);
+  assert.equal(bt.neon('#888888'), '#f2f5ff', 'grey stays near white');
+  assert.ok(bt.lightness(bt.neon('#e9e08f')) > 0.8, 'a pale piece colour gives a bright edge and text colour');
+  const list = [];
+  bt.sparks(list, { x: 0, y: 0, w: 10, h: 10 }, 100, '#fff', 0, 24);
+  assert.equal(list.length, 24, 'particles never pass their cap');
+  assert.ok(bt.sparkNow(list, 0.1).length === 24 && bt.sparkNow(list, 5).length === 0 && list.length === 0, 'they live and then go');
+  assert.equal(bt.phoneLike(900, true), true);
+  assert.equal(bt.phoneLike(400, false), true);
+  assert.equal(bt.phoneLike(1200, false), false);
+  assert.equal(bt.comboNext(3, 10, 10.5), 4);
+  assert.equal(bt.comboNext(3, 10, 12), 1, 'a gap restarts the combo');
+  assert.equal(bt.sectionName('section drop 8 bars {'), 'drop');
+  assert.equal(bt.sectionName('intro:'), 'intro');
+  assert.equal(bt.sectionName(''), '');
+  const s = bt.spring(0, 0, 1, 0.016);
+  assert.ok(s.x > 0 && s.v > 0, 'a spring moves toward its target');
+  let st = { x: 0, v: 0 };
+  for (let i = 0; i < 300; i++) st = bt.spring(st.x, st.v, 1, 0.016);
+  assert.ok(Math.abs(st.x - 1) < 0.01 && Math.abs(st.v) < 0.01, 'and settles on it');
 });

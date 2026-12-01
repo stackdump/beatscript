@@ -551,3 +551,30 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .blk-menu { position: absolute; z-index: 6; display: flex; flex-direction: column; min-width: 160px; padding: 4px; gap: 2px; border-radius: 6px; background: #10162a; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
 .blk-menu .tb { justify-content: flex-start; min-height: 40px; }
 .blk-menu .tb.danger { color: #ff8a8a; }
+
+/* ---- Blocks looks (js/blocks-theme.js, js/blocks-skin.js): the stage behind the canvas, the picker ---- */
+.blk[data-theme="a"] { background: #1b2750; }
+.blk[data-theme="b"] { background: #05050c; }
+.blk[data-theme="c"] { background: radial-gradient(120% 90% at 50% 0%, #1a2142 0%, #0d1226 70%); }
+/* the CRT: scanlines and a vignette over the pieces, still (no flicker), and never in the way of a press */
+.blk[data-theme="b"]::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.13) 2px, rgba(0,0,0,0.13) 3px), radial-gradient(120% 100% at 50% 50%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.5) 100%); }
+.blk-style { position: absolute; right: 10px; top: 46px; z-index: 4; background: var(--panel); min-height: 30px; }
+.blk-stylemenu { position: absolute; right: 10px; top: 82px; z-index: 7; width: min(330px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; background: #1c2340; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 10px 28px rgba(0,0,0,0.5); }
+.blk-stylemenu[hidden] { display: none; }
+.blk-style-opt { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; color: #dfe6ff; }
+.blk-style-opt:hover { background: rgba(255,255,255,0.06); }
+.blk-style-opt:focus-visible { outline: 2px solid var(--accent, #61afef); outline-offset: 1px; }
+.blk-style-opt[aria-checked="true"] { border-color: #ffd23f; background: rgba(255,210,63,0.08); }
+.blk-style-txt { display: flex; flex-direction: column; min-width: 0; }
+.blk-style-txt b { font-size: 14px; }
+.blk-style-txt small { font-size: 12px; opacity: 0.75; line-height: 1.3; }
+.blk-sw { display: flex; gap: 2px; flex: none; }
+.blk-sw i { display: block; width: 10px; height: 22px; border-radius: 3px; background: #888; }
+.blk-sw i.snd { width: 22px; background: #3a4468; position: relative; }
+.blk-style-snd[aria-checked="true"] .blk-sw i.snd { background: #5eead4; }
+/* a phone: the picker is under the thumb (bottom left, the bin is bottom right), and every row is a finger-sized target */
+@media (max-width: 520px), (pointer: coarse) {
+  .blk-style { right: auto; left: 10px; top: auto; bottom: 10px; min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 14px; }
+  .blk-stylemenu { right: 10px; left: 10px; top: auto; bottom: 62px; width: auto; max-height: calc(100% - 80px); overflow: auto; }
+  .blk-style-opt { min-height: 56px; }
+}

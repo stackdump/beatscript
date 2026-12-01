@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Blocks looks: toy bricks, retro arcade, modern, classic, and a piece that lands (2026-12-01)
+
+- The Blocks view has four looks and a **Style** button (top right; bottom left on a phone) to choose one, remembered per
+  browser (`beatscript.blocksTheme`). **Toy bricks is the default** until it is chosen otherwise (a taste call); Classic is the
+  look Blocks shipped with, unchanged. Sounds are a switch in the same menu, off until switched on.
+- The core of the three new looks is the landing of a falling-block matching game: a piece that is dropped, snapped, inserted,
+  or placed or changed by an eval drops a little, squashes against the stage, settles and blinks; a piece the playhead reaches
+  does the same, gentler. Each look tunes it (bricks hard, arcade fast and neon, modern soft and springy).
+- Phone: touch gets press and long-press feedback instead of hover; the arcade's pixel letters are used only where they are
+  big enough to read; no blur, a cap on sparks, frames only while something moves; the picker is under the thumb.
+  `prefers-reduced-motion` keeps only a brief fade. The layout, snapping and CID are the crate's and do not change in any look.
+- `js/blocks-theme.js` (the numbers and maths, unit-tested), `js/blocks-skin.js` (the painting), `docs/blocks-looks.md`.
+  `?blocks-theme=a|b|c|classic` picks a look for one load.
+
 ### DJ macros play everywhere: the page and the phone fire the booth's call (2026-11-30)
 
 - A `macro` line (`macro riser on A over 4 bars`, the filter sweep, stutter, pump, tape stop, every entry of the DJ

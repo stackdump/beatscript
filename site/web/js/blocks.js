@@ -20,6 +20,12 @@ import {
   followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS, focusTweenFrom, FOCUS_EASE_SECS,
 } from './blocks-model.js';
 
+import {
+  THEMES, THEME_IDS, themeOf, soundOn, landFx, spring, landed, pieceAt, sparks, sparkNow, phoneLike, soundFor, comboNext, sectionName,
+  MAX_PARTICLES, MAX_PARTICLES_PHONE, MAX_LANDINGS, neon,
+} from './blocks-theme.js';
+import { skinPath, skinText, skinCell, skinHighlight, skinDots, drawHud, drawCombo } from './blocks-skin.js';
+
 const PKG = '../blocks/pkg/beatscript_blocks.js';
 const STUB = '../blocks/stub/beatscript_blocks.js';
 /** Said once per browser, on the first Blocks edit of a text that was not in the formatter's layout. */
@@ -87,7 +93,134 @@ export class BlocksView {
       h('button', { type: 'button', class: 'tb tb-sm', 'data-z': 'fit', title: 'Back to the start', 'aria-label': 'Back to the start' }, '⌂'));
     root.append(this.canvas, this.note, this.zoomBox);
     this.ctx = this.canvas.getContext('2d');
+    this._themeInit();
     this._wire();
+  }
+
+  // ---- the look: themes, the landing effect (blocks-theme.js, blocks-skin.js) -----------------------------------------------------
+
+  _themeInit() {
+    this.themeId = themeOf(prefGet('blocksTheme', null), location.search);
+    this.soundOn = soundOn(prefGet('blocksSound', ''));
+    this.settled = []; // the last layout nobody was dragging: what a landing is measured against
+    this.landNext = null; // set when the text changed (a drop, an edit, an eval): the next layout's new pieces land
+    this.lands = []; // {rect, t0, row, amp, kind: 'piece'|'cell', key}
+    this.lit = null; // the keys the playhead is on now (null before the first layout)
+    this.cellOn = null;
+    this.sparkList = [];
+    this.rings = [];
+    this.springs = new Map(); // piece id -> {h, hv, p, pv, ht, pt}: hover (C) and press feedback
+    this.hoverId = 0;
+    this.pressId = 0;
+    this.last = 0; // performance.now() of the last paint, seconds
+    this.beatT = -9;
+    this.beatN = -1;
+    this.hud = { bar: 0, section: '', combo: 0 };
+    this.comboT = -9;
+    this.dragBase = null; // the piece ids in the layout before a drag began: the dragged copies are the ids not in it
+    this.tilt = { x: 0, v: 0 };
+    this.vx = 0;
+    this.lastSoundT = 0;
+    this.pieceRect = new Map();
+    this.root.dataset.theme = this.themeId;
+    this._buildPicker();
+  }
+
+  _reduced() {
+    return !!(this.app.reduced || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+  }
+
+  _phone() {
+    return phoneLike(this.cssW, typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+  }
+
+  /** Choose a look. `remember` stores it (a viewer's choice, per browser); the ?blocks-theme= of one load is not stored. */
+  setTheme(id, { remember = true } = {}) {
+    if (!THEMES[id]) return;
+    this.themeId = id;
+    this.root.dataset.theme = id;
+    if (remember) prefSet('blocksTheme', id);
+    this.lands = []; this.sparkList = []; this.rings = []; this.lit = null; this.cellOn = null;
+    for (const b of this.styleMenu.querySelectorAll('[role=radio]')) b.setAttribute('aria-checked', String(b.dataset.theme === id));
+    this.draw();
+  }
+
+  setSound(on) {
+    this.soundOn = !!on;
+    prefSet('blocksSound', on ? '1' : '0');
+    this.soundBox.setAttribute('aria-checked', String(!!on));
+    if (on) this._blip('land', true);
+  }
+
+  _buildPicker() {
+    const menu = h('div', { class: 'blk-stylemenu', role: 'radiogroup', 'aria-label': 'Blocks style', hidden: true });
+    for (const id of THEME_IDS) {
+      const t = THEMES[id];
+      menu.append(h('button', { type: 'button', class: 'blk-style-opt', role: 'radio', 'aria-checked': String(id === this.themeId), 'data-theme': id },
+        h('span', { class: 'blk-sw', 'aria-hidden': 'true' }, ...t.swatch.map((c) => h('i', { style: `background:${c}` }))),
+        h('span', { class: 'blk-style-txt' }, h('b', {}, t.name), h('small', {}, t.blurb))));
+    }
+    this.soundBox = h('button', { type: 'button', class: 'blk-style-opt blk-style-snd', role: 'switch', 'aria-checked': String(this.soundOn) },
+      h('span', { class: 'blk-sw', 'aria-hidden': 'true' }, h('i', { class: 'snd' })),
+      h('span', { class: 'blk-style-txt' }, h('b', {}, 'Sounds'), h('small', {}, 'A click or blip when a piece lands. Off until you switch it on.')));
+    menu.append(this.soundBox);
+    this.styleMenu = menu;
+    this.styleBtn = h('button', { type: 'button', class: 'tb tb-sm blk-style', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'Style: how the pieces look and land', 'aria-label': 'Style' },
+      h('span', { 'aria-hidden': 'true' }, '✦ '), h('span', { class: 'lbl' }, 'Style'));
+    this.root.append(this.styleBtn, menu);
+    const close = () => { menu.hidden = true; this.styleBtn.setAttribute('aria-expanded', 'false'); };
+    this.styleBtn.addEventListener('click', () => { menu.hidden = !menu.hidden; this.styleBtn.setAttribute('aria-expanded', String(!menu.hidden)); });
+    menu.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b === this.soundBox) this.setSound(!this.soundOn);
+      else { this.setTheme(b.dataset.theme); close(); }
+    });
+    document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !this.styleBtn.contains(e.target)) close(); }, true);
+    menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); this.styleBtn.focus(); } });
+  }
+
+  /** A short synthesised click or blip for a landing (the theme's recipe), only when sounds are on; at most one per 40 ms. */
+  _blip(kind, force = false) {
+    const rows = soundFor(this.themeId, kind, this.soundOn || force);
+    if (!rows.length) return;
+    const now = performance.now();
+    if (now - this.lastSoundT < 40) return;
+    this.lastSoundT = now;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ac = this.ac || (this.ac = new AC());
+      if (ac.state === 'suspended') ac.resume();
+      const t0 = ac.currentTime;
+      for (const r of rows) {
+        const at = t0 + (r.at || 0);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(r.g, at);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + r.d);
+        let src;
+        if (r.t === 'noise') {
+          const n = Math.max(1, Math.floor(ac.sampleRate * r.d));
+          const buf = ac.createBuffer(1, n, ac.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+          src = ac.createBufferSource();
+          src.buffer = buf;
+          const f = ac.createBiquadFilter();
+          f.type = 'highpass'; f.frequency.value = r.hp || 1000;
+          src.connect(f); f.connect(g);
+        } else {
+          src = ac.createOscillator();
+          src.type = r.t;
+          src.frequency.setValueAtTime(r.f0, at);
+          src.frequency.exponentialRampToValueAtTime(Math.max(20, r.f1), at + r.d);
+          src.connect(g);
+        }
+        g.connect(ac.destination);
+        src.start(at);
+        src.stop(at + r.d + 0.02);
+      }
+    } catch { /* no audio here */ }
   }
 
   get shown() {
@@ -182,6 +315,7 @@ export class BlocksView {
     this._free();
     this.ws = ws;
     this.wsText = text;
+    if (!fresh && !force) this.landNext = this.landNext || {}; // a text changed elsewhere (an eval, an MCP call): what it added lands
     // an edit writes the workspace's printing (the formatter's text): when that differs from what was read, the first edit
     // also reformats the program, and the page says so once (FORMAT_NOTE)
     try { this.wsCanonical = ws.to_text() === text; } catch { this.wsCanonical = true; }
@@ -231,6 +365,7 @@ export class BlocksView {
       }
     }
     this.wsText = text;
+    this._landHint();
     this.app.editor.setText(text);
     this.app.onInput(text, {});
     // the check runs at once (not after the typing debounce) so the pieces show its diagnostics and an eval sees it
@@ -343,9 +478,237 @@ export class BlocksView {
     }
     const s = this.ratio * cam.zoom;
     c.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
-    this._dots(c, cam);
-    for (const op of this.ops) this._op(c, op);
+    if (this.themeId === 'classic') {
+      this._dots(c, cam);
+      for (const op of this.ops) this._op(c, op);
+    } else this._paintThemed(c, cam);
     this.root.dataset.ops = String(this.ops.length);
+  }
+
+  // ---- the themed paint: the landing effect, press and hover, the overlays -----------------------------------------------------------
+
+  _dragging() {
+    for (const q of this.pointers.values()) if (q.captured) return true;
+    return false;
+  }
+
+  /** What changed since the last layout: the pieces that landed (the text changed), the cells just switched on, and what the playhead entered. */
+  _detect(now) {
+    const T = THEMES[this.themeId];
+    const phone = this._phone();
+    const cap = phone ? 8 : MAX_LANDINGS;
+    this.pieceRect = new Map();
+    for (const p of this.pieces) this.pieceRect.set(p.piece_id, p);
+    const cellsNow = new Map();
+    const litNow = new Set();
+    const enter = [];
+    const cellEnter = [];
+    for (const op of this.ops) {
+      if (op.op === 'cell') {
+        const k = `${op.piece_id}:${op.step}`;
+        cellsNow.set(k, op.on);
+        if (op.playing) { litNow.add(`c${k}`); if (this.lit && !this.lit.has(`c${k}`)) cellEnter.push(op); }
+      } else if (op.op === 'highlight' && op.piece_id > 0) {
+        const kind = String(op.kind || '').toLowerCase();
+        if (kind === 'sounding' || kind === 'active') {
+          const k = `${kind[0]}${op.piece_id}`;
+          litNow.add(k);
+          if (this.lit && !this.lit.has(k)) enter.push({ id: op.piece_id, kind });
+        }
+      }
+    }
+    // the text changed: pieces that landed, cells switched on
+    const ln = this.landNext;
+    if (ln) {
+      this.landNext = null;
+      const toggled = [];
+      if (this.cellOn) for (const op of this.ops) if (op.op === 'cell' && op.on && this.cellOn.get(`${op.piece_id}:${op.step}`) === false) toggled.push(op);
+      let list = T.land ? landed(this.settled, this.pieces, { grabbed: ln.grab, at: ln.at }) : [];
+      if (toggled.length) list = list.filter((l) => !toggled.some((o) => o.x >= l.rect.x && o.x + o.w <= l.rect.x + l.rect.w && o.y >= l.rect.y && o.y + o.h <= l.rect.y + l.rect.h));
+      for (const l of list.slice(0, cap)) this._land(l.rect, now, T.land, 1, 'piece', l.id);
+      this.lastLanded = list.map((l) => ({ id: l.id, kind: l.kind, label: (this.pieceRect.get(l.id) || {}).label }));
+      for (const o of toggled.slice(0, 16)) this._land({ x: o.x, y: o.y, w: o.w, h: o.h }, now, { ...T.land, fall: 0, fallT: 0, squash: 0.4, flash: 0.7, ring: 0, sparks: 0, dur: 0.4 }, 1, 'cell', `${o.piece_id}:${o.step}`);
+      if (list.length || toggled.length) this._blip('land');
+    }
+    if (!this._dragging()) this.settled = this.pieces;
+    this.cellOn = cellsNow;
+    // the playhead lands, gentler
+    if (this.lit && T.play) {
+      let n = 0;
+      for (const e of enter) {
+        if (n >= (phone ? 4 : 8)) break;
+        const box = this.pieceRect.get(e.id);
+        if (!box) continue;
+        const area = box.rect.w * box.rect.h;
+        n++;
+        this._land(box.rect, now, T.play, area > 24000 ? 0.45 : 1, 'piece', e.id);
+        if (e.kind === 'active' && box.kind === 'Section') {
+          this.hud.section = this.hud.section || '';
+          if (this.themeId === 'b') this._sparksAt(box.rect, now, phone ? 10 : 18, box.category);
+          if (this.themeId === 'c') this.rings.push({ rect: box.rect, t0: now });
+        }
+      }
+      if (enter.length) {
+        this.hud.combo = comboNext(this.hud.combo, this.comboT, now);
+        this.comboT = now;
+        this._blip('play');
+      }
+      for (const o of cellEnter.slice(0, phone ? 12 : 32)) this._land({ x: o.x, y: o.y, w: o.w, h: o.h }, now, { ...T.play, squash: 0.18, flash: 0.35 }, 1, 'cell', `${o.piece_id}:${o.step}`);
+    }
+    if (now - this.comboT > 1.6) this.hud.combo = 0;
+    this.lit = litNow;
+  }
+
+  _land(rect, now, row, amp, kind, key) {
+    if (!row) return;
+    if (this.lands.length >= 64) this.lands.shift();
+    this.lands.push({ rect, t0: now, row, amp, kind, key });
+    if (row.sparks && kind === 'piece') this._sparksAt(rect, now, this._phone() ? Math.ceil(row.sparks / 2) : row.sparks, 'value');
+    if (row.ring && kind === 'piece') this.rings.push({ rect, t0: now });
+  }
+
+  _sparksAt(rect, now, n, _cat) {
+    sparks(this.sparkList, rect, n, ['#00f0ff', '#ff2bd6', '#c6ff00'][Math.floor(Math.random() * 3)], now, this._phone() ? MAX_PARTICLES_PHONE : MAX_PARTICLES);
+  }
+
+  _paintThemed(c, cam) {
+    const th = this.themeId;
+    const now = this.fxNow != null ? this.fxNow : performance.now() / 1000; // fxNow: a test freezes the effect clock at an age
+    const dt = this.last ? Math.min(0.05, Math.max(0, now - this.last)) : 0.016;
+    this.last = now;
+    const reduced = this._reduced();
+    const phone = this._phone();
+    this._detect(now);
+    // the springs (hover lift in C, press on any theme)
+    const hot = [];
+    const wantHover = th === 'c' && !phone && !reduced ? this.hoverId : 0;
+    const ids = new Set([...this.springs.keys(), wantHover, this.pressId].filter((i) => i > 0));
+    for (const id of ids) {
+      const sp = this.springs.get(id) || { h: 0, hv: 0, p: 0, pv: 0 };
+      const a = spring(sp.h, sp.hv, id === wantHover ? 1 : 0, dt, { k: 260, c: 20 });
+      const b = spring(sp.p, sp.pv, id === this.pressId && !reduced ? 1 : 0, dt, { k: 380, c: 17 });
+      sp.h = a.x; sp.hv = a.v; sp.p = b.x; sp.pv = b.v;
+      if (Math.abs(sp.h) < 0.004 && Math.abs(sp.hv) < 0.01 && Math.abs(sp.p) < 0.004 && Math.abs(sp.pv) < 0.01 && id !== wantHover && id !== this.pressId) { this.springs.delete(id); continue; }
+      this.springs.set(id, sp);
+      const box = this.pieceRect.get(id);
+      if (box) hot.push({ id, box, sp });
+    }
+    // the landings alive now, outermost first so a nested piece's own landing composes on its container's
+    const act = [];
+    this.lands = this.lands.filter((l) => now - l.t0 < l.row.dur);
+    for (const l of this.lands) {
+      const fx = landFx(l.row, now - l.t0, { amp: l.amp * (phone && l.kind === 'piece' ? 0.8 : 1), reduced });
+      if (fx) act.push({ rect: l.rect, fx, cell: l.kind === 'cell' ? l.key : null, ox: l.rect.x + l.rect.w / 2, oy: l.kind === 'cell' ? l.rect.y + l.rect.h / 2 : l.rect.y + l.rect.h });
+    }
+    for (const { box, sp } of hot) {
+      const r = box.rect;
+      const dy = -3 * sp.h;
+      const sc = 1 - 0.05 * sp.p;
+      act.push({ rect: r, fx: { sx: sc, sy: sc, dy: dy + 1.5 * sp.p, flash: 0 }, cell: null, ox: r.x + r.w / 2, oy: r.y + r.h / 2, lift: Math.max(0, sp.h) });
+    }
+    act.sort((p, q) => q.rect.w * q.rect.h - p.rect.w * p.rect.h);
+    // a drag in progress: the pieces that were not in the layout before it are the held copies
+    const held = this.dragBase && this._dragging();
+    const beat = th === 'b' ? Math.exp(-(now - this.beatT) * 5) : 0;
+    const s = { flash: 0, beat, fillOf: new Map(), lift: 0, combo: this.hud.combo, phone, tint: th === 'b' ? '#bff8ff' : '#ffffff' };
+    const ratio = this.ratio * cam.zoom;
+    const base = [ratio, 0, 0, ratio, -cam.x * ratio, -cam.y * ratio];
+    // the held copy's tilt: a spring toward the pointer's sideways speed (C); the others just lift a little
+    if (held) {
+      const tg = th === 'c' && !reduced ? Math.max(-0.14, Math.min(0.14, this.vx * 0.0016)) : 0;
+      const t = spring(this.tilt.x, this.tilt.v, tg, dt, { k: 180, c: 14 });
+      this.tilt = { x: t.x, v: t.v };
+      this.vx *= 0.8;
+    } else this.tilt = { x: 0, v: 0 };
+    skinDots(c, th, cam, this.cssW, this.cssH);
+    let grab = null;
+    if (held) {
+      const q = [...this.pointers.values()].find((p) => p.captured);
+      if (q) grab = { x: cam.x + q.x / cam.zoom, y: cam.y + q.y / cam.zoom };
+    }
+    for (const op of this.ops) {
+      const id = op.piece_id;
+      if (op.op === 'path' && op.fill && !s.fillOf.has(id)) s.fillOf.set(id, op.fill);
+      let hit = null;
+      if (act.length && id > 0) {
+        const own = this.pieceRect.get(id);
+        const ax = op.op === 'cell' ? op.x + op.w / 2 : own ? own.rect.x + own.rect.w / 2 : op.x;
+        const ay = op.op === 'cell' ? op.y + op.h / 2 : own ? own.rect.y + own.rect.h / 2 : op.y;
+        if (ax != null && ay != null) {
+          for (const a of act) {
+            if (a.cell) { if (op.op === 'cell' && a.cell === `${id}:${op.step}`) (hit || (hit = [])).push(a); continue; }
+            const r = a.rect;
+            if (ax >= r.x - 0.5 && ax <= r.x + r.w + 0.5 && ay >= r.y - 0.5 && ay <= r.y + r.h + 0.5) (hit || (hit = [])).push(a);
+          }
+        }
+      }
+      const isHeld = held && id > 0 && !this.dragBase.has(id);
+      if (!hit && !isHeld) { c.save(); this._opSkin(c, op, s, th); c.restore(); continue; }
+      c.save();
+      let flash = 0;
+      s.lift = 0;
+      if (isHeld && grab) {
+        c.translate(grab.x, grab.y);
+        c.rotate(this.tilt.x);
+        const k = 1.035;
+        c.scale(k, k);
+        c.translate(-grab.x, -grab.y);
+      }
+      if (hit) {
+        for (const a of hit) {
+          c.translate(a.ox, a.oy + a.fx.dy);
+          c.scale(a.fx.sx, a.fx.sy);
+          c.translate(-a.ox, -a.oy);
+          flash = Math.max(flash, a.fx.flash);
+          if (a.lift) s.lift = Math.max(s.lift, a.lift);
+        }
+      }
+      s.flash = flash;
+      this._opSkin(c, op, s, th);
+      s.flash = 0;
+      c.restore();
+    }
+    // the overlays: sparks and rings in the world, then the HUD in screen space
+    if (this.sparkList.length) {
+      c.save();
+      for (const p of sparkNow(this.sparkList, now)) { c.globalAlpha = p.a; c.fillStyle = p.color; c.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); }
+      c.restore();
+    }
+    if (this.rings.length) {
+      this.rings = this.rings.filter((r) => now - r.t0 < 0.45);
+      c.save();
+      c.lineWidth = 2;
+      c.strokeStyle = '#9db2ff';
+      for (const r of this.rings) {
+        const u = (now - r.t0) / 0.45;
+        const g = 3 + 14 * (1 - (1 - u) * (1 - u));
+        c.globalAlpha = 0.7 * (1 - u);
+        c.beginPath();
+        c.roundRect ? c.roundRect(r.rect.x - g, r.rect.y - g, r.rect.w + 2 * g, r.rect.h + 2 * g, 10 + g / 2) : c.rect(r.rect.x - g, r.rect.y - g, r.rect.w + 2 * g, r.rect.h + 2 * g);
+        c.stroke();
+      }
+      c.restore();
+    }
+    c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    if (th === 'b' && this.hud.bar > 0) drawHud(c, this.hud, phone ? 1.25 : 1.7, this.cssW - (phone ? 150 : 120), 10, true);
+    if (th === 'c' && this.hud.combo >= 3) drawCombo(c, this.hud.combo, this.cssW, this.cssH, phone);
+    c.setTransform(...base);
+    this.fillOfLast = s.fillOf;
+    // keep painting while anything moves: landings, sparks, rings, springs
+    const moving = this.lands.length || this.sparkList.length || this.rings.length || this.springs.size || (held && (Math.abs(this.tilt.x) > 0.001 || this.vx)) || beat > 0.02;
+    if (moving) this.draw();
+  }
+
+  _opSkin(c, op, s, th) {
+    if (op.alpha != null) c.globalAlpha = op.alpha;
+    switch (op.op) {
+      case 'path': skinPath(c, th, op, s); break;
+      case 'text': skinText(c, th, op, s); break;
+      case 'cell': skinCell(c, th, op, s, cellLabel(op)); break;
+      case 'highlight': skinHighlight(c, th, op, s); break;
+      case 'rect': c.fillStyle = op.fill || 'transparent'; c.fillRect(op.x, op.y, op.w, op.h); break;
+      default: break;
+    }
   }
 
   _dots(c, cam) {
@@ -480,6 +843,7 @@ export class BlocksView {
       const q = this.pointers.get(e.pointerId);
       q.captured = fx.hit;
       e.preventDefault();
+      if (fx.hit) this._pressed(p);
       if (!fx.hit) return;
       // a secondary click is a long press at once; a press held still for LONG_PRESS_MS is one too (the menu)
       if (e.button === 2) { this._longPress(e.pointerId); return; }
@@ -489,8 +853,9 @@ export class BlocksView {
     cv.addEventListener('pointermove', (e) => {
       const q = this.pointers.get(e.pointerId);
       const p = this._local(e);
-      if (!q) { if (e.pointerType === 'mouse' && this.ws) this._send('move', e, p); return; }
+      if (!q) { if (e.pointerType === 'mouse' && this.ws) { this._send('move', e, p); this._hover(p); } return; }
       const last = { x: q.x, y: q.y };
+      this.vx = (p.x - q.x) * 60; // CSS px per second at 60 Hz: the held piece's tilt (C)
       q.x = p.x; q.y = p.y;
       if (q.timer && !isStill(p.x - q.start.x, p.y - q.start.y, q.touch)) { clearTimeout(q.timer); q.timer = 0; }
       if (this.pinchFrom && this.pointers.size === 2) {
@@ -509,8 +874,9 @@ export class BlocksView {
       if (!q) return;
       if (q.timer) { clearTimeout(q.timer); q.timer = 0; }
       this.pointers.delete(e.pointerId);
+      this.pressId = 0;
       if (this.pinchFrom) { if (this.pointers.size < 2) this.pinchFrom = null; return; }
-      if (q.captured) this._send(kind, e, this._local(e));
+      if (q.captured) { this._released(this._local(e)); this._send(kind, e, this._local(e)); }
       else if (q.panning) this.canvas.style.cursor = '';
     };
     cv.addEventListener('pointerup', end('up'));
@@ -538,7 +904,7 @@ export class BlocksView {
     // a page moved to a screen with another pixel ratio
     window.addEventListener('resize', () => { if (!this.root.hidden) this._resize(); });
     this.app.on((type, data) => {
-      if (type === 'program') { this.cam = initialCamera(this.cssW); this.fit = true; this.sync(); } // another track: the ⌂ camera
+      if (type === 'program') { this.cam = initialCamera(this.cssW); this.fit = true; this.settled = []; this.landNext = null; this.sync(); } // another track: the ⌂ camera
       else if (type === 'check') this.sync();
       else if (type === 'frame') this._follow(data);
       else if (type === 'stop') this._follow(null);
@@ -583,6 +949,7 @@ export class BlocksView {
     if (!q || !q.captured || !this.ws) return;
     q.timer = 0;
     q.captured = false; // LongPress ends the press (docs/blocks.md): the up that follows is not sent
+    this._longFeel();
     this._send('long_press', { pointerId }, q);
     if (navigator.vibrate && q.touch) { try { navigator.vibrate(12); } catch { /* not allowed */ } }
   }
@@ -591,6 +958,77 @@ export class BlocksView {
   _manual() {
     this.camAnim = null;
     if (this.app.follow && this.app.follow.on) this.followPause = { until: performance.now() / 1000 + FOLLOW_PAUSE_SECS, sec: this.followSec };
+  }
+
+  /** A press that hit something: remember the piece under it (its look and place, to find it again where it lands) and what was on the stage before it. */
+  _pressed(p) {
+    const cam = this.cam;
+    const w = { x: cam.x + p.x / cam.zoom, y: cam.y + p.y / cam.zoom };
+    const box = pieceAt(this.pieces, w.x, w.y);
+    this.pressId = box ? box.piece_id : 0;
+    this.grab = box ? { kind: box.kind, label: box.label, w: box.rect.w, h: box.rect.h, dx: box.rect.x + box.rect.w / 2 - w.x, dy: box.rect.y + box.rect.h / 2 - w.y } : null;
+    if (this.themeId !== 'classic') {
+      this.dragBase = new Set();
+      for (const op of this.ops) if (op.piece_id > 0) this.dragBase.add(op.piece_id);
+      this.draw();
+    }
+  }
+
+  _released(p) {
+    const cam = this.cam;
+    this.upAt = { x: cam.x + p.x / cam.zoom, y: cam.y + p.y / cam.zoom };
+    this.dragBase = null;
+  }
+
+  /** The text is about to change: the next layout's new pieces land, and the piece that was carried lands where it was let go. */
+  _landHint() {
+    if (this.themeId === 'classic') return;
+    const g = this.grab;
+    this.landNext = { grab: g, at: g && this.upAt ? { x: this.upAt.x + g.dx, y: this.upAt.y + g.dy } : null };
+    this.grab = null;
+    this.upAt = null;
+  }
+
+  /** C on a mouse: the piece under it lifts (no hover on touch: a press feels instead). */
+  _hover(p) {
+    if (this.themeId !== 'c' || !this.cam) return;
+    const w = { x: this.cam.x + p.x / this.cam.zoom, y: this.cam.y + p.y / this.cam.zoom };
+    let best = null;
+    for (const b of this.pieces) {
+      if (!(b.piece_id > 0) || b.kind === 'Field' || b.kind === 'Param' || b.kind === 'Header') continue;
+      const r = b.rect;
+      if (w.x < r.x || w.y < r.y || w.x > r.x + r.w || w.y > r.y + r.h) continue;
+      if (!best || r.w * r.h < best.rect.w * best.rect.h) best = b;
+    }
+    const id = best ? best.piece_id : 0;
+    if (id !== this.hoverId) { this.hoverId = id; this.draw(); }
+  }
+
+  /** A held press turns into the menu: the piece blinks once, so a finger knows it was heard. */
+  _longFeel() {
+    const T = THEMES[this.themeId];
+    const box = this.pieceRect && this.pressId ? this.pieceRect.get(this.pressId) : null;
+    if (!box || !T.play) return;
+    this._land(box.rect, performance.now() / 1000, { ...T.play, dur: 0.45, flash: 0.55, squash: 0.1, blinks: 2 }, 1, 'piece', box.piece_id);
+    this.pressId = 0;
+    if (this.themeId !== 'classic') this.draw();
+  }
+
+  /** The transport's bar and section for the arcade's HUD, and the beat for its glow. */
+  _hudFrame(f) {
+    const m = f && f.marks;
+    if (!m || !m.running || !Number.isFinite(m.bar)) { if (this.hud.bar) { this.hud = { bar: 0, section: '', combo: 0 }; if (this.themeId !== 'classic') this.draw(); } return; }
+    const bar = Math.floor(m.bar) + 1;
+    let sec = this.hud.section;
+    const hs = m.header && m.header.span;
+    const a = Array.isArray(hs) ? hs[0] : hs && hs.start;
+    const b = Array.isArray(hs) ? hs[1] : hs && hs.end;
+    if (Number.isFinite(a) && Number.isFinite(b) && typeof f.evalText === 'string') sec = sectionName(f.evalText.slice(a, b));
+    const beat = Math.floor((m.bar - Math.floor(m.bar)) * 4);
+    const changed = bar !== this.hud.bar || sec !== this.hud.section;
+    this.hud = { ...this.hud, bar, section: sec };
+    if (beat !== this.beatN) { this.beatN = beat; this.beatT = performance.now() / 1000; if (this.themeId === 'b') this.draw(); }
+    else if (changed && this.themeId !== 'classic') this.draw();
   }
 
   /**
@@ -603,6 +1041,7 @@ export class BlocksView {
     if (typeof this.ws.follow !== 'function') { this._play(f ? playStep(f.marks) : -1); return; }
     const on = !!(this.app.follow && this.app.follow.on);
     const step = f ? playStep(f.marks) : -1;
+    this._hudFrame(f);
     // spans are bytes of the text that was evaluated: only when that is the workspace's own printing do they land on pieces
     const fresh = !!f && f.evalText === this.wsText && this.wsCanonical !== false;
     const spans = on && fresh ? followSpans(f.marks) : [];
