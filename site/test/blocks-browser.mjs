@@ -336,6 +336,9 @@ if (!STUB) {
     await page.eval("document.querySelector('.blk-canvas').focus(); true");
     await page.key('Escape');
     await frame(); await frame();
+    // the camera eases out over FOCUS_EASE_SECS: let it settle before reading where the crumbs are
+    await page.waitFor(`!${A}.blocks.debug().anim`, 3000).catch(() => {});
+    await frame();
     const d2 = await dbg();
     check(`Escape steps back out one level (focus ${d2.focus}), and does not stop the transport`, d2.focus === d1.crumbs[d1.crumbs.length - 2].piece_id);
     // the breadcrumb's "Program": the whole program, and the camera it had
@@ -347,7 +350,7 @@ if (!STUB) {
     await frame();
     const d3 = await dbg();
     check('… and eases back out', !!out.anim, JSON.stringify(out.anim));
-    check(`the breadcrumb's Program goes back to the whole program and its camera`, d3.focus == null && d3.crumbs.length === 0 && Math.abs(d3.cam.zoom - d0.cam.zoom) < 1e-6 && Math.abs(d3.cam.x - d0.cam.x) < 1e-3);
+    check(`the breadcrumb's Program goes back to the whole program and its camera`, d3.focus == null && d3.crumbs.length === 0 && Math.abs(d3.cam.zoom - d0.cam.zoom) < 1e-6 && Math.abs(d3.cam.x - d0.cam.x) < 1e-3, JSON.stringify({ d0: d0.cam, d3: d3.cam, anim: d3.anim, out: out.anim }));
     // the fold toggle: the call becomes one row; again, it opens; never an edit
     const chev = d3.ops.find((o) => o.op === 'path' && o.piece_id === deg.piece_id && o.bbox && o.bbox.w === 10);
     check('the call draws its fold toggle', !!chev);
@@ -450,7 +453,8 @@ if (!STUB) {
   await tapAt(await client(deg.rect.x + 30, deg.rect.y + deg.rect.h / 2));
   await frame(); await frame();
   const d1 = await dbg();
-  const xAt = async () => { const t = (await dbg()).ops.find((o) => o.op === 'text' && o.text === '✕'); return client(t.x + 8, t.y - 8); };
+  // the ✕ is pinned to the view; read it once the camera has settled (a focus eases in and out)
+  const xAt = async () => { await page.waitFor(`!${A}.blocks.debug().anim`, 3000).catch(() => {}); await frame(); const t = (await dbg()).ops.find((o) => o.op === 'text' && o.text === '✕'); return client(t.x + 8, t.y - 8); };
   check(`a click on degrade( zooms in (focus ${d1.focus})`, d1.focus === deg.piece_id);
   await tapAt(await xAt());
   await frame(); await frame();
