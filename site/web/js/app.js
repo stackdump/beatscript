@@ -3,6 +3,7 @@
 // it is called from requestAnimationFrame with the wall clock, in record mode (?clock=manual) from
 // window.__beatscript.frame() (also window.__btw) with a fake clock, and nothing in it depends on which.
 
+import { activeMode, MODE_TABS } from './modes-model.js';
 import { loadBeatscript } from './wasm.js';
 import { makeApi } from './api.js';
 import { Editor } from './editor.js';
@@ -158,6 +159,10 @@ export class App {
     el['btn-export'].addEventListener('click', () => this.panel('export'));
     el['btn-open'].addEventListener('click', () => this.panel('open'));
     el['btn-generate'].addEventListener('click', () => this.panel('generate'));
+    // radio is another page: leave no drawer open behind it, and a page restored from the back button (bfcache) shows no stale tab
+    const radio = document.getElementById('lnk-radio');
+    if (radio) radio.addEventListener('click', () => { this.closePanel(); this.syncModes(); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) this.closePanel(); this.syncModes(); });
     el['btn-compose'].addEventListener('click', () => this.panel('compose'));
     el['btn-mcp'].addEventListener('click', () => this.panel('mcp'));
     el['btn-phone'].addEventListener('click', () => this.panel('phone'));
@@ -1560,6 +1565,22 @@ export class App {
   closePanel() {
     if (this.panels) this.panels.close();
     else this.el.drawer.hidden = true;
+    this.syncModes();
+  }
+
+  /** The mode tabs (generate, compose, radio) are one group: exactly the active mode's tab shows as active, the others do not. */
+  syncModes() {
+    const cur = activeMode(this.panels && this.panels.current, location.pathname);
+    for (const [m, id] of Object.entries(MODE_TABS)) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (id === 'lnk-radio') { if (m === cur) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); } else el.setAttribute('aria-expanded', String(m === cur));
+    }
+  }
+
+  /** The mode tabs that show as active now (the test's view of the group). */
+  activeModes() {
+    return Object.values(MODE_TABS).filter((id) => { const e = document.getElementById(id); return e && (e.getAttribute('aria-expanded') === 'true' || e.getAttribute('aria-current') === 'page'); });
   }
 
   async startSession() {

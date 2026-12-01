@@ -1,7 +1,7 @@
 # Blocks looks
 
 The Code | Blocks view has four looks, chosen with the **Style** button in the Blocks pane (top right under the
-zoom buttons; bottom left on a phone, under the thumb). The choice is remembered per browser
+zoom buttons; on a phone it is in the list's header beside **+ add**, see `docs/blocks-mobile.md`). The choice is remembered per browser
 (`localStorage` `beatscript.blocksTheme`, read and written inside try/catch like every preference, `js/prefs.js`).
 Sounds are a separate switch in the same menu (`beatscript.blocksSound`), **off until switched on**.
 
@@ -12,7 +12,7 @@ Sounds are a separate switch in the same menu (`beatscript.blocksSound`), **off 
 | Modern | `c` | soft sheen and shadow, a lift under the mouse, a press you can feel on touch, a ring around a section that starts, a combo chip |
 | Classic | `classic` | the look Blocks shipped with, unchanged, no effects |
 
-`?blocks-theme=a|b|c|classic` picks a look for one page load without storing it (links for comparing), and `?view=blocks` opens
+`?blocks-theme=a|b|c|classic` picks a look for one page load and **never stores it** (a link is a preview; only a choice in the picker is remembered, `setTheme(id, { remember: true })`), and `?view=blocks` opens
 the Blocks view for one load. Together with `?cid=` they make a link that shows a program in a look:
 `https://beatscript.app/?cid=<cid>&view=blocks&blocks-theme=b`.
 

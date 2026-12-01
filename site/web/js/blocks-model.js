@@ -314,7 +314,9 @@ export function focusTweenFrom(prevPieces, list, prevFocus, cam) {
 
 /** The piece a step back out of a focus goes to, from a display list's crumbs: the one before the last (0: the program). */
 export function crumbBack(crumbs) {
-  return Array.isArray(crumbs) && crumbs.length >= 2 ? crumbs[crumbs.length - 2].piece_id : null;
+  // the dimmed crumbs ahead (the branch the view came up from) are not the way out
+  const path = Array.isArray(crumbs) ? crumbs.filter((c) => !c.ahead) : [];
+  return path.length >= 2 ? path[path.length - 2].piece_id : null;
 }
 
 /** Follow in Blocks: a manual pan, zoom or focus pauses it this long, or until the next section (as the code view's follow.js). */

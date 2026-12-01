@@ -244,8 +244,8 @@ nothing goes on the undo stack):
   screen: the layout changes under it, as a focus lays out only its piece. `DisplayList.crumbs` is the way back out, drawn pinned along the top of the viewport right of the palette:
   `Program` (piece 0), then each piece the focus is inside, in short words (`section verse`, `deck B`, `melody`,
   `pattern`, `<…>`, `[…]`, `degrade()`), then the focus. A tap on a crumb focuses it; the hosts also step out one level on
-  Escape (web) and system Back (Android), and in a focus a tap (or click) on the trash's ✕ does the same in the crate, on
-  every host: one level out, to the last-but-one crumb (a drag onto it still deletes). A tap on a piece inside the focus goes deeper; a tap on a top-level statement
+  Escape (web) and system Back (Android), a back control top left (`← all blocks`, or the parent's name), and a tap or click on empty canvas: one
+  level out, to the last-but-one crumb. The trash is a bin and no longer a way out (a drag onto it still deletes; `set_trash(false)` hides it). A tap on a piece inside the focus goes deeper; a tap on a top-level statement
   still selects it. In a focus only the pieces inside the focused one drag (the focused piece is the view), and a
   statement dropped off every slot goes back instead of landing loose on a canvas that is not shown. A focus whose piece
   is deleted goes back to the program (`focus_changed`).

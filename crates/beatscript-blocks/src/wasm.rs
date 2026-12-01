@@ -77,9 +77,25 @@ impl WasmWorkspace {
     pub fn set_palette(&mut self, on: bool) {
         self.inner.set_palette(on)
     }
+    /// Draw the trash (a bin); off for a phone's sheet.
+    pub fn set_trash(&mut self, on: bool) {
+        self.inner.set_trash(on)
+    }
     /// Focus the view on a piece; 0 (or a negative id): back to the whole program. Returns Effects JSON.
     pub fn set_focus(&mut self, piece_id: i32) -> String {
         json(&self.inner.set_focus(if piece_id <= 0 { None } else { Some(piece_id as u32) }))
+    }
+    /// Back through the views visited (a zoom in, up, sideways): view navigation only, never the text or undo. Returns Effects JSON.
+    pub fn focus_back(&mut self) -> String {
+        json(&self.inner.focus_back())
+    }
+    /// Forward again after `focus_back`. Returns Effects JSON.
+    pub fn focus_forward(&mut self) -> String {
+        json(&self.inner.focus_forward())
+    }
+    /// Up one level (what Escape does). Returns Effects JSON.
+    pub fn focus_up(&mut self) -> String {
+        json(&self.inner.focus_up())
     }
     /// The focused piece; 0: the whole program.
     pub fn focus(&self) -> u32 {
@@ -100,6 +116,15 @@ impl WasmWorkspace {
     /// Select a piece and bring it into view (a link in a field's hint). Returns Effects JSON.
     pub fn reveal(&mut self, piece_id: u32) -> String {
         json(&self.inner.reveal(piece_id))
+    }
+    /// The palette's templates: `[{group, id, text, statement}]`.
+    pub fn palette_items(&self) -> String {
+        let v: Vec<serde_json::Value> = self.inner.palette_templates().into_iter().map(|(g, id, t, s)| serde_json::json!({"group": g, "id": id, "text": t, "statement": s})).collect();
+        json(&v)
+    }
+    /// Insert a copy of a palette template after `anchor` (0: at the end), as a drop would. Returns Effects JSON.
+    pub fn insert_template(&mut self, item: u32, anchor: u32) -> String {
+        json(&self.inner.insert_template(item, if anchor == 0 { None } else { Some(anchor) }))
     }
     /// A menu action (`copy`, `duplicate`, `delete`) on a piece. Returns Effects JSON.
     pub fn act(&mut self, piece_id: u32, action: &str) -> String {
