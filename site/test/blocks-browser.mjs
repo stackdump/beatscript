@@ -329,7 +329,7 @@ if (!STUB) {
     const s1 = await state();
     check(`the camera eases into the focus (a tween to zoom ${mid.anim ? mid.anim.to.zoom.toFixed(2) : '-'} over ${mid.anim ? mid.anim.dur : '-'} s), and settles`, !!mid.anim && mid.anim.dur > 0.15 && mid.anim.dur <= 0.4 && !d1.anim && Math.abs(d1.cam.zoom - mid.anim.to.zoom) < 1e-6, JSON.stringify(mid.anim));
     check(`… to a capped zoom: ${d1.cam.zoom.toFixed(2)} <= 1.5 and <= 1.6 x ${d0.cam.zoom.toFixed(2)} (a small piece does not fill the screen)`, d1.cam.zoom <= 1.5 + 1e-6 && d1.cam.zoom <= Math.max(1, d0.cam.zoom * 1.6) + 1e-6);
-    check(`a click on a nested piece focuses on it (focus ${d1.focus}, ${d1.crumbs.length} crumbs)`, d1.focus === deg.piece_id && d1.crumbs.map((c) => c.label).join(' > ') === 'Program > section verse > deck B > melody > pattern > <…> > degrade()', d1.crumbs.map((c) => c.label).join(' > '));
+    check(`a click on a nested piece focuses on it (focus ${d1.focus}, ${d1.crumbs.length} crumbs)`, d1.focus === deg.piece_id && /^Program( > section verse)? > deck B > melody > pattern > <…> > degrade\(\)$/.test(d1.crumbs.filter((c) => !c.ahead).map((c) => c.label).join(' > ')) /* section verse is elided when the back and forward buttons leave no room */, d1.crumbs.map((c) => c.label).join(' > '));
     check(`… zoomed in (${d0.cam.zoom.toFixed(2)} -> ${d1.cam.zoom.toFixed(2)}), the text and the CID unchanged`, d1.cam.zoom > d0.cam.zoom && s1.text === s0.text && s1.cid === s0.cid);
     await page.shot(path.join(SHOTS, 'blocks-zoom-focus.png'));
     // Escape: one step back out
@@ -350,7 +350,7 @@ if (!STUB) {
     await frame();
     const d3 = await dbg();
     check('… and eases back out', !!out.anim, JSON.stringify(out.anim));
-    check(`the breadcrumb's Program goes back to the whole program and its camera`, d3.focus == null && d3.crumbs.length === 0 && Math.abs(d3.cam.zoom - d0.cam.zoom) < 1e-6 && Math.abs(d3.cam.x - d0.cam.x) < 1e-3, JSON.stringify({ d0: d0.cam, d3: d3.cam, anim: d3.anim, out: out.anim }));
+    check(`the breadcrumb's Program goes back to the whole program and its camera`, d3.focus == null && d3.crumbs.filter((c) => !c.ahead).length === 1 /* just Program: the branch it came up from stays, dimmed */ && Math.abs(d3.cam.zoom - d0.cam.zoom) < 1e-6 && Math.abs(d3.cam.x - d0.cam.x) < 1e-3, JSON.stringify({ d0: d0.cam, d3: d3.cam, anim: d3.anim, out: out.anim }));
     // the fold toggle: the call becomes one row; again, it opens; never an edit
     const chev = d3.ops.find((o) => o.op === 'path' && o.piece_id === deg.piece_id && o.bbox && o.bbox.w === 10);
     check('the call draws its fold toggle', !!chev);

@@ -41,6 +41,7 @@ export class Panels {
     this.current = which;
     this.trigger = this.el[tb];
     this.trigger.setAttribute('aria-expanded', 'true');
+    this.app.syncModes();
     this.render();
     // opening the library pulls what the account has (the phone's marks) and sends what is new here
     if (which === 'marks') this.app.library.sync().catch(() => {});

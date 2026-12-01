@@ -105,8 +105,33 @@ impl BlocksWorkspace {
     pub fn set_palette(&self, on: bool) {
         self.inner.lock().unwrap().set_palette(on)
     }
+    /// Draw the trash (a bin); off for a phone's sheet.
+    pub fn set_trash(&self, on: bool) {
+        self.inner.lock().unwrap().set_trash(on)
+    }
     pub fn reveal(&self, piece_id: u32) -> String {
         json(&self.inner.lock().unwrap().reveal(piece_id))
+    }
+    /// The palette's templates as JSON: `[{group, id, text, statement}]` (a phone's add sheet).
+    pub fn palette_items(&self) -> String {
+        let v: Vec<serde_json::Value> = self.inner.lock().unwrap().palette_templates().into_iter().map(|(g, id, t, s)| serde_json::json!({"group": g, "id": id, "text": t, "statement": s})).collect();
+        json(&v)
+    }
+    /// Insert a copy of a palette template after `anchor` (0: at the end), as a drop would. Returns Effects JSON.
+    pub fn insert_template(&self, item: u32, anchor: u32) -> String {
+        json(&self.inner.lock().unwrap().insert_template(item, if anchor == 0 { None } else { Some(anchor) }))
+    }
+    /// Back through the views visited (view navigation only: never the text or undo). Returns Effects JSON.
+    pub fn focus_back(&self) -> String {
+        json(&self.inner.lock().unwrap().focus_back())
+    }
+    /// Forward again after `focus_back`. Returns Effects JSON.
+    pub fn focus_forward(&self) -> String {
+        json(&self.inner.lock().unwrap().focus_forward())
+    }
+    /// Up one level. Returns Effects JSON.
+    pub fn focus_up(&self) -> String {
+        json(&self.inner.lock().unwrap().focus_up())
     }
     pub fn act(&self, piece_id: u32, action: String) -> String {
         json(&self.inner.lock().unwrap().act(piece_id, &action))

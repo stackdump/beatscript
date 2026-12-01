@@ -4355,3 +4355,83 @@ test('blocks-theme: the pixel letters (in-repo glyphs), where they are used, the
   for (let i = 0; i < 300; i++) st = bt.spring(st.x, st.v, 1, 0.016);
   assert.ok(Math.abs(st.x - 1) < 0.01 && Math.abs(st.v) < 0.01, 'and settles on it');
 });
+
+test('blocks-mobile: the phone gets the list, the canvas stays for wider pages, ?blocks-layout= picks one for a load', async () => {
+  const m = await J('blocks-mobile-model.js');
+  assert.equal(m.layoutChoice('', 390), 'list');
+  assert.equal(m.layoutChoice('', 412), 'list');
+  assert.equal(m.layoutChoice('', 600), 'list');
+  assert.equal(m.layoutChoice('', 768), 'canvas', 'a tablet keeps the canvas');
+  assert.equal(m.layoutChoice('', 1280), 'canvas');
+  assert.equal(m.layoutChoice('?blocks-layout=canvas', 390), 'canvas');
+  assert.equal(m.layoutChoice('?x=1&blocks-layout=list', 1280), 'list');
+  assert.equal(m.layoutChoice('?blocks-layout=zzz', 390), 'list', 'an unknown value is ignored');
+  assert.equal(m.layoutChoice('', 0), 'canvas', 'an unmeasured page is the canvas until it is measured');
+});
+
+test('blocks-mobile: rows are the statements, nested ones indented, a pattern a strip of cells, the palette and chrome no rows', async () => {
+  const m = await J('blocks-mobile-model.js');
+  const R = (x, y, w, h) => ({ x, y, w, h });
+  const pieces = [
+    { piece_id: 1, kind: 'Header', category: 'comment', rect: R(0, 0, 400, 18), label: '#! beatscript 2' },
+    { piece_id: 2, kind: 'Setting', category: 'settings', rect: R(0, 20, 120, 34), label: 'tempo 140' },
+    { piece_id: 3, kind: 'Field', category: 'value', rect: R(40, 27, 36, 20), label: '140' },
+    { piece_id: 4, kind: 'Let', category: 'structure', rect: R(0, 60, 400, 38), label: 'let kicks = x ~ ~ x' },
+    { piece_id: 5, kind: 'Field', category: 'value', rect: R(30, 66, 40, 20), label: 'kicks' },
+    { piece_id: 6, kind: 'Pattern', category: 'pattern', rect: R(80, 66, 120, 26), label: 'x ~ ~ x' },
+    { piece_id: 7, kind: 'Field', category: 'value', rect: R(84, 68, 16, 20), label: 'x' },
+    { piece_id: 8, kind: 'Field', category: 'value', rect: R(104, 68, 16, 20), label: '~' },
+    { piece_id: 9, kind: 'Field', category: 'value', rect: R(124, 68, 16, 20), label: '~' },
+    { piece_id: 10, kind: 'Field', category: 'value', rect: R(144, 68, 16, 20), label: 'x' },
+    { piece_id: 11, kind: 'Section', category: 'structure', rect: R(0, 110, 400, 200), label: 'section verse 8 bars {' },
+    { piece_id: 12, kind: 'DeckLine', category: 'deck', rect: R(10, 140, 380, 60), label: 'deck A: kick x ~' },
+    { piece_id: 13, kind: 'Comment', category: 'comment', rect: R(10, 210, 380, 18), label: '# a note' },
+    { piece_id: (1 << 30) + 5, kind: 'Setting', category: 'settings', rect: R(0, 0, 90, 30), label: 'tempo 120' },
+    { piece_id: 0, kind: 'Chrome', category: 'raw', rect: R(0, 0, 10, 10), label: '' },
+  ];
+  const rows = m.rowsOf(pieces, { errIds: new Set([3]), warnIds: new Set() });
+  assert.deepEqual(rows.map((r) => r.id), [1, 2, 4, 11, 12, 13], 'statements and comment lines only; fields, the palette and chrome are not rows');
+  assert.deepEqual(rows.map((r) => r.depth), [0, 0, 0, 0, 1, 1], 'what a section holds is indented one level');
+  assert.equal(rows[1].err, true, 'a problem on a field marks its row');
+  assert.equal(rows[0].err, false);
+  const kicks = rows[2];
+  assert.equal(kicks.head, 'let kicks', 'the pattern is the strip, not text');
+  assert.equal(kicks.strips.length, 1);
+  assert.deepEqual(kicks.strips[0].cells.map((c) => c.on), [true, false, false, true]);
+  assert.equal(m.rowOf(rows, pieces, 3).id, 2, 'a field belongs to the row that holds it');
+  assert.equal(m.rowOf(rows, pieces, 12).id, 12, 'the innermost row');
+  const live = m.liveRows(rows, { sounding: [4], active: [11] });
+  assert.deepEqual([...live].sort(), [11, 4]);
+  assert.equal(m.liveRows(rows, null).size, 0);
+});
+
+test('blocks-mobile: the sheet dismisses on a swipe down, its camera fits the width, the back chip says where it goes', async () => {
+  const m = await J('blocks-mobile-model.js');
+  assert.equal(m.isDismissSwipe(4, 80), true);
+  assert.equal(m.isDismissSwipe(4, 20), false, 'a short drag is not a dismiss');
+  assert.equal(m.isDismissSwipe(120, 70), false, 'a sideways drag is not one');
+  const cam = m.sheetCamera({ bounds: { x: 374, y: 100, w: 480, h: 40 } }, 390, 520);
+  assert.ok(cam.zoom >= 0.5 && cam.zoom <= 1.5 && cam.zoom < 0.85, 'a wide piece is scaled to the sheet');
+  assert.ok(cam.x < 374 && cam.y < 100, 'with a margin and the breadcrumb above it');
+  assert.equal(m.sheetCamera(null, 390, 500), null);
+  assert.equal(m.backLabel([{ piece_id: 0, label: 'Program' }, { piece_id: 4, label: 'let kicks' }]), 'all blocks');
+  assert.equal(m.backLabel([{ piece_id: 0, label: 'Program' }, { piece_id: 9, label: 'section verse' }, { piece_id: 12, label: 'deck A' }]), 'section verse');
+  assert.equal(m.backLabel([]), 'all blocks');
+  const g = m.groupTemplates([{ group: 'Blocks', id: 1, text: 'a', statement: true }, { group: 'Deck', id: 2, text: 'b' }, { group: 'Blocks', id: 3, text: 'c' }]);
+  assert.deepEqual(g.map((x) => [x.group, x.items.length]), [['Blocks', 2], ['Deck', 1]]);
+});
+
+test('top-bar modes: generate, compose and radio are one group with one active tab', async () => {
+  const md = await J('modes-model.js');
+  assert.equal(md.activeMode(null, '/'), null);
+  assert.equal(md.activeMode('generate', '/'), 'generate');
+  assert.equal(md.activeMode('compose', '/'), 'compose');
+  assert.equal(md.activeMode(null, '/radio'), 'radio', 'the radio page is the radio mode');
+  assert.equal(md.activeMode(null, '/radio/'), 'radio');
+  assert.equal(md.activeMode('share', '/'), null, 'a popover (share, open) is not a mode');
+  assert.equal(md.activeMode('generate', '/radio'), 'generate', 'an open panel is the active one; never two');
+  for (const mode of [null, 'generate', 'compose', 'radio']) {
+    const on = Object.values(md.modeStates(mode)).filter(Boolean).length;
+    assert.equal(on, mode ? 1 : 0, `at most one tab is active (${mode})`);
+  }
+});

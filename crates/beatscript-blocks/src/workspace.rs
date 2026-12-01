@@ -12,6 +12,9 @@ use crate::palette::{graft, Palette};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The breadcrumb bar's back and forward buttons are hit like crumbs, under these ids (no piece has one).
+const NAV_BACK: PieceId = u32::MAX - 1;
+const NAV_FORWARD: PieceId = u32::MAX;
 /// How far a pointer moves before a press is a drag.
 const DRAG_SLOP: f32 = 5.0;
 /// How close a dragged piece must be to a place to snap there.
@@ -55,6 +58,8 @@ pub struct Workspace {
     pub(crate) ranges: Ranges,
     palette: Palette,
     show_palette: bool,
+    /// Draw the trash (a bin). A phone's sheet turns it off.
+    show_trash: bool,
     palette_group: String,
     geo: Geo,
     last_vp: Viewport,
@@ -69,6 +74,11 @@ pub struct Workspace {
     diag_cache: RefCell<Option<(String, Diagnostics)>>,
     /// The piece the view is focused on (only it is laid out); none: the program.
     focus: Option<PieceId>,
+    /// The deepest piece of the branch the view is on (its breadcrumb's dimmed crumbs): kept while the focus moves up it or down it again, dropped when the view goes down another branch.
+    trail: Option<PieceId>,
+    /// The views visited, oldest first (None: the whole program), and where the view is in them: back and forward step through it. View state only: not the text, not undo.
+    hist: Vec<Option<PieceId>>,
+    hist_at: usize,
     /// The pieces drawn collapsed. A view state, like the camera: the text and the CID never depend on it.
     collapsed: BTreeSet<PieceId>,
     /// Follow: what plays now (containers), what sounds now (statements), the collapsed pieces held open for it, and those
@@ -95,6 +105,7 @@ impl Workspace {
             ranges: Ranges::new(),
             palette: Palette::new(),
             show_palette: true,
+            show_trash: true,
             palette_group: "Settings".into(),
             geo: Geo::default(),
             last_vp: Viewport { x: 0.0, y: 0.0, w: 1024.0, h: 768.0, scale: 1.0, play: None },
@@ -106,6 +117,9 @@ impl Workspace {
             palette_open: false,
             diag_cache: RefCell::new(None),
             focus: None,
+            trail: None,
+            hist: vec![None],
+            hist_at: 0,
             collapsed: BTreeSet::new(),
             follow_active: BTreeSet::new(),
             follow_sounding: BTreeSet::new(),
@@ -136,6 +150,12 @@ impl Workspace {
     }
 
     /// Show the palette down the left of the viewport (on by default).
+    /// Draw the trash at the bottom right of the view (on by default). With it off nothing is drawn there, a tap there is
+    /// not a way out of a focus, and a drag cannot be dropped on it.
+    pub fn set_trash(&mut self, on: bool) {
+        self.show_trash = on;
+    }
+
     pub fn set_palette(&mut self, on: bool) {
         self.show_palette = on;
     }
@@ -177,6 +197,10 @@ impl Workspace {
     /// piece itself does not drag (it is the view). A tap on a nested piece does the same (`pointer`). Refused for a piece
     /// that is not in the program, or that is a field.
     pub fn set_focus(&mut self, id: Option<PieceId>) -> Effects {
+        self.focus_to(id, true)
+    }
+
+    fn focus_to(&mut self, id: Option<PieceId>, record: bool) -> Effects {
         if let Some(i) = id {
             match self.tree.try_get(i) {
                 Some(p) if self.tree.live().contains(&i) && !matches!(p.kind, PieceKind::Field | PieceKind::Header) => {}
@@ -184,6 +208,26 @@ impl Workspace {
             }
         }
         let changed = self.focus != id;
+        if changed {
+            // the trail: going up, or down again, along the branch keeps it; going down another branch starts a new one
+            let live = self.tree.live();
+            let tip = self.trail.filter(|t| live.contains(t)).or(self.focus);
+            let on_branch = match (id, tip) {
+                (None, Some(_)) => true,
+                (Some(n), Some(t)) => n == t || self.ancestors(t).contains(&n),
+                _ => false,
+            };
+            self.trail = if on_branch { tip } else { id };
+            if record {
+                self.hist.truncate(self.hist_at + 1);
+                self.hist.push(id);
+                self.hist_at = self.hist.len() - 1;
+                if self.hist.len() > 200 {
+                    self.hist.remove(0);
+                    self.hist_at -= 1;
+                }
+            }
+        }
         self.focus = id;
         if changed {
             self.selected = None;
@@ -191,6 +235,55 @@ impl Workspace {
             self.relayout();
         }
         Effects { redraw: changed, focus_changed: changed, ..Effects::default() }
+    }
+
+    /// Step back through the views visited (a zoom in, up, sideways to another part): view navigation only, it never touches the
+    /// program, undo or the CID. A view whose piece is gone is skipped.
+    pub fn focus_back(&mut self) -> Effects {
+        self.step_history(false)
+    }
+
+    /// Step forward again after `focus_back`; nothing at the newest view.
+    pub fn focus_forward(&mut self) -> Effects {
+        self.step_history(true)
+    }
+
+    fn step_history(&mut self, forward: bool) -> Effects {
+        let live = self.tree.live();
+        let ok = |h: &Option<PieceId>| h.is_none_or(|p| live.contains(&p));
+        let n = if forward {
+            (self.hist_at + 1..self.hist.len()).find(|i| ok(&self.hist[*i]))
+        } else {
+            (0..self.hist_at).rev().find(|i| ok(&self.hist[*i]))
+        };
+        let Some(n) = n else { return Effects::default() };
+        self.hist_at = n;
+        let id = self.hist[n];
+        self.focus_to(id, false)
+    }
+
+    /// Can `focus_back` / `focus_forward` go anywhere?
+    pub fn history(&self) -> (bool, bool) {
+        (self.hist_at > 0, self.hist_at + 1 < self.hist.len())
+    }
+
+    /// Up one level: to the piece the focus is inside, or the whole program.
+    pub fn focus_up(&mut self) -> Effects {
+        let Some(f) = self.focus else { return Effects::default() };
+        let up = self.ancestors(f).last().copied();
+        self.set_focus(up)
+    }
+
+    /// The pieces below the focus on the branch it came up from (the breadcrumb's dimmed crumbs), outermost first.
+    fn ahead_of(&self, focus: Option<PieceId>) -> Vec<PieceId> {
+        let live = self.tree.live();
+        let Some(t) = self.trail.filter(|t| live.contains(t)) else { return Vec::new() };
+        let mut full = self.ancestors(t);
+        full.push(t);
+        match focus {
+            None => full,
+            Some(f) => full.iter().position(|x| *x == f).map(|i| full[i + 1..].to_vec()).unwrap_or_default(),
+        }
     }
 
     /// The pieces drawn collapsed (those that are still in the program).
@@ -507,29 +600,60 @@ impl Workspace {
             }
             ops.append(&mut pl.ops);
         }
-        // the breadcrumb out of a focus, pinned along the top of the view right of the palette
+        // the breadcrumb out of a focus, pinned along the top of the view right of the palette: back and forward through the
+        // views visited, the way out (Program > ... > the focus), and the branch it came up from, dimmed
         let mut crumbs = Vec::new();
-        if let Some(f) = focus {
+        let ahead = self.ahead_of(focus);
+        let (can_back, can_forward) = self.history();
+        if focus.is_some() || !ahead.is_empty() || can_forward {
             let left = viewport.x + geo.palette_panel.w;
             let bar = Rect::new(left, viewport.y, (viewport.w - geo.palette_panel.w).max(0.0), layout::CRUMB_BAR);
             ops.push(Op::Path { piece_id: 0, d: layout::rect_path(bar), fill: Rgba(0xf6f8faf0), stroke: Rgba(0xd0d7deff), stroke_width: 1.0, category: Category::Raw, bbox: bar });
+            let by = viewport.y + 9.0;
+            for (k, (glyph, on, id)) in [("\u{2039}", can_back, NAV_BACK), ("\u{203a}", can_forward, NAV_FORWARD)].into_iter().enumerate() {
+                let r = Rect::new(left + 8.0 + 36.0 * k as f32, by, 32.0, 22.0);
+                ops.push(Op::Path { piece_id: 0, d: layout::pill(r), fill: Rgba(if on { 0xeaeef2ff } else { 0xeaeef266 }), stroke: Rgba(if on { 0xd0d7deff } else { 0xd0d7de88 }), stroke_width: 1.0, category: Category::Raw, bbox: r });
+                ops.push(Op::Text { piece_id: 0, x: r.x + 11.0, y: r.y + 17.0, text: glyph.into(), size: 20.0, color: Rgba(if on { 0x24292fff } else { 0x24292f55 }), bold: true, mono: false });
+                if on {
+                    geo.crumbs.push((id, r));
+                }
+            }
             let mut chain: Vec<(PieceId, String)> = vec![(0, "Program".into())];
-            for a in self.ancestors(f).into_iter().chain(std::iter::once(f)) {
-                chain.push((a, self.crumb_label(a)));
+            if let Some(f) = focus {
+                for a in self.ancestors(f).into_iter().chain(std::iter::once(f)) {
+                    chain.push((a, self.crumb_label(a)));
+                }
+            }
+            let mut past = chain.len();
+            for a in &ahead {
+                chain.push((*a, self.crumb_label(*a)));
             }
             let width = |l: &str| crate::metrics::text_width(l, 12.0, false) + 18.0;
             let sep = 16.0;
-            let room = bar.w - 24.0;
-            // too long: drop the steps after "Program" (the outermost first) behind an ellipsis, keeping the focus
+            let room = bar.w - 24.0 - 80.0;
+            let total = |c: &[(PieceId, String)], el: bool| c.iter().map(|(_, l)| width(l) + sep).sum::<f32>() + if el { width("\u{2026}") + sep } else { 0.0 };
+            // too long: the branch ahead is cut from its end first, then the steps after "Program" (the outermost first) go behind an ellipsis, keeping the focus
+            let mut cut = false;
+            while chain.len() > past && total(&chain, false) + if cut { width("\u{2026}") + sep } else { 0.0 } > room {
+                chain.pop();
+                cut = true;
+            }
+            if cut {
+                // what did not fit is one crumb "…" that goes straight to the deepest step of the branch
+                if let Some(tip) = ahead.last() {
+                    chain.push((*tip, "\u{2026}".into()));
+                }
+            }
             let mut elided = false;
-            while chain.len() > 2 && chain.iter().map(|(_, l)| width(l) + sep).sum::<f32>() + if elided { width("\u{2026}") + sep } else { 0.0 } > room {
+            while past > 2 && total(&chain, elided) > room {
                 chain.remove(1);
+                past -= 1;
                 elided = true;
             }
-            let (mut x, y) = (left + 12.0, viewport.y + 9.0);
+            let (mut x, y) = (left + 84.0, viewport.y + 9.0);
             for (i, (id, label)) in chain.iter().enumerate() {
                 if i > 0 {
-                    ops.push(Op::Text { piece_id: 0, x: x + 3.0, y: y + 16.0, text: "\u{203a}".into(), size: 14.0, color: Rgba(0x57606aff), bold: false, mono: false });
+                    ops.push(Op::Text { piece_id: 0, x: x + 3.0, y: y + 16.0, text: "\u{203a}".into(), size: 14.0, color: Rgba(if i >= past { 0x57606a66 } else { 0x57606aff }), bold: false, mono: false });
                     x += sep;
                     if i == 1 && elided {
                         ops.push(Op::Text { piece_id: 0, x, y: y + 15.0, text: "\u{2026}".into(), size: 12.0, color: Rgba(0x57606aff), bold: false, mono: false });
@@ -538,20 +662,29 @@ impl Workspace {
                         x += sep;
                     }
                 }
-                let last = i == chain.len() - 1;
+                let ahead_crumb = i >= past;
+                let last = i + 1 == past;
                 let r = Rect::new(x, y, width(label), 22.0);
-                ops.push(Op::Path { piece_id: 0, d: layout::pill(r), fill: Rgba(if last { 0x24292fff } else { 0xeaeef2ff }), stroke: Rgba(0xd0d7deff), stroke_width: 1.0, category: Category::Raw, bbox: r });
-                ops.push(Op::Text { piece_id: 0, x: r.x + 9.0, y: r.y + 15.0, text: label.clone(), size: 12.0, color: Rgba(if last { 0xffffffff } else { 0x24292fff }), bold: last, mono: false });
+                let (fill, stroke, ink) = if ahead_crumb { (0xeaeef266, 0xd0d7de88, 0x24292f77) } else if last && focus.is_some() { (0x24292fff, 0xd0d7deff, 0xffffffff) } else { (0xeaeef2ff, 0xd0d7deff, 0x24292fff) };
+                ops.push(Op::Path { piece_id: 0, d: layout::pill(r), fill: Rgba(fill), stroke: Rgba(stroke), stroke_width: 1.0, category: Category::Raw, bbox: r });
+                ops.push(Op::Text { piece_id: 0, x: r.x + 9.0, y: r.y + 15.0, text: label.clone(), size: 12.0, color: Rgba(ink), bold: last && focus.is_some(), mono: false });
                 geo.crumbs.push((*id, r));
-                crumbs.push(Crumb { piece_id: *id, label: label.clone(), rect: r });
+                crumbs.push(Crumb { piece_id: *id, label: label.clone(), rect: r, ahead: ahead_crumb });
                 x += r.w;
             }
         }
         // the trash
-        let trash = Rect::new(viewport.x + viewport.w - layout::TRASH - 14.0, viewport.y + viewport.h - layout::TRASH - 14.0, layout::TRASH, layout::TRASH);
+        let trash = if self.show_trash { Rect::new(viewport.x + viewport.w - layout::TRASH - 14.0, viewport.y + viewport.h - layout::TRASH - 14.0, layout::TRASH, layout::TRASH) } else { Rect::new(-1.0e6, -1.0e6, 0.0, 0.0) };
         let hot = self.presses.values().any(|p| p.drag.as_ref().is_some_and(|d| d.over_trash));
+        if self.show_trash {
         ops.push(Op::Path { piece_id: 0, d: layout::rounded(trash, 10.0), fill: Rgba(if hot { 0xe5383bff } else { 0x8c959fcc }), stroke: Rgba(0x57606aff), stroke_width: 1.0, category: Category::Raw, bbox: trash });
-        ops.push(Op::Text { piece_id: 0, x: trash.x + 13.0, y: trash.y + 34.0, text: "\u{2715}".into(), size: 24.0, color: Rgba(0xffffffff), bold: true, mono: false });
+        {
+            // a bin (a lid, a handle and a tapering body), not an X: an X reads as "close"
+            let (x, y) = (trash.x, trash.y);
+            let d = format!("M {} {} L {} {} L {} {} L {} {} Z M {} {} L {} {} L {} {} L {} {} Z M {} {} L {} {} L {} {} L {} {} Z", x + 12.0, y + 17.0, x + 36.0, y + 17.0, x + 33.0, y + 40.0, x + 15.0, y + 40.0, x + 9.0, y + 12.0, x + 39.0, y + 12.0, x + 39.0, y + 15.0, x + 9.0, y + 15.0, x + 19.0, y + 8.0, x + 29.0, y + 8.0, x + 29.0, y + 12.0, x + 19.0, y + 12.0);
+            ops.push(Op::Path { piece_id: 0, d, fill: Rgba(0xffffffff), stroke: Rgba(0xffffffff), stroke_width: 1.0, category: Category::Raw, bbox: trash });
+        }
+        }
         geo.trash = trash;
         ops.append(&mut ghost_ops);
         let pieces = geo
@@ -572,7 +705,7 @@ impl Workspace {
             .collect();
         let palette_panel = geo.palette_panel;
         self.geo = geo;
-        DisplayList { bounds, ops, palette_ids, trash, pieces, focus, crumbs, palette_panel }
+        DisplayList { bounds, ops, palette_ids, trash, pieces, focus, crumbs, palette_panel, can_back, can_forward }
     }
 
     /// A breadcrumb's words for a piece: what it is, shortly (`section verse`, `deck B`, `melody`, `degrade()`, `<…>`,
@@ -852,6 +985,90 @@ impl Workspace {
         Effects { redraw: true, hit: true, menu: Some(MenuRequest { piece_id: root, rect, actions }), ..Effects::default() }
     }
 
+    /// The palette's templates as a phone's "add" sheet lists them: (group, template id, the template's text, is it a statement).
+    pub fn palette_templates(&self) -> Vec<(String, PieceId, String, bool)> {
+        self.palette
+            .items
+            .iter()
+            .map(|(g, id)| (g.to_string(), *id, crate::model::piece_text(&self.palette.tree, *id).trim().to_string(), self.palette.tree.get(*id).is_statement()))
+            .collect()
+    }
+
+    /// Insert a copy of palette template `item` as a drop would, without a pointer: a statement right after `anchor` (or at the end
+    /// of the program), anything else into the first slot of `anchor` (or of what holds it) that takes it. Refused, with the reason
+    /// in `Effects.error`, when no slot does or the result does not read.
+    pub fn insert_template(&mut self, item: PieceId, anchor: Option<PieceId>) -> Effects {
+        if !self.palette.items.iter().any(|(_, i)| *i == item) {
+            return Effects { error: Some("no such palette piece".into()), ..Effects::default() };
+        }
+        let anchor = anchor.filter(|a| self.tree.live().contains(a));
+        let (statement, kind, nt) = {
+            let p = self.palette.tree.get(item);
+            (p.is_statement(), p.kind, p.nt)
+        };
+        let before = self.tree.clone();
+        let id = graft(&self.palette.tree, item, &mut self.tree);
+        let place = if statement {
+            let mut cur = anchor;
+            let mut found = None;
+            while let Some(a) = cur {
+                match self.tree.place_of(a) {
+                    Some(Place::Top { stack, index }) => { found = Some(Place::Top { stack, index: index + 1 }); break; }
+                    Some(Place::In { parent, seg, index }) => { found = Some(Place::In { parent, seg, index: index + 1 }); break; }
+                    Some(Place::Child { parent, .. }) => cur = Some(parent),
+                    None => break,
+                }
+            }
+            found.or_else(|| Some(Place::Top { stack: 0, index: self.tree.stacks.first().map_or(0, |s| s.items.len()) }))
+        } else {
+            // the anchor and what is inside it first, then what holds it, outward
+            let mut chain: Vec<PieceId> = Vec::new();
+            if let Some(a) = anchor {
+                chain.extend(self.tree.subtree(a));
+                let mut up = self.tree.parent_of(a);
+                while let Some(p) = up {
+                    chain.push(p);
+                    up = self.tree.parent_of(p);
+                }
+            }
+            let mut found = None;
+            'outer: for pid in chain {
+                let Some(p) = self.tree.try_get(pid) else { continue };
+                for (si, s) in p.segs.iter().enumerate() {
+                    if let SegKind::List { items, accepts, .. } | SegKind::Stack { items, accepts } = &s.kind {
+                        if crate::snap::accepts(accepts, kind, nt) {
+                            found = Some(Place::In { parent: pid, seg: si, index: items.len() });
+                            break 'outer;
+                        }
+                    }
+                }
+            }
+            found
+        };
+        let Some(place) = place else {
+            self.tree = before;
+            return Effects { snap_rejected: true, error: Some("select the line it belongs to first, then add it".into()), ..Effects::default() };
+        };
+        match self.tree.items_at(place) {
+            Some(list) => {
+                let at = match place {
+                    Place::Top { index, .. } | Place::In { index, .. } => index.min(list.len()),
+                    Place::Child { .. } => 0,
+                };
+                list.insert(at, id);
+            }
+            None => return self.reject(before, "that place is gone".into()),
+        }
+        if let Some(p) = self.tree.pieces.get_mut(&id) {
+            p.blank_before = false;
+        }
+        self.tidy_empty();
+        self.tree.tidy();
+        self.selected = Some(id);
+        let fx = Effects { redraw: true, ..Effects::default() };
+        self.commit(before, fx).unwrap_or_else(|e| e)
+    }
+
     /// What a piece's menu offers.
     pub fn actions(&self, id: PieceId) -> Vec<String> {
         let mut out = vec!["copy".to_string()];
@@ -896,14 +1113,6 @@ impl Workspace {
         let mut press = Press { x0: x, y0: y, piece: None, cell: None, palette_item: None, drag: None, toggle: None, crumb: None };
         if let Some(c) = self.geo.crumb_at(x, y) {
             press.crumb = Some(c);
-            self.presses.insert(ev.pointer_id, press);
-            return Effects { hit: true, cursor: Cursor::Pointer, ..Effects::default() };
-        }
-        // in a focus the trash's ✕ reads as a close button, and a tap on it is one: one step back out, as Escape (and the
-        // last-but-one crumb) does. A piece dragged onto it is still deleted: a drag starts on the piece, not here.
-        if self.focus.is_some() && self.geo.trash.contains(x, y) {
-            let n = self.geo.crumbs.len();
-            press.crumb = Some(if n >= 2 { self.geo.crumbs[n - 2].0 } else { 0 });
             self.presses.insert(ev.pointer_id, press);
             return Effects { hit: true, cursor: Cursor::Pointer, ..Effects::default() };
         }
@@ -1128,7 +1337,12 @@ impl Workspace {
             return Effects { hit: true, ..Effects::default() };
         }
         if let Some(c) = press.crumb {
-            let mut fx = self.set_focus(if c == 0 { None } else { Some(c) });
+            let mut fx = match c {
+                NAV_BACK => self.focus_back(),
+                NAV_FORWARD => self.focus_forward(),
+                0 => self.set_focus(None),
+                c => self.set_focus(Some(c)),
+            };
             fx.hit = true;
             return fx;
         }

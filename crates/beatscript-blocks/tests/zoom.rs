@@ -101,7 +101,8 @@ fn a_tap_on_a_nested_piece_focuses_on_it_and_the_breadcrumb_leads_back_out() {
     assert!(tap(&mut w, home.x + 4.0, home.y + 4.0).focus_changed);
     assert_eq!(w.focus(), None);
     let dl = w.layout(VP);
-    assert!(dl.crumbs.is_empty() && dl.focus.is_none());
+    // at the program the bar holds only "Program" and the branch it came up from, dimmed (the way back down)
+    assert!(dl.focus.is_none() && dl.crumbs.iter().filter(|c| !c.ahead).count() == 1 && dl.crumbs.iter().any(|c| c.ahead && c.piece_id == degrade));
     // none of it was an edit
     assert_eq!((w.to_text(), w.cid()), (text, cid));
     assert!(!w.can_undo());
@@ -294,10 +295,48 @@ fn across_the_corpus_collapse_and_focus_never_change_the_text_and_always_lay_out
     }
 }
 
-/// In a focus, the trash's ✕ is a close button: a tap on it steps one level back out, as Escape and the last-but-one
-/// crumb do, down to the whole program. Out of a focus a tap there does nothing; a piece dragged onto it is still deleted.
+/// The trash is a bin, not a way out: in a focus a tap on it does nothing (an X reads as "close"; the hosts' back control,
+/// Escape and a tap on empty canvas leave a focus, and a tap on a crumb goes up to it). A piece dragged onto it is still deleted.
 #[test]
-fn in_a_focus_a_tap_on_the_x_steps_back_out_like_escape() {
+fn the_trash_is_not_a_way_out_of_a_focus() {
+    let mut w = ws();
+    let (text, cid) = (w.to_text(), w.cid());
+    let degrade = find(&w, PieceKind::Call, "degrade(");
+    let (x, y) = band(&w, degrade);
+    assert!(tap(&mut w, x, y).focus_changed);
+    assert_eq!(w.focus(), Some(degrade));
+    let dl = w.layout(VP);
+    let x = dl.trash;
+    let (tx, ty) = (x.x + x.w / 2.0, x.y + x.h / 2.0);
+    w.pointer(ev(PointerKind::Down, tx, ty));
+    let fx = w.pointer(ev(PointerKind::Up, tx, ty));
+    assert!(!fx.focus_changed, "{fx:?}");
+    assert_eq!(w.focus(), Some(degrade), "still in the focus");
+    // the breadcrumb is the way up: the Program crumb leaves it
+    let dl = w.layout(VP);
+    let program = dl.crumbs.iter().find(|c| c.piece_id == 0).expect("a Program crumb").rect;
+    assert!(tap(&mut w, program.x + program.w / 2.0, program.y + program.h / 2.0).focus_changed);
+    assert_eq!(w.focus(), None);
+    assert_eq!((w.to_text(), w.cid()), (text, cid));
+    assert!(!w.can_undo());
+}
+
+/// With the trash off (a phone's sheet) nothing is drawn or hit there.
+#[test]
+fn with_the_trash_off_nothing_is_drawn_or_hit_there() {
+    let mut w = ws();
+    let on = w.layout(VP);
+    assert!(on.trash.w > 0.0);
+    w.set_trash(false);
+    let off = w.layout(VP);
+    assert!(off.trash.x < -1000.0 && off.trash.w == 0.0);
+    assert!(off.ops.len() < on.ops.len());
+}
+
+/// The breadcrumb keeps the branch it came up from, dimmed to the right of the focus: a tap on one goes back down to it, and
+/// only going down a different branch drops it.
+#[test]
+fn the_breadcrumb_keeps_the_trail_you_came_up_from() {
     let mut w = ws();
     let (text, cid) = (w.to_text(), w.cid());
     let degrade = find(&w, PieceKind::Call, "degrade(");
@@ -307,26 +346,72 @@ fn in_a_focus_a_tap_on_the_x_steps_back_out_like_escape() {
     let (x, y) = band(&w, inner);
     assert!(tap(&mut w, x, y).focus_changed);
     assert_eq!(w.focus(), Some(inner));
-    let mut seen = vec![inner];
-    for _ in 0..12 {
-        let dl = w.layout(VP);
-        let Some(f) = dl.focus else { break };
-        let want = dl.crumbs[dl.crumbs.len() - 2].piece_id;
-        let x = dl.trash;
-        let fx = tap(&mut w, x.x + x.w / 2.0, x.y + x.h / 2.0);
-        assert!(fx.focus_changed && fx.hit, "{fx:?}");
-        assert_eq!(w.focus(), if want == 0 { None } else { Some(want) }, "the X goes where Escape goes (from {f})");
-        if let Some(f) = w.focus() {
-            seen.push(f);
-        }
+    assert!(w.layout(VP).crumbs.iter().all(|c| !c.ahead), "nothing is ahead at the deepest view");
+    // up two levels: the program, with the whole branch dimmed beside it
+    assert!(w.focus_up().focus_changed);
+    assert!(w.focus_up().focus_changed || w.focus().is_none());
+    while w.focus().is_some() {
+        w.focus_up();
     }
-    assert_eq!(w.focus(), None, "out to the whole program: {seen:?}");
-    assert!(seen.contains(&degrade));
-    // out of a focus, a tap on the X is not a press on anything
     let dl = w.layout(VP);
-    assert!(!w.pointer(ev(PointerKind::Down, dl.trash.x + 10.0, dl.trash.y + 10.0)).focus_changed);
-    w.pointer(ev(PointerKind::Up, dl.trash.x + 10.0, dl.trash.y + 10.0));
+    let ahead: Vec<_> = dl.crumbs.iter().filter(|c| c.ahead).map(|c| c.piece_id).collect();
+    assert!(ahead.contains(&degrade) && ahead.contains(&inner), "{ahead:?}");
+    assert!(dl.crumbs.iter().filter(|c| !c.ahead).all(|c| c.piece_id == 0), "only Program is the way out at the top");
+    // a tap on a dimmed crumb goes back down to it, the rest stays dimmed
+    let c = dl.crumbs.iter().find(|c| c.piece_id == degrade).unwrap().rect;
+    assert!(tap(&mut w, c.x + c.w / 2.0, c.y + c.h / 2.0).focus_changed);
+    assert_eq!(w.focus(), Some(degrade));
+    let dl = w.layout(VP);
+    assert!(dl.crumbs.iter().any(|c| c.ahead && c.piece_id == inner), "the deeper crumb is still there");
+    let c = dl.crumbs.iter().find(|c| c.piece_id == inner).unwrap().rect;
+    assert!(tap(&mut w, c.x + c.w / 2.0, c.y + c.h / 2.0).focus_changed);
+    assert_eq!(w.focus(), Some(inner));
+    // going down a different branch drops the trail
+    while w.focus().is_some() {
+        w.focus_up();
+    }
+    let every = find(&w, PieceKind::Call, "every(");
+    let (x, y) = band(&w, every);
+    assert!(tap(&mut w, x, y).focus_changed);
+    assert!(w.layout(VP).crumbs.iter().all(|c| !c.ahead), "another branch: the old trail is gone");
+    assert_eq!((w.to_text(), w.cid()), (text, cid));
+    assert!(!w.can_undo(), "views are not edits");
+}
+
+/// Back and forward step through the views visited in order, are disabled at the ends, and change nothing in the program.
+#[test]
+fn back_and_forward_step_through_the_views_visited() {
+    let mut w = ws();
+    let (text, cid) = (w.to_text(), w.cid());
+    assert_eq!(w.history(), (false, false));
+    let degrade = find(&w, PieceKind::Call, "degrade(");
+    let (x, y) = band(&w, degrade);
+    tap(&mut w, x, y);
+    let inner = find(&w, PieceKind::Cycle, "<g4");
+    let (x, y) = band(&w, inner);
+    tap(&mut w, x, y);
+    assert!(w.set_focus(Some(degrade)).focus_changed); // up to degrade again
+    assert_eq!(w.focus(), Some(degrade));
+    // visited: program, degrade, inner, degrade
+    assert_eq!(w.history(), (true, false), "forward is disabled at the newest view");
+    assert!(w.focus_back().focus_changed);
+    assert_eq!(w.focus(), Some(inner));
+    assert!(w.focus_back().focus_changed);
+    assert_eq!(w.focus(), Some(degrade));
+    assert!(w.focus_back().focus_changed);
     assert_eq!(w.focus(), None);
+    assert_eq!(w.history(), (false, true));
+    assert!(!w.focus_back().focus_changed, "back is disabled at the oldest view");
+    assert!(w.layout(VP).can_forward && !w.layout(VP).can_back);
+    for want in [Some(degrade), Some(inner), Some(degrade)] {
+        assert!(w.focus_forward().focus_changed);
+        assert_eq!(w.focus(), want);
+    }
+    assert!(!w.focus_forward().focus_changed);
+    // the bar's ‹ and › are live buttons under the same rules
+    w.focus_back();
+    let dl = w.layout(VP);
+    assert!(dl.can_back && dl.can_forward);
     assert_eq!((w.to_text(), w.cid()), (text, cid));
     assert!(!w.can_undo());
 }

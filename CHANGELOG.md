@@ -1,5 +1,22 @@
 # Changelog
 
+
+## Unreleased
+
+### Blocks on a phone, and a way out of a zoom that is not an X
+- **A phone gets its own Blocks view** (600 px and under): the program as a vertical, full-width list (one statement per row, nested rows
+  indented, patterns as a strip of cells, no sideways panning), a bottom sheet to edit the opened piece (swipe down, tap outside or Done
+  to close; the header has the `Program › part` breadcrumb), **+ add** for the palette as a sheet (`insert_template`), a row menu
+  (add below, duplicate, copy, delete), Style in the header, the sounding row lit and followed, a landing blink on new rows, all four looks.
+  The grammar, the snapping and the CID are the workspace's. `docs/blocks-mobile.md`. Wider pages keep the canvas.
+- **No more X.** The trash's ✕ was also the way out of a zoom; the trash is a bin and no longer a way out. The way out is a back control
+  top left (`← all blocks` or the parent's name), Escape, a click or tap on empty canvas, a pinch out, and the breadcrumb.
+- **The breadcrumb remembers.** After going up, the deeper crumbs stay, dimmed, and a click goes back down; ‹ and › step back and forward
+  through the views visited (`Alt+←`/`Alt+→`, `[`/`]`, a swipe on the phone's sheet header). View state only: never the text, undo or the CID.
+  Crate: `focus_back`, `focus_forward`, `focus_up`, `set_trash`, `insert_template`, `palette_templates`; `Crumb.ahead`, `DisplayList.can_back/can_forward`.
+- The top bar's mode tabs (generate, compose, radio) are one group with one active state; a tap leaves no tab looking active, a page restored
+  by the back button shows none (`site/test/topbar-modes.mjs`).
+
 ## Unreleased
 
 ### Blocks looks: toy bricks, retro arcade, modern, classic, and a piece that lands (2026-12-01)

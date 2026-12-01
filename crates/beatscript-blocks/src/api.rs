@@ -112,6 +112,11 @@ pub struct DisplayList {
     /// the focused one is inside, then the focused one. A tap on one focuses it. Empty with no focus.
     #[serde(default)]
     pub crumbs: Vec<Crumb>,
+    /// The breadcrumb's back and forward buttons are live: there is an earlier / later view in the history of views visited.
+    #[serde(default)]
+    pub can_back: bool,
+    #[serde(default)]
+    pub can_forward: bool,
     /// The palette's panel as drawn (zero when it is off): what a host keeps clear when it fits a focus to the view.
     #[serde(default)]
     pub palette_panel: Rect,
@@ -155,6 +160,9 @@ pub struct Crumb {
     pub label: String,
     /// Where it is drawn (world units, pinned to the viewport).
     pub rect: Rect,
+    /// A step below the focus on the branch it came up from, drawn dimmed: a tap goes back down to it. Not a way out: the way out is the last crumb that is not `ahead`.
+    #[serde(default)]
+    pub ahead: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

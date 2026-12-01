@@ -13,6 +13,8 @@
 // same surface).
 
 import { h } from './util.js';
+import { MobileBlocks } from './blocks-mobile.js';
+import { layoutChoice, backLabel, sheetCamera, historyKey } from './blocks-mobile-model.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
@@ -66,8 +68,15 @@ export class BlocksView {
     this.pointers = new Map(); // pointerId -> {x, y, start: {x, y}, captured, panning}
     this.pinchFrom = null;
     // for the layout probe (site/test/layout-probe.mjs): the palette's pieces against its pane, and the program's first piece
-    window.__blkBounds = () => (this.root.hidden ? [] : paletteBounds(this.ops, this.cam));
+    window.__blkBounds = () => (this.root.hidden || this.mobile ? [] : paletteBounds(this.ops, this.cam));
     window.__blkStack = () => {
+      if (this.mobile) {
+        // the list: its first row against the list's own box
+        const lr = this.mob.list.getBoundingClientRect();
+        const row = this.mob.list.querySelector('.blk-row');
+        const rr = row && row.getBoundingClientRect();
+        return this.root.hidden && this.mob.el.hidden ? null : { top: rr ? rr.top - lr.top : 0, left: rr ? rr.left - lr.left : 0, width: lr.width, height: lr.height };
+      }
       const f = this.root.hidden ? null : firstPiece(this.pieces, this.cam);
       return f && { ...f, width: this.cssW, height: this.cssH };
     };
@@ -92,10 +101,82 @@ export class BlocksView {
       h('button', { type: 'button', class: 'tb tb-sm', 'data-z': 'in', title: 'Zoom in', 'aria-label': 'Zoom in' }, '+'),
       h('button', { type: 'button', class: 'tb tb-sm', 'data-z': 'out', title: 'Zoom out', 'aria-label': 'Zoom out' }, '−'),
       h('button', { type: 'button', class: 'tb tb-sm', 'data-z': 'fit', title: 'Back to the start', 'aria-label': 'Back to the start' }, '⌂'));
-    root.append(this.canvas, this.note, this.zoomBox);
+    // in a focus: the way back out, top left under the breadcrumb (the trash's old X is gone), clicks and Escape do the same
+    this.backBtn = h('button', { type: 'button', class: 'tb blk-back', hidden: true, title: 'Back out one level (Escape)' }, '← all blocks');
+    this.backBtn.addEventListener('click', () => this._exitFocus());
+    root.append(this.canvas, this.note, this.zoomBox, this.backBtn);
     this.ctx = this.canvas.getContext('2d');
+    // a phone gets the vertical list and a bottom sheet (docs/blocks-mobile.md); wider pages keep the canvas
+    this.mobile = layoutChoice(location.search, window.innerWidth) === 'list';
+    this.mob = new MobileBlocks(this);
+    this.mob.mount();
     this._themeInit();
     this._wire();
+  }
+
+  /** The page changed between a phone's width and a wider one (a rotation, a resize): the list and the canvas swap. */
+  _modeSync() {
+    const m = layoutChoice(location.search, window.innerWidth) === 'list';
+    if (m === this.mobile) return;
+    this.mob.closeSheet();
+    this.mob.closeAdd();
+    this.mobile = m;
+    this._placeStyle();
+    this._chrome();
+    this._tabsState();
+    this.mob.sig = '';
+    if (this.ws) { this.fit = true; this.draw(); }
+  }
+
+  /** The workspace's chrome for this layout: no palette or trash in the list's sheet (add is the list's own), the trash only on the canvas. */
+  _chrome() {
+    const ws = this.ws;
+    if (!ws) return;
+    const trash = !this.mobile && this.focus == null;
+    try {
+      if (typeof ws.set_palette === 'function') ws.set_palette(!this.mobile);
+      if (typeof ws.set_trash === 'function') ws.set_trash(trash);
+    } catch { /* an older package */ }
+    this._trash = trash;
+  }
+
+  /** Back out one level of a focus: the breadcrumb's last-but-one, or the program (what Escape and a tap on empty canvas do). */
+  _exitFocus() {
+    if (this.focus == null || !this.ws || typeof this.ws.set_focus !== 'function') return false;
+    const back = crumbBack(this.crumbs);
+    this._manual();
+    try { this._apply(this.ws.set_focus(back == null ? 0 : back)); } catch (err) { console.warn('beatscript: blocks focus', err); }
+    return true;
+  }
+
+  /** The back control shows in a focus, saying where it goes, top left under the breadcrumb bar and right of the palette. */
+  _backChip() {
+    const b = this.backBtn;
+    // the host's own buttons (zoom, style) sit under the breadcrumb bar while it is there, so they never cover its crumbs
+    if (!this.mobile && this.cam) {
+      const bar = this.focus != null || (this.crumbs && this.crumbs.length) ? Math.round(40 * this.cam.zoom) : 0;
+      const top = bar ? bar + 8 : 10;
+      if (this._zoomTop !== top) {
+        this._zoomTop = top;
+        this.zoomBox.style.top = `${top}px`;
+        if (this.styleBtn) this.styleBtn.style.top = `${top + 36}px`;
+        if (this.styleMenu) this.styleMenu.style.top = `${top + 72}px`;
+      }
+    }
+    const on = this.focus != null && !this.mobile && !!this.cam;
+    if (b.hidden === on) b.hidden = !on;
+    if (!on) return;
+    const t = `← ${backLabel(this.crumbs)}`;
+    if (b.textContent !== t) b.textContent = t;
+    const pp = this.palettePanel;
+    const left = pp && pp.w > 0 ? (pp.x + pp.w - this.cam.x) * this.cam.zoom + 10 : 10;
+    b.style.left = `${Math.max(10, Math.round(left))}px`;
+    b.style.top = `${Math.round(40 * this.cam.zoom) + 10}px`;
+  }
+
+  _placeStyle() {
+    if (!this.styleBtn) return;
+    if (this.mobile) { this.mob.head.append(this.styleBtn); this.mob.el.append(this.styleMenu); } else this.root.append(this.styleBtn, this.styleMenu);
   }
 
   // ---- the look: themes, the landing effect (blocks-theme.js, blocks-skin.js) -----------------------------------------------------
@@ -125,6 +206,12 @@ export class BlocksView {
     this.pieceRect = new Map();
     this.root.dataset.theme = this.themeId;
     this._buildPicker();
+    this._placeStyle();
+    this._themeAttr();
+  }
+
+  _themeAttr() {
+    for (const e of [this.mob.el, this.mob.sheetHd, this.mob.addSheet]) e.dataset.theme = this.themeId;
   }
 
   _reduced() {
@@ -140,6 +227,7 @@ export class BlocksView {
     if (!THEMES[id]) return;
     this.themeId = id;
     this.root.dataset.theme = id;
+    this._themeAttr();
     if (remember) prefSet('blocksTheme', id);
     this.lands = []; this.sparkList = []; this.rings = []; this.lit = null; this.cellOn = null;
     for (const b of this.styleMenu.querySelectorAll('[role=radio]')) b.setAttribute('aria-checked', String(b.dataset.theme === id));
@@ -230,6 +318,7 @@ export class BlocksView {
 
   /** Apply the stored view (at boot). */
   async init() {
+    this._modeSync();
     this._tabsState();
     if (this.shown) await this.show(false);
   }
@@ -250,6 +339,8 @@ export class BlocksView {
     this.tabs.blocks.setAttribute('aria-pressed', String(blocks));
     document.documentElement.classList.toggle('view-blocks', blocks);
     this.root.hidden = !blocks;
+    this.root.classList.toggle('mob', this.mobile);
+    this.mob.setShown(blocks && this.mobile);
   }
 
   async show(focus) {
@@ -266,6 +357,7 @@ export class BlocksView {
       this._fillCatalogue();
     }
     if (!this.shown) return; // toggled back while it loaded
+    this._modeSync(); // the page's width may not have been settled when the view was built
     this._resize();
     this.sync(true);
     if (focus) this.canvas.focus({ preventScroll: true });
@@ -316,6 +408,7 @@ export class BlocksView {
     this._free();
     this.ws = ws;
     this.wsText = text;
+    this._chrome();
     if (!fresh && !force) this.landNext = this.landNext || {}; // a text changed elsewhere (an eval, an MCP call): what it added lands
     // an edit writes the workspace's printing (the formatter's text): when that differs from what was read, the first edit
     // also reformats the program, and the page says so once (FORMAT_NOTE)
@@ -406,6 +499,7 @@ export class BlocksView {
   // ---- drawing -----------------------------------------------------------------------------------------------------------------
 
   _resize() {
+    if (this.mobile && !this.mob.sheetOpen) return; // the canvas is off screen until a piece is opened in the sheet
     const r = this.root.getBoundingClientRect();
     // a narrow page that changed width starts over from the fitted camera (the ⌂ button's), so the program stays in view
     if (this.cam && this.cssW && Math.abs(r.width - this.cssW) > 1 && window.innerWidth < 760) { if (this.focus != null) this.refocus = true; else { this.cam = initialCamera(r.width); this.fit = true; } }
@@ -449,6 +543,14 @@ export class BlocksView {
     this.pieces = Array.isArray(list.pieces) ? list.pieces : [];
     this.focus = list.focus == null ? null : list.focus;
     this.crumbs = Array.isArray(list.crumbs) ? list.crumbs : [];
+    this.palettePanel = list.palette_panel || null;
+    this.nav = { back: !!list.can_back, forward: !!list.can_forward }; // the history of views visited (view state: never the text)
+    if (!!this._trash !== (!this.mobile && this.focus == null)) this._chrome();
+    this._backChip();
+    if (this.mobile) {
+      if (this.mob.sheetOpen) this.mob.afterLayout();
+      else { this.refocus = false; this.mob.render(list); return; } // the list is the view: nothing is drawn on the canvas
+    }
     if (this.refocus) {
       // into a piece: zoom to fit it, capped (the camera before is kept); back out: that camera again. Either way the
       // camera eases there from where the piece was on screen, unless the user prefers reduced motion
@@ -458,7 +560,9 @@ export class BlocksView {
       let cam2 = null;
       if (this.focus != null) {
         if (!this.camHome) this.camHome = { ...cam };
-        cam2 = focusCamera(list, this.cssW, this.cssH, this.camHome.zoom);
+        cam2 = this.mobile ? sheetCamera(list, this.cssW, this.cssH) : focusCamera(list, this.cssW, this.cssH, this.camHome.zoom);
+        this.focusZoom = cam2 ? cam2.zoom : 0;
+        if (this.mobile && cam2) this.mob.fit(list.bounds, cam2.zoom);
       } else if (this.camHome) {
         cam2 = this.camHome;
         this.camHome = null;
@@ -484,6 +588,7 @@ export class BlocksView {
       for (const op of this.ops) this._op(c, op);
     } else this._paintThemed(c, cam);
     this.root.dataset.ops = String(this.ops.length);
+    this._backChip();
   }
 
   // ---- the themed paint: the landing effect, press and hover, the overlays -----------------------------------------------------------
@@ -862,6 +967,8 @@ export class BlocksView {
       if (this.pinchFrom && this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];
         this.cam = pinch(this.pinchFrom.cam, this.pinchFrom.a, this.pinchFrom.b, { x: a.x, y: a.y }, { x: b.x, y: b.y });
+        // pinching a focus well out of its fit goes back out of it
+        if (this.focus != null && this.focusZoom && this.cam.zoom < this.focusZoom * 0.62) { this.pinchFrom = null; this.pointers.clear(); this._exitFocus(); return; }
         this.draw();
         return;
       }
@@ -880,6 +987,7 @@ export class BlocksView {
       // holdSettled: the repaint inside the up must not take the layout with the piece in the air as the one it landed from
       if (q.captured) { this.holdSettled = true; this._released(this._local(e)); this._send(kind, e, this._local(e)); this.holdSettled = false; }
       else if (q.panning) this.canvas.style.cursor = '';
+      else if (this.focus != null && kind === 'up' && !this.mobile) this._exitFocus(); // a click or tap on empty canvas inside a focus: one step back out
     };
     cv.addEventListener('pointerup', end('up'));
     cv.addEventListener('pointercancel', end('cancel'));
@@ -894,6 +1002,26 @@ export class BlocksView {
     // Safari's own pinch on a trackpad
     cv.addEventListener('gesturestart', (e) => e.preventDefault());
     cv.addEventListener('keydown', (e) => this._key(e));
+    // back and forward through the views visited (zoom in, up, sideways to another part): Alt+Left/Right or [ and ], whichever
+    // control has the focus (the bar's own buttons take it on a click), unless a field or the page's own input is being typed in
+    window.addEventListener('keydown', (e) => {
+      if (!this.ws || this.root.hidden || this.field || this.menu) return;
+      if (this.mobile && !this.mob.sheetOpen) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key === 'Escape') {
+        // one step back out of a focus, as the breadcrumb's last-but-one crumb does (an open drawer or popover takes Escape first)
+        if (this.focus == null || !this.app.el.drawer.hidden || e.defaultPrevented) return;
+        e.preventDefault();
+        this._exitFocus();
+        return;
+      }
+      const hk = historyKey(e);
+      if (!hk || typeof this.ws.focus_back !== 'function') return;
+      e.preventDefault();
+      this._manual();
+      this._apply(hk === 'back' ? this.ws.focus_back() : this.ws.focus_forward());
+    });
     // a field's Cmd/Ctrl+Enter and Esc are seen first (window capture runs before the page's document capture handler):
     // the field is committed, then the page evaluates the text that has it
     window.addEventListener('keydown', (e) => {
@@ -904,7 +1032,7 @@ export class BlocksView {
     }, { capture: true });
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (!this.root.hidden) this._resize(); }).observe(this.root);
     // a page moved to a screen with another pixel ratio
-    window.addEventListener('resize', () => { if (!this.root.hidden) this._resize(); });
+    window.addEventListener('resize', () => { this._modeSync(); if (!this.root.hidden) this._resize(); });
     this.app.on((type, data) => {
       if (type === 'program') { this.cam = initialCamera(this.cssW); this.fit = true; this.settled = []; this.landNext = null; this.sync(); } // another track: the ⌂ camera
       else if (type === 'check') this.sync();
@@ -919,13 +1047,8 @@ export class BlocksView {
     if (!this.ws) return;
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
-    if (e.key === 'Escape' && this.focus != null && typeof this.ws.set_focus === 'function') {
-      // one step back out of a focus, as the breadcrumb's last-but-one crumb does
-      e.preventDefault();
-      const back = crumbBack(this.crumbs);
-      this._manual();
-      try { this._apply(this.ws.set_focus(back == null ? 0 : back)); } catch (err) { console.warn('beatscript: blocks focus', err); }
-    } else if (mod && k === 'z') {
+    // (Escape and the history keys are the page's, below: they work whichever control has the focus)
+    if (mod && k === 'z') {
       e.preventDefault();
       this._apply(e.shiftKey ? this.ws.redo() : this.ws.undo());
     } else if (mod && k === 'y') {
@@ -1055,6 +1178,7 @@ export class BlocksView {
       let st;
       try { st = parsed(this.ws.follow(JSON.stringify({ step: step < 0 ? null : step, spans })), null); } catch (e) { console.warn('beatscript: blocks follow', e); st = null; }
       this.followState = st;
+      if (this.mobile && st) this.mob.live(st, on && !(this.followPause && performance.now() / 1000 < this.followPause.until));
       if (st && st.redraw) this.draw();
       const sec = st && st.active && st.active.length ? st.active[0] : null;
       if (sec !== this.followSec) {
@@ -1062,7 +1186,7 @@ export class BlocksView {
         if (this.followPause && this.followPause.sec !== sec) this.followPause = null; // the next section lifts a pause
       }
     }
-    if (on && spans.length) this._followCam();
+    if (on && spans.length && !(this.mobile && !this.mob.sheetOpen)) this._followCam();
   }
 
   _followCam() {
@@ -1236,7 +1360,7 @@ export class BlocksView {
   /** The last display list with the camera, so a test can find a piece and the CSS point over it. */
   debug() {
     const r = this.canvas.getBoundingClientRect();
-    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, pieces: this.pieces, focus: this.focus, crumbs: this.crumbs, anim: this.camAnim ? { to: this.camAnim.to, dur: this.camAnim.dur || FOLLOW_EASE_SECS } : null, follow: this.followState, followPaused: !!(this.followPause && performance.now() / 1000 < this.followPause.until), playhead: this.playhead, menu: this.menu ? [...this.menu.el.querySelectorAll('button')].map((b) => b.dataset.act) : null, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
+    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, pieces: this.pieces, focus: this.focus, crumbs: this.crumbs, nav: this.nav, anim: this.camAnim ? { to: this.camAnim.to, dur: this.camAnim.dur || FOLLOW_EASE_SECS } : null, follow: this.followState, followPaused: !!(this.followPause && performance.now() / 1000 < this.followPause.until), playhead: this.playhead, menu: this.menu ? [...this.menu.el.querySelectorAll('button')].map((b) => b.dataset.act) : null, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
   }
 
   /** The CSS client point over a world point (tests). */

@@ -1033,15 +1033,19 @@
       }
     },
     {
-      "op": "text",
+      "op": "path",
       "piece_id": 0,
-      "x": 1147.0,
-      "y": 768.0,
-      "text": "✕",
-      "size": 24.0,
-      "color": "#ffffffff",
-      "bold": true,
-      "mono": false
+      "d": "M 1146 751 L 1170 751 L 1167 774 L 1149 774 Z M 1143 746 L 1173 746 L 1173 749 L 1143 749 Z M 1153 742 L 1163 742 L 1163 746 L 1153 746 Z",
+      "fill": "#ffffffff",
+      "stroke": "#ffffffff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 1134.0,
+        "y": 734.0,
+        "w": 52.0,
+        "h": 52.0
+      }
     }
   ],
   "palette_ids": [
@@ -1552,6 +1556,8 @@
   ],
   "focus": null,
   "crumbs": [],
+  "can_back": false,
+  "can_forward": false,
   "palette_panel": {
     "x": 0.0,
     "y": 0.0,
