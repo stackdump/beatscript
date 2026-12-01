@@ -171,6 +171,11 @@ a.tb { text-decoration: none; color: inherit; }
 .c-generator, .c-def { color: #56b6c2; } .c-param { color: #d19a66; } .c-op, .c-punct { color: #abb2bf; } .c-string { color: #98c379; }
 .c-error { color: #e05050; } .c-ident, .c-section { color: #e5c07b; } .c-word { color: var(--code); }
 
+/* the code view's own tools (fmt), in its top right corner, clear of the scrollbar; Blocks hides them with the editor */
+.ed-tools { position: absolute; top: 8px; right: 18px; z-index: 8; display: flex; gap: 4px; }
+.ed-tools .tb { background: var(--panel); border-color: var(--line); opacity: .88; }
+.ed-tools .tb:hover, .ed-tools .tb:focus-visible { opacity: 1; }
+@media (max-width: 480px) { .ed-tools { top: 6px; right: 10px; } .ed-tools .tb { min-width: 44px; min-height: 44px; justify-content: center; } .ed-tools .lbl { display: none; } }
 .ed-tip { position: absolute; z-index: 20; max-width: min(520px, 90%); background: #1c2340; border: 1px solid var(--line-2); border-radius: 4px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 6px 22px rgba(0,0,0,.45); pointer-events: none; }
 .ed-tip strong { color: var(--red); font-weight: 600; margin-right: 4px; }
 .ed-tip em { display: block; font-style: normal; color: var(--amber); margin-top: 3px; font-family: var(--mono); font-size: 12px; }
@@ -394,7 +399,7 @@ a.tb { text-decoration: none; color: inherit; }
 /* ---- record mode: ?record=1 (a demo video is rendered from this, frame by frame) ----------------------- */
 html.record { --fs: 20px; --lh: 27px; --padx: 22px; --pady: 14px; --gut-w: 92px; }
 html.record, html.record body { overflow: hidden; }
-html.record .top, html.record .problems, html.record .drawer, html.record .decks, html.record .toasts, html.record .banner, html.record .skip, html.record .ed-tip, html.record .t-hint, html.record #btn-fmt, html.record .t-level, html.record #t-source, html.record #rd-ctl, html.record #btn-decks, html.record #btn-follow, html.record #btn-play { display: none !important; }
+html.record .top, html.record .problems, html.record .drawer, html.record .decks, html.record .toasts, html.record .banner, html.record .skip, html.record .ed-tip, html.record .ed-tools, html.record .t-hint, html.record #btn-fmt, html.record .t-level, html.record #t-source, html.record #rd-ctl, html.record #btn-decks, html.record #btn-follow, html.record #btn-play { display: none !important; }
 html.record .hdr { min-height: 58px; font-size: 20px; padding: 0 26px; gap: 24px; background: #0f1424; }
 html.record .h-bar, html.record .h-gen, html.record .h-state { font-size: 17px; }
 html.record .h-phrase i { width: 13px; height: 13px; }

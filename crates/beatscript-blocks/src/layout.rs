@@ -6,7 +6,7 @@
 use crate::api::*;
 use crate::generated::PieceKind;
 use crate::metrics::text_width;
-use crate::model::{Dir, Place, SegKind, Tree};
+use crate::model::{Dir, Place, Seg, SegKind, Tree};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const FONT: f32 = 13.0;
@@ -49,6 +49,8 @@ pub fn color(c: Category) -> Rgba {
         Category::Value => 0xc75fc9ff,
         Category::Comment => 0xe9e08fff,
         Category::Raw => 0xa3a8aeff,
+        Category::Variable => 0xcddc39ff,
+        Category::Label => 0x0000004d,
     })
 }
 
@@ -65,7 +67,8 @@ pub fn darker(c: Rgba) -> Rgba {
 
 fn ink_on(c: Category) -> Rgba {
     match c {
-        Category::Comment | Category::Raw => Rgba(0x1f2328ff),
+        Category::Comment | Category::Raw | Category::Variable => Rgba(0x1f2328ff),
+        Category::Label => Rgba(0xffffffff),
         _ => Rgba(0xffffffff),
     }
 }
@@ -561,8 +564,55 @@ impl<'a> Layouter<'a> {
         }
     }
 
+    fn bold(&mut self, id: PieceId, x: f32, cy: f32, s: &str, size: f32, color: Rgba) {
+        self.ops.push(Op::Text { piece_id: id, x, y: cy + size * 0.35, text: s.to_string(), size, color, bold: true, mono: false });
+    }
+
+    /// Where a line's target that starts at seg `si` ends (exclusive): `master:`, `control:`, or `deck X:` (`deck`, the
+    /// deck field, a glued `:`).
+    fn label_end(&self, segs: &[Seg], si: usize) -> Option<usize> {
+        match &segs.get(si)?.kind {
+            SegKind::Kw(k) if k == "master:" || k == "control:" => Some(si + 1),
+            SegKind::Kw(k) if k == "deck" => match (&segs.get(si + 1)?.kind, &segs.get(si + 2)?.kind) {
+                (SegKind::Child(c), SegKind::Kw(colon)) if colon == ":" && self.t().get(*c).nt == "deck" => Some(si + 3),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The width of segs `[from, to)` as inline() lays them (the gaps between them included).
+    fn span_width(&mut self, segs: &[Seg], from: usize, to: usize) -> f32 {
+        let mut w = 0.0;
+        for (i, s) in segs.iter().enumerate().take(to).skip(from) {
+            let sw = match &s.kind {
+                SegKind::Kw(k) => text_width(k, FONT, false),
+                SegKind::Child(c) => self.size(*c).0,
+                _ => 0.0,
+            };
+            if i > from {
+                w += if s.sp { GAP } else { 2.0 };
+            }
+            w += sw;
+        }
+        w
+    }
+
     fn text(&mut self, id: PieceId, x: f32, cy: f32, s: &str, size: f32, color: Rgba, mono: bool) {
         self.ops.push(Op::Text { piece_id: id, x, y: cy + size * 0.35, text: s.to_string(), size, color, bold: false, mono });
+    }
+
+    /// A field that is a variable: a `$name` (a def's parameter where it is used), or a def's parameter where it is declared.
+    fn is_variable(&self, id: PieceId) -> bool {
+        let t = self.t();
+        let text = t.get(id).text.as_str();
+        if text.strip_prefix('$').is_some_and(crate::vocab::is_name) {
+            return true;
+        }
+        t.parent_of(id).is_some_and(|d| {
+            let def = t.get(d);
+            def.kind == PieceKind::Def && def.segs.iter().any(|s| matches!(&s.kind, SegKind::List { items, .. } if items.contains(&id)))
+        })
     }
 
     fn path(&mut self, id: PieceId, d: String, fill: Rgba, cat: Category, bbox: Rect) {
@@ -720,6 +770,7 @@ impl<'a> Layouter<'a> {
         let segs = self.t().get(id).segs.clone();
         let mut cx = x;
         let mut first = true;
+        let mut label_end = 0usize;
         for (si, s) in segs.iter().enumerate().take(to).skip(from) {
             let (sw, _) = match &s.kind {
                 SegKind::Kw(k) => (text_width(k, FONT, false), FONT),
@@ -742,7 +793,29 @@ impl<'a> Layouter<'a> {
                 cx += if s.sp { GAP } else { 2.0 };
             }
             first = false;
+            if let Some(end) = self.label_end(&segs, si).filter(|e| *e <= to) {
+                // the line's target: a dark tab behind it, its words bold, the deck in it a word (still a field to tap)
+                let w = self.span_width(&segs, si, end);
+                let r = Rect::new(cx - 4.0, cy - PILL_H / 2.0, w + 8.0, PILL_H);
+                self.ops.push(Op::Path { piece_id: id, d: rounded(r, 5.0), fill: color(Category::Label), stroke: Rgba(0x00000000), stroke_width: 0.0, category: Category::Label, bbox: r });
+                label_end = end;
+            }
+            let in_label = si < label_end;
             match &s.kind {
+                SegKind::Kw(k) if in_label => {
+                    self.bold(id, cx, cy, k, FONT, ink_on(Category::Label));
+                    cx += sw;
+                }
+                SegKind::Child(c) if in_label => {
+                    let (cw, ch) = self.size(*c);
+                    let r = Rect::new(cx, cy - ch / 2.0, cw, ch);
+                    self.rec(*c, r);
+                    let text = self.t().get(*c).text.clone();
+                    let ink = if self.is_variable(*c) { color(Category::Variable) } else { ink_on(Category::Label) };
+                    self.bold(*c, cx + (cw - text_width(&text, FONT, false)) / 2.0, cy, &text, FONT, ink);
+                    self.mark(*c, &pill(r));
+                    cx += sw;
+                }
                 SegKind::Kw(k) => {
                     self.text(id, cx, cy, k, FONT, ink_on(cat), false);
                     cx += sw;
@@ -786,8 +859,15 @@ impl<'a> Layouter<'a> {
         match p.kind {
             PieceKind::Field | PieceKind::RawValue => {
                 let d = pill(r);
-                let (fill, ink) = if p.kind == PieceKind::RawValue { (color(Category::Raw), ink_on(Category::Raw)) } else { (FIELD_FILL, FIELD_INK) };
-                self.path(id, d.clone(), fill, if p.kind == PieceKind::RawValue { Category::Raw } else { Category::Value }, r);
+                let cat = if p.kind == PieceKind::RawValue {
+                    Category::Raw
+                } else if self.is_variable(id) {
+                    Category::Variable
+                } else {
+                    Category::Value
+                };
+                let (fill, ink) = if cat == Category::Value { (FIELD_FILL, FIELD_INK) } else { (color(cat), ink_on(cat)) };
+                self.path(id, d.clone(), fill, cat, r);
                 let mono = !matches!(p.nt, "NAME" | "sexpr" | "role" | "deck");
                 self.text(id, x + 7.0, y + h / 2.0, &p.text, FIELD_FONT, ink, mono);
                 self.mark(id, &d);

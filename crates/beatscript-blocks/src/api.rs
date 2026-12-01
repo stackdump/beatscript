@@ -372,4 +372,9 @@ pub enum Category {
     Value,
     Comment,
     Raw,
+    /// A variable: a def's `$name` where it is used, and the def's parameter where it is declared (a field's colour only;
+    /// no piece kind is a Variable).
+    Variable,
+    /// A line's target (`master:`, `control:`, `deck A:`): the tab drawn behind it (a draw op's category only).
+    Label,
 }

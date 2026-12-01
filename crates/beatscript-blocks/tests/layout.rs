@@ -62,3 +62,67 @@ fn every_layout_of_the_corpus_is_drawable_and_covers_every_piece() {
         }
     }
 }
+
+/// A def's `$name` and the parameter it names are drawn in the Variable colour; a written-out value stays a white field.
+/// Colour only: the text and the CID are the program's own.
+#[test]
+fn variables_have_their_own_colour() {
+    use beatscript_blocks::generated::PieceKind;
+    let src = "#! beatscript 2\ntempo 140\n\ndef wub(rate, bars) {\n  deck A: bass c1 ~ c1 ~\n  repeat $bars every $rate bars {\n    master: filter lp 300 -> 2800 over $rate bars\n  }\n}\nsection drop 4 bars {\n  wub(1, 4)\n}\narrange drop\n";
+    let env = beatscript_blocks::env::env();
+    let mut ws = Workspace::from_text(src).unwrap();
+    assert_eq!(ws.to_text(), djlive::format::format(src, &env).unwrap());
+    assert_eq!(ws.cid(), beatscript_blocks::env::cid_of(src).unwrap());
+    let dl = ws.layout(Viewport::everything());
+    let t = ws.tree();
+    let fill_of = |text: &str| -> Vec<(Category, Rgba)> {
+        let ids: Vec<_> = t.live().into_iter().filter(|id| t.get(*id).kind == PieceKind::Field && t.get(*id).text == text).collect();
+        assert!(!ids.is_empty(), "no field {text}");
+        dl.ops.iter().filter_map(|o| match o { Op::Path { piece_id, fill, category, .. } if ids.contains(piece_id) => Some((*category, *fill)), _ => None }).collect()
+    };
+    let var = (Category::Variable, beatscript_blocks::layout::color(Category::Variable));
+    for v in ["$bars", "$rate", "rate", "bars"] {
+        let got = fill_of(v);
+        assert!(!got.is_empty() && got.iter().all(|g| *g == var), "{v}: {got:?}");
+    }
+    for v in ["140", "300", "1", "4"] {
+        assert!(fill_of(v).iter().all(|(c, f)| *c == Category::Value && *f == beatscript_blocks::layout::FIELD_FILL), "{v} is a plain value");
+    }
+    assert_ne!(var.1, beatscript_blocks::layout::color(Category::Settings));
+    assert_ne!(var.1, beatscript_blocks::layout::FIELD_FILL);
+}
+
+/// A line's target (`master:`, `deck A:`, `deck $deck:`) is a label: a dark tab behind bold words, the deck a word in it
+/// (still its own field to tap), not a white field. Drawing only: the text and the CID are the program's own.
+#[test]
+fn line_targets_are_labels() {
+    use beatscript_blocks::generated::PieceKind;
+    let src = "#! beatscript 2\ntempo 140\n\ndef groove(deck) {\n  deck $deck: kick x ~ ~ ~\n}\nsection drop 4 bars {\n  deck A: kick x ~ x ~\n  master: filter lp 300 -> 2800 over 4 bars\n  deck B: level 0.5\n  groove(A)\n}\narrange drop\n";
+    let env = beatscript_blocks::env::env();
+    let mut ws = Workspace::from_text(src).unwrap();
+    assert_eq!(ws.to_text(), djlive::format::format(src, &env).unwrap());
+    assert_eq!(ws.cid(), beatscript_blocks::env::cid_of(src).unwrap());
+    let dl = ws.layout(Viewport::everything());
+    let tabs: Vec<Rect> = dl.ops.iter().filter_map(|o| match o { Op::Path { category: Category::Label, bbox, .. } => Some(*bbox), _ => None }).collect();
+    let inside = |x: f32, y: f32| tabs.iter().any(|r| x >= r.x && x <= r.x + r.w && y >= r.y - 4.0 && y <= r.y + r.h + 4.0);
+    // every target word is bold and on a tab: master:, deck (x4: three deck lines and a deck control), :
+    // the words a statement draws (not a field's own text: the def's parameter named deck is a variable, not a target)
+    let fields: std::collections::BTreeSet<PieceId> = ws.tree().live().into_iter().filter(|id| ws.tree().get(*id).kind == PieceKind::Field).collect();
+    let words: Vec<(String, f32, f32, bool)> = dl.ops.iter().filter_map(|o| match o { Op::Text { text, x, y, bold, piece_id, .. } if !fields.contains(piece_id) => Some((text.clone(), *x, *y, *bold)), _ => None }).collect();
+    for w in ["master:", "deck"] {
+        let hits: Vec<_> = words.iter().filter(|t| t.0 == w).collect();
+        assert!(!hits.is_empty(), "no {w}");
+        assert!(hits.iter().all(|t| t.3 && inside(t.1 + 1.0, t.2 - 4.0)), "{w} is a bold word on a tab: {hits:?}");
+    }
+    assert_eq!(tabs.len(), 4, "deck $deck:, deck A:, master:, deck B: {tabs:?}");
+    // the deck in a target is a bold word, not a white field pill, and it is still a field with a place to tap
+    let t = ws.tree();
+    let decks: Vec<_> = t.live().into_iter().filter(|id| t.get(*id).kind == PieceKind::Field && t.get(*id).nt == "deck").collect();
+    assert_eq!(decks.len(), 3, "$deck, A, B");
+    for d in &decks {
+        assert!(!dl.ops.iter().any(|o| matches!(o, Op::Path { piece_id, .. } if piece_id == d)), "deck {} has no pill", t.get(*d).text);
+        assert!(dl.ops.iter().any(|o| matches!(o, Op::Text { piece_id, bold: true, .. } if piece_id == d)), "deck {} is a bold word", t.get(*d).text);
+    }
+    let var = dl.ops.iter().find_map(|o| match o { Op::Text { text, color, .. } if text == "$deck" => Some(*color), _ => None });
+    assert_eq!(var, Some(beatscript_blocks::layout::color(Category::Variable)), "a $deck in a target keeps the variable colour");
+}

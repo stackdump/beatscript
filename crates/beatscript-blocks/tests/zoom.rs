@@ -293,3 +293,40 @@ fn across_the_corpus_collapse_and_focus_never_change_the_text_and_always_lay_out
         assert_eq!((w.to_text(), w.cid()), (text, cid), "{name}");
     }
 }
+
+/// In a focus, the trash's ✕ is a close button: a tap on it steps one level back out, as Escape and the last-but-one
+/// crumb do, down to the whole program. Out of a focus a tap there does nothing; a piece dragged onto it is still deleted.
+#[test]
+fn in_a_focus_a_tap_on_the_x_steps_back_out_like_escape() {
+    let mut w = ws();
+    let (text, cid) = (w.to_text(), w.cid());
+    let degrade = find(&w, PieceKind::Call, "degrade(");
+    let (x, y) = band(&w, degrade);
+    assert!(tap(&mut w, x, y).focus_changed);
+    let inner = find(&w, PieceKind::Cycle, "<g4");
+    let (x, y) = band(&w, inner);
+    assert!(tap(&mut w, x, y).focus_changed);
+    assert_eq!(w.focus(), Some(inner));
+    let mut seen = vec![inner];
+    for _ in 0..12 {
+        let dl = w.layout(VP);
+        let Some(f) = dl.focus else { break };
+        let want = dl.crumbs[dl.crumbs.len() - 2].piece_id;
+        let x = dl.trash;
+        let fx = tap(&mut w, x.x + x.w / 2.0, x.y + x.h / 2.0);
+        assert!(fx.focus_changed && fx.hit, "{fx:?}");
+        assert_eq!(w.focus(), if want == 0 { None } else { Some(want) }, "the X goes where Escape goes (from {f})");
+        if let Some(f) = w.focus() {
+            seen.push(f);
+        }
+    }
+    assert_eq!(w.focus(), None, "out to the whole program: {seen:?}");
+    assert!(seen.contains(&degrade));
+    // out of a focus, a tap on the X is not a press on anything
+    let dl = w.layout(VP);
+    assert!(!w.pointer(ev(PointerKind::Down, dl.trash.x + 10.0, dl.trash.y + 10.0)).focus_changed);
+    w.pointer(ev(PointerKind::Up, dl.trash.x + 10.0, dl.trash.y + 10.0));
+    assert_eq!(w.focus(), None);
+    assert_eq!((w.to_text(), w.cid()), (text, cid));
+    assert!(!w.can_undo());
+}

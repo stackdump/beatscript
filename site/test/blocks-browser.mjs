@@ -10,7 +10,10 @@
 // a part dropped among the statements does not snap (the text and the CID stay), while a statement dropped among the
 // statements does; a tap on a grid step changes the program's text by that step and Cmd/Ctrl+Enter in the Blocks view
 // plays it; a touch tap does the same and a pinch zooms; a field edit (the tempo) writes the text; a program loaded the
-// way an MCP eval loads one is shown at once; a check error is drawn on its piece. Screenshots: site/test/shots/blocks-*.png.
+// way an MCP eval loads one is shown at once; a check error is drawn on its piece; a def's $names and parameters are drawn in the
+// variable colour, and a line's target (master:, deck A:) is a label, both with the CID unchanged; in a focus a click or a touch tap on
+// the ✕ steps back out as Escape does; Format is the code editor's own (in Code, gone in Blocks).
+// Screenshots: site/test/shots/blocks-*.png.
 // Skips (exit 0) when the wasm is not built or Chrome is not installed (CHROME=/usr/bin/google-chrome on Linux). Exit 1 if any
 // check failed or the page logged a console error.
 
@@ -318,9 +321,14 @@ if (!STUB) {
   if (deg) {
     // a click on the call's own words (not a piece inside it) zooms into it
     await tapAt(await client(deg.rect.x + 30, deg.rect.y + deg.rect.h / 2));
-    await frame(); await frame();
+    await frame();
+    const mid = await dbg();
+    await page.waitFor(`!${A}.blocks.debug().anim`, 3000).catch(() => {});
+    await frame();
     const d1 = await dbg();
     const s1 = await state();
+    check(`the camera eases into the focus (a tween to zoom ${mid.anim ? mid.anim.to.zoom.toFixed(2) : '-'} over ${mid.anim ? mid.anim.dur : '-'} s), and settles`, !!mid.anim && mid.anim.dur > 0.15 && mid.anim.dur <= 0.4 && !d1.anim && Math.abs(d1.cam.zoom - mid.anim.to.zoom) < 1e-6, JSON.stringify(mid.anim));
+    check(`… to a capped zoom: ${d1.cam.zoom.toFixed(2)} <= 1.5 and <= 1.6 x ${d0.cam.zoom.toFixed(2)} (a small piece does not fill the screen)`, d1.cam.zoom <= 1.5 + 1e-6 && d1.cam.zoom <= Math.max(1, d0.cam.zoom * 1.6) + 1e-6);
     check(`a click on a nested piece focuses on it (focus ${d1.focus}, ${d1.crumbs.length} crumbs)`, d1.focus === deg.piece_id && d1.crumbs.map((c) => c.label).join(' > ') === 'Program > section verse > deck B > melody > pattern > <…> > degrade()', d1.crumbs.map((c) => c.label).join(' > '));
     check(`… zoomed in (${d0.cam.zoom.toFixed(2)} -> ${d1.cam.zoom.toFixed(2)}), the text and the CID unchanged`, d1.cam.zoom > d0.cam.zoom && s1.text === s0.text && s1.cid === s0.cid);
     await page.shot(path.join(SHOTS, 'blocks-zoom-focus.png'));
@@ -333,8 +341,12 @@ if (!STUB) {
     // the breadcrumb's "Program": the whole program, and the camera it had
     const home = d2.crumbs[0];
     await tapAt(await client(home.rect.x + home.rect.w / 2, home.rect.y + home.rect.h / 2));
-    await frame(); await frame();
+    await frame();
+    const out = await dbg();
+    await page.waitFor(`!${A}.blocks.debug().anim`, 3000).catch(() => {});
+    await frame();
     const d3 = await dbg();
+    check('… and eases back out', !!out.anim, JSON.stringify(out.anim));
     check(`the breadcrumb's Program goes back to the whole program and its camera`, d3.focus == null && d3.crumbs.length === 0 && Math.abs(d3.cam.zoom - d0.cam.zoom) < 1e-6 && Math.abs(d3.cam.x - d0.cam.x) < 1e-3);
     // the fold toggle: the call becomes one row; again, it opens; never an edit
     const chev = d3.ops.find((o) => o.op === 'path' && o.piece_id === deg.piece_id && o.bbox && o.bbox.w === 10);
@@ -387,6 +399,92 @@ if (!STUB) {
   const clear = await page.waitFor(`(()=>{ const d=${A}.blocks.debug(); return !d.ops.some((o)=>o.op==='highlight'&&(o.kind==='sounding'||o.kind==='active')) })()`, 8000).then(() => true, () => false);
   check('stopped: nothing is lit', clear);
   check('… and the CID is the program\'s own', (await state()).cid === (await page.eval(`${A}.evalReport && ${A}.evalReport.cid`)));
+}
+
+// ---- 7e. variables: a def's $name and its parameters drawn in their own colour (category variable), the CID unchanged ----
+if (!STUB) {
+  const VARS = '#! beatscript 2\ntempo 140\n\ndef wub(rate, bars) {\n  deck A: bass c1 ~ c1 ~\n  repeat $bars every $rate bars {\n    master: filter lp 300 -> 2800 over $rate bars\n  }\n}\nsection drop 4 bars {\n  wub(1, 4)\n}\narrange drop\n';
+  if ((await state()).view === 'blocks') await page.click('#view-code');
+  await page.eval(`${A}.setProgram(${JSON.stringify(VARS)}, { name: 'variables' })`);
+  await page.waitFor(`${A}.report && ${A}.report.cid && /wub/.test(${A}.editor.text)`, 15000);
+  const codeCid = (await state()).cid;
+  await page.click('#view-blocks');
+  await frame(); await frame();
+  const d = await page.eval(`(()=>{ const d=${A}.blocks.debug(); const texts={}; for (const o of d.ops) if (o.op==='text') texts[o.piece_id]=o.text; return { vars: d.ops.filter((o)=>o.op==='path'&&o.category==='variable').map((o)=>({ text: texts[o.piece_id], fill: o.fill })), plain: d.ops.filter((o)=>o.op==='path'&&o.category==='value').map((o)=>({ text: texts[o.piece_id], fill: o.fill })) } })()`);
+  const names = d.vars.map((v) => v.text).sort();
+  check(`$ references and def parameters are drawn as variables (${names.join(' ')})`, ['$bars', '$rate', '$rate', 'bars', 'rate'].every((n) => names.includes(n)) && !names.some((n) => /^\d/.test(n)), JSON.stringify(d));
+  const vfill = new Set(d.vars.map((v) => v.fill));
+  check('… in one colour of their own, not a plain field\'s', vfill.size === 1 && d.plain.length > 0 && !d.plain.some((p) => vfill.has(p.fill)), JSON.stringify({ vfill: [...vfill], plain: [...new Set(d.plain.map((p) => p.fill))] }));
+  const s = await state();
+  check('… colour only: the text and the CID are the code view\'s', s.cid === codeCid && s.wsText === s.text, JSON.stringify({ codeCid, cid: s.cid }));
+  await page.shot(path.join(SHOTS, 'blocks-variables.png'));
+}
+
+// ---- 7f. line targets are labels: master: and deck A: on a dark tab, bold, the deck a word in it; the CID unchanged ----
+if (!STUB) {
+  const TARGETS = '#! beatscript 2\ntempo 128\n\nsection groove 4 bars {\n  deck A: kick x ~ x ~\n  master: filter lp 300 -> 2800 over 4 bars\n  deck B: level 0.5\n}\narrange groove\n';
+  if ((await state()).view === 'blocks') await page.click('#view-code');
+  await page.eval(`${A}.setProgram(${JSON.stringify(TARGETS)}, { name: 'targets' })`);
+  await page.waitFor(`${A}.report && ${A}.report.cid && /master:/.test(${A}.editor.text)`, 15000);
+  const codeCid = (await state()).cid;
+  await page.click('#view-blocks');
+  await frame(); await frame();
+  const d = await page.eval(`(()=>{ const d=${A}.blocks.debug(); const tabs=d.ops.filter((o)=>o.op==='path'&&o.category==='label'); const on=(t)=>tabs.some((r)=>t.x>=r.bbox.x&&t.x<=r.bbox.x+r.bbox.w&&t.y>=r.bbox.y&&t.y<=r.bbox.y+r.bbox.h+4); const words=d.ops.filter((o)=>o.op==='text'&&/^(master:|deck|A|B|:)$/.test(o.text)); const deckPills=d.ops.filter((o)=>o.op==='path'&&words.some((w)=>/^[AB]$/.test(w.text)&&w.piece_id===o.piece_id)); return { tabs: tabs.length, fill: tabs[0] && tabs[0].fill, words: words.map((w)=>({ t: w.text, bold: w.bold, on: on(w) })), deckPills: deckPills.length } })()`);
+  check(`master: and deck A:/B: are labels: ${d.tabs} tabs behind bold words`, d.tabs >= 3 && d.words.length >= 7 && d.words.every((w) => w.bold && w.on), JSON.stringify(d));
+  check('… the deck letter is a word on the tab, not a white field', d.deckPills === 0, JSON.stringify(d));
+  const s = await state();
+  check('… drawing only: the text and the CID are the code view\'s', s.cid === codeCid && s.wsText === s.text, JSON.stringify({ codeCid, cid: s.cid }));
+  await page.shot(path.join(SHOTS, 'blocks-labels.png'));
+}
+
+// ---- 7g. in a focus the ✕ (the trash) is a close button: a click, and a touch tap, step back out exactly as Escape does ----
+if (!STUB) {
+  const DEEP = '#! beatscript 2\ntempo 124\nkey am\n\nsection verse 8 bars {\n  deck A: kick x~4 x~4 x~4 x~4 | hihat ~ x ~ x ~ x ~ x\n  deck B: melody <[a4 c5] degrade([e5 <g4 [b4 <d5 [f5 a5]>]>], 0.2, 3) every(4, arp(i, up, 8), arp(iv, down, 8))> inst=pluck\n}\narrange verse\n';
+  if ((await state()).view !== 'blocks') await page.click('#view-blocks');
+  await page.eval(`${A}.setProgram(${JSON.stringify(DEEP)}, { name: 'deep-x' })`);
+  await page.click('.blk-zoom [data-z="fit"]');
+  await frame(); await frame();
+  const dbg = () => page.eval(`${A}.blocks.debug()`);
+  const s0 = await state();
+  const deg = (await dbg()).pieces.find((b) => b.kind === 'Call' && /^degrade\(/.test(b.label));
+  await tapAt(await client(deg.rect.x + 30, deg.rect.y + deg.rect.h / 2));
+  await frame(); await frame();
+  const d1 = await dbg();
+  const xAt = async () => { const t = (await dbg()).ops.find((o) => o.op === 'text' && o.text === '✕'); return client(t.x + 8, t.y - 8); };
+  check(`a click on degrade( zooms in (focus ${d1.focus})`, d1.focus === deg.piece_id);
+  await tapAt(await xAt());
+  await frame(); await frame();
+  const d2 = await dbg();
+  check(`a click on the ✕ steps back out one level, as Escape does (focus ${d1.focus} -> ${d2.focus})`, d2.focus === d1.crumbs[d1.crumbs.length - 2].piece_id, JSON.stringify(d2.crumbs.map((c) => c.label)));
+  // a touch tap on the ✕ does the same, all the way out to the program
+  for (let i = 0; i < 10 && (await dbg()).focus != null; i++) {
+    const p = await xAt();
+    await touch('touchStart', [p]); await touch('touchEnd', []);
+    await frame(); await frame();
+  }
+  const d3 = await dbg();
+  const s3 = await state();
+  check('touch taps on the ✕ step out to the whole program, the text and the CID unchanged', d3.focus == null && d3.crumbs.length === 0 && s3.text === s0.text && s3.cid === s0.cid, JSON.stringify({ focus: d3.focus, crumbs: d3.crumbs }));
+  await page.shot(path.join(SHOTS, 'blocks-x-closed.png'));
+}
+
+// ---- 7h. Format is the code editor's own: in its corner in Code, not in the top bar, and absent in Blocks ----
+{
+  const fmtState = () => page.eval(`(()=>{ const b=document.getElementById('btn-fmt'); const r=b.getBoundingClientRect(); const e=document.getElementById('ed').getBoundingClientRect(); return { inEd: !!b.closest('#ed'), inTop: !!b.closest('#top'), shown: !!b.offsetParent && r.width > 0 && r.height > 0, inCorner: r.right <= e.right && r.top >= e.top && r.top - e.top < 40 && e.right - r.right < 60, hit: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b || b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) } })()`);
+  if ((await state()).view === 'blocks') await page.click('#view-code');
+  await frame();
+  const c = await fmtState();
+  check('Code: Format is in the editor\'s top right corner, not in the top bar, and can be clicked', c.inEd && !c.inTop && c.shown && c.inCorner && c.hit, JSON.stringify(c));
+  await page.click('#view-blocks');
+  await frame(); await frame();
+  const b = await fmtState();
+  check('Blocks: Format is not shown', !b.shown, JSON.stringify(b));
+  await page.click('#view-code');
+  await frame();
+  check('… and back in Code it is', (await fmtState()).shown);
+  // the view is remembered across a reload: leave Blocks on, as the phone check below expects
+  await page.click('#view-blocks');
+  await frame();
 }
 
 // ---- 8. a phone ----

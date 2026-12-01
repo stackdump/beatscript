@@ -3,7 +3,7 @@
 // The rule (the UI style guide): nothing the user can act on is clipped, hidden or off screen at any width. So
 //   - the top bar is a priority-plus bar: the tools that do not fit move, lowest priority first, into the menu (#tools-more,
 //     opened by ☰). They are the same elements, moved, so their listeners and the panels that set aria-expanded on them are
-//     unchanged. fmt, share, open and export stay longest; sign in goes after them only. The examples picker keeps its width
+//     unchanged. share, open and export stay longest (fmt is the code editor's own, in its corner); sign in goes after them only. The examples picker keeps its width
 //     (160 to 280 px) until every tool is in the menu, and only then may shrink.
 //   - the transport collapses in steps as its width runs out: the footer links move to the ⌃ sheet, then the keyboard hint
 //     goes and the volume slider is at its 80 px floor, then the sound source is one dropdown, then the status uses its short
@@ -13,7 +13,7 @@
 
 /** How long each tool stays in the bar: higher stays longer. */
 export const TOOL_PRIORITY = {
-  'btn-fmt': 10, 'btn-share': 9, 'btn-open': 8, 'btn-export': 7, 'btn-user': 6,
+  'btn-share': 9, 'btn-open': 8, 'btn-export': 7, 'btn-user': 6,
   'btn-generate': 5, 'btn-compose': 4, 'btn-marks': 3, 'btn-mcp': 2, 'btn-phone': 2,
   'btn-beta': 1, 'lnk-docs': 1, 'lnk-grammar': 1, 'lnk-radio': 1,
 };
