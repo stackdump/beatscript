@@ -91,7 +91,7 @@ mcp() { curl -s -m 30 -H 'Content-Type: application/json' -H 'Accept: applicatio
 T=$(mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}')
 for n in listen generate expand push_private genre_template share list_examples; do printf '%s' "$T" | grep -q "\"name\":\"$n\""; echo "mcp tool $n ok"; done
 printf '%s' "$T" | grep -q "plain language: $U/authorship"; echo 'mcp share points to /authorship'
-curl -s -m 20 $U/privacy | grep -q 'in a small language called BeatScript'; echo '/privacy: a small language called BeatScript'
+curl -s -m 20 $U/privacy | grep -q 'in a small language also called BeatScript'; echo '/privacy: a small language also called BeatScript'
 curl -s -m 20 $U/mcp | grep -q 'claude mcp add --transport http beatscript '; echo '/mcp: the server is named beatscript'
 curl -s -m 20 $U/js/rights.js | grep -q "href: AUTHORSHIP_PATH"; echo 'rights.js served (the share dialog line)'
 curl -s -m 20 $U/js/editor.js | grep -q "this.body.style.setProperty('--lh'"; echo 'editor.js keeps the gutter fix'
