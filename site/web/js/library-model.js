@@ -298,8 +298,8 @@ export function neededCids(lib) {
   return new Set([...lib.drafts.map((d) => d.cid), ...lib.marks.map((m) => m.cid)]);
 }
 
-/** The view's JSON-LD: the drafts and the marks as `bs:Draft` / `bs:Mark`, each naming its program by its page (a private program's are left out). */
-export function libraryLd(lib, origin = 'https://beatscript.app') {
+/** The view's JSON-LD: the drafts and the marks as `bs:Draft` / `bs:Mark`, each naming its program by its page under `origin` (the page's own, location.origin: the host is not written in code; a private program's are left out). */
+export function libraryLd(lib, origin) {
   const prog = (cid) => `${origin}/p/${cid}`;
   const iso = (ms) => new Date(ms).toISOString();
   return {

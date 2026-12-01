@@ -3979,7 +3979,7 @@ test('library: a phone mark has a ref and no time or via; the page reads it, key
   assert.deepEqual(LM.applySync(lib, {}, ans), lib, 'idempotent by ref');
   assert.equal(LM.readLibrary(JSON.stringify(lib)).marks.length, 1, 'kept across a reload');
   assert.equal(LM.whenLabel(lib.marks[0].at, 1795990000000), '');
-  const ld = JSON.stringify(LM.libraryLd(lib));
+  const ld = JSON.stringify(LM.libraryLd(lib, 'https://example.test'));
   assert.ok(!ld.includes('dateCreated') && !ld.includes('markedVia'), ld);
   const rm = LM.removeMark(lib, lib.marks[0]);
   assert.deepEqual(LM.syncBody(rm).removed, { marks: [{ cid: CA, bar: 7, beat: 2, ref: R }], drafts: [] });

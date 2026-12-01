@@ -132,6 +132,21 @@ impl Store {
         Some(Program { cid: cid.to_string(), text: text.to_string() })
     }
 
+    /// The program `cid` as it was written (`formatted` in its file, `gate::stored_formatted`: its `#!` header lines and
+    /// comments, checked to be the same program), None when its file keeps none (stored before files kept it, or sent
+    /// canonical), for an example or a held link.
+    pub fn formatted(&self, cid: &str) -> Option<String> {
+        if !is_cid(cid) {
+            return None;
+        }
+        let b = std::fs::read(self.dir.join(format!("{cid}.json"))).ok()?;
+        let v: Value = serde_json::from_slice(&b).ok()?;
+        if v["cid"].as_str() != Some(cid) {
+            return None;
+        }
+        beatscript_serve::gate::stored_formatted(&v, cid)
+    }
+
     /// The `meta` of a stored program's file (Go's `Meta` as read back), None for an example, a held link or no file.
     pub fn file_meta(&self, cid: &str) -> Option<Value> {
         if !is_cid(cid) {

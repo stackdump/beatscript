@@ -909,8 +909,9 @@ async fn get_program(State(st): St, req: Request) -> Response<Body> {
     }
     let (st2, cid2) = (st.clone(), cid.clone());
     // the rename: an old program still answers with its own text (it is immutable), and names its BeatScript 2 twin
-    let found = tokio::task::spawn_blocking(move || st2.program(&cid2).map(|p| (p, st2.app.store.renamed_to(&cid2), st2.app.store.renamed_from(&cid2)))).await.ok().flatten();
-    let Some(((text, meta), renamed_to, renamed_from)) = found else {
+    // and the program as it was written, when its file keeps it (`formatted`: its header lines and comments, the same CID)
+    let found = tokio::task::spawn_blocking(move || st2.program(&cid2).map(|p| (p, st2.app.store.renamed_to(&cid2), st2.app.store.renamed_from(&cid2), st2.app.store.formatted(&cid2)))).await.ok().flatten();
+    let Some(((text, meta), renamed_to, renamed_from, formatted)) = found else {
         return ApiError::new(404, "not_found", format!("no program {cid} here; PUT it first")).response();
     };
     let etag = format!("\"{cid}\"");
@@ -934,6 +935,9 @@ async fn get_program(State(st): St, req: Request) -> Response<Body> {
             .unwrap();
     }
     let mut doc = json!({"cid": cid, "text": text, "meta": meta});
+    if let Some(f) = &formatted {
+        doc["formatted"] = json!(f);
+    }
     if let Some(y) = &renamed_to {
         doc["renamed_to"] = json!(y);
     }

@@ -22,6 +22,11 @@
 //! an admitted stored program or an example: [`admit_stored`]) and MCP `queue` items (held in memory, gated the same
 //! way). Beta sign-ups are not programs and are not gated.
 //!
+//! The text as it was written: the CID is of the canonical text, which has no `#!` header lines (but the version line) and no
+//! comments, so a stored file also keeps the program as `fmt` prints it ([`Admitted::formatted`]: its `#! name:` and other
+//! headers, its comments and blank lines), as `formatted` beside `text`. It is checked here to be the same program (the same
+//! CID) and is what a tab or a phone is sent when a stored program is loaded; `text` stays canonical, what the CID hashes.
+//!
 //! The rename (BeatScript 1 -> 2): a BeatScript 1 program is stored with its BeatScript 2 twin, the same program with the
 //! version line first ([`write_twin`]), so every old CID has its new one in the store. The twin goes through [`admit`] and
 //! [`write_program`] like any program; the old file is never rewritten.
@@ -65,7 +70,12 @@ pub struct Admitted {
     canonical: String,
     license: String,
     based_on: Vec<String>,
+    formatted: Option<String>,
 }
+
+/// The longest formatted text a file keeps beside its canonical text (twice the site's default program limit: formatting a
+/// text within the limit never comes near it).
+pub const MAX_FORMATTED_BYTES: usize = 32 * 1024;
 
 impl Admitted {
     pub fn cid(&self) -> &str {
@@ -82,6 +92,12 @@ impl Admitted {
     /// `<call> -> <cid>`, in order, each once), what [`write_program`] keeps as `meta.based_on`. Empty for a canonical text.
     pub fn based_on(&self) -> &[String] {
         &self.based_on
+    }
+
+    /// The text as sent, formatted (`beatscript_api::format_text`: its `#!` header lines, comments and blank lines kept), when
+    /// it says more than the canonical text does; checked to be the same program. What [`write_program`] keeps as `formatted`.
+    pub fn formatted(&self) -> Option<&str> {
+        self.formatted.as_deref()
     }
 
     /// The same program, with `lines` as what it is based on: the store's own provenance for a program it writes itself (a stored
@@ -161,7 +177,30 @@ pub fn admit(text: &str, license: &str, visibility: &str) -> Result<Admitted, Re
     if declares_not_public(canonical) {
         return Err(Refusal::new(422, "restricted", "a program that says it is not public (`#! visibility:`) is not stored on this site"));
     }
-    Ok(Admitted { cid: cid.to_string(), canonical: canonical.to_string(), license: lic, based_on: djlive::refs::from_lines(text) })
+    let formatted = formatted_of(text, canonical, cid);
+    Ok(Admitted { cid: cid.to_string(), canonical: canonical.to_string(), license: lic, based_on: djlive::refs::from_lines(text), formatted })
+}
+
+/// `text` formatted, when that is not just `canonical` and is the program `cid` (its own check says so), says nothing about
+/// being private and fits [`MAX_FORMATTED_BYTES`]; else None (the canonical text is all there is to keep).
+fn formatted_of(text: &str, canonical: &str, cid: &str) -> Option<String> {
+    let f = beatscript_api::format_text(text)?;
+    if f == canonical || f.len() > MAX_FORMATTED_BYTES || declares_not_public(&f) {
+        return None;
+    }
+    let rep: Value = serde_json::from_str(&beatscript_api::check_json(&f)).ok()?;
+    (rep["ok"] == true && rep["cid"].as_str() == Some(cid)).then_some(f)
+}
+
+/// The formatted text a stored file keeps (`formatted`), when it is the file's own program: the same CID as `cid`, by a check
+/// of it. None for a file with none, or one whose formatted text is another program.
+pub fn stored_formatted(file: &Value, cid: &str) -> Option<String> {
+    let f = file.get("formatted")?.as_str().filter(|f| !f.is_empty() && f.len() <= MAX_FORMATTED_BYTES)?;
+    if declares_not_public(f) {
+        return None;
+    }
+    let rep: Value = serde_json::from_str(&beatscript_api::check_json(f)).ok()?;
+    (rep["ok"] == true && rep["cid"].as_str() == Some(cid)).then(|| f.to_string())
 }
 
 /// A stored file's verdict: its text and meta run through [`admit`] again (what `tests/storage_gate.rs` and
@@ -172,6 +211,9 @@ pub fn audit_file(body: &[u8]) -> Result<Admitted, Refusal> {
     let a = admit(text, v["meta"]["license"].as_str().unwrap_or(""), v["meta"]["visibility"].as_str().unwrap_or(""))?;
     if v["cid"].as_str() != Some(a.cid()) {
         return Err(Refusal::new(500, "cid_mismatch", "the file's cid is not its text's"));
+    }
+    if v.get("formatted").is_some_and(|f| !f.is_null()) && stored_formatted(&v, a.cid()).is_none() {
+        return Err(Refusal::new(500, "cid_mismatch", "the file's formatted text is not its program"));
     }
     Ok(a)
 }
@@ -306,6 +348,9 @@ fn write_file(dir: &Path, a: &Admitted, meta: Value, encode: &impl Fn(&Value) ->
     m.insert("cid".into(), json!(a.cid));
     m.insert("text".into(), json!(a.canonical));
     m.insert("meta".into(), Value::Object(meta));
+    if let Some(f) = &a.formatted {
+        m.insert("formatted".into(), json!(f));
+    }
     let body = encode(&Value::Object(m));
     let path = dir.join(format!("{}.json", a.cid));
     if path.exists() {
@@ -477,5 +522,52 @@ mod tests {
         let twin = read(&djlive::compile::renamed_cid(a.canonical()));
         assert_eq!(twin["meta"]["based_on"], json!([line]), "{twin}");
         assert!(read(&djlive::compile::renamed_cid(plain.canonical()))["meta"].get("based_on").is_none());
+    }
+
+    /// Jazzy's Rave (synth), as shared from the phone: its name line, its comments, its version line.
+    const NAMED: &str = "#! beatscript 2\n#! name: Jazzy's Rave (synth)\n# a jazzy rave\ntempo 140\nkey dm\n\n# the drums\ndeck A: kick e(4, 16) | hihat e(8, 16)  # four on the floor\n";
+
+    /// The CID is of the canonical text: a program's name line and comments never change it, whichever is sent.
+    #[test]
+    fn the_cid_is_the_same_with_and_without_the_name_line_and_comments() {
+        let bare = "#! beatscript 2\ntempo 140\nkey dm\ndeck A: kick e(4, 16) | hihat e(8, 16)\n";
+        let (full, plain) = (admit(NAMED, "", "").unwrap(), admit(bare, "", "").unwrap());
+        assert_eq!(full.cid(), plain.cid());
+        assert_eq!(full.canonical(), plain.canonical());
+        let cid = |t: &str| serde_json::from_str::<Value>(&beatscript_api::check_json(t)).unwrap()["cid"].as_str().unwrap().to_string();
+        assert_eq!(cid(NAMED), cid(bare));
+        assert_eq!(djlive::compile::program_cid(full.canonical()), full.cid());
+        // the formatted text is kept only when it says more than the canonical text
+        let f = full.formatted().expect("the named text is kept as written");
+        assert!(f.contains("#! name: Jazzy's Rave (synth)") && f.contains("# the drums") && f.contains("# four on the floor"), "{f}");
+        assert_eq!(cid(f), full.cid());
+        assert_eq!(plain.formatted(), None, "a canonical text keeps nothing beside itself");
+    }
+
+    /// The file keeps the canonical text as `text` (what the CID hashes) and the program as written as `formatted`; a
+    /// formatted text that is another program is not the file's, and the audit says so.
+    #[test]
+    fn a_stored_file_keeps_the_text_as_written_beside_the_canonical_text() {
+        let d = tempfile::tempdir().unwrap();
+        let a = admit(NAMED, "", "").unwrap();
+        assert!(write_program(d.path(), &a, json!({"name": "Jazzy's Rave (synth)"}), |v| v.to_string()).unwrap().is_some());
+        let path = d.path().join(format!("{}.json", a.cid()));
+        let mut v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(v["text"].as_str(), Some(a.canonical()));
+        assert!(!a.canonical().contains("name:") && !a.canonical().contains("# "), "the canonical text has no name line or comments");
+        assert_eq!(v["formatted"].as_str(), a.formatted());
+        assert_eq!(stored_formatted(&v, a.cid()).as_deref(), a.formatted());
+        assert!(audit_file(&std::fs::read(&path).unwrap()).is_ok());
+        // a tampered formatted text (another program) is not read, and the file fails the audit
+        v["formatted"] = json!(format!("{}deck B: snare ~ x ~ x\n", a.formatted().unwrap()));
+        assert_eq!(stored_formatted(&v, a.cid()), None);
+        assert!(audit_file(v.to_string().as_bytes()).is_err());
+        // nor is one that says it is private
+        v["formatted"] = json!(format!("#! visibility: private\n{}", a.formatted().unwrap()));
+        assert_eq!(stored_formatted(&v, a.cid()), None);
+        // a file written before files kept it reads as it did
+        v.as_object_mut().unwrap().remove("formatted");
+        assert_eq!(stored_formatted(&v, a.cid()), None);
+        assert!(audit_file(v.to_string().as_bytes()).is_ok());
     }
 }

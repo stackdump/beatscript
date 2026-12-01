@@ -7,7 +7,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 bad=$(git grep -nE 'beatscript\.bitwrap\.io|beatscript\.app' -- 'site/web/js/*.js' 'site/web/index.html' \
   ':!*_test.go' | grep -vE '^[^:]+:[0-9]+:\s*(//|\*|/\*)' | grep -vE 'site/web/js/wasm-mock.js' |
-  grep -vF 'beatscript.app › ' || true)   # the Android app's menu label ("beatscript.app › Scan to connect"), not a host
+  grep -vF 'beatscript.app › ' |   # the Android app's menu label ("beatscript.app › Scan to connect"), not a host
+  grep -vF 'https://beatscript.app/ontology/ns#' || true)   # the ontology's namespace IRI: a fixed name, whatever host serves the page
 if [ -n "$bad" ]; then echo "host literal in code (use PublicURL):"; echo "$bad"; exit 1; fi
 legacy=$(git grep -nE 'beatscript\.bitwrap\.io' -- 'site/docs-src/*.md' || true)
 if [ -n "$legacy" ]; then echo "the legacy host in the API reference (write https://beatscript.app):"; echo "$legacy"; exit 1; fi

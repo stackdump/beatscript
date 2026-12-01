@@ -218,17 +218,22 @@ pub fn stored(app: &crate::App, cid: &str) -> Option<(String, Value)> {
 }
 
 /// `headerName`: `#! name: X` of the text as submitted.
-fn header_name(text: &str) -> String {
+pub(crate) fn header_name(text: &str) -> String {
     for l in text.split('\n') {
         if let Some(rest) = l.trim().strip_prefix("#!") {
             if let Some(v) = rest.trim().strip_prefix("name:") {
-                let v = v.trim();
-                let v = if v.len() > 80 { &v[..v.floor_char_boundary(80)] } else { v };
-                return v.chars().filter(|c| (*c as u32) >= 0x20 && *c != '\u{7f}').collect();
+                return clean_name(v);
             }
         }
     }
     String::new()
+}
+
+/// A program's name as it is kept and shown: trimmed, at most 80 bytes, no control characters.
+pub(crate) fn clean_name(v: &str) -> String {
+    let v = v.trim();
+    let v = if v.len() > 80 { &v[..v.floor_char_boundary(80)] } else { v };
+    v.chars().filter(|c| (*c as u32) >= 0x20 && *c != '\u{7f}').collect()
 }
 
 /// `programStore.Put`: checks `text`, refuses what the store refuses, stores the canonical text under its CID with

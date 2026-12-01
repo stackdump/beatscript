@@ -22,7 +22,7 @@ impl HubApi for Hub {
         // a set to a booth's session goes as `set`, with its members (site/PAIRING.md "The booth")
         let booth = ev.set.is_some() && !uid.is_empty() && self.booth_session(uid, session);
         let (typ, extra) = if booth { ("set", ev.set) } else { (ev.kind, None) };
-        let ev = SessionEvent { typ: typ.to_string(), text: ev.text, cid: ev.cid, play: ev.play, extra, ..Default::default() };
+        let ev = SessionEvent { typ: typ.to_string(), text: ev.text, cid: ev.cid, play: ev.play, name: ev.name, extra, ..Default::default() };
         Hub::push(self, user(uid).as_ref(), session, &ev).map_err(Fail::from)
     }
 
