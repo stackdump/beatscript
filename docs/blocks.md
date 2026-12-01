@@ -119,8 +119,15 @@ A field's `FieldKind` tells the host what native input to show:
 Roman numerals of the program's key.
 
 A **pattern** piece carries a step grid. A pattern of 2 to 32 single steps is shown as cells when a cell hides nothing:
-a drum part's steps (`x`, `x!`, `~`, with their marks), or any pattern whose hits are all plain `x`. Tapping a cell toggles
-it between a rest and a hit, and turning it back on restores the hit it had (`x!`, `c2^`). Any other pattern is a row of
+a drum part's steps (`x`, `x!`, `~`, with their marks), or any pattern whose hits are all plain `x`. A lit cell is a hit
+(`x`), an unlit one a rest (`~`). Tapping a **drum** cell toggles it between a rest and a hit, restoring the hit it had
+(`x!`), and `Effects.info` says what the hit plays ("a hit plays the kick's own sound (kit 909)"). Tapping a **tonal**
+part's cell (bass, melody, harmony, arp) asks for a `Choice` instead: a rest, the hit, degrees 1 to 7, the numerals and the
+key's notes, each written back as that atom (`x` is the key's root, so the text round-trips byte for byte; picking a note
+turns the grid into a row of pills, which hold the notes). The request carries `hint` ("a hit plays the root of am, oct 2"),
+`option_labels` (one per option: "3  degree 3: c3") and `links` (the `key` line, the part's `oct=`, or the let or def a
+`$param` or name comes from); the host offers each link and calls `focus(piece_id)`, which selects the piece and answers with
+`Effects.reveal`, a world rectangle to scroll into view. Any other pattern is a row of
 term pieces: a tonal part's notes, degrees and numerals as pills (tapping one asks for a `Choice` of the key's notes,
 degrees and numerals), calls such as `e(5, 8)`, `arp()`, `markov()`, `every()` with their arguments, `<...>` cycles and
 `[...]` groups (which may hold grids of their own), and names of lets. A cell edit keeps the rest of the pattern exactly

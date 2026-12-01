@@ -189,6 +189,22 @@ pub struct EditRequest {
     pub rect: Rect,
     pub kind: FieldKind,
     pub value: String,
+    /// Where the step's sound comes from, in words ("root of am, oct 2"); empty when there is nothing to say.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hint: String,
+    /// What each option of a `Choice` is called, one for each (empty: the option's own text).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub option_labels: Vec<String>,
+    /// Pieces the hint names (the key line, an `oct=`, the let or def a step comes from): the host offers each as a link and
+    /// calls `focus(piece_id)` when it is followed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<EditLink>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EditLink {
+    pub label: String,
+    pub piece_id: PieceId,
 }
 
 /// What a host does after an event.
@@ -213,6 +229,12 @@ pub struct Effects {
     /// Put this text on the clipboard (the `copy` action).
     #[serde(default)]
     pub clipboard: Option<String>,
+    /// A line to say, not an error (a drum cell's tap: what the hit plays).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub info: Option<String>,
+    /// Bring this world rectangle into view (the `focus` action: a link was followed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<Rect>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
