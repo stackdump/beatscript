@@ -84,6 +84,11 @@ for (const ex of ['first-beat', 'matrix-130', 'acid-line']) {
   check(`${ex}: back to Code, the same CID and text`, back.view === 'code' && back.cid === before.cid && back.text === before.text && !back.edHidden && back.blkHidden);
 }
 
+// ---- 1b. the toggle is in the hdr row beside follow, so the top bar's examples picker keeps its room at 1280px ----
+check('the Code | Blocks toggle is in the hdr row, before follow', await page.eval(`(()=>{ const s=document.getElementById('view-seg'); const f=document.getElementById('btn-follow'); return s.parentElement.id === 'hdr' && s.nextElementSibling === f; })()`));
+const exW = await page.eval(`Math.round(document.getElementById('examples').getBoundingClientRect().width)`);
+check(`at 1280px the examples picker is not squeezed (${exW}px)`, exW >= 100);
+
 // ---- 2. the view is remembered per browser ----
 await page.click('#view-blocks');
 await page.goto(`${base}/${QS}`);
@@ -271,6 +276,26 @@ if (!STUB) {
   check(`a problem's row scrolls the Blocks view to its piece (y ${Math.round(cam0.y)} -> ${Math.round(cam1.y)})`, cam1.y > cam0.y + 100);
 }
 
+// ---- 7b. the first edit of a text that is not in the formatter's layout says once that it reformats ----
+{
+  await page.eval(`(()=>{ const a=${A}; a.__toasts=[]; const t=a.toast.bind(a); a.toast=(m,k)=>{ a.__toasts.push(String(m)); return t(m,k); }; try { localStorage.removeItem('beatscript.blocksFormatNoted') } catch {}; return true })()`);
+  const edit = async () => page.eval(`(()=>{ const b=${A}.blocks; const id=b.pieces.length ? b.pieces[b.pieces.length-1].piece_id : null; if (id==null) return false; b._apply(b.ws.act(id, 'duplicate')); return true })()`);
+  const loose = (await page.eval(`${A}.editor.text`)).replace(/^(?!#)(\S+) /m, '$1   '); // a statement (not a #! line) with extra spaces
+  await page.eval(`(()=>{ const a=${A}; a.editor.setText(${JSON.stringify(loose)}); a.onInput(a.editor.text, {}); a.runCheckNow(); return true })()`);
+  await page.waitFor(`${A}.blocks.debug().text === ${A}.editor.text && ${A}.blocks.debug().ops.length > 0`, 8000).catch(() => {});
+  const canon = await page.eval(`${A}.blocks.wsCanonical`);
+  if (canon === false && !STUB) {
+    await edit(); await frame();
+    const t1 = await page.eval(`${A}.__toasts.filter((m)=>/standard layout/.test(m)).length`);
+    await edit(); await frame();
+    const t2 = await page.eval(`${A}.__toasts.filter((m)=>/standard layout/.test(m)).length`);
+    check(`the first Blocks edit of a non-canonical text says it reformats, once (${t1}, then ${t2})`, t1 === 1 && t2 === 1);
+    await page.eval(`(()=>{ const b=${A}.blocks; b._apply(b.ws.undo()); b._apply(b.ws.undo()); return true })()`);
+  } else {
+    console.log(`  skip  the reformat note (the workspace read the text as canonical: ${canon}, ${STUB ? 'stub' : 'wasm'})`);
+  }
+}
+
 // ---- 8. a phone ----
 // a phone loads the page at its own size (a resize after load keeps the desktop layout viewport)
 await page.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
@@ -284,6 +309,7 @@ await frame();
 await page.shot(path.join(SHOTS, 'blocks-mobile.png'));
 const m = await state();
 check('on a phone the Blocks view still draws', m.ops > 0 && m.view === 'blocks');
+check('on a phone the Code | Blocks toggle and follow are on screen in the hdr row', await page.eval(`['view-blocks','btn-follow'].every((id)=>{ const r=document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; })`));
 check('on a phone the top bar fits the screen (no sideways scroll)', await page.eval('document.documentElement.scrollWidth <= innerWidth && document.getElementById("btn-menu").getBoundingClientRect().right <= innerWidth'));
 if (!STUB) {
   // the crate folds its palette to the group tabs on a narrow viewport; a program piece is on screen beside it

@@ -20,6 +20,8 @@ export const PREFS = Object.freeze({
   radioMode: ['beatscript.radioMode', 'btw.radioMode'],
   // the editor's view, code or blocks (blocks.js): new with Blocks, so its old key was never written
   editorView: ['beatscript.editorView', 'btw.editorView'],
+  // set once the first Blocks edit of a non-canonical text has said it reformats (blocks.js FORMAT_NOTE)
+  blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],
 });
 
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };

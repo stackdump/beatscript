@@ -29,10 +29,6 @@
     <label class="pick"><span class="sr">Examples</span>
       <select id="examples" aria-label="Examples"><option value="">examples</option></select>
     </label>
-    <div class="seg view-seg" id="view-seg" role="group" aria-label="Editor view">
-      <button type="button" id="view-code" aria-pressed="true" title="Code: the program as text">Code</button>
-      <button type="button" id="view-blocks" aria-pressed="false" title="Blocks: the same program as pieces to drag and tap (the text and its CID stay the same)">Blocks</button>
-    </div>
     <span class="spacer"></span>
     <button type="button" class="tb tb-menu" id="btn-menu" aria-expanded="false" aria-controls="tools" aria-haspopup="true" title="Menu: fmt, share, open, export, generate, compose, mcp, mobile, marks, docs, radio, account"><span class="gl-ic" aria-hidden="true">☰</span><span class="lbl-m">menu</span></button>
     <div class="tools" id="tools">
@@ -61,6 +57,10 @@
     <span class="h-gen" id="h-gen" hidden></span>
     <span class="h-state" id="h-state"></span>
     <span class="spacer"></span>
+    <div class="seg view-seg" id="view-seg" role="group" aria-label="Editor view">
+      <button type="button" id="view-code" aria-pressed="true" title="Code: the program as text">Code</button>
+      <button type="button" id="view-blocks" aria-pressed="false" title="Blocks: the same program as pieces to drag and tap (the text and its CID stay the same)">Blocks</button>
+    </div>
     <button type="button" class="tb tb-sm" id="btn-follow" aria-pressed="true" title="Follow: the editor scrolls with the song (L)"><span class="gl-ic" aria-hidden="true">⇣</span><span class="lbl">follow</span> <kbd>L</kbd></button>
     <div class="h-prog" id="h-prog" aria-hidden="true"><i id="h-prog-fill"></i></div>
   </div>

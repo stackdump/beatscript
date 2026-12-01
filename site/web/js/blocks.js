@@ -21,6 +21,8 @@ import {
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
 const STUB = '../blocks/stub/beatscript_blocks.js';
+/** Said once per browser, on the first Blocks edit of a text that was not in the formatter's layout. */
+export const FORMAT_NOTE = 'Blocks writes the program in its standard layout, so this edit also tidied the spacing. The program is the same; undo puts the old text back.';
 
 /** The workspace package: the built one, else the stub. {mod, kind: 'wasm'|'stub'}. */
 export async function loadBlocks({ stub = false } = {}) {
@@ -149,6 +151,9 @@ export class BlocksView {
     this._free();
     this.ws = ws;
     this.wsText = text;
+    // an edit writes the workspace's printing (the formatter's text): when that differs from what was read, the first edit
+    // also reformats the program, and the page says so once (FORMAT_NOTE)
+    try { this.wsCanonical = ws.to_text() === text; } catch { this.wsCanonical = true; }
     this._say(null);
     if (this.playhead >= 0 && typeof ws.set_playhead === 'function') { try { ws.set_playhead(this.playhead); } catch { /* an older package */ } }
     if (fresh || !this.cam) { this.cam = initialCamera(this.cssW); this.fit = true; }
@@ -181,6 +186,13 @@ export class BlocksView {
   _commitText() {
     const text = this.ws.to_text();
     if (text === this.app.editor.text) return;
+    if (this.wsCanonical === false) {
+      this.wsCanonical = true;
+      if (prefGet('blocksFormatNoted', '') !== '1') {
+        prefSet('blocksFormatNoted', '1');
+        if (this.app.toast) this.app.toast(FORMAT_NOTE, 'info');
+      }
+    }
     this.wsText = text;
     this.app.editor.setText(text);
     this.app.onInput(text, {});
@@ -304,7 +316,12 @@ export class BlocksView {
         c.fillStyle = op.on ? (op.color || '#ffd23f') : (op.beat ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.22)');
         c.fill();
         if (op.accent) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); }
-        if (op.playing) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); }
+        if (op.playing) {
+          // the playhead: a bright outline with a glow on every cell of the sounding column, lit or not
+          if (!op.on) { c.fillStyle = 'rgba(255,255,255,0.18)'; c.fill(); }
+          c.shadowColor = 'rgba(255,255,255,0.85)'; c.shadowBlur = 6;
+          c.strokeStyle = '#ffffff'; c.lineWidth = 2.5; c.stroke();
+        }
         break;
       }
       case 'highlight': {
