@@ -24,7 +24,7 @@
 
 <main class="rules">
 <h1>Privacy policy</h1>
-<p class="meta">Effective 21 November 2026. This covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you download directly, and the website <a href="https://beatscript.app/">beatscript.app</a> (btw.bitwrap.io, its old address, redirects there).</p>
+<p class="meta">Effective 1 December 2026. This covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you download directly, and the website <a href="https://beatscript.app/">beatscript.app</a> (btw.bitwrap.io, its old address, redirects there).</p>
 
 <p>BeatScript lets you write whole music tracks as text, in a small language also called BeatScript, and hear them. It is run by Matt York.</p>
 
@@ -45,6 +45,8 @@
 <p>The server stores only Creative Commons programs. Private programs stay on your devices. A private push to your phone is end-to-end encrypted and never stored (see <a href="#what-we-store">what is stored</a>).</p>
 
 <p>Data goes to a third party in one case only: when you use Compose, your prompt goes to Google's Gemini API.</p>
+
+<p>Feedback is optional. A message you send is kept privately, read only by the site's owner, and erased after a year (see <a href="#feedback">feedback</a>).</p>
 
 <p>Your data isn't sold or used for advertising.</p>
 
@@ -109,6 +111,8 @@
 <p>Foreground service (media playback) and wake lock: keeping music playing with the screen off, and showing the media notification.</p>
 
 <p>Biometric: the prompt that unlocks your identity key for signing.</p>
+
+<p>Feedback: off until you switch it on in the app. While it is on, a message you write and send goes to beatscript.app, and nothing else does. A build with no network features has no feedback at all.</p>
 
 <p>Install packages, direct-download build only: installing an update you chose.</p>
 
@@ -184,6 +188,20 @@
 
 <p>The log is used to enforce usage limits and to fix problems. The full prompt and your token are never logged.</p>
 
+<h3 id="feedback">Feedback</h3>
+
+<p>Feedback is optional. A bug report, a request or any other note can be sent from the Feedback link in the page footer, through the MCP feedback tool, or from the Android app once its feedback setting is switched on.</p>
+
+<p>A message is stored with its kind (bug, request or other), its text, the time, the client it came from (web, Android or MCP) and, only when given, the page and the app version. The program's CID is included only when the box for it is ticked.</p>
+
+<p>Signing in makes feedback signed. A person who is signed in sends it signed by their key, and the key id is stored with it. A person who is not signed in can still send it, unsigned, with no key id.</p>
+
+<p>No IP address, cookie or user agent is stored with feedback. A salted hash of the address is held in memory only, to limit unsigned feedback to 3 messages an hour. The hash is dropped when the server restarts.</p>
+
+<p>Feedback is stored privately on the server, apart from programs. It isn't public, it isn't CC0, and only the site's owner can read it.</p>
+
+<p>Feedback is erased after 365 days, or earlier on request: see <a href="/delete-account">Delete your BeatScript account and data</a>.</p>
+
 <h3 id="generated">Everything generated here is public (CC0)</h3>
 
 <p>Everything generated here is published. The program, its CID, its share link and social card, and every audio stream or render made from it are stored publicly and released under CC0 1.0 (public domain). Anyone with the link can play, copy and reuse them.</p>
@@ -219,6 +237,7 @@
 <thead><tr><th>Data</th><th>Kept</th></tr></thead>
 <tbody>
 <tr><td>Server request logs (hashed IP)</td><td>30 days, then deleted automatically</td></tr>
+<tr><td>Feedback, with the key id if it was signed</td><td>365 days, then deleted automatically. Signed feedback is deleted when you ask for your data to be deleted.</td></tr>
 <tr><td>Compose log</td><td>Until deleted. Your entries are deleted when you ask for your data to be deleted.</td></tr>
 <tr><td>MCP token hashes</td><td>Until you revoke them, or ask for your data to be deleted</td></tr>
 <tr><td>Paired-device records</td><td>Until you unpair, or ask for your data to be deleted</td></tr>
@@ -240,6 +259,8 @@
 <p>Use BeatScript without signing in and without Compose, and none of your data goes to Google.</p>
 
 <p>Mark a program private to keep it off the server and out of Compose.</p>
+
+<p>Send feedback unsigned, or not at all. It is never needed to use BeatScript.</p>
 
 <p>Revoke MCP tokens and unpair phones yourself on the website.</p>
 

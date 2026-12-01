@@ -99,6 +99,8 @@ export function makeApi({ base = '', fetchFn = (...a) => fetch(...a) } = {}) {
     // the Android beta sign-up (no sign-in): a request, whether an address has been added (then the Play link), and taking it off
     betaSignup: (body) => req('POST', '/api/beta/signup', { json: body }),
     betaStatus: (email) => req('POST', '/api/beta/status', { json: { email } }),
+    // feedback (docs/FEEDBACK.md): a bug, a request or anything else; signed when the body carries `sig` (a bad one is refused), else unsigned
+    feedback: (body) => req('POST', '/api/feedback', { json: body }),
     betaRemove: (email) => req('POST', '/api/beta/remove', { json: { email } }),
     devices: () => req('GET', '/api/devices'),
     unpairDevice: rejecting((id) => req('DELETE', `/api/devices/${sidSeg(id)}`)),

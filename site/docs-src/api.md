@@ -34,6 +34,7 @@ version is `/privacy`. `GET /.well-known/btw-site` names the site (`site_id`, it
 | `POST /api/session`, `GET /api/session/<id>/events`, `POST /api/session/<id>/report`, `POST /api/session/<id>/reply` | cookie optional | the browser to MCP bridge, [Sessions](#sessions) |
 | `GET /api/auth/challenge`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/token`, `DELETE /api/auth/token` | | [Sign-in and tokens](#sign-in-and-tokens) |
 | `POST /api/compose` | cookie or bearer | [Compose](#compose) |
+| `POST /api/feedback` | optional: cookie, bearer, paired phone or a signature | [Feedback](#feedback) |
 | `POST /mcp` (and a landing page on `GET`) | write tools need a bearer token | [MCP](#mcp) |
 | `GET /c/<cid>`, `GET /c/<cid>.<packed>`, `GET /p/<cid>`, `GET /card/<cid>.png` | | share pages with link previews, and their card images; `/p/<cid>` is the CID-only short link |
 | `GET /llms.txt`, `/llms-full.txt`, `/docs/BEATSCRIPT.md`, `/docs/cheatsheet.md`, `/docs/api.md` | | the docs |
@@ -273,6 +274,7 @@ name"), so use a voice that starts with a letter (`inst=sub-bass` for a deep bas
 | `stop` | yes | `session` | stop the tab |
 | `devices` | yes | | your paired phones (pass one's id as `device` to `eval`, `load`, `get`, `stop`, `queue`) |
 | `push_private` | yes | `device`, `text` or `sealed`, `load`, `play` | send a private program (a cover, local samples, `use restricted`) to one of your paired phones, end-to-end encrypted and never stored: see [What we store](#what-we-store) |
+| `feedback` | optional | `kind`, `text`, `cid`, `page`, `app_version`, `client` | send the team a bug report, a request or anything else; a token attaches your key id and counts it as signed, no token sends it unsigned (limited more tightly): [Feedback](#feedback) |
 | `queue` | yes | `action` (list, add, remove, move, clear, skip), `items`, `item`, `to`, `session` | an up-next list on a tab of programs that already exist (`{cid}`, `{example}`, `{url}`, with `bars` or `minutes`); never composes; advances only while a listener is present, else `paused_reason` |
 
 What `eval`, `load`, `queue`, `share` and `push_private` send on is formatted on the way in, as `fmt` prints it (header lines and comments kept, the CID the same). `eval`, `load`, `stop` and `get` need a browser tab open at https://beatscript.app (signed in as the token's account), or the session id from
@@ -286,6 +288,21 @@ A raw call, to see the wire:
 curl -s https://beatscript.app/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"check","arguments":{"text":"tempo 126\ndeck A: kick x ~ x ~\n"}}}'
 ```
+
+## Feedback
+
+`POST /api/feedback` takes `{"kind": "bug", "text": "...", "cid": "z...", "page": "/", "app_version": "...", "client": "web"}`
+(`kind` is `bug`, `request` or `other`; `text` is 1 to 4000 characters; the rest is optional) and answers 201
+`{"ok": true, "id": "fb_...", "signed": true, "proof": "signature", "key_id": "ed25519:...", "received": "..."}`.
+The MCP `feedback` tool is the same call.
+
+**Signing is optional.** A caller with an identity is signed with no extra step: the page signs with the browser's key; an assistant
+or a paired phone is known from its token or request signature (`proof: "session"`). A caller with none is stored unsigned
+(`signed: false`) and limited more tightly: 3 an hour per hashed address against 10 an hour per key. A page may attach `sig`
+`{"type": "ed25519", "address": "<64 hex>", "signature": "<128 hex>", "ts": <unix seconds>}` over the five lines
+`beatscript.app feedback v1`, `kind: <kind>`, `cid: <cid or ->`, `ts: <ts>` and `text-sha256: <hex sha256 of the text>`;
+a signature that does not verify is refused (`bad_signature` 401). Feedback is stored privately, apart from the programs,
+readable only by the site's owner and erased after 365 days; no IP address is stored. See [the privacy page](https://beatscript.app/privacy#feedback).
 
 ## Linked data (JSON-LD)
 

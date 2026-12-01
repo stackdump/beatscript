@@ -64,6 +64,7 @@ mod store;
 mod migrate; // `beatscript-serve migrate-rename`: the BeatScript 1 -> 2 data migration
 // the phases of docs/RUST-SERVER.md §7, one module each; each has `routes(&AppState) -> Router` merged in main
 mod beta; // the Android beta sign-up (off unless -android-beta-url)
+mod feedback; // user feedback (bug, request, other): optionally signed, stored privately
 mod public; // P2 + P3: info, site doc, assetlinks, instruments, context, programs, check, fmt, share, open, qr
 mod authsvc; // P4: /api/auth/*
 mod caps; // capabilities: caps.json, the signed grant (/.well-known/btw-capabilities.json, beatscript-capabilities.json)
@@ -326,6 +327,7 @@ struct App {
     /// The public CC0 programs (open data: sitemap, feeds).
     catalog: beatscript_serve::opendata::Catalog,
     beta: std::sync::OnceLock<Arc<beta::Beta>>,
+    feedback: std::sync::OnceLock<Arc<feedback::Feedback>>,
 }
 
 type AppState = Arc<App>;
@@ -961,6 +963,7 @@ fn test_app(data: &std::path::Path) -> AppState {
         hub: Default::default(),
         catalog: beatscript_serve::opendata::Catalog::new(cfg.programs.clone()),
         beta: Default::default(),
+        feedback: Default::default(),
     })
 }
 
@@ -1028,6 +1031,7 @@ async fn main() {
         hub: Default::default(),
         catalog: beatscript_serve::opendata::Catalog::new(cfg.programs.clone()),
         beta: Default::default(),
+        feedback: Default::default(),
     });
     // an `import` (and a borrowed part) of a CID is resolved from the programs this site keeps, in every check it makes: the
     // check, share, open, render and the storage gate. Only public Creative Commons programs and the examples are in the store.
@@ -1047,6 +1051,7 @@ async fn main() {
         .merge(hub::routes(&app))
         .merge(compose::routes(&app))
         .merge(beta::routes(&app))
+        .merge(feedback::routes(&app))
         .merge(mcp::routes(&app))
         .merge(oauth::routes(&app))
         .merge(ontology::routes(&app));
