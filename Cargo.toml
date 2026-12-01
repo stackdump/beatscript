@@ -10,6 +10,7 @@ members = [
   "crates/djweb",
   "crates/beatscript-cli",
   "crates/beatscript-round",
+  "crates/beatscript-blocks",
   "crates/djhost",
 ]
 

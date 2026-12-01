@@ -1,0 +1,1599 @@
+{
+  "bounds": {
+    "x": 374.0,
+    "y": 20.0,
+    "w": 404.55,
+    "h": 313.0
+  },
+  "ops": [
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M374 30 Q374 20 388 20 L520 20 Q534 20 534 30 L534 56 Q534 60 530 60 L406 60 L403 65 L391 65 L388 60 L378 60 Q374 60 374 56 L374 30 Z",
+      "fill": "#e9e08fff",
+      "stroke": "#a7a166ff",
+      "stroke_width": 1.0,
+      "category": "comment",
+      "bbox": {
+        "x": 374.0,
+        "y": 20.0,
+        "w": 160.0,
+        "h": 40.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 1,
+      "x": 386.0,
+      "y": 45.2,
+      "text": "#! beatscript 2",
+      "size": 12.0,
+      "color": "#1f2328ff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 28,
+      "d": "M378 60 L388 60 L391 65 L403 65 L406 60 L774.6 60 Q778.6 60 778.6 64 L778.6 90 Q778.6 94 774.6 94 L422 94 L419 99 L407 99 L404 94 L394 94 Q390 94 390 98 L390 274 Q390 278 394 278 L404 278 L407 283 L419 283 L422 278 L774.6 278 Q778.6 278 778.6 282 L778.6 290 Q778.6 294 774.6 294 L406 294 L403 299 L391 299 L388 294 L378 294 Q374 294 374 290 L374 64 Q374 60 378 60 Z",
+      "fill": "#9466e8ff",
+      "stroke": "#6a49a7ff",
+      "stroke_width": 1.0,
+      "category": "structure",
+      "bbox": {
+        "x": 374.0,
+        "y": 60.0,
+        "w": 404.55,
+        "h": 234.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 28,
+      "x": 382.0,
+      "y": 81.55,
+      "text": "section",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 2,
+      "d": "M439.5 67 L456.7 67 A10 10 0 0 1 456.7 87 L439.5 87 A10 10 0 0 1 439.5 67 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 429.51,
+        "y": 67.0,
+        "w": 37.16,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 2,
+      "x": 436.51,
+      "y": 81.2,
+      "text": "drop",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 3,
+      "d": "M481.7 67 L483.7 67 A10 10 0 0 1 483.7 87 L481.7 87 A10 10 0 0 1 481.7 67 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 471.67,
+        "y": 67.0,
+        "w": 22.0,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 3,
+      "x": 478.67,
+      "y": 81.2,
+      "text": "8",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "text",
+      "piece_id": 28,
+      "x": 498.67,
+      "y": 81.55,
+      "text": "bars",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 28,
+      "x": 528.76,
+      "y": 81.55,
+      "text": "{",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 8,
+      "d": "M394 94 L404 94 L407 99 L419 99 L422 94 L732.2 94 Q736.2 94 736.2 98 L736.2 124 Q736.2 128 732.2 128 L422 128 L419 133 L407 133 L404 128 L394 128 Q390 128 390 124 L390 98 Q390 94 394 94 Z",
+      "fill": "#e85d79ff",
+      "stroke": "#a74257ff",
+      "stroke_width": 1.0,
+      "category": "control",
+      "bbox": {
+        "x": 390.0,
+        "y": 94.0,
+        "w": 346.15,
+        "h": 34.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 8,
+      "x": 398.0,
+      "y": 115.55,
+      "text": "master:",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 8,
+      "x": 446.94,
+      "y": 115.55,
+      "text": "filter",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 8,
+      "x": 479.37,
+      "y": 115.55,
+      "text": "lp",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 4,
+      "d": "M504.9 101 L520.5 101 A10 10 0 0 1 520.5 121 L504.9 121 A10 10 0 0 1 504.9 101 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 494.9,
+        "y": 101.0,
+        "w": 35.6,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 4,
+      "x": 501.9,
+      "y": 115.2,
+      "text": "800",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "text",
+      "piece_id": 8,
+      "x": 535.5,
+      "y": 115.55,
+      "text": "->",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 5,
+      "d": "M562.5 101 L585.3 101 A10 10 0 0 1 585.3 121 L562.5 121 A10 10 0 0 1 562.5 101 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 552.46,
+        "y": 101.0,
+        "w": 42.800003,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 5,
+      "x": 559.46,
+      "y": 115.2,
+      "text": "9100",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "text",
+      "piece_id": 8,
+      "x": 600.26,
+      "y": 115.55,
+      "text": "over",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 6,
+      "d": "M640.4 101 L677.6 101 A10 10 0 0 1 677.6 121 L640.4 121 A10 10 0 0 1 640.4 101 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 630.35004,
+        "y": 101.0,
+        "w": 57.2,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 6,
+      "x": 637.35004,
+      "y": 115.2,
+      "text": "8 bars",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 7,
+      "d": "M702.6 101 L718.2 101 A10 10 0 0 1 718.2 121 L702.6 121 A10 10 0 0 1 702.6 101 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 692.55005,
+        "y": 101.0,
+        "w": 35.6,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 7,
+      "x": 699.55005,
+      "y": 115.2,
+      "text": "exp",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 27,
+      "d": "M394 128 L404 128 L407 133 L419 133 L422 128 L766.6 128 Q770.6 128 770.6 132 L770.6 158 Q770.6 162 766.6 162 L410 162 Q406 162 406 166 L406 258 Q406 262 410 262 L766.6 262 Q770.6 262 770.6 266 L770.6 274 Q770.6 278 766.6 278 L422 278 L419 283 L407 283 L404 278 L394 278 Q390 278 390 274 L390 132 Q390 128 394 128 Z",
+      "fill": "#4c8df0ff",
+      "stroke": "#3665acff",
+      "stroke_width": 1.0,
+      "category": "deck",
+      "bbox": {
+        "x": 390.0,
+        "y": 128.0,
+        "w": 380.55,
+        "h": 150.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 27,
+      "x": 398.0,
+      "y": 149.55,
+      "text": "deck",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 26,
+      "d": "M440.6 135 L442.6 135 A10 10 0 0 1 442.6 155 L440.6 155 A10 10 0 0 1 440.6 135 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 430.56,
+        "y": 135.0,
+        "w": 22.0,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 26,
+      "x": 437.56,
+      "y": 149.2,
+      "text": "B",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 27,
+      "x": 454.56,
+      "y": 149.55,
+      "text": ":",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 17,
+      "d": "M412 166 L668.5 166 Q674.5 166 674.5 172 L674.5 204 Q674.5 210 668.5 210 L412 210 Q406 210 406 204 L406 193 L402 191 L402 185 L406 183 L406 172 Q406 166 412 166 Z",
+      "fill": "#2f9fb8ff",
+      "stroke": "#217284ff",
+      "stroke_width": 1.0,
+      "category": "part",
+      "bbox": {
+        "x": 406.0,
+        "y": 166.0,
+        "w": 268.5,
+        "h": 44.0
+      }
+    },
+    {
+      "op": "path",
+      "piece_id": 9,
+      "d": "M422 178 L441.4 178 A10 10 0 0 1 441.4 198 L422 198 A10 10 0 0 1 422 178 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 412.0,
+        "y": 178.0,
+        "w": 39.44,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 9,
+      "x": 419.0,
+      "y": 192.2,
+      "text": "bass",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 14,
+      "d": "M462.4 170 L542.5 170 Q548.5 170 548.5 176 L548.5 200 Q548.5 206 542.5 206 L462.4 206 Q456.4 206 456.4 200 L456.4 176 Q456.4 170 462.4 170 Z",
+      "fill": "#4fae5bff",
+      "stroke": "#387d41ff",
+      "stroke_width": 1.0,
+      "category": "pattern",
+      "bbox": {
+        "x": 456.44,
+        "y": 170.0,
+        "w": 92.08,
+        "h": 36.0
+      }
+    },
+    {
+      "op": "path",
+      "piece_id": 13,
+      "d": "M468.4 174 L536.5 174 Q542.5 174 542.5 180 L542.5 196 Q542.5 202 536.5 202 L468.4 202 Q462.4 202 462.4 196 L462.4 180 Q462.4 174 468.4 174 Z",
+      "fill": "#4fae5bff",
+      "stroke": "#387d41ff",
+      "stroke_width": 1.0,
+      "category": "pattern",
+      "bbox": {
+        "x": 462.44,
+        "y": 174.0,
+        "w": 80.08,
+        "h": 28.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 13,
+      "x": 468.44,
+      "y": 192.55,
+      "text": "<",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 10,
+      "d": "M488 178 L490 178 A10 10 0 0 1 490 198 L488 198 A10 10 0 0 1 488 178 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 477.98,
+        "y": 178.0,
+        "w": 22.0,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 10,
+      "x": 484.98,
+      "y": 192.2,
+      "text": "1",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 11,
+      "d": "M515 178 L517 178 A10 10 0 0 1 517 198 L515 198 A10 10 0 0 1 515 178 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 504.98,
+        "y": 178.0,
+        "w": 22.0,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 11,
+      "x": 511.98,
+      "y": 192.2,
+      "text": "5",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "text",
+      "piece_id": 13,
+      "x": 528.98,
+      "y": 192.55,
+      "text": ">",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 15,
+      "d": "M567.5 174 L654.5 174 Q668.5 174 668.5 188 L668.5 188 Q668.5 202 654.5 202 L567.5 202 Q553.5 202 553.5 188 L553.5 188 Q553.5 174 567.5 174 Z",
+      "fill": "#c75fc9ff",
+      "stroke": "#8f4490ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 553.52,
+        "y": 174.0,
+        "w": 114.98,
+        "h": 28.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 15,
+      "x": 559.52,
+      "y": 192.55,
+      "text": "inst=",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 16,
+      "d": "M600.9 178 L652.5 178 A10 10 0 0 1 652.5 198 L600.9 198 A10 10 0 0 1 600.9 178 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 590.9,
+        "y": 178.0,
+        "w": 71.600006,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 16,
+      "x": 597.9,
+      "y": 192.2,
+      "text": "sub-bass",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 25,
+      "d": "M412 214 L756.6 214 Q762.6 214 762.6 220 L762.6 252 Q762.6 258 756.6 258 L412 258 Q406 258 406 252 L406 241 L402 239 L402 233 L406 231 L406 220 Q406 214 412 214 Z",
+      "fill": "#2f9fb8ff",
+      "stroke": "#217284ff",
+      "stroke_width": 1.0,
+      "category": "part",
+      "bbox": {
+        "x": 406.0,
+        "y": 214.0,
+        "w": 356.55,
+        "h": 44.0
+      }
+    },
+    {
+      "op": "path",
+      "piece_id": 18,
+      "d": "M422 226 L454.8 226 A10 10 0 0 1 454.8 246 L422 246 A10 10 0 0 1 422 226 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 412.0,
+        "y": 226.0,
+        "w": 52.76,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 18,
+      "x": 419.0,
+      "y": 240.2,
+      "text": "melody",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 22,
+      "d": "M475.8 218 L609 218 Q615 218 615 224 L615 248 Q615 254 609 254 L475.8 254 Q469.8 254 469.8 248 L469.8 224 Q469.8 218 475.8 218 Z",
+      "fill": "#4fae5bff",
+      "stroke": "#387d41ff",
+      "stroke_width": 1.0,
+      "category": "pattern",
+      "bbox": {
+        "x": 469.76,
+        "y": 218.0,
+        "w": 145.20999,
+        "h": 36.0
+      }
+    },
+    {
+      "op": "path",
+      "piece_id": 21,
+      "d": "M481.8 222 L603 222 Q609 222 609 228 L609 244 Q609 250 603 250 L481.8 250 Q475.8 250 475.8 244 L475.8 228 Q475.8 222 481.8 222 Z",
+      "fill": "#4fae5bff",
+      "stroke": "#387d41ff",
+      "stroke_width": 1.0,
+      "category": "pattern",
+      "bbox": {
+        "x": 475.76,
+        "y": 222.0,
+        "w": 133.20999,
+        "h": 28.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 21,
+      "x": 481.76,
+      "y": 240.55,
+      "text": "markov(",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 19,
+      "d": "M541 226 L556.6 226 A10 10 0 0 1 556.6 246 L541 246 A10 10 0 0 1 541 226 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 530.95,
+        "y": 226.0,
+        "w": 35.6,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 19,
+      "x": 537.95,
+      "y": 240.2,
+      "text": "0.4",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "text",
+      "piece_id": 21,
+      "x": 567.55,
+      "y": 240.55,
+      "text": ",",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 20,
+      "d": "M584.6 226 L586.6 226 A10 10 0 0 1 586.6 246 L584.6 246 A10 10 0 0 1 584.6 226 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 574.55,
+        "y": 226.0,
+        "w": 22.0,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 20,
+      "x": 581.55,
+      "y": 240.2,
+      "text": "7",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "text",
+      "piece_id": 21,
+      "x": 598.55,
+      "y": 240.55,
+      "text": ")",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 23,
+      "d": "M634 222 L742.6 222 Q756.6 222 756.6 236 L756.6 236 Q756.6 250 742.6 250 L634 250 Q620 250 620 236 L620 236 Q620 222 634 222 Z",
+      "fill": "#c75fc9ff",
+      "stroke": "#8f4490ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 619.97,
+        "y": 222.0,
+        "w": 136.58,
+        "h": 28.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 23,
+      "x": 625.97,
+      "y": 240.55,
+      "text": "inst=",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 24,
+      "d": "M667.4 226 L740.6 226 A10 10 0 0 1 740.6 246 L667.4 246 A10 10 0 0 1 667.4 226 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 657.35,
+        "y": 226.0,
+        "w": 93.200005,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 24,
+      "x": 664.35,
+      "y": 240.2,
+      "text": "square-lead",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 30,
+      "d": "M378 294 L388 294 L391 299 L403 299 L406 294 L490 294 Q494 294 494 298 L494 324 Q494 328 490 328 L406 328 L403 333 L391 333 L388 328 L378 328 Q374 328 374 324 L374 298 Q374 294 378 294 Z",
+      "fill": "#9466e8ff",
+      "stroke": "#6a49a7ff",
+      "stroke_width": 1.0,
+      "category": "structure",
+      "bbox": {
+        "x": 374.0,
+        "y": 294.0,
+        "w": 120.0,
+        "h": 34.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 30,
+      "x": 382.0,
+      "y": 315.55,
+      "text": "arrange",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 29,
+      "d": "M440.3 301 L457.5 301 A10 10 0 0 1 457.5 321 L440.3 321 A10 10 0 0 1 440.3 301 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 430.29,
+        "y": 301.0,
+        "w": 37.16,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 29,
+      "x": 437.29,
+      "y": 315.2,
+      "text": "drop",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M0 0 L344 0 L344 800 L0 800 Z",
+      "fill": "#f6f8faf0",
+      "stroke": "#d0d7deff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 0.0,
+        "y": 0.0,
+        "w": 344.0,
+        "h": 800.0
+      }
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M21 10 L61.9 10 A11 11 0 0 1 61.9 32 L21 32 A11 11 0 0 1 21 10 Z",
+      "fill": "#24292fff",
+      "stroke": "#d0d7deff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 10.0,
+        "y": 10.0,
+        "w": 62.88,
+        "h": 22.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 0,
+      "x": 19.0,
+      "y": 25.0,
+      "text": "Settings",
+      "size": 12.0,
+      "color": "#ffffffff",
+      "bold": true,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M89.9 10 L122.6 10 A11 11 0 0 1 122.6 32 L89.9 32 A11 11 0 0 1 89.9 10 Z",
+      "fill": "#eaeef2ff",
+      "stroke": "#d0d7deff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 78.880005,
+        "y": 10.0,
+        "w": 54.72,
+        "h": 22.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 0,
+      "x": 87.880005,
+      "y": 25.0,
+      "text": "Blocks",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M150.6 10 L173.6 10 A11 11 0 0 1 173.6 32 L150.6 32 A11 11 0 0 1 150.6 10 Z",
+      "fill": "#eaeef2ff",
+      "stroke": "#d0d7deff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 139.6,
+        "y": 10.0,
+        "w": 45.0,
+        "h": 22.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 0,
+      "x": 148.6,
+      "y": 25.0,
+      "text": "Deck",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M201.6 10 L226.4 10 A11 11 0 0 1 226.4 32 L201.6 32 A11 11 0 0 1 201.6 10 Z",
+      "fill": "#eaeef2ff",
+      "stroke": "#d0d7deff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 190.6,
+        "y": 10.0,
+        "w": 46.800003,
+        "h": 22.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 0,
+      "x": 199.6,
+      "y": 25.0,
+      "text": "Parts",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M254.4 10 L296 10 A11 11 0 0 1 296 32 L254.4 32 A11 11 0 0 1 254.4 10 Z",
+      "fill": "#eaeef2ff",
+      "stroke": "#d0d7deff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 243.40001,
+        "y": 10.0,
+        "w": 63.6,
+        "h": 22.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 0,
+      "x": 252.40001,
+      "y": 25.0,
+      "text": "Patterns",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M21 38 L58 38 A11 11 0 0 1 58 60 L21 60 A11 11 0 0 1 21 38 Z",
+      "fill": "#eaeef2ff",
+      "stroke": "#d0d7deff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 10.0,
+        "y": 38.0,
+        "w": 59.039997,
+        "h": 22.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 0,
+      "x": 19.0,
+      "y": 53.0,
+      "text": "Params",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M86 38 L101.7 38 A11 11 0 0 1 101.7 60 L86 60 A11 11 0 0 1 86 38 Z",
+      "fill": "#eaeef2ff",
+      "stroke": "#d0d7deff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 75.03999,
+        "y": 38.0,
+        "w": 37.68,
+        "h": 22.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 0,
+      "x": 84.03999,
+      "y": 53.0,
+      "text": "Mix",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M129.7 38 L156.8 38 A11 11 0 0 1 156.8 60 L129.7 60 A11 11 0 0 1 129.7 38 Z",
+      "fill": "#eaeef2ff",
+      "stroke": "#d0d7deff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 118.71999,
+        "y": 38.0,
+        "w": 49.079998,
+        "h": 22.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 0,
+      "x": 127.71999,
+      "y": 53.0,
+      "text": "Notes",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 1073741826,
+      "d": "M20 74 L30 74 L33 79 L45 79 L48 74 L132 74 Q136 74 136 78 L136 104 Q136 108 132 108 L48 108 L45 113 L33 113 L30 108 L20 108 Q16 108 16 104 L16 78 Q16 74 20 74 Z",
+      "fill": "#f2a33aff",
+      "stroke": "#ae7529ff",
+      "stroke_width": 1.0,
+      "category": "settings",
+      "bbox": {
+        "x": 16.0,
+        "y": 74.0,
+        "w": 120.0,
+        "h": 34.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 1073741826,
+      "x": 24.0,
+      "y": 95.55,
+      "text": "tempo",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 1073741825,
+      "d": "M74.9 81 L90.5 81 A10 10 0 0 1 90.5 101 L74.9 101 A10 10 0 0 1 74.9 81 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 64.880005,
+        "y": 81.0,
+        "w": 35.6,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 1073741825,
+      "x": 71.880005,
+      "y": 95.2,
+      "text": "120",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 1073741828,
+      "d": "M20 120 L30 120 L33 125 L45 125 L48 120 L132 120 Q136 120 136 124 L136 150 Q136 154 132 154 L48 154 L45 159 L33 159 L30 154 L20 154 Q16 154 16 150 L16 124 Q16 120 20 120 Z",
+      "fill": "#f2a33aff",
+      "stroke": "#ae7529ff",
+      "stroke_width": 1.0,
+      "category": "settings",
+      "bbox": {
+        "x": 16.0,
+        "y": 120.0,
+        "w": 120.0,
+        "h": 34.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 1073741828,
+      "x": 24.0,
+      "y": 141.55,
+      "text": "key",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 1073741827,
+      "d": "M59.7 127 L68.1 127 A10 10 0 0 1 68.1 147 L59.7 147 A10 10 0 0 1 59.7 127 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 49.67,
+        "y": 127.0,
+        "w": 28.400002,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 1073741827,
+      "x": 56.67,
+      "y": 141.2,
+      "text": "am",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 1073741830,
+      "d": "M20 166 L30 166 L33 171 L45 171 L48 166 L132 166 Q136 166 136 170 L136 196 Q136 200 132 200 L48 200 L45 205 L33 205 L30 200 L20 200 Q16 200 16 196 L16 170 Q16 166 20 166 Z",
+      "fill": "#f2a33aff",
+      "stroke": "#ae7529ff",
+      "stroke_width": 1.0,
+      "category": "settings",
+      "bbox": {
+        "x": 16.0,
+        "y": 166.0,
+        "w": 120.0,
+        "h": 34.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 1073741830,
+      "x": 24.0,
+      "y": 187.55,
+      "text": "swing",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 1073741829,
+      "d": "M74.1 173 L89.7 173 A10 10 0 0 1 89.7 193 L74.1 193 A10 10 0 0 1 74.1 173 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 64.1,
+        "y": 173.0,
+        "w": 35.6,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 1073741829,
+      "x": 71.1,
+      "y": 187.2,
+      "text": "0.1",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 0,
+      "d": "M1144 734 L1176 734 Q1186 734 1186 744 L1186 776 Q1186 786 1176 786 L1144 786 Q1134 786 1134 776 L1134 744 Q1134 734 1144 734 Z",
+      "fill": "#8c959fcc",
+      "stroke": "#57606aff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 1134.0,
+        "y": 734.0,
+        "w": 52.0,
+        "h": 52.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 0,
+      "x": 1147.0,
+      "y": 768.0,
+      "text": "✕",
+      "size": 24.0,
+      "color": "#ffffffff",
+      "bold": true,
+      "mono": false
+    }
+  ],
+  "palette_ids": [
+    1073741826,
+    1073741825,
+    1073741828,
+    1073741827,
+    1073741830,
+    1073741829
+  ],
+  "trash": {
+    "x": 1134.0,
+    "y": 734.0,
+    "w": 52.0,
+    "h": 52.0
+  },
+  "pieces": [
+    {
+      "piece_id": 1,
+      "rect": {
+        "x": 382.0,
+        "y": 32.0,
+        "w": 144.0,
+        "h": 18.0
+      },
+      "category": "comment",
+      "kind": "Header",
+      "label": "#! beatscript 2"
+    },
+    {
+      "piece_id": 28,
+      "rect": {
+        "x": 374.0,
+        "y": 60.0,
+        "w": 404.55,
+        "h": 234.0
+      },
+      "category": "structure",
+      "kind": "Section",
+      "label": "section drop 8 bars"
+    },
+    {
+      "piece_id": 2,
+      "rect": {
+        "x": 429.51,
+        "y": 67.0,
+        "w": 37.16,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "drop"
+    },
+    {
+      "piece_id": 3,
+      "rect": {
+        "x": 471.67,
+        "y": 67.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "8"
+    },
+    {
+      "piece_id": 8,
+      "rect": {
+        "x": 390.0,
+        "y": 94.0,
+        "w": 346.15,
+        "h": 34.0
+      },
+      "category": "control",
+      "kind": "Control",
+      "label": "master: filter lp 800 -> 9100 over 8 bars exp"
+    },
+    {
+      "piece_id": 4,
+      "rect": {
+        "x": 494.9,
+        "y": 101.0,
+        "w": 35.6,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "800"
+    },
+    {
+      "piece_id": 5,
+      "rect": {
+        "x": 552.46,
+        "y": 101.0,
+        "w": 42.800003,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "9100"
+    },
+    {
+      "piece_id": 6,
+      "rect": {
+        "x": 630.35004,
+        "y": 101.0,
+        "w": 57.2,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "8 bars"
+    },
+    {
+      "piece_id": 7,
+      "rect": {
+        "x": 692.55005,
+        "y": 101.0,
+        "w": 35.6,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "exp"
+    },
+    {
+      "piece_id": 27,
+      "rect": {
+        "x": 390.0,
+        "y": 128.0,
+        "w": 380.55,
+        "h": 150.0
+      },
+      "category": "deck",
+      "kind": "DeckLine",
+      "label": "deck B: bass <1 5> inst=sub-bass | melody markov(0.4, 7) inst=square-lead"
+    },
+    {
+      "piece_id": 26,
+      "rect": {
+        "x": 430.56,
+        "y": 135.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "B"
+    },
+    {
+      "piece_id": 17,
+      "rect": {
+        "x": 406.0,
+        "y": 166.0,
+        "w": 268.5,
+        "h": 44.0
+      },
+      "category": "part",
+      "kind": "Part",
+      "label": "bass <1 5> inst=sub-bass"
+    },
+    {
+      "piece_id": 9,
+      "rect": {
+        "x": 412.0,
+        "y": 178.0,
+        "w": 39.44,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "bass"
+    },
+    {
+      "piece_id": 14,
+      "rect": {
+        "x": 456.44,
+        "y": 170.0,
+        "w": 92.08,
+        "h": 36.0
+      },
+      "category": "pattern",
+      "kind": "Pattern",
+      "label": "<1 5>"
+    },
+    {
+      "piece_id": 13,
+      "rect": {
+        "x": 462.44,
+        "y": 174.0,
+        "w": 80.08,
+        "h": 28.0
+      },
+      "category": "pattern",
+      "kind": "Cycle",
+      "label": "<1 5>"
+    },
+    {
+      "piece_id": 10,
+      "rect": {
+        "x": 477.98,
+        "y": 178.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "1"
+    },
+    {
+      "piece_id": 11,
+      "rect": {
+        "x": 504.98,
+        "y": 178.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "5"
+    },
+    {
+      "piece_id": 15,
+      "rect": {
+        "x": 553.52,
+        "y": 174.0,
+        "w": 114.98,
+        "h": 28.0
+      },
+      "category": "value",
+      "kind": "Param",
+      "label": "inst=sub-bass"
+    },
+    {
+      "piece_id": 16,
+      "rect": {
+        "x": 590.9,
+        "y": 178.0,
+        "w": 71.600006,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "sub-bass"
+    },
+    {
+      "piece_id": 25,
+      "rect": {
+        "x": 406.0,
+        "y": 214.0,
+        "w": 356.55,
+        "h": 44.0
+      },
+      "category": "part",
+      "kind": "Part",
+      "label": "melody markov(0.4, 7) inst=square-lead"
+    },
+    {
+      "piece_id": 18,
+      "rect": {
+        "x": 412.0,
+        "y": 226.0,
+        "w": 52.76,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "melody"
+    },
+    {
+      "piece_id": 22,
+      "rect": {
+        "x": 469.76,
+        "y": 218.0,
+        "w": 145.20999,
+        "h": 36.0
+      },
+      "category": "pattern",
+      "kind": "Pattern",
+      "label": "markov(0.4, 7)"
+    },
+    {
+      "piece_id": 21,
+      "rect": {
+        "x": 475.76,
+        "y": 222.0,
+        "w": 133.20999,
+        "h": 28.0
+      },
+      "category": "pattern",
+      "kind": "Call",
+      "label": "markov(0.4, 7)"
+    },
+    {
+      "piece_id": 19,
+      "rect": {
+        "x": 530.95,
+        "y": 226.0,
+        "w": 35.6,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "0.4"
+    },
+    {
+      "piece_id": 20,
+      "rect": {
+        "x": 574.55,
+        "y": 226.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "7"
+    },
+    {
+      "piece_id": 23,
+      "rect": {
+        "x": 619.97,
+        "y": 222.0,
+        "w": 136.58,
+        "h": 28.0
+      },
+      "category": "value",
+      "kind": "Param",
+      "label": "inst=square-lead"
+    },
+    {
+      "piece_id": 24,
+      "rect": {
+        "x": 657.35,
+        "y": 226.0,
+        "w": 93.200005,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "square-lead"
+    },
+    {
+      "piece_id": 30,
+      "rect": {
+        "x": 374.0,
+        "y": 294.0,
+        "w": 120.0,
+        "h": 34.0
+      },
+      "category": "structure",
+      "kind": "Arrange",
+      "label": "arrange drop"
+    },
+    {
+      "piece_id": 29,
+      "rect": {
+        "x": 430.29,
+        "y": 301.0,
+        "w": 37.16,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "drop"
+    }
+  ]
+}

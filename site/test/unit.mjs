@@ -3226,6 +3226,8 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
     follow: ['beatscript-follow', 'btw-follow'], level: ['beatscript-level', 'btw-level'],
     composeMode: ['beatscript.composeMode', 'btw.composeMode'], betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
     source: ['beatscript-source', 'btw-source'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
+    editorView: ['beatscript.editorView', 'btw.editorView'],
+    blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],
   });
   // only the old key (a browser that used the page before the deploy): read, copied to the new key, the old one left
   for (const [name, [key, legacy]] of Object.entries(prefs.PREFS)) {
@@ -3985,4 +3987,109 @@ test('library: a phone mark has a ref and no time or via; the page reads it, key
   // the account's removal of it (by ref) removes it here
   const gone = LM.applySync(lib, {}, { cursor: '6', marks: [], drafts: [], removed: { marks: [{ id: 'mk_p', cid: CA, bar: 7, beat: 2, ref: R }], drafts: [] } });
   assert.equal(gone.marks.length, 0);
+});
+
+// ---- Blocks (js/blocks.js): the host's camera arithmetic, and the stand-in workspace's surface ---------------------------
+test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a point, pinch), the backing store, Effects', async () => {
+  const bm = await J('blocks-model.js');
+  assert.equal(bm.viewOf('blocks'), 'blocks');
+  for (const v of [null, '', 'code', 'Blocks', 'stage']) assert.equal(bm.viewOf(v), 'code');
+  const cam = { x: 10, y: 20, zoom: 2 };
+  assert.deepEqual(bm.toWorld(cam, 100, 50), { x: 60, y: 45 });
+  assert.deepEqual(bm.toCss(cam, 60, 45), { x: 100, y: 50 });
+  // the world point under the cursor stays under it
+  const z = bm.zoomAt(cam, 100, 50, 1.5);
+  assert.equal(z.zoom, 3);
+  const w = bm.toWorld(z, 100, 50);
+  assert.ok(Math.abs(w.x - 60) < 1e-9 && Math.abs(w.y - 45) < 1e-9);
+  assert.equal(bm.zoomAt(cam, 0, 0, 100).zoom, bm.ZOOM_MAX);
+  assert.equal(bm.zoomAt(cam, 0, 0, 0.001).zoom, bm.ZOOM_MIN);
+  // two fingers apart twice as far: twice the zoom, the midpoint's world point kept under the new midpoint
+  const p = bm.pinch({ x: 0, y: 0, zoom: 1 }, { x: 100, y: 100 }, { x: 200, y: 100 }, { x: 50, y: 100 }, { x: 250, y: 100 });
+  assert.equal(p.zoom, 2);
+  const m = bm.toWorld(p, 150, 100);
+  assert.ok(Math.abs(m.x - 150) < 1e-9 && Math.abs(m.y - 100) < 1e-9);
+  assert.deepEqual(bm.panBy({ x: 0, y: 0, zoom: 2 }, 20, -10), { x: -10, y: 5, zoom: 2 });
+  assert.deepEqual(bm.viewport({ x: 1, y: 2, zoom: 2 }, 800, 600, 2), { x: 1, y: 2, w: 400, h: 300, scale: 4 });
+  assert.deepEqual(bm.backing(400, 300, 2), { w: 800, h: 600, ratio: 2 });
+  const big = bm.backing(3000, 1000, 2);
+  assert.ok(big.w <= bm.MAX_BACKING && big.h <= bm.MAX_BACKING);
+  // a wheel pans; Ctrl+wheel (a trackpad pinch) zooms
+  assert.deepEqual(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: 30, deltaMode: 0, cx: 0, cy: 0 }), { x: 0, y: 30, zoom: 1 });
+  assert.ok(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: true, cx: 0, cy: 0 }).zoom > 1);
+  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, hit: true, error: null, snapRejected: false, menu: null, clipboard: null });
+  assert.equal(bm.effectsOf('not json').hit, true);
+  assert.equal(bm.effectsOf({ hit: false }).hit, false);
+  assert.equal(bm.effectsOf({ error: 'not a voice' }).error, 'not a voice');
+  // contract v1's field kinds: number, name and text are inputs, choice is a picker
+  const ed = (kind) => bm.effectsOf({ edit: { piece_id: 7, rect: { x: 0, y: 0, w: 10, h: 10 }, kind, value: 128 } }).edit;
+  assert.equal(ed({ kind: 'number' }).kind, 'number');
+  assert.equal(ed({ kind: 'name' }).kind, 'text');
+  assert.deepEqual([ed({ kind: 'choice', options: ['a', 'b'] }).kind, ed({ kind: 'choice', options: ['a', 'b'] }).options], ['select', ['a', 'b']]);
+  assert.equal(ed({ kind: 'number' }).value, '128');
+  assert.deepEqual(bm.diagsOf('{"items":[{"message":"m","line":2,"col":1}]}'), [{ message: 'm', line: 2, col: 1 }]);
+  assert.deepEqual(bm.diagsOf('nope'), []);
+  assert.deepEqual(bm.pointerOf('down', { x: 10, y: 0, zoom: 2 }, 20, 40, { pointerId: 3, pointerType: 'touch' }), { kind: 'down', x: 20, y: 20, pointer_id: 3 });
+  assert.equal(bm.isDrag(5, 0, false), true);
+  assert.equal(bm.isDrag(5, 0, true), false);
+});
+
+test('blocks stub: every example reads in and writes out the same text; a step tap and a field edit change only their line', async () => {
+  const { Workspace } = await import(pathToFileURL(path.join(web, 'blocks', 'stub', 'beatscript_blocks.js')).href);
+  const dir = path.join(here, '..', 'examples');
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.beatscript'))) {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.equal(Workspace.from_text(text).to_text(), text, f);
+  }
+  const text = fs.readFileSync(path.join(dir, 'first-beat.beatscript'), 'utf8');
+  const ws = Workspace.from_text(text);
+  const { ops } = JSON.parse(ws.layout('{}'));
+  const cell = ops.find((o) => o.op === 'cell' && o.step === 1);
+  assert.ok(cell, 'a grid cell');
+  ws.pointer(JSON.stringify({ kind: 'down', x: cell.x + 2, y: cell.y + 2, pointer_id: 1 }));
+  const fx = JSON.parse(ws.pointer(JSON.stringify({ kind: 'up', x: cell.x + 2, y: cell.y + 2, pointer_id: 1 })));
+  assert.equal(fx.text_changed, true);
+  assert.match(ws.to_text(), /deck A: kick x x ~ ~ x/);
+  assert.equal(ws.to_text().split('\n').filter((l, i) => l !== text.split('\n')[i]).length, 1);
+  ws.undo();
+  assert.equal(ws.to_text(), text);
+});
+
+test('blocks-model: the long-press menu, the clipboard, the playing step, a piece brought into view, a problem\'s piece', async () => {
+  const bm = await J('blocks-model.js');
+  const fx = bm.effectsOf(JSON.stringify({ redraw: true, menu: { piece_id: 7, rect: { x: 1, y: 2, w: 3, h: 4 }, actions: ['copy', 'duplicate', 'delete', 'frobnicate'] }, clipboard: 'tempo 128' }));
+  assert.deepEqual(fx.menu, { pieceId: 7, rect: { x: 1, y: 2, w: 3, h: 4 }, actions: ['copy', 'duplicate', 'delete'] });
+  assert.equal(fx.clipboard, 'tempo 128');
+  assert.equal(bm.effectsOf('{}').menu, null);
+  assert.equal(bm.effectsOf('{"menu":{"piece_id":1,"actions":["frobnicate"]}}').menu, null, 'no action this host knows: no menu');
+  assert.equal(bm.effectsOf('{}').clipboard, null);
+  assert.ok(bm.isStill(3, 4, false) && !bm.isStill(6, 0, false) && bm.isStill(6, 0, true) && !bm.isStill(11, 0, true));
+  assert.equal(bm.playStep(null), -1);
+  assert.equal(bm.playStep({ running: false, bar: 3.5 }), -1);
+  assert.equal(bm.playStep({ running: true, bar: 3 }), 0);
+  assert.equal(bm.playStep({ running: true, bar: 3.5 }), 8);
+  assert.equal(bm.playStep({ running: true, bar: 12.999 }), 15);
+  assert.equal(bm.playStep({ running: true, bar: 2 + 5 / 16 }), 5);
+  // a small piece is centred; a big one starts a margin in
+  const cam = { x: 0, y: 0, zoom: 2 };
+  assert.deepEqual(bm.cameraFor(cam, { x: 1000, y: 500, w: 100, h: 20 }, 800, 600), { x: 850, y: 360, zoom: 2 });
+  assert.deepEqual(bm.cameraFor(cam, { x: 1000, y: 500, w: 900, h: 900 }, 800, 600), { x: 976, y: 476, zoom: 2 });
+  const diags = JSON.stringify({ items: [{ line: 4, col: 9, message: 'a', piece_id: 12 }, { line: 4, col: 20, message: 'b', piece_id: 13 }, { line: 5, col: 1, message: 'c', piece_id: null }] });
+  assert.equal(bm.pieceForDiag(diags, 4, 20), 13);
+  assert.equal(bm.pieceForDiag(diags, 4, 1), 12);
+  assert.equal(bm.pieceForDiag(diags, 5, 1), null);
+  assert.equal(bm.pieceForDiag('not json', 1, 1), null);
+});
+
+test('blocks-model: on a phone the starting camera puts the program just right of the folded palette', async () => {
+  const bm = await J('blocks-model.js');
+  const cam = { x: -8, y: -8, zoom: 0.8 };
+  const list = { bounds: { x: 374, y: 20, w: 600, h: 400 }, ops: [
+    { op: 'path', piece_id: 0, bbox: { x: -8, y: -8, w: 90, h: 900 } }, // the folded palette, pinned left
+    { op: 'path', piece_id: 0, bbox: { x: 400, y: 380, w: 60, h: 60 } }, // the trash: not at the left edge
+    { op: 'path', piece_id: 5, bbox: { x: -8, y: 0, w: 300, h: 30 } }, // a piece, not chrome
+  ] };
+  assert.deepEqual(bm.fitCamera(cam, list, 390), { x: 374 - 90 - 12.5, y: -8, zoom: 0.8 });
+  assert.equal(bm.fitCamera(cam, list, 1280), cam, 'a wide screen keeps the camera');
+  assert.equal(bm.fitCamera(cam, { ops: [] }, 390), cam, 'no bounds: kept');
 });

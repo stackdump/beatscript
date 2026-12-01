@@ -1,0 +1,261 @@
+//! Pointer input, field edits and undo, through the public surface (docs/blocks.md, "Input and effects").
+
+use beatscript_blocks::generated::PieceKind;
+use beatscript_blocks::model::{Place, SegKind};
+use beatscript_blocks::*;
+
+const SRC: &str = "#! beatscript 2\n#! name: t\ntempo 120\nkey am\n\nsection a 4 bars {\n  deck A: kick x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ | snare ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~\n  deck B: bass 1 ~ 1 ~ 1 ~ 1 ~ 1 ~ 1 ~ 1 ~ 1 ~ inst=bass\n}\narrange a\n";
+
+fn ws() -> Workspace {
+    let mut w = Workspace::from_text(SRC).unwrap();
+    w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0, play: None });
+    w
+}
+
+fn ev(kind: PointerKind, x: f32, y: f32) -> PointerEvent {
+    PointerEvent { kind, x, y, pointer_id: 1 }
+}
+
+fn find(w: &Workspace, kind: PieceKind, text: &str) -> PieceId {
+    let t = w.tree();
+    t.live().into_iter().find(|id| t.get(*id).kind == kind && beatscript_blocks::model::piece_text(t, *id).trim_start().starts_with(text)).unwrap_or_else(|| panic!("no {kind:?} {text:?}"))
+}
+
+fn center(w: &Workspace, id: PieceId) -> (f32, f32) {
+    let r = w.geometry().rects[&id];
+    (r.x + r.w / 2.0, r.y + r.h / 2.0)
+}
+
+#[test]
+fn tap_a_number_asks_for_a_number_and_an_edit_changes_the_program() {
+    let mut w = ws();
+    let cid0 = w.cid();
+    let tempo = find(&w, PieceKind::Setting, "tempo");
+    let field = w.tree().get(tempo).children()[0];
+    let (x, y) = center(&w, field);
+    assert!(w.pointer(ev(PointerKind::Down, x, y)).hit);
+    let fx = w.pointer(ev(PointerKind::Up, x, y));
+    let edit = fx.edit.expect("an edit request");
+    assert_eq!(edit.kind, FieldKind::Number);
+    assert_eq!(edit.value, "120");
+    let fx = w.edit_field(edit.piece_id, "128");
+    assert!(fx.text_changed && fx.error.is_none(), "{fx:?}");
+    assert!(w.to_text().contains("tempo 128\n"));
+    assert_ne!(w.cid(), cid0);
+    // undo puts the program back, CID and all; redo does it again
+    assert!(w.undo().text_changed);
+    assert_eq!(w.to_text(), djlive::format::format(SRC, &beatscript_blocks::env::env()).unwrap());
+    assert_eq!(w.cid(), cid0);
+    w.redo();
+    assert!(w.to_text().contains("tempo 128\n"));
+}
+
+#[test]
+fn an_edit_that_does_not_read_is_refused() {
+    let mut w = ws();
+    let text = w.to_text();
+    let tempo = find(&w, PieceKind::Setting, "tempo");
+    let field = w.tree().get(tempo).children()[0];
+    let fx = w.edit_field(field, "1 +");
+    assert!(fx.error.is_some());
+    assert_eq!(w.to_text(), text);
+    assert!(!w.can_undo());
+}
+
+#[test]
+fn tapping_a_cell_toggles_its_step() {
+    let mut w = ws();
+    let hit = w.geometry().cells.iter().find(|c| c.step == 1).cloned().unwrap();
+    let (x, y) = (hit.rect.x + 3.0, hit.rect.y + 3.0);
+    w.pointer(ev(PointerKind::Down, x, y));
+    let fx = w.pointer(ev(PointerKind::Up, x, y));
+    assert!(fx.text_changed);
+    assert!(w.to_text().contains("deck A: kick x x x ~"), "{}", w.to_text());
+    // and back, the hit it had put back
+    w.layout(Viewport::everything());
+    let hit = w.geometry().cells.iter().find(|c| c.step == 1).cloned().unwrap();
+    w.pointer(ev(PointerKind::Down, hit.rect.x + 3.0, hit.rect.y + 3.0));
+    w.pointer(ev(PointerKind::Up, hit.rect.x + 3.0, hit.rect.y + 3.0));
+    assert!(w.to_text().contains("deck A: kick x ~ x ~"));
+}
+
+#[test]
+fn a_part_dragged_into_the_other_deck_line_moves_there() {
+    let mut w = ws();
+    let snare = find(&w, PieceKind::Part, "snare");
+    let bass = find(&w, PieceKind::Part, "bass");
+    let r = w.geometry().rects[&snare];
+    let (x0, y0) = (r.x + 4.0, r.y + 4.0);
+    w.pointer(ev(PointerKind::Down, x0, y0));
+    w.pointer(ev(PointerKind::Move, x0 + 10.0, y0 + 10.0));
+    // under the bass part (where it is now the snare is out of deck A): its column's place after it
+    let rb = w.geometry().rects[&bass];
+    let (x1, y1) = (rb.x + 4.0, rb.y + rb.h + 4.0);
+    let fx = w.pointer(ev(PointerKind::Move, x1, y1));
+    assert!(fx.redraw);
+    let fx = w.pointer(ev(PointerKind::Up, x1, y1));
+    assert!(!fx.snap_rejected, "{fx:?}");
+    assert!(fx.text_changed);
+    let text = w.to_text();
+    assert!(text.contains("deck A: kick x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~\n"), "{text}");
+    assert!(text.contains("inst=bass | snare ~ ~ ~ ~ x"), "{text}");
+}
+
+#[test]
+fn a_part_dropped_on_the_canvas_goes_back() {
+    let mut w = ws();
+    let text = w.to_text();
+    let snare = find(&w, PieceKind::Part, "snare");
+    let r = w.geometry().rects[&snare];
+    w.pointer(ev(PointerKind::Down, r.x + 4.0, r.y + 4.0));
+    w.pointer(ev(PointerKind::Move, r.x + 40.0, r.y + 300.0));
+    let fx = w.pointer(ev(PointerKind::Up, r.x + 40.0, r.y + 300.0));
+    assert!(fx.snap_rejected && fx.error.is_some());
+    assert_eq!(w.to_text(), text);
+}
+
+#[test]
+fn a_statement_dragged_loose_is_still_in_the_program_and_the_trash_deletes() {
+    let mut w = ws();
+    let tempo = find(&w, PieceKind::Setting, "tempo");
+    let r = w.geometry().rects[&tempo];
+    // drag `tempo` (and what is below it) far down: a loose stack, printed after the rest? no: by position
+    w.pointer(ev(PointerKind::Down, r.x + 4.0, r.y + 4.0));
+    w.pointer(ev(PointerKind::Move, r.x + 600.0, r.y + 4.0));
+    let fx = w.pointer(ev(PointerKind::Up, r.x + 600.0, r.y + 4.0));
+    assert!(!fx.snap_rejected, "{fx:?}");
+    assert_eq!(w.tree().stacks.len(), 2);
+    assert!(w.to_text().contains("tempo 120"));
+    assert_eq!(w.cid(), beatscript_blocks::env::cid_of(SRC).unwrap(), "a loose stack at the same height prints in the same order");
+    // the trash
+    let arrange = find(&w, PieceKind::Arrange, "arrange");
+    w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0, play: None });
+    let r = w.geometry().rects[&arrange];
+    let tr = w.geometry().trash;
+    w.pointer(ev(PointerKind::Down, r.x + 4.0, r.y + 4.0));
+    w.pointer(ev(PointerKind::Move, tr.x + 10.0, tr.y + 10.0));
+    let fx = w.pointer(ev(PointerKind::Up, tr.x + 10.0, tr.y + 10.0));
+    assert!(fx.text_changed, "{fx:?}");
+    assert!(!w.to_text().contains("arrange a"));
+    w.undo();
+    assert!(w.to_text().contains("arrange a"));
+}
+
+#[test]
+fn a_palette_piece_dragged_into_a_section_is_added() {
+    let mut w = ws();
+    w.set_palette_group("Mix");
+    let item = w.palette().items.iter().find(|(_, id)| beatscript_blocks::model::piece_text(&w.palette().tree, *id) == "master: reverb 0.2").unwrap().1;
+    let pr = w.geometry().palette.iter().find(|(i, _)| *i == item).unwrap().1;
+    let sec = find(&w, PieceKind::Section, "section a");
+    let deck_b = find(&w, PieceKind::DeckLine, "deck B");
+    let _ = sec;
+    w.pointer(ev(PointerKind::Down, pr.x + 4.0, pr.y + 4.0));
+    w.pointer(ev(PointerKind::Move, pr.x + 40.0, pr.y + 40.0));
+    let rb = w.geometry().rects[&deck_b];
+    let fx = w.pointer(ev(PointerKind::Move, rb.x + 4.0, rb.y + rb.h + 4.0));
+    assert!(fx.redraw, "{fx:?}");
+    let fx = w.pointer(ev(PointerKind::Up, rb.x + 4.0, rb.y + rb.h + 4.0));
+    assert!(fx.text_changed && !fx.snap_rejected, "{fx:?}");
+    assert!(w.to_text().contains("inst=bass\n  master: reverb 0.2\n}"), "{}", w.to_text());
+}
+
+#[test]
+fn two_pointers_drag_two_pieces() {
+    let mut w = ws();
+    let tempo = find(&w, PieceKind::Setting, "tempo");
+    let snare = find(&w, PieceKind::Part, "snare");
+    let (rt, rs) = (w.geometry().rects[&tempo], w.geometry().rects[&snare]);
+    let e = |kind, x, y, id| PointerEvent { kind, x, y, pointer_id: id };
+    w.pointer(e(PointerKind::Down, rt.x + 4.0, rt.y + 4.0, 1));
+    w.pointer(e(PointerKind::Down, rs.x + 4.0, rs.y + 4.0, 2));
+    w.pointer(e(PointerKind::Move, rt.x + 30.0, rt.y + 30.0, 1));
+    w.pointer(e(PointerKind::Move, rs.x + 30.0, rs.y + 30.0, 2));
+    let dl = w.layout(Viewport::everything());
+    let ghosts = dl.ops.iter().filter(|o| matches!(o, Op::Path { piece_id, .. } if *piece_id == tempo || *piece_id == snare)).count();
+    assert_eq!(ghosts, 2, "both dragged pieces are drawn");
+    w.pointer(e(PointerKind::Cancel, 0.0, 0.0, 2));
+    w.pointer(e(PointerKind::Cancel, 0.0, 0.0, 1));
+    assert_eq!(w.to_text(), djlive::format::format(SRC, &beatscript_blocks::env::env()).unwrap());
+}
+
+#[test]
+fn diagnostics_point_at_pieces() {
+    let w = Workspace::from_text("#! beatscript 2\ntempo 120\ndeck A: kick x ~ x ~ inst=nosuchvoice\n").unwrap();
+    let d = w.diagnostics();
+    let with_piece: Vec<_> = d.items.iter().filter(|d| d.piece_id.is_some()).collect();
+    assert!(!with_piece.is_empty(), "{d:?}");
+    let t = w.tree();
+    let id = with_piece[0].piece_id.unwrap();
+    assert!(t.live().contains(&id));
+}
+
+#[test]
+fn move_piece_refuses_what_the_grammar_refuses() {
+    let mut w = ws();
+    let snare = find(&w, PieceKind::Part, "snare");
+    let sec = find(&w, PieceKind::Section, "section a");
+    let seg = w.tree().get(sec).segs.iter().position(|s| matches!(s.kind, SegKind::Stack { .. })).unwrap();
+    let fx = w.move_piece(snare, Place::In { parent: sec, seg, index: 0 });
+    assert!(fx.snap_rejected, "a part does not go where statements go");
+    let tempo = find(&w, PieceKind::Setting, "tempo");
+    let fx = w.move_piece(tempo, Place::In { parent: sec, seg, index: 0 });
+    assert!(!fx.snap_rejected && fx.text_changed, "{fx:?}");
+}
+
+#[test]
+fn a_long_press_offers_a_menu_and_its_actions_work() {
+    let mut w = ws();
+    let snare = find(&w, PieceKind::Part, "snare");
+    let r = w.geometry().rects[&snare];
+    let fx = w.pointer(ev(PointerKind::LongPress, r.x + 4.0, r.y + 4.0));
+    let menu = fx.menu.expect("a menu");
+    assert_eq!(menu.piece_id, snare);
+    assert_eq!(menu.actions, vec!["copy", "duplicate", "delete"]);
+    let fx = w.act(snare, "copy");
+    assert_eq!(fx.clipboard.as_deref(), Some("snare ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~"));
+    let fx = w.act(snare, "duplicate");
+    assert!(fx.text_changed, "{fx:?}");
+    assert!(w.to_text().contains("| snare ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ | snare ~ ~ ~ ~ x"));
+    let fx = w.act(snare, "delete");
+    assert!(fx.text_changed);
+    assert_eq!(w.to_text().matches("snare").count(), 1);
+    w.undo();
+    w.undo();
+    assert_eq!(w.to_text(), djlive::format::format(SRC, &beatscript_blocks::env::env()).unwrap());
+}
+
+#[test]
+fn the_playhead_marks_its_step_and_every_piece_has_a_box() {
+    let mut w = ws();
+    let dl = w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0, play: Some(4) });
+    let playing: Vec<u8> = dl.ops.iter().filter_map(|o| match o { Op::Cell { step, playing: true, .. } => Some(*step), _ => None }).collect();
+    assert!(!playing.is_empty() && playing.iter().all(|s| *s == 4), "{playing:?}");
+    w.set_playhead(None);
+    let dl = w.layout(Viewport { x: 0.0, y: 0.0, w: 1400.0, h: 900.0, scale: 1.0, play: None });
+    assert!(!dl.ops.iter().any(|o| matches!(o, Op::Cell { playing: true, .. })));
+    let tempo = find(&w, PieceKind::Setting, "tempo");
+    let b = dl.pieces.iter().find(|b| b.piece_id == tempo).expect("a box for tempo");
+    assert_eq!(b.label, "tempo 120");
+    assert_eq!(b.category, Category::Settings);
+    assert!(b.rect.w > 0.0);
+}
+
+#[test]
+fn on_a_phone_the_palette_folds_to_its_tabs() {
+    let mut w = Workspace::from_text(SRC).unwrap();
+    let phone = Viewport { x: 0.0, y: 0.0, w: 390.0, h: 800.0, scale: 1.0, play: None };
+    w.layout(phone);
+    assert!(w.geometry().palette.is_empty(), "folded: no templates");
+    assert!(w.geometry().palette_panel.w < 120.0);
+    let (_, tab) = w.geometry().palette_tabs.iter().find(|(g, _)| g == "Parts").cloned().unwrap();
+    w.pointer(ev(PointerKind::Down, tab.x + 3.0, tab.y + 3.0));
+    w.pointer(ev(PointerKind::Up, tab.x + 3.0, tab.y + 3.0));
+    w.layout(phone);
+    assert!(!w.geometry().palette.is_empty(), "open on a tap of a tab");
+    let (_, tab) = w.geometry().palette_tabs.iter().find(|(g, _)| g == "Parts").cloned().unwrap();
+    w.pointer(ev(PointerKind::Down, tab.x + 3.0, tab.y + 3.0));
+    w.pointer(ev(PointerKind::Up, tab.x + 3.0, tab.y + 3.0));
+    w.layout(phone);
+    assert!(w.geometry().palette.is_empty(), "the open tab folds it again");
+}

@@ -29,6 +29,7 @@ import { openShared, installPwa } from './pwa.js';
 import { Background } from './background.js';
 import { PresenceTracker, UpNext, pauseMessage } from './queue-model.js';
 import { Assist } from './assist.js';
+import { BlocksView } from './blocks.js';
 import { Scrubber } from './scrub.js';
 import { prefGet, prefSet } from './prefs.js';
 import { STARTER } from './starter.js';
@@ -113,6 +114,9 @@ export class App {
       onLayout: () => this.assist && this.assist.onLayout(),
     });
     this.painter = new MarkerPainter(this.editor);
+    // the Code | Blocks toggle (blocks.js): the same text, shown as pieces; not in record or stage mode, whose editor is the picture
+    if (!this.record && !this.stage) this.blocks = new BlocksView(this, $('blk'), { code: $('view-code'), blocks: $('view-blocks') });
+    else { const seg = $('view-seg'); if (seg) seg.hidden = true; }
     this.wire();
     if (this.stage) installStage(this);
     if (!this.record) this.presence.attach(window);
@@ -125,6 +129,7 @@ export class App {
     if (!this.record) boot.push(this.loadAuth());
     await Promise.all(boot);
     await this.loadInitial();
+    if (this.blocks) await this.blocks.init();
     if (!this.manual) this.loop();
     await install(this);
     installPwa(this); // the service worker, update offer, offline notice, storage (js/pwa.js); not in record mode
@@ -595,7 +600,8 @@ export class App {
     list.replaceChildren(...ds.map((d) => {
       const b = h('button', { type: 'button', class: 'pr-row', title: 'Jump to this' }, h('span', { class: 'pos' }, `${d.line}:${d.col}`), h('span', { class: `sev-${d.severity || 'error'}` }, `${d.severity || 'error'}: `), d.message,
         ...diagDetails(d).map((t) => h('span', { class: `more${t.startsWith('did you mean') ? ' help' : ''}` }, t)));
-      b.addEventListener('click', () => this.editor.jumpTo(d.line, d.col, d.end_col));
+      // in Blocks, the piece the problem is on comes into view; in Code (or with no piece for it) the caret goes there
+      b.addEventListener('click', () => { if (!(this.blocks && this.blocks.shown && this.blocks.reveal(d.line, d.col))) this.editor.jumpTo(d.line, d.col, d.end_col); });
       // one Apply button per candidate, only while the report still matches the text (a stale span is never edited)
       const fixes = this.reportText === this.editor.text ? suggestionsFor(d, this.reportText) : [];
       const apply = fixes.map((f) => {

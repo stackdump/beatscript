@@ -409,10 +409,15 @@ build() {
   w=site/web/wasm/beatscript_bg.wasm
   gzip -9 -n -k -f "$w"
   if command -v brotli >/dev/null; then brotli -q 11 -k -f "$w"; else rm -f "$w.br"; echo "no brotli here: gzip sidecar only"; fi
+  # the Blocks view's workspace (js/blocks.js loads it on the first toggle; without it the page falls back to blocks/stub/)
+  scripts/build-blocks-wasm.sh site/web/blocks/pkg
+  b=site/web/blocks/pkg/beatscript_blocks_bg.wasm
+  gzip -9 -n -k -f "$b"
+  if command -v brotli >/dev/null; then brotli -q 11 -k -f "$b"; else rm -f "$b.br"; fi
   scripts/build-linux.sh                       # beatscript: its `cheatsheet` writes site/web/docs/cheatsheet.md
   BEATSCRIPT_PKG=beatscript-serve scripts/build-linux.sh
   BEATSCRIPT_BIN=$root/dist/beatscript-linux-x86_64 site/scripts/beatscript-gen-docs.sh
-  ls -l site/web/wasm site/web/docs dist/beatscript-serve-linux-x86_64
+  ls -l site/web/wasm site/web/blocks/pkg site/web/docs dist/beatscript-serve-linux-x86_64
 }
 
 host() {
@@ -451,10 +456,11 @@ ship() {
   say "ship"
   [ -x dist/beatscript-serve-linux-x86_64 ] && [ -f site/web/wasm/beatscript_bg.wasm ] && [ -f site/web/docs/cheatsheet.md ] || { echo "deploy: build first" >&2; exit 1; }
   rsync -az --delete site/web/wasm/ "$HOST:$APP_DIR/site/web/wasm/"
+  if [ -f site/web/blocks/pkg/beatscript_blocks_bg.wasm ]; then r "mkdir -p \$HOME/$APP_DIR/site/web/blocks/pkg" && rsync -az --delete site/web/blocks/pkg/ "$HOST:$APP_DIR/site/web/blocks/pkg/"; fi
   rsync -az site/web/docs/ "$HOST:$APP_DIR/site/web/docs/"
   rsync -az dist/beatscript-serve-linux-x86_64 "$HOST:$APP_DIR/$BIN"
   want=$(sha256sum dist/beatscript-serve-linux-x86_64 | awk '{print $1}')
-  r "cd \$HOME/$APP_DIR && chmod 755 $BIN && chmod -R a+rX site/web/docs site/web/wasm && ./$BIN -h >/dev/null 2>&1; test \"\$(sha256sum $BIN | awk '{print \$1}')\" = $want && echo \"$BIN sha256 $want\""
+  r "cd \$HOME/$APP_DIR && chmod 755 $BIN && chmod -R a+rX site/web/docs site/web/wasm && { [ ! -d site/web/blocks/pkg ] || chmod -R a+rX site/web/blocks/pkg; } && ./$BIN -h >/dev/null 2>&1; test \"\$(sha256sum $BIN | awk '{print \$1}')\" = $want && echo \"$BIN sha256 $want\""
 }
 
 # --- the cutover: btw-rust -> beatscript (steps 1-7 in the header) -------------------------------------------------

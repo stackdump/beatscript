@@ -1,0 +1,34 @@
+[package]
+name = "beatscript-blocks"
+description = "BeatScript Blocks: a Scratch-like visual view of BeatScript 2. The piece model (generated from djlive's grammar.ebnf), snapping, layout as a backend-neutral display list, pointer input, field edits and undo, all in Rust; hosts only draw and forward input. docs/blocks.md is the contract."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[features]
+default = []
+# The Android surface (docs/blocks.md, "The Android surface"): a uniffi::Object in library mode, UniFFI 0.32 like djmobile.
+uniffi = ["dep:uniffi"]
+
+[dependencies]
+djlive.workspace = true
+djengine.workspace = true
+beatscript-api = { path = "../beatscript-api" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uniffi = { version = "0.32", optional = true }
+
+# The web surface: only on wasm32, so a native or Android build never pulls wasm-bindgen in.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# A caret, not an exact pin: djweb pins the exact version (=0.2.129, the installed CLI) and this workspace's Cargo.lock follows
+# it, while a crate that links this one as a git dependency (djmobile) keeps its own resolution.
+wasm-bindgen = "0.2.100"
+
+[[bin]]
+name = "blocks-codegen"
+path = "src/bin/blocks-codegen.rs"
