@@ -216,3 +216,39 @@ export function fitCamera(cam, list, cssW) {
   }
   return { x: list.bounds.x - pal - 10 / cam.zoom, y: cam.y, zoom: cam.zoom };
 }
+
+/** The palette's piece ids start here (crates/beatscript-blocks/src/palette.rs PALETTE_BASE), clear of a program's. */
+export const PALETTE_BASE = 2 ** 30;
+
+/**
+ * The palette's drawn pieces against the palette's pane, in CSS px over the canvas: [{label, right, paneRight}], for the
+ * layout probe (window.__blkBounds()): a piece whose right is past paneRight draws over the stage. The pane is the chrome
+ * path pinned to the viewport's left (piece 0, the tallest there); a piece is labelled by its first text.
+ */
+export function paletteBounds(ops, cam) {
+  if (!cam || !Array.isArray(ops)) return [];
+  let pane = null;
+  for (const o of ops) {
+    if (o.op === 'path' && o.piece_id === 0 && o.bbox && Math.abs(o.bbox.x - cam.x) < 2 && (!pane || o.bbox.h > pane.h)) pane = o.bbox;
+  }
+  if (!pane) return [];
+  const paneRight = toCss(cam, pane.x + pane.w, 0).x;
+  const label = new Map();
+  for (const o of ops) if (o.op === 'text' && o.piece_id >= PALETTE_BASE && !label.has(o.piece_id)) label.set(o.piece_id, o.text);
+  const out = [];
+  for (const o of ops) {
+    if (o.op !== 'path' || !(o.piece_id >= PALETTE_BASE) || !o.bbox) continue;
+    out.push({ label: label.get(o.piece_id) || o.category || String(o.piece_id), right: toCss(cam, o.bbox.x + o.bbox.w, 0).x, paneRight });
+  }
+  return out;
+}
+
+/** The program's first piece (the top of its first stack) in CSS px over the canvas, or null: {top, left}. */
+export function firstPiece(pieces, cam) {
+  if (!cam || !Array.isArray(pieces)) return null;
+  let first = null;
+  for (const p of pieces) if (p && p.rect && p.piece_id < PALETTE_BASE && (!first || p.rect.y < first.rect.y)) first = p;
+  if (!first) return null;
+  const c = toCss(cam, first.rect.x, first.rect.y);
+  return { top: c.y, left: c.x };
+}

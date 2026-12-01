@@ -16,7 +16,7 @@ import { h } from './util.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
-  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, reveal,
+  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal,
 } from './blocks-model.js';
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
@@ -57,6 +57,12 @@ export class BlocksView {
     this.cssH = 0;
     this.pointers = new Map(); // pointerId -> {x, y, start: {x, y}, captured, panning}
     this.pinchFrom = null;
+    // for the layout probe (site/test/layout-probe.mjs): the palette's pieces against its pane, and the program's first piece
+    window.__blkBounds = () => (this.root.hidden ? [] : paletteBounds(this.ops, this.cam));
+    window.__blkStack = () => {
+      const f = this.root.hidden ? null : firstPiece(this.pieces, this.cam);
+      return f && { ...f, width: this.cssW, height: this.cssH };
+    };
     this.field = null; // the open field editor {el, pieceId}
     this.menu = null; // the open long-press menu {el, pieceId}
     this.pieces = []; // the last layout's piece boxes (docs/blocks.md PieceBox)
@@ -233,6 +239,8 @@ export class BlocksView {
 
   _resize() {
     const r = this.root.getBoundingClientRect();
+    // a narrow page that changed width starts over from the fitted camera (the ⌂ button's), so the program stays in view
+    if (this.cam && this.cssW && Math.abs(r.width - this.cssW) > 1 && window.innerWidth < 760) { this.cam = initialCamera(r.width); this.fit = true; }
     this.cssW = Math.max(1, r.width);
     this.cssH = Math.max(1, r.height);
     this.dpr = window.devicePixelRatio || 1;
@@ -450,7 +458,8 @@ export class BlocksView {
     // a page moved to a screen with another pixel ratio
     window.addEventListener('resize', () => { if (!this.root.hidden) this._resize(); });
     this.app.on((type, data) => {
-      if (type === 'check' || type === 'program') this.sync();
+      if (type === 'program') { this.cam = initialCamera(this.cssW); this.fit = true; this.sync(); } // another track: the ⌂ camera
+      else if (type === 'check') this.sync();
       else if (type === 'frame') this._play(playStep(data && data.marks));
       else if (type === 'stop') this._play(-1);
     });
