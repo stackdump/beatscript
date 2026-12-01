@@ -303,6 +303,59 @@ if (!STUB) {
   }
 }
 
+// ---- 7c. click-to-zoom with a breadcrumb back out, and collapse, on green pieces nested five levels and more ----
+if (!STUB) {
+  const DEEP = '#! beatscript 2\ntempo 124\nkey am\n\nsection verse 8 bars {\n  deck A: kick x~4 x~4 x~4 x~4 | hihat ~ x ~ x ~ x ~ x\n  deck B: melody <[a4 c5] degrade([e5 <g4 [b4 <d5 [f5 a5]>]>], 0.2, 3) every(4, arp(i, up, 8), arp(iv, down, 8))> inst=pluck\n}\narrange verse\n';
+  await page.eval(`${A}.setProgram(${JSON.stringify(DEEP)}, { name: 'deep' })`);
+  await page.click('.blk-zoom [data-z="fit"]');
+  await frame(); await frame();
+  await page.shot(path.join(SHOTS, 'blocks-deep.png'));
+  const s0 = await state();
+  const dbg = () => page.eval(`${A}.blocks.debug()`);
+  const d0 = await dbg();
+  const deg = d0.pieces.find((b) => b.kind === 'Call' && /^degrade\(/.test(b.label));
+  check('the deep program lays out its degrade( call, with a fold toggle', !!deg && deg.collapsible === true, JSON.stringify(deg));
+  if (deg) {
+    // a click on the call's own words (not a piece inside it) zooms into it
+    await tapAt(await client(deg.rect.x + 30, deg.rect.y + deg.rect.h / 2));
+    await frame(); await frame();
+    const d1 = await dbg();
+    const s1 = await state();
+    check(`a click on a nested piece focuses on it (focus ${d1.focus}, ${d1.crumbs.length} crumbs)`, d1.focus === deg.piece_id && d1.crumbs.map((c) => c.label).join(' > ') === 'Program > section verse > deck B > melody > pattern > <…> > degrade()', d1.crumbs.map((c) => c.label).join(' > '));
+    check(`… zoomed in (${d0.cam.zoom.toFixed(2)} -> ${d1.cam.zoom.toFixed(2)}), the text and the CID unchanged`, d1.cam.zoom > d0.cam.zoom && s1.text === s0.text && s1.cid === s0.cid);
+    await page.shot(path.join(SHOTS, 'blocks-zoom-focus.png'));
+    // Escape: one step back out
+    await page.eval("document.querySelector('.blk-canvas').focus(); true");
+    await page.key('Escape');
+    await frame(); await frame();
+    const d2 = await dbg();
+    check(`Escape steps back out one level (focus ${d2.focus}), and does not stop the transport`, d2.focus === d1.crumbs[d1.crumbs.length - 2].piece_id);
+    // the breadcrumb's "Program": the whole program, and the camera it had
+    const home = d2.crumbs[0];
+    await tapAt(await client(home.rect.x + home.rect.w / 2, home.rect.y + home.rect.h / 2));
+    await frame(); await frame();
+    const d3 = await dbg();
+    check(`the breadcrumb's Program goes back to the whole program and its camera`, d3.focus == null && d3.crumbs.length === 0 && Math.abs(d3.cam.zoom - d0.cam.zoom) < 1e-6 && Math.abs(d3.cam.x - d0.cam.x) < 1e-3);
+    // the fold toggle: the call becomes one row; again, it opens; never an edit
+    const chev = d3.ops.find((o) => o.op === 'path' && o.piece_id === deg.piece_id && o.bbox && o.bbox.w === 10);
+    check('the call draws its fold toggle', !!chev);
+    if (chev) {
+      await tapAt(await client(chev.bbox.x + 5, chev.bbox.y + 5));
+      await frame();
+      const d4 = await dbg();
+      const b4 = d4.pieces.find((b) => b.piece_id === deg.piece_id);
+      const s4 = await state();
+      check(`its toggle folds it to one row (${Math.round(deg.rect.w)} -> ${Math.round(b4 && b4.rect.w)} wide), the CID unchanged`, b4 && b4.collapsed && b4.rect.w < deg.rect.w && s4.cid === s0.cid && s4.text === s0.text);
+      await page.shot(path.join(SHOTS, 'blocks-collapse.png'));
+      const chev2 = d4.ops.find((o) => o.op === 'path' && o.piece_id === deg.piece_id && o.bbox && o.bbox.w === 10);
+      if (chev2) await tapAt(await client(chev2.bbox.x + 5, chev2.bbox.y + 5));
+      await frame();
+      const b5 = (await dbg()).pieces.find((b) => b.piece_id === deg.piece_id);
+      check('… and opens again', b5 && !b5.collapsed && Math.abs(b5.rect.w - deg.rect.w) < 0.5);
+    }
+  }
+}
+
 // ---- 8. a phone ----
 // a phone loads the page at its own size (a resize after load keeps the desktop layout viewport)
 await page.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
