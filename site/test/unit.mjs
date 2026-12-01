@@ -4113,3 +4113,26 @@ test('fit: the priority-plus top bar drops the lowest priority first, the rightm
   assert.equal(countToDrop(order, widths, 10000, 8, 78), ids.length, 'never more than there are');
   assert.deepEqual(BAR_STEPS, ['fit-legal', 'fit-hint', 'fit-source', 'fit-status', 'fit-meta']);
 });
+
+test('blocks-model: the palette pieces against their pane (window.__blkBounds), the program\'s first piece (window.__blkStack)', async () => {
+  const bm = await J('blocks-model.js');
+  const cam = { x: -8, y: -8, zoom: 1 };
+  const ops = [
+    { op: 'path', piece_id: 0, category: 'raw', bbox: { x: -8, y: -8, w: 344, h: 633 } }, // the pane
+    { op: 'path', piece_id: 0, category: 'raw', bbox: { x: -8, y: -8, w: 344, h: 30 } }, // a strip at its top: not the pane
+    { op: 'path', piece_id: bm.PALETTE_BASE + 2, category: 'parts', bbox: { x: 8, y: 66, w: 500, h: 34 } },
+    { op: 'text', piece_id: bm.PALETTE_BASE + 2, text: 'part', x: 16, y: 80 },
+    { op: 'path', piece_id: bm.PALETTE_BASE + 4, category: 'settings', bbox: { x: 8, y: 112, w: 120, h: 34 } },
+    { op: 'path', piece_id: 7, category: 'settings', bbox: { x: 382, y: 20, w: 120, h: 34 } }, // the program's: not listed
+  ];
+  const b = bm.paletteBounds(ops, cam);
+  assert.equal(b.length, 2);
+  assert.deepEqual(b[0], { label: 'part', right: 516, paneRight: 344 });
+  assert.equal(b[1].label, 'settings', 'no text: its category');
+  assert.ok(b[1].right <= b[1].paneRight);
+  assert.deepEqual(bm.paletteBounds(ops, null), []);
+  assert.deepEqual(bm.paletteBounds([], cam), []);
+  const pieces = [{ piece_id: 3, rect: { x: 382, y: 72, w: 10, h: 10 } }, { piece_id: 1, rect: { x: 382, y: 32, w: 10, h: 10 } }, { piece_id: bm.PALETTE_BASE + 1, rect: { x: 8, y: 0, w: 1, h: 1 } }];
+  assert.deepEqual(bm.firstPiece(pieces, cam), { top: 40, left: 390 });
+  assert.equal(bm.firstPiece([], cam), null);
+});

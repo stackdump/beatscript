@@ -74,6 +74,7 @@ const REACH = `(async () => {
   return { lost: still, inline: inline.size, menu: lost.length - still.length };
 })()`;
 
+const PALETTE_TABS = ['Settings', 'Blocks', 'Deck', 'Parts', 'Patterns', 'Params', 'Mix', 'Notes'];
 const LONG_STATUS = 'render · rendering 100% · bar 128/128';
 
 let failed = 0;
@@ -104,8 +105,31 @@ try {
       const pick = await page.rect('#examples');
       check(`${tag}: the examples picker shows a track name (${Math.round(pick ? pick.w : 0)} px)`, pick && pick.w >= 150, JSON.stringify(pick));
       if (view === 'blocks') {
-        const has = await page.eval('typeof window.__blkBounds === "function" && window.__blkBounds().length');
-        check(`${tag}: window.__blkBounds() lists the palette's blocks (${has})`, !!has);
+        // the palette folds to its tabs under about 730 px; open, each of its tabs is drawn and probed in turn
+        const tabs = W >= 768 ? await page.eval(`(() => { const b = window.__app.blocks; const names = ${JSON.stringify(PALETTE_TABS)};
+          const r = b.canvas.getBoundingClientRect();
+          return b.ops.filter((o) => o.op === 'text' && o.piece_id === 0 && names.includes(o.text)).map((o) => ({ name: o.text, x: r.x + (o.x - b.cam.x + 6) * b.cam.zoom, y: r.y + (o.y - b.cam.y - 4) * b.cam.zoom })); })()`) : [];
+        if (W >= 768) check(`${tag}: the palette has its ${PALETTE_TABS.length} tabs (${tabs.length})`, tabs.length === PALETTE_TABS.length, JSON.stringify(tabs));
+        for (const t of tabs) {
+          for (const type of ['mousePressed', 'mouseReleased']) await page.cdp('Input.dispatchMouseEvent', { type, x: t.x, y: t.y, button: 'left', clickCount: 1 });
+          await sleep(250);
+          const n = await page.eval('window.__blkBounds().length');
+          const past = await page.eval('window.__blkBounds().filter((b) => b.right > b.paneRight + 0.5).map((b) => `${b.label} ${Math.round(b.right)}>${Math.round(b.paneRight)}`)');
+          for (const p of past) findings.push([`${tag} ${t.name}`, 'P1', 'block past pane', p]);
+          check(`${tag} palette ${t.name}: ${n} pieces, none past the pane`, n > 0 && !past.length, JSON.stringify(past));
+          if (SHOTS && past.length) await page.shot(path.join(SHOTS, `${W}-palette-${t.name}.png`));
+        }
+        // a track switch with the camera panned away: the next program starts from the fitted (⌂) camera
+        const other = await page.eval(`(() => { const s = document.getElementById('examples'); const o = [...s.options].find((x) => x.value && x.value !== ${JSON.stringify(EXAMPLE)}); return o ? o.value : ''; })()`);
+        if (other) {
+          await page.eval(`(() => { const b = window.__app.blocks; b.cam = { x: 900, y: 1600, zoom: 1 }; b.draw(); const s = document.getElementById('examples'); s.value = ${JSON.stringify(other)}; s.dispatchEvent(new Event('change')); })()`);
+          await page.waitFor(`window.__app.blocks.wsText === window.__app.editor.text && window.__app.editor.text.includes(${JSON.stringify(other)})`, 15000).catch(() => {});
+          await sleep(500);
+          const s2 = await page.eval('window.__blkStack()');
+          check(`${tag}: after a track switch (${other}) the program's first stack is on screen`, s2 && s2.top >= 0 && s2.top < s2.height * 0.25 && s2.left >= 0 && s2.left < s2.width, JSON.stringify(s2));
+          await page.eval(`(() => { const s = document.getElementById('examples'); s.value = ${JSON.stringify(EXAMPLE)}; s.dispatchEvent(new Event('change')); })()`);
+          await sleep(800);
+        }
         const stack = await page.eval(`(() => { const s = window.__blkStack && window.__blkStack(); return s; })()`);
         if (stack) check(`${tag}: the program's first stack is on screen (top ${Math.round(stack.top)} of ${Math.round(stack.height)})`, stack.top >= 0 && stack.top < stack.height * 0.25 && stack.left < stack.width, JSON.stringify(stack));
       }
