@@ -9,6 +9,7 @@ pub mod codegen;
 pub mod generated;
 pub mod model;
 pub mod build;
+pub mod forms;
 pub mod vocab;
 pub mod catalogue;
 pub mod snap;

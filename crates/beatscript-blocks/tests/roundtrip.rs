@@ -27,17 +27,14 @@ fn every_example_and_generated_program_round_trips() {
 
 #[test]
 fn generated_programs_are_modelled_but_for_v2() {
-    // v1 covers what `generate` emits: the only raw pieces in its programs are v2's (evolve)
+    // the blocks model everything `generate` emits (evolve, sing and the control deck too): no raw piece at all
     for (name, src) in common::generated() {
         let ws = Workspace::from_text(&src).unwrap();
         let t = ws.tree();
         for id in t.live() {
             let p = t.get(id);
-            if p.kind == PieceKind::Raw {
-                let first = p.text.split_whitespace().next().unwrap_or("");
-                assert!(matches!(first, "evolve" | "sing" | "control:"), "{name}: a raw piece v1 should model: {}", p.text.lines().next().unwrap_or(""));
-            }
-            assert_ne!(p.kind, PieceKind::RawValue, "{name}: a raw value v1 should model: {}", p.text);
+            assert_ne!(p.kind, PieceKind::Raw, "{name}: a raw piece the blocks should model: {}", p.text.lines().next().unwrap_or(""));
+            assert_ne!(p.kind, PieceKind::RawValue, "{name}: a raw value the blocks should model: {}", p.text);
         }
     }
 }
