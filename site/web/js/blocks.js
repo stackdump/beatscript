@@ -17,6 +17,7 @@ import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
   MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel, focusCamera, crumbBack,
+  followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS,
 } from './blocks-model.js';
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
@@ -71,6 +72,12 @@ export class BlocksView {
     this.crumbs = []; // the breadcrumb back out of it
     this.camHome = null; // the camera before the view focused, put back when it comes out
     this.refocus = false; // the focus changed: fit the camera at the next paint
+    // follow (the hdr's follow button): what sounds is lit and kept in view; a manual pan, zoom or focus pauses it
+    this.followKey = null; // the last (step, spans) handed to the workspace
+    this.followState = null; // its FollowState
+    this.followSec = null; // the playing section (FollowState.active[0])
+    this.followPause = null; // {until, sec}: paused until then, or until another section plays
+    this.camAnim = null; // {from, to, t0}: the camera easing to a follow target
     this.raf = 0;
     this.canvas = h('canvas', { class: 'blk-canvas', tabindex: '0', role: 'application', 'aria-label': 'The program as blocks. Drag a piece to move it; tap a drum step to switch it, a note step to choose its note; tap a piece inside another to zoom into it (Escape goes back out); the triangle on a block folds it.', 'aria-describedby': 'blk-help' });
     this.note = h('div', { class: 'blk-note', role: 'status', hidden: true });
@@ -181,6 +188,9 @@ export class BlocksView {
     this._say(null);
     if (this.playhead >= 0 && typeof ws.set_playhead === 'function') { try { ws.set_playhead(this.playhead); } catch { /* an older package */ } }
     if (fresh || !this.cam) { this.cam = initialCamera(this.cssW); this.fit = true; }
+    this.followKey = null;
+    this.followState = null;
+    this.camAnim = null;
     // a new workspace starts on the whole program (its piece ids are new)
     // (the camera before the focus comes back, unless a refit was asked for: another track, the ⌂ button)
     if (this.focus != null) { this.focus = null; this.crumbs = []; this.root.dataset.focus = ''; if (this.camHome && !this.fit) this.cam = this.camHome; this.camHome = null; }
@@ -239,7 +249,7 @@ export class BlocksView {
     if (fx.clipboard != null) this._copy(fx.clipboard);
     if (fx.focusChanged) this.refocus = true;
     if (fx.info) this._say(fx.info);
-    if (fx.reveal) this.cam = reveal(this.cam, fx.reveal, this.cssW, this.cssH);
+    if (fx.reveal) { this._manual(); this.cam = reveal(this.cam, fx.reveal, this.cssW, this.cssH); } // a followed link: the user's look
     if (fx.redraw || fx.textChanged || fx.snapRejected || fx.focusChanged) this.draw();
     return fx;
   }
@@ -286,6 +296,11 @@ export class BlocksView {
     this.dirty = false;
     const c = this.ctx;
     if (!c || this.root.hidden) return;
+    if (this.camAnim) {
+      const t = (performance.now() / 1000 - this.camAnim.t0) / FOLLOW_EASE_SECS;
+      this.cam = easeCamera(this.camAnim.from, this.camAnim.to, t);
+      if (t >= 1) this.camAnim = null; else this.draw();
+    }
     const cam = this.cam || initialCamera(this.cssW);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -414,7 +429,9 @@ export class BlocksView {
     if (this.dirty) this.paint();
     let raw;
     try { raw = this.ws.pointer(JSON.stringify(pointerOf(kind, this.cam, p.x, p.y, e))); } catch (err) { console.warn('beatscript: blocks pointer', err); return { hit: false }; }
-    return this._apply(raw);
+    const fx = this._apply(raw);
+    if (fx.focusChanged) this._manual(); // a tap into a piece or on a crumb: the user is looking somewhere
+    return fx;
   }
 
   _wire() {
@@ -425,6 +442,7 @@ export class BlocksView {
       const b = e.target.closest('button');
       if (!b || !this.cam) return;
       const z = b.dataset.z;
+      this._manual();
       if (z === 'fit') {
         // back to the start: out of any focus, the program's first stack in view
         if (this.focus != null && this.ws && typeof this.ws.set_focus === 'function') { try { this.ws.set_focus(0); } catch { /* an older package */ } this.focus = null; this.root.dataset.focus = ''; }
@@ -446,6 +464,7 @@ export class BlocksView {
         for (const q of this.pointers.values()) if (q.timer) { clearTimeout(q.timer); q.timer = 0; }
         for (const [id, q] of this.pointers) if (q.captured) { this._send('cancel', { pointerId: id }, q); q.captured = false; }
         this.pinchFrom = { cam: { ...this.cam }, a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } };
+        this._manual();
         return;
       }
       if (this.pointers.size > 2) return;
@@ -476,7 +495,7 @@ export class BlocksView {
       if (q.captured) { this._send('move', e, p); return; }
       // nothing under the press: the camera follows the drag
       if (!q.panning && isDrag(p.x - q.start.x, p.y - q.start.y, q.touch)) q.panning = true;
-      if (q.panning) { this.cam = panBy(this.cam, p.x - last.x, p.y - last.y); this.canvas.style.cursor = 'grabbing'; this.draw(); }
+      if (q.panning) { this._manual(); this.cam = panBy(this.cam, p.x - last.x, p.y - last.y); this.canvas.style.cursor = 'grabbing'; this.draw(); }
     });
     const end = (kind) => (e) => {
       const q = this.pointers.get(e.pointerId);
@@ -493,6 +512,7 @@ export class BlocksView {
       if (!this.cam) return;
       e.preventDefault();
       const p = this._local(e);
+      this._manual();
       this.cam = wheel(this.cam, { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, cx: p.x, cy: p.y });
       this.draw();
     }, { passive: false });
@@ -513,8 +533,8 @@ export class BlocksView {
     this.app.on((type, data) => {
       if (type === 'program') { this.cam = initialCamera(this.cssW); this.fit = true; this.sync(); } // another track: the ⌂ camera
       else if (type === 'check') this.sync();
-      else if (type === 'frame') this._play(playStep(data && data.marks));
-      else if (type === 'stop') this._play(-1);
+      else if (type === 'frame') this._follow(data);
+      else if (type === 'stop') this._follow(null);
     });
     // a tap outside the open menu closes it
     document.addEventListener('pointerdown', (e) => { if (this.menu && !this.menu.el.contains(e.target) && e.target !== this.canvas) this._closeMenu(); }, true);
@@ -528,6 +548,7 @@ export class BlocksView {
       // one step back out of a focus, as the breadcrumb's last-but-one crumb does
       e.preventDefault();
       const back = crumbBack(this.crumbs);
+      this._manual();
       try { this._apply(this.ws.set_focus(back == null ? 0 : back)); } catch (err) { console.warn('beatscript: blocks focus', err); }
     } else if (mod && k === 'z') {
       e.preventDefault();
@@ -537,10 +558,12 @@ export class BlocksView {
       this._apply(this.ws.redo());
     } else if (mod && (k === '=' || k === '+' || k === '-')) {
       e.preventDefault();
+      this._manual();
       this.cam = zoomAt(this.cam, this.cssW / 2, this.cssH / 2, k === '-' ? 0.8 : 1.25);
       this.draw();
     } else if (!mod && e.key.startsWith('Arrow')) {
       e.preventDefault();
+      this._manual();
       const d = 40;
       this.cam = panBy(this.cam, e.key === 'ArrowLeft' ? d : e.key === 'ArrowRight' ? -d : 0, e.key === 'ArrowUp' ? d : e.key === 'ArrowDown' ? -d : 0);
       this.draw();
@@ -555,6 +578,62 @@ export class BlocksView {
     q.captured = false; // LongPress ends the press (docs/blocks.md): the up that follows is not sent
     this._send('long_press', { pointerId }, q);
     if (navigator.vibrate && q.touch) { try { navigator.vibrate(12); } catch { /* not allowed */ } }
+  }
+
+  /** The user moved the view (a pan, a zoom, a focus): follow pauses for FOLLOW_PAUSE_SECS or until the next section. */
+  _manual() {
+    this.camAnim = null;
+    if (this.app.follow && this.app.follow.on) this.followPause = { until: performance.now() / 1000 + FOLLOW_PAUSE_SECS, sec: this.followSec };
+  }
+
+  /**
+   * One transport frame (null: stopped). The workspace is told the step and, with follow on and the text the one playing,
+   * the spans of what sounds (its follow(): the sounding lines outlined, the section and repeat lit, folded pieces held
+   * open while they sound); then the camera keeps it in view unless the user has paused that.
+   */
+  _follow(f) {
+    if (!this.ws || !this.shown) return;
+    if (typeof this.ws.follow !== 'function') { this._play(f ? playStep(f.marks) : -1); return; }
+    const on = !!(this.app.follow && this.app.follow.on);
+    const step = f ? playStep(f.marks) : -1;
+    // spans are bytes of the text that was evaluated: only when that is the workspace's own printing do they land on pieces
+    const fresh = !!f && f.evalText === this.wsText && this.wsCanonical !== false;
+    const spans = on && fresh ? followSpans(f.marks) : [];
+    const key = `${step}|${spans.map((s) => s.join(':')).join(',')}`;
+    if (key !== this.followKey) {
+      this.followKey = key;
+      this.playhead = step;
+      let st;
+      try { st = parsed(this.ws.follow(JSON.stringify({ step: step < 0 ? null : step, spans })), null); } catch (e) { console.warn('beatscript: blocks follow', e); st = null; }
+      this.followState = st;
+      if (st && st.redraw) this.draw();
+      const sec = st && st.active && st.active.length ? st.active[0] : null;
+      if (sec !== this.followSec) {
+        this.followSec = sec;
+        if (this.followPause && this.followPause.sec !== sec) this.followPause = null; // the next section lifts a pause
+      }
+    }
+    if (on && spans.length) this._followCam();
+  }
+
+  _followCam() {
+    const st = this.followState;
+    if (!st || !this.cam) return;
+    const now = performance.now() / 1000;
+    if (this.followPause && now < this.followPause.until) return;
+    this.followPause = null;
+    if (st.leave_focus && this.focus != null && typeof this.ws.set_focus === 'function') {
+      // the focus holds nothing that plays now: back out to the program (follow's move, not the user's)
+      try { this._apply(this.ws.set_focus(0)); } catch { /* an older package */ }
+      return;
+    }
+    if (this.refocus || this.dirty) return; // a layout is due: its geometry is what follow reads next frame
+    const to = followCamera(this.cam, st, this.cssW, this.cssH, { focus: this.focus != null });
+    if (!to) return;
+    const goal = this.camAnim ? this.camAnim.to : null;
+    if (goal && Math.abs(goal.x - to.x) < 2 && Math.abs(goal.y - to.y) < 2 && Math.abs(goal.zoom - to.zoom) < 0.01) return;
+    this.camAnim = { from: { ...this.cam }, to, t0: now };
+    this.draw();
   }
 
   /** The transport's step within the bar (-1: stopped): the grids light that step's cells. Sent only when it changes. */
@@ -708,7 +787,7 @@ export class BlocksView {
   /** The last display list with the camera, so a test can find a piece and the CSS point over it. */
   debug() {
     const r = this.canvas.getBoundingClientRect();
-    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, pieces: this.pieces, focus: this.focus, crumbs: this.crumbs, playhead: this.playhead, menu: this.menu ? [...this.menu.el.querySelectorAll('button')].map((b) => b.dataset.act) : null, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
+    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, pieces: this.pieces, focus: this.focus, crumbs: this.crumbs, follow: this.followState, followPaused: !!(this.followPause && performance.now() / 1000 < this.followPause.until), playhead: this.playhead, menu: this.menu ? [...this.menu.el.querySelectorAll('button')].map((b) => b.dataset.act) : null, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
   }
 
   /** The CSS client point over a world point (tests). */

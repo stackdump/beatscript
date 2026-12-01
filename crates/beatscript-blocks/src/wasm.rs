@@ -85,6 +85,11 @@ impl WasmWorkspace {
     pub fn focus(&self) -> u32 {
         self.inner.focus().unwrap_or(0)
     }
+    /// Follow: `{step, spans: [[start, end], ...]}` (bytes of `to_text()`) of what sounds now. Returns FollowState JSON.
+    pub fn follow(&mut self, input: &str) -> String {
+        let i = serde_json::from_str::<FollowInput>(input).unwrap_or_default();
+        json(&self.inner.follow(i))
+    }
     /// Draw a container piece collapsed (or open). Returns Effects JSON.
     pub fn set_collapsed(&mut self, piece_id: u32, collapsed: bool) -> String {
         json(&self.inner.set_collapsed(piece_id, collapsed))

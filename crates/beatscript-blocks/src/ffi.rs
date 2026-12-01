@@ -118,6 +118,11 @@ impl BlocksWorkspace {
     pub fn focus(&self) -> Option<u32> {
         self.inner.lock().unwrap().focus()
     }
+    /// Follow: `{"step":4,"spans":[[start,end],...]}` (bytes of toText()) of what sounds now. Returns FollowState JSON.
+    pub fn follow(&self, input: String) -> String {
+        let i = serde_json::from_str::<FollowInput>(&input).unwrap_or_default();
+        json(&self.inner.lock().unwrap().follow(i))
+    }
     pub fn set_collapsed(&self, piece_id: u32, collapsed: bool) -> String {
         json(&self.inner.lock().unwrap().set_collapsed(piece_id, collapsed))
     }

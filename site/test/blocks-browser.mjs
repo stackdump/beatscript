@@ -356,6 +356,39 @@ if (!STUB) {
   }
 }
 
+// ---- 7d. follow in Blocks: the sounding line outlined, its section lit, a folded section held open while it plays ----
+if (!STUB) {
+  const SONG = '#! beatscript 2\ntempo 124\nkey am\n\nsection verse 2 bars {\n  deck A: kick x~4 x~4 x~4 x~4 | hihat ~ x ~ x ~ x ~ x\n  deck B: melody <[a4 c5] degrade([e5 <g4 [b4 <d5 [f5 a5]>]>], 0.2, 3) every(4, arp(i, up, 8), arp(iv, down, 8))> inst=pluck\n}\n\nsection drop 2 bars {\n  deck A: kick x~4 x~4 x~4 x~4\n}\narrange verse drop\n';
+  await page.eval(`${A}.setFollow(true); true`);
+  await page.eval(`${A}.setProgram(${JSON.stringify(SONG)}, { name: 'follow' })`);
+  await page.click('.blk-zoom [data-z="fit"]');
+  await frame(); await frame();
+  // fold the verse by hand before it plays
+  const verse = (await page.eval(`${A}.blocks.debug()`)).pieces.find((b) => b.kind === 'Section' && /^section verse/.test(b.label));
+  await page.eval(`(()=>{ const b=${A}.blocks; b._apply(b.ws.set_collapsed(${verse.piece_id}, true)); return true })()`);
+  await frame();
+  await page.eval("document.querySelector('.blk-canvas').focus(); true");
+  await page.key('Enter', { ctrl: true });
+  const lit = await page.waitFor(`(()=>{ const d=${A}.blocks.debug(); return d.follow && d.follow.sounding.length > 0 && d.ops.some((o)=>o.op==='highlight'&&o.kind==='sounding') && d.ops.some((o)=>o.op==='highlight'&&o.kind==='active') })()`, 15000).then(() => true, () => false);
+  const d1 = await page.eval(`${A}.blocks.debug()`);
+  check(`follow outlines the sounding lines and lights their section (${d1.follow ? d1.follow.sounding.length : 0} sounding, ${d1.follow ? d1.follow.active.length : 0} active)`, lit, JSON.stringify(d1.follow));
+  const held = await page.waitFor(`(()=>{ const d=${A}.blocks.debug(); const v=d.pieces.find((b)=>b.piece_id===${verse.piece_id}); return d.follow && d.follow.opened.includes(${verse.piece_id}) && v && !v.collapsed })()`, 8000).then(() => true, () => false);
+  check('the folded verse is held open while it plays', held);
+  await page.shot(path.join(SHOTS, 'blocks-follow.png'));
+  // the drop plays: the verse folds again (follow opened it, the user did not)
+  const refolded = await page.waitFor(`(()=>{ const d=${A}.blocks.debug(); const v=d.pieces.find((b)=>b.piece_id===${verse.piece_id}); return d.follow && d.follow.active.length && !d.follow.opened.includes(${verse.piece_id}) && v && v.collapsed })()`, 15000).then(() => true, () => false);
+  check('when the drop plays the verse folds again', refolded, JSON.stringify((await page.eval(`${A}.blocks.debug()`)).follow));
+  // a drag on the background pauses follow, as a scroll of the code does
+  const cv = (await page.eval(`${A}.blocks.debug()`)).canvas;
+  const from = { x: cv.x + cv.w - 60, y: cv.y + cv.h - 120 };
+  await dragFromTo(from, { x: from.x - 120, y: from.y - 80 });
+  check('a manual pan pauses follow', await page.eval(`${A}.blocks.debug().followPaused`));
+  await page.eval(`${A}.stop(); true`);
+  const clear = await page.waitFor(`(()=>{ const d=${A}.blocks.debug(); return !d.ops.some((o)=>o.op==='highlight'&&(o.kind==='sounding'||o.kind==='active')) })()`, 8000).then(() => true, () => false);
+  check('stopped: nothing is lit', clear);
+  check('… and the CID is the program\'s own', (await state()).cid === (await page.eval(`${A}.evalReport && ${A}.evalReport.cid`)));
+}
+
 // ---- 8. a phone ----
 // a phone loads the page at its own size (a resize after load keeps the desktop layout viewport)
 await page.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });

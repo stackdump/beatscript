@@ -4177,3 +4177,44 @@ test('blocks-model: a focus fits the focused piece beside the palette and under 
   assert.equal(bm.crumbBack([{ piece_id: 0 }, { piece_id: 9 }]), 0);
   assert.equal(bm.crumbBack([]), null);
 });
+
+test('blocks-model: follow in Blocks: the spans of what sounds, the camera that keeps it in view, the ease', async () => {
+  const bm = await J('blocks-model.js');
+  const marks = {
+    running: true,
+    header: { span: { start: 40, end: 53 } },
+    fires: [
+      { age_beats: 0.2, spans: [{ start: 70, end: 120 }, { start: 90, end: 95 }], call_sites: [{ start: 1, end: 2 }] },
+      { age_beats: 0.4, spans: [{ start: 70, end: 120 }] }, // the same line again: once
+      { age_beats: 3, spans: [{ start: 200, end: 210 }] }, // long ago: not now
+    ],
+  };
+  assert.deepEqual(bm.followSpans(marks), [[40, 53], [70, 120]]);
+  assert.deepEqual(bm.followSpans({ running: false, header: { span: { start: 1, end: 2 } } }), []);
+  assert.deepEqual(bm.followSpans(null), []);
+  const cam = { x: -8, y: -8, zoom: 1 };
+  // a section in view: leave the camera
+  assert.equal(bm.followCamera(cam, { section: { x: 374, y: 20, w: 400, h: 200 } }, 1280, 800), null);
+  // a section below the view that fits: its top-left in from the palette and the top
+  const below = bm.followCamera(cam, { section: { x: 374, y: 1500, w: 400, h: 200 } }, 1280, 800);
+  assert.deepEqual(below, { x: 374 - bm.PALETTE_W - 16, y: 1500 - 16, zoom: 1 });
+  // a section too tall for this zoom but not for 0.6: zoomed out to fit it
+  const tall = bm.followCamera(cam, { section: { x: 374, y: 20, w: 400, h: 1000 } }, 1280, 800);
+  assert.ok(tall.zoom < 1 && tall.zoom >= 0.6, String(tall.zoom));
+  // too tall even at 0.6: the sounding lines, a third of the way down, the zoom kept
+  const huge = { section: { x: 374, y: 20, w: 400, h: 9000 }, sounding_rect: { x: 400, y: 5000, w: 300, h: 40 } };
+  const c = bm.followCamera(cam, huge, 1280, 800);
+  assert.equal(c.zoom, 1);
+  assert.ok(c.y < 5000 && c.y > 5000 - 800, String(c.y));
+  assert.equal(c.x, cam.x, 'the line is across the view already: no sideways move');
+  // in a focus the crumb bar is kept clear
+  const f = bm.followCamera(cam, { section: { x: 374, y: 1500, w: 400, h: 200 } }, 1280, 800, { focus: true });
+  assert.equal(f.y, 1500 - bm.CRUMB_BAR - 16);
+  assert.equal(bm.followCamera(cam, {}, 1280, 800), null);
+  // the ease: ends where it is going, halfway is halfway (smoothstep)
+  const a = { x: 0, y: 0, zoom: 1 };
+  const b = { x: 100, y: 50, zoom: 0.5 };
+  assert.deepEqual(bm.easeCamera(a, b, 1), b);
+  assert.deepEqual(bm.easeCamera(a, b, 0), a);
+  assert.deepEqual(bm.easeCamera(a, b, 0.5), { x: 50, y: 25, zoom: 0.75 });
+});

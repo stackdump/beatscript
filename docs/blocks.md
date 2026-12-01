@@ -259,6 +259,36 @@ The WASM methods are `set_focus(id)` (0 or less: the program), `focus()` (0: the
 Effects JSON. `tests/zoom.rs` holds all of this on that seven-deep program, and over the corpus (every collapsible piece
 folded, a dozen pieces focused per program: the text and the CID unchanged).
 
+## Follow
+
+With the page's follow on (the hdr's follow button, the phone's Follow switch), Blocks follows the song as the code view
+does. A host hands the workspace what sounds, once per change, and the workspace answers what that is:
+
+```rust
+let st: FollowState = ws.follow(FollowInput { step: Some(4), spans: vec![[hdr_start, hdr_end], [line_start, line_end]] });
+// st.sounding: the statements that fired (outlined, HighlightKind::Sounding)
+// st.active: the containers they play in, outermost first: the section, a repeat, a loop (lit, HighlightKind::Active)
+// st.opened: collapsed pieces held open because something in them sounds
+// st.section / st.sounding_rect: where they are (world units) after the layout this implies
+// st.leave_focus: the focus holds nothing that sounds
+```
+
+`spans` are UTF-8 byte ranges of `to_text()`: the section's header and the statement of each hit that sounded within the
+last beat (the frame marks the code view's follow reads). A host sends them only while the text playing is the
+workspace's own printing (otherwise only the step). `step` lights the grids, as `set_playhead`. No spans: nothing is lit
+and nothing is held open. WASM `follow(json)`, UniFFI `follow(json)`; both return FollowState JSON.
+
+Folded pieces: a collapsed piece that holds something sounding is drawn open while it sounds and folds again when the
+song moves on. A piece the user opened is not in `collapsed`, so follow never folds it; a piece follow holds open that
+the user folds by hand stays folded until follow no longer needs it.
+
+The camera (each host's, as with focus): the playing section is kept in view when it fits beside the palette, zooming
+out for it down to 0.6 when it does not fit at the current zoom; a section too tall even then gives way to the sounding
+lines, a third of the way down. Follow never zooms in and does not move for what is already in view; it eases over 0.3 s.
+A manual pan, zoom, pinch or focus (a tap into a piece, a crumb, Escape or Back) pauses it for 8 s or until the next
+section, as a manual scroll of the code does. When the view is focused on a piece that holds nothing sounding and follow
+is not paused, it goes back out to the program. `tests/follow.rs` holds the crate's half.
+
 ## Diagnostics
 
 ```rust
