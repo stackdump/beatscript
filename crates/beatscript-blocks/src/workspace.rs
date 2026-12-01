@@ -504,7 +504,7 @@ impl Workspace {
     }
 
     /// Select a piece and ask the host to bring it into view (a link in a hint was followed).
-    pub fn focus(&mut self, id: PieceId) -> Effects {
+    pub fn reveal(&mut self, id: PieceId) -> Effects {
         if !self.tree.live().contains(&id) {
             return Effects { error: Some("no such piece in the program".into()), ..Effects::default() };
         }

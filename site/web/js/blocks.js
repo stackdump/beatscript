@@ -631,7 +631,7 @@ export class BlocksView {
       tip = h('div', { class: 'blk-hint', role: 'note' }, edit.hint ? h('span', {}, edit.hint) : null);
       for (const l of edit.links) {
         const b = h('button', { type: 'button', class: 'blk-hint-link', 'data-piece': String(l.pieceId) }, l.label);
-        b.addEventListener('click', () => { this._closeField(false); try { this._apply(this.ws.focus(l.pieceId)); } catch (e) { console.warn('beatscript: blocks focus', e); } });
+        b.addEventListener('click', () => { this._closeField(false); try { this._apply(this.ws.reveal(l.pieceId)); } catch (e) { console.warn('beatscript: blocks reveal', e); } });
         tip.append(' ', b);
       }
       // a press on the hint must not blur the picker before the click lands

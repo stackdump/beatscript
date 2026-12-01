@@ -126,7 +126,7 @@ leaves the grid a grid; only a group, a cycle, a call or a `$param` makes the pa
 part's cell (bass, melody, harmony, arp) asks for a `Choice` instead: a rest, the hit, degrees 1 to 7, the numerals and the
 key's notes, each written back as that atom (`x` is the key's root, so the text round-trips byte for byte). The request carries `hint` ("a hit plays the root of am, oct 2"),
 `option_labels` (one per option: "3  degree 3: c3") and `links` (the `key` line, the part's `oct=`, or the let or def a
-`$param` or name comes from); the host offers each link and calls `focus(piece_id)`, which selects the piece and answers with
+`$param` or name comes from); the host offers each link and calls `reveal(piece_id)`, which selects the piece and answers with
 `Effects.reveal`, a world rectangle to scroll into view. Any other pattern is a row of
 term pieces: calls such as `e(5, 8)`, `arp()`, `markov()`, `every()` with their arguments, `<...>` cycles and
 `[...]` groups (which may hold grids of their own), and names of lets. A cell edit keeps the rest of the pattern exactly

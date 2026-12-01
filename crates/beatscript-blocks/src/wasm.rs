@@ -78,8 +78,8 @@ impl WasmWorkspace {
         self.inner.set_palette(on)
     }
     /// Select a piece and bring it into view (a link in a field's hint). Returns Effects JSON.
-    pub fn focus(&mut self, piece_id: u32) -> String {
-        json(&self.inner.focus(piece_id))
+    pub fn reveal(&mut self, piece_id: u32) -> String {
+        json(&self.inner.reveal(piece_id))
     }
     /// A menu action (`copy`, `duplicate`, `delete`) on a piece. Returns Effects JSON.
     pub fn act(&mut self, piece_id: u32, action: &str) -> String {

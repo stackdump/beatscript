@@ -105,8 +105,8 @@ impl BlocksWorkspace {
     pub fn set_palette(&self, on: bool) {
         self.inner.lock().unwrap().set_palette(on)
     }
-    pub fn focus(&self, piece_id: u32) -> String {
-        json(&self.inner.lock().unwrap().focus(piece_id))
+    pub fn reveal(&self, piece_id: u32) -> String {
+        json(&self.inner.lock().unwrap().reveal(piece_id))
     }
     pub fn act(&self, piece_id: u32, action: String) -> String {
         json(&self.inner.lock().unwrap().act(piece_id, &action))
