@@ -271,16 +271,45 @@ export const CRUMB_BAR = 40;
  * beside the palette and under the breadcrumb, between 0.6 and 2.5. The palette folds to its tabs when the zoom leaves
  * less than NARROW_WORLD of world across, so the fit is tried both ways. null when there is nothing to fit.
  */
-export function focusCamera(list, cssW, cssH) {
+/** A focus zooms in to fit its piece, but never past this, nor past FOCUS_ZOOM_STEP times the zoom it came from (1 at least). */
+export const FOCUS_ZOOM_MAX = 1.5;
+export const FOCUS_ZOOM_STEP = 1.6;
+/** The camera eases into a focus and back out over this long (none with prefers-reduced-motion). */
+export const FOCUS_EASE_SECS = 0.32;
+
+/**
+ * The camera for a focus: its piece under the breadcrumb, beside the palette, as large as fits with a margin, but capped
+ * (FOCUS_ZOOM_MAX, and FOCUS_ZOOM_STEP times `fromZoom`) so a small piece does not fill an empty screen. Null when there
+ * is nothing to fit.
+ */
+export function focusCamera(list, cssW, cssH, fromZoom = 1) {
   const b = list && list.bounds;
   if (!b || !(b.w > 0) || !(b.h > 0) || !(cssW > 0) || !(cssH > 0)) return null;
-  const pad = 16;
+  const pad = 24;
   const fit = (pw) => Math.min(cssW / (b.w + pw + 2 * pad), cssH / (b.h + CRUMB_BAR + 2 * pad));
   let zoom = fit(PALETTE_W);
   if (cssW / zoom < NARROW_WORLD) zoom = fit(PALETTE_TABS_W);
-  zoom = clampZoom(Math.max(0.6, Math.min(2.5, zoom)));
+  const cap = Math.min(FOCUS_ZOOM_MAX, Math.max(1, (fromZoom > 0 ? fromZoom : 1) * FOCUS_ZOOM_STEP));
+  zoom = clampZoom(Math.max(0.6, Math.min(cap, zoom)));
   const pw = cssW / zoom < NARROW_WORLD ? PALETTE_TABS_W : PALETTE_W;
   return { x: b.x - pw - pad, y: b.y - CRUMB_BAR - pad, zoom };
+}
+
+/**
+ * Where the camera starts a focus tween: the layout changed under it (a focus lays out only its piece), so start from the
+ * camera that shows a piece in both layouts (the new focus, else the old one) exactly where it was on screen, at the old
+ * zoom; the tween then eases to the new camera. Null when no piece is in both.
+ */
+export function focusTweenFrom(prevPieces, list, prevFocus, cam) {
+  if (!cam || !list) return null;
+  const now = new Map((list.pieces || []).map((p) => [p.piece_id, p.rect]));
+  const was = new Map((prevPieces || []).map((p) => [p.piece_id, p.rect]));
+  for (const id of [list.focus, prevFocus]) {
+    if (id == null) continue;
+    const a = was.get(id), b = now.get(id);
+    if (a && b) return { x: b.x - (a.x - cam.x), y: b.y - (a.y - cam.y), zoom: cam.zoom };
+  }
+  return null;
 }
 
 /** The piece a step back out of a focus goes to, from a display list's crumbs: the one before the last (0: the program). */

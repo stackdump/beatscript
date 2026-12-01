@@ -17,7 +17,7 @@ import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
   MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel, focusCamera, crumbBack,
-  followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS,
+  followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS, focusTweenFrom, FOCUS_EASE_SECS,
 } from './blocks-model.js';
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
@@ -297,7 +297,7 @@ export class BlocksView {
     const c = this.ctx;
     if (!c || this.root.hidden) return;
     if (this.camAnim) {
-      const t = (performance.now() / 1000 - this.camAnim.t0) / FOLLOW_EASE_SECS;
+      const t = (performance.now() / 1000 - this.camAnim.t0) / (this.camAnim.dur || FOLLOW_EASE_SECS);
       this.cam = easeCamera(this.camAnim.from, this.camAnim.to, t);
       if (t >= 1) this.camAnim = null; else this.draw();
     }
@@ -307,26 +307,33 @@ export class BlocksView {
     if (!this.ws) { this.ops = []; return; }
     let list;
     try { list = parsed(this.ws.layout(JSON.stringify(viewport(cam, this.cssW, this.cssH, this.ratio))), { ops: [] }); } catch (e) { console.warn('beatscript: blocks layout', e); list = { ops: [] }; }
+    const prevPieces = this.pieces, prevFocus = this.focus; // the layout before: where a focus tween starts from
     this.ops = list.ops || [];
     this.bounds = list.bounds || null;
     this.pieces = Array.isArray(list.pieces) ? list.pieces : [];
     this.focus = list.focus == null ? null : list.focus;
     this.crumbs = Array.isArray(list.crumbs) ? list.crumbs : [];
     if (this.refocus) {
-      // into a piece: zoom to fill the view with it (the camera before is kept); back out: that camera again
+      // into a piece: zoom to fit it, capped (the camera before is kept); back out: that camera again. Either way the
+      // camera eases there from where the piece was on screen, unless the user prefers reduced motion
       this.refocus = false;
       this._closeField(false);
       this._closeMenu();
       let cam2 = null;
       if (this.focus != null) {
         if (!this.camHome) this.camHome = { ...cam };
-        cam2 = focusCamera(list, this.cssW, this.cssH);
+        cam2 = focusCamera(list, this.cssW, this.cssH, this.camHome.zoom);
       } else if (this.camHome) {
         cam2 = this.camHome;
         this.camHome = null;
       }
       this.root.dataset.focus = this.focus == null ? '' : String(this.focus);
-      if (cam2) { this.cam = cam2; this.paint(); return; }
+      if (cam2) {
+        const from = this.app.reduced ? null : focusTweenFrom(prevPieces, list, prevFocus, cam);
+        if (from) { this.cam = from; this.camAnim = { from, to: cam2, t0: performance.now() / 1000, dur: FOCUS_EASE_SECS }; } else this.cam = cam2;
+        this.paint();
+        return;
+      }
     }
     if (this.fit) {
       // a starting camera: on a phone, the program just right of the folded palette (the crate starts it at x 374)
@@ -787,7 +794,7 @@ export class BlocksView {
   /** The last display list with the camera, so a test can find a piece and the CSS point over it. */
   debug() {
     const r = this.canvas.getBoundingClientRect();
-    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, pieces: this.pieces, focus: this.focus, crumbs: this.crumbs, follow: this.followState, followPaused: !!(this.followPause && performance.now() / 1000 < this.followPause.until), playhead: this.playhead, menu: this.menu ? [...this.menu.el.querySelectorAll('button')].map((b) => b.dataset.act) : null, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
+    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, pieces: this.pieces, focus: this.focus, crumbs: this.crumbs, anim: this.camAnim ? { to: this.camAnim.to, dur: this.camAnim.dur || FOLLOW_EASE_SECS } : null, follow: this.followState, followPaused: !!(this.followPause && performance.now() / 1000 < this.followPause.until), playhead: this.playhead, menu: this.menu ? [...this.menu.el.querySelectorAll('button')].map((b) => b.dataset.act) : null, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
   }
 
   /** The CSS client point over a world point (tests). */

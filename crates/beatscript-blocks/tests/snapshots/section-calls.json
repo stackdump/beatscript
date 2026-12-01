@@ -163,6 +163,21 @@
       }
     },
     {
+      "op": "path",
+      "piece_id": 9,
+      "d": "M399 101 L440.9 101 Q445.9 101 445.9 106 L445.9 116 Q445.9 121 440.9 121 L399 121 Q394 121 394 116 L394 106 Q394 101 399 101 Z",
+      "fill": "#0000004d",
+      "stroke": "#00000000",
+      "stroke_width": 0.0,
+      "category": "label",
+      "bbox": {
+        "x": 394.0,
+        "y": 101.0,
+        "w": 51.939995,
+        "h": 20.0
+      }
+    },
+    {
       "op": "text",
       "piece_id": 9,
       "x": 398.0,
@@ -170,7 +185,7 @@
       "text": "master:",
       "size": 13.0,
       "color": "#ffffffff",
-      "bold": false,
+      "bold": true,
       "mono": false
     },
     {
@@ -367,6 +382,21 @@
       }
     },
     {
+      "op": "path",
+      "piece_id": 28,
+      "d": "M413 135 L471.2 135 Q476.2 135 476.2 140 L476.2 150 Q476.2 155 471.2 155 L413 155 Q408 155 408 150 L408 140 Q408 135 413 135 Z",
+      "fill": "#0000004d",
+      "stroke": "#00000000",
+      "stroke_width": 0.0,
+      "category": "label",
+      "bbox": {
+        "x": 408.0,
+        "y": 135.0,
+        "w": 68.2,
+        "h": 20.0
+      }
+    },
+    {
       "op": "text",
       "piece_id": 28,
       "x": 412.0,
@@ -374,33 +404,18 @@
       "text": "deck",
       "size": 13.0,
       "color": "#ffffffff",
-      "bold": false,
+      "bold": true,
       "mono": false
-    },
-    {
-      "op": "path",
-      "piece_id": 27,
-      "d": "M454.6 135 L456.6 135 A10 10 0 0 1 456.6 155 L454.6 155 A10 10 0 0 1 454.6 135 Z",
-      "fill": "#ffffffff",
-      "stroke": "#b7b7b7ff",
-      "stroke_width": 1.0,
-      "category": "value",
-      "bbox": {
-        "x": 444.56,
-        "y": 135.0,
-        "w": 22.0,
-        "h": 20.0
-      }
     },
     {
       "op": "text",
       "piece_id": 27,
-      "x": 451.56,
-      "y": 149.2,
+      "x": 451.27,
+      "y": 149.55,
       "text": "B",
-      "size": 12.0,
-      "color": "#24292fff",
-      "bold": false,
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": true,
       "mono": false
     },
     {
@@ -411,7 +426,7 @@
       "text": ":",
       "size": 13.0,
       "color": "#ffffffff",
-      "bold": false,
+      "bold": true,
       "mono": false
     },
     {

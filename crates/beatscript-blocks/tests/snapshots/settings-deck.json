@@ -167,6 +167,21 @@
       }
     },
     {
+      "op": "path",
+      "piece_id": 35,
+      "d": "M397 135 L455.2 135 Q460.2 135 460.2 140 L460.2 150 Q460.2 155 455.2 155 L397 155 Q392 155 392 150 L392 140 Q392 135 397 135 Z",
+      "fill": "#0000004d",
+      "stroke": "#00000000",
+      "stroke_width": 0.0,
+      "category": "label",
+      "bbox": {
+        "x": 392.0,
+        "y": 135.0,
+        "w": 68.2,
+        "h": 20.0
+      }
+    },
+    {
       "op": "text",
       "piece_id": 35,
       "x": 396.0,
@@ -174,33 +189,18 @@
       "text": "deck",
       "size": 13.0,
       "color": "#ffffffff",
-      "bold": false,
+      "bold": true,
       "mono": false
-    },
-    {
-      "op": "path",
-      "piece_id": 34,
-      "d": "M438.6 135 L440.6 135 A10 10 0 0 1 440.6 155 L438.6 155 A10 10 0 0 1 438.6 135 Z",
-      "fill": "#ffffffff",
-      "stroke": "#b7b7b7ff",
-      "stroke_width": 1.0,
-      "category": "value",
-      "bbox": {
-        "x": 428.56,
-        "y": 135.0,
-        "w": 22.0,
-        "h": 20.0
-      }
     },
     {
       "op": "text",
       "piece_id": 34,
-      "x": 435.56,
-      "y": 149.2,
+      "x": 435.27,
+      "y": 149.55,
       "text": "A",
-      "size": 12.0,
-      "color": "#24292fff",
-      "bold": false,
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": true,
       "mono": false
     },
     {
@@ -211,7 +211,7 @@
       "text": ":",
       "size": 13.0,
       "color": "#ffffffff",
-      "bold": false,
+      "bold": true,
       "mono": false
     },
     {

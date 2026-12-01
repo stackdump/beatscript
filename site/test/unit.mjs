@@ -4117,11 +4117,12 @@ test('blocks-model: on a phone the starting camera puts the program just right o
 
 test('fit: the priority-plus top bar drops the lowest priority first, the rightmost of equals first; enough to free the excess', async () => {
   const { dropOrder, countToDrop, TOOL_PRIORITY, BAR_STEPS } = await J('fit.js');
-  const ids = ['btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-marks', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-user'];
+  const ids = ['btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-marks', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-user'];
   const order = dropOrder(ids);
   assert.deepEqual(order.slice(0, 3), ['lnk-radio', 'lnk-grammar', 'lnk-docs']);
-  // fmt, share, open and export are the last to go; sign in goes only before them
-  assert.deepEqual(order.slice(-5), ['btn-user', 'btn-export', 'btn-open', 'btn-share', 'btn-fmt']);
+  // share, open and export are the last to go; sign in goes only before them (fmt is not in the bar: the code editor has it)
+  assert.deepEqual(order.slice(-4), ['btn-user', 'btn-export', 'btn-open', 'btn-share']);
+  assert.equal(TOOL_PRIORITY['btn-fmt'], undefined);
   assert.ok(ids.every((id) => TOOL_PRIORITY[id] > 0));
   const widths = Object.fromEntries(ids.map((id) => [id, 70]));
   assert.equal(countToDrop(order, widths, 0, 8, 78), 0, 'nothing over: nothing moves');
@@ -4158,13 +4159,18 @@ test('blocks-model: a focus fits the focused piece beside the palette and under 
   const bm = await J('blocks-model.js');
   assert.equal(bm.effectsOf('{"focus_changed":true}').focusChanged, true);
   assert.equal(bm.effectsOf('{}').focusChanged, false);
-  // a small piece on a wide screen: zoomed in to the cap, its left edge clear of the palette, its top under the crumbs
+  // a small piece on a wide screen: zoomed in only to the cap (it would fit at 2.16: a small piece must not fill an empty
+  // screen), its left edge clear of the palette, its top under the crumbs
   const small = { bounds: { x: 374, y: 60, w: 200, h: 40 } };
   const c = bm.focusCamera(small, 1280, 800);
-  assert.equal(c.zoom, 2.5);
-  // at 2.5 the view is 512 wide: the palette folds to its tabs
-  assert.equal(c.x, 374 - bm.PALETTE_TABS_W - 16);
-  assert.equal(c.y, 60 - bm.CRUMB_BAR - 16);
+  assert.equal(c.zoom, bm.FOCUS_ZOOM_MAX);
+  assert.equal(bm.FOCUS_ZOOM_MAX, 1.5);
+  // at 1.5 the view is 853 wide: the whole palette stays
+  assert.equal(c.x, 374 - bm.PALETTE_W - 24);
+  assert.equal(c.y, 60 - bm.CRUMB_BAR - 24);
+  // from a zoomed-out view the step is capped too: 1.6 times the zoom it came from, 1 at least
+  assert.equal(bm.focusCamera(small, 1280, 800, 0.5).zoom, 1);
+  assert.ok(Math.abs(bm.focusCamera(small, 1280, 800, 0.8).zoom - 1.28) < 1e-9);
   // a wide piece: the zoom that fits it, never under 0.6
   const wide = { bounds: { x: 374, y: 60, w: 1600, h: 120 } };
   const cw = bm.focusCamera(wide, 1280, 800);
@@ -4176,6 +4182,30 @@ test('blocks-model: a focus fits the focused piece beside the palette and under 
   assert.equal(bm.crumbBack([{ piece_id: 0 }, { piece_id: 7 }, { piece_id: 9 }]), 7);
   assert.equal(bm.crumbBack([{ piece_id: 0 }, { piece_id: 9 }]), 0);
   assert.equal(bm.crumbBack([]), null);
+});
+
+test('blocks-model: a focus tween starts where the piece was on screen (the layout changes under it) and eases to the focus', async () => {
+  const bm = await J('blocks-model.js');
+  const cam = { x: 100, y: 50, zoom: 0.9 };
+  // into piece 7: it was at (600, 400) in the program's layout; the focus lays it out alone at (374, 100)
+  const prev = [{ piece_id: 3, rect: { x: 374, y: 60, w: 900, h: 600 } }, { piece_id: 7, rect: { x: 600, y: 400, w: 120, h: 30 } }];
+  const list = { focus: 7, pieces: [{ piece_id: 7, rect: { x: 374, y: 100, w: 120, h: 30 } }] };
+  const from = bm.focusTweenFrom(prev, list, null, cam);
+  assert.deepEqual(from, { x: 374 - (600 - 100), y: 100 - (400 - 50), zoom: 0.9 });
+  // the piece's screen position is the same under both cameras
+  const sx = (r, k) => [(r.x - k.x) * k.zoom, (r.y - k.y) * k.zoom];
+  assert.deepEqual(sx(list.pieces[0].rect, from), sx(prev[1].rect, cam));
+  // back out to the program: the piece that was focused anchors it
+  const out = bm.focusTweenFrom(list.pieces, { focus: null, pieces: prev }, 7, from);
+  assert.deepEqual(sx(prev[1].rect, out), sx(list.pieces[0].rect, from));
+  // nothing in both layouts: no tween
+  assert.equal(bm.focusTweenFrom([], list, null, cam), null);
+  // halfway, the eased camera is between the two; at the end it is the target
+  const to = bm.focusCamera({ bounds: list.pieces[0].rect }, 1280, 800, cam.zoom);
+  const mid = bm.easeCamera(from, to, 0.5);
+  assert.ok(mid.zoom > from.zoom && mid.zoom < to.zoom);
+  assert.deepEqual(bm.easeCamera(from, to, 1), to);
+  assert.ok(bm.FOCUS_EASE_SECS > 0.15 && bm.FOCUS_EASE_SECS <= 0.4);
 });
 
 test('blocks-model: follow in Blocks: the spans of what sounds, the camera that keeps it in view, the ease', async () => {

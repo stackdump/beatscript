@@ -899,6 +899,14 @@ impl Workspace {
             self.presses.insert(ev.pointer_id, press);
             return Effects { hit: true, cursor: Cursor::Pointer, ..Effects::default() };
         }
+        // in a focus the trash's ✕ reads as a close button, and a tap on it is one: one step back out, as Escape (and the
+        // last-but-one crumb) does. A piece dragged onto it is still deleted: a drag starts on the piece, not here.
+        if self.focus.is_some() && self.geo.trash.contains(x, y) {
+            let n = self.geo.crumbs.len();
+            press.crumb = Some(if n >= 2 { self.geo.crumbs[n - 2].0 } else { 0 });
+            self.presses.insert(ev.pointer_id, press);
+            return Effects { hit: true, cursor: Cursor::Pointer, ..Effects::default() };
+        }
         if self.show_palette && self.geo.palette_panel.contains(x, y) {
             press.palette_item = self.geo.palette.iter().find(|(_, r)| r.contains(x, y)).map(|(id, _)| *id);
             let grab = press.palette_item.is_some();

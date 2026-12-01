@@ -90,7 +90,9 @@ try {
   await shot('menu');
   await tap('#btn-menu');
   await sleep(100);
-  check('the menu closes again', !(await one('#btn-fmt')).shown);
+  check('the menu closes again', !(await one('#btn-share')).shown);
+  const fmt = await one('#btn-fmt');
+  check(`Format is the code editor's own, in its corner, 44 px (${Math.round(fmt.w)} x ${Math.round(fmt.h)})`, fmt.shown && fmt.w >= 44 && fmt.h >= 44 && fmt.right <= W + 0.5, JSON.stringify(fmt));
   check('the code wraps: no sideways scroll in the editor', await page.eval('(() => { const s = document.querySelector(".ed-scroll"); return s.scrollWidth <= s.clientWidth; })()'));
   const follow = await one('#btn-follow');
   check(`the header's Follow button is on screen and 44 px (${Math.round(follow.w)} x ${Math.round(follow.h)})`, follow.shown && follow.right <= W + 0.5 && follow.w >= 44 && follow.h >= 44, JSON.stringify(follow));

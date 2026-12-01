@@ -90,7 +90,8 @@ A program is a tree of **pieces**. Every piece has:
   `Pattern`, `Call`, `Cycle`, `Group`, `Param`, `Field`, `Op`, `Combine`, `MixItem` (values); `Comment`, `Header`; and
   `Raw` / `RawValue` for text that is not modelled (see "What v1 covers").
 - `category: Category`. This sets the fill colour: `Settings`, `Structure`, `Deck`, `Part`, `Pattern`, `Control`, `Value`,
-  `Comment`, `Raw`.
+  `Comment`, `Raw`, and two that only a draw op has (no piece kind does): `Variable` (see "Variables") and `Label` (see
+  "Targets").
 - `connectors`. A **statement** piece has a top notch and a bottom tab and stacks vertically. A **value** piece has a left
   plug and sits in a slot of its parent. A **container** piece (a section, a def, a deck line) also has one or more
   mouths, statement slots that hold a stack.
@@ -236,11 +237,15 @@ nothing goes on the undo stack):
 - **Focus (click-to-zoom).** A tap on a piece that sits inside another (a container: not a field, a param, a comment or a
   raw piece) focuses the view on it, as `set_focus(Some(id))` does. Only that piece is laid out, at the program's origin
   moved down by `CRUMB_BAR` (40), and `DisplayList.bounds` is its rectangle; `Effects.focus_changed` tells the host to fit
-  its camera to it (the web's `focusCamera`: the piece fills the view beside the palette and under the breadcrumb, zoom
-  0.6 to 2.5). `DisplayList.crumbs` is the way back out, drawn pinned along the top of the viewport right of the palette:
+  its camera to it (the web's `focusCamera`, Android's `BlocksCamera.focus`: the piece fits the view beside the palette
+  and under the breadcrumb with a margin, zoom 0.6 up to a cap: 1.5, and at most 1.6 times the zoom the view had, so a
+  small piece does not fill an empty screen). The camera eases in and back out over 0.32 s (none with
+  prefers-reduced-motion, or Android's animations off), starting from the camera that keeps the piece where it was on
+  screen: the layout changes under it, as a focus lays out only its piece. `DisplayList.crumbs` is the way back out, drawn pinned along the top of the viewport right of the palette:
   `Program` (piece 0), then each piece the focus is inside, in short words (`section verse`, `deck B`, `melody`,
   `pattern`, `<…>`, `[…]`, `degrade()`), then the focus. A tap on a crumb focuses it; the hosts also step out one level on
-  Escape (web) and system Back (Android). A tap on a piece inside the focus goes deeper; a tap on a top-level statement
+  Escape (web) and system Back (Android), and in a focus a tap (or click) on the trash's ✕ does the same in the crate, on
+  every host: one level out, to the last-but-one crumb (a drag onto it still deletes). A tap on a piece inside the focus goes deeper; a tap on a top-level statement
   still selects it. In a focus only the pieces inside the focused one drag (the focused piece is the view), and a
   statement dropped off every slot goes back instead of landing loose on a canvas that is not shown. A focus whose piece
   is deleted goes back to the program (`focus_changed`).
@@ -253,6 +258,18 @@ nothing goes on the undo stack):
   `PieceBox.collapsible` and `collapsed` say which is which (Android offers Fold and Unfold as accessibility actions).
 - **Alternating shades.** A value placed directly in a value of its own category is filled with a darker shade of that
   colour every other level (`layout::alternate`), as Scratch does, so the green levels of a deep pattern read apart.
+- **Variables.** A field that is a def's `$name` (`repeat $bars every $rate bars`, `deck $deck:`, `humanize($hats, 5)`),
+  and each parameter where the def declares it (`def wub(rate, bars)`), is filled lime (`Category::Variable`, `#cddc39`,
+  dark ink, the usual darker outline) instead of a plain field's white, so a def's moving parts read apart from the
+  values written out, and a parameter matches its uses. A `$name` inside a larger value (`bar $i * 2`) stays plain.
+  Lime is the hue the palette had free (between Comment's pale yellow and Pattern's green), dark-inked so it reads on
+  every block colour and on a light or dark stage. Colour only: the text and the CID do not change.
+- **Targets.** A line's target, `master:`, `control:` or `deck X:` (a deck line's head, a deck's control line,
+  `deck $deck:` in a def), is a label, not a value: a dark tab (`Category::Label`, black at 30% over the block's colour,
+  so it reads on every category and shade) behind bold white words. The deck in it is a bold word on the tab instead
+  of a white field pill; it is still its own field, so a tap on it picks the deck as before, and a `$deck` keeps the
+  variable colour as its ink. The widths are the ones the plain words had, so nothing moves. Drawing only: the text and
+  the CID do not change.
 
 The WASM methods are `set_focus(id)` (0 or less: the program), `focus()` (0: the program), `set_collapsed(id, bool)` and
 `toggle_collapsed(id)`; UniFFI's are `setFocus(UInt?)`, `focus()`, `setCollapsed`, `toggleCollapsed`. Each returns

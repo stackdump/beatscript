@@ -38,7 +38,8 @@ if (!BASE) {
 const hasBlocks = BASE.startsWith('http://127.0.0.1') ? fs.existsSync(path.join(here, '..', 'web', 'blocks', 'pkg', 'beatscript_blocks.js')) : true;
 
 const MATRIX = [[360, 740], [412, 915], [768, 1024], [1080, 800], [1081, 800], [1280, 800], [1440, 900], [1920, 1080]];
-const TOOLS = ['btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-marks', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-user'];
+// the top bar's actions; Format is the code editor's own now, in its corner (blocks-browser 7h and mobile.mjs check it)
+const TOOLS = ['btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-marks', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-user'];
 
 // the style guide's probe (BeatScript UI style guide & test rubric, "Automated probe"), as it is there
 const PROBE = `(() => {
