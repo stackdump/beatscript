@@ -11,6 +11,7 @@ import { prefGet, prefSet, prefRemove } from './prefs.js';
 import { SEEDED_GENRES } from './station-model.js';
 import { generateBody } from './generate.js';
 import { libraryBody } from './library.js';
+import { feedbackBody } from './feedback.js';
 
 const GENRES = ['ambient', 'dnb', 'dubstep', 'house', 'techno', 'trance', 'lofi', 'jazz', 'bossa', 'funk', 'hardcore', 'breakbeat', 'synthwave', 'garage'];
 
@@ -34,7 +35,7 @@ export class Panels {
   }
 
   show(which) {
-    const tb = { generate: 'btn-generate', compose: 'btn-compose', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', marks: 'btn-marks', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
+    const tb = { generate: 'btn-generate', compose: 'btn-compose', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', feedback: 'btn-feedback', marks: 'btn-marks', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
     if (this.current === which) return this.close();
     this.close();
     this.current = which;
@@ -67,7 +68,7 @@ export class Panels {
     const inPanel = !ae || ae === document.body || this.el.drawer.contains(ae) || !!(this.app.pop && this.app.pop.contains(ae));
     this.el.drawer.hidden = true;
     this.popClose();
-    for (const b of ['btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-marks', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
+    for (const b of ['btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-marks', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
     const was = this.trigger;
     this.current = null;
     this.trigger = null;
@@ -92,9 +93,9 @@ export class Panels {
     if (w === 'export') return this.exportPanel();
     if (w === 'open') return this.open();
     const body = this.el['drawer-body'];
-    const title = { generate: 'Generate', compose: 'Compose', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', marks: 'Drafts and marks', user: this.app.user ? 'Account' : 'Sign in' }[w];
+    const title = { generate: 'Generate', compose: 'Compose', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', feedback: 'Feedback', marks: 'Drafts and marks', user: this.app.user ? 'Account' : 'Sign in' }[w];
     this.el['drawer-title'].textContent = title;
-    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'compose' ? this.composeBody() : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : w === 'marks' ? libraryBody(this) : this.userBody()));
+    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'compose' ? this.composeBody() : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : w === 'feedback' ? feedbackBody(this) : w === 'marks' ? libraryBody(this) : this.userBody()));
     this.el.drawer.hidden = false;
     this.popClose();
     const first = body.querySelector('textarea:not(:disabled), input:not(:disabled), select:not(:disabled), button:not(:disabled)'); // a disabled control cannot take the focus

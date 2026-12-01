@@ -46,7 +46,7 @@ pub fn token_user(app: &crate::AppState, tok: &str) -> Option<String> {
 }
 
 pub fn auth_tool(n: &str) -> bool {
-    matches!(n, "eval" | "load" | "get" | "stop" | "devices" | "queue" | "marks" | "beta_signups")
+    matches!(n, "eval" | "load" | "get" | "stop" | "devices" | "queue" | "marks" | "beta_signups" | "feedback_inbox")
 }
 
 /// What the HTTP request gives a call.
@@ -417,6 +417,41 @@ impl Tools {
 
     fn build_list(&self) -> Vec<Value> {
         let mut v = tool_list(&self.public, self.max_prog, self.check_per_min, self.render_per_hour, self.queue);
+        v.push(tool(
+            "feedback",
+            "Send feedback",
+            "Send the BeatScript team a bug report, a feature request or anything else (kind bug, request or other; text up to 4000 characters). Optionally name a program (cid), a page and an app version. If you are signed in (an OAuth connection or a btw_ token) the report carries your key id and counts as signed, with no extra step; otherwise it is stored unsigned and limited more tightly (3 an hour per address). It is stored privately, readable only by the site's owner, and erased after a year. Do not put anything private in it.".into(),
+            [false, false, false, false],
+            vec![
+                ("kind", sprop("bug, request or other.", &[("enum", json!(["bug", "request", "other"]))])),
+                ("text", sprop("What happened or what you want, up to 4000 characters.", &[("maxLength", json!(4000))])),
+                ("cid", sprop("Optional: the CID of the program this is about.", &[("maxLength", json!(200)), ("pattern", json!(CID_PAT))])),
+                ("page", sprop("Optional: the page or tool it is about, one line.", &[("maxLength", json!(200))])),
+                ("app_version", sprop("Optional: the app or client version.", &[("maxLength", json!(40))])),
+                ("client", sprop("Optional: web, android, mcp (the default) or other.", &[("enum", json!(["web", "android", "mcp", "other"]))])),
+            ],
+            &["kind", "text"],
+        ));
+        if self.feedback_inbox_tool() {
+            v.push(tool(
+                "feedback_inbox",
+                "Feedback inbox",
+                "The feedback people sent (kind, text, optional CID, page and app version, whether it is signed and the signer's key id, a status of new, triaged, done or wontfix). action list (default) returns the newest first, filtered by status, kind, signed (true or false) or since (an id); get returns one by id; status sets an id's status; delete erases one; purge erases those older than days (default 365). For the site's owner only.".into(),
+                [false, true, true, false],
+                vec![
+                    ("action", sprop("list, get, status, delete or purge.", &[("enum", json!(["list", "get", "status", "delete", "purge"]))])),
+                    ("id", sprop("The feedback id, for get, status and delete.", &[("maxLength", json!(40))])),
+                    ("status", sprop("list: only this status. status: the new status.", &[("enum", json!(["new", "triaged", "done", "wontfix"]))])),
+                    ("signed", json!({"type": "boolean", "description": "list: only signed (true) or unsigned (false)."})),
+                    ("kind", sprop("list: only this kind.", &[("enum", json!(["bug", "request", "other"]))])),
+                    ("since", sprop("list: only those after this id.", &[("maxLength", json!(40))])),
+                    ("limit", json!({"type": "integer", "minimum": 1, "maximum": 500, "description": "list: at most this many (default 50)."})),
+                    ("days", json!({"type": "integer", "minimum": 0, "maximum": 3650, "description": "purge: erase those older than this many days (default 365)."})),
+                ],
+                &[],
+            ));
+        }
+        v.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
         if self.beta_tool() {
             v.push(tool(
                 "beta_signups",
@@ -723,7 +758,54 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
 
 impl Tools {
     pub fn has(&self, name: &str) -> bool {
-        TOOL_NAMES.contains(&name) || (name == "beta_signups" && self.beta_tool())
+        TOOL_NAMES.contains(&name) || (name == "beta_signups" && self.beta_tool()) || name == "feedback" || (name == "feedback_inbox" && self.feedback_inbox_tool())
+    }
+
+    /// The owner's feedback inbox tool exists only when an owner is named (`-feedback-owners`, else `-beta-owners`).
+    fn feedback_inbox_tool(&self) -> bool {
+        crate::feedback::get(&self.app).has_owners()
+    }
+
+    /// `feedback`: send a bug report, a request or anything else. Open to everyone; a signed-in caller's key id is attached.
+    fn feedback_tool(&self, c: &Caller, a: Args) -> R {
+        a.only(&["kind", "text", "cid", "page", "app_version", "client"])?;
+        let inp = crate::feedback::Input {
+            kind: a.str("kind", 20)?.unwrap_or_default(),
+            text: a.str("text", crate::feedback::MAX_TEXT * 4)?.unwrap_or_default(),
+            cid: a.str("cid", 200)?,
+            page: a.str("page", 200)?,
+            app_version: a.str("app_version", 40)?,
+            client: Some(a.str("client", 20)?.unwrap_or_else(|| "mcp".into())),
+            sig: None,
+        };
+        let ip = if c.ip.is_empty() { "mcp-unknown".to_string() } else { compose::limits::ip_key(&c.ip) };
+        crate::feedback::get(&self.app).submit(inp, &c.uid, &ip).map(sorted).map_err(Fail::from)
+    }
+
+    /// `feedback_inbox`: the owner reads and triages what was sent. Owners only.
+    fn feedback_inbox(&self, c: &Caller, a: Args) -> R {
+        a.only(&["action", "id", "status", "signed", "kind", "since", "limit", "days"])?;
+        let f = crate::feedback::get(&self.app);
+        if !c.uid.as_deref().is_some_and(|u| f.is_owner(u)) {
+            return Err(Fail::new(403, "forbidden", "feedback_inbox is for the site's owner"));
+        }
+        let action = a.str("action", 20)?.unwrap_or_default();
+        let mut m = Map::new();
+        for k in ["id", "status", "kind", "since"] {
+            if let Some(v) = a.str(k, 80)? {
+                m.insert(k.into(), json!(v));
+            }
+        }
+        if let Some(v) = a.present("signed") {
+            m.insert("signed".into(), v.clone());
+        }
+        if let Some(v) = a.num("limit", 1.0, 500.0)? {
+            m.insert("limit".into(), json!(v as u64));
+        }
+        if let Some(v) = a.num("days", 0.0, 3650.0)? {
+            m.insert("days".into(), json!(v as i64));
+        }
+        f.act(&action, &Value::Object(m)).map(sorted).map_err(Fail::from)
     }
 
     /// The owner's beta list tool exists only when the beta flag is set and an owner is named (`-beta-owners`).
@@ -965,6 +1047,8 @@ impl Tools {
             "push_private" => self.push_private(c, a).map(Text::Json),
             "station" => self.station_tool(c, a).map(Text::Json),
             "beta_signups" if self.beta_tool() => self.beta_signups(c, a).map(Text::Json),
+            "feedback" => self.feedback_tool(c, a).map(Text::Json),
+            "feedback_inbox" if self.feedback_inbox_tool() => self.feedback_inbox(c, a).map(Text::Json),
             _ => Err(Fail::new(404, "not_found", "no such tool")),
         }
     }

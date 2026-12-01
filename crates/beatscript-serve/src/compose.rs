@@ -1302,6 +1302,31 @@ async fn handle_admin(State(st): State<Arc<Http>>, req: Request) -> Response<Bod
                 Err(e) => fail(e.status, &e.code, e.message).response(true),
             }
         }
+        "/api/admin/feedback" => {
+            let f = crate::feedback::get(&st.app);
+            let q = req.uri().query().unwrap_or("").to_string();
+            if method == Method::GET || method == Method::HEAD {
+                let mut a = serde_json::Map::new();
+                for p in q.split('&').filter(|p| !p.is_empty()) {
+                    if let Some((k, v)) = p.split_once('=') {
+                        a.insert(k.to_string(), Value::String(v.to_string()));
+                    }
+                }
+                let act = if a.get("id").is_some() { "get" } else { "list" };
+                return match f.act(act, &Value::Object(a)) { Ok(v) => json_ok(&v), Err(e) => fail(e.status, &e.code, e.message).response(true) };
+            }
+            if method != Method::POST {
+                let mut r = fail(405, "bad_request", "use GET or POST").response(true);
+                r.headers_mut().insert(header::ALLOW, HeaderValue::from_static("GET, HEAD, POST"));
+                return r;
+            }
+            let body = read_body(req.into_body(), 4096).await;
+            let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+            match f.act(v["action"].as_str().unwrap_or(""), &v) {
+                Ok(v) => json_ok(&v),
+                Err(e) => fail(e.status, &e.code, e.message).response(true),
+            }
+        }
         "/api/admin/caps" => {
             let Some(caps) = crate::caps::get() else { return fail(503, "not_configured", "capabilities are not set up").response(true) };
             let post = method == Method::POST;
