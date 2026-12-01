@@ -17,17 +17,17 @@ const TEMPLATES: &[(&str, &str, Tpl)] = &[
     ("Blocks", "section verse 8 bars {\n}\n", Tpl::Block),
     ("Blocks", "let groove = x ~ x ~ x ~ x ~", Tpl::Statement),
     ("Blocks", "arrange verse", Tpl::Statement),
-    ("Deck", "deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~", Tpl::Statement),
-    ("Parts", "snare ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~", Tpl::Part),
-    ("Parts", "hihat x x x x x x x x x x x x x x x x", Tpl::Part),
-    ("Parts", "bass 1 ~ ~ 1 ~ ~ 1 ~ 1 ~ ~ 1 ~ ~ 5 ~", Tpl::Part),
+    ("Deck", "deck A: kick x ~ ~ ~ x ~ ~ ~", Tpl::Statement),
+    ("Parts", "snare ~ ~ ~ ~ x ~ ~ ~", Tpl::Part),
+    ("Parts", "hihat x x x x x x x x", Tpl::Part),
+    ("Parts", "bass 1 ~ ~ 1 ~ 5 ~ ~", Tpl::Part),
     ("Patterns", "e(3, 8)", Tpl::Term),
     ("Patterns", "<1 3 5>", Tpl::Term),
     ("Patterns", "markov(0.5, 7)", Tpl::Term),
     ("Params", "vel=70..100", Tpl::Param),
     ("Params", "inst=bass", Tpl::Param),
     ("Params", "kit=drums", Tpl::Param),
-    ("Mix", "master: filter lp 800 -> 8000 over 8 bars exp", Tpl::Statement),
+    ("Mix", "master: filter lp 800 -> 8000 over 8 bars", Tpl::Statement),
     ("Mix", "master: reverb 0.2", Tpl::Statement),
     ("Notes", "# a note", Tpl::Comment),
 ];
@@ -112,4 +112,37 @@ pub fn graft(src: &Tree, id: PieceId, dst: &mut Tree) -> PieceId {
     let np: &mut Piece = dst.get_mut(nid);
     *np = Piece { id: nid, segs, ..p };
     nid
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::Viewport;
+    use crate::layout::PALETTE_W;
+    use crate::workspace::Workspace;
+
+    /// Every template, laid out in its palette group, fits the pane with 16px of margin each side.
+    #[test]
+    fn every_palette_item_fits_the_pane() {
+        let mut ws = Workspace::from_text("#! beatscript 2\n").unwrap();
+        let groups: Vec<&str> = {
+            let mut g: Vec<&str> = Vec::new();
+            for (n, _) in &ws.palette().items {
+                if !g.contains(n) {
+                    g.push(n);
+                }
+            }
+            g
+        };
+        let mut seen = 0;
+        for g in groups {
+            ws.set_palette_group(g);
+            ws.layout(Viewport { x: 0.0, y: 0.0, w: 1200.0, h: 800.0, scale: 1.0, play: None });
+            for (_, r) in &ws.geometry().palette {
+                seen += 1;
+                assert!(r.w <= PALETTE_W - 32.0, "{g}: a palette item is {} wide, the pane holds {}", r.w, PALETTE_W - 32.0);
+            }
+        }
+        assert_eq!(seen, ws.palette().items.len(), "every palette item was laid out");
+    }
 }
