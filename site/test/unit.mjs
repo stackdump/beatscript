@@ -4097,3 +4097,42 @@ test('blocks-model: on a phone the starting camera puts the program just right o
   assert.equal(bm.fitCamera(cam, list, 1280), cam, 'a wide screen keeps the camera');
   assert.equal(bm.fitCamera(cam, { ops: [] }, 390), cam, 'no bounds: kept');
 });
+
+test('fit: the priority-plus top bar drops the lowest priority first, the rightmost of equals first; enough to free the excess', async () => {
+  const { dropOrder, countToDrop, TOOL_PRIORITY, BAR_STEPS } = await J('fit.js');
+  const ids = ['btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-marks', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-user'];
+  const order = dropOrder(ids);
+  assert.deepEqual(order.slice(0, 3), ['lnk-radio', 'lnk-grammar', 'lnk-docs']);
+  // fmt, share, open and export are the last to go; sign in goes only before them
+  assert.deepEqual(order.slice(-5), ['btn-user', 'btn-export', 'btn-open', 'btn-share', 'btn-fmt']);
+  assert.ok(ids.every((id) => TOOL_PRIORITY[id] > 0));
+  const widths = Object.fromEntries(ids.map((id) => [id, 70]));
+  assert.equal(countToDrop(order, widths, 0, 8, 78), 0, 'nothing over: nothing moves');
+  // 1 px over: the menu button (78 + 8) comes in, so two 70 px tools (78 each) must leave
+  assert.equal(countToDrop(order, widths, 1, 8, 78), 2);
+  assert.equal(countToDrop(order, widths, 10000, 8, 78), ids.length, 'never more than there are');
+  assert.deepEqual(BAR_STEPS, ['fit-legal', 'fit-hint', 'fit-source', 'fit-status', 'fit-meta']);
+});
+
+test('blocks-model: the palette pieces against their pane (window.__blkBounds), the program\'s first piece (window.__blkStack)', async () => {
+  const bm = await J('blocks-model.js');
+  const cam = { x: -8, y: -8, zoom: 1 };
+  const ops = [
+    { op: 'path', piece_id: 0, category: 'raw', bbox: { x: -8, y: -8, w: 344, h: 633 } }, // the pane
+    { op: 'path', piece_id: 0, category: 'raw', bbox: { x: -8, y: -8, w: 344, h: 30 } }, // a strip at its top: not the pane
+    { op: 'path', piece_id: bm.PALETTE_BASE + 2, category: 'parts', bbox: { x: 8, y: 66, w: 500, h: 34 } },
+    { op: 'text', piece_id: bm.PALETTE_BASE + 2, text: 'part', x: 16, y: 80 },
+    { op: 'path', piece_id: bm.PALETTE_BASE + 4, category: 'settings', bbox: { x: 8, y: 112, w: 120, h: 34 } },
+    { op: 'path', piece_id: 7, category: 'settings', bbox: { x: 382, y: 20, w: 120, h: 34 } }, // the program's: not listed
+  ];
+  const b = bm.paletteBounds(ops, cam);
+  assert.equal(b.length, 2);
+  assert.deepEqual(b[0], { label: 'part', right: 516, paneRight: 344 });
+  assert.equal(b[1].label, 'settings', 'no text: its category');
+  assert.ok(b[1].right <= b[1].paneRight);
+  assert.deepEqual(bm.paletteBounds(ops, null), []);
+  assert.deepEqual(bm.paletteBounds([], cam), []);
+  const pieces = [{ piece_id: 3, rect: { x: 382, y: 72, w: 10, h: 10 } }, { piece_id: 1, rect: { x: 382, y: 32, w: 10, h: 10 } }, { piece_id: bm.PALETTE_BASE + 1, rect: { x: 8, y: 0, w: 1, h: 1 } }];
+  assert.deepEqual(bm.firstPiece(pieces, cam), { top: 40, left: 390 });
+  assert.equal(bm.firstPiece([], cam), null);
+});

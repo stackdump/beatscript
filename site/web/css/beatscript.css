@@ -54,7 +54,7 @@ beatscript-view[data-editor] { display: none; }
 .app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; position: relative; }
 
 /* ---- top bar --------------------------------------------------------------------------------- */
-.top { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 46px; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+.top { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 46px; position: relative; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--accent); font-weight: 650; font-size: 18px; letter-spacing: .2px; margin-right: 4px; }
 .brand-mark { width: 18px; height: 18px; border-radius: 4px; background:
   radial-gradient(circle at 4px 4px, var(--green) 0 1.6px, transparent 2px),
@@ -64,8 +64,9 @@ beatscript-view[data-editor] { display: none; }
   linear-gradient(var(--link), var(--link)) 8px 8px / 5px 2px no-repeat,
   linear-gradient(var(--line), var(--line)) 8px 13px / 8px 2px no-repeat,
   var(--stage); box-shadow: inset 0 0 0 1px var(--line); }
-.pick { flex: 0 1 190px; min-width: 56px; }
-.pick select { width: 100%; background: var(--stage); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; color: var(--ink); }
+.pick { flex: 0 0 220px; min-width: 160px; max-width: 280px; } /* keeps its width: the tools go to the menu first (fit.js) */
+.top.tight .pick { flex-shrink: 1; } /* every tool is in the menu and it still does not fit: the picker gives way, to 160 px */
+.pick select { width: 100%; background: var(--stage); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .h-name { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 24vw; padding-right: 14px; border-right: 1px solid var(--line-2); }
 .tb { display: inline-flex; align-items: center; gap: 6px; background: var(--btn); border: 1px solid transparent; border-radius: 4px; padding: 6px 10px; line-height: 1; white-space: nowrap; }
 a.tb { text-decoration: none; color: inherit; }
@@ -73,8 +74,17 @@ a.tb { text-decoration: none; color: inherit; }
 .tb:disabled { opacity: .45; cursor: default; }
 .tb[aria-pressed="true"], .tb[aria-expanded="true"] { background: var(--btn-hover); border-color: var(--link); }
 .tb-sm { padding: 4px 8px; font-size: 12px; }
-.tools { display: flex; align-items: center; gap: 8px; }
-.tb-menu { display: none; }
+.tools { display: flex; align-items: center; gap: 8px; flex: none; }
+/* the priority-plus bar (fit.js): the tools that do not fit are in #tools-more, a dropdown under the menu button (☰), one per
+   row with its label (a phone's rows are 44 px). The buttons are the same elements, so what they do is unchanged. */
+.tb-menu { display: inline-flex; flex: none; }
+.top:not(.has-more) .tb-menu { display: none; }
+.tools-more { display: none; }
+.top.menu-open .tools-more { display: flex; flex-direction: column; align-items: stretch; gap: 2px; position: absolute; top: calc(100% + 4px); right: max(8px, env(safe-area-inset-right)); z-index: 45; min-width: 210px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 120px); overflow-y: auto; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 34px rgba(0,0,0,.5); }
+.tools-more .tb { justify-content: flex-start; gap: 12px; min-width: 0; min-height: 40px; padding: 8px 12px; background: transparent; font-size: 14px; }
+.tools-more .tb:hover:not(:disabled), .tools-more .tb:focus-visible { background: var(--btn); }
+.tools-more .tb .lbl { display: inline; }
+.tools-more .gl-ic { width: 1.5em; text-align: center; flex: none; }
 .gl-ic { font-family: var(--mono); font-size: 13px; color: var(--link); }
 
 /* ---- header row ------------------------------------------------------------------------------ */
@@ -199,6 +209,20 @@ a.tb { text-decoration: none; color: inherit; }
 .roles li i b { display: block; height: 100%; width: 0; background: var(--amber); }
 .roles li.on { color: var(--ink); }
 .transport { display: flex; align-items: center; gap: 12px; padding: 7px 14px; padding-bottom: max(7px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); flex: none; min-height: 54px; }
+/* nothing in the bar is squeezed: only the status gives way, and when it would be cut the bar takes its next step (fit.js) */
+.transport > * { flex-shrink: 0; }
+.transport > .t-status, .transport > .spacer { flex-shrink: 1; }
+.t-source-pick { display: none; }
+.t-source-pick select { background: var(--stage); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font-size: 12.5px; color: var(--ink); }
+.transport.fit-hint .t-hint { display: none; }
+.transport.fit-hint .t-level input { width: 80px; }
+.transport.fit-source #t-source { display: none; }
+.transport.fit-source .t-source-pick { display: inline-flex; }
+.transport.fit-status .st-long { display: none; }
+.transport.fit-status .st-short { display: inline; }
+.transport.fit-meta .t-bpm, .transport.fit-meta .t-time { display: none; }
+/* the footer links, moved into the ⌃ sheet when the bar has no room for them */
+.decks > .t-legal { flex: 1 0 100%; justify-content: flex-end; flex-wrap: wrap; }
 .play { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
 .play:hover { filter: brightness(1.12); }
 .play svg { width: 16px; height: 16px; fill: currentColor; grid-area: 1/1; }
@@ -283,7 +307,7 @@ a.tb { text-decoration: none; color: inherit; }
 
 /* ---- narrow screens: the editor first, the toolbars collapse ----------------------------------------------- */
 @media (max-width: 760px) {
-  #btn-follow .lbl, .t-hint, .h-name, .t-legal, #btn-follow kbd { display: none; }
+  #btn-follow .lbl, .t-hint, .h-name, #btn-follow kbd { display: none; }
   .top { gap: 6px; padding: 0 8px; }
   .brand { font-size: 16px; }
   .tb { padding: 7px 9px; }
@@ -306,7 +330,7 @@ a.tb { text-decoration: none; color: inherit; }
   .top { min-height: 52px; gap: 2px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
   .top .spacer { display: none; }
   .brand { gap: 6px; margin-right: 2px; flex: none; }
-  .pick { flex: 1 1 0; min-width: 0; }
+  .pick { flex: 1 1 0; min-width: 160px; max-width: none; }
   .tb, .tb-sm { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 6px; }
   .pick select { min-height: 44px; }
   .hdr { min-height: 44px; gap: 8px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
@@ -356,23 +380,12 @@ a.tb { text-decoration: none; color: inherit; }
   .transport .t-hint, .transport .t-bpm, .transport .t-time { display: none; }
 }
 
-/* ---- the tools menu: under 1080 px the eight tools do not fit beside the logo and the picker, so they are a
-   dropdown, one per row with its label (a phone's rows are 44 px). The buttons are the same elements, so
-   everything they do (and the panels that set aria-expanded on them) is unchanged. */
-@media (max-width: 1080px) {
-  .top { position: relative; }
-  .tb-menu { display: inline-flex; flex: none; }
-  .tools { display: none; }
-  .top.menu-open .tools { display: flex; flex-direction: column; align-items: stretch; gap: 2px; position: absolute; top: calc(100% + 4px); right: max(8px, env(safe-area-inset-right)); z-index: 45; min-width: 210px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 120px); overflow-y: auto; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 34px rgba(0,0,0,.5); }
-  .tools .tb { justify-content: flex-start; gap: 12px; min-width: 0; min-height: 40px; padding: 8px 12px; background: transparent; font-size: 14px; }
-  .tools .tb:hover:not(:disabled), .tools .tb:focus-visible { background: var(--btn); }
-  .tools .tb .lbl { display: inline; }
-  .tools .gl-ic { width: 1.5em; text-align: center; flex: none; }
-}
+/* ---- the tools menu on a phone: 44 px rows; the logo's name and the menu's word go where there is no room for them -------- */
 @media (max-width: 480px) {
-  .tools .tb { min-height: 44px; }
+  .tools-more .tb { min-height: 44px; }
   .tb-menu { padding: 0 10px; gap: 6px; }
 }
+@media (max-width: 400px) { .tb-menu .lbl-m { display: none; } }
 @media (max-width: 360px) { .brand-name, .tb-menu .lbl-m { display: none; } }
 
 /* ---- reduced motion: no spinners, nothing that sweeps ---------------------------------------------------- */

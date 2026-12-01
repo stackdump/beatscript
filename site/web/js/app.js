@@ -30,6 +30,7 @@ import { Background } from './background.js';
 import { PresenceTracker, UpNext, pauseMessage } from './queue-model.js';
 import { Assist } from './assist.js';
 import { BlocksView } from './blocks.js';
+import { Fit } from './fit.js';
 import { Scrubber } from './scrub.js';
 import { prefGet, prefSet } from './prefs.js';
 import { STARTER } from './starter.js';
@@ -137,7 +138,7 @@ export class App {
   }
 
   dom() {
-    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-engine', 'src-stream', 'src-render', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools'];
+    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-engine', 'src-stream', 'src-render', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more', 't-source-sel'];
     this.el = {};
     for (const id of ids) this.el[id] = $(id);
     this.lights = [...this.el['h-phrase'].children];
@@ -168,12 +169,17 @@ export class App {
     this.on((type) => { if (type === 'user' && this.user && !this.record) this.library.scheduleSync(800); });
     window.addEventListener('online', () => { if (this.user) this.library.scheduleSync(500); });
     el['drawer-close'].addEventListener('click', () => this.closePanel());
-    // narrow screens: the tools are in a menu (css shows the button); picking one closes it, as do Esc and a click elsewhere
+    // the tools that do not fit the bar are in a menu (fit.js moves them; css shows the button while it has any): picking one
+    // closes it, as do Esc and a click elsewhere
     el['btn-menu'].addEventListener('click', () => this.setMenu(el['btn-menu'].getAttribute('aria-expanded') !== 'true'));
-    el.tools.addEventListener('click', (e) => { if (e.target.closest('.tb')) this.setMenu(false, false); });
+    el['tools-more'].addEventListener('click', (e) => { if (e.target.closest('.tb')) this.setMenu(false, false); });
     document.addEventListener('pointerdown', (e) => {
-      if (el['btn-menu'].getAttribute('aria-expanded') === 'true' && !el.tools.contains(e.target) && !el['btn-menu'].contains(e.target)) this.setMenu(false, false);
+      if (el['btn-menu'].getAttribute('aria-expanded') === 'true' && !el['tools-more'].contains(e.target) && !el['btn-menu'].contains(e.target)) this.setMenu(false, false);
     }, { capture: true });
+    // the top bar and the transport fit their width by measuring (priority-plus tools, the transport's collapse steps)
+    this.fit = new Fit(el, { narrow: () => window.matchMedia('(max-width: 480px)').matches });
+    this.fit.onMenuEmpty = () => this.setMenu(false, false);
+    this.fit.start();
     el['btn-follow'].addEventListener('click', () => this.setFollow(!this.follow.on));
     el['btn-decks'].addEventListener('click', () => {
       const open = el.decks.hidden;
@@ -189,6 +195,7 @@ export class App {
     }
     el.examples.addEventListener('change', () => this.loadExample(el.examples.value));
     for (const b of el['t-source'].querySelectorAll('button')) b.addEventListener('click', () => this.setSourcePref(b.dataset.src));
+    el['t-source-sel'].addEventListener('change', () => this.setSourcePref(el['t-source-sel'].value));
     // the render's own transport: pause, a seek bar, loop (shown while a render plays)
     el['rd-pause'].addEventListener('click', () => {
       const p = this.player;
@@ -228,15 +235,22 @@ export class App {
     return true;
   }
 
-  /** Open or close the narrow-screen tools menu; on open the focus goes to its first item, on close (by key) back to the button. */
+  /** Open or close the menu of the tools that do not fit the bar; on open the focus goes to its first item, on close (by key) back to the button. */
   setMenu(open, refocus = true) {
     const b = this.el['btn-menu'];
+    const more = this.el['tools-more'];
     b.setAttribute('aria-expanded', String(open));
     this.el.top.classList.toggle('menu-open', open);
     if (open) {
-      const first = this.el.tools.querySelector('.tb');
+      const first = [...more.querySelectorAll('.tb')].find((t) => !t.hidden);
       if (first) first.focus({ preventScroll: true });
-    } else if (refocus && this.el.tools.contains(document.activeElement)) b.focus({ preventScroll: true });
+    } else if (refocus && more.contains(document.activeElement)) b.focus({ preventScroll: true });
+  }
+
+  /** Fit the transport to its width again (its status words changed): on the next frame, or now. */
+  fitTransport(now = false) {
+    if (!this.fit) return;
+    if (now) this.fit.fitBar(); else this.fit.schedule('bar');
   }
 
   globalKey(e) {
@@ -1348,6 +1362,10 @@ export class App {
     be.title = eng === 'failed' ? `The engine did not load: ${this.engineError}` : eng === 'ready' ? 'Live engine in this page: edits land on the next bar' : 'The engine loads when you first press play';
     bs.disabled = this.serverOk === false;
     bs.title = this.serverOk === false ? 'The server is not reachable' : "The server's render, streamed";
+    // the same choice as one dropdown, for a bar with no room for the three buttons (fit.js)
+    const sel = el['t-source-sel'];
+    for (const o of sel.options) o.disabled = el[`src-${o.value}`].disabled;
+    sel.value = kind;
     // status words: the long form for a wide bar, the short one (an icon and a word) for a phone's
     let status = '';
     let short = '';
@@ -1385,6 +1403,9 @@ export class App {
     else if (this.wasmOk === undefined) { status = 'loading the module…'; short = 'loading'; busy = true; }
     else if (this.wasmOk === false) { status = 'module not loaded'; short = 'offline'; kindIcon = 'offline'; }
     else { status = 'stopped'; short = this.serverOk === false ? 'offline' : 'stopped'; kindIcon = this.serverOk === false ? 'offline' : 'idle'; }
+    // new status words may not fit where the old ones did: the bar fits again (only when they or its controls change)
+    const fitKey = `${status}|${el['rd-ctl'].hidden}|${el['btn-mark'].hidden}`;
+    if (fitKey !== this._fitKey) { this._fitKey = fitKey; this.fitTransport(); }
     this.setText(el['st-long'], status);
     this.setText(el['st-short'], short);
     el['t-status'].dataset.kind = kindIcon;
