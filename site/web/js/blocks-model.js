@@ -46,6 +46,12 @@ export function zoomAt(cam, cx, cy, factor) {
   return { x: w.x - cx / zoom, y: w.y - cy / zoom, zoom };
 }
 
+/** What a grid cell op writes in itself: the pitch of a lit cell (c3, 3, V) at a size that fits the cell, else null (a rest, a plain x). */
+export function cellLabel(op) {
+  if (!op || !op.on || typeof op.label !== 'string' || !op.label) return null;
+  return { text: op.label, size: op.label.length > 2 ? 8 : 10 };
+}
+
 /** The camera that has the world rect `r` in view: unchanged when it already is (with a margin), else centred on it. */
 export function reveal(cam, r, cssW, cssH) {
   const m = 24;

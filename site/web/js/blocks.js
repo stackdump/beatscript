@@ -16,7 +16,7 @@ import { h } from './util.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
-  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal,
+  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel,
 } from './blocks-model.js';
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
@@ -326,6 +326,14 @@ export class BlocksView {
         c.fillStyle = op.on ? (op.color || '#ffd23f') : (op.beat ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.22)');
         c.fill();
         if (op.accent) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); }
+        const lab = cellLabel(op);
+        if (lab) {
+          // the pitch this step holds (c3, 3, V): written in the lit cell, dark on the lit colour
+          c.fillStyle = '#10162a';
+          c.font = `700 ${lab.size}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText(lab.text, op.x + op.w / 2, op.y + op.h / 2, op.w - 1);
+        }
         if (op.playing) {
           // the playhead: a bright outline with a glow on every cell of the sounding column, lit or not
           if (!op.on) { c.fillStyle = 'rgba(255,255,255,0.18)'; c.fill(); }

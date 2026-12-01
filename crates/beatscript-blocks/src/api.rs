@@ -126,7 +126,8 @@ pub enum Op {
     /// Text at a baseline, left-aligned.
     Text { piece_id: PieceId, x: f32, y: f32, text: String, size: f32, color: Rgba, bold: bool, mono: bool },
     /// One step of a pattern's grid: a rounded rectangle (radius 3).
-    Cell { piece_id: PieceId, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, playing: bool, color: Rgba },
+    /// `label`: the pitch a lit cell holds, written in it (`c3`, `3`, `V`); empty for a rest and for a plain `x` (the key's root or the drum).
+    Cell { piece_id: PieceId, step: u8, x: f32, y: f32, w: f32, h: f32, on: bool, accent: bool, playing: bool, color: Rgba, #[serde(default, skip_serializing_if = "String::is_empty")] label: String },
     /// A stroke of `color`, 3 units wide, along `d`.
     Highlight { piece_id: PieceId, d: String, kind: HighlightKind, color: Rgba },
 }
