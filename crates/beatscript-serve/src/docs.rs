@@ -636,7 +636,7 @@ fn shell(title: &str, blurb: &str, canonical: &str, raw: &str, slug: &str, nav: 
         }
         s.push_str("</ul>\n</nav>\n");
     }
-    s.push_str("<main id=\"main\" class=\"doc\">\n");
+    s.push_str(if slug == "authorship" { "<main id=\"main\" class=\"doc rules\">\n" } else { "<main id=\"main\" class=\"doc\">\n" });
     s.push_str(body);
     s.push('\n');
     if !raw.is_empty() {
@@ -1392,9 +1392,17 @@ mod tests {
         assert!(parts.iter().any(|p| p["@id"] == "https://beatscript.app/llms.txt"));
     }
 
-    /// The wording Matt approved on 2026-11-22 (project-datum 6638), checked against the Copyright Office's Part 2
-    /// report (January 2025). A change to it is his to make: change it here and in docs/AUTHORSHIP.md together.
-    const APPROVED: &str = "Programs here are CC0: anyone can use them for anything. If an AI wrote a program from your prompts, current US guidance says prompts alone don't make you its author, so much of it may not be copyrightable at all. What you choose, arrange and edit yourself is your expression. Under CC0 you give that away too. Every edit gets a new CID and lineage records which version came from which, so your choices are on the record. Want to keep something? Keep it private on your own devices: private work is sealed and never stored here.";
+    /// The rights wording. Matt approved the first version on 2026-11-22 (project-datum 6638), checked against the Copyright
+    /// Office's Part 2 report (January 2025); he had it rewritten in his own voice on 2026-12-01, one rule per paragraph,
+    /// same substance. A change to it is his to make: change it here and in docs/AUTHORSHIP.md together.
+    const APPROVED: [&str; 6] = [
+        "Every program here is CC0.",
+        "Anyone can use it for anything.",
+        "If an AI wrote a program from your prompts, current US guidance says the prompts alone don't make you its author. So a lot of it may not be copyrightable at all.",
+        "What you choose, arrange and edit yourself is your own expression. Under CC0 you give that away too.",
+        "Every edit gets a new CID. Lineage records which version came from which, so your choices are on the record.",
+        "If you want to keep something, keep it private on your own devices. Private work is sealed and never stored here.",
+    ];
 
     /// One technique (docs/beatscript/found-phrases.md), many views: the page and its markdown, the docs index and its JSON-LD,
     /// llms.txt and the sitemap, with no inline style; and the page names every family of the phrasebook, every groove the
@@ -1607,7 +1615,9 @@ mod tests {
     /// llms.txt and the sitemap all name it, and none of them is a second copy.
     #[test]
     fn the_authorship_page_is_one_text_in_many_views() {
-        assert!(AUTHORSHIP_MD.contains(APPROVED), "docs/AUTHORSHIP.md is not the approved wording");
+        for a in APPROVED {
+            assert!(AUTHORSHIP_MD.contains(a), "docs/AUTHORSHIP.md lacks: {a}");
+        }
         assert!(AUTHORSHIP_MD.contains("(https://www.copyright.gov/ai/)"), "the source is not linked");
         assert_eq!(AUTHORSHIP_MD.trim_end().lines().last(), Some("This is plain language, not legal advice."));
         let d = Docs::new(None, None, "https://beatscript.app");
@@ -1618,7 +1628,9 @@ mod tests {
         assert!(r.headers()[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/html"));
         let Some(Answer::Body(_, b, _, _)) = d.answer(AUTHORSHIP_PATH, &ex) else { panic!() };
         let html = String::from_utf8_lossy(&b).to_string();
-        assert!(html.contains(&esc(APPROVED)), "{html}");
+        for a in APPROVED {
+            assert!(html.contains(&esc(a)), "{a}");
+        }
         assert!(html.contains("<a href=\"https://www.copyright.gov/ai/\">") && html.contains("This is plain language, not legal advice."));
         assert!(html.contains("<link rel=\"canonical\" href=\"https://beatscript.app/authorship\">"));
         assert_eq!(inline_styles(&html), Vec::<String>::new());

@@ -22,123 +22,206 @@
   <nav aria-label="Site"><a href="/privacy" aria-current="page">Privacy</a><a href="/delete-account">Delete account</a></nav>
 </header>
 
-<main>
+<main class="rules">
 <h1>Privacy policy</h1>
-<p class="meta">Effective 21 November 2026. Covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you can download directly, and the website <a href="https://beatscript.app/">beatscript.app</a> (btw.bitwrap.io, its old address, redirects there).</p>
+<p class="meta">Effective 21 November 2026. This covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you download directly, and the website <a href="https://beatscript.app/">beatscript.app</a>. Its old address, btw.bitwrap.io, redirects there.</p>
 
-<p class="lede">BeatScript lets you write whole music tracks as text, in a small language called BeatScript, and hear them. It is run by Matt York. You can reach us at <a href="mailto:myork@stackdump.com">myork@stackdump.com</a>.</p>
+<p>BeatScript lets you write whole music tracks as text, in a small language also called BeatScript, and hear them. It is run by Matt York.</p>
 
-<div class="box">
-<p><strong>The short version</strong></p>
-<ul>
-<li>You don't need an account. Writing, playing and saving programs work without signing in.</li>
-<li>The Android app contains no ads, no analytics and no crash-reporting SDKs. The website has no ads, analytics or third-party trackers.</li>
-<li>The app does not ask for the microphone. The music is made on your device. The Google Play build uploads nothing you write or play; the direct-download build sends what plays only while you have paired it with your account, and never a private program.</li>
-<li>Your identity key stays on your device. We never receive it.</li>
-<li>Our server stores only Creative Commons programs. Private programs stay on your devices, and private pushes to your phone are end-to-end encrypted and never stored (<a href="#what-we-store">what we store</a>).</li>
-<li>We send data to a third party in only one case: when you use Compose, your prompt goes to Google's Gemini API.</li>
-<li>We don't sell your data or use it for advertising.</li>
-</ul>
-</div>
+<p>Contact: <a href="mailto:myork@stackdump.com">myork@stackdump.com</a>.</p>
+
+<h2>The short version</h2>
+
+<p>You don't need an account. Writing, playing and saving programs work without signing in.</p>
+
+<p>The Android app has no ads, no analytics and no crash-reporting SDKs. The website has no ads, analytics or third-party trackers.</p>
+
+<p>The app doesn't ask for the microphone. The music is made on your device.</p>
+
+<p>The Google Play build uploads nothing you write or play. The direct-download build sends what plays only while it is paired with your account, and never a private program.</p>
+
+<p>Your identity key stays on your device. The server never receives it.</p>
+
+<p>The server stores only Creative Commons programs. Private programs stay on your devices. A private push to your phone is end-to-end encrypted and never stored (see <a href="#what-we-store">what is stored</a>).</p>
+
+<p>Data goes to a third party in one case only: when you use Compose, your prompt goes to Google's Gemini API.</p>
+
+<p>Your data isn't sold or used for advertising.</p>
 
 <h2>The Android app</h2>
 
-<p>There are two builds of the app. The <strong>Google Play build</strong> has no pairing, no Compose, no publishing and no self-updater. The <strong>direct-download build</strong> (from beatscript.app's download link) adds pairing with your beatscript.app account, Compose, short share links and opening programs by CID, the Desktop page, and a check for its own updates. Everything below applies to both builds unless it says otherwise.</p>
+<p>There are two builds.</p>
+
+<p>The Google Play build has no pairing, no Compose, no publishing and no self-updater.</p>
+
+<p>The direct-download build, from the download link on beatscript.app, adds pairing with your beatscript.app account, Compose, short share links, opening programs by CID, the Desktop page and a check for its own updates.</p>
+
+<p>Everything below applies to both builds unless it says otherwise.</p>
 
 <h3>What stays on your phone</h3>
-<ul>
-<li><strong>Your programs and saved items.</strong> These are stored in the app's private storage. The app turns off Android backup (<code>allowBackup="false"</code>), so they are not copied to a cloud backup.</li>
-<li><strong>Your identity wallet.</strong> The first time you sign a track or mix, the app makes a signing key (secp256k1) and keeps it in a vault protected by the Android Keystore. Signing is optional, and each signature asks for your biometric or screen-lock confirmation. The key never leaves the phone, and signing needs no network. A signed item leaves the phone only when you share it yourself through Android's share sheet, to the app you choose.</li>
-<li><strong>Sound.</strong> The audio engine runs on the phone. The app does not ask for the microphone (<code>RECORD_AUDIO</code>) and does not record you.</li>
-<li><strong>The pairing key</strong> (direct-download build). Pairing makes a separate Ed25519 key that signs the app's requests to beatscript.app. It is kept in the app's private no-backup storage and never sent; there is no password or token on the phone.</li>
-</ul>
+
+<p>Your programs and saved items live in the app's private storage. The app turns Android backup off (<code>allowBackup="false"</code>), so they aren't copied to a cloud backup.</p>
+
+<p>The first time you sign a track or mix, the app makes a signing key (secp256k1) and keeps it in a vault protected by the Android Keystore. Signing is optional. Each signature asks for your biometric or screen-lock confirmation.</p>
+
+<p>The key never leaves the phone, and signing needs no network. A signed item leaves the phone only when you share it yourself through Android's share sheet, to the app you pick.</p>
+
+<p>The audio engine runs on the phone. The app doesn't request the microphone (<code>RECORD_AUDIO</code>) and doesn't record you.</p>
+
+<p>Pairing (direct-download build) makes a separate Ed25519 key that signs the app's requests to beatscript.app. It sits in the app's private no-backup storage and is never sent. There is no password or token on the phone.</p>
 
 <h3>When the app uses the network</h3>
-<ul>
-<li><strong>Pairing with beatscript.app</strong> (direct-download build, only if you scan the code the site shows you when signed in). The app sends the pairing key's public half and the phone's name. While paired it keeps a connection open so the site (or an assistant you connected over MCP) can send programs to play, and about once a second it reports what plays: the program, its CID, the section and the bar. A private program is reported without its text, CID or section name. The site keeps only the latest report, in memory. Unpair in the app or on the site at any time.</li>
-<li><strong>Compose</strong> (direct-download build, paired only). When you use Compose, the app sends your prompt and the program in the editor, signed with the pairing key, to beatscript.app. If the program in the editor is private, nothing is sent. The request counts against the limits of the account you paired with, and the server's handling of it is described under <a href="#compose">Compose</a> below.</li>
-<li><strong>Share and open by CID</strong> (direct-download build). A short share link sends the program to beatscript.app, which stores it publicly under CC0 (see <a href="#generated">below</a>); a private program gets no link. Opening a program by its CID fetches it from the site, and the app checks that the text matches the CID.</li>
-<li><strong>Updates</strong> (direct-download build). The app asks <code>cdn.stackdump.com</code> whether a newer build exists, and downloads it only when you choose to install it. The request carries the installed build number.</li>
-<li><strong>The Desktop page</strong> (direct-download build, only if you open it). The app finds the desktop app (djapp) on your Wi-Fi and, if you choose, streams the mix to it. That traffic stays on your local network.</li>
-<li><strong>Sound pack download</strong>. If you choose to download the optional MuseScore General SoundFont, the app fetches it from <code>ftp.osuosl.org</code>. That request carries nothing about you beyond what every web request does: your IP address and a generic user agent.</li>
-<li><strong>HEOS speakers on your own network.</strong> If you use HEOS, the app finds speakers on your Wi-Fi by local multicast and streams the mix to the speakers you pick. That traffic stays on your local network.</li>
-<li><strong>QR scanning</strong> (direct-download build, for pairing). The QR scanner is provided by Google Play services (the Google code scanner), which handles the camera itself. The app gets only the scanned text. Google may collect diagnostic data about that component under <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</li>
-</ul>
-<p>The app has a "count my plays toward the charts" setting. It is off by default, and no build sends anything for it yet.</p>
+
+<p>Pairing, direct-download build only, and only if you scan the code the site shows you when you're signed in. The app sends the pairing key's public half and the phone's name.</p>
+
+<p>While paired, the app keeps a connection open so the site, or an assistant you connected over MCP, can send programs to play. About once a second it reports what plays: the program, its CID, the section and the bar.</p>
+
+<p>A private program is reported without its text, CID or section name. The site keeps only the latest report, in memory. You can unpair in the app or on the site at any time.</p>
+
+<p>Compose, direct-download build, paired only. The app sends your prompt and the program in the editor, signed with the pairing key, to beatscript.app. If the program in the editor is private, nothing is sent.</p>
+
+<p>The request counts against the limits of the account you paired with. What the server does with it is described under <a href="#compose">Compose</a>.</p>
+
+<p>Share and open by CID, direct-download build. A short share link sends the program to beatscript.app, which stores it publicly under CC0 (see <a href="#generated">below</a>). A private program gets no link.</p>
+
+<p>Opening a program by its CID fetches it from the site. The app checks that the text matches the CID.</p>
+
+<p>Updates, direct-download build. The app asks <code>cdn.stackdump.com</code> whether a newer build exists, and sends the installed build number. It downloads a new build only when you choose to install it.</p>
+
+<p>The Desktop page, direct-download build, only if you open it. The app finds the desktop app (djapp) on your Wi-Fi and, if you choose, streams the mix to it. That traffic stays on your local network.</p>
+
+<p>Sound pack. If you choose to download the optional MuseScore General SoundFont, the app fetches it from <code>ftp.osuosl.org</code>. The request carries only what every web request does: your IP address and a generic user agent.</p>
+
+<p>HEOS speakers. If you use HEOS, the app finds speakers on your Wi-Fi by local multicast and streams the mix to the ones you pick. That traffic stays on your local network.</p>
+
+<p>QR scanning, direct-download build, for pairing. The scanner is Google's code scanner from Google Play services, and it handles the camera itself. The app gets only the scanned text. Google may collect diagnostic data about that component under <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</p>
+
+<p>The app has a "count my plays toward the charts" setting. It's off by default, and no build sends anything for it yet.</p>
+
 <p>Everything the app sends over the internet uses HTTPS. It refuses plain-http addresses and won't follow a redirect to one.</p>
 
 <h3>Permissions</h3>
-<ul>
-<li><strong>Internet, network state</strong>: the optional sound pack download, and in the direct-download build pairing, Compose, share links and the update check.</li>
-<li><strong>Wi-Fi state, Wi-Fi multicast</strong>: finding HEOS speakers (and, in the direct-download build, the desktop app) on your network.</li>
-<li><strong>Foreground service (media playback), wake lock</strong>: keeping music playing with the screen off, and showing the media notification.</li>
-<li><strong>Biometric</strong>: the prompt that unlocks your identity key for signing.</li>
-<li><strong>Install packages</strong> (direct-download build only): installing an update you chose.</li>
-</ul>
-<p>The app does not request location, contacts, the camera, the microphone, or access to your files.</p>
+
+<p>Internet and network state: the optional sound pack download and, in the direct-download build, pairing, Compose, share links and the update check.</p>
+
+<p>Wi-Fi state and Wi-Fi multicast: finding HEOS speakers, and in the direct-download build the desktop app, on your network.</p>
+
+<p>Foreground service (media playback) and wake lock: keeping music playing with the screen off, and showing the media notification.</p>
+
+<p>Biometric: the prompt that unlocks your identity key for signing.</p>
+
+<p>Install packages, direct-download build only: installing an update you chose.</p>
+
+<p>The app doesn't request location, contacts, the camera, the microphone, or access to your files.</p>
 
 <h2>The website (beatscript.app)</h2>
 
-<h3>Using it without signing in</h3>
-<p>You can read, write, play, share and open programs without an account. The site uses your browser's own storage for settings such as volume and follow mode. To check, format, render or share a program, the page sends the program's text to our server.</p>
-<ul>
-<li>A program you <strong>share publicly</strong> or have the server <strong>render</strong> is stored on our server under its content ID (CID). Public programs are CC0 (public domain) by default, and anyone with the link or CID can open them.</li>
-<li>A program marked <strong>private</strong> is never stored on our server.</li>
-</ul>
-<h3 id="what-we-store">What we store</h3>
-<ul>
-<li><strong>Only Creative Commons programs.</strong> Our server stores a program only if it is public, uses no samples and no <code>use restricted</code>, and carries a Creative Commons licence (CC0 1.0 by default, or a CC BY licence such as CC BY 4.0). Every way of storing a program (sharing, rendering, the MCP tools, playlists) is checked the same way, and anything else is refused: "beatscript.app only stores Creative Commons programs; keep this one local". We do not delete programs stored before this rule; they stay as they are.</li>
-<li><strong>Private programs stay on your devices.</strong> A cover, a program with your own samples, or anything under another licence is yours to keep and play locally. It is never stored on our server, and the app never uploads it, shares it, reports it or sends it to Compose. In the app it shows a <em>Private</em> badge and lives in the app's own storage, with the sample files you add yourself.</li>
-<li><strong>Private pushes are end-to-end encrypted and never stored.</strong> You (or an assistant using your MCP token) can send a private program to one of your own paired phones. It is encrypted for that phone's pairing key and passes through our server in memory only, to the phone's open connection: it is not written to disk, a database or a log (we log only its size and the device id), and if the phone is not connected it is dropped, not queued. When an assistant sends the program text itself, our server encrypts it for the phone and holds it in memory only for that request; a client that encrypts on its own side sends us only ciphertext.</li>
-<li><strong>You are responsible for what you keep privately</strong>, and for having the right to play it.</li>
-</ul>
+<h3>Without signing in</h3>
+
+<p>You can read, write, play, share and open programs without an account. The site keeps settings such as volume and follow mode in your browser's own storage.</p>
+
+<p>To check, format, render or share a program, the page sends its text to the server.</p>
+
+<p>A program you share publicly, or have the server render, is stored under its content ID (CID). Public programs are CC0 (public domain) by default, and anyone with the link or CID can open them.</p>
+
+<p>A program marked private is never stored on the server.</p>
+
+<h3 id="what-we-store">What is stored</h3>
+
+<p>Only Creative Commons programs. The server stores a program only if it is public, uses no samples and no <code>use restricted</code>, and carries a Creative Commons licence: CC0 1.0 by default, or a CC BY licence such as CC BY 4.0.</p>
+
+<p>Every way of storing a program is checked the same way: sharing, rendering, the MCP tools and playlists. Anything else is refused with "beatscript.app only stores Creative Commons programs; keep this one local".</p>
+
+<p>Programs stored before this rule aren't deleted. They stay as they are.</p>
+
+<p>Private programs stay on your devices. A cover, a program with your own samples, or anything under another licence is yours to keep and play locally. It is never stored on the server, and the app never uploads it, shares it, reports it or sends it to Compose.</p>
+
+<p>In the app it shows a <em>Private</em> badge and lives in the app's own storage, with the sample files you add yourself.</p>
+
+<p>Private pushes are end-to-end encrypted and never stored. You, or an assistant using your MCP token, can send a private program to one of your own paired phones. It is encrypted for that phone's pairing key and passes through the server in memory only, to the phone's open connection.</p>
+
+<p>It isn't written to disk, a database or a log. Only its size and the device id are logged. If the phone isn't connected, the push is dropped, not queued.</p>
+
+<p>When an assistant sends the program text itself, the server encrypts it for the phone and holds it in memory only for that request. A client that encrypts on its own side sends the server only ciphertext.</p>
+
+<p>What you keep privately is your responsibility, and so is having the right to play it.</p>
 
 <h3>Signing in</h3>
-<p>Signing in is optional. You need it only for Compose, for MCP tokens (letting an assistant drive the page), and for pairing a phone. There is no password and no email. You sign a one-time message with either:</p>
-<ul>
-<li>an Ethereum wallet, in which case your identity is your public wallet address, or</li>
-<li>a browser key, an Ed25519 key that the page makes and keeps in your browser (IndexedDB), in which case your identity is its public key.</li>
-</ul>
-<p>We get only the public address or public key, never a private key. A signed session cookie keeps you signed in for up to 7 days.</p>
+
+<p>Signing in is optional. You need it only for Compose, for MCP tokens (letting an assistant drive the page) and for pairing a phone.</p>
+
+<p>There is no password and no email. You sign a one-time message with either an Ethereum wallet, in which case your identity is your public wallet address, or a browser key: an Ed25519 key the page makes and keeps in your browser (IndexedDB), in which case your identity is its public key.</p>
+
+<p>The server gets only the public address or public key, never a private key. A signed session cookie keeps you signed in for up to 7 days.</p>
 
 <h3>MCP tokens and paired phones</h3>
-<ul>
-<li>If you create an <strong>MCP token</strong>, we store a hash of it together with your identity and the time you created it. You can revoke all your tokens from the MCP panel.</li>
-<li>If you <strong>connect an app by OAuth</strong> (claude.ai, Claude Code), we store the app's name and redirect address as it registered them, and, for your connection, your identity, when it was made and last used, and hashes of its access and refresh tokens. You can disconnect it, or all of them, from the MCP panel.</li>
-<li>If you <strong>pair a phone</strong> from the web page, we store that device's public key, its name, your identity and the pairing time. Nothing secret is stored. You can unpair from the Mobile panel. The Google Play build of the app does not include pairing.</li>
-<li>While an assistant drives your page over MCP, the page's state goes through our server to the assistant you connected.</li>
-</ul>
+
+<p>If you create an MCP token, the server stores a hash of it with your identity and the time you created it. You can revoke all your tokens from the MCP panel.</p>
+
+<p>If you connect an app by OAuth (claude.ai, Claude Code), the server stores the app's name and redirect address as it registered them. For your connection it also stores your identity, when the connection was made and last used, and hashes of its access and refresh tokens. You can disconnect it, or all of them, from the MCP panel.</p>
+
+<p>If you pair a phone from the web page, the server stores that device's public key, its name, your identity and the pairing time. Nothing secret is stored. You can unpair from the Mobile panel. The Google Play build of the app has no pairing.</p>
+
+<p>While an assistant drives your page over MCP, the page's state goes through the server to the assistant you connected.</p>
 
 <h3 id="android-beta">Android beta sign-up</h3>
-<p>If the Android beta sign-up is open and you use it, we store the email address you give (the Google account you use on your Android phone), the name if you add one, the time, and a status: pending, added or removed. You ticked a box to agree to this. We use the address only to add you to the BeatScript Android beta (a Google Group that opens the Google Play test page), and for nothing else: no marketing, no sharing, no analytics. We send no email, and the form uses no captcha or other third-party service. Once you are added, this page shows you the link to join on Google Play.</p>
-<p><strong>Remove it any time:</strong> open the Android beta panel, type the same email address and press <em>Remove me</em>. Your name is cleared at once and the address is erased from our list when we take it out of the Google Group, which is done by hand within a few days. After that nothing about you remains here. Google's own records of the test group follow Google's terms.</p>
+
+<p>While the Android beta sign-up is open, using it stores the email address you give (the Google account on your Android phone), the name if you add one, the time, and a status: pending, added or removed. You ticked a box to agree to this.</p>
+
+<p>The address is used only to add you to the BeatScript Android beta, a Google Group that opens the Google Play test page. It isn't used for marketing, sharing or analytics. No email is sent, and the form uses no captcha or other third-party service.</p>
+
+<p>Once you're added, the page shows you the link to join on Google Play.</p>
+
+<p>To remove yourself, open the Android beta panel, type the same email address and press <em>Remove me</em>. Your name is cleared at once. The address is erased from the list when it is taken out of the Google Group, which is done by hand within a few days. After that nothing about you remains here.</p>
+
+<p>Google's own records of the test group follow Google's terms.</p>
 
 <h3 id="compose">Compose</h3>
-<p>Compose asks a language model to write a program for you. When you use it, from the website or from the app, our server sends your prompt and the current program to <strong>Google's Gemini API</strong>, which returns a program. Google processes that request under its own terms. For each Compose request we log your identity, a salted hash of your IP address, the prompt's length, a hash of the prompt, its first 80 characters (with anything that looks like a secret removed), the model, token counts, cost and outcome. We use the log to enforce usage limits and to fix problems. We never log the full prompt or your token.</p>
+
+<p>Compose asks a language model to write a program for you. From the website or the app, the server sends your prompt and the current program to Google's Gemini API, which returns a program. Google processes that request under its own terms.</p>
+
+<p>For each Compose request the server logs your identity, a salted hash of your IP address, the prompt's length, a hash of the prompt, its first 80 characters with anything that looks like a secret removed, the model, token counts, cost and outcome.</p>
+
+<p>The log is used to enforce usage limits and to fix problems. The full prompt and your token are never logged.</p>
 
 <h3 id="generated">Everything generated here is public (CC0)</h3>
-<p><strong>Everything generated here is published: the program, its CID, its share link and social card, and every audio stream or render made from it are stored publicly and released under CC0 1.0 (public domain). Anyone with the link can play, copy and reuse them.</strong> That holds for a program composed from the web page, by an assistant over MCP, or from a paired phone, and for audio streamed from any stored program. Compose results carry this notice in a <code>notice</code> field and responses that carry generated work send <code>X-Content-License: CC0-1.0</code>. The prompt, and the program being edited, go to Google's Gemini API, so do not put anything private in a prompt. A program marked <code>#! visibility: private</code>, or one that uses samples or <code>use restricted</code>, is never stored, shared or rendered, and Compose will not produce one.</p>
+
+<p>Everything generated here is published. The program, its CID, its share link and social card, and every audio stream or render made from it are stored publicly and released under CC0 1.0 (public domain). Anyone with the link can play, copy and reuse them.</p>
+
+<p>That holds for a program composed from the web page, by an assistant over MCP, or from a paired phone, and for audio streamed from any stored program.</p>
+
+<p>Compose results carry this notice in a <code>notice</code> field. Responses that carry generated work send <code>X-Content-License: CC0-1.0</code>.</p>
+
+<p>The prompt and the program being edited go to Google's Gemini API, so don't put anything private in a prompt.</p>
+
+<p>A program marked <code>#! visibility: private</code>, or one that uses samples or <code>use restricted</code>, is never stored, shared or rendered, and Compose won't produce one.</p>
 
 <h3>Server logs</h3>
-<p>For each request our server records the time, method, path, status, response size and duration. It also records a keyed hash of your IP address, which can't be reversed into the address, and your identity if you are signed in. It does not record cookies, tokens, keys, query strings, request bodies or prompt text.</p>
 
-<h2>Who we share data with</h2>
-<ul>
-<li><strong>Google (Gemini API)</strong>: Compose prompts and the current program, only when you use Compose.</li>
-<li><strong>Google Play services</strong>: the QR scanner component in the Android app.</li>
-<li><strong>Everyone, by design</strong>: programs you share publicly can be opened by anyone with the link or CID.</li>
-</ul>
-<p>Our server is one we run ourselves, hosted on Amazon Web Services. We don't sell personal data, use it for advertising or share it with data brokers. We would disclose data only if the law required it.</p>
+<p>For each request the server records the time, method, path, status, response size and duration. It also records a keyed hash of your IP address, which can't be reversed into the address, and your identity if you're signed in.</p>
 
-<h2>How long we keep it</h2>
+<p>It doesn't record cookies, tokens, keys, query strings, request bodies or prompt text.</p>
+
+<h2>Who gets data</h2>
+
+<p>Google (Gemini API): Compose prompts and the current program, only when you use Compose.</p>
+
+<p>Google Play services: the QR scanner component in the Android app.</p>
+
+<p>Everyone, by design: programs you share publicly can be opened by anyone with the link or CID.</p>
+
+<p>The server is run by BeatScript itself and hosted on Amazon Web Services. Personal data isn't sold, used for advertising or shared with data brokers. It would be disclosed only if the law required it.</p>
+
+<h2>How long it is kept</h2>
+
 <div class="table-wrap">
 <table>
 <thead><tr><th>Data</th><th>Kept</th></tr></thead>
 <tbody>
 <tr><td>Server request logs (hashed IP)</td><td>30 days, then deleted automatically</td></tr>
-<tr><td>Compose log</td><td>Until we delete it. Your entries are deleted when you ask us to delete your data.</td></tr>
-<tr><td>MCP token hashes</td><td>Until you revoke them, or ask us to delete your data</td></tr>
-<tr><td>Paired-device records</td><td>Until you unpair, or ask us to delete your data</td></tr>
+<tr><td>Compose log</td><td>Until deleted. Your entries are deleted when you ask for your data to be deleted.</td></tr>
+<tr><td>MCP token hashes</td><td>Until you revoke them, or ask for your data to be deleted</td></tr>
+<tr><td>Paired-device records</td><td>Until you unpair, or ask for your data to be deleted</td></tr>
 <tr><td>What a paired phone last reported</td><td>In memory only, while the phone is connected (about 10 minutes after it last reports)</td></tr>
 <tr><td>Public programs (by CID)</td><td>Indefinitely: they are public, content-addressed and CC0 by default, so links keep working</td></tr>
 <tr><td>Anything on your phone or in your browser</td><td>Until you delete it, clear the app's or site's data, or uninstall</td></tr>
@@ -147,25 +230,37 @@
 </div>
 
 <h2>Security</h2>
-<p>All traffic between the app or the website and our server uses HTTPS (TLS). beatscript.app is on the browser HSTS preload list, so browsers refuse plain http. Identity keys stay on your device: in the Android Keystore-protected vault in the app, and in browser storage on the website. Tokens are stored only as hashes.</p>
 
-<h2>Your choices and deleting your data</h2>
-<ul>
-<li>Use BeatScript without signing in, and don't use Compose, and none of your data goes to Google.</li>
-<li>Mark a program private to keep it off our server and out of Compose.</li>
-<li>Revoke MCP tokens and unpair phones yourself on the website.</li>
-<li>Delete saved items in the app, or uninstall it to remove everything it holds, your identity key included.</li>
-<li>To have everything we hold about your identity deleted from our server, follow <a href="/delete-account">Delete your BeatScript account and data</a>.</li>
-</ul>
-<p>You can also email us to ask what we hold about your identity, or to correct it.</p>
+<p>All traffic between the app or the website and the server uses HTTPS (TLS). beatscript.app is on the browser HSTS preload list, so browsers refuse plain http.</p>
+
+<p>Identity keys stay on your device: in the Android Keystore-protected vault in the app, and in browser storage on the website. Tokens are stored only as hashes.</p>
+
+<h2>Your choices, and deleting your data</h2>
+
+<p>Use BeatScript without signing in and without Compose, and none of your data goes to Google.</p>
+
+<p>Mark a program private to keep it off the server and out of Compose.</p>
+
+<p>Revoke MCP tokens and unpair phones yourself on the website.</p>
+
+<p>Delete saved items in the app, or uninstall it to remove everything it holds, your identity key included.</p>
+
+<p>To have everything the server holds about your identity deleted, follow <a href="/delete-account">Delete your BeatScript account and data</a>.</p>
+
+<p>You can also email to ask what is held about your identity, or to have it corrected.</p>
 
 <h2>Children</h2>
-<p>BeatScript is meant for people aged 13 and over and is not directed at children under 13. We don't knowingly collect personal data from children under 13. If you think a child under 13 has given us data, email <a href="mailto:myork@stackdump.com">myork@stackdump.com</a> and we will delete it.</p>
+
+<p>BeatScript is meant for people aged 13 and over. It isn't directed at children under 13, and personal data from children under 13 isn't knowingly collected.</p>
+
+<p>If you think a child under 13 has given data to BeatScript, email <a href="mailto:myork@stackdump.com">myork@stackdump.com</a> and it will be deleted.</p>
 
 <h2>Changes to this policy</h2>
-<p>If our data practices change, we will update this page and its effective date. If a change is significant, we will also say so on beatscript.app or in the app.</p>
+
+<p>If the data practices change, this page and its effective date are updated. A significant change is also announced on beatscript.app or in the app.</p>
 
 <h2>Contact</h2>
+
 <p>Questions or requests: <a href="mailto:myork@stackdump.com">myork@stackdump.com</a>.</p>
 </main>
 

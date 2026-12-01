@@ -59,3 +59,13 @@ footer.site a:hover { color: var(--ink); }
   .top nav a { margin-left: 10px; }
   th, td { padding: 6px; }
 }
+
+/* Rule pages (privacy, delete-account): one rule to a paragraph, with room around each, and a readable line length. */
+main.rules { max-width: 40rem; padding-top: 40px; padding-bottom: 80px; }
+main.rules p { margin: 0 0 1.6rem; line-height: 1.75; }
+main.rules p.meta { margin-bottom: 2.4rem; }
+main.rules h1 { margin-bottom: 1rem; }
+main.rules h2 { margin: 4rem 0 1.6rem; padding-top: 1.4rem; }
+main.rules h3 { margin: 2.8rem 0 1.2rem; }
+main.rules .table-wrap { margin: 2rem 0; }
+main.rules td, main.rules th { padding: 12px 10px; }

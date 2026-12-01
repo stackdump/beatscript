@@ -69,7 +69,7 @@ echo 'no inline styles on / /docs/ /docs/cheatsheet /docs/found-phrases /docs/fo
 # --- wave 1 / authorship (from wave2-deploy-beatscript.sh) ---
 A=$(curl -s -m 20 $U/authorship)
 curl -s -o /dev/null -m 20 -w '%{content_type}' $U/authorship | grep -q '^text/html'; echo '/authorship is text/html'
-printf '%s' "$A" | grep -q "prompts alone don't make you its author"; printf '%s' "$A" | grep -q 'href="https://www.copyright.gov/ai/"'; printf '%s' "$A" | grep -q 'This is plain language, not legal advice.'; echo '/authorship: the approved text, its source and the disclaimer'
+printf '%s' "$A" | grep -q "the prompts alone don't make you its author"; printf '%s' "$A" | grep -q 'href="https://www.copyright.gov/ai/"'; printf '%s' "$A" | grep -q 'This is plain language, not legal advice.'; echo '/authorship: the approved text, its source and the disclaimer'
 curl -s -m 20 $U/sitemap.xml | grep -q "<loc>$U/authorship</loc>"; echo 'sitemap lists /authorship'
 curl -s -m 20 $U/llms.txt | grep -q "$U/authorship"; echo 'llms.txt lists /authorship'
 for p in / /docs/ /grammar /schema /mcp /ontology/ /privacy /delete-account /radio; do curl -s -m 20 $U$p | grep -q 'href="/authorship"' || { echo "$p: no link to /authorship"; exit 1; }; done
