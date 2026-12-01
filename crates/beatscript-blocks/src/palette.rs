@@ -28,7 +28,7 @@ const TEMPLATES: &[(&str, &str, Tpl)] = &[
     ("Params", "vel=70..100", Tpl::Param),
     ("Params", "inst=bass", Tpl::Param),
     ("Params", "kit=drums", Tpl::Param),
-    ("Mix", "master: filter lp 800 -> 8000 over 8 bars", Tpl::Statement),
+    ("Mix", "master: filter lp 1k -> 8k over 8 bars", Tpl::Statement),
     ("Mix", "master: reverb 0.2", Tpl::Statement),
     ("Notes", "# a note", Tpl::Comment),
 ];

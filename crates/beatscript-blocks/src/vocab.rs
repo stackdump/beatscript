@@ -3,14 +3,31 @@
 
 use crate::api::FieldKind;
 
-pub const ROLES: &[&str] = &["kick", "snare", "hihat", "clap", "bass", "melody", "harmony", "arp"];
+/// The drum roles (the grammar's comment on `role`: "a hit plays the drum's note"); the rest are tonal.
 pub const DRUMS: &[&str] = &["kick", "snare", "hihat", "clap"];
-pub const PNAMES: &[&str] = &["vel", "oct", "len", "inst", "seed", "kit", "sound", "route", "glide", "decay", "pitch-drop", "cutoff", "res", "env", "accent", "drive", "voice-lead"];
-pub const SHAPES: &[&str] = &["linear", "exp", "log", "s-curve"];
-/// Actions that take a change (`reverb 0.3`, `level 0 -> 0.9 over 32 bars`).
-pub const CHANGE_ACTIONS: &[&str] = &["delay", "reverb", "crush", "drive", "resonance", "level", "low", "mid", "high"];
-/// Actions with no value.
-pub const BARE_ACTIONS: &[&str] = &["play", "stop", "sync", "mute", "unmute"];
+
+// The fixed words come from the grammar (src/generated.rs ALTERNATIONS, through src/catalogue.rs), not from a list here.
+
+/// The roles: `role`.
+pub fn roles() -> &'static [&'static str] {
+    crate::catalogue::bare("role")
+}
+/// The param names (but `voice-lead`, which the grammar spells in `param`): `pname`.
+pub fn pnames() -> &'static [&'static str] {
+    crate::catalogue::bare("pname")
+}
+/// The shapes that are one word: `shape` (`step N` is the other).
+pub fn shapes() -> &'static [&'static str] {
+    crate::catalogue::bare("shape")
+}
+/// Actions that take a change (`reverb 0.3`, `level 0 -> 0.9 over 32 bars`): the two groups of `action`.
+pub fn change_actions() -> Vec<&'static str> {
+    ["action#delay", "action#level"].iter().flat_map(|id| crate::catalogue::bare(id).iter().copied()).collect()
+}
+/// Actions with no value: the one-word alternatives of `action`.
+pub fn bare_actions() -> &'static [&'static str] {
+    crate::catalogue::bare("action")
+}
 
 /// Words a def may not be called (a line that starts with one is something else).
 pub fn is_reserved(w: &str) -> bool {
@@ -34,7 +51,7 @@ pub fn is_param(tok: &str) -> bool {
         return true;
     }
     match tok.split_once('=') {
-        Some((n, v)) => PNAMES.contains(&n) && !v.is_empty() && !v.contains(['(', '[', '<', ' ']),
+        Some((n, v)) => pnames().contains(&n) && !v.is_empty() && !v.contains(['(', '[', '<', ' ']),
         None => false,
     }
 }
@@ -81,25 +98,20 @@ pub fn keys() -> Vec<String> {
     out
 }
 
+/// The voices and kits the host knows (`catalogue::set_host`), else the engine's.
 pub fn voices() -> Vec<String> {
-    beatscript_api::web_env().catalog.voices.clone()
+    crate::catalogue::voices()
 }
 
 pub fn kits() -> Vec<String> {
-    let k = beatscript_api::web_env().catalog.kits.clone();
-    if k.is_empty() {
-        djlive::seed::KITS.iter().map(|s| s.to_string()).collect()
-    } else {
-        k
-    }
+    crate::catalogue::kits()
 }
 
 /// What a param's value field is.
 pub fn param_field(name: &str, _role: &str) -> FieldKind {
     match name {
-        "inst" => FieldKind::Choice { options: voices() },
-        "kit" => FieldKind::Choice { options: kits() },
-        "voice-lead" => FieldKind::Choice { options: vec!["on".into(), "off".into()] },
+        "inst" | "kit" => FieldKind::Choice { options: crate::catalogue::param_source(name).unwrap_or_default() },
+        "voice-lead" => FieldKind::Choice { options: crate::catalogue::words("param#on") },
         "route" | "sound" => FieldKind::Text,
         _ => FieldKind::Number,
     }
@@ -160,7 +172,7 @@ pub fn atom_labels(role: &str, key: Option<&str>, options: &[String]) -> Vec<Str
                     None => format!("{d}  degree {d}"),
                 }
             }
-            n if tonal && n.chars().next().is_some_and(|c| "iIvV".contains(c)) => format!("{n}  chord {n}"),
+            n if tonal && crate::build::is_roman(n) => format!("{n}  chord {n}"),
             n => n.to_string(),
         })
         .collect()

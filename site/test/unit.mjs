@@ -4036,7 +4036,8 @@ test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a poi
   assert.deepEqual(step.edit.options, [{ value: 'x', label: 'x  hit' }, { value: '~', label: '~  rest' }, 'c3']);
   assert.deepEqual([step.edit.hint, step.edit.links], ['a hit plays the root of am, oct 2', [{ label: 'key am', pieceId: 4 }]]);
   assert.deepEqual([step.info, step.reveal.w], ['a hit plays the kick', 3]);
-  assert.deepEqual([ed({ kind: 'number' }).hint, ed({ kind: 'number' }).links], ['', []]);
+  assert.deepEqual([ed({ kind: 'number' }).hint, ed({ kind: 'number' }).links, ed({ kind: 'number' }).suggestions], ['', [], []]);
+  assert.deepEqual(bm.effectsOf({ edit: { piece_id: 2, kind: { kind: 'text' }, value: '', suggestions: ['4 bars', 3, 'after drop'] } }).edit.suggestions, ['4 bars', 'after drop']);
   // a lit cell writes its pitch; a rest, a plain x and an unlabelled cell write nothing
   assert.deepEqual(bm.cellLabel({ on: true, label: 'c3' }), { text: 'c3', size: 10 });
   assert.deepEqual(bm.cellLabel({ on: true, label: 'a#3' }), { text: 'a#3', size: 8 });

@@ -329,13 +329,13 @@ fn ramp_tail(t: &mut Tree, s: &str) -> Option<Vec<Seg>> {
     let w: Vec<&str> = rest.split(' ').collect();
     let (dur, shape): (String, Option<String>) = match w.as_slice() {
         [n, u] => (format!("{n} {u}"), None),
-        [n, u, sh] if vocab::SHAPES.contains(sh) => (format!("{n} {u}"), Some(sh.to_string())),
+        [n, u, sh] if vocab::shapes().contains(sh) => (format!("{n} {u}"), Some(sh.to_string())),
         [n, u, "step", k] if k.parse::<u32>().is_ok() => (format!("{n} {u}"), Some(format!("step {k}"))),
         _ => return None,
     };
     let mut segs = vec![child(t.field("value", to, FieldKind::Number)), kw("over"), child(t.field("dur", &dur, FieldKind::Text))];
     if let Some(sh) = shape {
-        segs.push(child(t.field("shape", &sh, FieldKind::Choice { options: vocab::SHAPES.iter().map(|s| s.to_string()).collect() })));
+        segs.push(child(t.field("shape", &sh, FieldKind::Choice { options: crate::catalogue::words("shape") })));
     }
     Some(segs)
 }
@@ -377,7 +377,7 @@ fn deck_line(t: &mut Tree, code: &str) -> Option<u32> {
         return None;
     }
     let first = body.split([' ', '/']).next().unwrap_or("");
-    if !vocab::ROLES.contains(&first) && !body.starts_with("stack(") && !body.starts_with("then(") {
+    if !vocab::roles().contains(&first) && !body.starts_with("stack(") && !body.starts_with("then(") {
         return None;
     }
     let (parts_text, guard) = match split_top_word(body, " when ") {
@@ -388,7 +388,7 @@ fn deck_line(t: &mut Tree, code: &str) -> Option<u32> {
     for p in split_top(parts_text, " | ") {
         parts.push(part(t, p)?);
     }
-    let did = t.field("deck", deck, FieldKind::Choice { options: vec!["A".into(), "B".into()] });
+    let did = t.field("deck", deck, FieldKind::Choice { options: crate::catalogue::words("deck") });
     let mut segs = vec![kw("deck"), child(did), glued(SegKind::Kw(":".into())), Seg { sp: true, kind: SegKind::List { items: parts, sep: " | ".into(), accepts: "pitem", dir: Dir::Column } }];
     if let Some(g) = guard {
         segs.push(kw("when"));
@@ -413,7 +413,7 @@ pub fn part(t: &mut Tree, s: &str) -> Option<u32> {
         Some((r, n)) => (r, Some(n)),
         None => (*head, None),
     };
-    if !vocab::ROLES.contains(&role) {
+    if !vocab::roles().contains(&role) {
         return None;
     }
     // the params: from the end, while they look like one
@@ -429,7 +429,7 @@ pub fn part(t: &mut Tree, s: &str) -> Option<u32> {
     if pat.is_empty() {
         return None;
     }
-    let rid = t.field("role", role, FieldKind::Choice { options: vocab::ROLES.iter().map(|s| s.to_string()).collect() });
+    let rid = t.field("role", role, FieldKind::Choice { options: crate::catalogue::words("role") });
     let mut segs = vec![child(rid)];
     if let Some(n) = cycle {
         segs.push(glued(SegKind::Kw("/".into())));
@@ -573,7 +573,7 @@ fn control(t: &mut Tree, code: &str) -> Option<u32> {
         control_deck = true;
     } else if let Some((d, r)) = rest.strip_prefix("deck ").and_then(|x| x.split_once(": ")).filter(|(d, _)| vocab::is_deck(d)) {
         segs.push(kw("deck"));
-        segs.push(child(t.field("deck", d, FieldKind::Choice { options: vec!["A".into(), "B".into()] })));
+        segs.push(child(t.field("deck", d, FieldKind::Choice { options: crate::catalogue::words("deck") })));
         segs.push(glued(SegKind::Kw(":".into())));
         rest = r;
     } else {
@@ -606,8 +606,8 @@ fn control(t: &mut Tree, code: &str) -> Option<u32> {
     let (words, change) = match w.as_slice() {
         ["filter", "off" | "open"] => (action.to_string(), None),
         ["filter", "lp" | "hp", c] => (format!("filter {}", w[1]), Some(*c)),
-        [a, ..] if vocab::CHANGE_ACTIONS.contains(a) && w.len() >= 2 => (a.to_string(), Some(&action[a.len() + 1..])),
-        [a] if vocab::BARE_ACTIONS.contains(a) => (a.to_string(), None),
+        [a, ..] if vocab::change_actions().contains(a) && w.len() >= 2 => (a.to_string(), Some(&action[a.len() + 1..])),
+        [a] if vocab::bare_actions().contains(a) => (a.to_string(), None),
         // a timed registry line with no target (`at bar 128: wheel level db=-8`): a `do` noun said without `do`
         [a, ..] if timed && !target && vocab::is_name(a) && !vocab::is_reserved(a) => {
             segs.push(child(t.field("do", action, FieldKind::Text)));
@@ -621,8 +621,20 @@ fn control(t: &mut Tree, code: &str) -> Option<u32> {
         }
         _ => return None,
     };
-    for word in words.split(' ') {
-        segs.push(kw(word));
+    // the action's word is a picker over the grammar's own alternation (lp or hp, delay or reverb ...); the rest are labels
+    let pick = |t: &mut Tree, w: &str, options: Vec<String>| child(t.field("action", w, FieldKind::Choice { options }));
+    match words.split(' ').collect::<Vec<_>>().as_slice() {
+        ["filter", w] if matches!(*w, "lp" | "hp") => {
+            segs.push(kw("filter"));
+            segs.push(pick(t, w, crate::catalogue::words("action#lp")));
+        }
+        ["filter", w] => {
+            segs.push(kw("filter"));
+            segs.push(pick(t, w, crate::catalogue::words("action#off")));
+        }
+        [w] if vocab::change_actions().contains(w) => segs.push(pick(t, w, vocab::change_actions().iter().map(|s| s.to_string()).collect())),
+        [w] => segs.push(pick(t, w, vocab::bare_actions().iter().map(|s| s.to_string()).collect())),
+        other => other.iter().for_each(|word| segs.push(kw(word))),
     }
     if let Some(c) = change {
         if c.starts_with("lfo ") {
@@ -777,7 +789,7 @@ pub fn is_step(s: &str) -> bool {
     core == "x" || core == "~" || (!core.is_empty() && core.chars().all(|c| c.is_ascii_digit())) || djlive::music::parse_note(core).is_some_and(|(_, o)| o.is_some()) || is_roman(core)
 }
 
-fn is_roman(s: &str) -> bool {
+pub(crate) fn is_roman(s: &str) -> bool {
     let s = s.strip_prefix(['b', '#']).unwrap_or(s);
     let s = s.split('/').next().unwrap_or("");
     let n = s.chars().take_while(|c| "iIvV".contains(*c)).count();

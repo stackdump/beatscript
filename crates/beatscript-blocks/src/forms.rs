@@ -26,11 +26,11 @@ fn name(t: &mut Tree, nt: &'static str, s: &str) -> Option<u32> {
 }
 
 fn deck(t: &mut Tree, s: &str) -> Option<u32> {
-    vocab::is_deck(s).then(|| t.field("deck", s, FieldKind::Choice { options: vec!["A".into(), "B".into()] }))
+    vocab::is_deck(s).then(|| t.field("deck", s, FieldKind::Choice { options: crate::catalogue::words("deck") }))
 }
 
 fn role(t: &mut Tree, s: &str) -> Option<u32> {
-    vocab::ROLES.contains(&s).then(|| t.field("role", s, FieldKind::Choice { options: vocab::ROLES.iter().map(|s| s.to_string()).collect() }))
+    vocab::roles().contains(&s).then(|| t.field("role", s, FieldKind::Choice { options: crate::catalogue::words("role") }))
 }
 
 fn piece(t: &mut Tree, kind: PieceKind, nt: &'static str, segs: Vec<Seg>) -> u32 {
@@ -233,13 +233,13 @@ fn ramp_tail(t: &mut Tree, s: &str) -> Option<Vec<Seg>> {
     let w: Vec<&str> = rest.split(' ').collect();
     let (d, shape): (String, Option<String>) = match w.as_slice() {
         [n, u] => (format!("{n} {u}"), None),
-        [n, u, sh] if vocab::SHAPES.contains(sh) => (format!("{n} {u}"), Some(sh.to_string())),
+        [n, u, sh] if vocab::shapes().contains(sh) => (format!("{n} {u}"), Some(sh.to_string())),
         [n, u, "step", k] if k.parse::<u32>().is_ok() => (format!("{n} {u}"), Some(format!("step {k}"))),
         _ => return None,
     };
     let mut segs = vec![child(num(t, "value", to)), kw("over"), child(dur(t, &d))];
     if let Some(sh) = shape {
-        segs.push(child(t.field("shape", &sh, FieldKind::Choice { options: vocab::SHAPES.iter().map(|s| s.to_string()).collect() })));
+        segs.push(child(t.field("shape", &sh, FieldKind::Choice { options: crate::catalogue::words("shape") })));
     }
     Some(segs)
 }

@@ -311,6 +311,89 @@ pub fn coverage_problems(g: &Grammar) -> Vec<String> {
     out
 }
 
+/// One alternation of the grammar that has literal words: a picker. `bare` are the alternatives that are one word
+/// (`"linear" | "exp"`), `lead` the words an alternative starts with and goes on (`"step" INT`), `open` is true when some
+/// alternative is not a word at all (`PARAM`, a number: the field also takes free text).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Alt {
+    pub id: String,
+    pub rule: String,
+    pub bare: Vec<String>,
+    pub lead: Vec<String>,
+    pub open: bool,
+}
+
+/// Every alternation in the grammar with two or more literal words, in the order the grammar writes them. Its id is the
+/// rule's name when the alternation is the whole rule (`role`), else `rule#word` for its first word (`action#delay`);
+/// a repeat gets `#2`, `#3`.
+pub fn alternations(g: &Grammar) -> Vec<Alt> {
+    fn words(n: &Node, bare: &mut Vec<String>, lead: &mut Vec<String>, open: &mut bool) {
+        match n {
+            Node::Term(w) => {
+                if !bare.contains(w) {
+                    bare.push(w.clone());
+                }
+            }
+            Node::Choice(v) => v.iter().for_each(|a| words(a, bare, lead, open)),
+            Node::Seq(items) => match items.first() {
+                Some(Node::Term(w)) if items.len() > 1 => {
+                    if !lead.contains(w) {
+                        lead.push(w.clone());
+                    }
+                }
+                Some(Node::Term(w)) => {
+                    if !bare.contains(w) {
+                        bare.push(w.clone());
+                    }
+                }
+                Some(Node::Choice(_)) if items.len() == 1 => words(&items[0], bare, lead, open),
+                _ => *open = true,
+            },
+            _ => *open = true,
+        }
+    }
+    fn walk(n: &Node, rule: &str, top: bool, out: &mut Vec<Alt>) {
+        match n {
+            Node::Choice(v) => {
+                let (mut bare, mut lead, mut open) = (Vec::new(), Vec::new(), false);
+                words(n, &mut bare, &mut lead, &mut open);
+                // a word that is bare somewhere is not also "leading"
+                lead.retain(|w| !bare.contains(w));
+                if bare.len() + lead.len() >= 2 {
+                    let first = bare.iter().chain(lead.iter()).next().cloned().unwrap_or_default();
+                    let id = if top { rule.to_string() } else { format!("{rule}#{first}") };
+                    out.push(Alt { id, rule: rule.to_string(), bare, lead, open });
+                }
+                // alternatives that are themselves bigger (a Seq holding another alternation) are walked; a nested Choice
+                // directly in this one was flattened above
+                for a in v {
+                    if !matches!(a, Node::Choice(_)) {
+                        walk(a, rule, false, out);
+                    }
+                }
+            }
+            Node::Seq(v) => v.iter().for_each(|a| walk(a, rule, false, out)),
+            Node::Opt(a) | Node::Rep(a) => walk(a, rule, false, out),
+            _ => {}
+        }
+    }
+    let mut out: Vec<Alt> = Vec::new();
+    for r in &g.rules {
+        let before = out.len();
+        walk(&r.node, &r.name, true, &mut out);
+        // ids unique within the grammar
+        for i in before..out.len() {
+            let mut n = 1;
+            let base = out[i].id.clone();
+            while out[..i].iter().any(|o| o.id == out[i].id) {
+                n += 1;
+                out[i].id = format!("{base}#{n}");
+            }
+        }
+    }
+    out
+}
+
 /// The text of `src/generated.rs`.
 pub fn generate(grammar_src: &str) -> Result<String, String> {
     let g = djlive::grammar::ebnf::read(grammar_src).map_err(|e| format!("grammar.ebnf does not read: {e:?}"))?;
@@ -400,6 +483,26 @@ pub fn generate(grammar_src: &str) -> Result<String, String> {
                 writeln!(w, "    ({n:?}, &[{}]),", t.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>().join(", ")).unwrap();
             }
         }
+    }
+    writeln!(w, "];").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "/// An alternation of the grammar with literal words: a picker (src/codegen.rs, `alternations`; src/catalogue.rs serves them).").unwrap();
+    writeln!(w, "pub struct Alternation {{").unwrap();
+    writeln!(w, "    /// The rule's name when the alternation is the whole rule, else `rule#first-word`.").unwrap();
+    writeln!(w, "    pub id: &'static str,").unwrap();
+    writeln!(w, "    pub rule: &'static str,").unwrap();
+    writeln!(w, "    /// The alternatives that are one word.").unwrap();
+    writeln!(w, "    pub bare: &'static [&'static str],").unwrap();
+    writeln!(w, "    /// The words alternatives start with and go on from (`step` in `\"step\" INT`).").unwrap();
+    writeln!(w, "    pub lead: &'static [&'static str],").unwrap();
+    writeln!(w, "    /// Some alternative is not a word (a number, a name, a `$param`): the field also takes free text.").unwrap();
+    writeln!(w, "    pub open: bool,").unwrap();
+    writeln!(w, "}}").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "pub const ALTERNATIONS: &[Alternation] = &[").unwrap();
+    let list = |v: &[String]| v.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>().join(", ");
+    for a in alternations(&g) {
+        writeln!(w, "    Alternation {{ id: {:?}, rule: {:?}, bare: &[{}], lead: &[{}], open: {} }},", a.id, a.rule, list(&a.bare), list(&a.lead), a.open).unwrap();
     }
     writeln!(w, "];").unwrap();
     Ok(s)
