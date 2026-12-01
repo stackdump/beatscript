@@ -46,7 +46,7 @@ fn coverage_census() {
     }
     let pct = 100.0 * (stmts - raws) as f64 / stmts as f64;
     println!("statements {stmts}, raw {raws}, raw values {values}: {pct:.1}% modelled");
-    // the floor: what is left raw is the arrange-mutation blocks and music from elsewhere (docs/blocks.md)
-    assert!(pct >= 98.5, "coverage fell to {pct:.1}%");
-    assert!(raws <= 25, "{raws} raw statements");
+    // the floor: what is left raw is music from elsewhere (seed slices) and host-only lines (docs/blocks.md)
+    assert!(pct >= 99.5, "coverage fell to {pct:.1}%");
+    assert!(raws <= 6, "{raws} raw statements");
 }

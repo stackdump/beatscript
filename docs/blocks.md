@@ -393,16 +393,21 @@ Also real pieces (src/forms.rs), each a block of its own colour with its words a
 - `sing <lyric | @phrase | name> on ROLE bars= key= voice=`, after `deck X:` or on its own.
 - `assert ...` (the claim one field), `use restricted`, `use <source> as NAME`, `start NAME`,
   `launch NAME on pad(N) next phrase 16`, `end at bar N`, `end after NAME`, and a `station { ... }` with its lines.
+- arrange mutations: `arrange { ... }` and `arrange NAME: { ... }` are a C-block (Structure) whose body is lines of
+  section names (each name a piece, as in `arrange`) and mutation lines (`~ acid_a rot 2 | accent 0.2, hoov up 2`,
+  `@ hoov rev`, `~3 control off`: the `~`/`@` and its pass count, each target a field, each op a piece), typed
+  `arr_gap`, so a statement does not go in and a mutation does. The tail after the closing brace is the block's **foot**,
+  a row under its body: `loop`, `loop 4`, `loop 4 then outro end` (the count a number field, the coda's sections a row of
+  names), `then NAME` for a named one; `end`, the default, is what the formatter prints as nothing. The printer and the
+  layout give any statement block a foot in the same way.
 
-Still grey **raw** pieces (their text kept exactly, editable as text, never lost): the arrange-mutation blocks
-(`arrange { ... } loop 6 then outro end`: the tail after the closing brace has no place on a C-block's foot yet), a deck
-line whose parts are music from elsewhere (`kick seed(techno, 42)[17..18]`), a part that holds a `choose` or a string
+Still grey **raw** pieces (their text kept exactly, editable as text, never lost): a deck line whose parts are music from elsewhere (`kick seed(techno, 42)[17..18]`), a part that holds a `choose` or a string
 (a raw value), and `set`, `sample`, `cue` and `import` (host-only lines none of the corpus's web programs use). A raw
 piece still snaps where its statement would.
 
 Coverage today (`cargo test -p beatscript-blocks --test census -- --nocapture` prints it): over the examples and 20
-`generate` outputs, 1930 of 1946 statements are modelled (99.2%; it was 1625 of 1800, 90%, before the forms above), and
-`generate`'s programs have no raw piece at all. The census test holds a floor of 98.5%.
+`generate` outputs, 2104 of 2106 statements are modelled (99.9%; it was 1625 of 1800, 90%, before the forms above, and 99.2% before the
+arrange blocks), and `generate`'s programs have no raw piece at all. The census test holds a floor of 99.5%.
 
 ## Invariants the tests hold
 

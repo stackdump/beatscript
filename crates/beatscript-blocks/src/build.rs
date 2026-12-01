@@ -108,7 +108,8 @@ fn block(t: &mut Tree, lines: &[SrcLine], i: &mut usize, end: usize, depth: usiz
             match close {
                 Some(c) => {
                     *i = c + 1;
-                    let modelled = if mode == Mode::Full && lines[c].code == "}" { container(t, lines, start, c, depth, mode) } else { None };
+                    let tail_ok = lines[c].code == "}" || (lines[c].code.starts_with("} ") && l.code.starts_with("arrange"));
+                    let modelled = if mode == Mode::Full && tail_ok { container(t, lines, start, c, depth, mode) } else { None };
                     modelled.unwrap_or_else(|| raw(t, lines, start, c + 1, depth))
                 }
                 None => {
@@ -175,6 +176,14 @@ fn container(t: &mut Tree, lines: &[SrcLine], open: usize, close: usize, depth: 
         };
         segs.push(kw("{"));
         segs.push(Seg { sp: true, kind: SegKind::Stack { items: body, accepts } });
+        let tail = lines[close].code.strip_prefix('}').unwrap_or("").trim();
+        if !tail.is_empty() {
+            if kind != PieceKind::ArrangeBlock {
+                return None;
+            }
+            let named = matches!(segs.get(1).map(|s| &s.kind), Some(SegKind::Child(_)));
+            segs.extend(crate::forms::arrange_foot(t, tail, named)?);
+        }
         let id = t.alloc(kind, nt);
         let p = t.get_mut(id);
         p.segs = segs;

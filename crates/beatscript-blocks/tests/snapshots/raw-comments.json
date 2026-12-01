@@ -3,7 +3,7 @@
     "x": 374.0,
     "y": 20.0,
     "w": 199.02002,
-    "h": 433.0
+    "h": 457.0
   },
   "ops": [
     {
@@ -709,51 +709,96 @@
     },
     {
       "op": "path",
-      "piece_id": 25,
-      "d": "M378 388 L388 388 L391 393 L403 393 L406 388 L490 388 Q494 388 494 392 L494 444 Q494 448 490 448 L406 448 L403 453 L391 453 L388 448 L378 448 Q374 448 374 444 L374 392 Q374 388 378 388 Z",
-      "fill": "#a3a8aeff",
-      "stroke": "#75787dff",
+      "piece_id": 27,
+      "d": "M378 388 L388 388 L391 393 L403 393 L406 388 L540 388 Q544 388 544 392 L544 418 Q544 422 540 422 L422 422 L419 427 L407 427 L404 422 L394 422 Q390 422 390 426 L390 452 Q390 456 394 456 L404 456 L407 461 L419 461 L422 456 L540 456 Q544 456 544 460 L544 468 Q544 472 540 472 L406 472 L403 477 L391 477 L388 472 L378 472 Q374 472 374 468 L374 392 Q374 388 378 388 Z",
+      "fill": "#9466e8ff",
+      "stroke": "#6a49a7ff",
       "stroke_width": 1.0,
-      "category": "raw",
+      "category": "structure",
       "bbox": {
         "x": 374.0,
         "y": 388.0,
+        "w": 170.0,
+        "h": 84.0
+      }
+    },
+    {
+      "op": "path",
+      "piece_id": 27,
+      "d": "M381.5 402.5 L390.5 402.5 L386 408.5 Z",
+      "fill": "#ffffffff",
+      "stroke": "#ffffffff",
+      "stroke_width": 0.0,
+      "category": "structure",
+      "bbox": {
+        "x": 381.0,
+        "y": 400.0,
+        "w": 10.0,
+        "h": 10.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 27,
+      "x": 396.0,
+      "y": 409.55,
+      "text": "arrange",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 27,
+      "x": 444.29,
+      "y": 409.55,
+      "text": "{",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 26,
+      "d": "M394 422 L404 422 L407 427 L419 427 L422 422 L506 422 Q510 422 510 426 L510 452 Q510 456 506 456 L422 456 L419 461 L407 461 L404 456 L394 456 Q390 456 390 452 L390 426 Q390 422 394 422 Z",
+      "fill": "#9466e8ff",
+      "stroke": "#6a49a7ff",
+      "stroke_width": 1.0,
+      "category": "structure",
+      "bbox": {
+        "x": 390.0,
+        "y": 422.0,
         "w": 120.0,
-        "h": 60.0
+        "h": 34.0
+      }
+    },
+    {
+      "op": "path",
+      "piece_id": 25,
+      "d": "M408 429 L410 429 A10 10 0 0 1 410 449 L408 449 A10 10 0 0 1 408 429 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 398.0,
+        "y": 429.0,
+        "w": 22.0,
+        "h": 20.0
       }
     },
     {
       "op": "text",
       "piece_id": 25,
-      "x": 384.0,
-      "y": 406.2,
-      "text": "arrange {",
+      "x": 405.0,
+      "y": 443.2,
+      "text": "a",
       "size": 12.0,
-      "color": "#1f2328ff",
+      "color": "#24292fff",
       "bold": false,
-      "mono": true
-    },
-    {
-      "op": "text",
-      "piece_id": 25,
-      "x": 384.0,
-      "y": 422.2,
-      "text": "  a",
-      "size": 12.0,
-      "color": "#1f2328ff",
-      "bold": false,
-      "mono": true
-    },
-    {
-      "op": "text",
-      "piece_id": 25,
-      "x": 384.0,
-      "y": 438.2,
-      "text": "}",
-      "size": 12.0,
-      "color": "#1f2328ff",
-      "bold": false,
-      "mono": true
+      "mono": false
     },
     {
       "op": "path",
@@ -1513,16 +1558,44 @@
       "collapsed": false
     },
     {
-      "piece_id": 25,
+      "piece_id": 27,
       "rect": {
         "x": 374.0,
         "y": 388.0,
-        "w": 120.0,
-        "h": 60.0
+        "w": 170.0,
+        "h": 84.0
       },
-      "category": "raw",
-      "kind": "Raw",
+      "category": "structure",
+      "kind": "ArrangeBlock",
       "label": "arrange",
+      "collapsible": true,
+      "collapsed": false
+    },
+    {
+      "piece_id": 26,
+      "rect": {
+        "x": 390.0,
+        "y": 422.0,
+        "w": 120.0,
+        "h": 34.0
+      },
+      "category": "structure",
+      "kind": "ArrLine",
+      "label": "a",
+      "collapsible": false,
+      "collapsed": false
+    },
+    {
+      "piece_id": 25,
+      "rect": {
+        "x": 398.0,
+        "y": 429.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "a",
       "collapsible": false,
       "collapsed": false
     }

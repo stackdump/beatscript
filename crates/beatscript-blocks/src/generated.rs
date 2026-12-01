@@ -78,10 +78,16 @@ pub enum PieceKind {
     Station,
     /// `station_line`
     Item,
+    /// `arrange_block`
+    ArrangeBlock,
+    /// `arr_gap`
+    ArrLine,
+    /// `mutation`
+    Mutation,
 }
 
 impl PieceKind {
-    pub const ALL: &'static [PieceKind] = &[PieceKind::Field, PieceKind::Raw, PieceKind::Comment, PieceKind::Header, PieceKind::Setting, PieceKind::Let, PieceKind::Def, PieceKind::Section, PieceKind::Arrange, PieceKind::End, PieceKind::Loop, PieceKind::DeckLine, PieceKind::Control, PieceKind::Invoke, PieceKind::Part, PieceKind::Pattern, PieceKind::Call, PieceKind::Cycle, PieceKind::Group, PieceKind::Param, PieceKind::RawValue, PieceKind::Repeat, PieceKind::Evolve, PieceKind::Rule, PieceKind::Op, PieceKind::Assert, PieceKind::Wire, PieceKind::Use, PieceKind::Launch, PieceKind::Start, PieceKind::Emit, PieceKind::Combine, PieceKind::MixItem, PieceKind::MixLine, PieceKind::Station, PieceKind::Item];
+    pub const ALL: &'static [PieceKind] = &[PieceKind::Field, PieceKind::Raw, PieceKind::Comment, PieceKind::Header, PieceKind::Setting, PieceKind::Let, PieceKind::Def, PieceKind::Section, PieceKind::Arrange, PieceKind::End, PieceKind::Loop, PieceKind::DeckLine, PieceKind::Control, PieceKind::Invoke, PieceKind::Part, PieceKind::Pattern, PieceKind::Call, PieceKind::Cycle, PieceKind::Group, PieceKind::Param, PieceKind::RawValue, PieceKind::Repeat, PieceKind::Evolve, PieceKind::Rule, PieceKind::Op, PieceKind::Assert, PieceKind::Wire, PieceKind::Use, PieceKind::Launch, PieceKind::Start, PieceKind::Emit, PieceKind::Combine, PieceKind::MixItem, PieceKind::MixLine, PieceKind::Station, PieceKind::Item, PieceKind::ArrangeBlock, PieceKind::ArrLine, PieceKind::Mutation];
     /// The nonterminal its pieces stand for (what a slot must derive to take one).
     pub fn nonterminal(self) -> &'static str {
         match self {
@@ -121,6 +127,9 @@ impl PieceKind {
             PieceKind::MixLine => "mixitem",
             PieceKind::Station => "station",
             PieceKind::Item => "station_line",
+            PieceKind::ArrangeBlock => "arrange_block",
+            PieceKind::ArrLine => "arr_gap",
+            PieceKind::Mutation => "mutation",
         }
     }
     pub fn category(self) -> Category {
@@ -161,11 +170,14 @@ impl PieceKind {
             PieceKind::MixLine => Category::Control,
             PieceKind::Station => Category::Structure,
             PieceKind::Item => Category::Structure,
+            PieceKind::ArrangeBlock => Category::Structure,
+            PieceKind::ArrLine => Category::Structure,
+            PieceKind::Mutation => Category::Part,
         }
     }
     /// A statement stacks vertically (top notch, bottom tab); any other piece plugs into a slot.
     pub fn is_statement(self) -> bool {
-        matches!(self, PieceKind::Raw | PieceKind::Comment | PieceKind::Setting | PieceKind::Let | PieceKind::Def | PieceKind::Section | PieceKind::Arrange | PieceKind::End | PieceKind::Loop | PieceKind::DeckLine | PieceKind::Control | PieceKind::Invoke | PieceKind::Repeat | PieceKind::Evolve | PieceKind::Rule | PieceKind::Assert | PieceKind::Wire | PieceKind::Use | PieceKind::Launch | PieceKind::Start | PieceKind::Emit | PieceKind::MixLine | PieceKind::Station | PieceKind::Item)
+        matches!(self, PieceKind::Raw | PieceKind::Comment | PieceKind::Setting | PieceKind::Let | PieceKind::Def | PieceKind::Section | PieceKind::Arrange | PieceKind::End | PieceKind::Loop | PieceKind::DeckLine | PieceKind::Control | PieceKind::Invoke | PieceKind::Repeat | PieceKind::Evolve | PieceKind::Rule | PieceKind::Assert | PieceKind::Wire | PieceKind::Use | PieceKind::Launch | PieceKind::Start | PieceKind::Emit | PieceKind::MixLine | PieceKind::Station | PieceKind::Item | PieceKind::ArrangeBlock | PieceKind::ArrLine | PieceKind::Mutation)
     }
 }
 
@@ -473,7 +485,13 @@ pub const COVERAGE: &[(&str, &str)] = &[
     ("sexpr", "field"),
     ("end", "piece:End"),
     ("loop", "piece:Loop"),
-    ("arrange_block", "raw"),
+    ("arrange_block", "piece:ArrangeBlock"),
+    ("arr_gap", "piece:ArrLine"),
+    ("mutation", "piece:Mutation"),
+    ("switch", "inline"),
+    ("mut_target", "field"),
+    ("mut_op", "inline"),
+    ("block_end", "inline"),
     ("ref", "field"),
     ("seed", "field"),
     ("gen", "field"),
@@ -541,6 +559,9 @@ pub const TERMINALS: &[(&str, &[&str])] = &[
     ("launch", &["(", ")", "16", "32", "8", "bar", "launch", "next", "on", "pad", "phrase"]),
     ("end", &["after", "at", "bar", "end"]),
     ("loop", &["loop"]),
+    ("arrange_block", &[":", "arrange", "{", "}"]),
+    ("arr_gap", &[","]),
+    ("mutation", &[",", "@", "|", "~"]),
     ("emit", &["emit", "out"]),
     ("wire", &["->", ".", "wire"]),
     ("evolve", &["bars", "every", "evolve", "{", "}"]),

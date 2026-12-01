@@ -332,7 +332,7 @@ impl<'a> Printer<'a> {
             _ => {
                 self.indent(depth);
                 let mut first = true;
-                for s in &p.segs {
+                for (si, s) in p.segs.iter().enumerate() {
                     if let SegKind::Stack { items, .. } = &s.kind {
                         self.end_line(p.comment.as_deref());
                         for c in items {
@@ -340,6 +340,11 @@ impl<'a> Printer<'a> {
                         }
                         self.indent(depth);
                         self.out.push('}');
+                        // a foot: what follows the body's `}` on its line (an arrange block's `loop 4 then outro end`)
+                        let mut first = false;
+                        for f in &p.segs[si + 1..] {
+                            self.seg(f, &mut first);
+                        }
                         let end = self.out.len();
                         self.end_line(p.close_comment.as_deref());
                         self.ranges.insert(id, (start, end));
