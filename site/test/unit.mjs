@@ -4037,6 +4037,12 @@ test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a poi
   assert.deepEqual([step.edit.hint, step.edit.links], ['a hit plays the root of am, oct 2', [{ label: 'key am', pieceId: 4 }]]);
   assert.deepEqual([step.info, step.reveal.w], ['a hit plays the kick', 3]);
   assert.deepEqual([ed({ kind: 'number' }).hint, ed({ kind: 'number' }).links], ['', []]);
+  // a lit cell writes its pitch; a rest, a plain x and an unlabelled cell write nothing
+  assert.deepEqual(bm.cellLabel({ on: true, label: 'c3' }), { text: 'c3', size: 10 });
+  assert.deepEqual(bm.cellLabel({ on: true, label: 'a#3' }), { text: 'a#3', size: 8 });
+  assert.equal(bm.cellLabel({ on: false, label: 'c3' }), null);
+  assert.equal(bm.cellLabel({ on: true }), null);
+  assert.equal(bm.cellLabel(null), null);
   // revealing a rect: left alone when in view, else centred
   const cam0 = { x: 0, y: 0, zoom: 1 };
   assert.equal(bm.reveal(cam0, { x: 100, y: 100, w: 50, h: 20 }, 800, 600), cam0);

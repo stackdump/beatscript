@@ -337,3 +337,36 @@ fn a_param_step_names_where_it_comes_from() {
         }
     }
 }
+
+#[test]
+fn a_step_grid_stays_a_grid_after_a_note_is_picked() {
+    let mut w = Workspace::from_text(TONAL).unwrap();
+    w.layout(Viewport::everything());
+    let bass = find(&w, PieceKind::Part, "bass");
+    let cells_of_bass = |w: &Workspace| w.geometry().cells.iter().filter(|c| w.tree().parent_of(c.pattern) == Some(bass)).count();
+    assert_eq!(cells_of_bass(&w), 16);
+    let cell = w.geometry().cells.iter().find(|c| c.step == 0 && w.tree().parent_of(c.pattern) == Some(bass)).cloned().unwrap();
+    let edit = tap(&mut w, cell.rect.x + 3.0, cell.rect.y + 3.0).edit.unwrap();
+    // a degree, a note, a Roman numeral: each a single atom, each leaves the 16 cells where they were
+    for (pick, label) in [("3", "3"), ("e3", "e3"), ("V", "V")] {
+        assert!(w.edit_field(edit.piece_id, pick).error.is_none());
+        let dl = w.layout(Viewport::everything());
+        assert_eq!(cells_of_bass(&w), 16, "{pick}: still a grid");
+        let labels: Vec<(u8, String)> = dl.ops.iter().filter_map(|o| match o { Op::Cell { piece_id, step, label, .. } if *piece_id == edit.piece_id => Some((*step, label.clone())), _ => None }).collect();
+        assert_eq!(labels, [(0, label.to_string())], "{pick}");
+        // the plain hits stay unlabelled
+        assert!(dl.ops.iter().filter(|o| matches!(o, Op::Cell { piece_id, label, .. } if *piece_id != edit.piece_id && !label.is_empty())).all(|o| matches!(o, Op::Cell { .. })));
+    }
+    let dl = w.layout(Viewport::everything());
+    let plain_labelled = dl.ops.iter().filter(|o| matches!(o, Op::Cell { piece_id, label, .. } if *piece_id != edit.piece_id && !label.is_empty())).count();
+    assert_eq!(plain_labelled, 0, "an x or a rest has no label");
+    // a rest picked back and a hit: the grid and the byte-exact text
+    w.edit_field(edit.piece_id, "x");
+    assert_eq!(w.to_text(), Workspace::from_text(TONAL).unwrap().to_text());
+    // a group, a cycle or a call in the pattern is not a grid
+    let src = TONAL.replace("bass x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~", "bass x ~ <x ~> ~ x ~ x ~ x ~ x ~ x ~ x ~");
+    let mut g = Workspace::from_text(&src).unwrap();
+    g.layout(Viewport::everything());
+    let bass = find(&g, PieceKind::Part, "bass");
+    assert_eq!(g.geometry().cells.iter().filter(|c| g.tree().parent_of(c.pattern) == Some(bass)).count(), 0);
+}

@@ -705,8 +705,8 @@ impl Workspace {
             return fx;
         }
         if let Some(c) = press.cell {
-            // a drum's cell is a switch; a tonal part's asks which step it is (a rest, the root, a degree, a note)
-            let drum = crate::vocab::DRUMS.contains(&self.tree.get(c.term).role.as_str());
+            // a drum's cell (and a rhythm of only hits and rests) is a switch; a cell of a pattern with pitches in it asks which step it is
+            let drum = self.cell_is_switch(c.term, c.pattern);
             if !drum {
                 if let Some(req) = self.edit_request(c.term) {
                     self.selected = Some(c.term);
@@ -836,6 +836,15 @@ impl Workspace {
                 _ => return,
             }
         }
+    }
+
+    /// Is the cell a plain switch (drum part, or a pattern of nothing but hits and rests, with no part to say which note)?
+    fn cell_is_switch(&self, term: PieceId, pattern: PieceId) -> bool {
+        if crate::vocab::DRUMS.contains(&self.tree.get(term).role.as_str()) {
+            return true;
+        }
+        let Some(SegKind::List { items, .. }) = self.tree.get(pattern).segs.first().map(|s| &s.kind) else { return false };
+        self.tree.get(term).role.is_empty() && items.iter().all(|i| matches!(self.tree.get(*i).text.trim_end_matches(|c: char| "!^&.".contains(c)), "x" | "~"))
     }
 
     fn toggle(&mut self, term: PieceId) -> Effects {
