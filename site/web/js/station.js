@@ -243,7 +243,7 @@ class Radio {
 
   busy(on) {
     this.waiting = on;
-    for (const id of ['r-tune', 'r-scan', 'pl-like', 'pl-scan']) $(id).disabled = on || !this.state.knobs;
+    for (const id of ['r-tune', 'r-scan', 'pl-like', 'pl-scan', 'pl-genre']) $(id).disabled = on || !this.state.knobs;
   }
 
   /** A retune ({knob: value | "+1" | "-1"}): refused here first when it turns a locked knob; N stays. */
@@ -1087,6 +1087,8 @@ class Radio {
       else if (knob === 'forms') control = h('div', { id, class: 'forms', role: 'group', 'aria-labelledby': `${id}-lbl` });
       else control = h('input', { id, type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: knob === 'key' ? 'am, c, f#m, d:dorian' : 'a number or a word' });
       this.ctl[knob] = control;
+      // a genre is chosen, not nudged: picking one retunes the station at once (no Tune press), N stays
+      if (knob === 'genre') control.addEventListener('change', () => this.pickGenre(control.value));
       const label = knob === 'forms' ? h('span', { class: 'k-name', id: `${id}-lbl` }, LABEL[knob]) : h('label', { class: 'k-name', for: id }, LABEL[knob]);
       const nudges = [];
       if (knob === 'step') nudges.push(this.nudgeBtn(knob, '+1', '⇄', 'Step: switch +1 and ~'));
@@ -1102,6 +1104,10 @@ class Radio {
         lock,
         h('p', { class: 'k-help' }, HELP[knob])));
     }
+    // the same genre picker beside the playlist (always in view; the tuner below is a fold)
+    this.plGenre = $('pl-genre');
+    this.plGenre.append(...SEEDED_GENRES.map((g) => h('option', { value: g }, g)));
+    this.plGenre.addEventListener('change', () => this.pickGenre(this.plGenre.value));
     // the playlist's own locks: the knobs that shape the family (genre, seed, step, forms)
     this.plLocks = {};
     for (const knob of ['genre', 'seed', 'step', 'forms', 'tempo', 'key']) {
@@ -1110,6 +1116,14 @@ class Radio {
       this.plLocks[knob] = b;
       $('pl-locks').append(b);
     }
+  }
+
+  /** A genre picked on either control: retune to it (the station next door), keep N, bridge the switch, update the URL. */
+  async pickGenre(genre) {
+    const k = this.state.knobs;
+    if (!k || !genre || genre === k.genre) return;
+    const ok = await this.tune({ genre }, 'Genre');
+    if (!ok) this.syncControls(); // refused or failed: the controls go back to the station's genre
   }
 
   toggleLockOf(knob) {
@@ -1141,6 +1155,11 @@ class Radio {
         c.value = v;
       } else c.value = v == null ? '' : String(v);
       if (knob === 'tempo' || knob === 'key') c.placeholder = v == null ? "the genre's" : '';
+      if (knob === 'genre' && this.plGenre) {
+        if (v && ![...this.plGenre.options].some((o) => o.value === v)) this.plGenre.append(h('option', { value: v }, v));
+        this.plGenre.value = v || '';
+        this.plGenre.disabled = !k || held.has(knob) || !!this.waiting;
+      }
       if (knob === 'forms') for (const box of c.querySelectorAll('input')) box.disabled = held.has(knob);
       else c.disabled = held.has(knob);
       for (const b of this.nudges[knob]) {
