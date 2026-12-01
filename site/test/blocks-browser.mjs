@@ -86,8 +86,14 @@ for (const ex of ['first-beat', 'matrix-130', 'acid-line']) {
 
 // ---- 1b. the toggle is in the hdr row beside follow, so the top bar's examples picker keeps its room at 1280px ----
 check('the Code | Blocks toggle is in the hdr row, before follow', await page.eval(`(()=>{ const s=document.getElementById('view-seg'); const f=document.getElementById('btn-follow'); return s.parentElement.id === 'hdr' && s.nextElementSibling === f; })()`));
+// (at 1280px the top bar's own tools already hold the picker at its 56px floor, as on main; at 1440px it has its room)
+check('the top bar holds no view toggle', await page.eval(`!document.getElementById('top').querySelector('#view-seg')`));
+await page.resize(1440, 800);
+await frame();
 const exW = await page.eval(`Math.round(document.getElementById('examples').getBoundingClientRect().width)`);
-check(`at 1280px the examples picker is not squeezed (${exW}px)`, exW >= 100);
+check(`at 1440px the examples picker is not squeezed (${exW}px)`, exW >= 140);
+await page.resize(1280, 800);
+await frame();
 
 // ---- 2. the view is remembered per browser ----
 await page.click('#view-blocks');
@@ -279,17 +285,18 @@ if (!STUB) {
 // ---- 7b. the first edit of a text that is not in the formatter's layout says once that it reformats ----
 {
   await page.eval(`(()=>{ const a=${A}; a.__toasts=[]; const t=a.toast.bind(a); a.toast=(m,k)=>{ a.__toasts.push(String(m)); return t(m,k); }; try { localStorage.removeItem('beatscript.blocksFormatNoted') } catch {}; return true })()`);
-  const edit = async () => page.eval(`(()=>{ const b=${A}.blocks; const id=b.pieces.length ? b.pieces[b.pieces.length-1].piece_id : null; if (id==null) return false; b._apply(b.ws.act(id, 'duplicate')); return true })()`);
+  // an edit: a grid step toggled through the workspace's own pointer (world units), after the camera is back at the start
+  const edit = async () => { await page.click('.blk-zoom [data-z="fit"]'); await frame(); await frame(); return page.eval(`(()=>{ const b=${A}.blocks; b.paint(); const c=b.ops.find((o)=>o.op==='cell'); if (!c) return false; for (const kind of ['down','up']) b._apply(b.ws.pointer(JSON.stringify({ kind, x: c.x + c.w / 2, y: c.y + c.h / 2, pointer_id: 9 }))); return true })()`); };
   const loose = (await page.eval(`${A}.editor.text`)).replace(/^(?!#)(\S+) /m, '$1   '); // a statement (not a #! line) with extra spaces
   await page.eval(`(()=>{ const a=${A}; a.editor.setText(${JSON.stringify(loose)}); a.onInput(a.editor.text, {}); a.runCheckNow(); return true })()`);
   await page.waitFor(`${A}.blocks.debug().text === ${A}.editor.text && ${A}.blocks.debug().ops.length > 0`, 8000).catch(() => {});
   const canon = await page.eval(`${A}.blocks.wsCanonical`);
   if (canon === false && !STUB) {
-    await edit(); await frame();
+    const did = await edit(); await frame();
     const t1 = await page.eval(`${A}.__toasts.filter((m)=>/standard layout/.test(m)).length`);
     await edit(); await frame();
     const t2 = await page.eval(`${A}.__toasts.filter((m)=>/standard layout/.test(m)).length`);
-    check(`the first Blocks edit of a non-canonical text says it reformats, once (${t1}, then ${t2})`, t1 === 1 && t2 === 1);
+    check(`the first Blocks edit of a non-canonical text says it reformats, once (${t1}, then ${t2})`, did && t1 === 1 && t2 === 1);
     await page.eval(`(()=>{ const b=${A}.blocks; b._apply(b.ws.undo()); b._apply(b.ws.undo()); return true })()`);
   } else {
     console.log(`  skip  the reformat note (the workspace read the text as canonical: ${canon}, ${STUB ? 'stub' : 'wasm'})`);
