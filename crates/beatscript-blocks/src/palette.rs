@@ -15,6 +15,7 @@ const TEMPLATES: &[(&str, &str, Tpl)] = &[
     ("Settings", "key am", Tpl::Statement),
     ("Settings", "swing 0.1", Tpl::Statement),
     ("Blocks", "section verse 8 bars {\n}\n", Tpl::Block),
+    ("Blocks", "repeat 4 every 4 bars {\n}\n", Tpl::Block),
     ("Blocks", "let groove = x ~ x ~ x ~ x ~", Tpl::Statement),
     ("Blocks", "arrange verse", Tpl::Statement),
     ("Deck", "deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~", Tpl::Statement),

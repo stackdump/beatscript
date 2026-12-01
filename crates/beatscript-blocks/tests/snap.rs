@@ -118,7 +118,7 @@ fn the_derivations_say_what_the_grammar_says() {
 fn every_palette_template_makes_a_program_that_reads() {
     let ws = Workspace::from_text("#! beatscript 2\ntempo 120\ndeck A: kick x ~ x ~\nsection a 4 bars {\n  deck A: kick x ~ x ~\n}\narrange a\n").unwrap();
     let p = ws.palette();
-    assert_eq!(p.items.len(), 19, "every template builds");
+    assert_eq!(p.items.len(), 20, "every template builds");
     for (_, id) in &p.items {
         let text = beatscript_blocks::model::piece_text(&p.tree, *id);
         let k = p.tree.get(*id).kind;

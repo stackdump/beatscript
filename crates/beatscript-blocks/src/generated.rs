@@ -48,10 +48,40 @@ pub enum PieceKind {
     Param,
     /// `(no nonterminal of its own)`
     RawValue,
+    /// `repeat`
+    Repeat,
+    /// `evolve`
+    Evolve,
+    /// `rule`, `bound`
+    Rule,
+    /// `op`
+    Op,
+    /// `assert`
+    Assert,
+    /// `wire`
+    Wire,
+    /// `use`
+    Use,
+    /// `launch`
+    Launch,
+    /// `start`
+    Start,
+    /// `emit`
+    Emit,
+    /// `sexpr`
+    Combine,
+    /// `mixitem`
+    MixItem,
+    /// `mixitem`
+    MixLine,
+    /// `station`
+    Station,
+    /// `station_line`
+    Item,
 }
 
 impl PieceKind {
-    pub const ALL: &'static [PieceKind] = &[PieceKind::Field, PieceKind::Raw, PieceKind::Comment, PieceKind::Header, PieceKind::Setting, PieceKind::Let, PieceKind::Def, PieceKind::Section, PieceKind::Arrange, PieceKind::End, PieceKind::Loop, PieceKind::DeckLine, PieceKind::Control, PieceKind::Invoke, PieceKind::Part, PieceKind::Pattern, PieceKind::Call, PieceKind::Cycle, PieceKind::Group, PieceKind::Param, PieceKind::RawValue];
+    pub const ALL: &'static [PieceKind] = &[PieceKind::Field, PieceKind::Raw, PieceKind::Comment, PieceKind::Header, PieceKind::Setting, PieceKind::Let, PieceKind::Def, PieceKind::Section, PieceKind::Arrange, PieceKind::End, PieceKind::Loop, PieceKind::DeckLine, PieceKind::Control, PieceKind::Invoke, PieceKind::Part, PieceKind::Pattern, PieceKind::Call, PieceKind::Cycle, PieceKind::Group, PieceKind::Param, PieceKind::RawValue, PieceKind::Repeat, PieceKind::Evolve, PieceKind::Rule, PieceKind::Op, PieceKind::Assert, PieceKind::Wire, PieceKind::Use, PieceKind::Launch, PieceKind::Start, PieceKind::Emit, PieceKind::Combine, PieceKind::MixItem, PieceKind::MixLine, PieceKind::Station, PieceKind::Item];
     /// The nonterminal its pieces stand for (what a slot must derive to take one).
     pub fn nonterminal(self) -> &'static str {
         match self {
@@ -76,6 +106,21 @@ impl PieceKind {
             PieceKind::Group => "atom",
             PieceKind::Param => "param",
             PieceKind::RawValue => "",
+            PieceKind::Repeat => "repeat",
+            PieceKind::Evolve => "evolve",
+            PieceKind::Rule => "rule",
+            PieceKind::Op => "op",
+            PieceKind::Assert => "assert",
+            PieceKind::Wire => "wire",
+            PieceKind::Use => "use",
+            PieceKind::Launch => "launch",
+            PieceKind::Start => "start",
+            PieceKind::Emit => "emit",
+            PieceKind::Combine => "sexpr",
+            PieceKind::MixItem => "mixitem",
+            PieceKind::MixLine => "mixitem",
+            PieceKind::Station => "station",
+            PieceKind::Item => "station_line",
         }
     }
     pub fn category(self) -> Category {
@@ -101,11 +146,26 @@ impl PieceKind {
             PieceKind::Group => Category::Pattern,
             PieceKind::Param => Category::Value,
             PieceKind::RawValue => Category::Raw,
+            PieceKind::Repeat => Category::Structure,
+            PieceKind::Evolve => Category::Structure,
+            PieceKind::Rule => Category::Part,
+            PieceKind::Op => Category::Part,
+            PieceKind::Assert => Category::Structure,
+            PieceKind::Wire => Category::Structure,
+            PieceKind::Use => Category::Structure,
+            PieceKind::Launch => Category::Structure,
+            PieceKind::Start => Category::Structure,
+            PieceKind::Emit => Category::Structure,
+            PieceKind::Combine => Category::Structure,
+            PieceKind::MixItem => Category::Control,
+            PieceKind::MixLine => Category::Control,
+            PieceKind::Station => Category::Structure,
+            PieceKind::Item => Category::Structure,
         }
     }
     /// A statement stacks vertically (top notch, bottom tab); any other piece plugs into a slot.
     pub fn is_statement(self) -> bool {
-        matches!(self, PieceKind::Raw | PieceKind::Comment | PieceKind::Setting | PieceKind::Let | PieceKind::Def | PieceKind::Section | PieceKind::Arrange | PieceKind::End | PieceKind::Loop | PieceKind::DeckLine | PieceKind::Control | PieceKind::Invoke)
+        matches!(self, PieceKind::Raw | PieceKind::Comment | PieceKind::Setting | PieceKind::Let | PieceKind::Def | PieceKind::Section | PieceKind::Arrange | PieceKind::End | PieceKind::Loop | PieceKind::DeckLine | PieceKind::Control | PieceKind::Invoke | PieceKind::Repeat | PieceKind::Evolve | PieceKind::Rule | PieceKind::Assert | PieceKind::Wire | PieceKind::Use | PieceKind::Launch | PieceKind::Start | PieceKind::Emit | PieceKind::MixLine | PieceKind::Station | PieceKind::Item)
     }
 }
 
@@ -365,12 +425,12 @@ pub const COVERAGE: &[(&str, &str)] = &[
     ("choose", "field"),
     ("weight", "field"),
     ("action", "inline"),
-    ("engine", "raw"),
+    ("engine", "inline"),
     ("change", "inline"),
     ("span", "inline"),
     ("value", "field"),
-    ("do", "raw"),
-    ("doval", "raw"),
+    ("do", "field"),
+    ("doval", "field"),
     ("shape", "field"),
     ("lfo", "field"),
     ("wave", "field"),
@@ -403,43 +463,63 @@ pub const COVERAGE: &[(&str, &str)] = &[
     ("def_line", "inline"),
     ("invoke", "piece:Invoke"),
     ("tokens", "field"),
-    ("repeat", "raw"),
-    ("body_line", "raw"),
+    ("repeat", "piece:Repeat"),
+    ("body_line", "inline"),
     ("section", "piece:Section"),
     ("arrange", "piece:Arrange"),
-    ("arr_end", "raw"),
-    ("start", "raw"),
-    ("launch", "raw"),
+    ("arr_end", "inline"),
+    ("start", "piece:Start"),
+    ("launch", "piece:Launch"),
     ("sexpr", "field"),
     ("end", "piece:End"),
     ("loop", "piece:Loop"),
     ("arrange_block", "raw"),
-    ("ref", "raw"),
-    ("seed", "raw"),
-    ("gen", "raw"),
-    ("gen_param", "raw"),
-    ("stored", "raw"),
-    ("structure", "raw"),
-    ("template", "raw"),
-    ("binding", "raw"),
-    ("source", "raw"),
-    ("notes", "raw"),
-    ("form", "raw"),
-    ("track", "raw"),
-    ("type", "raw"),
-    ("emit", "raw"),
-    ("evolve", "raw"),
-    ("sing", "raw"),
-    ("wire", "raw"),
-    ("assert", "raw"),
+    ("ref", "field"),
+    ("seed", "field"),
+    ("gen", "field"),
+    ("gen_param", "field"),
+    ("stored", "field"),
+    ("structure", "field"),
+    ("template", "field"),
+    ("binding", "field"),
+    ("source", "field"),
+    ("notes", "field"),
+    ("form", "field"),
+    ("track", "field"),
+    ("type", "field"),
+    ("emit", "piece:Emit"),
+    ("wire", "piece:Wire"),
+    ("port", "field"),
+    ("evolve", "piece:Evolve"),
+    ("rule", "piece:Rule"),
+    ("op", "piece:Op"),
+    ("bound", "piece:Rule"),
+    ("duck", "inline"),
+    ("db", "field"),
+    ("time", "field"),
+    ("mix", "inline"),
+    ("mixitem", "piece:MixItem"),
+    ("band", "field"),
+    ("sing", "inline"),
+    ("lyric", "field"),
+    ("assert", "piece:Assert"),
+    ("subject", "field"),
+    ("clock", "field"),
+    ("leveldeck", "field"),
+    ("lfactor", "field"),
+    ("lop", "field"),
+    ("ldeck", "field"),
+    ("levelexpr", "field"),
+    ("lterm", "field"),
+    ("use", "piece:Use"),
+    ("use_source", "field"),
+    ("station", "piece:Station"),
+    ("station_line", "piece:Item"),
+    ("step", "field"),
     ("sample", "raw"),
     ("cue", "raw"),
-    ("use", "raw"),
     ("set", "raw"),
-    ("station", "raw"),
     ("import", "raw"),
-    ("duck", "raw"),
-    ("mix", "raw"),
 ];
 
 /// The terminals of each production a piece kind stands for: the fixed words on its pieces.
@@ -454,8 +534,22 @@ pub const TERMINALS: &[(&str, &[&str])] = &[
     ("let", &["=", "let"]),
     ("def", &["(", ")", ",", ":", "def", "in", "out", "{", "}"]),
     ("invoke", &["(", ")", ","]),
+    ("repeat", &["bars", "every", "repeat", "{", "}"]),
     ("section", &["bars", "from", "section", "{", "}"]),
     ("arrange", &[":", "arrange", "from"]),
+    ("start", &["start"]),
+    ("launch", &["(", ")", "16", "32", "8", "bar", "launch", "next", "on", "pad", "phrase"]),
     ("end", &["after", "at", "bar", "end"]),
     ("loop", &["loop"]),
+    ("emit", &["emit", "out"]),
+    ("wire", &["->", ".", "wire"]),
+    ("evolve", &["bars", "every", "evolve", "{", "}"]),
+    ("rule", &["%", ":", "deck", "gen", "when", "|"]),
+    ("op", &["<", ">", "fast", "fill", "invert", "octave", "reverse", "rotate", "seed=", "slow", "thin", "transpose"]),
+    ("bound", &["==", ">", ">=", "for", "gen", "gens", "stop", "when"]),
+    ("mixitem", &["db", "eq", "level", "master", "pan"]),
+    ("assert", &["!=", "(", ")", "<", "<=", "==", ">", ">=", "assert", "beside", "during", "ends", "in", "key", "length", "level", "never", "on", "period", "±"]),
+    ("use", &["as", "restricted", "use"]),
+    ("station", &["station", "{", "}"]),
+    ("station_line", &["forms", "from", "next"]),
 ];

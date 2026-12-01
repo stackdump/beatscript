@@ -32,7 +32,7 @@ fn snapshot_a_section_with_calls_and_a_ramp() {
 
 #[test]
 fn snapshot_raw_and_comments() {
-    snapshot("raw-comments", "#! beatscript 2\n# a note\ntempo 120  # fast\nsection a 4 bars {\n  deck A: kick x ~ x ~\n  evolve every 4 bars {\n    kick: rotate 1\n    for 4 gens\n  }\n}\narrange a\n");
+    snapshot("raw-comments", "#! beatscript 2\n# a note\ntempo 120  # fast\nsection a 4 bars {\n  deck A: kick x ~ x ~\n  evolve every 4 bars {\n    kick: rotate 1\n    for 4 gens\n  }\n}\narrange {\n  a\n}\n");
 }
 
 #[test]

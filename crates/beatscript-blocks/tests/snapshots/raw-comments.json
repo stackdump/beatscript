@@ -2,8 +2,8 @@
   "bounds": {
     "x": 374.0,
     "y": 20.0,
-    "w": 195.20001,
-    "h": 359.0
+    "w": 199.02002,
+    "h": 433.0
   },
   "ops": [
     {
@@ -123,8 +123,8 @@
     },
     {
       "op": "path",
-      "piece_id": 17,
-      "d": "M378 122 L388 122 L391 127 L403 127 L406 122 L565.2 122 Q569.2 122 569.2 126 L569.2 152 Q569.2 156 565.2 156 L422 156 L419 161 L407 161 L404 156 L394 156 Q390 156 390 160 L390 320 Q390 324 394 324 L404 324 L407 329 L419 329 L422 324 L565.2 324 Q569.2 324 569.2 328 L569.2 336 Q569.2 340 565.2 340 L406 340 L403 345 L391 345 L388 340 L378 340 Q374 340 374 336 L374 126 Q374 122 378 122 Z",
+      "piece_id": 24,
+      "d": "M378 122 L388 122 L391 127 L403 127 L406 122 L569 122 Q573 122 573 126 L573 152 Q573 156 569 156 L422 156 L419 161 L407 161 L404 156 L394 156 Q390 156 390 160 L390 368 Q390 372 394 372 L404 372 L407 377 L419 377 L422 372 L569 372 Q573 372 573 376 L573 384 Q573 388 569 388 L406 388 L403 393 L391 393 L388 388 L378 388 Q374 388 374 384 L374 126 Q374 122 378 122 Z",
       "fill": "#9466e8ff",
       "stroke": "#6a49a7ff",
       "stroke_width": 1.0,
@@ -132,13 +132,13 @@
       "bbox": {
         "x": 374.0,
         "y": 122.0,
-        "w": 195.20001,
-        "h": 218.0
+        "w": 199.01999,
+        "h": 266.0
       }
     },
     {
       "op": "text",
-      "piece_id": 17,
+      "piece_id": 24,
       "x": 382.0,
       "y": 143.55,
       "text": "section",
@@ -208,7 +208,7 @@
     },
     {
       "op": "text",
-      "piece_id": 17,
+      "piece_id": 24,
       "x": 483.51,
       "y": 143.55,
       "text": "bars",
@@ -219,7 +219,7 @@
     },
     {
       "op": "text",
-      "piece_id": 17,
+      "piece_id": 24,
       "x": 513.6,
       "y": 143.55,
       "text": "{",
@@ -401,84 +401,162 @@
     },
     {
       "op": "path",
-      "piece_id": 16,
-      "d": "M394 248 L404 248 L407 253 L419 253 L422 248 L557.2 248 Q561.2 248 561.2 252 L561.2 320 Q561.2 324 557.2 324 L422 324 L419 329 L407 329 L404 324 L394 324 Q390 324 390 320 L390 252 Q390 248 394 248 Z",
-      "fill": "#a3a8aeff",
-      "stroke": "#75787dff",
-      "stroke_width": 1.0,
-      "category": "raw",
-      "bbox": {
-        "x": 390.0,
-        "y": 248.0,
-        "w": 171.20001,
-        "h": 76.0
-      }
-    },
-    {
-      "op": "text",
-      "piece_id": 16,
-      "x": 400.0,
-      "y": 266.2,
-      "text": "evolve every 4 bars {",
-      "size": 12.0,
-      "color": "#1f2328ff",
-      "bold": false,
-      "mono": true
-    },
-    {
-      "op": "text",
-      "piece_id": 16,
-      "x": 400.0,
-      "y": 282.2,
-      "text": "  kick: rotate 1",
-      "size": 12.0,
-      "color": "#1f2328ff",
-      "bold": false,
-      "mono": true
-    },
-    {
-      "op": "text",
-      "piece_id": 16,
-      "x": 400.0,
-      "y": 298.2,
-      "text": "  stop when gen == 4",
-      "size": 12.0,
-      "color": "#1f2328ff",
-      "bold": false,
-      "mono": true
-    },
-    {
-      "op": "text",
-      "piece_id": 16,
-      "x": 400.0,
-      "y": 314.2,
-      "text": "}",
-      "size": 12.0,
-      "color": "#1f2328ff",
-      "bold": false,
-      "mono": true
-    },
-    {
-      "op": "path",
-      "piece_id": 19,
-      "d": "M378 340 L388 340 L391 345 L403 345 L406 340 L490 340 Q494 340 494 344 L494 370 Q494 374 490 374 L406 374 L403 379 L391 379 L388 374 L378 374 Q374 374 374 370 L374 344 Q374 340 378 340 Z",
+      "piece_id": 23,
+      "d": "M394 248 L404 248 L407 253 L419 253 L422 248 L561 248 Q565 248 565 252 L565 278 Q565 282 561 282 L438 282 L435 287 L423 287 L420 282 L410 282 Q406 282 406 286 L406 352 Q406 356 410 356 L420 356 L423 361 L435 361 L438 356 L561 356 Q565 356 565 360 L565 368 Q565 372 561 372 L422 372 L419 377 L407 377 L404 372 L394 372 Q390 372 390 368 L390 252 Q390 248 394 248 Z",
       "fill": "#9466e8ff",
       "stroke": "#6a49a7ff",
       "stroke_width": 1.0,
       "category": "structure",
       "bbox": {
-        "x": 374.0,
-        "y": 340.0,
-        "w": 120.0,
-        "h": 34.0
+        "x": 390.0,
+        "y": 248.0,
+        "w": 175.01999,
+        "h": 124.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 23,
+      "x": 398.0,
+      "y": 269.55,
+      "text": "evolve",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 23,
+      "x": 441.09,
+      "y": 269.55,
+      "text": "every",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 16,
+      "d": "M488.1 255 L490.1 255 A10 10 0 0 1 490.1 275 L488.1 275 A10 10 0 0 1 488.1 255 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 478.07,
+        "y": 255.0,
+        "w": 22.0,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 16,
+      "x": 485.07,
+      "y": 269.2,
+      "text": "4",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "text",
+      "piece_id": 23,
+      "x": 505.07,
+      "y": 269.55,
+      "text": "bars",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 23,
+      "x": 535.16003,
+      "y": 269.55,
+      "text": "{",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 20,
+      "d": "M410 282 L420 282 L423 287 L435 287 L438 282 L538 282 Q542 282 542 286 L542 318 Q542 322 538 322 L438 322 L435 327 L423 327 L420 322 L410 322 Q406 322 406 318 L406 286 Q406 282 410 282 Z",
+      "fill": "#2f9fb8ff",
+      "stroke": "#217284ff",
+      "stroke_width": 1.0,
+      "category": "part",
+      "bbox": {
+        "x": 406.0,
+        "y": 282.0,
+        "w": 136.01,
+        "h": 40.0
+      }
+    },
+    {
+      "op": "path",
+      "piece_id": 17,
+      "d": "M424 292 L440.4 292 A10 10 0 0 1 440.4 312 L424 312 A10 10 0 0 1 424 292 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 414.0,
+        "y": 292.0,
+        "w": 36.44,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 17,
+      "x": 421.0,
+      "y": 306.2,
+      "text": "kick",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 20,
+      "x": 452.44,
+      "y": 306.55,
+      "text": ":",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 19,
+      "d": "M467.1 288 L528 288 Q534 288 534 294 L534 310 Q534 316 528 316 L467.1 316 Q461.1 316 461.1 310 L461.1 294 Q461.1 288 467.1 288 Z",
+      "fill": "#2f9fb8ff",
+      "stroke": "#217284ff",
+      "stroke_width": 1.0,
+      "category": "part",
+      "bbox": {
+        "x": 461.08002,
+        "y": 288.0,
+        "w": 72.93,
+        "h": 28.0
       }
     },
     {
       "op": "text",
       "piece_id": 19,
-      "x": 382.0,
-      "y": 361.55,
-      "text": "arrange",
+      "x": 467.08002,
+      "y": 306.55,
+      "text": "rotate",
       "size": 13.0,
       "color": "#ffffffff",
       "bold": false,
@@ -487,14 +565,14 @@
     {
       "op": "path",
       "piece_id": 18,
-      "d": "M440.3 347 L442.3 347 A10 10 0 0 1 442.3 367 L440.3 367 A10 10 0 0 1 440.3 347 Z",
+      "d": "M516 292 L518 292 A10 10 0 0 1 518 312 L516 312 A10 10 0 0 1 516 292 Z",
       "fill": "#ffffffff",
       "stroke": "#b7b7b7ff",
       "stroke_width": 1.0,
       "category": "value",
       "bbox": {
-        "x": 430.29,
-        "y": 347.0,
+        "x": 506.01,
+        "y": 292.0,
         "w": 22.0,
         "h": 20.0
       }
@@ -502,13 +580,135 @@
     {
       "op": "text",
       "piece_id": 18,
-      "x": 437.29,
-      "y": 361.2,
-      "text": "a",
+      "x": 513.01,
+      "y": 306.2,
+      "text": "1",
       "size": 12.0,
       "color": "#24292fff",
       "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 22,
+      "d": "M410 322 L420 322 L423 327 L435 327 L438 322 L553 322 Q557 322 557 326 L557 352 Q557 356 553 356 L438 356 L435 361 L423 361 L420 356 L410 356 Q406 356 406 352 L406 326 Q406 322 410 322 Z",
+      "fill": "#2f9fb8ff",
+      "stroke": "#217284ff",
+      "stroke_width": 1.0,
+      "category": "part",
+      "bbox": {
+        "x": 406.0,
+        "y": 322.0,
+        "w": 151.01999,
+        "h": 34.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 22,
+      "x": 414.0,
+      "y": 343.55,
+      "text": "stop",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
       "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 22,
+      "x": 444.09,
+      "y": 343.55,
+      "text": "when",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "text",
+      "piece_id": 22,
+      "x": 480.55,
+      "y": 343.55,
+      "text": "gen",
+      "size": 13.0,
+      "color": "#ffffffff",
+      "bold": false,
+      "mono": false
+    },
+    {
+      "op": "path",
+      "piece_id": 21,
+      "d": "M516.2 329 L539 329 A10 10 0 0 1 539 349 L516.2 349 A10 10 0 0 1 516.2 329 Z",
+      "fill": "#ffffffff",
+      "stroke": "#b7b7b7ff",
+      "stroke_width": 1.0,
+      "category": "value",
+      "bbox": {
+        "x": 506.21997,
+        "y": 329.0,
+        "w": 42.800003,
+        "h": 20.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 21,
+      "x": 513.22,
+      "y": 343.2,
+      "text": "== 4",
+      "size": 12.0,
+      "color": "#24292fff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "path",
+      "piece_id": 25,
+      "d": "M378 388 L388 388 L391 393 L403 393 L406 388 L490 388 Q494 388 494 392 L494 444 Q494 448 490 448 L406 448 L403 453 L391 453 L388 448 L378 448 Q374 448 374 444 L374 392 Q374 388 378 388 Z",
+      "fill": "#a3a8aeff",
+      "stroke": "#75787dff",
+      "stroke_width": 1.0,
+      "category": "raw",
+      "bbox": {
+        "x": 374.0,
+        "y": 388.0,
+        "w": 120.0,
+        "h": 60.0
+      }
+    },
+    {
+      "op": "text",
+      "piece_id": 25,
+      "x": 384.0,
+      "y": 406.2,
+      "text": "arrange {",
+      "size": 12.0,
+      "color": "#1f2328ff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "text",
+      "piece_id": 25,
+      "x": 384.0,
+      "y": 422.2,
+      "text": "  a",
+      "size": 12.0,
+      "color": "#1f2328ff",
+      "bold": false,
+      "mono": true
+    },
+    {
+      "op": "text",
+      "piece_id": 25,
+      "x": 384.0,
+      "y": 438.2,
+      "text": "}",
+      "size": 12.0,
+      "color": "#1f2328ff",
+      "bold": false,
+      "mono": true
     },
     {
       "op": "path",
@@ -980,12 +1180,12 @@
       "label": "120"
     },
     {
-      "piece_id": 17,
+      "piece_id": 24,
       "rect": {
         "x": 374.0,
         "y": 122.0,
-        "w": 195.20001,
-        "h": 218.0
+        "w": 199.01999,
+        "h": 266.0
       },
       "category": "structure",
       "kind": "Section",
@@ -1124,40 +1324,112 @@
       "label": "~"
     },
     {
-      "piece_id": 16,
+      "piece_id": 23,
       "rect": {
         "x": 390.0,
         "y": 248.0,
-        "w": 171.20001,
-        "h": 76.0
+        "w": 175.01999,
+        "h": 124.0
       },
-      "category": "raw",
-      "kind": "Raw",
+      "category": "structure",
+      "kind": "Evolve",
       "label": "evolve every 4 bars"
     },
     {
-      "piece_id": 19,
+      "piece_id": 16,
       "rect": {
-        "x": 374.0,
-        "y": 340.0,
-        "w": 120.0,
-        "h": 34.0
-      },
-      "category": "structure",
-      "kind": "Arrange",
-      "label": "arrange a"
-    },
-    {
-      "piece_id": 18,
-      "rect": {
-        "x": 430.29,
-        "y": 347.0,
+        "x": 478.07,
+        "y": 255.0,
         "w": 22.0,
         "h": 20.0
       },
       "category": "value",
       "kind": "Field",
-      "label": "a"
+      "label": "4"
+    },
+    {
+      "piece_id": 20,
+      "rect": {
+        "x": 406.0,
+        "y": 282.0,
+        "w": 136.01,
+        "h": 40.0
+      },
+      "category": "part",
+      "kind": "Rule",
+      "label": "kick: rotate 1"
+    },
+    {
+      "piece_id": 17,
+      "rect": {
+        "x": 414.0,
+        "y": 292.0,
+        "w": 36.44,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "kick"
+    },
+    {
+      "piece_id": 19,
+      "rect": {
+        "x": 461.08002,
+        "y": 288.0,
+        "w": 72.93,
+        "h": 28.0
+      },
+      "category": "part",
+      "kind": "Op",
+      "label": "rotate 1"
+    },
+    {
+      "piece_id": 18,
+      "rect": {
+        "x": 506.01,
+        "y": 292.0,
+        "w": 22.0,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "1"
+    },
+    {
+      "piece_id": 22,
+      "rect": {
+        "x": 406.0,
+        "y": 322.0,
+        "w": 151.01999,
+        "h": 34.0
+      },
+      "category": "part",
+      "kind": "Rule",
+      "label": "stop when gen == 4"
+    },
+    {
+      "piece_id": 21,
+      "rect": {
+        "x": 506.21997,
+        "y": 329.0,
+        "w": 42.800003,
+        "h": 20.0
+      },
+      "category": "value",
+      "kind": "Field",
+      "label": "== 4"
+    },
+    {
+      "piece_id": 25,
+      "rect": {
+        "x": 374.0,
+        "y": 388.0,
+        "w": 120.0,
+        "h": 60.0
+      },
+      "category": "raw",
+      "kind": "Raw",
+      "label": "arrange"
     }
   ]
 }
