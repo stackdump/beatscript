@@ -314,6 +314,14 @@ pub fn more_action(t: &mut Tree, action: &str, control_deck: bool) -> Option<Vec
             segs.push(child(text(t, "do", action.strip_prefix("do ")?)));
         }
         _ if control_deck => segs.push(child(text(t, "do", action))),
+        // a registry noun said without `do` (`wheel play`, `freeze on deck=A`): the noun, then what it is told
+        // (`key` is the program's key statement, read elsewhere)
+        _ if first != "key" && djlive::parse::sugar_noun(first).is_some() => {
+            segs.push(kw(first));
+            if let Some(rest) = action.strip_prefix(first).and_then(|r| r.strip_prefix(' ')) {
+                segs.push(child(text(t, "do", rest)));
+            }
+        }
         _ => return None,
     }
     Some(segs)
@@ -405,12 +413,21 @@ fn sing(t: &mut Tree, s: &str) -> Option<Vec<Seg>> {
 /// for statements).
 pub type LineFn = fn(&mut Tree, &str) -> Option<u32>;
 
+/// A repeat's count or bar span: written out, or a def's `$name` (filled in when the def is called).
+fn is_count(s: &str) -> bool {
+    s.parse::<u32>().is_ok() || s.strip_prefix('$').is_some_and(vocab::is_name)
+}
+
+fn count(t: &mut Tree, s: &str) -> u32 {
+    t.field("INT", s, if s.starts_with('$') { FieldKind::Text } else { FieldKind::Number })
+}
+
 pub fn block_head(t: &mut Tree, head: &str) -> Option<(PieceKind, &'static str, Vec<Seg>, &'static str, Option<LineFn>)> {
     let w: Vec<&str> = head.split(' ').collect();
     match w.as_slice() {
-        ["repeat", n] if n.parse::<u32>().is_ok() => Some((PieceKind::Repeat, "repeat", vec![kw("repeat"), child(t.field("INT", n, FieldKind::Number))], "body_line", None)),
-        ["repeat", n, "every", m, "bars"] if n.parse::<u32>().is_ok() && m.parse::<u32>().is_ok() => {
-            let (a, b) = (t.field("INT", n, FieldKind::Number), t.field("INT", m, FieldKind::Number));
+        ["repeat", n] if is_count(n) => Some((PieceKind::Repeat, "repeat", vec![kw("repeat"), child(count(t, n))], "body_line", None)),
+        ["repeat", n, "every", m, "bars"] if is_count(n) && is_count(m) => {
+            let (a, b) = (count(t, n), count(t, m));
             Some((PieceKind::Repeat, "repeat", vec![kw("repeat"), child(a), kw("every"), child(b), kw("bars")], "body_line", None))
         }
         ["evolve", "every", n, "bars"] if n.parse::<u32>().is_ok() => {

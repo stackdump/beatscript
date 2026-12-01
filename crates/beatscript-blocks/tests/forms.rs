@@ -176,3 +176,22 @@ fn named_and_bare_arrange_blocks_and_their_tails() {
         assert!(t.live().iter().all(|id| t.get(*id).kind != PieceKind::Raw), "{src}");
     }
 }
+
+/// "dubstep 140 v4" (site/examples): its def repeats count in `$bars` and `$rate`, and its sections say `wheel play`
+/// with no `do`. Both were raw text; both are pieces, and the program keeps its CID.
+#[test]
+fn param_counted_repeats_and_bare_registry_lines_are_pieces() {
+    let src = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/examples/hand-dubstep-140-v4.beatscript")).unwrap();
+    let env = beatscript_blocks::env::env();
+    let w = Workspace::from_text(&src).unwrap();
+    assert_eq!(w.to_text(), djlive::format::format(&src, &env).unwrap());
+    assert_eq!(w.cid(), beatscript_blocks::env::cid_of(&src).unwrap());
+    let t = w.tree();
+    let raw: Vec<String> = t.live().into_iter().filter(|id| matches!(t.get(*id).kind, PieceKind::Raw | PieceKind::RawValue)).map(|id| piece_text(t, id)).collect();
+    assert!(raw.is_empty(), "raw in dubstep v4: {raw:?}");
+    let rep = find(&w, PieceKind::Repeat, "repeat $bars every $rate bars");
+    let fields: Vec<String> = t.get(rep).children().iter().filter(|c| t.get(**c).kind == PieceKind::Field).map(|c| t.get(*c).text.clone()).collect();
+    assert_eq!(fields, ["$bars", "$rate"]);
+    let wheel = find(&w, PieceKind::Control, "wheel key transpose=1");
+    assert!(matches!(&t.get(wheel).segs[0].kind, SegKind::Kw(k) if k == "wheel"), "the noun leads the piece");
+}

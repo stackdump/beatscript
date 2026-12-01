@@ -400,14 +400,20 @@ Also real pieces (src/forms.rs), each a block of its own colour with its words a
   a row under its body: `loop`, `loop 4`, `loop 4 then outro end` (the count a number field, the coda's sections a row of
   names), `then NAME` for a named one; `end`, the default, is what the formatter prints as nothing. The printer and the
   layout give any statement block a foot in the same way.
+- a repeat in a def counted by the def's parameters (`repeat $bars every $rate bars { ... }`): the same block, its
+  `$name` counts text fields.
+- a registry noun said without `do` and without a timing (`wheel play`, `wheel key transpose=1`): a Control piece, the
+  noun as its label and what it is told as a text field (with a timing, `at bar 3: wheel key root=F`, it already was).
 
 Still grey **raw** pieces (their text kept exactly, editable as text, never lost): a deck line whose parts are music from elsewhere (`kick seed(techno, 42)[17..18]`), a part that holds a `choose` or a string
 (a raw value), and `set`, `sample`, `cue` and `import` (host-only lines none of the corpus's web programs use). A raw
 piece still snaps where its statement would.
 
-Coverage today (`cargo test -p beatscript-blocks --test census -- --nocapture` prints it): over the examples and 20
-`generate` outputs, 2104 of 2106 statements are modelled (99.9%; it was 1625 of 1800, 90%, before the forms above, and 99.2% before the
-arrange blocks), and `generate`'s programs have no raw piece at all. The census test holds a floor of 99.5%.
+Coverage today (`cargo test -p beatscript-blocks --test census -- --nocapture` prints it): over the examples, the site's
+own examples (`site/examples`, what beatscript.app's picker opens) and 20 `generate` outputs, 2518 of 2520 statements
+are modelled (99.9%; it was 1625 of 1800, 90%, before the forms above, 99.2% before the arrange blocks, and 99.3% when
+the site's examples joined the corpus, before the `$`-counted repeats and the bare registry lines), and `generate`'s
+programs have no raw piece at all. The census test holds a floor of 99.5%.
 
 ## Invariants the tests hold
 

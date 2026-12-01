@@ -2,12 +2,18 @@
 #![allow(dead_code)]
 
 pub fn examples() -> Vec<(String, String)> {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/beatscript");
+    let mut out = dir_programs(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/beatscript"), "");
+    // the site's own examples: what beatscript.app opens from its example list
+    out.extend(dir_programs(concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/examples"), "site/"));
+    out
+}
+
+fn dir_programs(dir: &str, prefix: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut paths: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().and_then(|x| x.to_str()) == Some("beatscript")).collect();
     paths.sort();
     for p in paths {
-        out.push((p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap()));
+        out.push((format!("{prefix}{}", p.file_name().unwrap().to_string_lossy()), std::fs::read_to_string(&p).unwrap()));
     }
     out
 }
