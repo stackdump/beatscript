@@ -83,9 +83,10 @@ A program is a tree of **pieces**. Every piece has:
 
 - `id: u32`. Ids are stable for the life of a `Workspace`, across edits and undo.
 - `kind: PieceKind`. This is generated from the grammar's nonterminals (see "Generated from grammar.ebnf" below):
-  `Setting`, `Let`, `Def`, `Section`, `Arrange`, `End`, `Loop`, `DeckLine`, `Control`, `Invoke` (statements); `Part`,
-  `Pattern`, `Call`, `Cycle`, `Group`, `Param`, `Field` (values); `Comment`, `Header`; and `Raw` / `RawValue` for text that
-  v1 does not model (see "What v1 covers").
+  `Setting`, `Let`, `Def`, `Section`, `Arrange`, `End`, `Loop`, `DeckLine`, `Control`, `Invoke`, `Repeat`, `Evolve`,
+  `Rule`, `Assert`, `Wire`, `Use`, `Launch`, `Start`, `Emit`, `MixLine`, `Station`, `Item` (statements); `Part`,
+  `Pattern`, `Call`, `Cycle`, `Group`, `Param`, `Field`, `Op`, `Combine`, `MixItem` (values); `Comment`, `Header`; and
+  `Raw` / `RawValue` for text that is not modelled (see "What v1 covers").
 - `category: Category`. This sets the fill colour: `Settings`, `Structure`, `Deck`, `Part`, `Pattern`, `Control`, `Value`,
   `Comment`, `Raw`.
 - `connectors`. A **statement** piece has a top notch and a bottom tab and stacks vertically. A **value** piece has a left
@@ -270,7 +271,8 @@ lock, so a git dependency from `djmobile` keeps its own resolution. UniFFI is a 
 The hand-written part is `src/codegen.rs`'s `KINDS` and `COVERAGE` tables. `tests/drift.rs` regenerates the file and fails
 if it differs from the checked-in copy, if a nonterminal reachable from `statement` through v1's productions has no
 decision, or if a decision names a nonterminal the grammar no longer has. (Adding the drift test found the music-from-
-elsewhere productions, `seed`, `gen`, `template` and the rest, which are now raw.)
+elsewhere productions, `seed`, `gen`, `template` and the rest; they are one field's text where a piece names them, as in
+`section x from ...` and `arrange from ...`.)
 
 How a program becomes pieces (`src/build.rs`, `src/model.rs`): the text is formatted, then read line by line along the
 canonical layout. Every piece prints its own text, and a piece whose printing is not exactly the line it was read from is
@@ -279,26 +281,43 @@ to raw containers and then raw top-level chunks if it does not. So the round tri
 
 ## What v1 covers
 
-Pieces: `tempo`, `swing` and `key` settings (a tempo ramp too); `let`; `def` with its body and its calls; `section` with
-its body; deck lines (`deck A: ...`) with their parts; a part's role, `/INT`, params (`inst=`, `kit=`, `vel=`, `oct=`,
-`len=` and the other `pname`s) and pattern; the pattern's terms, including `e()`, `arp()`, `markov()`, `degrade()`,
-`rotate()`, `every()`, `<...>` cycles, `[...]` groups, Roman numerals and degrees; `master:` controls, including `filter`
-and `reverb` and their ramps; and `arrange`.
+Pieces: `tempo`, `swing` and `key` settings (a tempo ramp too); `let`; `def` with its body and its calls, and with typed
+ports (`def walker(oct) in: chords out: bass {`, its `emit` lines, and `wire a.out -> b.chords`); `section` with its body,
+and `section NAME from <ref>`; deck lines (`deck A: ...`) with their parts; a part's role, `/INT`, params (`inst=`, `kit=`,
+`vel=`, `oct=`, `len=` and the other `pname`s) and pattern; the pattern's terms, including `e()`, `arp()`, `markov()`,
+`degrade()`, `rotate()`, `every()`, `<...>` cycles, `[...]` groups, Roman numerals and degrees; `master:` controls,
+including `filter` and `reverb` and their ramps; and `arrange`, also named (`arrange open: intro drop then set`, with its
+`then`/`loop [N]`/`end` tail), `arrange from <seed | template | gen>`, and `stack(...)`/`then(...)` as pieces of their own.
 
-v2, shown as grey **raw** pieces (their text kept exactly, editable as text, never lost): `evolve`, `sing` and vocals, the
-`control` deck, and everything else that v1 does not model (`set`, `station`, `assert`, `wire`, `use`, `import`, `sample`,
-`cue`, `launch`, `start`, `repeat`, `mix`, `duck`, `do`, macros and engine moves, the arrange-mutation blocks, named
-arrangements, `end at`/`end after`, `section ... from`, defs with typed ports, and parts whose music comes from elsewhere:
-`seed(...)`, `gen`, stored CIDs, templates). A raw piece still snaps where its statement would. A part that is
-`stack(...)`, `then(...)` or holds a `choose` or a string is a grey raw value in its deck line.
+Also real pieces (src/forms.rs), each a block of its own colour with its words as labels and its values as fields:
 
-Coverage today: over the 57 example programs and 20 `generate` outputs, 1625 of 1800 statements are modelled (90%). In
-`generate`'s programs the only raw pieces are `evolve` blocks.
+- `repeat N { ... }` and `repeat N every M bars { ... }`: a C-block like `section`, its body a stack of statements (`$i`,
+  the pass, is written in the fields of the lines inside).
+- `evolve every N bars { ... }`: a C-block whose body is its rules (`bass: rotate <2 -4> | octave <1 0>`, each op a piece,
+  `when gen % 4 == 0`) and its bound (`for 8 gens`, `stop when gen == 8`).
+- `mix { A level 0.8, master level 0.9 }` on one line, and a `mix {` block of item lines; `duck B under A.kick 6db
+  attack=5ms release=120ms`; both with a timing or `control:` before them.
+- the control deck: `[timing:] control: ...` with its engine moves (`crossfader`, `tempo`, `move <MOVE> on A over 4 bars`,
+  `macro riser on A over 8 bars`, `swap pairs`), and `do` lines (`do vocoder set ...`, and a registry noun said with no
+  `do`, such as `freeze phrase bars=1`, after `control:` or a timing), the line after the noun one text field.
+- `sing <lyric | @phrase | name> on ROLE bars= key= voice=`, after `deck X:` or on its own.
+- `assert ...` (the claim one field), `use restricted`, `use <source> as NAME`, `start NAME`,
+  `launch NAME on pad(N) next phrase 16`, `end at bar N`, `end after NAME`, and a `station { ... }` with its lines.
+
+Still grey **raw** pieces (their text kept exactly, editable as text, never lost): the arrange-mutation blocks
+(`arrange { ... } loop 6 then outro end`: the tail after the closing brace has no place on a C-block's foot yet), a deck
+line whose parts are music from elsewhere (`kick seed(techno, 42)[17..18]`), a part that holds a `choose` or a string
+(a raw value), and `set`, `sample`, `cue` and `import` (host-only lines none of the corpus's web programs use). A raw
+piece still snaps where its statement would.
+
+Coverage today (`cargo test -p beatscript-blocks --test census -- --nocapture` prints it): over the examples and 20
+`generate` outputs, 1930 of 1946 statements are modelled (99.2%; it was 1625 of 1800, 90%, before the forms above), and
+`generate`'s programs have no raw piece at all. The census test holds a floor of 98.5%.
 
 ## Invariants the tests hold
 
 - `tests/roundtrip.rs`: for every `examples/*.beatscript` and 20 `generate` outputs across genres,
-  `Workspace::from_text(t)?.cid() == cid(t)`, and `to_text()` equals `format(t)`. In `generate`'s programs only v2 is raw.
+  `Workspace::from_text(t)?.cid() == cid(t)`, and `to_text()` equals `format(t)`. `generate`'s programs have no raw piece.
   A pick-up and a drop back in place (by pointer, over 300 pieces of the corpus) changes nothing.
 - `tests/snap.rs`: property tests over the corpus. For pseudo-random (piece, place) pairs, a move is refused when
   `snap::accepts` says no; when it says yes it is made only if the program still reads; undo puts each one back, and
@@ -310,6 +329,9 @@ Coverage today: over the 57 example programs and 20 `generate` outputs, 1625 of 
 - `tests/layout.rs`: snapshot tests of the display list for three small programs (`BLESS=1` rewrites them), and that
   every layout of the corpus draws closed `M L Q A Z` paths and lays out every printed piece.
 - `tests/drift.rs`: the generated file matches the grammar, and v1's coverage has no gap.
+- `tests/forms.rs`: every `repeat` is a block whose body is pieces (and a statement dragged into one lands in its body,
+  the text reading back to the same CID); the other forms above are pieces, not raw, with the CID unchanged.
+- `tests/census.rs`: what is still raw over the corpus, by its first word, and the coverage floor.
 - `tests/wasm/smoke.mjs`: the built WASM package under node.
 
 Build and test on a build host (gir or workbit), not valoper: `cargo test -p beatscript-blocks`, `cargo build -p

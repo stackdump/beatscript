@@ -167,6 +167,21 @@ fn raw(t: &mut Tree, lines: &[SrcLine], from: usize, to: usize, depth: usize) ->
 /// A section or a def, its body read as statements.
 fn container(t: &mut Tree, lines: &[SrcLine], open: usize, close: usize, depth: usize, mode: Mode) -> Option<u32> {
     let head = lines[open].code.strip_suffix('{')?.trim_end();
+    if let Some((kind, nt, mut segs, accepts, line_fn)) = crate::forms::block_head(t, head) {
+        let mut j = open + 1;
+        let body = match line_fn {
+            None => block(t, lines, &mut j, close, depth + 1, mode),
+            Some(f) => item_block(t, lines, open + 1, close, depth + 1, f)?,
+        };
+        segs.push(kw("{"));
+        segs.push(Seg { sp: true, kind: SegKind::Stack { items: body, accepts } });
+        let id = t.alloc(kind, nt);
+        let p = t.get_mut(id);
+        p.segs = segs;
+        p.comment = lines[open].comment.clone();
+        p.close_comment = lines[close].comment.clone();
+        return Some(id);
+    }
     let w: Vec<&str> = head.split(' ').collect();
     let (kind, mut segs, accepts) = if w.len() == 4 && w[0] == "section" && w[3] == "bars" && vocab::is_name(w[1]) && w[2].parse::<u32>().is_ok() {
         let name = t.field("NAME", w[1], FieldKind::Name);
@@ -209,6 +224,40 @@ fn container(t: &mut Tree, lines: &[SrcLine], open: usize, close: usize, depth: 
     Some(id)
 }
 
+/// The lines of a block whose body is not statements (an evolve's rules, a mix's items, a station's lines), each read by
+/// `f`; `None` when one does not read (the whole block is then raw).
+fn item_block(t: &mut Tree, lines: &[SrcLine], from: usize, to: usize, depth: usize, f: crate::forms::LineFn) -> Option<Vec<u32>> {
+    let mut out = Vec::new();
+    let mut blank = false;
+    for l in &lines[from..to] {
+        if l.text.trim().is_empty() {
+            blank = true;
+            continue;
+        }
+        if l.indent != depth * 2 || l.code.ends_with('{') {
+            return None;
+        }
+        let id = if l.code.is_empty() {
+            let id = t.alloc(PieceKind::Comment, "statement");
+            let p = t.get_mut(id);
+            p.text = l.comment.clone().unwrap_or_default();
+            p.field = Some(FieldKind::Text);
+            id
+        } else {
+            let id = f(t, &l.code)?;
+            t.get_mut(id).comment = l.comment.clone();
+            if piece_text(t, id) != l.text[l.indent..] {
+                return None;
+            }
+            id
+        };
+        t.get_mut(id).blank_before = blank;
+        blank = false;
+        out.push(id);
+    }
+    Some(out)
+}
+
 pub fn kw(s: &str) -> Seg {
     Seg { sp: true, kind: SegKind::Kw(s.to_string()) }
 }
@@ -225,7 +274,15 @@ pub fn statement(t: &mut Tree, code: &str) -> Option<u32> {
     match first {
         "tempo" | "swing" | "key" => setting(t, code),
         "let" => let_(t, code),
-        "arrange" => arrange(t, code),
+        "arrange" => arrange(t, code).or_else(|| crate::forms::arrange(t, code)),
+        "assert" => crate::forms::assert(t, code),
+        "wire" => crate::forms::wire(t, code),
+        "use" => crate::forms::use_(t, code),
+        "start" => crate::forms::start(t, code),
+        "launch" => crate::forms::launch(t, code),
+        "emit" => crate::forms::emit(t, code),
+        "section" => crate::forms::section_from(t, code),
+        "end" if code != "end" => crate::forms::end(t, code),
         "end" | "loop" if code == first => {
             let k = if first == "end" { PieceKind::End } else { PieceKind::Loop };
             let id = t.alloc(k, k.nonterminal());
@@ -492,37 +549,76 @@ fn arg(t: &mut Tree, s: &str, role: &str) -> Option<u32> {
 fn control(t: &mut Tree, code: &str) -> Option<u32> {
     let mut segs = Vec::new();
     let mut rest = code;
-    // a timing before the target
-    let starts_target = |r: &str| r.starts_with("master: ") || (r.starts_with("deck ") && r.split_once(": ").is_some_and(|(d, _)| vocab::is_deck(&d[5..])));
+    // a timing, then a target, each optional: `[timing:] [master: | deck X: | control:] action`
+    let starts_target = |r: &str| r.starts_with("master: ") || r.starts_with("control: ") || (r.starts_with("deck ") && r.split_once(": ").is_some_and(|(d, _)| vocab::is_deck(&d[5..])));
+    let mut timed = false;
     if !starts_target(rest) {
-        let (timing, after) = split_top_word(rest, ": ")?;
-        if !vocab::is_timing(timing) || !starts_target(after) {
-            return None;
+        if let Some((timing, after)) = split_top_word(rest, ": ") {
+            if vocab::is_timing(timing) {
+                segs.push(Seg { sp: true, kind: SegKind::Child(t.field("timing", timing, FieldKind::Text)) });
+                segs.push(glued(SegKind::Kw(":".into())));
+                rest = after;
+                timed = true;
+            }
         }
-        segs.push(Seg { sp: true, kind: SegKind::Child(t.field("timing", timing, FieldKind::Text)) });
-        segs.push(glued(SegKind::Kw(":".into())));
-        rest = after;
     }
+    let mut target = true;
+    let mut control_deck = false;
     if let Some(r) = rest.strip_prefix("master: ") {
         segs.push(kw("master:"));
         rest = r;
-    } else {
-        let (d, r) = rest.strip_prefix("deck ")?.split_once(": ")?;
+    } else if let Some(r) = rest.strip_prefix("control: ") {
+        segs.push(kw("control:"));
+        rest = r;
+        control_deck = true;
+    } else if let Some((d, r)) = rest.strip_prefix("deck ").and_then(|x| x.split_once(": ")).filter(|(d, _)| vocab::is_deck(d)) {
         segs.push(kw("deck"));
         segs.push(child(t.field("deck", d, FieldKind::Choice { options: vec!["A".into(), "B".into()] })));
         segs.push(glued(SegKind::Kw(":".into())));
         rest = r;
+    } else {
+        target = false;
     }
     let (action, guard) = match split_top_word(rest, " when ") {
         Some((a, g)) => (a, Some(g)),
         None => (rest, None),
     };
+    // the engine moves, `do`, `duck`, `mix` and `sing` (forms.rs); with no timing and no target only these read here
+    let more = if !target || control_deck || matches!(action.split(' ').next(), Some("sing" | "do" | "duck" | "mix" | "crossfader" | "move" | "swap")) {
+        crate::forms::more_action(t, action, control_deck)
+    } else {
+        None
+    };
+    if let Some(m) = more {
+        segs.extend(m);
+        if let Some(g) = guard {
+            segs.push(kw("when"));
+            segs.push(child(t.field("cguard", g, FieldKind::Text)));
+        }
+        let id = t.alloc(PieceKind::Control, "headed");
+        t.get_mut(id).segs = segs;
+        return Some(id);
+    }
+    if !target && !timed || control_deck {
+        return None;
+    }
     let w: Vec<&str> = action.splitn(3, ' ').collect();
     let (words, change) = match w.as_slice() {
         ["filter", "off" | "open"] => (action.to_string(), None),
         ["filter", "lp" | "hp", c] => (format!("filter {}", w[1]), Some(*c)),
         [a, ..] if vocab::CHANGE_ACTIONS.contains(a) && w.len() >= 2 => (a.to_string(), Some(&action[a.len() + 1..])),
         [a] if vocab::BARE_ACTIONS.contains(a) => (a.to_string(), None),
+        // a timed registry line with no target (`at bar 128: wheel level db=-8`): a `do` noun said without `do`
+        [a, ..] if timed && !target && vocab::is_name(a) && !vocab::is_reserved(a) => {
+            segs.push(child(t.field("do", action, FieldKind::Text)));
+            if let Some(g) = guard {
+                segs.push(kw("when"));
+                segs.push(child(t.field("cguard", g, FieldKind::Text)));
+            }
+            let id = t.alloc(PieceKind::Control, "headed");
+            t.get_mut(id).segs = segs;
+            return Some(id);
+        }
         _ => return None,
     };
     for word in words.split(' ') {
