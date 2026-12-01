@@ -6,7 +6,12 @@ path, status, size, duration and a keyed hash of the IP, 30 days kept): `<data>/
 
     analytics.py rollup  [--data DIR] [--include-today] [--force]   raw log -> <data>/analytics/day-YYYYMMDD.json
     analytics.py query   summary|routes|errors|days  [range]          read the rollups (read-only)
+    analytics.py purge   (--all | --from YYYYMMDD [--to YYYYMMDD]) [--dry-run]   delete reviewed rollups
     analytics.py compose [--url URL]                                  GET /api/admin/stats (the Compose counters)
+
+Retention: a rollup never outlives the raw log it came from (RETENTION_DAYS = 30, the /privacy "Server logs"
+period). Every `rollup` run deletes day-*.json older than that, and `purge` removes totals once they have been
+looked at; reading (`query`) never deletes.
 
 A rollup file holds COUNTS ONLY. The hashed address is used in memory to count distinct visitors and is never
 written; a count of distinct visitors cannot be added across days (the same person is counted once a day), so a
@@ -31,6 +36,7 @@ DEFAULT_DATA = os.path.expanduser("~/Workspace/btw-bitwrap-io/data")
 DEFAULT_COMPOSE_URL = "http://127.0.0.1:18099/api/admin/stats"
 ENV_FILE = os.path.expanduser("~/.env-services/btw-bitwrap")
 
+RETENTION_DAYS = 30       # the raw access log's period on /privacy; a rollup is never kept longer
 TOP_ROUTES = 150          # routes kept per day; the rest are summed into "(other)"
 TOP_404 = 25              # scanner probes kept per day, by count, 120 characters each
 HIST_EXACT = 1000         # latency histogram: exact milliseconds below this, 100 ms buckets above
@@ -242,14 +248,30 @@ def _atomic_write(path: str, doc: dict) -> None:
     os.replace(tmp, path)
 
 
+def _rollup_days(outdir: str) -> list[str]:
+    if not os.path.isdir(outdir):
+        return []
+    return sorted(f[4:12] for f in os.listdir(outdir) if re.fullmatch(r"day-\d{8}\.json", f))
+
+
+def prune(outdir: str, today: str, keep: int = RETENTION_DAYS) -> list[str]:
+    """Delete rollups older than the raw log's retention: keeps the last `keep` UTC days including today."""
+    first = (dt.datetime.strptime(today, "%Y%m%d") - dt.timedelta(days=keep - 1)).strftime("%Y%m%d")
+    gone = [d for d in _rollup_days(outdir) if d < first]
+    for d in gone:
+        os.remove(os.path.join(outdir, f"day-{d}.json"))
+    return gone
+
+
 def cmd_rollup(a) -> int:
     data = os.path.expanduser(a.data)
     logdir, outdir = os.path.join(data, "log-rs"), os.path.join(data, "analytics")
+    today = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d")
+    pruned = prune(outdir, today)  # runs even when there is no log to roll up
     if not os.path.isdir(logdir):
         print(f"no access log directory: {logdir}", file=sys.stderr)
         return 2
     os.makedirs(outdir, exist_ok=True)
-    today = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d")
     done = []
     for day in _days_in(logdir):
         if day == today and not a.include_today:
@@ -271,7 +293,33 @@ def cmd_rollup(a) -> int:
         doc["rolled_at"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         _atomic_write(dst, doc)
         done.append({"day": day, "requests": doc["requests"], "partial": doc["partial"]})
-    print(json.dumps({"ok": True, "rolled": done, "dir": outdir}, separators=(",", ":")))
+    print(json.dumps({"ok": True, "rolled": done, "pruned": pruned, "dir": outdir}, separators=(",", ":")))
+    return 0
+
+
+# ---------------------------------------------------------------- purge
+
+def cmd_purge(a) -> int:
+    """Remove rollups once reviewed. Needs --all or --from; --dry-run lists without deleting."""
+    outdir = os.path.join(os.path.expanduser(a.data), "analytics")
+    days = _rollup_days(outdir)
+    if a.all:
+        sel = days
+    elif a.frm:
+        for v in (a.frm, a.to):
+            if v and not re.fullmatch(r"\d{8}", v):
+                print(json.dumps({"error": "--from/--to are YYYYMMDD"}))
+                return 2
+        sel = [d for d in days if a.frm <= d <= (a.to or "99999999")]
+    else:
+        print(json.dumps({"error": "purge needs --all or --from YYYYMMDD [--to YYYYMMDD]"}))
+        return 2
+    if not a.dry_run:
+        for d in sel:
+            os.remove(os.path.join(outdir, f"day-{d}.json"))
+    print(json.dumps({"ok": True, "dry_run": a.dry_run, "purged" if not a.dry_run else "would_purge": sel,
+                      "remaining": [d for d in days if d not in sel] if not a.dry_run else days},
+                     separators=(",", ":")))
     return 0
 
 
@@ -451,10 +499,15 @@ def main(argv=None) -> int:
     q.add_argument("--all", action="store_true")
     q.add_argument("--limit", type=int, default=25)
     q.add_argument("--class", dest="cls")
+    pg = sub.add_parser("purge")
+    pg.add_argument("--all", action="store_true")
+    pg.add_argument("--from", dest="frm")
+    pg.add_argument("--to")
+    pg.add_argument("--dry-run", action="store_true")
     c = sub.add_parser("compose")
     c.add_argument("--url", default=DEFAULT_COMPOSE_URL)
     a = ap.parse_args(argv)
-    return {"rollup": cmd_rollup, "query": cmd_query, "compose": cmd_compose}[a.cmd](a)
+    return {"rollup": cmd_rollup, "query": cmd_query, "purge": cmd_purge, "compose": cmd_compose}[a.cmd](a)
 
 
 if __name__ == "__main__":

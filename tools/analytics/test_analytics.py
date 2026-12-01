@@ -73,5 +73,36 @@ class T(unittest.TestCase):
             self.assertEqual(a.q_routes(docs, 3, None)["routes"][0]["n"], 2)
             self.assertEqual(a.q_errors(docs, 5)["status_counts"]["500"], 1)
 
+class Retention(unittest.TestCase):
+    def _mk(self, days):
+        t = tempfile.mkdtemp()
+        os.makedirs(f"{t}/analytics")
+        for d in days:
+            open(f"{t}/analytics/day-{d}.json", "w").write(json.dumps({"day": d}))
+        return t
+
+    def test_prune_keeps_30_days(self):
+        t = self._mk(["20261031", "20261101", "20261102", "20261201"])
+        gone = a.prune(f"{t}/analytics", "20261201")  # keeps 20261102..20261201
+        self.assertEqual(gone, ["20261031", "20261101"])
+        self.assertEqual(a._rollup_days(f"{t}/analytics"), ["20261102", "20261201"])
+
+    def test_rollup_prunes_even_without_log(self):
+        t = self._mk(["20200101"])
+        a.main(["--data", t, "rollup"])
+        self.assertEqual(a._rollup_days(f"{t}/analytics"), [])
+
+    def test_purge_range_all_dry_run_and_query_never_deletes(self):
+        t = self._mk(["20261128", "20261129", "20261130"])
+        self.assertEqual(a.main(["--data", t, "query", "days"]), 0)
+        self.assertEqual(len(a._rollup_days(f"{t}/analytics")), 3)
+        a.main(["--data", t, "purge", "--all", "--dry-run"])
+        self.assertEqual(len(a._rollup_days(f"{t}/analytics")), 3)
+        self.assertEqual(a.main(["--data", t, "purge"]), 2)  # no range: refused
+        a.main(["--data", t, "purge", "--from", "20261129", "--to", "20261129"])
+        self.assertEqual(a._rollup_days(f"{t}/analytics"), ["20261128", "20261130"])
+        a.main(["--data", t, "purge", "--all"])
+        self.assertEqual(a._rollup_days(f"{t}/analytics"), [])
+
 if __name__ == "__main__":
     unittest.main()
