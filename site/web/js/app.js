@@ -262,6 +262,8 @@ export class App {
       e.preventDefault();
       this.play('eval');
     } else if (e.key === 'Escape') {
+      // in Blocks, Escape on a focused piece steps back out of it (blocks.js), and nothing else
+      if (this.blocks && this.blocks.shown && this.blocks.focus != null && e.target === this.blocks.canvas) return;
       if (this.el['btn-menu'].getAttribute('aria-expanded') === 'true') this.setMenu(false);
       else if (!this.el.drawer.hidden || this.pop) this.closePanel();
       else this.stop();

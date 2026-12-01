@@ -10,7 +10,7 @@ use crate::layout::{self, Ctx, Geo, Layouter, Target};
 use crate::model::{print, Place, Ranges, SegKind, TopStack, Tree};
 use crate::palette::{graft, Palette};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How far a pointer moves before a press is a drag.
 const DRAG_SLOP: f32 = 5.0;
@@ -42,6 +42,10 @@ struct Press {
     cell: Option<layout::CellHit>,
     palette_item: Option<PieceId>,
     drag: Option<Drag>,
+    /// A press on a collapse toggle (it never drags).
+    toggle: Option<PieceId>,
+    /// A press on a breadcrumb: the piece it focuses (0: the program).
+    crumb: Option<PieceId>,
 }
 
 pub struct Workspace {
@@ -63,6 +67,10 @@ pub struct Workspace {
     /// On a narrow viewport the palette is its tabs until one is tapped.
     palette_open: bool,
     diag_cache: RefCell<Option<(String, Diagnostics)>>,
+    /// The piece the view is focused on (only it is laid out); none: the program.
+    focus: Option<PieceId>,
+    /// The pieces drawn collapsed. A view state, like the camera: the text and the CID never depend on it.
+    collapsed: BTreeSet<PieceId>,
 }
 
 impl Workspace {
@@ -91,6 +99,8 @@ impl Workspace {
             playhead: None,
             palette_open: false,
             diag_cache: RefCell::new(None),
+            focus: None,
+            collapsed: BTreeSet::new(),
         };
         ws.reprint();
         ws.relayout();
@@ -147,6 +157,122 @@ impl Workspace {
         Effects { error: Some(format!("no palette group {group:?}")), ..Effects::default() }
     }
 
+    /// The piece the view is focused on; `None`: the whole program.
+    pub fn focus(&self) -> Option<PieceId> {
+        self.focus
+    }
+
+    /// Focus the view on a piece of the program (`None`: back to the whole program). Only that piece is laid out, at the
+    /// program's origin under a breadcrumb back out; dragging, snapping and editing work inside it as anywhere. The focused
+    /// piece itself does not drag (it is the view). A tap on a nested piece does the same (`pointer`). Refused for a piece
+    /// that is not in the program, or that is a field.
+    pub fn set_focus(&mut self, id: Option<PieceId>) -> Effects {
+        if let Some(i) = id {
+            match self.tree.try_get(i) {
+                Some(p) if self.tree.live().contains(&i) && !matches!(p.kind, PieceKind::Field | PieceKind::Header) => {}
+                _ => return Effects { error: Some("no such piece to focus on".into()), ..Effects::default() },
+            }
+        }
+        let changed = self.focus != id;
+        self.focus = id;
+        if changed {
+            self.selected = None;
+            self.presses.clear();
+            self.relayout();
+        }
+        Effects { redraw: changed, focus_changed: changed, ..Effects::default() }
+    }
+
+    /// The pieces drawn collapsed (those that are still in the program).
+    pub fn collapsed(&self) -> Vec<PieceId> {
+        let live = self.tree.live();
+        self.collapsed.iter().copied().filter(|id| live.contains(id)).collect()
+    }
+
+    /// Draw a container piece collapsed to one row (or open again). Its text and the CID do not change, and it is not an
+    /// undo step. A piece with no collapse toggle (see `PieceBox.collapsible`) is refused.
+    pub fn set_collapsed(&mut self, id: PieceId, collapsed: bool) -> Effects {
+        if !self.tree.live().contains(&id) {
+            return Effects { error: Some("no such piece in the program".into()), ..Effects::default() };
+        }
+        if collapsed && !self.can_collapse(id) {
+            return Effects { error: Some("that piece has nothing inside to fold away".into()), ..Effects::default() };
+        }
+        let changed = if collapsed { self.collapsed.insert(id) } else { self.collapsed.remove(&id) };
+        if changed {
+            self.relayout();
+        }
+        Effects { redraw: changed, ..Effects::default() }
+    }
+
+    /// Collapse a piece that is open, open one that is collapsed.
+    pub fn toggle_collapsed(&mut self, id: PieceId) -> Effects {
+        let now = self.collapsed.contains(&id);
+        self.set_collapsed(id, !now)
+    }
+
+    fn can_collapse(&self, id: PieceId) -> bool {
+        let none = BTreeSet::new();
+        let marks = BTreeMap::new();
+        let cx = Ctx { tree: &self.tree, marks: &marks, selected: None, key: None, playhead: None, collapsed: &none, focus: None, toggles: true };
+        Layouter::new(&cx).collapsible(id)
+    }
+
+    /// Is `id` inside `outer` (strictly)?
+    fn inside(&self, id: PieceId, outer: PieceId) -> bool {
+        let mut cur = id;
+        while let Some(p) = self.tree.parent_of(cur) {
+            if p == outer {
+                return true;
+            }
+            cur = p;
+        }
+        false
+    }
+
+    /// The pieces `id` is inside, outermost first.
+    fn ancestors(&self, id: PieceId) -> Vec<PieceId> {
+        let mut out = Vec::new();
+        let mut cur = id;
+        while let Some(p) = self.tree.parent_of(cur) {
+            out.push(p);
+            cur = p;
+        }
+        out.reverse();
+        out
+    }
+
+    /// A piece a tap focuses on: the innermost container at the tap that sits inside another piece (and is not the focus).
+    fn zoom_target(&self, id: PieceId) -> Option<PieceId> {
+        let mut cur = Some(id);
+        while let Some(c) = cur {
+            if Some(c) == self.focus {
+                return None;
+            }
+            let p = self.tree.get(c);
+            let container = !matches!(p.kind, PieceKind::Field | PieceKind::RawValue | PieceKind::Header | PieceKind::Comment | PieceKind::Raw | PieceKind::Param)
+                && p.children().iter().any(|k| self.tree.try_get(*k).is_some());
+            let nested = self.tree.parent_of(c).is_some();
+            if container {
+                return nested.then_some(c);
+            }
+            cur = self.tree.parent_of(c);
+        }
+        None
+    }
+
+    /// After a change: a focus whose piece is gone goes back to the program.
+    fn keep_focus(&mut self, fx: &mut Effects) {
+        if let Some(f) = self.focus {
+            if !self.tree.live().contains(&f) {
+                self.focus = None;
+                fx.focus_changed = true;
+                fx.redraw = true;
+                self.relayout();
+            }
+        }
+    }
+
     /// The geometry of the last layout (for tests and hosts that want to find a piece).
     pub fn geometry(&self) -> &Geo {
         &self.geo
@@ -189,11 +315,34 @@ impl Workspace {
             }
         }
         let key = self.program_key();
-        let cx = Ctx { tree: &self.tree, marks: &marks, selected: self.selected, key: key.clone(), playhead: self.playhead };
+        let focus = self.focus.filter(|f| self.tree.try_get(*f).is_some());
+        let cx = Ctx { tree: &self.tree, marks: &marks, selected: self.selected, key: key.clone(), playhead: self.playhead, collapsed: &self.collapsed, focus, toggles: true };
         let mut lo = Layouter::new(&cx);
         let mut bounds = Rect::default();
         let vrect = Rect::new(viewport.x, viewport.y, viewport.w, viewport.h);
+        if let Some(f) = focus {
+            // the focused piece alone, where the program would start, under the breadcrumb
+            let (x, y) = (layout::ORIGIN.0, layout::ORIGIN.1 + layout::CRUMB_BAR);
+            for a in self.ancestors(f) {
+                let ap = self.tree.get(a);
+                if !ap.is_statement() {
+                    lo.cats.push(ap.category());
+                }
+            }
+            let (w, h) = lo.size(f);
+            if self.tree.get(f).is_statement() {
+                lo.statement(f, x, y);
+            } else {
+                lo.value(f, x, y);
+            }
+            lo.cats.clear();
+            bounds = Rect::new(x, y, w, h);
+            lo.geo.stacks.push(bounds);
+        }
         for si in 0..self.tree.stacks.len() {
+            if focus.is_some() {
+                break;
+            }
             let before = lo.ops.len();
             let r = lo.stack(si);
             lo.geo.stacks.push(r);
@@ -228,7 +377,8 @@ impl Workspace {
             ops.push(Op::Path { piece_id: 0, d: layout::rect_path(panel), fill: Rgba(0xf6f8faf0), stroke: Rgba(0xd0d7deff), stroke_width: 1.0, category: Category::Raw, bbox: panel });
             geo.palette_panel = panel;
             let pmarks = BTreeMap::new();
-            let pcx = Ctx { tree: &self.palette.tree, marks: &pmarks, selected: None, key, playhead: None };
+            let none = BTreeSet::new();
+            let pcx = Ctx { tree: &self.palette.tree, marks: &pmarks, selected: None, key, playhead: None, collapsed: &none, focus: None, toggles: false };
             let mut pl = Layouter::new(&pcx);
             // the group tabs, wrapped
             let mut groups: Vec<&str> = Vec::new();
@@ -264,6 +414,46 @@ impl Workspace {
             }
             ops.append(&mut pl.ops);
         }
+        // the breadcrumb out of a focus, pinned along the top of the view right of the palette
+        let mut crumbs = Vec::new();
+        if let Some(f) = focus {
+            let left = viewport.x + geo.palette_panel.w;
+            let bar = Rect::new(left, viewport.y, (viewport.w - geo.palette_panel.w).max(0.0), layout::CRUMB_BAR);
+            ops.push(Op::Path { piece_id: 0, d: layout::rect_path(bar), fill: Rgba(0xf6f8faf0), stroke: Rgba(0xd0d7deff), stroke_width: 1.0, category: Category::Raw, bbox: bar });
+            let mut chain: Vec<(PieceId, String)> = vec![(0, "Program".into())];
+            for a in self.ancestors(f).into_iter().chain(std::iter::once(f)) {
+                chain.push((a, self.crumb_label(a)));
+            }
+            let width = |l: &str| crate::metrics::text_width(l, 12.0, false) + 18.0;
+            let sep = 16.0;
+            let room = bar.w - 24.0;
+            // too long: drop the steps after "Program" (the outermost first) behind an ellipsis, keeping the focus
+            let mut elided = false;
+            while chain.len() > 2 && chain.iter().map(|(_, l)| width(l) + sep).sum::<f32>() + if elided { width("\u{2026}") + sep } else { 0.0 } > room {
+                chain.remove(1);
+                elided = true;
+            }
+            let (mut x, y) = (left + 12.0, viewport.y + 9.0);
+            for (i, (id, label)) in chain.iter().enumerate() {
+                if i > 0 {
+                    ops.push(Op::Text { piece_id: 0, x: x + 3.0, y: y + 16.0, text: "\u{203a}".into(), size: 14.0, color: Rgba(0x57606aff), bold: false, mono: false });
+                    x += sep;
+                    if i == 1 && elided {
+                        ops.push(Op::Text { piece_id: 0, x, y: y + 15.0, text: "\u{2026}".into(), size: 12.0, color: Rgba(0x57606aff), bold: false, mono: false });
+                        x += width("\u{2026}") - 10.0;
+                        ops.push(Op::Text { piece_id: 0, x: x + 3.0, y: y + 16.0, text: "\u{203a}".into(), size: 14.0, color: Rgba(0x57606aff), bold: false, mono: false });
+                        x += sep;
+                    }
+                }
+                let last = i == chain.len() - 1;
+                let r = Rect::new(x, y, width(label), 22.0);
+                ops.push(Op::Path { piece_id: 0, d: layout::pill(r), fill: Rgba(if last { 0x24292fff } else { 0xeaeef2ff }), stroke: Rgba(0xd0d7deff), stroke_width: 1.0, category: Category::Raw, bbox: r });
+                ops.push(Op::Text { piece_id: 0, x: r.x + 9.0, y: r.y + 15.0, text: label.clone(), size: 12.0, color: Rgba(if last { 0xffffffff } else { 0x24292fff }), bold: last, mono: false });
+                geo.crumbs.push((*id, r));
+                crumbs.push(Crumb { piece_id: *id, label: label.clone(), rect: r });
+                x += r.w;
+            }
+        }
         // the trash
         let trash = Rect::new(viewport.x + viewport.w - layout::TRASH - 14.0, viewport.y + viewport.h - layout::TRASH - 14.0, layout::TRASH, layout::TRASH);
         let hot = self.presses.values().any(|p| p.drag.as_ref().is_some_and(|d| d.over_trash));
@@ -282,11 +472,40 @@ impl Workspace {
                 if label.chars().count() > 80 {
                     label = label.chars().take(79).collect::<String>() + "\u{2026}";
                 }
-                PieceBox { piece_id: *id, rect: geo.rects[id], category: p.category(), kind: format!("{:?}", p.kind), label }
+                let collapsible = geo.toggles.iter().any(|(t, _)| t == id);
+                let collapsed = collapsible && self.collapsed.contains(id) && focus != Some(*id);
+                PieceBox { piece_id: *id, rect: geo.rects[id], category: p.category(), kind: format!("{:?}", p.kind), label, collapsible, collapsed }
             })
             .collect();
+        let palette_panel = geo.palette_panel;
         self.geo = geo;
-        DisplayList { bounds, ops, palette_ids, trash, pieces }
+        DisplayList { bounds, ops, palette_ids, trash, pieces, focus, crumbs, palette_panel }
+    }
+
+    /// A breadcrumb's words for a piece: what it is, shortly (`section verse`, `deck B`, `melody`, `degrade()`, `<…>`,
+    /// `[…]`), so the whole way out usually fits along the top of the view.
+    fn crumb_label(&self, id: PieceId) -> String {
+        let p = self.tree.get(id);
+        let text = crate::model::piece_text(&self.tree, id);
+        let first = text.trim_start().lines().next().unwrap_or("").trim_end_matches(" {").to_string();
+        let words: Vec<&str> = first.split_whitespace().collect();
+        let short = match p.kind {
+            PieceKind::Call => format!("{}()", first.split('(').next().unwrap_or("").trim()),
+            PieceKind::Cycle => "<\u{2026}>".to_string(),
+            PieceKind::Group => "[\u{2026}]".to_string(),
+            PieceKind::Pattern => "pattern".to_string(),
+            PieceKind::Part => words.first().map(|w| w.to_string()).unwrap_or_default(),
+            PieceKind::DeckLine | PieceKind::Control => first.split(':').next().unwrap_or("").trim().to_string(),
+            _ if p.is_statement() => words.iter().take(2).copied().collect::<Vec<_>>().join(" "),
+            _ => words.join(" "),
+        };
+        if short.chars().count() > 20 {
+            short.chars().take(19).collect::<String>() + "\u{2026}"
+        } else if short.is_empty() {
+            format!("{:?}", p.kind).to_lowercase()
+        } else {
+            short
+        }
     }
 
     /// The text of the program's `key` setting, if it has one at the top level.
@@ -503,7 +722,8 @@ impl Workspace {
         }
     }
 
-    /// Select a piece and ask the host to bring it into view (a link in a hint was followed).
+    /// Select a piece and ask the host to bring it into view (a link in a hint was followed). Not `focus`: that is the
+    /// click-to-zoom view state (`set_focus`).
     pub fn reveal(&mut self, id: PieceId) -> Effects {
         if !self.tree.live().contains(&id) {
             return Effects { error: Some("no such piece in the program".into()), ..Effects::default() };
@@ -580,12 +800,22 @@ impl Workspace {
 
     fn down(&mut self, ev: PointerEvent) -> Effects {
         let (x, y) = (ev.x, ev.y);
-        let mut press = Press { x0: x, y0: y, piece: None, cell: None, palette_item: None, drag: None };
+        let mut press = Press { x0: x, y0: y, piece: None, cell: None, palette_item: None, drag: None, toggle: None, crumb: None };
+        if let Some(c) = self.geo.crumb_at(x, y) {
+            press.crumb = Some(c);
+            self.presses.insert(ev.pointer_id, press);
+            return Effects { hit: true, cursor: Cursor::Pointer, ..Effects::default() };
+        }
         if self.show_palette && self.geo.palette_panel.contains(x, y) {
             press.palette_item = self.geo.palette.iter().find(|(_, r)| r.contains(x, y)).map(|(id, _)| *id);
             let grab = press.palette_item.is_some();
             self.presses.insert(ev.pointer_id, press);
             return Effects { hit: true, cursor: if grab { Cursor::Grab } else { Cursor::Default }, ..Effects::default() };
+        }
+        if let Some(t) = self.geo.toggle_at(x, y) {
+            press.toggle = Some(t);
+            self.presses.insert(ev.pointer_id, press);
+            return Effects { hit: true, cursor: Cursor::Pointer, ..Effects::default() };
         }
         if let Some(c) = self.geo.cell_at(x, y).cloned() {
             press.piece = self.tree.parent_of(c.pattern);
@@ -638,6 +868,12 @@ impl Workspace {
             return Some(Drag { items: vec![id], statement, before, dx: press.x0 - r.x, dy: press.y0 - r.y, x: press.x0, y: press.y0, h: r.h, target: None, over_trash: false, origin: None });
         }
         let root = self.draggable(press.piece?)?;
+        // in a focus only what is inside the focused piece moves: the focused piece is the view
+        if let Some(f) = self.focus {
+            if !self.inside(root, f) {
+                return None;
+            }
+        }
         let r = *self.geo.rects.get(&root)?;
         let origin = self.tree.place_of(root);
         let items = self.detach(root)?;
@@ -790,6 +1026,16 @@ impl Workspace {
         if press.palette_item.is_some() {
             return Effects { hit: true, ..Effects::default() };
         }
+        if let Some(c) = press.crumb {
+            let mut fx = self.set_focus(if c == 0 { None } else { Some(c) });
+            fx.hit = true;
+            return fx;
+        }
+        if let Some(t) = press.toggle {
+            let mut fx = self.toggle_collapsed(t);
+            fx.hit = true;
+            return fx;
+        }
         if let Some((g, _)) = self.geo.palette_tabs.iter().find(|(_, r)| r.contains(ev.x, ev.y)).cloned() {
             let mut fx = self.set_palette_group(&g);
             fx.hit = true;
@@ -814,6 +1060,12 @@ impl Workspace {
         if let Some(req) = self.edit_request(id) {
             self.selected = Some(id);
             return Effects { redraw: true, hit: true, edit: Some(req), cursor: Cursor::Text, ..Effects::default() };
+        }
+        // a tap on a piece inside another: the view focuses on it (a breadcrumb leads back out)
+        if let Some(z) = self.zoom_target(id) {
+            let mut fx = self.set_focus(Some(z));
+            fx.hit = true;
+            return fx;
         }
         self.selected = self.draggable(id).or(Some(id));
         Effects { redraw: true, hit: true, ..Effects::default() }
@@ -855,6 +1107,8 @@ impl Workspace {
                 }
                 None => return self.reject(before, "that place is gone".into()),
             }
+        } else if d.statement && self.focus.is_some() {
+            return self.reject(before, "drop it in a slot here, or go back out to the program (the breadcrumb) to put it on the canvas".into());
         } else if d.statement {
             if let Some(p) = self.tree.pieces.get_mut(&d.items[0]) {
                 p.blank_before = false;
@@ -894,6 +1148,7 @@ impl Workspace {
             self.redo.clear();
         }
         self.relayout();
+        self.keep_focus(&mut fx);
         Ok(fx)
     }
 
@@ -1044,7 +1299,9 @@ impl Workspace {
         self.presses.clear();
         self.reprint();
         self.relayout();
-        Effects { redraw: true, text_changed: self.text != old, ..Effects::default() }
+        let mut fx = Effects { redraw: true, text_changed: self.text != old, ..Effects::default() };
+        self.keep_focus(&mut fx);
+        fx
     }
 
     pub fn can_undo(&self) -> bool {

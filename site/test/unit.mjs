@@ -4021,7 +4021,7 @@ test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a poi
   // a wheel pans; Ctrl+wheel (a trackpad pinch) zooms
   assert.deepEqual(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: 30, deltaMode: 0, cx: 0, cy: 0 }), { x: 0, y: 30, zoom: 1 });
   assert.ok(bm.wheel({ x: 0, y: 0, zoom: 1 }, { deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: true, cx: 0, cy: 0 }).zoom > 1);
-  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, hit: true, error: null, snapRejected: false, menu: null, clipboard: null, info: null, reveal: null });
+  assert.deepEqual(bm.effectsOf('{"text_changed":true}'), { redraw: false, textChanged: true, edit: null, cursor: null, hit: true, error: null, snapRejected: false, menu: null, clipboard: null, focusChanged: false, info: null, reveal: null });
   assert.equal(bm.effectsOf('not json').hit, true);
   assert.equal(bm.effectsOf({ hit: false }).hit, false);
   assert.equal(bm.effectsOf({ error: 'not a voice' }).error, 'not a voice');
@@ -4152,4 +4152,28 @@ test('blocks-model: the palette pieces against their pane (window.__blkBounds), 
   const pieces = [{ piece_id: 3, rect: { x: 382, y: 72, w: 10, h: 10 } }, { piece_id: 1, rect: { x: 382, y: 32, w: 10, h: 10 } }, { piece_id: bm.PALETTE_BASE + 1, rect: { x: 8, y: 0, w: 1, h: 1 } }];
   assert.deepEqual(bm.firstPiece(pieces, cam), { top: 40, left: 390 });
   assert.equal(bm.firstPiece([], cam), null);
+});
+
+test('blocks-model: a focus fits the focused piece beside the palette and under the breadcrumb; the way back out', async () => {
+  const bm = await J('blocks-model.js');
+  assert.equal(bm.effectsOf('{"focus_changed":true}').focusChanged, true);
+  assert.equal(bm.effectsOf('{}').focusChanged, false);
+  // a small piece on a wide screen: zoomed in to the cap, its left edge clear of the palette, its top under the crumbs
+  const small = { bounds: { x: 374, y: 60, w: 200, h: 40 } };
+  const c = bm.focusCamera(small, 1280, 800);
+  assert.equal(c.zoom, 2.5);
+  // at 2.5 the view is 512 wide: the palette folds to its tabs
+  assert.equal(c.x, 374 - bm.PALETTE_TABS_W - 16);
+  assert.equal(c.y, 60 - bm.CRUMB_BAR - 16);
+  // a wide piece: the zoom that fits it, never under 0.6
+  const wide = { bounds: { x: 374, y: 60, w: 1600, h: 120 } };
+  const cw = bm.focusCamera(wide, 1280, 800);
+  assert.ok(cw.zoom >= 0.6 && cw.zoom < 1, String(cw.zoom));
+  assert.ok((wide.bounds.x + wide.bounds.w - cw.x) * cw.zoom <= 1280 + 1 || cw.zoom === 0.6);
+  assert.equal(bm.focusCamera({ bounds: { x: 0, y: 0, w: 0, h: 0 } }, 1280, 800), null);
+  assert.equal(bm.focusCamera(null, 1280, 800), null);
+  // back out one step: the crumb before the last; 0 is the program
+  assert.equal(bm.crumbBack([{ piece_id: 0 }, { piece_id: 7 }, { piece_id: 9 }]), 7);
+  assert.equal(bm.crumbBack([{ piece_id: 0 }, { piece_id: 9 }]), 0);
+  assert.equal(bm.crumbBack([]), null);
 });

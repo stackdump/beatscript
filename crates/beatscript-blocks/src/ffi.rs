@@ -111,4 +111,17 @@ impl BlocksWorkspace {
     pub fn act(&self, piece_id: u32, action: String) -> String {
         json(&self.inner.lock().unwrap().act(piece_id, &action))
     }
+    /// Focus the view on a piece; None: back to the whole program. Returns Effects JSON.
+    pub fn set_focus(&self, piece_id: Option<u32>) -> String {
+        json(&self.inner.lock().unwrap().set_focus(piece_id.filter(|i| *i != 0)))
+    }
+    pub fn focus(&self) -> Option<u32> {
+        self.inner.lock().unwrap().focus()
+    }
+    pub fn set_collapsed(&self, piece_id: u32, collapsed: bool) -> String {
+        json(&self.inner.lock().unwrap().set_collapsed(piece_id, collapsed))
+    }
+    pub fn toggle_collapsed(&self, piece_id: u32) -> String {
+        json(&self.inner.lock().unwrap().toggle_collapsed(piece_id))
+    }
 }

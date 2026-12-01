@@ -16,7 +16,7 @@ import { h } from './util.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
-  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel,
+  MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel, focusCamera, crumbBack,
 } from './blocks-model.js';
 
 const PKG = '../blocks/pkg/beatscript_blocks.js';
@@ -67,8 +67,12 @@ export class BlocksView {
     this.menu = null; // the open long-press menu {el, pieceId}
     this.pieces = []; // the last layout's piece boxes (docs/blocks.md PieceBox)
     this.playhead = -1; // the step sent with set_playhead (-1: stopped)
+    this.focus = null; // the piece the view is focused on (a tap on a nested piece), from the last layout
+    this.crumbs = []; // the breadcrumb back out of it
+    this.camHome = null; // the camera before the view focused, put back when it comes out
+    this.refocus = false; // the focus changed: fit the camera at the next paint
     this.raf = 0;
-    this.canvas = h('canvas', { class: 'blk-canvas', tabindex: '0', role: 'application', 'aria-label': 'The program as blocks. Drag a piece to move it; tap a drum step to switch it, a note step to choose its note.', 'aria-describedby': 'blk-help' });
+    this.canvas = h('canvas', { class: 'blk-canvas', tabindex: '0', role: 'application', 'aria-label': 'The program as blocks. Drag a piece to move it; tap a drum step to switch it, a note step to choose its note; tap a piece inside another to zoom into it (Escape goes back out); the triangle on a block folds it.', 'aria-describedby': 'blk-help' });
     this.note = h('div', { class: 'blk-note', role: 'status', hidden: true });
     this.zoomBox = h('div', { class: 'blk-zoom' },
       h('button', { type: 'button', class: 'tb tb-sm', 'data-z': 'in', title: 'Zoom in', 'aria-label': 'Zoom in' }, '+'),
@@ -177,6 +181,9 @@ export class BlocksView {
     this._say(null);
     if (this.playhead >= 0 && typeof ws.set_playhead === 'function') { try { ws.set_playhead(this.playhead); } catch { /* an older package */ } }
     if (fresh || !this.cam) { this.cam = initialCamera(this.cssW); this.fit = true; }
+    // a new workspace starts on the whole program (its piece ids are new)
+    // (the camera before the focus comes back, unless a refit was asked for: another track, the ⌂ button)
+    if (this.focus != null) { this.focus = null; this.crumbs = []; this.root.dataset.focus = ''; if (this.camHome && !this.fit) this.cam = this.camHome; this.camHome = null; }
     this.diagnostics(true);
   }
 
@@ -230,9 +237,10 @@ export class BlocksView {
     if (fx.edit) this._openField(fx.edit);
     if (fx.menu) this._openMenu(fx.menu);
     if (fx.clipboard != null) this._copy(fx.clipboard);
+    if (fx.focusChanged) this.refocus = true;
     if (fx.info) this._say(fx.info);
     if (fx.reveal) this.cam = reveal(this.cam, fx.reveal, this.cssW, this.cssH);
-    if (fx.redraw || fx.textChanged || fx.snapRejected) this.draw();
+    if (fx.redraw || fx.textChanged || fx.snapRejected || fx.focusChanged) this.draw();
     return fx;
   }
 
@@ -254,7 +262,7 @@ export class BlocksView {
   _resize() {
     const r = this.root.getBoundingClientRect();
     // a narrow page that changed width starts over from the fitted camera (the ⌂ button's), so the program stays in view
-    if (this.cam && this.cssW && Math.abs(r.width - this.cssW) > 1 && window.innerWidth < 760) { this.cam = initialCamera(r.width); this.fit = true; }
+    if (this.cam && this.cssW && Math.abs(r.width - this.cssW) > 1 && window.innerWidth < 760) { if (this.focus != null) this.refocus = true; else { this.cam = initialCamera(r.width); this.fit = true; } }
     this.cssW = Math.max(1, r.width);
     this.cssH = Math.max(1, r.height);
     this.dpr = window.devicePixelRatio || 1;
@@ -287,6 +295,24 @@ export class BlocksView {
     this.ops = list.ops || [];
     this.bounds = list.bounds || null;
     this.pieces = Array.isArray(list.pieces) ? list.pieces : [];
+    this.focus = list.focus == null ? null : list.focus;
+    this.crumbs = Array.isArray(list.crumbs) ? list.crumbs : [];
+    if (this.refocus) {
+      // into a piece: zoom to fill the view with it (the camera before is kept); back out: that camera again
+      this.refocus = false;
+      this._closeField(false);
+      this._closeMenu();
+      let cam2 = null;
+      if (this.focus != null) {
+        if (!this.camHome) this.camHome = { ...cam };
+        cam2 = focusCamera(list, this.cssW, this.cssH);
+      } else if (this.camHome) {
+        cam2 = this.camHome;
+        this.camHome = null;
+      }
+      this.root.dataset.focus = this.focus == null ? '' : String(this.focus);
+      if (cam2) { this.cam = cam2; this.paint(); return; }
+    }
     if (this.fit) {
       // a starting camera: on a phone, the program just right of the folded palette (the crate starts it at x 374)
       this.fit = false;
@@ -399,7 +425,12 @@ export class BlocksView {
       const b = e.target.closest('button');
       if (!b || !this.cam) return;
       const z = b.dataset.z;
-      if (z === 'fit') { this.cam = initialCamera(this.cssW); this.fit = true; }
+      if (z === 'fit') {
+        // back to the start: out of any focus, the program's first stack in view
+        if (this.focus != null && this.ws && typeof this.ws.set_focus === 'function') { try { this.ws.set_focus(0); } catch { /* an older package */ } this.focus = null; this.root.dataset.focus = ''; }
+        this.camHome = null;
+        this.cam = initialCamera(this.cssW); this.fit = true;
+      }
       else this.cam = zoomAt(this.cam, this.cssW / 2, this.cssH / 2, z === 'in' ? 1.25 : 0.8);
       this.draw();
     });
@@ -493,7 +524,12 @@ export class BlocksView {
     if (!this.ws) return;
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
-    if (mod && k === 'z') {
+    if (e.key === 'Escape' && this.focus != null && typeof this.ws.set_focus === 'function') {
+      // one step back out of a focus, as the breadcrumb's last-but-one crumb does
+      e.preventDefault();
+      const back = crumbBack(this.crumbs);
+      try { this._apply(this.ws.set_focus(back == null ? 0 : back)); } catch (err) { console.warn('beatscript: blocks focus', err); }
+    } else if (mod && k === 'z') {
       e.preventDefault();
       this._apply(e.shiftKey ? this.ws.redo() : this.ws.undo());
     } else if (mod && k === 'y') {
@@ -672,7 +708,7 @@ export class BlocksView {
   /** The last display list with the camera, so a test can find a piece and the CSS point over it. */
   debug() {
     const r = this.canvas.getBoundingClientRect();
-    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, pieces: this.pieces, playhead: this.playhead, menu: this.menu ? [...this.menu.el.querySelectorAll('button')].map((b) => b.dataset.act) : null, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
+    return { view: this.view, pkg: this.pkg && this.pkg.kind, cam: this.cam, canvas: { x: r.x, y: r.y, w: r.width, h: r.height }, ops: this.ops, pieces: this.pieces, focus: this.focus, crumbs: this.crumbs, playhead: this.playhead, menu: this.menu ? [...this.menu.el.querySelectorAll('button')].map((b) => b.dataset.act) : null, text: this.wsText, error: this.note.hidden ? null : this.note.textContent };
   }
 
   /** The CSS client point over a world point (tests). */

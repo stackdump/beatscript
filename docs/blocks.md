@@ -38,6 +38,8 @@ ws.act(piece_id, "duplicate");                  // a menu action from Effects.me
 ws.set_playhead(Some(4));                       // the transport's step within the bar (Cell.playing); None: stopped
 ws.set_palette_group("Parts");                  // the palette's group (its tabs do this when tapped)
 ws.set_palette(false);                          // no palette (on by default)
+ws.set_focus(Some(id)); ws.set_focus(None);     // focus the view on a piece, or back to the program (see below)
+ws.set_collapsed(id, true); ws.toggle_collapsed(id);   // fold a container to one row (a view state, never an edit)
 ws.move_piece(id, place); ws.delete_piece(id);  // what a drop or the trash does, without a pointer (Rust only)
 ```
 
@@ -224,6 +226,38 @@ raw block). A tap anywhere else on a piece selects it (`Highlight { kind: Select
 
 `Cancel` puts a dragged piece back where it was. A host that turns a second finger into a pinch sends `cancel` for the
 first finger's press.
+
+## Focus and collapse
+
+Deep pieces are hard to read: a melody whose cycle holds a `degrade()` of a group of a cycle of a group nests the
+pattern colour seven levels deep. Three things help, and none of them is an edit (the text and the CID never change, and
+nothing goes on the undo stack):
+
+- **Focus (click-to-zoom).** A tap on a piece that sits inside another (a container: not a field, a param, a comment or a
+  raw piece) focuses the view on it, as `set_focus(Some(id))` does. Only that piece is laid out, at the program's origin
+  moved down by `CRUMB_BAR` (40), and `DisplayList.bounds` is its rectangle; `Effects.focus_changed` tells the host to fit
+  its camera to it (the web's `focusCamera`: the piece fills the view beside the palette and under the breadcrumb, zoom
+  0.6 to 2.5). `DisplayList.crumbs` is the way back out, drawn pinned along the top of the viewport right of the palette:
+  `Program` (piece 0), then each piece the focus is inside, in short words (`section verse`, `deck B`, `melody`,
+  `pattern`, `<…>`, `[…]`, `degrade()`), then the focus. A tap on a crumb focuses it; the hosts also step out one level on
+  Escape (web) and system Back (Android). A tap on a piece inside the focus goes deeper; a tap on a top-level statement
+  still selects it. In a focus only the pieces inside the focused one drag (the focused piece is the view), and a
+  statement dropped off every slot goes back instead of landing loose on a canvas that is not shown. A focus whose piece
+  is deleted goes back to the program (`focus_changed`).
+- **Collapse.** A container with real nesting has a fold toggle, a small triangle at the left of its head: a statement
+  with a body that holds something (a section, a def, a loop, a repeat, a deck line), and a call, a cycle, a group or a
+  pattern of terms with two or more pieces of its own inside (a group of plain notes has none: there is nothing to fold;
+  a pattern that is one collapsible term leaves the toggle to that term). A tap on the toggle, or `toggle_collapsed`,
+  draws it as one row: a statement's head and what its body holds (`… 2 lines`, `… 1 part`), a value's own text cut to 18
+  characters. Its insides are not laid out (no pieces, no targets). The focused piece is always drawn open.
+  `PieceBox.collapsible` and `collapsed` say which is which (Android offers Fold and Unfold as accessibility actions).
+- **Alternating shades.** A value placed directly in a value of its own category is filled with a darker shade of that
+  colour every other level (`layout::alternate`), as Scratch does, so the green levels of a deep pattern read apart.
+
+The WASM methods are `set_focus(id)` (0 or less: the program), `focus()` (0: the program), `set_collapsed(id, bool)` and
+`toggle_collapsed(id)`; UniFFI's are `setFocus(UInt?)`, `focus()`, `setCollapsed`, `toggleCollapsed`. Each returns
+Effects JSON. `tests/zoom.rs` holds all of this on that seven-deep program, and over the corpus (every collapsible piece
+folded, a dozen pieces focused per program: the text and the CID unchanged).
 
 ## Diagnostics
 

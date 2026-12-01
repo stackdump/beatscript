@@ -139,6 +139,8 @@ export function effectsOf(v) {
     menu: menuOf(e.menu),
     // the `copy` action: this text goes on the clipboard
     clipboard: typeof e.clipboard === 'string' ? e.clipboard : null,
+    // the view focused on a piece, or came back out: the host fits its camera (focusCamera) or puts its own back
+    focusChanged: !!e.focus_changed,
     // a line to say (a drum cell's tap: what the hit plays), and a world rect to bring into view (a link was followed)
     info: typeof e.info === 'string' && e.info ? e.info : null,
     reveal: e.reveal && Number.isFinite(e.reveal.x) && Number.isFinite(e.reveal.y) ? e.reveal : null,
@@ -257,4 +259,31 @@ export function firstPiece(pieces, cam) {
   if (!first) return null;
   const c = toCss(cam, first.rect.x, first.rect.y);
   return { top: c.y, left: c.x };
+}
+
+/** The crate's palette widths and the breadcrumb bar of a focus (crates/beatscript-blocks layout.rs), in world units. */
+export const PALETTE_W = 344;
+export const PALETTE_TABS_W = 96;
+export const CRUMB_BAR = 40;
+
+/**
+ * The camera for a focus (docs/blocks.md, "Focus and collapse"): the focused piece (list.bounds) zoomed to fill the view
+ * beside the palette and under the breadcrumb, between 0.6 and 2.5. The palette folds to its tabs when the zoom leaves
+ * less than NARROW_WORLD of world across, so the fit is tried both ways. null when there is nothing to fit.
+ */
+export function focusCamera(list, cssW, cssH) {
+  const b = list && list.bounds;
+  if (!b || !(b.w > 0) || !(b.h > 0) || !(cssW > 0) || !(cssH > 0)) return null;
+  const pad = 16;
+  const fit = (pw) => Math.min(cssW / (b.w + pw + 2 * pad), cssH / (b.h + CRUMB_BAR + 2 * pad));
+  let zoom = fit(PALETTE_W);
+  if (cssW / zoom < NARROW_WORLD) zoom = fit(PALETTE_TABS_W);
+  zoom = clampZoom(Math.max(0.6, Math.min(2.5, zoom)));
+  const pw = cssW / zoom < NARROW_WORLD ? PALETTE_TABS_W : PALETTE_W;
+  return { x: b.x - pw - pad, y: b.y - CRUMB_BAR - pad, zoom };
+}
+
+/** The piece a step back out of a focus goes to, from a display list's crumbs: the one before the last (0: the program). */
+export function crumbBack(crumbs) {
+  return Array.isArray(crumbs) && crumbs.length >= 2 ? crumbs[crumbs.length - 2].piece_id : null;
 }

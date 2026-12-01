@@ -104,6 +104,27 @@ pub struct DisplayList {
     /// to scroll a piece into view).
     #[serde(default)]
     pub pieces: Vec<PieceBox>,
+    /// The piece the view is focused on (`set_focus`, or a tap on a nested piece): only it is laid out, at the program's
+    /// origin, and `bounds` is its rectangle. `None`: the whole program.
+    #[serde(default)]
+    pub focus: Option<PieceId>,
+    /// The way back out of a focus, drawn pinned to the top of the viewport: the program (`piece_id` 0), then each piece
+    /// the focused one is inside, then the focused one. A tap on one focuses it. Empty with no focus.
+    #[serde(default)]
+    pub crumbs: Vec<Crumb>,
+    /// The palette's panel as drawn (zero when it is off): what a host keeps clear when it fits a focus to the view.
+    #[serde(default)]
+    pub palette_panel: Rect,
+}
+
+/// One step of the breadcrumb back out of a focus.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Crumb {
+    /// The piece this step focuses; 0 is the whole program.
+    pub piece_id: PieceId,
+    pub label: String,
+    /// Where it is drawn (world units, pinned to the viewport).
+    pub rect: Rect,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -115,6 +136,12 @@ pub struct PieceBox {
     pub kind: String,
     /// What it says: a field's value, a statement's first line.
     pub label: String,
+    /// It has a collapse toggle (a container with nesting: a section, a def, a deck line, a call, a cycle, a group).
+    #[serde(default)]
+    pub collapsible: bool,
+    /// It is drawn collapsed: one row that says what it holds.
+    #[serde(default)]
+    pub collapsed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -234,6 +261,10 @@ pub struct Effects {
     /// Put this text on the clipboard (the `copy` action).
     #[serde(default)]
     pub clipboard: Option<String>,
+    /// The focus changed (into a piece, back out, or gone with its piece): the host fits its camera to the new layout's
+    /// `bounds`, or puts back the camera it had before it went in.
+    #[serde(default)]
+    pub focus_changed: bool,
     /// A line to say, not an error (a drum cell's tap: what the hit plays).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub info: Option<String>,

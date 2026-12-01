@@ -77,6 +77,21 @@ impl WasmWorkspace {
     pub fn set_palette(&mut self, on: bool) {
         self.inner.set_palette(on)
     }
+    /// Focus the view on a piece; 0 (or a negative id): back to the whole program. Returns Effects JSON.
+    pub fn set_focus(&mut self, piece_id: i32) -> String {
+        json(&self.inner.set_focus(if piece_id <= 0 { None } else { Some(piece_id as u32) }))
+    }
+    /// The focused piece; 0: the whole program.
+    pub fn focus(&self) -> u32 {
+        self.inner.focus().unwrap_or(0)
+    }
+    /// Draw a container piece collapsed (or open). Returns Effects JSON.
+    pub fn set_collapsed(&mut self, piece_id: u32, collapsed: bool) -> String {
+        json(&self.inner.set_collapsed(piece_id, collapsed))
+    }
+    pub fn toggle_collapsed(&mut self, piece_id: u32) -> String {
+        json(&self.inner.toggle_collapsed(piece_id))
+    }
     /// Select a piece and bring it into view (a link in a field's hint). Returns Effects JSON.
     pub fn reveal(&mut self, piece_id: u32) -> String {
         json(&self.inner.reveal(piece_id))

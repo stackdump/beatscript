@@ -48,9 +48,24 @@
       }
     },
     {
+      "op": "path",
+      "piece_id": 29,
+      "d": "M381.5 74.5 L390.5 74.5 L386 80.5 Z",
+      "fill": "#ffffffff",
+      "stroke": "#ffffffff",
+      "stroke_width": 0.0,
+      "category": "structure",
+      "bbox": {
+        "x": 381.0,
+        "y": 72.0,
+        "w": 10.0,
+        "h": 10.0
+      }
+    },
+    {
       "op": "text",
       "piece_id": 29,
-      "x": 382.0,
+      "x": 396.0,
       "y": 81.55,
       "text": "section",
       "size": 13.0,
@@ -61,13 +76,13 @@
     {
       "op": "path",
       "piece_id": 2,
-      "d": "M439.5 67 L456.7 67 A10 10 0 0 1 456.7 87 L439.5 87 A10 10 0 0 1 439.5 67 Z",
+      "d": "M453.5 67 L470.7 67 A10 10 0 0 1 470.7 87 L453.5 87 A10 10 0 0 1 453.5 67 Z",
       "fill": "#ffffffff",
       "stroke": "#b7b7b7ff",
       "stroke_width": 1.0,
       "category": "value",
       "bbox": {
-        "x": 429.51,
+        "x": 443.51,
         "y": 67.0,
         "w": 37.16,
         "h": 20.0
@@ -76,7 +91,7 @@
     {
       "op": "text",
       "piece_id": 2,
-      "x": 436.51,
+      "x": 450.51,
       "y": 81.2,
       "text": "drop",
       "size": 12.0,
@@ -87,13 +102,13 @@
     {
       "op": "path",
       "piece_id": 3,
-      "d": "M481.7 67 L483.7 67 A10 10 0 0 1 483.7 87 L481.7 87 A10 10 0 0 1 481.7 67 Z",
+      "d": "M495.7 67 L497.7 67 A10 10 0 0 1 497.7 87 L495.7 87 A10 10 0 0 1 495.7 67 Z",
       "fill": "#ffffffff",
       "stroke": "#b7b7b7ff",
       "stroke_width": 1.0,
       "category": "value",
       "bbox": {
-        "x": 471.67,
+        "x": 485.67,
         "y": 67.0,
         "w": 22.0,
         "h": 20.0
@@ -102,7 +117,7 @@
     {
       "op": "text",
       "piece_id": 3,
-      "x": 478.67,
+      "x": 492.67,
       "y": 81.2,
       "text": "8",
       "size": 12.0,
@@ -113,7 +128,7 @@
     {
       "op": "text",
       "piece_id": 29,
-      "x": 498.67,
+      "x": 512.67004,
       "y": 81.55,
       "text": "bars",
       "size": 13.0,
@@ -124,7 +139,7 @@
     {
       "op": "text",
       "piece_id": 29,
-      "x": 528.76,
+      "x": 542.7601,
       "y": 81.55,
       "text": "{",
       "size": 13.0,
@@ -337,9 +352,24 @@
       }
     },
     {
+      "op": "path",
+      "piece_id": 28,
+      "d": "M397.5 142.5 L406.5 142.5 L402 148.5 Z",
+      "fill": "#ffffffff",
+      "stroke": "#ffffffff",
+      "stroke_width": 0.0,
+      "category": "deck",
+      "bbox": {
+        "x": 397.0,
+        "y": 140.0,
+        "w": 10.0,
+        "h": 10.0
+      }
+    },
+    {
       "op": "text",
       "piece_id": 28,
-      "x": 398.0,
+      "x": 412.0,
       "y": 149.55,
       "text": "deck",
       "size": 13.0,
@@ -350,13 +380,13 @@
     {
       "op": "path",
       "piece_id": 27,
-      "d": "M440.6 135 L442.6 135 A10 10 0 0 1 442.6 155 L440.6 155 A10 10 0 0 1 440.6 135 Z",
+      "d": "M454.6 135 L456.6 135 A10 10 0 0 1 456.6 155 L454.6 155 A10 10 0 0 1 454.6 135 Z",
       "fill": "#ffffffff",
       "stroke": "#b7b7b7ff",
       "stroke_width": 1.0,
       "category": "value",
       "bbox": {
-        "x": 430.56,
+        "x": 444.56,
         "y": 135.0,
         "w": 22.0,
         "h": 20.0
@@ -365,7 +395,7 @@
     {
       "op": "text",
       "piece_id": 27,
-      "x": 437.56,
+      "x": 451.56,
       "y": 149.2,
       "text": "B",
       "size": 12.0,
@@ -376,7 +406,7 @@
     {
       "op": "text",
       "piece_id": 28,
-      "x": 454.56,
+      "x": 468.56,
       "y": 149.55,
       "text": ":",
       "size": 13.0,
@@ -444,8 +474,8 @@
       "op": "path",
       "piece_id": 14,
       "d": "M468.4 174 L536.5 174 Q542.5 174 542.5 180 L542.5 196 Q542.5 202 536.5 202 L468.4 202 Q462.4 202 462.4 196 L462.4 180 Q462.4 174 468.4 174 Z",
-      "fill": "#4fae5bff",
-      "stroke": "#387d41ff",
+      "fill": "#408e4aff",
+      "stroke": "#2e6635ff",
       "stroke_width": 1.0,
       "category": "pattern",
       "bbox": {
@@ -641,8 +671,8 @@
       "op": "path",
       "piece_id": 22,
       "d": "M481.8 222 L603 222 Q609 222 609 228 L609 244 Q609 250 603 250 L481.8 250 Q475.8 250 475.8 244 L475.8 228 Q475.8 222 481.8 222 Z",
-      "fill": "#4fae5bff",
-      "stroke": "#387d41ff",
+      "fill": "#408e4aff",
+      "stroke": "#2e6635ff",
       "stroke_width": 1.0,
       "category": "pattern",
       "bbox": {
@@ -1272,7 +1302,9 @@
       },
       "category": "comment",
       "kind": "Header",
-      "label": "#! beatscript 2"
+      "label": "#! beatscript 2",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 29,
@@ -1284,31 +1316,37 @@
       },
       "category": "structure",
       "kind": "Section",
-      "label": "section drop 8 bars"
+      "label": "section drop 8 bars",
+      "collapsible": true,
+      "collapsed": false
     },
     {
       "piece_id": 2,
       "rect": {
-        "x": 429.51,
+        "x": 443.51,
         "y": 67.0,
         "w": 37.16,
         "h": 20.0
       },
       "category": "value",
       "kind": "Field",
-      "label": "drop"
+      "label": "drop",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 3,
       "rect": {
-        "x": 471.67,
+        "x": 485.67,
         "y": 67.0,
         "w": 22.0,
         "h": 20.0
       },
       "category": "value",
       "kind": "Field",
-      "label": "8"
+      "label": "8",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 9,
@@ -1320,7 +1358,9 @@
       },
       "category": "control",
       "kind": "Control",
-      "label": "master: filter lp 800 -> 9100 over 8 bars exp"
+      "label": "master: filter lp 800 -> 9100 over 8 bars exp",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 4,
@@ -1332,7 +1372,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "lp"
+      "label": "lp",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 5,
@@ -1344,7 +1386,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "800"
+      "label": "800",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 6,
@@ -1356,7 +1400,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "9100"
+      "label": "9100",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 7,
@@ -1368,7 +1414,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "8 bars"
+      "label": "8 bars",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 8,
@@ -1380,7 +1428,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "exp"
+      "label": "exp",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 28,
@@ -1392,19 +1442,23 @@
       },
       "category": "deck",
       "kind": "DeckLine",
-      "label": "deck B: bass <1 5> inst=sub-bass | melody markov(0.4, 7) inst=square-lead"
+      "label": "deck B: bass <1 5> inst=sub-bass | melody markov(0.4, 7) inst=square-lead",
+      "collapsible": true,
+      "collapsed": false
     },
     {
       "piece_id": 27,
       "rect": {
-        "x": 430.56,
+        "x": 444.56,
         "y": 135.0,
         "w": 22.0,
         "h": 20.0
       },
       "category": "value",
       "kind": "Field",
-      "label": "B"
+      "label": "B",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 18,
@@ -1416,7 +1470,9 @@
       },
       "category": "part",
       "kind": "Part",
-      "label": "bass <1 5> inst=sub-bass"
+      "label": "bass <1 5> inst=sub-bass",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 10,
@@ -1428,7 +1484,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "bass"
+      "label": "bass",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 15,
@@ -1440,7 +1498,9 @@
       },
       "category": "pattern",
       "kind": "Pattern",
-      "label": "<1 5>"
+      "label": "<1 5>",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 14,
@@ -1452,7 +1512,9 @@
       },
       "category": "pattern",
       "kind": "Cycle",
-      "label": "<1 5>"
+      "label": "<1 5>",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 11,
@@ -1464,7 +1526,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "1"
+      "label": "1",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 12,
@@ -1476,7 +1540,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "5"
+      "label": "5",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 16,
@@ -1488,7 +1554,9 @@
       },
       "category": "value",
       "kind": "Param",
-      "label": "inst=sub-bass"
+      "label": "inst=sub-bass",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 17,
@@ -1500,7 +1568,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "sub-bass"
+      "label": "sub-bass",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 26,
@@ -1512,7 +1582,9 @@
       },
       "category": "part",
       "kind": "Part",
-      "label": "melody markov(0.4, 7) inst=square-lead"
+      "label": "melody markov(0.4, 7) inst=square-lead",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 19,
@@ -1524,7 +1596,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "melody"
+      "label": "melody",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 23,
@@ -1536,7 +1610,9 @@
       },
       "category": "pattern",
       "kind": "Pattern",
-      "label": "markov(0.4, 7)"
+      "label": "markov(0.4, 7)",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 22,
@@ -1548,7 +1624,9 @@
       },
       "category": "pattern",
       "kind": "Call",
-      "label": "markov(0.4, 7)"
+      "label": "markov(0.4, 7)",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 20,
@@ -1560,7 +1638,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "0.4"
+      "label": "0.4",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 21,
@@ -1572,7 +1652,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "7"
+      "label": "7",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 24,
@@ -1584,7 +1666,9 @@
       },
       "category": "value",
       "kind": "Param",
-      "label": "inst=square-lead"
+      "label": "inst=square-lead",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 25,
@@ -1596,7 +1680,9 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "square-lead"
+      "label": "square-lead",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 31,
@@ -1608,7 +1694,9 @@
       },
       "category": "structure",
       "kind": "Arrange",
-      "label": "arrange drop"
+      "label": "arrange drop",
+      "collapsible": false,
+      "collapsed": false
     },
     {
       "piece_id": 30,
@@ -1620,7 +1708,17 @@
       },
       "category": "value",
       "kind": "Field",
-      "label": "drop"
+      "label": "drop",
+      "collapsible": false,
+      "collapsed": false
     }
-  ]
+  ],
+  "focus": null,
+  "crumbs": [],
+  "palette_panel": {
+    "x": 0.0,
+    "y": 0.0,
+    "w": 344.0,
+    "h": 800.0
+  }
 }

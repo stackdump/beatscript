@@ -7,7 +7,7 @@ use crate::api::*;
 use crate::generated::PieceKind;
 use crate::metrics::text_width;
 use crate::model::{Dir, Place, SegKind, Tree};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const FONT: f32 = 13.0;
 pub const FIELD_FONT: f32 = 12.0;
@@ -29,6 +29,12 @@ pub const PALETTE_W: f32 = 344.0;
 /// The palette folded to its tabs (a narrow viewport).
 pub const PALETTE_TABS_W: f32 = 96.0;
 pub const TRASH: f32 = 52.0;
+/// The collapse toggle's room at the left of a piece that has one.
+pub const CHEV_W: f32 = 14.0;
+/// The breadcrumb bar of a focus, pinned to the top of the viewport (world units).
+pub const CRUMB_BAR: f32 = 40.0;
+/// A collapsed value says this much of its text.
+const SUMMARY_CHARS: usize = 18;
 /// Where stack 0 sits, right of the palette.
 pub const ORIGIN: (f32, f32) = (PALETTE_W + 30.0, 20.0);
 
@@ -44,6 +50,12 @@ pub fn color(c: Category) -> Rgba {
         Category::Comment => 0xe9e08fff,
         Category::Raw => 0xa3a8aeff,
     })
+}
+
+/// The fill of a piece nested directly in one of its own colour (every other level), so nesting reads.
+pub fn alternate(c: Rgba) -> Rgba {
+    let ch = |s: u32| (((c.0 >> s) & 0xff) as f32 * 0.82) as u32;
+    Rgba((ch(24) << 24) | (ch(16) << 16) | (ch(8) << 8) | (c.0 & 0xff))
 }
 
 pub fn darker(c: Rgba) -> Rgba {
@@ -234,6 +246,10 @@ pub struct Geo {
     pub palette_tabs: Vec<(String, Rect)>,
     pub trash: Rect,
     pub stacks: Vec<Rect>,
+    /// The collapse toggles: (piece, the rectangle a tap on toggles it in).
+    pub toggles: Vec<(PieceId, Rect)>,
+    /// The breadcrumb of a focus: (the piece a tap focuses, 0 for the program; its rectangle).
+    pub crumbs: Vec<(PieceId, Rect)>,
 }
 
 impl Geo {
@@ -243,6 +259,12 @@ impl Geo {
     }
     pub fn cell_at(&self, x: f32, y: f32) -> Option<&CellHit> {
         self.cells.iter().find(|c| c.rect.contains(x, y))
+    }
+    pub fn toggle_at(&self, x: f32, y: f32) -> Option<PieceId> {
+        self.toggles.iter().rev().find(|(_, r)| r.contains(x, y)).map(|(id, _)| *id)
+    }
+    pub fn crumb_at(&self, x: f32, y: f32) -> Option<PieceId> {
+        self.crumbs.iter().find(|(_, r)| r.contains(x, y)).map(|(id, _)| *id)
     }
 }
 
@@ -255,6 +277,12 @@ pub struct Ctx<'a> {
     pub key: Option<String>,
     /// The transport's step within the bar.
     pub playhead: Option<u32>,
+    /// The pieces drawn collapsed (a view state: the text does not change).
+    pub collapsed: &'a BTreeSet<PieceId>,
+    /// The focused piece: drawn open even when it is in `collapsed`.
+    pub focus: Option<PieceId>,
+    /// Draw collapse toggles (off for the palette's templates).
+    pub toggles: bool,
 }
 
 pub struct Layouter<'a> {
@@ -266,11 +294,13 @@ pub struct Layouter<'a> {
     record: bool,
     /// Recording targets (off inside the palette and the dragged pieces).
     targets: bool,
+    /// The categories of the values being placed, outermost first (to alternate a colour nested in itself).
+    pub cats: Vec<Category>,
 }
 
 impl<'a> Layouter<'a> {
     pub fn new(cx: &'a Ctx<'a>) -> Layouter<'a> {
-        Layouter { cx, ops: Vec::new(), geo: Geo::default(), sizes: BTreeMap::new(), record: true, targets: true }
+        Layouter { cx, ops: Vec::new(), geo: Geo::default(), sizes: BTreeMap::new(), record: true, targets: true, cats: Vec::new() }
     }
 
     fn t(&self) -> &'a Tree {
@@ -305,10 +335,20 @@ impl<'a> Layouter<'a> {
                 let n = self.grid_terms(id).len();
                 (grid_width(n) + 8.0, CELL_H + 6.0)
             }
+            _ if self.is_collapsed(id) => {
+                let sw = text_width(&self.summary(id), FIELD_FONT, !p.is_statement());
+                if p.is_statement() {
+                    let head = self.body_seg(id).unwrap_or(p.segs.len());
+                    let (hw, hh) = self.inline_size(id, 0, head);
+                    ((hw + 2.0 * PAD + CHEV_W + GAP + sw).max(120.0), (hh + 12.0).max(ROW_H))
+                } else {
+                    (CHEV_W + 6.0 + sw + 10.0, PILL_H + 8.0)
+                }
+            }
             _ if p.is_statement() => self.measure_statement(id),
             _ => {
                 let (w, h) = self.inline_size(id, 0, p.segs.len());
-                (w + 12.0, h.max(PILL_H) + 8.0)
+                (w + 12.0 + self.chev(id), h.max(PILL_H) + 8.0)
             }
         }
     }
@@ -327,7 +367,7 @@ impl<'a> Layouter<'a> {
                 }
             }
             let mh = mh.max(24.0);
-            ((hw + 2.0 * PAD).max(ARM + mw + 8.0).max(170.0), head + mh + FOOT)
+            ((hw + 2.0 * PAD + self.chev(id)).max(ARM + mw + 8.0).max(170.0), head + mh + FOOT)
         } else if let Some(li) = p.segs.iter().position(|s| matches!(s.kind, SegKind::List { dir: Dir::Column, .. })) {
             let (hw, hh) = self.inline_size(id, 0, li);
             let head = (hh + 12.0).max(ROW_H);
@@ -341,7 +381,7 @@ impl<'a> Layouter<'a> {
             }
             let (fw, fh) = self.inline_size(id, li + 1, p.segs.len());
             let foot = if fw > 0.0 { (fh + 10.0).max(ROW_H - 6.0) } else { FOOT };
-            ((hw + 2.0 * PAD).max(ARM + mw + 8.0).max(fw + 2.0 * PAD).max(170.0), head + mh + foot)
+            ((hw + 2.0 * PAD + self.chev(id)).max(ARM + mw + 8.0).max(fw + 2.0 * PAD).max(170.0), head + mh + foot)
         } else {
             let (w, h) = self.inline_size(id, 0, p.segs.len());
             ((w + 2.0 * PAD).max(120.0), (h + 12.0).max(ROW_H))
@@ -403,6 +443,105 @@ impl<'a> Layouter<'a> {
         }
     }
 
+    // == collapsing ==
+
+    /// The segment a container's body is in: a statement stack (a section, a def) or a column of values (a deck line's
+    /// parts).
+    fn body_seg(&self, id: PieceId) -> Option<usize> {
+        self.t().get(id).segs.iter().position(|s| matches!(s.kind, SegKind::Stack { .. } | SegKind::List { dir: Dir::Column, .. }))
+    }
+
+    /// Has it a collapse toggle? A statement with a body that holds something, or a call, a cycle, a group or a pattern
+    /// of terms that holds another piece of its own (not only fields): the nesting that makes a block hard to read.
+    pub fn collapsible(&self, id: PieceId) -> bool {
+        if !self.cx.toggles {
+            return false;
+        }
+        let t = self.t();
+        let p = t.get(id);
+        match p.kind {
+            _ if p.is_statement() => match self.body_seg(id).map(|i| &p.segs[i].kind) {
+                Some(SegKind::Stack { items, .. }) | Some(SegKind::List { items, .. }) => !items.is_empty(),
+                _ => false,
+            },
+            PieceKind::Call | PieceKind::Cycle | PieceKind::Group | PieceKind::Pattern => {
+                if p.kind == PieceKind::Pattern && self.is_grid(id) {
+                    return false;
+                }
+                // two or more pieces of its own inside (a group of notes is one: its pattern), so a toggle folds real nesting
+                let inner = t.subtree(id).iter().skip(1).filter(|c| !matches!(t.get(**c).kind, PieceKind::Field | PieceKind::RawValue)).count();
+                if inner < 2 {
+                    return false;
+                }
+                // a pattern that is one collapsible term: that term has the toggle
+                let kids = p.children();
+                !(p.kind == PieceKind::Pattern && kids.len() == 1 && self.collapsible(kids[0]))
+            }
+            _ => false,
+        }
+    }
+
+    /// Is it drawn collapsed (asked to be, has a toggle, and is not the focus)?
+    pub fn is_collapsed(&self, id: PieceId) -> bool {
+        self.cx.collapsed.contains(&id) && self.cx.focus != Some(id) && self.collapsible(id)
+    }
+
+    fn chev(&self, id: PieceId) -> f32 {
+        if self.collapsible(id) {
+            CHEV_W
+        } else {
+            0.0
+        }
+    }
+
+    /// What a collapsed piece says: a value's text, shortened; a statement's count of what its body holds.
+    fn summary(&self, id: PieceId) -> String {
+        let t = self.t();
+        let p = t.get(id);
+        if p.is_statement() {
+            let (n, noun) = match self.body_seg(id).map(|i| &p.segs[i].kind) {
+                Some(SegKind::Stack { items, .. }) => (items.len(), "line"),
+                Some(SegKind::List { items, accepts, .. }) => (items.len(), if *accepts == "pitem" { "part" } else { "item" }),
+                _ => (0, "line"),
+            };
+            return format!("\u{2026} {n} {noun}{}", if n == 1 { "" } else { "s" });
+        }
+        let text = crate::model::piece_text(t, id);
+        let flat: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if flat.chars().count() > SUMMARY_CHARS {
+            flat.chars().take(SUMMARY_CHARS - 1).collect::<String>() + "\u{2026}"
+        } else {
+            flat
+        }
+    }
+
+    /// The toggle: a small triangle (down: open, right: collapsed) centred on (cx, cy), and the place a tap toggles it.
+    fn chevron(&mut self, id: PieceId, cx: f32, cy: f32, collapsed: bool, cat: Category) {
+        let d = if collapsed {
+            PathBuf::new().m(cx - 2.5, cy - 4.5).l(cx + 3.5, cy).l(cx - 2.5, cy + 4.5).z()
+        } else {
+            PathBuf::new().m(cx - 4.5, cy - 2.5).l(cx + 4.5, cy - 2.5).l(cx, cy + 3.5).z()
+        };
+        let ink = ink_on(cat);
+        let bbox = Rect::new(cx - 5.0, cy - 5.0, 10.0, 10.0);
+        self.ops.push(Op::Path { piece_id: id, d, fill: ink, stroke: ink, stroke_width: 0.0, category: cat, bbox });
+        if self.record {
+            self.geo.toggles.push((id, Rect::new(cx - 8.0, cy - 10.0, 16.0, 20.0)));
+        }
+    }
+
+    /// The fill of a value of category `cat` placed now: its colour, or the alternate when it sits directly in a value of
+    /// its own colour an odd number of levels deep. The caller pops `cats` when the piece is placed.
+    fn shade(&mut self, cat: Category) -> Rgba {
+        let run = self.cats.iter().rev().take_while(|c| **c == cat).count();
+        self.cats.push(cat);
+        if run % 2 == 1 {
+            alternate(color(cat))
+        } else {
+            color(cat)
+        }
+    }
+
     // == placing and drawing ==
 
     fn rec(&mut self, id: PieceId, r: Rect) {
@@ -451,14 +590,32 @@ impl<'a> Layouter<'a> {
                 }
                 self.mark(id, &d);
             }
+            _ if self.is_collapsed(id) => {
+                // one row: the head, then what the body holds
+                let si = self.body_seg(id).unwrap_or(p.segs.len());
+                let d = slab(r, false);
+                self.path(id, d.clone(), fill, cat, r);
+                self.chevron(id, x + PAD + 4.0, y + h / 2.0, true, cat);
+                self.inline(id, 0, si, x + PAD + CHEV_W, y + h / 2.0, cat);
+                let (hw, _) = self.inline_size(id, 0, si);
+                let ink = ink_on(cat);
+                let dim = Rgba((ink.0 & 0xffffff00) | 0xc8);
+                let summary = self.summary(id);
+                self.text(id, x + PAD + CHEV_W + hw + GAP, y + h / 2.0, &summary, FIELD_FONT, dim, false);
+                self.mark(id, &d);
+            }
             _ => {
+                let cw = self.chev(id);
                 if let Some(si) = p.segs.iter().position(|s| matches!(s.kind, SegKind::Stack { .. })) {
                     let (_, hh) = self.inline_size(id, 0, si);
                     let head = (hh + 12.0).max(ROW_H);
                     let mouth = h - head - FOOT;
                     let d = c_block(r, head, mouth, true);
                     self.path(id, d.clone(), fill, cat, r);
-                    self.inline(id, 0, si, x + PAD, y + head / 2.0, cat);
+                    if cw > 0.0 {
+                        self.chevron(id, x + PAD + 4.0, y + head / 2.0, false, cat);
+                    }
+                    self.inline(id, 0, si, x + PAD + cw, y + head / 2.0, cat);
                     if let SegKind::Stack { items, accepts } = &p.segs[si].kind {
                         let mut cy = y + head;
                         let mx = x + ARM;
@@ -477,7 +634,10 @@ impl<'a> Layouter<'a> {
                     let mouth = h - head - foot;
                     let d = c_block(r, head, mouth, false);
                     self.path(id, d.clone(), fill, cat, r);
-                    self.inline(id, 0, li, x + PAD, y + head / 2.0, cat);
+                    if cw > 0.0 {
+                        self.chevron(id, x + PAD + 4.0, y + head / 2.0, false, cat);
+                    }
+                    self.inline(id, 0, li, x + PAD + cw, y + head / 2.0, cat);
                     if let SegKind::List { items, accepts, .. } = &p.segs[li].kind {
                         let mut cy = y + head + 4.0;
                         let mx = x + ARM;
@@ -614,7 +774,9 @@ impl<'a> Layouter<'a> {
             PieceKind::Pattern if self.is_grid(id) => {
                 let d = rounded(r, 4.0);
                 let cat = Category::Pattern;
-                self.path(id, d.clone(), color(cat), cat, r);
+                let fill = self.shade(cat);
+                self.cats.pop();
+                self.path(id, d.clone(), fill, cat, r);
                 let terms = self.grid_terms(id);
                 for (i, term) in terms.iter().enumerate() {
                     let cx = x + 4.0 + cell_x(i);
@@ -647,11 +809,28 @@ impl<'a> Layouter<'a> {
                 }
                 self.mark(id, &d);
             }
+            _ if self.is_collapsed(id) => {
+                let cat = p.category();
+                let d = rounded(r, 6.0);
+                let fill = self.shade(cat);
+                self.cats.pop();
+                self.path(id, d.clone(), fill, cat, r);
+                self.chevron(id, x + 6.0 + 4.0, y + h / 2.0, true, cat);
+                let summary = self.summary(id);
+                self.text(id, x + 6.0 + CHEV_W, y + h / 2.0, &summary, FIELD_FONT, ink_on(cat), true);
+                self.mark(id, &d);
+            }
             _ => {
                 let cat = p.category();
                 let d = if p.kind == PieceKind::Part { part_shape(r) } else { rounded(r, if p.kind == PieceKind::Param { h / 2.0 } else { 6.0 }) };
-                self.path(id, d.clone(), color(cat), cat, r);
-                self.inline(id, 0, p.segs.len(), x + 6.0, y + h / 2.0, cat);
+                let fill = self.shade(cat);
+                self.path(id, d.clone(), fill, cat, r);
+                let cw = self.chev(id);
+                if cw > 0.0 {
+                    self.chevron(id, x + 6.0 + 4.0, y + h / 2.0, false, cat);
+                }
+                self.inline(id, 0, p.segs.len(), x + 6.0 + cw, y + h / 2.0, cat);
+                self.cats.pop();
                 if !p.suffix.is_empty() {
                     self.text(id, x + w - 6.0 - text_width(&p.suffix, FIELD_FONT, true), y + h / 2.0, &p.suffix, FIELD_FONT, ink_on(cat), true);
                 }
