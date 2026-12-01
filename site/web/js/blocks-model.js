@@ -287,3 +287,67 @@ export function focusCamera(list, cssW, cssH) {
 export function crumbBack(crumbs) {
   return Array.isArray(crumbs) && crumbs.length >= 2 ? crumbs[crumbs.length - 2].piece_id : null;
 }
+
+/** Follow in Blocks: a manual pan, zoom or focus pauses it this long, or until the next section (as the code view's follow.js). */
+export const FOLLOW_PAUSE_SECS = 8;
+/** The camera eases to a follow target over this long. */
+export const FOLLOW_EASE_SECS = 0.3;
+
+/**
+ * The byte spans of what sounds now, from a frame's marks, for the workspace's follow(): the section's header and the
+ * statement of every hit that sounded within the last beat (the span before its call sites, as follow.js fireLine).
+ */
+export function followSpans(marks) {
+  const out = [];
+  if (!marks || !marks.running) return out;
+  const hs = marks.header && marks.header.span;
+  if (Array.isArray(hs) && hs.length >= 2) out.push([hs[0], hs[1]]);
+  else if (hs && Number.isFinite(hs.start)) out.push([hs.start, hs.end]);
+  for (const m of marks.fires || []) {
+    if (!(m.age_beats < 1)) continue;
+    const sp = m.spans || [];
+    const calls = (m.call_sites || []).length;
+    const ln = sp.length > calls ? sp[sp.length - calls - 1] : null;
+    if (Array.isArray(ln) && ln.length >= 2) out.push([ln[0], ln[1]]);
+    else if (ln && Number.isFinite(ln.start)) out.push([ln.start, ln.end]);
+  }
+  const seen = new Set();
+  return out.filter((s) => { const k = `${s[0]}:${s[1]}`; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+/**
+ * Where follow wants the camera (null: leave it), from the workspace's FollowState: the playing section when it fits the
+ * view beside the palette (and under the crumbs of a focus), zooming out for it down to 0.6 when it does not fit at this
+ * zoom; else the sounding lines, a third of the way down. Never zooms in, and does not move for a target already in view.
+ */
+export function followCamera(cam, st, cssW, cssH, { focus = false } = {}) {
+  if (!cam || !st || !(cssW > 0) || !(cssH > 0)) return null;
+  const m = 16;
+  const top = focus ? CRUMB_BAR : 0;
+  const pal = (z) => (cssW / z < NARROW_WORLD ? PALETTE_TABS_W : PALETTE_W);
+  const region = (c) => ({ x: c.x + pal(c.zoom) + m, y: c.y + top + m, w: cssW / c.zoom - pal(c.zoom) - 2 * m, h: cssH / c.zoom - top - 2 * m });
+  const inside = (r, g) => r.x >= g.x - 0.5 && r.y >= g.y - 0.5 && r.x + r.w <= g.x + g.w + 0.5 && r.y + r.h <= g.y + g.h + 0.5;
+  const at = (r, z) => ({ x: r.x - pal(z) - m, y: r.y - top - m, zoom: z });
+  const sec = st.section;
+  if (sec && sec.w > 0 && sec.h > 0) {
+    const g = region(cam);
+    if (sec.w <= g.w && sec.h <= g.h) return inside(sec, g) ? null : at(sec, cam.zoom);
+    const fitZ = (pw) => Math.min((cssW - 2 * m) / (sec.w + pw + 2 * m), (cssH - top - 2 * m) / (sec.h + 2 * m));
+    let z = fitZ(PALETTE_W);
+    if (cssW / z < NARROW_WORLD) z = fitZ(PALETTE_TABS_W);
+    if (z >= 0.6 && z < cam.zoom) return at(sec, z);
+  }
+  const s = st.sounding_rect;
+  if (!s || !(s.w > 0)) return null;
+  const g = region(cam);
+  if (inside({ x: s.x, y: s.y, w: Math.min(s.w, g.w), h: Math.min(s.h, g.h) }, g)) return null;
+  const x = s.x >= g.x && s.x + Math.min(s.w, g.w) <= g.x + g.w ? cam.x : s.x - pal(cam.zoom) - m;
+  return { x, y: s.y - top - m - g.h / 3, zoom: cam.zoom };
+}
+
+/** The camera on its way from `a` to `b`, `t` of the way (0..1, eased as follow.js does). */
+export function easeCamera(a, b, t) {
+  const k = Math.min(1, Math.max(0, t));
+  const e = k * k * (3 - 2 * k);
+  return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, zoom: a.zoom + (b.zoom - a.zoom) * e };
+}

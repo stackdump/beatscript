@@ -117,6 +117,36 @@ pub struct DisplayList {
     pub palette_panel: Rect,
 }
 
+/// What the transport sounds now, for follow (docs/blocks.md, "Follow"): the step within the bar and the byte spans, in
+/// `to_text()`, of what is playing (the section's header, the lines that fired). No spans: nothing plays.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct FollowInput {
+    #[serde(default)]
+    pub step: Option<u32>,
+    #[serde(default)]
+    pub spans: Vec<[usize; 2]>,
+}
+
+/// What follow found, and where it is in the world (after the layout it implies).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct FollowState {
+    /// The statements sounding now (the lines that fired), in program order.
+    pub sounding: Vec<PieceId>,
+    /// The containers playing now (a section, a repeat, a loop, a def), outermost first.
+    pub active: Vec<PieceId>,
+    /// Collapsed pieces follow is holding open because something inside them sounds. They fold again when it moves on;
+    /// a piece the user opened is never folded by follow.
+    pub opened: Vec<PieceId>,
+    /// The outermost active container's rectangle, when it is laid out (keep it in view when it fits).
+    pub section: Option<Rect>,
+    /// The sounding statements' rectangle, when laid out (keep it in view when the section does not fit).
+    pub sounding_rect: Option<Rect>,
+    /// The view is focused on a piece that holds nothing that sounds: a host that is not paused goes back out.
+    pub leave_focus: bool,
+    /// Something drawn changed: lay out and draw again.
+    pub redraw: bool,
+}
+
 /// One step of the breadcrumb back out of a focus.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Crumb {
@@ -167,6 +197,10 @@ pub enum HighlightKind {
     Snap,
     Selected,
     Drop,
+    /// Follow: a container playing now (the section, a repeat, a def being called).
+    Active,
+    /// Follow: a statement that sounds now (the line that fired).
+    Sounding,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

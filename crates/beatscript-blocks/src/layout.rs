@@ -83,6 +83,8 @@ pub fn highlight_color(k: HighlightKind) -> Rgba {
         HighlightKind::Snap => 0xffffffff,
         HighlightKind::Selected => 0x1f6feb_ff,
         HighlightKind::Drop => 0x1f6feb66,
+        HighlightKind::Active => 0xffffffd0,
+        HighlightKind::Sounding => 0xffd23fff,
     })
 }
 
@@ -283,6 +285,11 @@ pub struct Ctx<'a> {
     pub focus: Option<PieceId>,
     /// Draw collapse toggles (off for the palette's templates).
     pub toggles: bool,
+    /// Follow: collapsed pieces held open because something in them sounds.
+    pub opened: Option<&'a BTreeSet<PieceId>>,
+    /// Follow: the containers playing now and the statements sounding now (drawn with an outline).
+    pub active: Option<&'a BTreeSet<PieceId>>,
+    pub sounding: Option<&'a BTreeSet<PieceId>>,
 }
 
 pub struct Layouter<'a> {
@@ -483,7 +490,7 @@ impl<'a> Layouter<'a> {
 
     /// Is it drawn collapsed (asked to be, has a toggle, and is not the focus)?
     pub fn is_collapsed(&self, id: PieceId) -> bool {
-        self.cx.collapsed.contains(&id) && self.cx.focus != Some(id) && self.collapsible(id)
+        self.cx.collapsed.contains(&id) && self.cx.focus != Some(id) && !self.cx.opened.is_some_and(|o| o.contains(&id)) && self.collapsible(id)
     }
 
     fn chev(&self, id: PieceId) -> f32 {
@@ -566,6 +573,12 @@ impl<'a> Layouter<'a> {
         }
         if self.cx.selected == Some(id) && self.record {
             kinds.push(HighlightKind::Selected);
+        }
+        if self.record && self.cx.active.is_some_and(|a| a.contains(&id)) {
+            kinds.push(HighlightKind::Active);
+        }
+        if self.record && self.cx.sounding.is_some_and(|a| a.contains(&id)) {
+            kinds.push(HighlightKind::Sounding);
         }
         for k in kinds {
             self.ops.push(Op::Highlight { piece_id: id, d: d.to_string(), kind: k, color: highlight_color(k) });

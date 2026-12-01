@@ -71,6 +71,12 @@ pub struct Workspace {
     focus: Option<PieceId>,
     /// The pieces drawn collapsed. A view state, like the camera: the text and the CID never depend on it.
     collapsed: BTreeSet<PieceId>,
+    /// Follow: what plays now (containers), what sounds now (statements), the collapsed pieces held open for it, and those
+    /// the user folded again while follow held them open (left folded until follow no longer needs them).
+    follow_active: BTreeSet<PieceId>,
+    follow_sounding: BTreeSet<PieceId>,
+    follow_open: BTreeSet<PieceId>,
+    follow_shut: BTreeSet<PieceId>,
 }
 
 impl Workspace {
@@ -101,6 +107,10 @@ impl Workspace {
             diag_cache: RefCell::new(None),
             focus: None,
             collapsed: BTreeSet::new(),
+            follow_active: BTreeSet::new(),
+            follow_sounding: BTreeSet::new(),
+            follow_open: BTreeSet::new(),
+            follow_shut: BTreeSet::new(),
         };
         ws.reprint();
         ws.relayout();
@@ -205,16 +215,99 @@ impl Workspace {
         Effects { redraw: changed, ..Effects::default() }
     }
 
-    /// Collapse a piece that is open, open one that is collapsed.
+    /// Collapse a piece that is open, open one that is collapsed. A piece follow holds open folds again (and follow leaves
+    /// it folded until it no longer needs it).
     pub fn toggle_collapsed(&mut self, id: PieceId) -> Effects {
+        if self.follow_open.remove(&id) {
+            self.follow_shut.insert(id);
+            self.relayout();
+            return Effects { redraw: true, ..Effects::default() };
+        }
         let now = self.collapsed.contains(&id);
         self.set_collapsed(id, !now)
+    }
+
+    /// Follow (docs/blocks.md, "Follow"): what the transport sounds now. The spans (bytes of `to_text()`) are mapped to
+    /// pieces: a line that fired is a sounding statement, a span on a container's own head (a section's header) makes it
+    /// active, and every container a sounding statement sits in is active too. Collapsed pieces that hold something
+    /// sounding are drawn open for as long as it sounds (`opened`), then fold again; a piece the user opened is not in
+    /// `collapsed` and so is never folded by follow. The step lights the grids (as `set_playhead`). No spans: follow
+    /// draws nothing and holds nothing open.
+    pub fn follow(&mut self, input: FollowInput) -> FollowState {
+        let mut redraw = self.playhead != input.step;
+        self.playhead = input.step;
+        let live: BTreeSet<PieceId> = self.tree.live().into_iter().collect();
+        let mut sounding: BTreeSet<PieceId> = BTreeSet::new();
+        let mut active: BTreeSet<PieceId> = BTreeSet::new();
+        for [s, e] in input.spans.iter().copied() {
+            if s > e || e > self.text.len() {
+                continue;
+            }
+            let Some(mut st) = self.piece_at_offset(s, e) else { continue };
+            while !self.tree.get(st).is_statement() {
+                match self.tree.parent_of(st) {
+                    Some(p) => st = p,
+                    None => break,
+                }
+            }
+            if !live.contains(&st) {
+                continue;
+            }
+            let has_body = self.tree.get(st).segs.iter().any(|g| matches!(g.kind, SegKind::Stack { .. }));
+            if has_body {
+                active.insert(st);
+            } else {
+                sounding.insert(st);
+            }
+            for a in self.ancestors(st) {
+                if self.tree.get(a).segs.iter().any(|g| matches!(g.kind, SegKind::Stack { .. })) {
+                    active.insert(a);
+                }
+            }
+        }
+        // what must be open for the sounding statements to show: every collapsed piece they sit in, and themselves
+        let mut need: BTreeSet<PieceId> = BTreeSet::new();
+        for id in sounding.iter().chain(active.iter()) {
+            for a in self.ancestors(*id).into_iter().chain(std::iter::once(*id)) {
+                if self.collapsed.contains(&a) {
+                    need.insert(a);
+                }
+            }
+        }
+        self.follow_shut.retain(|id| need.contains(id));
+        let open: BTreeSet<PieceId> = need.difference(&self.follow_shut).copied().collect();
+        if open != self.follow_open || active != self.follow_active || sounding != self.follow_sounding {
+            redraw = true;
+        }
+        self.follow_open = open;
+        self.follow_active = active;
+        self.follow_sounding = sounding;
+        self.relayout();
+        // the order the host reads them in: program order (the order of the layout), outermost first
+        let order: Vec<PieceId> = self.geo.order.clone();
+        let rank = |id: &PieceId| order.iter().position(|o| o == id).unwrap_or(usize::MAX);
+        let mut act: Vec<PieceId> = self.follow_active.iter().copied().collect();
+        act.sort_by_key(|id| (self.ancestors(*id).len(), rank(id)));
+        let mut snd: Vec<PieceId> = self.follow_sounding.iter().copied().collect();
+        snd.sort_by_key(rank);
+        let section = act.first().and_then(|id| self.geo.rects.get(id)).copied();
+        let mut sounding_rect: Option<Rect> = None;
+        for id in &snd {
+            if let Some(r) = self.geo.rects.get(id) {
+                sounding_rect = Some(sounding_rect.map_or(*r, |u| u.union(r)));
+            }
+        }
+        let leave_focus = match self.focus {
+            Some(f) if !snd.is_empty() => !snd.iter().chain(act.iter()).any(|s| *s == f || self.inside(*s, f) || self.inside(f, *s)),
+            _ => false,
+        };
+        FollowState { sounding: snd, active: act, opened: self.follow_open.iter().copied().collect(), section, sounding_rect, leave_focus, redraw }
     }
 
     fn can_collapse(&self, id: PieceId) -> bool {
         let none = BTreeSet::new();
         let marks = BTreeMap::new();
-        let cx = Ctx { tree: &self.tree, marks: &marks, selected: None, key: None, playhead: None, collapsed: &none, focus: None, toggles: true };
+        let cx = Ctx { tree: &self.tree, marks: &marks, selected: None, key: None, playhead: None, collapsed: &none, focus: None, toggles: true, opened: None, active: None, sounding: None };
         Layouter::new(&cx).collapsible(id)
     }
 
@@ -316,7 +409,7 @@ impl Workspace {
         }
         let key = self.program_key();
         let focus = self.focus.filter(|f| self.tree.try_get(*f).is_some());
-        let cx = Ctx { tree: &self.tree, marks: &marks, selected: self.selected, key: key.clone(), playhead: self.playhead, collapsed: &self.collapsed, focus, toggles: true };
+        let cx = Ctx { tree: &self.tree, marks: &marks, selected: self.selected, key: key.clone(), playhead: self.playhead, collapsed: &self.collapsed, focus, toggles: true, opened: Some(&self.follow_open), active: Some(&self.follow_active), sounding: Some(&self.follow_sounding) };
         let mut lo = Layouter::new(&cx);
         let mut bounds = Rect::default();
         let vrect = Rect::new(viewport.x, viewport.y, viewport.w, viewport.h);
@@ -378,7 +471,7 @@ impl Workspace {
             geo.palette_panel = panel;
             let pmarks = BTreeMap::new();
             let none = BTreeSet::new();
-            let pcx = Ctx { tree: &self.palette.tree, marks: &pmarks, selected: None, key, playhead: None, collapsed: &none, focus: None, toggles: false };
+            let pcx = Ctx { tree: &self.palette.tree, marks: &pmarks, selected: None, key, playhead: None, collapsed: &none, focus: None, toggles: false, opened: None, active: None, sounding: None };
             let mut pl = Layouter::new(&pcx);
             // the group tabs, wrapped
             let mut groups: Vec<&str> = Vec::new();
@@ -473,7 +566,7 @@ impl Workspace {
                     label = label.chars().take(79).collect::<String>() + "\u{2026}";
                 }
                 let collapsible = geo.toggles.iter().any(|(t, _)| t == id);
-                let collapsed = collapsible && self.collapsed.contains(id) && focus != Some(*id);
+                let collapsed = collapsible && self.collapsed.contains(id) && focus != Some(*id) && !self.follow_open.contains(id);
                 PieceBox { piece_id: *id, rect: geo.rects[id], category: p.category(), kind: format!("{:?}", p.kind), label, collapsible, collapsed }
             })
             .collect();
