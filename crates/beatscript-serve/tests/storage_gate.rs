@@ -600,6 +600,7 @@ fn eval_load_and_the_phone_push_arrive_formatted() {
     let ev = wait_for(&rx, "eval");
     assert_eq!(ev["text"], LOOSE_FORMATTED);
     assert_eq!(ev["cid"], cid_of(LOOSE));
+    assert_eq!(ev["name"], "Loose Beat", "the phone titles it by its name line");
     assert_eq!(cid_of(ev["text"].as_str().unwrap()), cid_of(LOOSE));
 
     // a program that does not read is refused as it always was (at the line and column the sender wrote), and sends nothing
@@ -607,13 +608,15 @@ fn eval_load_and_the_phone_push_arrive_formatted() {
     assert!(err, "{v}");
     assert!(v.to_string().contains("3:") || v.to_string().contains("\"line\":3"), "{v}");
 
-    // load: a link's text (the canonical text, which formatting leaves as it is) is sent as it is
+    // load: a link's text, as the link carried it (its header lines and comments, verified: the same CID), formatted
     let link = serde_json::from_str::<Value>(&beatscript_api::share_json(LOOSE, None, false, "")).unwrap()["url"].as_str().unwrap().to_string();
     let (err, v) = s.mcp(TOKEN_A, "load", json!({"device": PHONE_A, "url": link}));
     assert!(!err, "{v}");
     let ev = wait_for(&rx, "load");
-    assert_eq!(ev["text"], LOOSE_CANONICAL);
+    assert_eq!(ev["text"], LOOSE_FORMATTED);
     assert_eq!(ev["cid"], cid_of(LOOSE));
+    assert_eq!(ev["name"], "Loose Beat");
+    assert_ne!(ev["text"], LOOSE_CANONICAL, "never the canonical text alone when the link says more");
 
     // the phone push route (the web editor's phone button): eval and load both send the formatted text
     let post = |kind: &str| {
@@ -626,6 +629,7 @@ fn eval_load_and_the_phone_push_arrive_formatted() {
         assert_eq!(r.json()["cid"], cid_of(LOOSE));
         let ev = wait_for(&rx, kind);
         assert_eq!(ev["text"], LOOSE_FORMATTED, "{kind}");
+        assert_eq!(ev["name"], "Loose Beat", "{kind}");
     }
 }
 
@@ -666,6 +670,21 @@ fn share_stores_the_canonical_text_and_names_it_from_the_header() {
     let file: Value = serde_json::from_str(&std::fs::read_to_string(s.dir.path().join("programs").join(format!("{}.json", cid_of(LOOSE)))).unwrap()).unwrap();
     assert_eq!(file["text"], LOOSE_CANONICAL);
     assert_eq!(file["meta"]["name"], "Loose Beat");
+    // and beside it the program as it was written (the same CID): what GET answers as `formatted` and a load by CID sends
+    assert_eq!(file["formatted"], LOOSE_FORMATTED);
+    assert_eq!(cid_of(file["formatted"].as_str().unwrap()), cid_of(LOOSE));
+    let got = s.call("GET", &format!("/api/programs/{}", cid_of(LOOSE)), &[], b"");
+    assert_eq!(got.status, 200, "{}", got.body);
+    assert_eq!((got.json()["text"].clone(), got.json()["formatted"].clone()), (json!(LOOSE_CANONICAL), json!(LOOSE_FORMATTED)));
+    {
+        let (rx, _keep) = s.device_stream(PHONE_A, &phone_key(1));
+        wait_for(&rx, "hello");
+        wait_connected(&s, TOKEN_A, PHONE_A);
+        let (err, v) = s.mcp(TOKEN_A, "load", json!({"device": PHONE_A, "cid": cid_of(LOOSE)}));
+        assert!(!err, "{v}");
+        let ev = wait_for(&rx, "load");
+        assert_eq!((ev["text"].clone(), ev["cid"].clone(), ev["name"].clone()), (json!(LOOSE_FORMATTED), json!(cid_of(LOOSE)), json!("Loose Beat")));
+    }
     // a name given as an argument still wins over the header
     let (_, v) = s.mcp(TOKEN_A, "share", json!({"text": "#! name: From Header\ntempo 90\ndeck A: kick x ~ ~ ~\n", "name": "Given"}));
     assert_eq!(v["meta"]["name"], "Given", "{v}");
