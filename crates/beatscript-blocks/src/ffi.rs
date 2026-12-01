@@ -44,6 +44,19 @@ pub fn contract_version() -> u32 {
     CONTRACT_VERSION
 }
 
+/// The pickers' catalogue as JSON: the grammar's alternations and the host's sets (docs/blocks.md, "Pickers").
+#[uniffi::export]
+pub fn catalogue() -> String {
+    crate::catalogue::catalogue_json()
+}
+
+/// Fill the sets only the host knows: `{"voices": [...], "kits": [...], "macros": [...], "snippets": [{name, cid}]}`. Returns
+/// an empty string, or why it was refused.
+#[uniffi::export]
+pub fn set_catalogue(json: String) -> String {
+    crate::catalogue::set_host(&json).err().unwrap_or_default()
+}
+
 #[uniffi::export]
 impl BlocksWorkspace {
     #[uniffi::constructor]
@@ -92,8 +105,8 @@ impl BlocksWorkspace {
     pub fn set_palette(&self, on: bool) {
         self.inner.lock().unwrap().set_palette(on)
     }
-    pub fn focus(&self, piece_id: u32) -> String {
-        json(&self.inner.lock().unwrap().focus(piece_id))
+    pub fn reveal(&self, piece_id: u32) -> String {
+        json(&self.inner.lock().unwrap().reveal(piece_id))
     }
     pub fn act(&self, piece_id: u32, action: String) -> String {
         json(&self.inner.lock().unwrap().act(piece_id, &action))

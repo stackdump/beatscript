@@ -289,7 +289,7 @@ fn tapping_a_tonal_cell_asks_which_step_and_writes_the_atom_back_byte_exact() {
     assert_eq!(labels, ["key am", "oct=3"]);
     // each link finds its piece
     for l in &edit.links {
-        let fx = w.focus(l.piece_id);
+        let fx = w.reveal(l.piece_id);
         assert!(fx.reveal.is_some() && fx.redraw);
     }
     // choosing a degree, a note, a rest and the hit again: the text is that atom, the rest untouched, and undo restores it

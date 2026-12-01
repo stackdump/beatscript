@@ -118,11 +118,25 @@ export class BlocksView {
         return;
       }
       this.root.dataset.pkg = this.pkg.kind;
+      this._fillCatalogue();
     }
     if (!this.shown) return; // toggled back while it loaded
     this._resize();
     this.sync(true);
     if (focus) this.canvas.focus({ preventScroll: true });
+  }
+
+  /** The pickers' sets only this page knows (the engine's voices and kits as the server or the wasm lists them): the crate's catalogue API. */
+  async _fillCatalogue() {
+    const mod = this.pkg && this.pkg.mod;
+    if (!mod || typeof mod.set_catalogue !== 'function' || !this.app.api || typeof this.app.api.instruments !== 'function') return;
+    try {
+      const i = await this.app.api.instruments();
+      const set = {};
+      if (Array.isArray(i && i.voices) && i.voices.length) set.voices = i.voices;
+      if (Array.isArray(i && i.kits) && i.kits.length) set.kits = i.kits;
+      if (Object.keys(set).length) mod.set_catalogue(JSON.stringify(set));
+    } catch (e) { console.info('beatscript: blocks catalogue', e && e.message); }
   }
 
   hide() {
@@ -598,6 +612,14 @@ export class BlocksView {
       el = h('input', { class: 'blk-field', type: edit.kind === 'number' ? 'number' : 'text', 'aria-label': edit.label || 'value', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off' });
       if (edit.kind === 'number') { if (edit.min != null) el.min = String(edit.min); if (edit.max != null) el.max = String(edit.max); if (edit.step != null) el.step = String(edit.step); el.inputMode = 'decimal'; }
       el.value = edit.value == null ? '' : String(edit.value);
+      if (edit.suggestions.length) {
+        // words worth offering as it is typed (the grammar's and the program's own): the browser's own list, the field still takes anything
+        const id = 'blk-suggest';
+        let dl = document.getElementById(id);
+        if (!dl) { dl = h('datalist', { id }); document.body.append(dl); }
+        dl.replaceChildren(...edit.suggestions.map((v) => h('option', { value: v })));
+        el.setAttribute('list', id);
+      }
       el.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); this._closeField(true); this.canvas.focus({ preventScroll: true }); }
       });
@@ -609,7 +631,7 @@ export class BlocksView {
       tip = h('div', { class: 'blk-hint', role: 'note' }, edit.hint ? h('span', {}, edit.hint) : null);
       for (const l of edit.links) {
         const b = h('button', { type: 'button', class: 'blk-hint-link', 'data-piece': String(l.pieceId) }, l.label);
-        b.addEventListener('click', () => { this._closeField(false); try { this._apply(this.ws.focus(l.pieceId)); } catch (e) { console.warn('beatscript: blocks focus', e); } });
+        b.addEventListener('click', () => { this._closeField(false); try { this._apply(this.ws.reveal(l.pieceId)); } catch (e) { console.warn('beatscript: blocks reveal', e); } });
         tip.append(' ', b);
       }
       // a press on the hint must not blur the picker before the click lands

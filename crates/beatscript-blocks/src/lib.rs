@@ -11,6 +11,7 @@ pub mod model;
 pub mod build;
 pub mod forms;
 pub mod vocab;
+pub mod catalogue;
 pub mod snap;
 pub mod layout;
 pub mod metrics;
