@@ -530,7 +530,7 @@ export class BlocksView {
       for (const o of toggled.slice(0, 16)) this._land({ x: o.x, y: o.y, w: o.w, h: o.h }, now, { ...T.land, fall: 0, fallT: 0, squash: 0.4, flash: 0.7, ring: 0, sparks: 0, dur: 0.4 }, 1, 'cell', `${o.piece_id}:${o.step}`);
       if (list.length || toggled.length) this._blip('land');
     }
-    if (!this._dragging()) this.settled = this.pieces;
+    if (!this._dragging() && !this.holdSettled) this.settled = this.pieces;
     this.cellOn = cellsNow;
     // the playhead lands, gentler
     if (this.lit && T.play) {
@@ -876,7 +876,8 @@ export class BlocksView {
       this.pointers.delete(e.pointerId);
       this.pressId = 0;
       if (this.pinchFrom) { if (this.pointers.size < 2) this.pinchFrom = null; return; }
-      if (q.captured) { this._released(this._local(e)); this._send(kind, e, this._local(e)); }
+      // holdSettled: the repaint inside the up must not take the layout with the piece in the air as the one it landed from
+      if (q.captured) { this.holdSettled = true; this._released(this._local(e)); this._send(kind, e, this._local(e)); this.holdSettled = false; }
       else if (q.panning) this.canvas.style.cursor = '';
     };
     cv.addEventListener('pointerup', end('up'));
@@ -949,6 +950,7 @@ export class BlocksView {
     if (!q || !q.captured || !this.ws) return;
     q.timer = 0;
     q.captured = false; // LongPress ends the press (docs/blocks.md): the up that follows is not sent
+    this.dragBase = null; // a long press ends the press: no release follows
     this._longFeel();
     this._send('long_press', { pointerId }, q);
     if (navigator.vibrate && q.touch) { try { navigator.vibrate(12); } catch { /* not allowed */ } }
@@ -970,7 +972,7 @@ export class BlocksView {
     if (this.themeId !== 'classic') {
       this.dragBase = new Set();
       for (const op of this.ops) if (op.piece_id > 0) this.dragBase.add(op.piece_id);
-      this.draw();
+      // no repaint here: the press's own effect schedules one, and a heavy paint at touch-down would delay the first move past the long-press timer
     }
   }
 
