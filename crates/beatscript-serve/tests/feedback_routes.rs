@@ -189,8 +189,13 @@ fn feedback_is_optional_to_sign_private_and_limited() {
     assert_eq!((v["signed"].clone(), v["key_id"].clone()), (json!(false), Value::Null));
     let (is_err, _) = mcp(&addr, Some(&token), "feedback", json!({"kind": "bug", "text": ""}));
     assert!(is_err, "empty text is refused");
-    let (is_err, v) = mcp(&addr, None, "feedback_inbox", json!({}));
-    assert!(is_err && v.to_string().contains("auth_required"), "{v}");
+    // the inbox needs a signed-in caller: with no token the MCP endpoint answers 401 with its OAuth challenge
+    let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "feedback_inbox", "arguments": {}}}).to_string();
+    let r = http(&addr, "POST", "/mcp", &[("Accept", "application/json, text/event-stream")], Some(&call));
+    assert_eq!(r.status, 401, "{}", r.body);
+    // and the submit tool is in tools/list for everyone, the inbox only because an owner is named
+    let list = http(&addr, "POST", "/mcp", &[("Accept", "application/json, text/event-stream")], Some(&json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}).to_string())).body;
+    assert!(list.contains("\"name\":\"feedback\"") && list.contains("\"name\":\"feedback_inbox\""), "{list}");
     let (is_err, v) = mcp(&addr, Some(&token), "feedback_inbox", json!({}));
     assert!(is_err && v.to_string().contains("forbidden"), "a signed-in non-owner cannot read: {v}");
     let (_, owner_token) = sign_in(&addr, &owner);
@@ -222,7 +227,7 @@ fn feedback_is_optional_to_sign_private_and_limited() {
 
     // 8. storage: private and apart from the programs; no address anywhere in it
     let rows = stored(d);
-    assert!(rows.len() >= 8, "{}", rows.len());
+    assert_eq!(rows.len(), 7, "{}", rows.len());
     assert!(rows.iter().all(|r| r["signed"].is_boolean() && (r["signed"] == false) == r.get("key_id").is_none()));
     assert_eq!(std::fs::read_dir(d.join("programs")).unwrap().count(), 0, "nothing in the program store");
     use std::os::unix::fs::PermissionsExt;

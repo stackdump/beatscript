@@ -60,11 +60,11 @@ const stored = () => { try { return fs.readdirSync(path.join(data, 'feedback')).
 const ready = () => page.waitFor('!!(window.__app && window.__app.beatscript && window.__app.editor && window.__app.editor.text.length > 0)', 30000);
 const send = async (text, { tickCid = false } = {}) => {
   await page.eval(`(() => { const t = document.querySelector('#fb-text'); t.value = ${JSON.stringify(text)}; t.dispatchEvent(new Event('input')); const c = document.querySelector('#fb-cid'); if (c) c.checked = ${tickCid}; document.querySelector('#fb-send').click(); })()`);
-  await page.waitFor(`/received|Too many|wait|limit|went wrong|bad/i.test(document.querySelector('#fb-status').textContent)`, 15000);
+  await page.waitFor(`/received|Too many|wait|limit|went wrong|bad|Write something|try again/i.test(document.querySelector('#fb-status').textContent)`, 15000);
   return page.eval(`document.querySelector('#fb-status').textContent`);
 };
 const openForm = async () => {
-  if (await page.eval(`!document.querySelector('#fb-send')`)) await page.eval(`document.querySelector('#btn-feedback').click()`);
+  if (await page.eval(`document.querySelector('#drawer').hidden`)) await page.eval(`document.querySelector('#btn-feedback').click()`);
   await page.waitFor(`!!document.querySelector('#fb-send')`, 10000);
 };
 
@@ -94,7 +94,9 @@ try {
   if (hasCid) {
     await send('Includes the program', { tickCid: true });
     rows = stored();
-    check('3. a ticked box sends the program CID', rows.length === 2 && typeof rows[1].cid === 'string' && rows[1].cid.length > 20, JSON.stringify(rows[1]));
+    const withCid = rows.find((r) => r.text === 'Includes the program');
+    check('3. a ticked box sends the program CID', rows.length === 2 && withCid && typeof withCid.cid === 'string' && withCid.cid.length > 20, JSON.stringify(withCid));
+    check('3. an unticked one did not', rows.filter((r) => r.text !== 'Includes the program').every((r) => !('cid' in r)));
   }
 
   // 4. unsigned is limited
@@ -111,7 +113,7 @@ try {
   const signedSaid = await send('Please add a swing knob', {});
   check('5. the confirmation says signed with your key', /signed with your key/.test(signedSaid), signedSaid);
   rows = stored();
-  const last = rows[rows.length - 1];
+  const last = rows.find((r) => r.text === 'Please add a swing knob');
   check('5. stored signed: signed true, proof signature, the key id', last && last.signed === true && last.proof === 'signature' && last.key_id === user.id, JSON.stringify(last));
 
   // 6. a bad signature is refused and stores nothing
