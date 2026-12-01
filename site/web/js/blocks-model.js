@@ -120,7 +120,7 @@ export function editOf(edit) {
   const labels = Array.isArray(edit.option_labels) ? edit.option_labels : [];
   const options = (Array.isArray(k.options) ? k.options : []).map((o, i) => (typeof o === 'string' && typeof labels[i] === 'string' && labels[i] !== o ? { value: o, label: labels[i] } : o));
   const links = (Array.isArray(edit.links) ? edit.links : []).filter((l) => l && typeof l.label === 'string' && Number.isInteger(l.piece_id)).map((l) => ({ label: l.label, pieceId: l.piece_id }));
-  return { ...edit, kind, options, value: edit.value == null ? '' : String(edit.value), hint: typeof edit.hint === 'string' ? edit.hint : '', links };
+  return { ...edit, kind, options, value: edit.value == null ? '' : String(edit.value), hint: typeof edit.hint === 'string' ? edit.hint : '', links, suggestions: (Array.isArray(edit.suggestions) ? edit.suggestions : []).filter((v) => typeof v === 'string') };
 }
 
 /** What an Effects asks of the host (docs/blocks.md "Input and effects"), normalised: every field present. */

@@ -10,6 +10,7 @@ pub mod generated;
 pub mod model;
 pub mod build;
 pub mod vocab;
+pub mod catalogue;
 pub mod snap;
 pub mod layout;
 pub mod metrics;

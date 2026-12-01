@@ -13,6 +13,19 @@ pub fn contract_version() -> u32 {
     CONTRACT_VERSION
 }
 
+/// The pickers' catalogue as JSON: the grammar's alternations and the host's sets (docs/blocks.md, "Pickers").
+#[wasm_bindgen]
+pub fn catalogue() -> String {
+    crate::catalogue::catalogue_json()
+}
+
+/// Fill the sets only the host knows: `{"voices": [...], "kits": [...], "macros": [...], "snippets": [{name, cid}]}`. Returns
+/// an empty string, or why it was refused.
+#[wasm_bindgen]
+pub fn set_catalogue(json: &str) -> String {
+    crate::catalogue::set_host(json).err().unwrap_or_default()
+}
+
 #[wasm_bindgen(js_name = Workspace)]
 pub struct WasmWorkspace {
     inner: crate::Workspace,

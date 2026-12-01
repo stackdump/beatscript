@@ -412,6 +412,97 @@ impl Workspace {
         (s, links)
     }
 
+    /// The names the program itself gives: its sections, its defs, its lets (and the `$params` of the defs a piece is in).
+    fn program_names(&self, kind: PieceKind) -> Vec<String> {
+        let mut out = Vec::new();
+        for id in self.tree.live() {
+            let p = self.tree.get(id);
+            if p.kind == kind {
+                if let Some(SegKind::Child(n)) = p.segs.get(1).map(|s| &s.kind) {
+                    let name = self.tree.get(*n).text.clone();
+                    if !out.contains(&name) {
+                        out.push(name);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn def_params_around(&self, mut id: PieceId) -> Vec<String> {
+        let mut out = Vec::new();
+        while let Some(parent) = self.tree.parent_of(id) {
+            let p = self.tree.get(parent);
+            if p.kind == PieceKind::Def {
+                if let Some(SegKind::List { items, .. }) = p.segs.get(3).map(|s| &s.kind) {
+                    out.extend(items.iter().map(|i| format!("${}", self.tree.get(*i).text)));
+                }
+            }
+            id = parent;
+        }
+        out
+    }
+
+    /// What a field offers beyond its own kind: a section name is picked from the program's sections; a text field gets the
+    /// words the grammar and the program say it takes (src/catalogue.rs).
+    fn complete(&self, id: PieceId, kind: &mut FieldKind, suggestions: &mut Vec<String>) {
+        let p = self.tree.get(id);
+        if p.kind != PieceKind::Field {
+            return;
+        }
+        let parent = self.tree.parent_of(id).map(|x| self.tree.get(x));
+        let owner = parent.map(|x| x.kind);
+        match p.nt {
+            "sexpr" => {
+                let mut options = self.program_names(PieceKind::Section);
+                if !options.contains(&p.text) {
+                    options.insert(0, p.text.clone());
+                }
+                *kind = FieldKind::Choice { options };
+            }
+            "atom" => {
+                if let FieldKind::Choice { options } = kind {
+                    let mut extra = self.program_names(PieceKind::Let);
+                    extra.extend(self.def_params_around(id));
+                    for n in extra {
+                        if !options.contains(&n) {
+                            options.push(n);
+                        }
+                    }
+                }
+            }
+            "timing" => {
+                let mut s: Vec<String> = Vec::new();
+                for w in crate::catalogue::timing_words() {
+                    s.push(w);
+                }
+                s.extend(["every 4 bars", "every 16 bars", "at bar 16", "on next bar", "on phrase"].map(String::from));
+                for sec in self.program_names(PieceKind::Section) {
+                    s.push(format!("after {sec}"));
+                }
+                *suggestions = s;
+            }
+            "dur" => *suggestions = crate::catalogue::durations(),
+            "guard" | "cguard" => {
+                let mut s: Vec<String> = ["and", "or", "not"].map(String::from).to_vec();
+                s.extend(crate::catalogue::words("cmp"));
+                *suggestions = s;
+            }
+            "NAME" if owner == Some(PieceKind::Invoke) => *suggestions = self.program_names(PieceKind::Def),
+            "pvalue" => {
+                // the param's own name says which set it takes
+                let pname = parent.and_then(|x| match x.segs.first().map(|s| &s.kind) {
+                    Some(SegKind::Kw(k)) => Some(k.trim_end_matches('=').to_string()),
+                    _ => None,
+                });
+                if pname.as_deref() == Some("sound") {
+                    *suggestions = crate::catalogue::sounds();
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Select a piece and ask the host to bring it into view (a link in a hint was followed).
     pub fn focus(&mut self, id: PieceId) -> Effects {
         if !self.tree.live().contains(&id) {
@@ -862,7 +953,7 @@ impl Workspace {
     fn edit_request(&self, id: PieceId) -> Option<EditRequest> {
         let p = self.tree.try_get(id)?;
         let mut kind = p.field.clone()?;
-        let (mut hint, mut links, mut option_labels) = (String::new(), Vec::new(), Vec::new());
+        let (mut hint, mut links, mut option_labels): (String, Vec<EditLink>, Vec<String>) = (String::new(), Vec::new(), Vec::new());
         if p.kind == PieceKind::Field && p.nt == "atom" {
             let key = self.program_key();
             let mut options = crate::vocab::atom_options(&p.role, key.as_deref());
@@ -870,12 +961,18 @@ impl Workspace {
             if !options.contains(&p.text) {
                 options.insert(0, p.text.clone());
             }
-            option_labels = crate::vocab::atom_labels(&p.role, key.as_deref(), &options);
             kind = FieldKind::Choice { options };
             (hint, links) = self.step_hint(id);
         }
+        let mut suggestions = Vec::new();
+        self.complete(id, &mut kind, &mut suggestions);
+        if p.kind == PieceKind::Field && p.nt == "atom" {
+            if let FieldKind::Choice { options } = &kind {
+                option_labels = crate::vocab::atom_labels(&p.role, self.program_key().as_deref(), options);
+            }
+        }
         let rect = *self.geo.rects.get(&id)?;
-        Some(EditRequest { piece_id: id, rect, kind, value: p.text.clone(), hint, option_labels, links })
+        Some(EditRequest { piece_id: id, rect, kind, value: p.text.clone(), hint, option_labels, links, suggestions })
     }
 
     pub fn edit_field(&mut self, piece_id: PieceId, value: &str) -> Effects {

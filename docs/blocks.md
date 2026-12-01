@@ -136,6 +136,33 @@ The **palette** is a set of template pieces in groups (Settings, Blocks, Deck, P
 drawn down the left of the viewport with a row of group tabs. Dragging a template makes a new piece. Tapping a tab shows
 its group. On a narrow viewport (under about 730 units) the palette folds to its tabs, and tapping a tab opens it.
 
+## Pickers
+
+Mouse first, minimal typing: a field with a fixed set of words is a picker, and an open field offers what the grammar and the
+program say it takes. **No list of words is written by hand.**
+
+- **From the grammar.** `blocks-codegen` writes `generated::ALTERNATIONS`: every alternation in `grammar.ebnf` with two or more
+  literal words (`role`, `pname`, `shape`, `wave`, `cmp`, `deck`, an action's `lp | hp`, `delay | reverb | ...`, a duration's
+  units ...), each with its `id` (the rule's name, or `rule#first-word`), the words that are one word (`bare`), the words an
+  alternative starts with and goes on from (`lead`, e.g. `step` of `step INT`) and `open` (an alternative is not a word: the
+  field also takes a number, a name or a `$param`). A word added to the grammar is a new option after `blocks-codegen`
+  (`tests/drift.rs` fails until it has run). `vocab::roles()`, `shapes()`, `pnames()` and the action sets read them.
+- **From the host.** Voices, kits, macros and stored snippets are not in the grammar. They default to the engine's and the host
+  replaces any with the one catalogue API: `catalogue()` (the whole document: `grammar` pickers, `host` sets, `fields`, saying
+  which set fills which field) and `set_catalogue(json)` (`{"voices": [...], "kits": [...], "macros": [...], "snippets":
+  [{"name", "cid"}]}`; a set not named is left alone, `null` restores the engine's, a refusal returns why). The web calls it
+  with `/api/instruments`; on Android it is `uniffi.beatscript_blocks.catalogue()` and `setCatalogue(json)`.
+- **Choice fields** (a dropdown on the web, a list on Android): a role, a deck, a key, a shape, `inst=` and `kit=` (the host's
+  voices and kits), `voice-lead`, an action's word (`lp`/`hp`, `delay`...`high`, `play`...`unmute`: a pick that does not read
+  is refused and the text stays), a section in `arrange` (the program's own), and a step (rest, hit, degrees, numerals, the
+  key's notes, the program's lets and a def's `$params`).
+- **Text fields** carry `EditRequest.suggestions` (an HTML `<datalist>` on the web; the field still takes anything): a
+  duration (`4 bars`, `1/2 bar`), a timing (`every`, `at`, `after drop` for each section), a guard (`and or not`, the cmp
+  operators), a def's name in a call, `sound=` (`own`, `synth`, `synth:VOICE`).
+- **The test.** `tests/pickers.rs` re-reads the grammar's text, independently of the generator, and fails for any alternation
+  with literal words that has no picker; it also holds the roles, param names, shapes, waves and decks the pieces use to the
+  grammar's rules, the host's sets to `set_catalogue`, and every choice field in a program to the catalogue.
+
 ## The display list
 
 ```rust
