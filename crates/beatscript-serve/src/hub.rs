@@ -693,6 +693,11 @@ async fn device_push(State(s): State<HS>, Path(id): Path<String>, req: Request) 
                 ev.cid = rep.get("cid").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 // (checked as it was sent; the phone gets it formatted, a load as an eval, with the header lines and comments)
                 ev.text = beatscript_serve::autoformat::autoformat(&text, maxp);
+                // the title the phone shows: the `#! name:` line, else the name the program is stored under
+                ev.name = crate::compose::header_name(&text);
+                if ev.name.is_empty() {
+                    ev.name = s.app.store.file_meta(&ev.cid).map(|m| crate::compose::clean_name(m["name"].as_str().unwrap_or(""))).unwrap_or_default();
+                }
                 // a set: what its members are (the check resolved each against this site's store), for the booth to
                 // fetch any it lacks from the resolver; a set to a booth goes as `set` whichever verb asked for it
                 let set = set_members(&rep, |c| s.app.store.get(c).is_some_and(|p| set_plays(&p.text).is_some()));

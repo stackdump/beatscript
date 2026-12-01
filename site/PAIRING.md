@@ -218,14 +218,17 @@ It receives the phone's events, read as a booth reads them, plus `set`:
 | event | data | the booth |
 |---|---|---|
 | `hello` | `{device_id, user, address, fingerprint, kind: "booth", events, programs, site_id, caps?, grant?, moved_to?}` | `programs` is the resolver template, `https://beatscript.app/api/programs/{cid}` |
-| `eval` | `{type, text, cid, play}` | stores the program in its LiveStore under `cid` and plays it now |
-| `load` | `{type, text, cid}` | stores the program in its LiveStore under `cid`; does not play |
+| `eval` | `{type, text, cid, play, name?}` | stores the program in its LiveStore under `cid` and plays it now |
+| `load` | `{type, text, cid, name?}` | stores the program in its LiveStore under `cid`; does not play |
 | `set` | `{type: "set", text, cid, play, extra: {members: [{n, cid, set}]}}` | stores the set and plays it when `play` is true (see below) |
 | `stop` | `{type}` | stops |
 | `private` | `{type: "private", extra: <beatscript-seal envelope>}` | opens it with its key; the payload's `kind` is `eval`, `load` or `set`, and it is handled as that event |
 | `get`, `ping`, `moved`, `unpaired` | as for a phone | as for a phone |
 
-`text` is always the canonical, formatted program (`#!` header lines and comments kept) and `cid` its CID. The booth
+`text` is always the canonical, formatted program (`#!` header lines and comments kept) and `cid` its CID. A stored
+program loaded by CID arrives as it was written when its file keeps that text (`formatted`, below), else as its canonical
+text. `name` is the program's title: its `#! name:` line, else the name it is stored under; it is left out when it has
+neither, and a client that does not know it ignores it. The booth
 recomputes the CID from `text` and drops an event whose CID does not match.
 
 **A set** is a program: the text with a `set { … }` block, `play <cid>` an item a line (grammar.ebnf `set`), under

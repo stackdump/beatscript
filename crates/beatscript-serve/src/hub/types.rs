@@ -48,6 +48,8 @@ pub struct SessionEvent {
     pub text: String,
     pub cid: String,
     pub play: bool,
+    /// eval | load: the program's name (its `#! name:` line, else its stored name); a client titles the program with it.
+    pub name: String,
     pub extra: Option<String>,
 }
 
@@ -69,6 +71,10 @@ impl SessionEvent {
         }
         if self.play {
             o.push_str(",\"play\":true");
+        }
+        if !self.name.is_empty() {
+            o.push_str(",\"name\":");
+            jstr(&mut o, &self.name);
         }
         if let Some(x) = self.extra.as_ref().filter(|x| !x.is_empty()) {
             o.push_str(",\"extra\":");

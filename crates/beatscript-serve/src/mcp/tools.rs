@@ -1059,6 +1059,18 @@ impl Tools {
         self.app.examples.text.get(name).cloned()
     }
 
+    /// The name a tab or a phone titles a program with: its `#! name:` line, else the name it is stored under (`meta`, or the
+    /// store's for `cid`), else "".
+    fn program_name(&self, text: &str, cid: &str, meta: Option<&Value>) -> String {
+        let n = compose::header_name(text);
+        if !n.is_empty() {
+            return n;
+        }
+        let stored = || self.app.store.file_meta(cid);
+        let m = meta.cloned().or_else(stored).unwrap_or(Value::Null);
+        compose::clean_name(m["name"].as_str().unwrap_or(""))
+    }
+
     /// `storedProgram`: (text, "store", meta).
     fn stored(&self, cid: &str) -> Option<(String, &'static str, Value)> {
         compose::stored(&self.app, cid).map(|(t, m)| (t, "store", m))
@@ -1255,7 +1267,8 @@ impl Tools {
         // (checked as it was sent, so an error is at the line and column the sender wrote; it arrives formatted)
         // a set names its members, so that to a booth it goes as `set` (site/PAIRING.md "The booth")
         let set = crate::hub::set_members(&rep, |c| self.stored(c).is_some_and(|(t, _, _)| crate::hub::set_plays(&t).is_some())).map(|m| crate::hub::set_extra(&m));
-        let n = self.push(c, &session, SessionEvent { kind: "eval", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: r.cid().into(), play, set })?;
+        let name = self.program_name(&text, r.cid(), None);
+        let n = self.push(c, &session, SessionEvent { kind: "eval", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: r.cid().into(), play, name, set })?;
         Ok(sorted(json!({
             "sent": true, "delivered": n, "cid": r.cid(), "play": play, "warnings": r.warnings(), "infos": r.infos(), "lexicon": self.harvest(&text, Some(&rep)),
             "warning_diagnostics": warnings_of(&rep),
@@ -1286,12 +1299,13 @@ impl Tools {
         let (mut cid, example, url) = self.one_program(&a)?;
         let play = a.boolean("play")?;
         let session = self.target(c, &a)?;
-        let (text, source) = if !cid.is_empty() {
+        let (text, source, meta) = if !cid.is_empty() {
             if !is_cid(&cid) {
                 return Err(bad("argument \"cid\" is not a CID (it starts with z)"));
             }
             match self.stored(&cid) {
-                Some((t, src, _)) => (t, src),
+                // the program as it was written (its header lines and comments, the same CID) when its file keeps it
+                Some((t, src, m)) => (self.app.store.formatted(&cid).unwrap_or(t), src, Some(m)),
                 None => return Err(Fail::new(404, "not_found", format!("no stored program has CID {cid}. Programs are stored by render and by share when signed in; for any other program pass its text to eval, or a share link as url."))),
             }
         } else if !example.is_empty() {
@@ -1300,14 +1314,17 @@ impl Tools {
             }
             let Some(t) = self.example_text(&example) else { return Err(Fail::new(404, "not_found", format!("no example is named {}; call list_examples", q(&example)))) };
             cid = self.example_cid(&example).unwrap_or_default();
-            (t, "example")
+            (t, "example", None)
         } else {
             let rep = self.open_report(c, &url)?;
             cid = rep["cid"].as_str().unwrap_or("").into();
-            (rep["canonical"].as_str().unwrap_or("").to_string(), "link")
+            // the text the link carried (verified: the same CID), else its canonical text
+            let t = rep["text"].as_str().filter(|t| !t.trim().is_empty()).or(rep["canonical"].as_str()).unwrap_or("").to_string();
+            (t, "link", None)
         };
-        let n = self.push(c, &session, SessionEvent { kind: "load", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: cid.clone(), play, set: None })?;
-        Ok(sorted(json!({"sent": true, "delivered": n, "cid": cid, "source": source, "play": play, "lexicon": self.harvest(&text, None), "note": "Loaded into the tab. Call get to see what is playing."})))
+        let name = self.program_name(&text, &cid, meta.as_ref());
+        let n = self.push(c, &session, SessionEvent { kind: "load", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: cid.clone(), play, name: name.clone(), set: None })?;
+        Ok(sorted(json!({"sent": true, "delivered": n, "cid": cid, "source": source, "play": play, "name": name, "lexicon": self.harvest(&text, None), "note": "Loaded into the tab. Call get to see what is playing."})))
     }
 
     fn stop(&self, c: &Caller, a: Args) -> R {
@@ -2198,6 +2215,65 @@ mod tests {
         fn push_private(&self, _: &str, _: &str, _: super::super::hubapi::PrivatePush, _: usize) -> Result<Value, Fail> {
             Ok(json!({"sent": true}))
         }
+    }
+
+    /// A hub that keeps what it is sent, to see what a tab or a phone receives.
+    #[derive(Default)]
+    struct Keeps(Mutex<Vec<SessionEvent>>);
+
+    impl HubApi for Keeps {
+        fn push(&self, _: &str, _: &str, ev: SessionEvent) -> Result<usize, Fail> {
+            self.0.lock().unwrap().push(ev);
+            Ok(1)
+        }
+        fn state<'a>(&'a self, _: &'a str, _: &'a str) -> super::super::hubapi::BoxFut<'a, Result<Value, Fail>> {
+            Box::pin(async { Ok(json!({})) })
+        }
+        fn sessions(&self, _: &str) -> Vec<super::super::hubapi::SessionInfo> {
+            Vec::new()
+        }
+        fn devices(&self, _: &str) -> Vec<Value> {
+            Vec::new()
+        }
+        fn device_session(&self, _: &str, _: &str) -> Result<String, Fail> {
+            Ok(String::new())
+        }
+        fn queue(&self, _: &str, _: &str, _: QueueOp) -> Result<(Value, bool), Fail> {
+            Ok((json!({"up_next": []}), false))
+        }
+    }
+
+    /// A stored program loaded by CID arrives as it was shared: its `#! name:` line and comments, the same CID, and its name;
+    /// one stored without them (sent canonical) arrives canonical, titled by the name it is stored under.
+    #[test]
+    fn load_sends_the_program_as_it_was_written_and_its_name() {
+        let dir = std::env::temp_dir().join(format!("btw-tools-load-named-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let app = crate::test_app(&dir);
+        let mut t = Tools::new(&app);
+        let hub = Arc::new(Keeps::default());
+        t.set_hub(hub.clone());
+        let named = "#! beatscript 2\n#! name: Jazzy's Rave (synth)\n# a jazzy rave\ntempo 140\nkey dm\n\n# the drums\ndeck A: kick e(4, 16) | hihat e(8, 16)  # four on the floor\n";
+        let s = answer(&t, "share", json!({"text": named}));
+        let cid = s["cid"].as_str().unwrap().to_string();
+        let v = answer(&t, "load", json!({"cid": cid}));
+        assert_eq!((v["cid"].as_str(), v["name"].as_str()), (Some(cid.as_str()), Some("Jazzy's Rave (synth)")), "{v}");
+        let ev = hub.0.lock().unwrap().pop().unwrap();
+        assert_eq!((ev.kind, ev.cid.as_str(), ev.name.as_str()), ("load", cid.as_str(), "Jazzy's Rave (synth)"));
+        assert!(ev.text.contains("#! name: Jazzy's Rave (synth)") && ev.text.contains("# the drums") && ev.text.contains("# four on the floor"), "{}", ev.text);
+        let check = |t: &str| serde_json::from_str::<Value>(&beatscript_api::check_json(t)).unwrap()["cid"].as_str().unwrap().to_string();
+        assert_eq!(check(&ev.text), cid, "the text sent is the program the CID names");
+        // eval names the program by its name line
+        answer(&t, "eval", json!({"text": named}));
+        assert_eq!(hub.0.lock().unwrap().pop().unwrap().name, "Jazzy's Rave (synth)");
+        // a program shared canonical, its name given beside it: the canonical text, titled by its stored name
+        let bare = "#! beatscript 2\ntempo 120\ndeck A: kick x ~ x ~\n";
+        let s = answer(&t, "share", json!({"text": bare, "name": "Plain"}));
+        let bare_cid = s["cid"].as_str().unwrap().to_string();
+        answer(&t, "load", json!({"cid": bare_cid}));
+        let ev = hub.0.lock().unwrap().pop().unwrap();
+        assert_eq!((ev.text.as_str(), ev.name.as_str()), (bare, "Plain"));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     fn answer(t: &Tools, name: &str, args: Value) -> Value {
