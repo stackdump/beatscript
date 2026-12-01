@@ -5,7 +5,7 @@ export default async ({ page, tapXY, shot, sleep }) => {
   await tapSel('.blk-row[data-kind="Let"] .blk-row-more');
   await sleep(300);
   await shot('menu');
-  await tapXY(5, 700); // outside: closes it
+  await tapXY(200, 130); // outside the menu (the header): closes it
   await sleep(300);
   await tapSel('.blk-row[data-kind="Let"] .blk-row-main');
   await sleep(1000);
