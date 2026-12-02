@@ -13,21 +13,21 @@
     "ns.nt": "9b724ffdd5150edc11e8cb278d27a40ac27ecfa58b9d94796192d7c66c5ac14c",
     "conventions.ttl": "9716c2863d08d577213f2fb609c3ebaf50f1835220a2e129f1abc7b1e44a03cc"
   },
-  "pack_content_sha256": "8b67e92dadc8bb896088dab69411a0020d678b48d55fb064bddc63681b91462b",
+  "pack_content_sha256": "3d286d88ba667ebfc4d6d0a1ca76ae1a32ff9a5f5da8474b07a79cc71d3b8baa",
   "pack_tool_version": "beatscript-serve-ontology-fork/1",
-  "pack_triples": 21256,
+  "pack_triples": 21502,
   "license": "CC0-1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
   "certificate_scope": "RDFS and OWL 2 RL schema rules only (rdfs2, rdfs3, rdfs5, rdfs7, rdfs9, rdfs11, eq-sym, prp-inv1, prp-inv2, prp-symp, prp-trp, scm-dom1, scm-dom2, scm-eqc1, scm-eqp1, scm-rng1, scm-rng2); other OWL axioms are not covered",
   "files": {
-    "cert/asserted.sha256": "5978ea8baee7869074cdcf249e333971e69832944ec4e2dd19708835e80b66d9",
-    "cert/asserted.tsv": "7ae5230ff4195607530cdfdcc0ef275c95e4cc9aea0778fcd2726dd266c595b5",
+    "cert/asserted.sha256": "47e034113ceaf494cbd5714baef512ac258fdb265441adfd29fc75c8961c9dc6",
+    "cert/asserted.tsv": "2d9f4a4b53b230acb163f8cc4373a1a314a2ceb7f64627b3b27eea6c2e5a995d",
     "cert/derivations.tsv": "eeae54bb0032406b96049b25ac717d1237865047ff3f7da84ac0c15aeae275e6",
     "cert/scope.tsv": "2464cd751287051b9afdf7bb23ba05e2177452247a6e29fa155092434f487946",
-    "ns.jsonld": "4a4edb71fc1ea2d75e509d788149915cb6793e6603a25e6dfd561f3cf2a7ced9",
-    "ns.nt": "8bafeab02fd361800a0f64d0eb4e195f96d808679825478cec5be8ec95714d1d",
-    "ns.rdf": "54a9efd36a0b026f16a1941929bff62de277abf71d60464a1750bfd6a1e84ddc",
-    "ns.ttl": "b5b99a8275a9c61d6e0ddab1d32f955d1c2edeb78a64f56e9802bc673a7100db",
-    "pack.json": "0f3dfab433d6d015d1bba703b81c138f07a86e2143aa5d414f81dde3bbb9d284"
+    "ns.jsonld": "5142ecb6b892bb3d1f35790046851f686c334624b5bc77434b8eb831b436294b",
+    "ns.nt": "98ce9ad6b3e80d5c7facc63a611df2ffa3a4e44ea1de9288e582a0dcef4b59c5",
+    "ns.rdf": "3c5e2980675f2f1840c23fb07b7443c89a3ca3ef79767124fd9c45cde11eb12a",
+    "ns.ttl": "e431cb141815fe3488f35aef7c275221865fdb9e751e32cc351a3854aea69c27",
+    "pack.json": "3f61d799f1983343fb879511a5bec261006add62590efea5366568b59ee1da25"
   }
 }

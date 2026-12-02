@@ -1,5 +1,295 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <rdf:RDF xmlns:dct="http://purl.org/dc/terms/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:xsd="http://www.w3.org/2001/XMLSchema#" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:its="http://www.w3.org/2005/11/its" xmlns:prov="http://www.w3.org/ns/prov#" xmlns:ns="https://beatscript.app/ontology/ns#" xmlns:pflow="https://ontology.pflow.xyz/ns#">
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-allographic">
+		<dct:source xml:lang="en">Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:altLabel xml:lang="en">allographic</skos:altLabel>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:closeMatch rdf:resource="https://beatscript.app/ontology/ns#Program"/>
+		<skos:definition xml:lang="en">A work that cannot be forged, because which objects or events are instances of it is settled by spelling alone: anything that matches the score exactly is genuine, whoever made it and however it was made.</skos:definition>
+		<skos:prefLabel xml:lang="en">allographic work</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-notation"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: a program is allographic. Any copy of its canonical text is the program, and any text with the same CID is the same work, whoever typed it.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-analog-scheme">
+		<dct:source xml:lang="en">Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:definition xml:lang="en">A symbol scheme that is dense throughout, so that it has no gaps for a test to find: any difference, however small, may be a difference of character.</skos:definition>
+		<skos:prefLabel xml:lang="en">analog scheme</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-density"/>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-digital-scheme"/>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-autographic">
+		<dct:source xml:lang="en">Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:altLabel xml:lang="en">autographic</skos:altLabel>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:definition xml:lang="en">A work for which even an exact duplicate would not be genuine, because being an instance depends on the history of how the object was produced, so forgery is possible.</skos:definition>
+		<skos:prefLabel xml:lang="en">autographic work</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-allographic"/>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-density">
+		<dct:source xml:lang="en">Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:definition xml:lang="en">The property of an ordering of characters or referents in which a third always lies between any two. Density rules out finite differentiation everywhere it holds.</skos:definition>
+		<skos:prefLabel xml:lang="en">density</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-finite-differentiation"/>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-digital-scheme">
+		<dct:source xml:lang="en">Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:closeMatch rdf:resource="https://beatscript.app/ontology/concept/product-beatscript-language"/>
+		<skos:definition xml:lang="en">A symbol scheme whose characters are discontinuous and finitely differentiated throughout. Being digital is a matter of this structure, not of electronics or of numbers.</skos:definition>
+		<skos:prefLabel xml:lang="en">digital scheme</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-finite-differentiation"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: the program text is a digital scheme; the audio a render produces is digital only in the engineering sense of having been sampled and quantized.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-display-type">
+		<dct:source xml:lang="en">Dominic Preston (2014), Some Ontology of Interactive Art, Philosophy and Technology 27(2): 267–78</dct:source>
+		<dct:source xml:lang="en">Katherine Thomson-Jones (2021), Image in the Making: Digital Innovation and the Visual Arts, Oxford University Press</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:altLabel xml:lang="en">transmissible display type</skos:altLabel>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-display"/>
+		<skos:closeMatch rdf:resource="https://beatscript.app/ontology/ns#Program"/>
+		<skos:definition xml:lang="en">The kind that a work&apos;s displays are tokens of: what two displays share when they are displays of the same work. A display type is transmissible when it can be sent from one place to another and arrive whole, as data can.</skos:definition>
+		<skos:prefLabel xml:lang="en">display type</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/program-resolver"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: the program, named by its CID, is the transmissible display type; sending the CID or the text to a paired phone transmits the whole work.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-display-variability">
+		<dct:source xml:lang="en">Dominic Preston (2014), Some Ontology of Interactive Art, Philosophy and Technology 27(2): 267–78</dct:source>
+		<dct:source xml:lang="en">Katherine Thomson-Jones (2021), Image in the Making: Digital Innovation and the Visual Arts, Oxford University Press</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-display"/>
+		<skos:definition xml:lang="en">The extent to which displays of one and the same work may differ from each other perceptibly while all remaining correct displays of it.</skos:definition>
+		<skos:prefLabel xml:lang="en">display variability</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/grammar-arrange"/>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/grammar-mutation"/>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/grammar-seed"/>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/grammar-station"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: seeds, arrange and mutations make one program sound different section by section or pass by pass, and a station holds an endless run of different tracks, yet each is fixed by the text, so the variation is written into the work, not left to chance.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-display">
+		<dct:source xml:lang="en">Dominic Preston (2014), Some Ontology of Interactive Art, Philosophy and Technology 27(2): 267–78</dct:source>
+		<dct:source xml:lang="en">Katherine Thomson-Jones (2021), Image in the Making: Digital Innovation and the Visual Arts, Oxford University Press</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:closeMatch rdf:resource="https://beatscript.app/ontology/concept/tool-beatscript-render"/>
+		<skos:definition xml:lang="en">One perceptible occurrence of a work that is kept as data: the sounds or images a particular run of the work&apos;s code produces for an audience.</skos:definition>
+		<skos:prefLabel xml:lang="en">display</skos:prefLabel>
+		<skos:scopeNote xml:lang="en">In BeatScript: a render is one display of a program, as is each play on a deck.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-finite-differentiation">
+		<dct:source xml:lang="en">Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-notation"/>
+		<skos:definition xml:lang="en">Differentiation that can be carried out in a finite number of checks: between any two characters (or any two referents) there is a gap that some bounded test can detect. It is what both of the differentiation requirements ask for.</skos:definition>
+		<skos:prefLabel xml:lang="en">finite differentiation</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation"/>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation"/>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-interactive-work">
+		<dct:source xml:lang="en">Dominic McIver Lopes (2010), A Philosophy of Computer Art</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:definition xml:lang="en">A work whose users are meant to act on it, and whose actions, as the work prescribes them, help bring about what it displays. Appreciating it includes doing, not only watching or hearing.</skos:definition>
+		<skos:prefLabel xml:lang="en">interactive work</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/product-beatscript-mcp"/>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/tool-beatscript-station"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: the loop of writing, check, listen, eval and play in the editor or through the MCP server, and tuning a station on the radio, are interactive in this sense: what is heard is generated from what the user does.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-medium">
+		<dct:source xml:lang="en">Berys Gaut (2010), A Philosophy of Cinematic Art</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:altLabel xml:lang="en">artistic medium</skos:altLabel>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:definition xml:lang="en">A family of materials and practices that works are made in and that shape what can be done and appreciated in them.</skos:definition>
+		<skos:prefLabel xml:lang="en">medium</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/product-beatscript-language"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: the language and its engine are a medium for music, with their own affordances (the step grid, seeds, Petri-net decks).</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-multiple-work">
+		<dct:source xml:lang="en">Sherri Irvin (2005), The Artist&apos;s Sanction in Contemporary Art, Journal of Aesthetics and Art Criticism 63(4): 315–26</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-sanction"/>
+		<skos:closeMatch rdf:resource="https://beatscript.app/ontology/ns#Program"/>
+		<skos:definition xml:lang="en">A work that may have many instances, each of them fully the work, such as a novel&apos;s copies or a piece of music&apos;s performances.</skos:definition>
+		<skos:prefLabel xml:lang="en">multiple work</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-allographic"/>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-singular-work"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: every program is a multiple work: each copy of its text and each display of it is an instance.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-nested-medium">
+		<dct:source xml:lang="en">Berys Gaut (2010), A Philosophy of Cinematic Art</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-medium"/>
+		<skos:definition xml:lang="en">A medium that sits inside a broader one, sharing its materials but adding practices of its own, as one kind of digital art sits within digital art generally.</skos:definition>
+		<skos:prefLabel xml:lang="en">nested medium</skos:prefLabel>
+		<skos:scopeNote xml:lang="en">In BeatScript: BeatScript music is a medium nested within computer music and, more broadly, within digital art.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-notation">
+		<dct:source xml:lang="en">Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:altLabel xml:lang="en">notational system</skos:altLabel>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:closeMatch rdf:resource="https://beatscript.app/ontology/concept/product-beatscript-language"/>
+		<skos:definition xml:lang="en">A system of marks precise enough that a mark settles which character it is, a character settles what it stands for, and a thing it stands for settles which characters stand for it. A score in such a system fixes a work: whatever complies with it is an instance of that work, and from any instance the score can be recovered.</skos:definition>
+		<skos:prefLabel xml:lang="en">notation</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/ns#CanonicalForm"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: the language is used as a notation. Its canonical text is the score: fmt maps every spelling of a program to one text, and every text check accepts compiles to one set of nets.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-practical-differentiation">
+		<dct:source xml:lang="en">John Haugeland (1981), Analog and Analog, Philosophical Topics 12</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-digital-scheme"/>
+		<skos:closeMatch rdf:resource="https://beatscript.app/ontology/ns#ContentId"/>
+		<skos:definition xml:lang="en">Type membership that someone can actually settle with the procedures at hand, reliably and without unbounded effort, rather than merely in principle. A scheme whose types are practically differentiated can be copied exactly, because a copier can always tell what type each token is and write a token of that type.</skos:definition>
+		<skos:prefLabel xml:lang="en">practical differentiation</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/ns#programCid"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: a program&apos;s CID is a positive copy test. Hashing the canonical text tells anyone, by a fixed procedure, whether two texts are the same program, which is why a program can be copied exactly and its copies checked.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-process-ontology">
+		<dct:source xml:lang="en">C. Thi Nguyen (2020), The Arts of Action, Philosopher&apos;s Imprint 20(14)</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:definition xml:lang="en">A way of understanding a work by the activity it asks of its user rather than by an object it leaves behind: the work is appreciated in, and partly made of, what the user does.</skos:definition>
+		<skos:prefLabel xml:lang="en">process ontology</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-interactive-work"/>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/listening-library"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: the listening prototyper&apos;s loop (build drafts, listen, mark, change) is valued as an activity as well as for the programs it ends with.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-quantization">
+		<dct:source xml:lang="en">B. M. Oliver, J. R. Pierce and C. E. Shannon (1948), The Philosophy of PCM, Proceedings of the IRE 36(11)</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:definition xml:lang="en">Mapping each sampled value onto one of a finite set of levels, so that the record holds only finitely many distinct values. The second step of digital capture, after sampling.</skos:definition>
+		<skos:prefLabel xml:lang="en">quantization</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-sampling"/>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/verb-quantize"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: the step grid is quantization in time, and the control registry&apos;s quantize verb snaps events to it.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-sampling">
+		<dct:source xml:lang="en">Claude E. Shannon (1949), Communication in the Presence of Noise, Proceedings of the IRE 37(1)</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:altLabel xml:lang="en">time sampling</skos:altLabel>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:definition xml:lang="en">Turning a continuous signal into a series of values taken at discrete, usually evenly spaced moments. It is one of the two steps of digital capture. Not the BeatScript sample keyword, which names a stored sound.</skos:definition>
+		<skos:prefLabel xml:lang="en">sampling</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/tool-beatscript-render"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: a render&apos;s audio is sampled at a fixed rate; the program itself is not captured from anything, it is already discrete.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-sanction">
+		<dct:source xml:lang="en">Amie L. Thomasson (2010), Ontological Innovation in Art, Journal of Aesthetics and Art Criticism 68(2): 119–30</dct:source>
+		<dct:source xml:lang="en">Sherri Irvin (2005), The Artist&apos;s Sanction in Contemporary Art, Journal of Aesthetics and Art Criticism 63(4): 315–26</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:altLabel xml:lang="en">sanction</skos:altLabel>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics"/>
+		<skos:definition xml:lang="en">What the maker of a work does to fix what the work is, for example by stating its instructions or conditions, including whether it has one instance or may have many.</skos:definition>
+		<skos:prefLabel xml:lang="en">artist&apos;s sanction</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/ns#license"/>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/ns#visibility"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: the program&apos;s text, its licence line and its visibility are the author&apos;s sanction: a Creative Commons program is sanctioned as a multiple work any copy of which is the work.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation">
+		<dct:source xml:lang="en">Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-notation"/>
+		<skos:definition xml:lang="en">The counterpart requirement on what characters refer to: it must always be possible to tell which character a given referent falls under, so that no two characters&apos; fields of reference crowd each other indefinitely.</skos:definition>
+		<skos:prefLabel xml:lang="en">semantic differentiation</skos:prefLabel>
+		<skos:scopeNote xml:lang="en">In BeatScript: what a program refers to is discrete (steps on a sixteen-step grid, named notes, named voices, integer seeds), so each sound event falls under one written element.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-singular-work">
+		<dct:source xml:lang="en">Sherri Irvin (2005), The Artist&apos;s Sanction in Contemporary Art, Journal of Aesthetics and Art Criticism 63(4): 315–26</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-sanction"/>
+		<skos:definition xml:lang="en">A work that exists in exactly one instance, so that it is wherever that one object is.</skos:definition>
+		<skos:prefLabel xml:lang="en">singular work</skos:prefLabel>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-strong-interactivity">
+		<dct:source xml:lang="en">Dominic McIver Lopes (2010), A Philosophy of Computer Art</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-interactive-work"/>
+		<skos:definition xml:lang="en">Interactivity in which the user&apos;s actions change the structure of what is displayed, not only the route through it.</skos:definition>
+		<skos:prefLabel xml:lang="en">strong interactivity</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/aesthetics-weak-interactivity"/>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/tool-beatscript-eval"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: editing and evaluating a program, or sending control verbs to a deck, changes the structure that plays.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation">
+		<dct:source xml:lang="en">Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-notation"/>
+		<skos:definition xml:lang="en">The requirement that it always be possible, at least in principle, to tell which character a given mark belongs to: no mark sits between two characters so finely that no test could place it.</skos:definition>
+		<skos:prefLabel xml:lang="en">syntactic differentiation</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/tool-beatscript-check"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: the lexer decides every token of a program; a text either parses to one sequence of tokens or check rejects it at a line and column.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<rdf:Description rdf:about="https://beatscript.app/ontology/concept/aesthetics-weak-interactivity">
+		<dct:source xml:lang="en">Dominic McIver Lopes (2010), A Philosophy of Computer Art</dct:source>
+		<rdf:type rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/aesthetics-interactive-work"/>
+		<skos:definition xml:lang="en">Interactivity in which the user only chooses which parts of a fixed structure to meet, or in what order; the structure itself is left as it was.</skos:definition>
+		<skos:prefLabel xml:lang="en">weak interactivity</skos:prefLabel>
+		<skos:relatedMatch rdf:resource="https://beatscript.app/ontology/concept/grammar-station"/>
+		<skos:scopeNote xml:lang="en">In BeatScript: tuning a station to a position is weak: every position already holds the same track for everyone.</skos:scopeNote>
+		<ns:status>stable</ns:status>
+	</rdf:Description>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/aesthetics">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#AestheticsConcept"/>
+		<skos:definition xml:lang="en">The part of aesthetics that asks what a digitally made or digitally kept work is: what its identity rests on, what counts as one of its instances, and what its audience does with it. The terms below are the ones BeatScript is described in.</skos:definition>
+		<skos:prefLabel xml:lang="en">philosophy of digital art</skos:prefLabel>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/beat-jump">
 		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/selecta"/>
 		<skos:definition xml:lang="en">A deck moved N beats or N bars along its music, keeping its place in the beat; negative is back (jump -8 beats). The registry&apos;s deck jump.</skos:definition>
@@ -11736,6 +12026,12 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<rdfs:seeAlso rdf:resource="https://beatscript.app/ontology/concept/call-and-response"/>
 		<rdfs:subClassOf rdf:resource="https://beatscript.app/ontology/ns#DjConcept"/>
 		<prov:wasDerivedFrom rdf:resource="https://ontology.bitwrap.io/ns#ABPair"/>
+		<ns:status>stable</ns:status>
+	</owl:Class>
+	<owl:Class rdf:about="https://beatscript.app/ontology/ns#AestheticsConcept">
+		<rdfs:comment xml:lang="en">A term from the philosophy of art, carried so that BeatScript&apos;s own terms can be related to it. Not a music term and not a product.</rdfs:comment>
+		<rdfs:label xml:lang="en">aesthetics concept</rdfs:label>
+		<owl:disjointWith rdf:resource="https://beatscript.app/ontology/ns#Product"/>
 		<ns:status>stable</ns:status>
 	</owl:Class>
 	<owl:Class rdf:about="https://beatscript.app/ontology/ns#AlternationTerm">
