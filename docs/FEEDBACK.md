@@ -33,7 +33,7 @@ not quietly turned into an unsigned message, and a signed submission cannot be r
 The message a key signs (plain ASCII, five lines; the server rebuilds it from the fields as stored):
 
 ```
-beatscript.app feedback v1
+beatscript feedback v1
 kind: bug
 cid: <cid, or ->
 ts: <unix seconds, within 10 minutes of the server's clock>

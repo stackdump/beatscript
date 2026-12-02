@@ -300,7 +300,7 @@ The MCP `feedback` tool is the same call.
 or a paired phone is known from its token or request signature (`proof: "session"`). A caller with none is stored unsigned
 (`signed: false`) and limited more tightly: 3 an hour per hashed address against 10 an hour per key. A page may attach `sig`
 `{"type": "ed25519", "address": "<64 hex>", "signature": "<128 hex>", "ts": <unix seconds>}` over the five lines
-`beatscript.app feedback v1`, `kind: <kind>`, `cid: <cid or ->`, `ts: <ts>` and `text-sha256: <hex sha256 of the text>`;
+`beatscript feedback v1`, `kind: <kind>`, `cid: <cid or ->`, `ts: <ts>` and `text-sha256: <hex sha256 of the text>`;
 a signature that does not verify is refused (`bad_signature` 401). Feedback is stored privately, apart from the programs,
 readable only by the site's owner and erased after 365 days; no IP address is stored. See [the privacy page](https://beatscript.app/privacy#feedback).
 

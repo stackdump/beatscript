@@ -88,7 +88,7 @@ pub type Session = Option<String>;
 
 /// The text a client signs (and the server rebuilds from the fields it received): plain ASCII, five lines.
 pub fn message(kind: &str, cid: Option<&str>, ts: i64, text: &str) -> String {
-    format!("beatscript.app feedback v1\nkind: {kind}\ncid: {}\nts: {ts}\ntext-sha256: {}", cid.unwrap_or("-"), hex::encode(Sha256::digest(text.as_bytes())))
+    format!("beatscript feedback v1\nkind: {kind}\ncid: {}\nts: {ts}\ntext-sha256: {}", cid.unwrap_or("-"), hex::encode(Sha256::digest(text.as_bytes())))
 }
 
 pub fn unix_now() -> i64 {

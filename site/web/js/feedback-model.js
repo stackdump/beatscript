@@ -24,7 +24,7 @@ export async function sha256Hex(text) {
 
 /** The five lines a key signs. `text` is the cleaned text. */
 export async function feedbackMessage({ kind, cid, ts, text }) {
-  return `beatscript.app feedback v1\nkind: ${kind}\ncid: ${cid || '-'}\nts: ${ts}\ntext-sha256: ${await sha256Hex(text)}`;
+  return `beatscript feedback v1\nkind: ${kind}\ncid: ${cid || '-'}\nts: ${ts}\ntext-sha256: ${await sha256Hex(text)}`;
 }
 
 /** Why this cannot be sent yet, or null. */

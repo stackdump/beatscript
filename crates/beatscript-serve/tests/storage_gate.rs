@@ -87,6 +87,7 @@ const WRITERS: &[(&str, usize, &str)] = &[
     ("caps.rs", 5, "cap-signing.key (the grant signing seed) and caps.json (capability grants): no programs"),
     ("oauth.rs", 3, "oauth.json: OAuth clients, codes and tokens (hashed): no programs"),
     ("diagnostics.rs", 2, "diagnostics/lexicon-harvest.jsonl: lyric words, their phonemes and program CIDs, never program text or a caller (docs/beatscript/lexicon-harvest.md)"),
+    ("feedback.rs", 3, "feedback/<id>.json (dir 0700, files 0600): a bug report, request or note, optionally signed, kept 365 days, owner-read only (docs/FEEDBACK.md): never program text"),
 ];
 
 const WRITE_CALLS: &[&str] = &["fs::write(", "File::create(", "hard_link(", ".create(true)", ".create_new(true)", "File::options()", "fs::rename(", "write_all("];
