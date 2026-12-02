@@ -1,3 +1,244 @@
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://purl.org/dc/terms/source> "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://www.w3.org/2004/02/skos/core#altLabel> "allographic"@en .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://www.w3.org/2004/02/skos/core#closeMatch> <https://beatscript.app/ontology/ns#Program> .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://www.w3.org/2004/02/skos/core#definition> "A work that cannot be forged, because which objects or events are instances of it is settled by spelling alone: anything that matches the score exactly is genuine, whoever made it and however it was made."@en .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://www.w3.org/2004/02/skos/core#prefLabel> "allographic work"@en .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-notation> .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: a program is allographic. Any copy of its canonical text is the program, and any text with the same CID is the same work, whoever typed it."@en .
+<https://beatscript.app/ontology/concept/aesthetics-allographic> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-analog-scheme> <http://purl.org/dc/terms/source> "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+<https://beatscript.app/ontology/concept/aesthetics-analog-scheme> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-analog-scheme> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-analog-scheme> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-analog-scheme> <http://www.w3.org/2004/02/skos/core#definition> "A symbol scheme that is dense throughout, so that it has no gaps for a test to find: any difference, however small, may be a difference of character."@en .
+<https://beatscript.app/ontology/concept/aesthetics-analog-scheme> <http://www.w3.org/2004/02/skos/core#prefLabel> "analog scheme"@en .
+<https://beatscript.app/ontology/concept/aesthetics-analog-scheme> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-density> .
+<https://beatscript.app/ontology/concept/aesthetics-analog-scheme> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-digital-scheme> .
+<https://beatscript.app/ontology/concept/aesthetics-analog-scheme> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-autographic> <http://purl.org/dc/terms/source> "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+<https://beatscript.app/ontology/concept/aesthetics-autographic> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-autographic> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-autographic> <http://www.w3.org/2004/02/skos/core#altLabel> "autographic"@en .
+<https://beatscript.app/ontology/concept/aesthetics-autographic> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-autographic> <http://www.w3.org/2004/02/skos/core#definition> "A work for which even an exact duplicate would not be genuine, because being an instance depends on the history of how the object was produced, so forgery is possible."@en .
+<https://beatscript.app/ontology/concept/aesthetics-autographic> <http://www.w3.org/2004/02/skos/core#prefLabel> "autographic work"@en .
+<https://beatscript.app/ontology/concept/aesthetics-autographic> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-allographic> .
+<https://beatscript.app/ontology/concept/aesthetics-autographic> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-density> <http://purl.org/dc/terms/source> "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+<https://beatscript.app/ontology/concept/aesthetics-density> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-density> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-density> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-density> <http://www.w3.org/2004/02/skos/core#definition> "The property of an ordering of characters or referents in which a third always lies between any two. Density rules out finite differentiation everywhere it holds."@en .
+<https://beatscript.app/ontology/concept/aesthetics-density> <http://www.w3.org/2004/02/skos/core#prefLabel> "density"@en .
+<https://beatscript.app/ontology/concept/aesthetics-density> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> .
+<https://beatscript.app/ontology/concept/aesthetics-density> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <http://purl.org/dc/terms/source> "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <http://www.w3.org/2004/02/skos/core#closeMatch> <https://beatscript.app/ontology/concept/product-beatscript-language> .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <http://www.w3.org/2004/02/skos/core#definition> "A symbol scheme whose characters are discontinuous and finitely differentiated throughout. Being digital is a matter of this structure, not of electronics or of numbers."@en .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <http://www.w3.org/2004/02/skos/core#prefLabel> "digital scheme"@en .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: the program text is a digital scheme; the audio a render produces is digital only in the engineering sense of having been sampled and quantized."@en .
+<https://beatscript.app/ontology/concept/aesthetics-digital-scheme> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://purl.org/dc/terms/source> "Dominic Preston (2014), Some Ontology of Interactive Art, Philosophy and Technology 27(2): 267–78"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://purl.org/dc/terms/source> "Katherine Thomson-Jones (2021), Image in the Making: Digital Innovation and the Visual Arts, Oxford University Press"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://www.w3.org/2004/02/skos/core#altLabel> "transmissible display type"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-display> .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://www.w3.org/2004/02/skos/core#closeMatch> <https://beatscript.app/ontology/ns#Program> .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://www.w3.org/2004/02/skos/core#definition> "The kind that a work's displays are tokens of: what two displays share when they are displays of the same work. A display type is transmissible when it can be sent from one place to another and arrive whole, as data can."@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://www.w3.org/2004/02/skos/core#prefLabel> "display type"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/program-resolver> .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: the program, named by its CID, is the transmissible display type; sending the CID or the text to a paired phone transmits the whole work."@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-type> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://purl.org/dc/terms/source> "Dominic Preston (2014), Some Ontology of Interactive Art, Philosophy and Technology 27(2): 267–78"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://purl.org/dc/terms/source> "Katherine Thomson-Jones (2021), Image in the Making: Digital Innovation and the Visual Arts, Oxford University Press"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-display> .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/2004/02/skos/core#definition> "The extent to which displays of one and the same work may differ from each other perceptibly while all remaining correct displays of it."@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/2004/02/skos/core#prefLabel> "display variability"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/grammar-arrange> .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/grammar-mutation> .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/grammar-seed> .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/grammar-station> .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: seeds, arrange and mutations make one program sound different section by section or pass by pass, and a station holds an endless run of different tracks, yet each is fixed by the text, so the variation is written into the work, not left to chance."@en .
+<https://beatscript.app/ontology/concept/aesthetics-display-variability> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-display> <http://purl.org/dc/terms/source> "Dominic Preston (2014), Some Ontology of Interactive Art, Philosophy and Technology 27(2): 267–78"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display> <http://purl.org/dc/terms/source> "Katherine Thomson-Jones (2021), Image in the Making: Digital Innovation and the Visual Arts, Oxford University Press"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-display> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-display> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-display> <http://www.w3.org/2004/02/skos/core#closeMatch> <https://beatscript.app/ontology/concept/tool-beatscript-render> .
+<https://beatscript.app/ontology/concept/aesthetics-display> <http://www.w3.org/2004/02/skos/core#definition> "One perceptible occurrence of a work that is kept as data: the sounds or images a particular run of the work's code produces for an audience."@en .
+<https://beatscript.app/ontology/concept/aesthetics-display> <http://www.w3.org/2004/02/skos/core#prefLabel> "display"@en .
+<https://beatscript.app/ontology/concept/aesthetics-display> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: a render is one display of a program, as is each play on a deck."@en .
+<https://beatscript.app/ontology/concept/aesthetics-display> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> <http://purl.org/dc/terms/source> "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+<https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-notation> .
+<https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> <http://www.w3.org/2004/02/skos/core#definition> "Differentiation that can be carried out in a finite number of checks: between any two characters (or any two referents) there is a gap that some bounded test can detect. It is what both of the differentiation requirements ask for."@en .
+<https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> <http://www.w3.org/2004/02/skos/core#prefLabel> "finite differentiation"@en .
+<https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation> .
+<https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> .
+<https://beatscript.app/ontology/concept/aesthetics-finite-differentiation> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <http://purl.org/dc/terms/source> "Dominic McIver Lopes (2010), A Philosophy of Computer Art"@en .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <http://www.w3.org/2004/02/skos/core#definition> "A work whose users are meant to act on it, and whose actions, as the work prescribes them, help bring about what it displays. Appreciating it includes doing, not only watching or hearing."@en .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <http://www.w3.org/2004/02/skos/core#prefLabel> "interactive work"@en .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/product-beatscript-mcp> .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/tool-beatscript-station> .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: the loop of writing, check, listen, eval and play in the editor or through the MCP server, and tuning a station on the radio, are interactive in this sense: what is heard is generated from what the user does."@en .
+<https://beatscript.app/ontology/concept/aesthetics-interactive-work> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <http://purl.org/dc/terms/source> "Berys Gaut (2010), A Philosophy of Cinematic Art"@en .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <http://www.w3.org/2004/02/skos/core#altLabel> "artistic medium"@en .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <http://www.w3.org/2004/02/skos/core#definition> "A family of materials and practices that works are made in and that shape what can be done and appreciated in them."@en .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <http://www.w3.org/2004/02/skos/core#prefLabel> "medium"@en .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/product-beatscript-language> .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: the language and its engine are a medium for music, with their own affordances (the step grid, seeds, Petri-net decks)."@en .
+<https://beatscript.app/ontology/concept/aesthetics-medium> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://purl.org/dc/terms/source> "Sherri Irvin (2005), The Artist's Sanction in Contemporary Art, Journal of Aesthetics and Art Criticism 63(4): 315–26"@en .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-sanction> .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://www.w3.org/2004/02/skos/core#closeMatch> <https://beatscript.app/ontology/ns#Program> .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://www.w3.org/2004/02/skos/core#definition> "A work that may have many instances, each of them fully the work, such as a novel's copies or a piece of music's performances."@en .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://www.w3.org/2004/02/skos/core#prefLabel> "multiple work"@en .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-allographic> .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-singular-work> .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: every program is a multiple work: each copy of its text and each display of it is an instance."@en .
+<https://beatscript.app/ontology/concept/aesthetics-multiple-work> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-nested-medium> <http://purl.org/dc/terms/source> "Berys Gaut (2010), A Philosophy of Cinematic Art"@en .
+<https://beatscript.app/ontology/concept/aesthetics-nested-medium> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-nested-medium> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-nested-medium> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-medium> .
+<https://beatscript.app/ontology/concept/aesthetics-nested-medium> <http://www.w3.org/2004/02/skos/core#definition> "A medium that sits inside a broader one, sharing its materials but adding practices of its own, as one kind of digital art sits within digital art generally."@en .
+<https://beatscript.app/ontology/concept/aesthetics-nested-medium> <http://www.w3.org/2004/02/skos/core#prefLabel> "nested medium"@en .
+<https://beatscript.app/ontology/concept/aesthetics-nested-medium> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: BeatScript music is a medium nested within computer music and, more broadly, within digital art."@en .
+<https://beatscript.app/ontology/concept/aesthetics-nested-medium> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://purl.org/dc/terms/source> "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://www.w3.org/2004/02/skos/core#altLabel> "notational system"@en .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://www.w3.org/2004/02/skos/core#closeMatch> <https://beatscript.app/ontology/concept/product-beatscript-language> .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://www.w3.org/2004/02/skos/core#definition> "A system of marks precise enough that a mark settles which character it is, a character settles what it stands for, and a thing it stands for settles which characters stand for it. A score in such a system fixes a work: whatever complies with it is an instance of that work, and from any instance the score can be recovered."@en .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://www.w3.org/2004/02/skos/core#prefLabel> "notation"@en .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/ns#CanonicalForm> .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: the language is used as a notation. Its canonical text is the score: fmt maps every spelling of a program to one text, and every text check accepts compiles to one set of nets."@en .
+<https://beatscript.app/ontology/concept/aesthetics-notation> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <http://purl.org/dc/terms/source> "John Haugeland (1981), Analog and Analog, Philosophical Topics 12"@en .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-digital-scheme> .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <http://www.w3.org/2004/02/skos/core#closeMatch> <https://beatscript.app/ontology/ns#ContentId> .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <http://www.w3.org/2004/02/skos/core#definition> "Type membership that someone can actually settle with the procedures at hand, reliably and without unbounded effort, rather than merely in principle. A scheme whose types are practically differentiated can be copied exactly, because a copier can always tell what type each token is and write a token of that type."@en .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <http://www.w3.org/2004/02/skos/core#prefLabel> "practical differentiation"@en .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/ns#programCid> .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: a program's CID is a positive copy test. Hashing the canonical text tells anyone, by a fixed procedure, whether two texts are the same program, which is why a program can be copied exactly and its copies checked."@en .
+<https://beatscript.app/ontology/concept/aesthetics-practical-differentiation> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <http://purl.org/dc/terms/source> "C. Thi Nguyen (2020), The Arts of Action, Philosopher's Imprint 20(14)"@en .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <http://www.w3.org/2004/02/skos/core#definition> "A way of understanding a work by the activity it asks of its user rather than by an object it leaves behind: the work is appreciated in, and partly made of, what the user does."@en .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <http://www.w3.org/2004/02/skos/core#prefLabel> "process ontology"@en .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-interactive-work> .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/listening-library> .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: the listening prototyper's loop (build drafts, listen, mark, change) is valued as an activity as well as for the programs it ends with."@en .
+<https://beatscript.app/ontology/concept/aesthetics-process-ontology> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <http://purl.org/dc/terms/source> "B. M. Oliver, J. R. Pierce and C. E. Shannon (1948), The Philosophy of PCM, Proceedings of the IRE 36(11)"@en .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <http://www.w3.org/2004/02/skos/core#definition> "Mapping each sampled value onto one of a finite set of levels, so that the record holds only finitely many distinct values. The second step of digital capture, after sampling."@en .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <http://www.w3.org/2004/02/skos/core#prefLabel> "quantization"@en .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-sampling> .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/verb-quantize> .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: the step grid is quantization in time, and the control registry's quantize verb snaps events to it."@en .
+<https://beatscript.app/ontology/concept/aesthetics-quantization> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <http://purl.org/dc/terms/source> "Claude E. Shannon (1949), Communication in the Presence of Noise, Proceedings of the IRE 37(1)"@en .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <http://www.w3.org/2004/02/skos/core#altLabel> "time sampling"@en .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <http://www.w3.org/2004/02/skos/core#definition> "Turning a continuous signal into a series of values taken at discrete, usually evenly spaced moments. It is one of the two steps of digital capture. Not the BeatScript sample keyword, which names a stored sound."@en .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <http://www.w3.org/2004/02/skos/core#prefLabel> "sampling"@en .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/tool-beatscript-render> .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: a render's audio is sampled at a fixed rate; the program itself is not captured from anything, it is already discrete."@en .
+<https://beatscript.app/ontology/concept/aesthetics-sampling> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://purl.org/dc/terms/source> "Amie L. Thomasson (2010), Ontological Innovation in Art, Journal of Aesthetics and Art Criticism 68(2): 119–30"@en .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://purl.org/dc/terms/source> "Sherri Irvin (2005), The Artist's Sanction in Contemporary Art, Journal of Aesthetics and Art Criticism 63(4): 315–26"@en .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://www.w3.org/2004/02/skos/core#altLabel> "sanction"@en .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics> .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://www.w3.org/2004/02/skos/core#definition> "What the maker of a work does to fix what the work is, for example by stating its instructions or conditions, including whether it has one instance or may have many."@en .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://www.w3.org/2004/02/skos/core#prefLabel> "artist's sanction"@en .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/ns#license> .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/ns#visibility> .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: the program's text, its licence line and its visibility are the author's sanction: a Creative Commons program is sanctioned as a multiple work any copy of which is the work."@en .
+<https://beatscript.app/ontology/concept/aesthetics-sanction> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation> <http://purl.org/dc/terms/source> "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+<https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-notation> .
+<https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation> <http://www.w3.org/2004/02/skos/core#definition> "The counterpart requirement on what characters refer to: it must always be possible to tell which character a given referent falls under, so that no two characters' fields of reference crowd each other indefinitely."@en .
+<https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation> <http://www.w3.org/2004/02/skos/core#prefLabel> "semantic differentiation"@en .
+<https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: what a program refers to is discrete (steps on a sixteen-step grid, named notes, named voices, integer seeds), so each sound event falls under one written element."@en .
+<https://beatscript.app/ontology/concept/aesthetics-semantic-differentiation> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-singular-work> <http://purl.org/dc/terms/source> "Sherri Irvin (2005), The Artist's Sanction in Contemporary Art, Journal of Aesthetics and Art Criticism 63(4): 315–26"@en .
+<https://beatscript.app/ontology/concept/aesthetics-singular-work> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-singular-work> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-singular-work> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-sanction> .
+<https://beatscript.app/ontology/concept/aesthetics-singular-work> <http://www.w3.org/2004/02/skos/core#definition> "A work that exists in exactly one instance, so that it is wherever that one object is."@en .
+<https://beatscript.app/ontology/concept/aesthetics-singular-work> <http://www.w3.org/2004/02/skos/core#prefLabel> "singular work"@en .
+<https://beatscript.app/ontology/concept/aesthetics-singular-work> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <http://purl.org/dc/terms/source> "Dominic McIver Lopes (2010), A Philosophy of Computer Art"@en .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-interactive-work> .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <http://www.w3.org/2004/02/skos/core#definition> "Interactivity in which the user's actions change the structure of what is displayed, not only the route through it."@en .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <http://www.w3.org/2004/02/skos/core#prefLabel> "strong interactivity"@en .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <http://www.w3.org/2004/02/skos/core#related> <https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/tool-beatscript-eval> .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: editing and evaluating a program, or sending control verbs to a deck, changes the structure that plays."@en .
+<https://beatscript.app/ontology/concept/aesthetics-strong-interactivity> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> <http://purl.org/dc/terms/source> "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+<https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-notation> .
+<https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> <http://www.w3.org/2004/02/skos/core#definition> "The requirement that it always be possible, at least in principle, to tell which character a given mark belongs to: no mark sits between two characters so finely that no test could place it."@en .
+<https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> <http://www.w3.org/2004/02/skos/core#prefLabel> "syntactic differentiation"@en .
+<https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/tool-beatscript-check> .
+<https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: the lexer decides every token of a program; a text either parses to one sequence of tokens or check rejects it at a line and column."@en .
+<https://beatscript.app/ontology/concept/aesthetics-syntactic-differentiation> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> <http://purl.org/dc/terms/source> "Dominic McIver Lopes (2010), A Philosophy of Computer Art"@en .
+<https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/aesthetics-interactive-work> .
+<https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> <http://www.w3.org/2004/02/skos/core#definition> "Interactivity in which the user only chooses which parts of a fixed structure to meet, or in what order; the structure itself is left as it was."@en .
+<https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> <http://www.w3.org/2004/02/skos/core#prefLabel> "weak interactivity"@en .
+<https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> <http://www.w3.org/2004/02/skos/core#relatedMatch> <https://beatscript.app/ontology/concept/grammar-station> .
+<https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> <http://www.w3.org/2004/02/skos/core#scopeNote> "In BeatScript: tuning a station to a position is weak: every position already holds the same track for everyone."@en .
+<https://beatscript.app/ontology/concept/aesthetics-weak-interactivity> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/aesthetics> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/aesthetics> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#AestheticsConcept> .
+<https://beatscript.app/ontology/concept/aesthetics> <http://www.w3.org/2004/02/skos/core#definition> "The part of aesthetics that asks what a digitally made or digitally kept work is: what its identity rests on, what counts as one of its instances, and what its audience does with it. The terms below are the ones BeatScript is described in."@en .
+<https://beatscript.app/ontology/concept/aesthetics> <http://www.w3.org/2004/02/skos/core#prefLabel> "philosophy of digital art"@en .
+<https://beatscript.app/ontology/concept/aesthetics> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/beat-jump> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/beat-jump> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/selecta> .
 <https://beatscript.app/ontology/concept/beat-jump> <http://www.w3.org/2004/02/skos/core#definition> "A deck moved N beats or N bars along its music, keeping its place in the beat; negative is back (jump -8 beats). The registry's deck jump."@en .
@@ -10559,6 +10800,11 @@
 <https://beatscript.app/ontology/ns#ABPair> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://beatscript.app/ontology/ns#DjConcept> .
 <https://beatscript.app/ontology/ns#ABPair> <http://www.w3.org/ns/prov#wasDerivedFrom> <https://ontology.bitwrap.io/ns#ABPair> .
 <https://beatscript.app/ontology/ns#ABPair> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/ns#AestheticsConcept> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://beatscript.app/ontology/ns#AestheticsConcept> <http://www.w3.org/2000/01/rdf-schema#comment> "A term from the philosophy of art, carried so that BeatScript's own terms can be related to it. Not a music term and not a product."@en .
+<https://beatscript.app/ontology/ns#AestheticsConcept> <http://www.w3.org/2000/01/rdf-schema#label> "aesthetics concept"@en .
+<https://beatscript.app/ontology/ns#AestheticsConcept> <http://www.w3.org/2002/07/owl#disjointWith> <https://beatscript.app/ontology/ns#Product> .
+<https://beatscript.app/ontology/ns#AestheticsConcept> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/ns#AlternationTerm> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://beatscript.app/ontology/ns#AlternationTerm> <http://www.w3.org/2000/01/rdf-schema#comment> "Terms taken in turn, one per pass through the pattern."@en .
 <https://beatscript.app/ontology/ns#AlternationTerm> <http://www.w3.org/2000/01/rdf-schema#label> "alternation"@en .

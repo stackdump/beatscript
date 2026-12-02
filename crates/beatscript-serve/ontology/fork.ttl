@@ -181,6 +181,210 @@ program:acid-rave-138 ns:inLanguageVersion concept:beatscript-1 .
 program:hand-proghouse-124 ns:inLanguageVersion concept:beatscript-1 .
 program:hand-dubstep-140 ns:inLanguageVersion concept:beatscript-1 .
 
+# --- aesthetics: terms from the philosophy of digital art ----------------------------------------------------------
+# A small vocabulary from aesthetics, so that what BeatScript is (a notation, a program and its CID, renders, stations,
+# the editor loop) can be said in the terms philosophers of art already use. Every definition here is written for this
+# ontology in its own words (CC0, like the rest); none is quoted from an encyclopedia or a book. dct:source credits the
+# work each idea comes from (author, year, title). The skos:closeMatch / skos:relatedMatch links tie a term to the
+# BeatScript term it describes, and each term's skos:scopeNote, "In BeatScript: ...", says why.
+
+ns:AestheticsConcept a owl:Class ; rdfs:label "aesthetics concept"@en ; ns:status "stable" ;
+    rdfs:comment "A term from the philosophy of art, carried so that BeatScript's own terms can be related to it. Not a music term and not a product."@en ;
+    owl:disjointWith ns:Product .
+
+concept:aesthetics a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "philosophy of digital art"@en ; ns:status "stable" ;
+    skos:definition "The part of aesthetics that asks what a digitally made or digitally kept work is: what its identity rests on, what counts as one of its instances, and what its audience does with it. The terms below are the ones BeatScript is described in."@en .
+
+# Goodman: notation, the syntactic and semantic requirements, digital and analog schemes, allographic and autographic works
+concept:aesthetics-notation a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "notation"@en ; skos:altLabel "notational system"@en ; ns:status "stable" ;
+    skos:definition "A system of marks precise enough that a mark settles which character it is, a character settles what it stands for, and a thing it stands for settles which characters stand for it. A score in such a system fixes a work: whatever complies with it is an instance of that work, and from any instance the score can be recovered."@en ;
+    skos:scopeNote "In BeatScript: the language is used as a notation. Its canonical text is the score: fmt maps every spelling of a program to one text, and every text check accepts compiles to one set of nets."@en ;
+    skos:broader concept:aesthetics ;
+    skos:closeMatch concept:product-beatscript-language ;
+    skos:relatedMatch ns:CanonicalForm ;
+    dct:source "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+# why: BeatScript's canonical text is a score in Goodman's sense, so the language closely matches a notation
+
+concept:aesthetics-syntactic-differentiation a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "syntactic differentiation"@en ; ns:status "stable" ;
+    skos:definition "The requirement that it always be possible, at least in principle, to tell which character a given mark belongs to: no mark sits between two characters so finely that no test could place it."@en ;
+    skos:scopeNote "In BeatScript: the lexer decides every token of a program; a text either parses to one sequence of tokens or check rejects it at a line and column."@en ;
+    skos:broader concept:aesthetics-notation ;
+    skos:relatedMatch concept:tool-beatscript-check ;
+    dct:source "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+# why: check's parse is the test that places each mark in exactly one character
+
+concept:aesthetics-semantic-differentiation a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "semantic differentiation"@en ; ns:status "stable" ;
+    skos:definition "The counterpart requirement on what characters refer to: it must always be possible to tell which character a given referent falls under, so that no two characters' fields of reference crowd each other indefinitely."@en ;
+    skos:scopeNote "In BeatScript: what a program refers to is discrete (steps on a sixteen-step grid, named notes, named voices, integer seeds), so each sound event falls under one written element."@en ;
+    skos:broader concept:aesthetics-notation ;
+    dct:source "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+
+concept:aesthetics-finite-differentiation a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "finite differentiation"@en ; ns:status "stable" ;
+    skos:definition "Differentiation that can be carried out in a finite number of checks: between any two characters (or any two referents) there is a gap that some bounded test can detect. It is what both of the differentiation requirements ask for."@en ;
+    skos:broader concept:aesthetics-notation ;
+    skos:related concept:aesthetics-syntactic-differentiation, concept:aesthetics-semantic-differentiation ;
+    dct:source "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+
+concept:aesthetics-density a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "density"@en ; ns:status "stable" ;
+    skos:definition "The property of an ordering of characters or referents in which a third always lies between any two. Density rules out finite differentiation everywhere it holds."@en ;
+    skos:broader concept:aesthetics ;
+    skos:related concept:aesthetics-finite-differentiation ;
+    dct:source "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+
+concept:aesthetics-digital-scheme a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "digital scheme"@en ; ns:status "stable" ;
+    skos:definition "A symbol scheme whose characters are discontinuous and finitely differentiated throughout. Being digital is a matter of this structure, not of electronics or of numbers."@en ;
+    skos:scopeNote "In BeatScript: the program text is a digital scheme; the audio a render produces is digital only in the engineering sense of having been sampled and quantized."@en ;
+    skos:broader concept:aesthetics ;
+    skos:related concept:aesthetics-finite-differentiation ;
+    skos:closeMatch concept:product-beatscript-language ;
+    dct:source "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+# why: the language's characters are finitely differentiated throughout, so it is digital in Goodman's structural sense
+
+concept:aesthetics-analog-scheme a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "analog scheme"@en ; ns:status "stable" ;
+    skos:definition "A symbol scheme that is dense throughout, so that it has no gaps for a test to find: any difference, however small, may be a difference of character."@en ;
+    skos:broader concept:aesthetics ;
+    skos:related concept:aesthetics-density, concept:aesthetics-digital-scheme ;
+    dct:source "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+
+concept:aesthetics-allographic a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "allographic work"@en ; skos:altLabel "allographic"@en ; ns:status "stable" ;
+    skos:definition "A work that cannot be forged, because which objects or events are instances of it is settled by spelling alone: anything that matches the score exactly is genuine, whoever made it and however it was made."@en ;
+    skos:scopeNote "In BeatScript: a program is allographic. Any copy of its canonical text is the program, and any text with the same CID is the same work, whoever typed it."@en ;
+    skos:broader concept:aesthetics ;
+    skos:related concept:aesthetics-notation ;
+    skos:closeMatch ns:Program ;
+    dct:source "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+# why: a program's identity is its spelling (canonical text and CID), not its history of production
+
+concept:aesthetics-autographic a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "autographic work"@en ; skos:altLabel "autographic"@en ; ns:status "stable" ;
+    skos:definition "A work for which even an exact duplicate would not be genuine, because being an instance depends on the history of how the object was produced, so forgery is possible."@en ;
+    skos:broader concept:aesthetics ;
+    skos:related concept:aesthetics-allographic ;
+    dct:source "Nelson Goodman (1976), Languages of Art: An Approach to a Theory of Symbols, 2nd edition"@en .
+
+# Haugeland: practical differentiation and exact copying
+concept:aesthetics-practical-differentiation a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "practical differentiation"@en ; ns:status "stable" ;
+    skos:definition "Type membership that someone can actually settle with the procedures at hand, reliably and without unbounded effort, rather than merely in principle. A scheme whose types are practically differentiated can be copied exactly, because a copier can always tell what type each token is and write a token of that type."@en ;
+    skos:scopeNote "In BeatScript: a program's CID is a positive copy test. Hashing the canonical text tells anyone, by a fixed procedure, whether two texts are the same program, which is why a program can be copied exactly and its copies checked."@en ;
+    skos:broader concept:aesthetics-digital-scheme ;
+    skos:closeMatch ns:ContentId ;
+    skos:relatedMatch ns:programCid ;
+    dct:source "John Haugeland (1981), Analog and Analog, Philosophical Topics 12"@en .
+# why: the CID is the reliable, feasible procedure that makes exact copying of a program checkable
+
+# digital capture: sampling and quantization
+concept:aesthetics-sampling a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "sampling"@en ; skos:altLabel "time sampling"@en ; ns:status "stable" ;
+    skos:definition "Turning a continuous signal into a series of values taken at discrete, usually evenly spaced moments. It is one of the two steps of digital capture. Not the BeatScript sample keyword, which names a stored sound."@en ;
+    skos:scopeNote "In BeatScript: a render's audio is sampled at a fixed rate; the program itself is not captured from anything, it is already discrete."@en ;
+    skos:broader concept:aesthetics ;
+    skos:relatedMatch concept:tool-beatscript-render ;
+    dct:source "Claude E. Shannon (1949), Communication in the Presence of Noise, Proceedings of the IRE 37(1)"@en .
+# why: rendering is where BeatScript output passes through sampling
+
+concept:aesthetics-quantization a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "quantization"@en ; ns:status "stable" ;
+    skos:definition "Mapping each sampled value onto one of a finite set of levels, so that the record holds only finitely many distinct values. The second step of digital capture, after sampling."@en ;
+    skos:scopeNote "In BeatScript: the step grid is quantization in time, and the control registry's quantize verb snaps events to it."@en ;
+    skos:broader concept:aesthetics ;
+    skos:related concept:aesthetics-sampling ;
+    skos:relatedMatch concept:verb-quantize ;
+    dct:source "B. M. Oliver, J. R. Pierce and C. E. Shannon (1948), The Philosophy of PCM, Proceedings of the IRE 36(11)"@en .
+
+# Lopes: interactive works, weak and strong interactivity
+concept:aesthetics-interactive-work a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "interactive work"@en ; ns:status "stable" ;
+    skos:definition "A work whose users are meant to act on it, and whose actions, as the work prescribes them, help bring about what it displays. Appreciating it includes doing, not only watching or hearing."@en ;
+    skos:scopeNote "In BeatScript: the loop of writing, check, listen, eval and play in the editor or through the MCP server, and tuning a station on the radio, are interactive in this sense: what is heard is generated from what the user does."@en ;
+    skos:broader concept:aesthetics ;
+    skos:relatedMatch concept:product-beatscript-mcp, concept:tool-beatscript-station ;
+    dct:source "Dominic McIver Lopes (2010), A Philosophy of Computer Art"@en .
+# why: the editor/MCP loop and radio tuning make the user's actions part of what is displayed
+
+concept:aesthetics-weak-interactivity a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "weak interactivity"@en ; ns:status "stable" ;
+    skos:definition "Interactivity in which the user only chooses which parts of a fixed structure to meet, or in what order; the structure itself is left as it was."@en ;
+    skos:scopeNote "In BeatScript: tuning a station to a position is weak: every position already holds the same track for everyone."@en ;
+    skos:broader concept:aesthetics-interactive-work ;
+    skos:relatedMatch concept:grammar-station ;
+    dct:source "Dominic McIver Lopes (2010), A Philosophy of Computer Art"@en .
+# why: a station is deterministic, so tuning picks among fixed tracks
+
+concept:aesthetics-strong-interactivity a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "strong interactivity"@en ; ns:status "stable" ;
+    skos:definition "Interactivity in which the user's actions change the structure of what is displayed, not only the route through it."@en ;
+    skos:scopeNote "In BeatScript: editing and evaluating a program, or sending control verbs to a deck, changes the structure that plays."@en ;
+    skos:broader concept:aesthetics-interactive-work ;
+    skos:related concept:aesthetics-weak-interactivity ;
+    skos:relatedMatch concept:tool-beatscript-eval ;
+    dct:source "Dominic McIver Lopes (2010), A Philosophy of Computer Art"@en .
+
+# Preston, Thomson-Jones: displays and their variability
+concept:aesthetics-display a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "display"@en ; ns:status "stable" ;
+    skos:definition "One perceptible occurrence of a work that is kept as data: the sounds or images a particular run of the work's code produces for an audience."@en ;
+    skos:scopeNote "In BeatScript: a render is one display of a program, as is each play on a deck."@en ;
+    skos:broader concept:aesthetics ;
+    skos:closeMatch concept:tool-beatscript-render ;
+    dct:source "Dominic Preston (2014), Some Ontology of Interactive Art, Philosophy and Technology 27(2): 267–78"@en, "Katherine Thomson-Jones (2021), Image in the Making: Digital Innovation and the Visual Arts, Oxford University Press"@en .
+# why: a render is a single perceptible output of the program, not the program itself
+
+concept:aesthetics-display-type a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "display type"@en ; ns:status "stable" ;
+    skos:definition "The kind that a work's displays are tokens of: what two displays share when they are displays of the same work. A display type is transmissible when it can be sent from one place to another and arrive whole, as data can."@en ;
+    skos:altLabel "transmissible display type"@en ;
+    skos:scopeNote "In BeatScript: the program, named by its CID, is the transmissible display type; sending the CID or the text to a paired phone transmits the whole work."@en ;
+    skos:broader concept:aesthetics-display ;
+    skos:closeMatch ns:Program ;
+    skos:relatedMatch concept:program-resolver ;
+    dct:source "Dominic Preston (2014), Some Ontology of Interactive Art, Philosophy and Technology 27(2): 267–78"@en, "Katherine Thomson-Jones (2021), Image in the Making: Digital Innovation and the Visual Arts, Oxford University Press"@en .
+# why: the canonical text plus its CID is what every display of a program shares, and it travels intact
+
+concept:aesthetics-display-variability a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "display variability"@en ; ns:status "stable" ;
+    skos:definition "The extent to which displays of one and the same work may differ from each other perceptibly while all remaining correct displays of it."@en ;
+    skos:scopeNote "In BeatScript: seeds, arrange and mutations make one program sound different section by section or pass by pass, and a station holds an endless run of different tracks, yet each is fixed by the text, so the variation is written into the work, not left to chance."@en ;
+    skos:broader concept:aesthetics-display ;
+    skos:relatedMatch concept:grammar-seed, concept:grammar-arrange, concept:grammar-mutation, concept:grammar-station ;
+    dct:source "Dominic Preston (2014), Some Ontology of Interactive Art, Philosophy and Technology 27(2): 267–78"@en, "Katherine Thomson-Jones (2021), Image in the Making: Digital Innovation and the Visual Arts, Oxford University Press"@en .
+# why: seeds, arrange and mutation operators are how a program varies between displays
+
+# Irvin, Thomasson: the artist's sanction; singular and multiple works
+concept:aesthetics-sanction a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "artist's sanction"@en ; skos:altLabel "sanction"@en ; ns:status "stable" ;
+    skos:definition "What the maker of a work does to fix what the work is, for example by stating its instructions or conditions, including whether it has one instance or may have many."@en ;
+    skos:scopeNote "In BeatScript: the program's text, its licence line and its visibility are the author's sanction: a Creative Commons program is sanctioned as a multiple work any copy of which is the work."@en ;
+    skos:broader concept:aesthetics ;
+    skos:relatedMatch ns:license, ns:visibility ;
+    dct:source "Sherri Irvin (2005), The Artist's Sanction in Contemporary Art, Journal of Aesthetics and Art Criticism 63(4): 315–26"@en, "Amie L. Thomasson (2010), Ontological Innovation in Art, Journal of Aesthetics and Art Criticism 68(2): 119–30"@en .
+
+concept:aesthetics-singular-work a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "singular work"@en ; ns:status "stable" ;
+    skos:definition "A work that exists in exactly one instance, so that it is wherever that one object is."@en ;
+    skos:broader concept:aesthetics-sanction ;
+    dct:source "Sherri Irvin (2005), The Artist's Sanction in Contemporary Art, Journal of Aesthetics and Art Criticism 63(4): 315–26"@en .
+
+concept:aesthetics-multiple-work a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "multiple work"@en ; ns:status "stable" ;
+    skos:definition "A work that may have many instances, each of them fully the work, such as a novel's copies or a piece of music's performances."@en ;
+    skos:scopeNote "In BeatScript: every program is a multiple work: each copy of its text and each display of it is an instance."@en ;
+    skos:broader concept:aesthetics-sanction ;
+    skos:related concept:aesthetics-singular-work, concept:aesthetics-allographic ;
+    skos:closeMatch ns:Program ;
+    dct:source "Sherri Irvin (2005), The Artist's Sanction in Contemporary Art, Journal of Aesthetics and Art Criticism 63(4): 315–26"@en .
+# why: a program has any number of identical copies and renders, all of which are the program
+
+# Gaut: media and nested media
+concept:aesthetics-medium a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "medium"@en ; skos:altLabel "artistic medium"@en ; ns:status "stable" ;
+    skos:definition "A family of materials and practices that works are made in and that shape what can be done and appreciated in them."@en ;
+    skos:scopeNote "In BeatScript: the language and its engine are a medium for music, with their own affordances (the step grid, seeds, Petri-net decks)."@en ;
+    skos:broader concept:aesthetics ;
+    skos:relatedMatch concept:product-beatscript-language ;
+    dct:source "Berys Gaut (2010), A Philosophy of Cinematic Art"@en .
+
+concept:aesthetics-nested-medium a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "nested medium"@en ; ns:status "stable" ;
+    skos:definition "A medium that sits inside a broader one, sharing its materials but adding practices of its own, as one kind of digital art sits within digital art generally."@en ;
+    skos:scopeNote "In BeatScript: BeatScript music is a medium nested within computer music and, more broadly, within digital art."@en ;
+    skos:broader concept:aesthetics-medium ;
+    dct:source "Berys Gaut (2010), A Philosophy of Cinematic Art"@en .
+
+# Nguyen: works understood through the user's activity
+concept:aesthetics-process-ontology a skos:Concept, ns:AestheticsConcept ; skos:prefLabel "process ontology"@en ; ns:status "stable" ;
+    skos:definition "A way of understanding a work by the activity it asks of its user rather than by an object it leaves behind: the work is appreciated in, and partly made of, what the user does."@en ;
+    skos:scopeNote "In BeatScript: the listening prototyper's loop (build drafts, listen, mark, change) is valued as an activity as well as for the programs it ends with."@en ;
+    skos:broader concept:aesthetics ;
+    skos:related concept:aesthetics-interactive-work ;
+    skos:relatedMatch concept:listening-library ;
+    dct:source "C. Thi Nguyen (2020), The Arts of Action, Philosopher's Imprint 20(14)"@en .
+
 # --- wording restated from bitwrap 0.2.0 ------------------------------------------------------------------------
 # A value given here for a bitwrap term's rdfs:label, rdfs:comment, skos:prefLabel, skos:definition or skos:scopeNote, in
 # the language of bitwrap's, replaces bitwrap's (src/ontology/fork.rs RESTATABLE; the old wording stays at the bitwrap IRI
