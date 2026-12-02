@@ -1,15 +1,20 @@
 {
  "_comment": "The MCP artifact page (src/mcp/artifact.rs) loads this package from jsDelivr: the entry as a module script with this integrity and crossorigin=anonymous, and every other module it imports through an import map's integrity, so a changed file anywhere in the graph refuses to run. Pinned to an exact version, never a range, a tag or latest. artifact::tests hold the page to this lock (BEATSCRIPT_PLAYER_DIR=<unpacked package> also checks the bytes). To move it: publish a new version, then run crates/btwserve/deploy/player-cdn-lock.py VERSION <unpacked package> --jsdelivr.",
  "package": "@stackdump/beatscript-player",
- "version": "0.1.0",
+ "version": "0.2.0",
  "entry": "beatscript-track.js",
- "source": "the registry tarball (npm pack @stackdump/beatscript-player@0.1.0), every file also fetched from cdn.jsdelivr.net and byte-identical",
- "tarball_integrity": "sha512-1qoD9vOyvI+dWDUbhawcmGjRh5wmXSyLTVEfApqwwiiJ2nTi5vLl/4tH/CkzqaFu3ui/3U/x61zBEhin2jtgWw==",
+ "source": "the staged publish tarball stackdump-beatscript-player-0.2.0.tgz (sha256 c64b9f2b8f1903448c65d5db8c4a7a00cd631af31621f390878accff1109f4e0, val_staged 4ffbc99ea580): its bytes are what the registry and jsDelivr serve once it is published, so the page's SRI holds then; re-run with --jsdelivr after the publish to confirm byte for byte",
+ "tarball_integrity": "sha512-2gY5rBdZ9R3jK0XAYMv45JvmarpjD+Q+nlUbOQcxBILhyYclc02tl5cp8kz7OFRFdLf+1wtLUtxDswDwX2NqKw==",
  "files": {
+  "beatscript-render.js": {
+   "integrity": "sha384-e+hk6c8Q83+nTbuvY8YbIvccw4QDD8rxmCKp8ofLY9adSx31NmTBn1QDOg2+YEf7",
+   "sha256": "b8d1da9c25f45f03d36129bc622f3832a029d0e02cf7f7f139339620f3bfe44c",
+   "bytes": 10739
+  },
   "beatscript-track.js": {
-   "integrity": "sha384-mDuTIvWvwff8EJ6jMEEZmFxj/tQuEvwUaWSry/8EXZlfZ8g9evMpt36h8bPm5Xgt",
-   "sha256": "6affa1f135c6b1db2b63750b2061ce5d3a7cd6ed6f65955e17c0d17f60ae26f6",
-   "bytes": 10765
+   "integrity": "sha384-s1t6LAhkC3dUIdaAv6MeOBppsH0ESthJ524ngh2yGb4zAy/aM+0H2Es8I+Hmrfgy",
+   "sha256": "08ecb0e261943719f1e5953cb1d0282303aa67a83c0370faa1d80b0cb83217a4",
+   "bytes": 32390
   },
   "beatscript-track.umd.js": {
    "integrity": "sha384-BFmeZkF5eDDEJzIfDCl8jbuvI8dnnNeijcPQFsD800deWrcgwJbiLoI5GZrlzB96",
@@ -42,24 +47,49 @@
    "bytes": 14589
   },
   "js/engine.js": {
-   "integrity": "sha384-e5+tdz5vRgiz+1Who2ie+PfqDAOMWz5P62W9scTFScAo3ZxtmCZoKqJShpvJBKW5",
-   "sha256": "55cdc2d965e7e055f6dcf190975c5b9b56ff0a919599d00efa798637384c361c",
-   "bytes": 25482
+   "integrity": "sha384-DXzsnw0ni2EFWwCpQZi1cEy/xXIWPwny6yVh8WcB1J4wFVYzWWNkIXaIWO96vNQy",
+   "sha256": "fb3f59aeeebbb802cafcb1d5791c21ccf570dbc380a2fd7cd691cd63d0e3ee48",
+   "bytes": 25784
+  },
+  "js/highlight.js": {
+   "integrity": "sha384-wlLt8/Y+pgDlprN8g+xZ6uyLy/pOuitewIeqVFbqfVeWp8Th51sKdYqBR8MKXmJE",
+   "sha256": "c260fc7ff344396d4b015e11d1de75d4336431444e64393f49fc9c261adfa321",
+   "bytes": 2391
   },
   "js/mixer-model.js": {
    "integrity": "sha384-3VluHJuwCDuhaotOqq616HSWXpyfHrtrl20e/aeatY4YXKX70sRonCntsCbhvQpk",
    "sha256": "dafefb4f22c7d32fcb9e461ad399dbf1841fd51f6f9b5fe7f7b93daa2e45f4e5",
    "bytes": 1176
   },
+  "js/station-model.js": {
+   "integrity": "sha384-6cS4dBJcsHvmq/i5kIMI6kURkLhhC7+r/w4TVzmKoA1w8jR/KxMKWeaE+jOWR3rB",
+   "sha256": "27a3e62d9a5021741dbe0ada7c5e08404fd866220e05f80f57b3a3e128fa84cd",
+   "bytes": 28997
+  },
+  "js/util.js": {
+   "integrity": "sha384-zYrpi3cOv3yd6Hm6rI1j6IM31IEak45/wr1JRKp2Fch2vJvmJmWJxXXfUD5l1lf+",
+   "sha256": "f8b6e5d7a2f7717cc86e1a83b64f50ac6a442691439cb24b5242615efe93f691",
+   "bytes": 6227
+  },
   "js/wasm-mock.js": {
-   "integrity": "sha384-UYwxLE5icoXMnhWEvylWHq6TfND9y6ImAiv3WpauY39LuvoN+r6ErBhn4VjOpqBC",
-   "sha256": "aa6e501839696c8500ec2481d9c9e2fc6e83b8bd9d1010f945f3b74ca96a5f8c",
-   "bytes": 30281
+   "integrity": "sha384-OZP0jK+ud23D9kGCgNfllzd63m7eA2r2EJAdGG29rCXRfBDgeXu2ktfyGAA7lVxN",
+   "sha256": "1c7160d8f3f6b5e510b91b6438bad4cd502917384b1f5b9941cd7e119e4b6080",
+   "bytes": 37314
   },
   "js/wasm.js": {
-   "integrity": "sha384-Fnnbr22SvXtJyjAFqGoYJUyFCjWppkQVbtW9eAKk47ZfZbThXvWxZqUQQhN4uIuN",
-   "sha256": "6f35ae65ff76e5f74ce857dac543eb171b3e6ce86fcf039a7ec8550dabac01ae",
-   "bytes": 2754
+   "integrity": "sha384-qZu9cIdtZB5A/lbprjF1KtkTrPkAKOiUGU3KW6grJdq+WwfQxb0yDQKrdI3UBXVU",
+   "sha256": "bde7cdfae89af1943593222b683114fa6321e0676405bef6b6aed01833ec2cff",
+   "bytes": 3065
+  },
+  "render-model.js": {
+   "integrity": "sha384-bVdsMMmDmn6vM+kJgSj2Vf93OIUcbWRNBD5fYaWtR+I/B7d/swKVFV9ZortzOpli",
+   "sha256": "0137d4f1a5382f872fb6e1bc6ccce30a5746106a1ad70ba751a008bfdd0320dc",
+   "bytes": 5324
+  },
+  "render-worker.js": {
+   "integrity": "sha384-k0qWTAhBC0n274OS2zj5dn36dB1xbREgiah495ux4yVJ10lseW+D1RgnrcfRq22f",
+   "sha256": "cf9727af0761eecde86e45adb710e48b519efd8253c3ec0287d9e253fd6f7c2a",
+   "bytes": 1268
   },
   "wasm/btw.js": {
    "integrity": "sha384-JIYt9zz7HhfCBkT7z2zJe6sXbY93yhz+44vcMtEvKi288SnpGGqiQGTxv2ddBEWu",
@@ -67,9 +97,9 @@
    "bytes": 66697
   },
   "wasm/btw_bg.wasm.b64.js": {
-   "integrity": "sha384-ETinehDel81+MkpG5jfanpzsCmomTsMkaTqzykvLltghBL9mFbqnYerGzEUqSBVl",
-   "sha256": "ae0ef582a7ef03a3e5f8d0c8c7389d4705da1978d7fb62cb7cbcc631ee3a99f9",
-   "bytes": 10396724
+   "integrity": "sha384-3WNzDfwvNBY4H+YOIZzQpGlD3gyD96UOLA4off4f6VkuYj2FLKw24P3yofxtKRDp",
+   "sha256": "db2ac6bd95cd767df19fd73680dfb2b7a4bc1be81154fe1e3f48ef24ed052739",
+   "bytes": 10847800
   }
  }
 }
