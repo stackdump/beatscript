@@ -11,6 +11,7 @@ const USAGE: &str = "beatscript-round: audio -> BeatScript program (docs/ROUNDTR
 usage:
   beatscript-round recover [<audio.wav>] [--stems DIR] [--beats FILE] [--ref program.beatscript] [--out recovered.beatscript]
                            [--beatscript PATH] [--jobs N] [--perceptual] [--no-sound] [--no-dynamics] [--no-activity] [--no-rhythm]
+                           [--no-joint]
                            [--max-types N] [--render OUT.wav]
                            [--ab OUT.wav] [--report OUT.json] [-v]
       recover a program: tempo and downbeat, bar types, sections, BeatScript 2 out.
@@ -27,6 +28,8 @@ usage:
       --no-dynamics  skip the section levels that keep loud and quiet sections apart (section 12).
       --no-activity  type sections by the mix's bar types alone, not also by which stems play (section 12).
       --no-rhythm  keep the tonal parts' steps as read by pitch: no onsets, rests and holds from the stems (section 14).
+      --no-joint   keep the rhythm stage's choice as it is: no refit of a part's voice, length and velocity with
+                   its rhythm candidates, and no mix judge on the result (section 16).
       --render     write the recovered program's render (aligned to the first downbeat).
       --ab         write an A/B: a few bars of the input, half a second of silence, the same bars of the recovery
                    (level-matched).
@@ -156,7 +159,7 @@ fn run() -> Result<i32, String> {
     let mut positional = Vec::new();
     let (mut reference, mut out, mut bin, mut jobs, mut verbose) = (None, None, None, None, false);
     let (mut stems, mut render_out, mut ab_out, mut report_out, mut perceptual, mut max_types) = (None, None, None, None, false, None);
-    let (mut no_sound, mut no_dynamics, mut no_activity, mut no_rhythm) = (false, false, false, false);
+    let (mut no_sound, mut no_dynamics, mut no_activity, mut no_rhythm, mut no_joint) = (false, false, false, false, false);
     let mut secs: Option<f64> = None;
     let mut beats_file: Option<String> = None;
     let mut i = 1;
@@ -183,6 +186,7 @@ fn run() -> Result<i32, String> {
             "--no-dynamics" => no_dynamics = true,
             "--no-activity" => no_activity = true,
             "--no-rhythm" => no_rhythm = true,
+            "--no-joint" => no_joint = true,
             "-v" => verbose = true,
             "-h" | "--help" => {
                 println!("{USAGE}");
@@ -215,7 +219,7 @@ fn run() -> Result<i32, String> {
                 Some(p) => Some(std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?),
                 None => None,
             };
-            let mut opts = Options { verbose, perceptual, sound: !no_sound, dynamics: !no_dynamics, activity: !no_activity, rhythm: !no_rhythm, beats: beats.clone(), ..Options::default() };
+            let mut opts = Options { verbose, perceptual, sound: !no_sound, dynamics: !no_dynamics, activity: !no_activity, rhythm: !no_rhythm, joint: !no_joint, beats: beats.clone(), ..Options::default() };
             if let Some(j) = jobs {
                 opts.jobs = j;
             }

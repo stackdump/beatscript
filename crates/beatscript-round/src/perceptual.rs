@@ -244,6 +244,7 @@ pub mod judge {
     const CN: usize = 8192;
     const MELS: usize = 64;
 
+    #[derive(Clone)]
     pub struct JFeat {
         /// frames x MELS, dB (power)
         pub mel: Vec<f32>,

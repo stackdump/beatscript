@@ -15,6 +15,9 @@
 //! 1b. **Note lengths** (`len=`): a pad at the default two steps is a stab where the stem holds a chord for the bar.
 //! 2b. **Rhythm** (`fit_rhythm`, section 14): per bar type, the steps that start a note, the rests and the holds, read
 //!    off the stem's onsets and sustain; last in a channel's fit, after its voices, lengths and velocities.
+//! 2c. **The rhythm and the sound together** (`refit_part`, section 16): each part's best rhythm candidates are tried
+//!    again with the voice, length (holds written out, so that `len=` decides) and velocity refitted for them, and a
+//!    pair is kept only if the stem's judge rises; the pairs kept are then judged once on the mix, as a set.
 //! 2. **Velocities.** The gains of that fit, against a velocity curve measured on the chosen voice, give each part a
 //!    `vel=` where the residual asks for one and the part's level follows velocity.
 //! 3. **Decks.** Each deck's level, EQ (`low`, `mid`, `high`) and one insert (a filter), fitted from the deck's
@@ -65,6 +68,8 @@ pub struct Ctx<'a> {
     pub ids: &'a [Vec<u32>],
     /// Fit the tonal parts' rhythm to their stems (`rhythm`, section 14).
     pub rhythm: bool,
+    /// With the rhythm, refit each part's voice, length and velocity (`refit_part`, section 16).
+    pub joint: bool,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -222,6 +227,8 @@ pub fn fit(song: &mut Song, ctx: &Ctx, log: &mut Vec<String>) -> Result<SoundRep
         c.into_iter().take(EXCERPT_PATTERNS).map(|(id, _)| song.patterns[ri][id as usize].text.clone()).collect()
     };
 
+    // the joint step's pairs, with what the rhythm stage alone would have left (for the mix judge at the end)
+    let mut kept: Vec<JointKept> = Vec::new();
     // 1 + 2. Per channel: voices, then velocities.
     for ch in ctx.channels {
         let roles: Vec<String> = ch.roles.iter().filter(|r| ri_of(r).map_or(false, |ri| (0..ctx.nbars).any(|b| ctx.plays(b, ri)))).cloned().collect();
@@ -536,11 +543,26 @@ pub fn fit(song: &mut Song, ctx: &Ctx, log: &mut Vec<String>) -> Result<SoundRep
         // its long-term spectrum, and the mix's `tim` fell).
         if ctx.rhythm {
             let t0 = std::time::Instant::now();
-            fit_rhythm(song, ctx, ch, &ch_roles, &guard, &mut rep, log)?;
+            // what the joint step may try per part: the voice stage's finalists (pruned on the notes as they were
+            // before the rhythm: pruned on a rhythm's short notes, the brightest voices fall out) and the level a
+            // velocity gives on the voice chosen
+            let mut joint = Joint::default();
+            for (k, r) in roles.iter().enumerate() {
+                let mut vs: Vec<String> = finalists[k].iter().filter_map(|x| cands[k][*x].clone()).collect();
+                vs.extend(song.inst.get(r).cloned());
+                joint.voices.insert(r.clone(), vs);
+                joint.curves.insert(r.clone(), curves[k].clone());
+            }
+            kept.extend(fit_rhythm(song, ctx, ch, &ch_roles, &guard, &joint, &mut rep, log)?);
             say(log, v, format!("sound [{}]: rhythm stage {:.0} s", ch.name, t0.elapsed().as_secs_f64()));
         }
     }
 
+    // 2d. The pairs the joint step kept, judged once on the mix as a set (else a channel's pairs, or one pair, alone),
+    // against the rhythm stage's own choices: a stem's gain must not cost the whole.
+    if !kept.is_empty() {
+        judge_joint_on_mix(song, ctx, &kept, &mut rep, log);
+    }
     // 3. Decks: level, EQ, one insert.
     fit_decks(song, ctx, &mut rep, log)?;
     // 4. Section levels.
@@ -724,16 +746,22 @@ struct RoleRhythm {
 }
 
 /// A song with some of a role's patterns written to plans, and the part's `len=` the median hold of the notes that stop
-/// before the next (weighted by the bars each pattern plays).
-fn write_plans<'s>(base: &Song<'s>, role: &str, rr: &RoleRhythm, choice: &BTreeMap<u32, crate::rhythm::Plan>) -> Song<'s> {
+/// before the next (weighted by the bars each pattern plays). With `holds` false every note is written short, `^`
+/// left off: a note held to the next onset ignores `len=`, so a part written all in holds cannot be given a length (the
+/// joint step's length fit, section 16).
+fn write_plans<'s>(base: &Song<'s>, role: &str, rr: &RoleRhythm, choice: &BTreeMap<u32, crate::rhythm::Plan>, holds: bool) -> Song<'s> {
     let mut c = base.clone_song();
     let mut lens: Vec<(u8, usize)> = Vec::new();
     for (id, p) in choice {
+        let mut p = p.clone();
+        if !holds {
+            p.legato = [false; 16];
+        }
         let old = &base.patterns[rr.ri][*id as usize].text;
         let text = if role == "harmony" {
-            crate::rhythm::single_chord(old).map(|t| crate::rhythm::chord_text(p, t))
+            crate::rhythm::single_chord(old).map(|t| crate::rhythm::chord_text(&p, t))
         } else {
-            Some(crate::rhythm::mono_text(p, &rr.read[id], crate::rhythm::parse_line(old).as_ref(), rr.fallback))
+            Some(crate::rhythm::mono_text(&p, &rr.read[id], crate::rhythm::parse_line(old).as_ref(), rr.fallback))
         };
         if let Some(t) = text {
             c.patterns[rr.ri][*id as usize].text = t;
@@ -748,6 +776,115 @@ fn write_plans<'s>(base: &Song<'s>, role: &str, rr: &RoleRhythm, choice: &BTreeM
     c
 }
 
+/// What the joint step (section 16) may try for each part of a channel, from the stages before the rhythm.
+#[derive(Default)]
+struct Joint {
+    /// Per role: the voice stage's finalists and the voice chosen (as `Song::inst` writes them; the default voice,
+    /// which cannot carry a `len=`, is left out).
+    voices: BTreeMap<String, Vec<String>>,
+    /// Per role: level (dB, against the default velocity) by velocity, measured on the voice chosen.
+    curves: BTreeMap<String, Vec<(u8, f64)>>,
+}
+
+/// What a rhythm decision changes in a song: one role's patterns, voice, velocity and whether it plays.
+#[derive(Clone)]
+struct RoleState {
+    patterns: Vec<crate::song::Pattern>,
+    inst: Option<String>,
+    vel: Option<Vel>,
+    muted: bool,
+}
+
+impl RoleState {
+    fn of(s: &Song, role: &str, ri: usize) -> RoleState {
+        RoleState { patterns: s.patterns[ri].clone(), inst: s.inst.get(role).cloned(), vel: s.vel.get(role).copied(), muted: s.mute.contains(role) }
+    }
+    fn apply(&self, s: &mut Song, role: &str, ri: usize) {
+        s.patterns[ri] = self.patterns.clone();
+        match &self.inst {
+            Some(i) => s.inst.insert(role.to_string(), i.clone()),
+            None => s.inst.remove(role),
+        };
+        match self.vel {
+            Some(v) => s.vel.insert(role.to_string(), v),
+            None => s.vel.remove(role),
+        };
+        if self.muted {
+            s.mute.insert(role.to_string());
+        } else {
+            s.mute.remove(role);
+        }
+    }
+}
+
+/// A pair the joint step kept for a role, and the role as the rhythm stage alone would have left it.
+struct JointKept {
+    channel: String,
+    role: String,
+    ri: usize,
+    alt: RoleState,
+}
+
+/// Rhythm candidates of a part refitted with the sound (`refit_part`), the best by raw `S` first.
+const JOINT_CANDS: usize = 2;
+/// A rhythm candidate is refitted only if its raw `S` is within this of the part as it is: a rhythm that loses more
+/// than a voice, a length and a velocity ever won back here is not worth ten renders.
+const JOINT_SLACK: f64 = 0.03;
+
+/// The note lengths a role's length fit tries (`fit_len`, and the joint step's with holds written out).
+fn role_lens(role: &str) -> &'static [u32] {
+    match role {
+        "harmony" => &[4, 8, 16],
+        "lead" => &[1, 4],
+        "vox" => &[1, 4, 8],
+        "bass" => &[1, 4, 8, 16],
+        _ => &[],
+    }
+}
+
+/// A voice's name (the first word of `Song::inst`'s text) put in place of `inst`'s, its params kept.
+fn swap_voice(inst: &str, voice: &str) -> String {
+    let name = voice.split_whitespace().next().unwrap_or(voice);
+    std::iter::once(name).chain(inst.split_whitespace().skip(1)).collect::<Vec<_>>().join(" ")
+}
+
+/// A velocity curve's level at `vel` (dB, linear between its points; flat past its ends).
+fn curve_db(curve: &[(u8, f64)], vel: u8) -> Option<f64> {
+    let (first, last) = (curve.first()?, curve.last()?);
+    if vel <= first.0 {
+        return Some(first.1);
+    }
+    if vel >= last.0 {
+        return Some(last.1);
+    }
+    curve.windows(2).find(|w| vel >= w[0].0 && vel <= w[1].0).map(|w| {
+        let t = if w[1].0 == w[0].0 { 0.0 } else { (vel - w[0].0) as f64 / (w[1].0 - w[0].0) as f64 };
+        w[0].1 + t * (w[1].1 - w[0].1)
+    })
+}
+
+/// Velocities that move a part's level by about -6, -3 and +3 dB from where `cur` puts it, on its velocity curve (each
+/// within 1 dB of its aim; none where the curve cannot reach). A retriggered or held part carries more or less energy
+/// than the part the velocity stage leveled: this is its level matched again.
+fn vel_steps(curve: &[(u8, f64)], cur: Option<Vel>) -> Vec<u8> {
+    let at = match cur {
+        Some(Vel::Fixed(v)) => curve_db(curve, v),
+        _ => Some(0.0),
+    };
+    let Some(at) = at else { return Vec::new() };
+    let mut out: Vec<u8> = Vec::new();
+    for d in [-6.0, -3.0, 3.0] {
+        let want = at + d;
+        let best = (1u8..=127).filter_map(|v| curve_db(curve, v).map(|x| ((x - want).abs(), v))).min_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        if let Some((e, v)) = best {
+            if e < 1.0 && Some(Vel::Fixed(v)) != cur && !out.contains(&v) {
+                out.push(v);
+            }
+        }
+    }
+    out
+}
+
 /// The tonal parts' rhythm from their stem (docs/ROUNDTRIP.md section 14; `rhythm`): per pattern (bar type), the steps
 /// that start a note, the rests, and the holds (`^` to the next note, else the part's `len=`), at three onset
 /// thresholds. Each threshold is rendered for all of the part's patterns at once; then each pattern takes the threshold
@@ -758,10 +895,15 @@ fn write_plans<'s>(base: &Song<'s>, role: &str, rr: &RoleRhythm, choice: &BTreeM
 /// as it stands (a chord held through the bar): the pad holds, the riff retriggers. The lead's notes there are written
 /// without holds: the stem's level is held by the pad, not by the lead. Only for a stem with no drum parts:
 /// on a mix the drums' onsets are not the tonal parts'.
-fn fit_rhythm(song: &mut Song, ctx: &Ctx, ch: &Channel, roles: &[String], guard: &Guard, rep: &mut SoundReport, log: &mut Vec<String>) -> Result<(), String> {
+///
+/// With `ctx.joint` (section 16) the best rhythm candidates are also refitted with the sound (`refit_part`: voice,
+/// length, velocity) and the best of all that raises `S` is kept; a pair kept that way is returned with what the rhythm
+/// alone would have left, for the mix judge at the end of the sound fit.
+fn fit_rhythm(song: &mut Song, ctx: &Ctx, ch: &Channel, roles: &[String], guard: &Guard, joint: &Joint, rep: &mut SoundReport, log: &mut Vec<String>) -> Result<Vec<JointKept>, String> {
     let v = ctx.verbose;
+    let mut kept: Vec<JointKept> = Vec::new();
     if roles.iter().any(|r| is_drum(r)) {
-        return Ok(());
+        return Ok(kept);
     }
     let env = crate::rhythm::step_env(&ch.pcm, ctx.origin, ctx.bf, ctx.nbars);
     let render = |s: &Song| -> Option<(Judged, judge::JFeat)> {
@@ -769,7 +911,7 @@ fn fit_rhythm(song: &mut Song, ctx: &Ctx, ch: &Channel, roles: &[String], guard:
         let f = judge::JFeat::of(&onset::mono(&pcm.samples));
         Some((guard.score_feat(ctx, &f), f))
     };
-    let Some((mut cur, mut cur_f)) = render(song) else { return Ok(()) };
+    let Some((mut cur, mut cur_f)) = render(song) else { return Ok(kept) };
     say(log, v, format!("sound [{}]: rhythm, as it is: {}", ch.name, cur.text()));
     // a lead the notes stage left out comes back here if its rhythm earns it (the pad holds, the riff retriggers)
     let tonal: Vec<String> = roles.iter().filter(|r| matches!(r.as_str(), "bass" | "vox" | "lead" | "harmony") && (!song.mute.contains(*r) || r.as_str() == "lead")).cloned().collect();
@@ -822,18 +964,17 @@ fn fit_rhythm(song: &mut Song, ctx: &Ctx, ch: &Channel, roles: &[String], guard:
             let n: usize = rr.plans[k].iter().map(|(id, p)| p.notes() * rr.by[id].len()).sum();
             n as f64 / rr.by.values().map(|b| b.len()).sum::<usize>().max(1) as f64
         };
-        let cands: Vec<(String, Song)> = (0..crate::rhythm::SHARES.len())
-            .map(|k| {
-                let mut c = write_plans(song, role, &rr, &rr.plans[k]);
-                c.mute.remove(role);
-                (format!("{role} rhythm from the stem{}, onsets at {} of the strongest ({:.1} notes a bar)", if back { " (back in)" } else { "" }, crate::rhythm::SHARES[k], notes(k)), c)
-            })
+        // every candidate: its label and the plan per pattern it writes
+        let mut plans: Vec<(String, BTreeMap<u32, crate::rhythm::Plan>)> = (0..crate::rhythm::SHARES.len())
+            .map(|k| (format!("{role} rhythm from the stem{}, onsets at {} of the strongest ({:.1} notes a bar)", if back { " (back in)" } else { "" }, crate::rhythm::SHARES[k], notes(k)), rr.plans[k].clone()))
             .collect();
-        let uniform = cands.len();
-        let rendered = par_map(cands, ctx.jobs, |(label, c)| {
-            let r = render(&c);
-            (label, c, r)
-        });
+        let uniform = plans.len();
+        let write = |choice: &BTreeMap<u32, crate::rhythm::Plan>, holds: bool| -> Song {
+            let mut c = write_plans(song, role, &rr, choice, holds);
+            c.mute.remove(role);
+            c
+        };
+        let rendered = par_map(plans.clone(), ctx.jobs, |(_, choice)| render(&write(&choice, true)));
         // each pattern its best threshold, on its own bars
         let runs_of: BTreeMap<u32, Vec<(usize, usize)>> = rr.by.iter().map(|(id, b)| (*id, runs(b))).collect();
         let mut choice: BTreeMap<u32, crate::rhythm::Plan> = BTreeMap::new();
@@ -841,7 +982,7 @@ fn fit_rhythm(song: &mut Song, ctx: &Ctx, ch: &Channel, roles: &[String], guard:
         for (id, r) in &runs_of {
             let base = guard.score_bars(ctx, &cur_f, r).s();
             let mut best: Option<(f64, usize)> = None;
-            for (k, (_, _, res)) in rendered.iter().enumerate().take(uniform) {
+            for (k, res) in rendered.iter().enumerate().take(uniform) {
                 if let Some((_, f)) = res {
                     let s = guard.score_bars(ctx, f, r).s();
                     if s > base + LOCAL_GAIN && best.map_or(true, |b| s > b.0) {
@@ -855,36 +996,248 @@ fn fit_rhythm(song: &mut Song, ctx: &Ctx, ch: &Channel, roles: &[String], guard:
             }
         }
         say(log, v, format!("sound [{}]: {role} rhythm per pattern: {} of {} patterns take a threshold ({})", ch.name, choice.len(), rr.by.len(), crate::rhythm::SHARES.iter().zip(&picked).map(|(s, n)| format!("{s}: {n}")).collect::<Vec<_>>().join(", ")));
-        let mut all: Vec<(String, Song, Option<(Judged, judge::JFeat)>)> = rendered;
+        let mut results: Vec<Option<(Judged, judge::JFeat)>> = rendered;
         // a part brought back plays only where a pattern earned it on its own bars: the others are written as plans too
         // (the bars where it was left out are not compared here), so the mixed candidate is for a part that plays
         if !back && (!choice.is_empty() && picked.iter().filter(|n| **n > 0).count() > 1 || (!choice.is_empty() && choice.len() < rr.by.len())) {
-            let c = write_plans(song, role, &rr, &choice);
-            let r = render(&c);
-            all.push((format!("{role} rhythm from the stem, each pattern its own threshold ({} of {} patterns)", choice.len(), rr.by.len()), c, r));
+            results.push(render(&write(&choice, true)));
+            plans.push((format!("{role} rhythm from the stem, each pattern its own threshold ({} of {} patterns)", choice.len(), rr.by.len()), choice.clone()));
         }
-        let mut best: Option<(String, Song, Judged, judge::JFeat)> = None;
-        for (label, c, r) in all {
+        // the rhythm alone (section 14): the best candidate the guard keeps
+        let mut best: Option<(usize, Judged)> = None;
+        for (i, ((label, _), r)) in plans.iter().zip(&results).enumerate() {
             match r {
-                Some((j, f)) => {
-                    say(log, v, format!("sound [{}]: {label}: {} -> {}{}", ch.name, cur.text(), j.text(), if keeps(&cur, &j) { "" } else { ": no" }));
-                    if keeps(&cur, &j) && best.as_ref().map_or(true, |b| j.s() > b.2.s()) {
-                        best = Some((label, c, j, f));
+                Some((j, _)) => {
+                    say(log, v, format!("sound [{}]: {label}: {} -> {}{}", ch.name, cur.text(), j.text(), if keeps(&cur, j) { "" } else { ": no" }));
+                    if keeps(&cur, j) && best.as_ref().map_or(true, |b| j.s() > b.1.s()) {
+                        best = Some((i, j.clone()));
                     }
                 }
                 None => say(log, v, format!("sound [{}]: {label}: does not render", ch.name)),
             }
         }
-        if let Some((label, c, j, f)) = best {
+        let alone: Option<(String, Song, Judged, judge::JFeat)> = best.map(|(i, j)| (plans[i].0.clone(), write(&plans[i].1, true), j, results[i].as_ref().unwrap().1.clone()));
+        // the rhythm and the sound together (section 16): the best few candidates by raw `S`, each with the part's
+        // voice, length and velocity refitted for it
+        let mut together: Option<(String, Song, Judged, judge::JFeat)> = None;
+        if ctx.joint {
+            let mut order: Vec<(usize, f64)> = results.iter().enumerate().filter_map(|(i, r)| r.as_ref().map(|(j, _)| (i, j.s()))).filter(|(_, s)| *s >= cur.s() - JOINT_SLACK).collect();
+            order.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+            // two thresholds can write the same notes: refit each writing once
+            let mut seen: Vec<Vec<crate::song::Pattern>> = Vec::new();
+            order.retain(|(i, _)| {
+                let p = write(&plans[*i].1, true).patterns[rr.ri].clone();
+                let new = !seen.contains(&p);
+                seen.push(p);
+                new
+            });
+            for (i, _) in order.into_iter().take(JOINT_CANDS) {
+                let (j0, f0) = results[i].clone().unwrap();
+                let (label, c, j, f) = refit_part(ctx, &ch.name, &render, &write, role, &plans[i], write(&plans[i].1, true), j0, f0, joint, log);
+                let floor = alone.as_ref().map_or(cur.s(), |a| a.2.s());
+                let ok = keeps(&cur, &j) && j.s() > floor && together.as_ref().map_or(true, |t| j.s() > t.2.s());
+                say(log, v, format!("sound [{}]: {label}: {} -> {}{}", ch.name, cur.text(), j.text(), if ok { "" } else { ": no" }));
+                if ok {
+                    together = Some((label, c, j, f));
+                }
+            }
+        }
+        let ri = rr.ri;
+        if let Some((label, c, j, f)) = together {
+            // the role as the rhythm alone leaves it: the mix judge's alternative
+            let alt = match &alone {
+                Some((_, a, _, _)) => RoleState::of(a, role, ri),
+                None => RoleState::of(song, role, ri),
+            };
+            kept.push(JointKept { channel: ch.name.clone(), role: role.clone(), ri, alt });
             rep.lines.push(format!("{} {label} ({} -> {})", ch.name, cur.text(), j.text()));
-            song.patterns = c.patterns;
-            song.inst = c.inst;
-            song.mute = c.mute;
+            RoleState::of(&c, role, ri).apply(song, role, ri);
+            cur = j;
+            cur_f = f;
+        } else if let Some((label, c, j, f)) = alone {
+            rep.lines.push(format!("{} {label} ({} -> {})", ch.name, cur.text(), j.text()));
+            RoleState::of(&c, role, ri).apply(song, role, ri);
             cur = j;
             cur_f = f;
         }
     }
-    Ok(())
+    Ok(kept)
+}
+
+/// The joint step for one rhythm candidate (docs/ROUNDTRIP.md section 16): from the candidate as the rhythm stage writes
+/// it (`c`, judged `j`), in turn and each a few renders of the channel, the best `S` kept at every turn:
+///
+/// 1. the voice, over the voice stage's finalists (pruned on the notes before the rhythm);
+/// 2. the length: every note written short (no `^`, which holds a note to the next onset whatever `len=` says) at each of
+///    the role's lengths, against the holds as the plan writes them;
+/// 3. the velocity, a few dB either way of where the part is (`vel_steps`): a retriggered or held part carries more or
+///    less energy than the part the velocity stage leveled.
+///
+/// The order is the iteration's lesson: a stage fitted before the rhythm is not refitted after it, and on the private
+/// test track's other stem a part written all in holds had a length fit that could not act (`len=` changes nothing on
+/// held notes) and voices pruned on its short notes.
+#[allow(clippy::too_many_arguments)]
+fn refit_part<'s>(
+    ctx: &Ctx,
+    name: &str,
+    render: &(dyn Fn(&Song) -> Option<(Judged, judge::JFeat)> + Sync),
+    write: &(dyn Fn(&BTreeMap<u32, crate::rhythm::Plan>, bool) -> Song<'s> + Sync),
+    role: &str,
+    plan: &(String, BTreeMap<u32, crate::rhythm::Plan>),
+    c: Song<'s>,
+    j: Judged,
+    f: judge::JFeat,
+    joint: &Joint,
+    log: &mut Vec<String>,
+) -> (String, Song<'s>, Judged, judge::JFeat) {
+    let v = ctx.verbose;
+    let (label, choice) = plan;
+    let mut best = (c, j, f);
+    let mut steps: Vec<String> = Vec::new();
+    // a part's sound as a song: the candidate's notes (with or without holds) and a voice and a velocity
+    let with = |holds: bool, inst: Option<&String>, vel: Option<Vel>| -> Song<'s> {
+        let mut s = write(choice, holds);
+        match inst {
+            Some(i) => s.inst.insert(role.to_string(), i.clone()),
+            None => s.inst.remove(role),
+        };
+        match vel {
+            Some(x) => s.vel.insert(role.to_string(), x),
+            None => s.vel.remove(role),
+        };
+        s
+    };
+    let try_all = |opts: Vec<(String, Song<'s>)>, best: &mut (Song<'s>, Judged, judge::JFeat), steps: &mut Vec<String>, log: &mut Vec<String>| {
+        let res = par_map(opts, ctx.jobs, |(l, s)| {
+            let r = render(&s);
+            (l, s, r)
+        });
+        let mut win: Option<(String, Song<'s>, Judged, judge::JFeat)> = None;
+        for (l, s, r) in res {
+            if let Some((jj, ff)) = r {
+                say(log, v, format!("sound [{name}]: {role} joint, {l}: {}", jj.text()));
+                if jj.s() > win.as_ref().map_or(best.1.s(), |w| w.2.s()) {
+                    win = Some((l, s, jj, ff));
+                }
+            }
+        }
+        match win {
+            Some((l, s, jj, ff)) => {
+                steps.push(l);
+                *best = (s, jj, ff);
+                true
+            }
+            None => false,
+        }
+    };
+    // the notes as the plan writes them (holds where it holds) until the length step writes them short
+    let mut holds = true;
+    // 1. the voice
+    let cur_inst = best.0.inst.get(role).cloned();
+    if let Some(ci) = &cur_inst {
+        let here = ci.split_whitespace().next().unwrap_or("").to_string();
+        let mut seen: BTreeSet<String> = BTreeSet::from([here]);
+        let opts: Vec<(String, Song<'s>)> = joint
+            .voices
+            .get(role)
+            .into_iter()
+            .flatten()
+            .filter_map(|vo| {
+                let n = vo.split_whitespace().next()?.to_string();
+                if !seen.insert(n.clone()) {
+                    return None;
+                }
+                let inst = swap_voice(ci, &n);
+                Some((format!("inst={n}"), with(true, Some(&inst), best.0.vel.get(role).copied())))
+            })
+            .collect();
+        try_all(opts, &mut best, &mut steps, log);
+    }
+    // 2. the length, the notes written short
+    if let Some(ci) = best.0.inst.get(role).cloned() {
+        let vel = best.0.vel.get(role).copied();
+        let opts: Vec<(String, Song<'s>)> = role_lens(role).iter().map(|l| (format!("no holds, len={l}"), with(false, Some(&with_param(&ci, "len", &l.to_string())), vel))).collect();
+        if try_all(opts, &mut best, &mut steps, log) {
+            holds = false;
+        }
+    }
+    // 3. the velocity
+    if let Some(curve) = joint.curves.get(role) {
+        let inst = best.0.inst.get(role).cloned();
+        let cur = best.0.vel.get(role).copied();
+        let opts: Vec<(String, Song<'s>)> = vel_steps(curve, cur).into_iter().map(|x| (format!("vel={x}"), with(holds, inst.as_ref(), Some(Vel::Fixed(x))))).collect();
+        try_all(opts, &mut best, &mut steps, log);
+    }
+    let l = if steps.is_empty() { format!("{label}, refit: nothing better") } else { format!("{label}, refit: {}", steps.join(", ")) };
+    (l, best.0, best.1, best.2)
+}
+
+/// The joint step's pairs judged once on the mix (section 16): the song as it stands against the song with every
+/// kept pair's role as the rhythm stage alone left it. The set, each channel's pairs alone (where pairs were kept on more
+/// than one channel) and each pair alone (where there are several) are rendered once each, and the best that raises the
+/// mix's `S` by `GAIN` is kept; if none does, every pair goes back. A render of the whole song per decision, not per
+/// candidate: a stem's judge can pass a voice that trades the long-term spectrum for spectral correlation, which the
+/// mix, where the parts' levels meet, does not forgive.
+fn judge_joint_on_mix(song: &mut Song, ctx: &Ctx, kept: &[JointKept], rep: &mut SoundReport, log: &mut Vec<String>) {
+    let v = ctx.verbose;
+    let guard = Guard::new(ctx.mix, song, ctx);
+    let mix_s = |s: &Song| -> Option<Judged> { ctx.cli.render(&crate::song::emit(s)).ok().map(|p| guard.score(ctx, &p)) };
+    fn without<'s>(s: &Song<'s>, kept: &[JointKept], keep: &dyn Fn(&JointKept) -> bool) -> Song<'s> {
+        let mut c = s.clone_song();
+        for k in kept.iter().filter(|k| !keep(k)) {
+            k.alt.apply(&mut c, &k.role, k.ri);
+        }
+        c
+    }
+    let base = without(song, kept, &|_| false);
+    let mut cands: Vec<(String, Song)> = vec![("every pair".into(), song.clone_song())];
+    let chans: BTreeSet<&str> = kept.iter().map(|k| k.channel.as_str()).collect();
+    if chans.len() > 1 {
+        for c in &chans {
+            cands.push((format!("the pairs of {c} alone"), without(song, kept, &|k: &JointKept| k.channel == *c)));
+        }
+    }
+    // each pair alone, where a channel has more than one (else its channel's set is the pair)
+    if kept.len() > 1 {
+        for k in kept.iter().filter(|k| kept.iter().filter(|x| x.channel == k.channel).count() > 1 || chans.len() == 1) {
+            cands.push((format!("the {} {} pair alone", k.channel, k.role), without(song, kept, &|x: &JointKept| x.channel == k.channel && x.role == k.role)));
+        }
+    }
+    let mut all: Vec<(String, Song)> = vec![("the rhythm alone".into(), base)];
+    all.extend(cands);
+    let scored = par_map(all, ctx.jobs, |(l, s)| {
+        let j = mix_s(&s);
+        (l, s, j)
+    });
+    let mut it = scored.into_iter();
+    let Some((_, base, Some(bj))) = it.next() else {
+        say(log, v, "sound [mix]: joint step: the rhythm alone does not render; the pairs stand".into());
+        return;
+    };
+    let mut best: Option<(String, Song, Judged)> = None;
+    for (l, s, j) in it {
+        let Some(j) = j else { continue };
+        let ok = keeps(&bj, &j);
+        say(log, v, format!("sound [mix]: joint step, {l}: {} -> {}{}", bj.text(), j.text(), if ok { "" } else { ": no" }));
+        if ok && best.as_ref().map_or(true, |b| j.s() > b.2.s()) {
+            best = Some((l, s, j));
+        }
+    }
+    match best {
+        Some((l, s, j)) => {
+            let roles: Vec<String> = kept.iter().map(|k| format!("{} {}", k.channel, k.role)).collect();
+            rep.lines.push(format!("mix: the joint step's pairs ({}), {l}, kept ({} -> {})", roles.join(", "), bj.text(), j.text()));
+            for k in kept {
+                RoleState::of(&s, &k.role, k.ri).apply(song, &k.role, k.ri);
+            }
+        }
+        None => {
+            rep.lines.push(format!("mix: the joint step's pairs refused on the mix ({}): the rhythm alone stands", bj.text()));
+            for k in kept {
+                RoleState::of(&base, &k.role, k.ri).apply(song, &k.role, k.ri);
+            }
+        }
+    }
 }
 
 /// A param of a part rides on its voice's text in `Song::inst` (`warm-pad len=16`), which is written after `inst=` as it
@@ -902,13 +1255,7 @@ fn fit_len(song: &mut Song, ctx: &Ctx, ch: &Channel, roles: &[String], guard: &G
     let Some(mut cur) = judge_song(ctx, guard, song, roles) else { return Ok(false) };
     let mut changed = false;
     for role in roles {
-        let lens: &[u32] = match role.as_str() {
-            "harmony" => &[4, 8, 16],
-            "lead" => &[1, 4],
-            "vox" => &[1, 4, 8],
-            "bass" => &[1, 4, 8, 16],
-            _ => &[],
-        };
+        let lens = role_lens(role);
         let Some(inst) = song.inst.get(role).cloned() else { continue };
         if lens.is_empty() || song.mute.contains(role) {
             continue;
@@ -1262,6 +1609,77 @@ fn fit_sections(song: &mut Song, ctx: &Ctx, rep: &mut SoundReport, log: &mut Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_voice_swapped_keeps_its_params() {
+        assert_eq!(swap_voice("strings len=8", "screech"), "screech len=8");
+        assert_eq!(swap_voice("sub-bass", "chiptune len=2"), "chiptune");
+        assert_eq!(with_param(&swap_voice("warm-pad len=2", "strings"), "len", "16"), "strings len=16");
+    }
+
+    #[test]
+    fn velocities_level_a_part_again() {
+        // a voice whose level follows velocity only below 40 (a pad), and one that follows it all the way (a bass)
+        let pad = vec![(12u8, -10.7), (24, -4.7), (40, -0.6), (64, 0.0), (90, 0.0), (110, 0.0), (127, 0.0)];
+        let bass = vec![(12u8, -18.4), (24, -12.1), (40, -7.8), (64, -3.7), (90, -0.8), (110, 0.0), (127, 0.0)];
+        assert!((curve_db(&pad, 18).unwrap() + 7.7).abs() < 1e-9);
+        assert_eq!(curve_db(&pad, 127), Some(0.0));
+        assert_eq!(curve_db(&pad, 1), Some(-10.7));
+        // at the default (0 dB): -6 and -3 dB, nothing louder on the pad
+        let p = vel_steps(&pad, None);
+        assert_eq!(p.len(), 2, "{p:?}");
+        for (x, want) in p.iter().zip([-6.0, -3.0]) {
+            assert!((curve_db(&pad, *x).unwrap() - want).abs() < 1.0, "{x} for {want}");
+        }
+        // from vel=40 on the bass: -6, -3 and +3 dB of where it is
+        let b = vel_steps(&bass, Some(Vel::Fixed(40)));
+        assert_eq!(b.len(), 3, "{b:?}");
+        for (x, want) in b.iter().zip([-13.8, -10.8, -4.8]) {
+            assert!((curve_db(&bass, *x).unwrap() - want).abs() < 1.0, "{x} for {want}");
+        }
+        assert!(!b.contains(&40));
+        // a flat curve (a voice velocity does not move) gives nothing to try
+        assert!(vel_steps(&[(12, 0.0), (127, 0.0)], None).is_empty());
+    }
+
+    #[test]
+    fn a_role_goes_back_to_what_the_rhythm_alone_left() {
+        // the mix judge's revert: one role's patterns, voice, velocity and mute, the other roles untouched
+        let seg = crate::structure::Segmentation { sections: Vec::new(), defs: Vec::new(), mismatches: Vec::new(), cost: 0.0 };
+        let pat = |t: &str| crate::song::Pattern { text: t.into(), vel: Vel::Default };
+        let roles: Vec<String> = vec!["bass".into(), "harmony".into()];
+        let mut inst = BTreeMap::new();
+        inst.insert("bass".to_string(), "sub-bass".to_string());
+        let mut song = Song::new(124.0, roles, inst, Default::default(), vec![vec![pat("a1 ~ ~ ~")], vec![pat("chord(am)")]], &seg, 4);
+        let alone = RoleState::of(&song, "bass", 0);
+        song.patterns[0][0].text = "a1^ ~ c2 ~".into();
+        song.patterns[1][0].text = "chord(am)^ ~".into();
+        song.inst.insert("bass".into(), "chiptune len=4".into());
+        song.vel.insert("bass".into(), Vel::Fixed(40));
+        song.mute.insert("bass".into());
+        alone.apply(&mut song, "bass", 0);
+        assert_eq!(song.patterns[0][0].text, "a1 ~ ~ ~");
+        assert_eq!(song.inst.get("bass").map(String::as_str), Some("sub-bass"));
+        assert!(song.vel.get("bass").is_none() && !song.mute.contains("bass"));
+        assert_eq!(song.patterns[1][0].text, "chord(am)^ ~", "another role is not the pair's");
+    }
+
+    #[test]
+    fn holds_written_short_let_the_length_act() {
+        // a chord held to the next onset ignores `len=`; written short it takes the part's length
+        let mut p = crate::rhythm::Plan { start: [false; 16], hold: [0; 16], legato: [false; 16] };
+        p.start[0] = true;
+        p.start[8] = true;
+        p.hold[0] = 8;
+        p.hold[8] = 8;
+        p.legato[0] = true;
+        p.legato[8] = true;
+        assert!(crate::rhythm::chord_text(&p, "chord(am)").contains("chord(am)^"));
+        assert_eq!(p.short_len(), None);
+        p.legato = [false; 16];
+        assert!(!crate::rhythm::chord_text(&p, "chord(am)").contains('^'));
+        assert_eq!(p.short_len(), Some(8));
+    }
 
     #[test]
     fn excerpt_text() {

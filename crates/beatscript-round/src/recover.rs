@@ -65,6 +65,9 @@ pub struct Options {
     pub activity: bool,
     /// Fit the tonal parts' onsets, rests and holds to their stems (`rhythm`, in the sound fit; section 14).
     pub rhythm: bool,
+    /// After the rhythm, refit each tonal part's voice, length and velocity with each of its best rhythm candidates,
+    /// keep a pair only if its stem's judge rises, and keep the set only if the mix's judge rises (section 16).
+    pub joint: bool,
     /// Per-beat times from outside the crate (`--beats`, e.g. Beat This!), for the tempo map (section 15); the crate's
     /// own tracker gives them when there are none.
     pub beats: Option<crate::tempomap::Beats>,
@@ -93,6 +96,7 @@ impl Default for Options {
             dynamics: true,
             activity: true,
             rhythm: true,
+            joint: true,
             beats: None,
         }
     }
@@ -1916,7 +1920,7 @@ pub fn recover_song(channels: Vec<Channel>, mix: &Pcm, cli: &BeatscriptCli, opts
     // (`sound`). Only for audio that is not a render: a render's parts are exact already.
     let mut sound_lines: Vec<String> = Vec::new();
     if !exact && opts.sound {
-        let ctx = sound::Ctx { cli, jobs: opts.jobs, verbose: v, channels: &channels, mix, origin, bf, nbars, ids: &ids, rhythm: opts.rhythm };
+        let ctx = sound::Ctx { cli, jobs: opts.jobs, verbose: v, channels: &channels, mix, origin, bf, nbars, ids: &ids, rhythm: opts.rhythm, joint: opts.joint };
         say(&mut log, v, format!("time: grid, bar types and notes {:.0} s", t_start.elapsed().as_secs_f64()));
         let t0 = std::time::Instant::now();
         let sr = sound::fit(&mut song, &ctx, &mut log)?;

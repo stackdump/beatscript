@@ -34,11 +34,20 @@ grid, and F3 tempo lines in the program. CC0 renders with a ramp and with a step
 lines within 6 ms; within 12 ms from Beat This!'s beats); steady renders stay one tempo; first-beat stays L0
 identical. Private track: the map comes out constant, the grid is iteration 4's, and the program and its
 render are byte-identical to iteration 4's (captain's scorer mix 0.624 at lag 0.5, 0.635 at 0.1; unchanged).
+2026-12-03, iteration 6 (section 16): the rhythm and the sound together. Why `tim` fell with the rhythm first: the
+voice finalists were pruned on the rhythm's short notes (the bright voices fell out) and a part written all in holds
+ignores `len=`. Each part's best rhythm candidates are now refitted with the voice stage's finalists, written short at
+each length and with its velocity matched again, kept if the stem's judge rises and, as a set, only if the mix's does.
+CC0 fixtures unchanged (a harmony pair on `rests-and-holds` raised its stem and was refused on the mix). Private track:
+mix 0.635 -> 0.641 at lag 0.1 (rhy 0.42 -> 0.46, tim held at 0.57), 0.624 -> 0.625 at 0.5; bass 0.548 -> 0.572 (rhy
+0.09 -> 0.18), other 0.539 -> 0.559 (rhy 0.16 -> 0.26). Short of a 0.02 gain on the mix.
 **Order of the next iterations (2026-12-03).** Timing comes first: until bars and downbeats sit on the source's
 own beats, every other score on external audio is measured against a possibly misaligned grid.
 
 1. Iteration 4 (section 14, merged): the rhythm of the tonal parts. Its open item, a joint rhythm-and-sound step,
-   waited for the tempo map and is open again now that the grid is on the source's beats.
+   waited for the tempo map; **iteration 6 (section 16, done)** closed it: the rhythm and the timbre now rise together
+   on both tonal stems (bass and other about +0.02 each on the scorer, `tim` held), but the mix gains 0.006, not
+   0.02. What is left of the mix is mostly the drums stem and the vocals, which the ranked items below address.
 2. **Iteration 5 (section 15, done): a tempo map.** Per-beat times from a beat tracker (Beat This!, MIT, run outside the crate and passed
    in as a beats file, as stems are; the crate's own tracker gives per-beat times when none is given), a piecewise
    tempo curve fitted to them that holds through the tracker's half-beat flips and spurious half-bar downbeats, and
@@ -217,7 +226,7 @@ spawn per probe; that is a change to an existing crate, so it waits.)
 | `onset` | spectral-flux onsets; tempo (comb, lattice fit); downbeat (a vote over backbeat, kick, harmonic and spectral change) |
 | `tempomap` | per-beat times (a beats file, or a dynamic-programming tracker), their beat indices, the bar phase, a piecewise tempo curve (constant and linear-in-beats pieces, F3's shapes), its F3 lines, and a warp of the audio to a steady grid (section 15) |
 | `timbre` | long-term average spectrum in third octaves; gain, deck (level, EQ, insert) and velocity fits |
-| `sound` | voices and kits from `beatscript instruments`, velocities, deck lines, section levels: each verified by a render |
+| `sound` | voices and kits from `beatscript instruments`, velocities, deck lines, section levels: each verified by a render; the tonal parts' rhythm and the joint step that refits a part's voice, length and velocity with it (sections 14, 16) |
 | `structure` | bar features, bar types (clustering), novelty, sections by description length (`segment`, `segment_with` for columns held through a section), `refit` |
 | `activity` | which stems play where: each stem's level per bar (or each band's, from the mix), off / quiet / loud, smoothed on/off (section 12) |
 | `dynamics` | each deck's level per section, by RMS, kept relative to the deck's other sections (section 12) |
@@ -225,7 +234,7 @@ spawn per probe; that is a change to an existing crate, so it waits.)
 | `song` | a whole track as BeatScript 2: lets, sections with alternations, the arrange |
 | `recover` | grid; template bank; per bar type: pursuit, render-scored climb, velocity fit; stems; sections; scores |
 | `score` | L0 (sample diff) |
-| `bin/beatscript-round` | `beatscript-round recover [in.wav] [--stems DIR] [--beats FILE] [--ref program.beatscript] [--out out.beatscript] [--beatscript PATH] [--jobs N] [--perceptual] [--no-sound] [--no-dynamics] [--no-activity] [--max-types N] [--render OUT.wav] [--ab OUT.wav] [--report OUT.json] [-v]`; `beatscript-round grid [in.wav] [--stems DIR] [--beats FILE]`; `beatscript-round tempomap --beats FILE [--out TABLE]` (the map of a beats file alone, no audio, and each beat's residuals); `beatscript-round render prog.beatscript out.wav` |
+| `bin/beatscript-round` | `beatscript-round recover [in.wav] [--stems DIR] [--beats FILE] [--ref program.beatscript] [--out out.beatscript] [--beatscript PATH] [--jobs N] [--perceptual] [--no-sound] [--no-dynamics] [--no-activity] [--no-rhythm] [--no-joint] [--max-types N] [--render OUT.wav] [--ab OUT.wav] [--report OUT.json] [-v]`; `beatscript-round grid [in.wav] [--stems DIR] [--beats FILE]`; `beatscript-round tempomap --beats FILE [--out TABLE]` (the map of a beats file alone, no audio, and each beat's residuals); `beatscript-round render prog.beatscript out.wav` |
 
 Tests: unit tests for every pure piece (`cargo test -p beatscript-round`); two acceptance tests (`#[ignore]`, need a
 built `beatscript`, minutes): `tests/first_beat.rs` renders first-beat, recovers, and asserts L0 identical, `same_as` true
@@ -1034,12 +1043,12 @@ once the voice and length are fitted: a held, quieter chord scores higher than a
 
 ### Open (iteration 4)
 
-- **The rhythm and the sound together**: the guard is greedy, stage by stage, and the order decides. The rhythm's gain
+- **The rhythm and the sound together** (done in iteration 6, section 16): the guard is greedy, stage by stage, and the order decides. The rhythm's gain
   (run 1) and the timbre (run 2) need a joint step: after the rhythm is kept, refit the voice, length and velocity of the
   parts it changed (or try each rhythm candidate with the voice's finalists), and keep the pair only if the stem and the
   mix rise. Each candidate is judged against its stem; the mix is judged only at the end of the fit (a mix render per
   candidate costs a render of the whole song per candidate and channel).
-- **Bass**: the bass's rhythm is refused once its voice is chosen (`rhy` 0.09 on the scorer). With the stage first it
+- **Bass** (done in section 16: a pair is kept, scorer `rhy` 0.09 -> 0.18): the bass's rhythm is refused once its voice is chosen (`rhy` 0.09 on the scorer). With the stage first it
   was kept and doubled `rhy`; the joint step above is for it too.
 - **Two roles on one stem**: the lead comes back in on the fixture only with the stage first; with it last the pad's
   fitted voice and length already explain the stem. Separating a pad from a riff by onsets is not possible when they
@@ -1214,3 +1223,133 @@ shows is that the map costs this track nothing.
   wins) and is left as it is.
 - **A swung or rubato source** (a human player) has beats that are not on a smooth curve at all; the 20 ms rule keeps
   it at one tempo where it should perhaps follow each bar. Not tested: every fixture here is a render.
+
+## 16. The rhythm and the sound together (iteration 6)
+
+Added 2026-12-03 (val run 402eb4bc). Section 14 left the fit greedy, stage by stage, with the order deciding: with the
+rhythm stage first, the scorer's rhythm term rose on the private track (mix 0.40 -> 0.50, bass 0.09 -> 0.18, other
+0.14 -> 0.35) but the long-term spectrum fell (mix `tim` 0.58 -> 0.37); with it last, `tim` held and most rhythm
+candidates were refused.
+
+### Why `tim` fell when the rhythm came first
+
+Section 14's ablations showed it was the order, not one line. Comparing iteration 4's two runs part by part and band by
+band (each demucs stem of the recovery against the original's, in nine octave bands over the scorer's own sections, and
+the two runs' logs stage by stage) shows the mechanism:
+
+- **The mix lost its top, not its rhythm parts' levels.** Run 1's mix sits several dB further under the original than
+  run 2's in the upper bands in most of the scorer's sections (in the low bands the two are alike); the mel bands the `tim` term
+  averages are mostly up there, so the term collapsed in the sections where the tonal stems carry the top. Per stem,
+  the other stem's upper bands moved most, then the bass stem; the drums were the same in both runs.
+- **The voice finalists are pruned on the notes as they stand.** The voice stage first ranks every voice on an excerpt
+  of the part's current bars and keeps three finalists. With the rhythm first, those bars were the plan's short,
+  retriggered notes. On both the bass and the lead, the voice that carried the stem's top (the one run 2 kept) fell
+  out of the finalists, and a duller one was kept.
+- **A part written all in holds cannot be given a length.** The rhythm wrote the harmony's chords held to the next
+  onset (`^`). A held note ignores `len=`, so the length fit iteration 3 kept rendered the same `S` at every length and
+  could not act. The velocity stage's proposal for that louder, held chord went too far down, cost the
+  spectral and chroma terms, and was refused too.
+
+So "refit after the rhythm" is not enough by itself: the refit has to try voices pruned on the notes before the
+rhythm, and the length has to be free to act. `refit_part` does both.
+
+### The joint step (`sound::refit_part`)
+
+The order of section 14 stays (voices, lengths and velocities, then the rhythm last), so `tim` keeps what those
+stages found. Then, per tonal part (bass first, then the other stem's harmony and lead, then the vocal carrier):
+
+1. The rhythm stage renders its candidates as before (four thresholds and the per-pattern mix), each against the stem.
+2. The best two by raw `S` (within 0.03 of the part as it is; two thresholds that write the same notes count once)
+   are refitted, a few renders of the channel at each turn, the best `S` kept at every turn:
+   - **voice**: the voice stage's finalists, pruned on the notes *before* the rhythm (they keep the bright voices);
+   - **length**: every note written short (no `^`) at each of the role's lengths (the length fit's own list), so that
+     `len=` decides how long a retriggered chord sounds, against the holds as the plan writes them;
+   - **velocity** (`vel_steps`): about -6, -3 and +3 dB from where the part's velocity puts it, read off the velocity
+     curve the velocity stage measured. A retriggered or held part carries more or less energy than the part that
+     stage leveled.
+3. The best of all (the rhythm alone, or a refitted pair) is kept if it raises the stem's `S` by the guard's 0.002. A
+   pair must also beat the rhythm alone.
+4. **The mix decides at the end.** After the last channel, before the deck and section stages, the song with every
+   kept pair is rendered whole and judged against the mix. It is compared with the same song where each such part is
+   as the rhythm stage alone would have left it. The set is kept only if the mix's `S` rises by 0.002. Each channel's
+   pairs alone, and each pair alone where a channel has several, are rendered too, and the best that passes is kept.
+   If none passes, every pair goes back. That is one render of the whole song per option, not one per candidate.
+
+The mix check is not a formality. On `rests-and-holds` the joint step found a harmony pair that raised the other
+stem's `S` (0.515 -> 0.519) by trading its `tim` (0.28 -> 0.15) for spectral correlation, and the mix refused it
+(0.669 -> 0.616, `tim` 0.40 -> 0.26). A stem's judge can pass a voice the mix, where the parts' levels meet, does not
+forgive.
+
+Cost: at most 5 + 2 x 10 renders of the channel per part, plus a few renders of the whole song at the end.
+`--no-joint` turns the step off (the rhythm stage alone, as in iteration 4).
+
+### CC0 fixtures (gir, the crate's judge, mix S)
+
+| fixture | before (iteration 5) | after | program |
+|---|---|---|---|
+| `rests-and-holds` (with stems) | 0.674 | 0.674 | identical: a harmony pair kept on its stem and refused on the mix |
+| `instrumentation` (with stems) | 1.000 | 1.000 | identical |
+| `multi-arrange` | 0.953 | 0.953 | identical (from the mix: no rhythm stage) |
+| `trance-138` | 0.716 | 0.716 | identical (from the mix) |
+| `tempo-ramp` | 0.899 | 0.899 | identical (from the mix) |
+| `offbeat-hats` (Beat This!'s beats) | 0.753 | 0.753 | identical (from the mix) |
+
+The step runs only where the rhythm stage does, on a stem with tonal parts and no drums. Of the fixtures, only
+`rests-and-holds` and `instrumentation` have stems. Their sound fit took 222 -> 362 s and 248 -> 339 s on a loaded gir
+(about 15 load on 8 cores during the runs; the base and the new set ran side by side). On `rests-and-holds` the bass
+pairs were refitted and found nothing better (the read rhythm with the bass as it is stays best, 0.936 on the stem),
+and the harmony pair was refused on the mix, as above.
+
+All tests on gir with this commit: the unit tests (52, among them the joint step's voice swap, velocity steps,
+holds written short and a role's revert), `first_beat_round_trips` (L0 sample-identical), `downbeat_after_a_cut` (12 of
+12), `multi_arrange_sections`, `sections_follow_the_stems`, `tonal_rhythm_follows_the_stems` (mix S 0.674, bass onset F
+1.00) and the four of `tests/tempo_map.rs` (the ramp's round trip at mix S 0.899).
+
+### Results on the private track (aggregates only)
+
+The captain's scorer (`score.py`, the mix and the demucs stems of the recovery against those of the original), against
+iteration 5 (= iteration 4 merged), with the captain's Beat This! beats file:
+
+| | iteration 5 | iteration 6 |
+|---|---|---|
+| mix S, lag 0.1 | 0.635 (spec 0.68, tim 0.57, rhy 0.42, harm 0.88) | **0.641** (spec 0.66, tim 0.57, rhy **0.46**, harm 0.88) |
+| mix S, lag 0.5 | 0.624 (spec 0.67, tim 0.57, rhy 0.40, harm 0.86) | 0.625 (spec 0.64, tim 0.57, rhy 0.43, harm 0.86) |
+| drums S (rhy) | 0.570 (0.55) | 0.569 (0.55) |
+| bass S (rhy) | 0.548 (0.09) | **0.572 (0.18)**, tim 0.73 -> 0.76 |
+| other S (rhy) | 0.539 (0.16) | **0.559 (0.26)**, tim 0.53 -> 0.55 |
+| vocals S, lag 0.5 / 0.1 | 0.377 / 0.383 | 0.367 / 0.375 |
+| crate's judge: mix / drums / bass / other / vocals | 0.613 / 0.526 / 0.363 / 0.537 / 0.268 | 0.614 / 0.526 / 0.363 / 0.546 / 0.273 |
+
+The rhythm and the timbre now rise together on both tonal stems. The bass keeps a rhythm (its scorer `rhy` doubles,
+as in iteration 4's run 1) with a voice from its finalists and a velocity matched again. The other stem's harmony is
+retriggered at the stem's onsets, written short at the longest length, in a brighter voice. The mix's `tim` holds at
+0.57, where run 1 of iteration 4 had 0.37. The crate's mix judge passed the set by 0.002 (each channel's pairs alone
+held it level).
+
+The mix gains 0.006 at lag 0.1 and 0.001 at the default lag, short of the 0.02 the stop rule asks for. Its rhythm
+term rises (0.42 -> 0.46) and its spectral term falls (0.68 -> 0.66). An ablation of the program decides between them:
+the harmony back in its earlier voice, with the new rhythm, brings `spec` back to 0.69-0.70 and loses more rhythm
+(0.42), mix 0.635-0.638. The pair as kept is the best of the three. The drums stem (spec 0.38, tim 0.42) is now the
+weakest part of the mix and the step does not touch it.
+
+Time: the private recovery took 4029 s (iteration 4's two runs: 3282 and 3339 s). The rhythm stage went from 70 / 180 / 69 s
+(bass / other / vocals) to 222 / 584 / 210 s, and the whole sound fit from 1727 to 2408 s, at `--jobs 2`, niced, under
+the lock. That run's build refitted two thresholds that wrote the same notes twice; the commit dedupes them. A second
+run with the commit's build wrote the same program and a byte-identical render in 3999 s (sound fit 2390 s): the
+dedupe barely moves the time, which is the refits' renders of the channel. Exit 1 on both is the usual "not a render"
+code (only a sample-identical recovery exits 0).
+
+### Open (iteration 6)
+
+- **The mix's 0.02.** Both tonal stems rose about 0.02, but the mix only 0.006. What is left is mostly the drums stem
+  (spectral 0.38, long-term spectrum 0.42 on the scorer), which no stage here refits, and the vocals. The next
+  ranked items in the order at the top of this document (transcription candidates for the stems, drum
+  transcription) aim there.
+- **A stem's judge and the mix's.** A pair can raise its stem's `S` by trading `tim` for spectral correlation, and the
+  mix then refuses it (`rests-and-holds`). The mix judge catches it at the end, but only a set at a time, so a refused
+  set also loses its good pairs unless they are on another channel or a channel has several. A per-pair mix render
+  would cost a whole-song render per kept pair; at most a handful a song.
+- **Two roles on one stem** (section 14) is still open: on the private track the lead's rhythm is kept by the rhythm
+  stage alone, and its refits found nothing better.
+- **The voice step is a short list.** The joint step tries the voice stage's finalists only (three and the part's own).
+  A voice outside them that suits the new rhythm is never rendered; widening it costs ten renders a voice and part.
