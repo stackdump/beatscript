@@ -1,5 +1,5 @@
 //! Rung 1 of docs/ROUNDTRIP.md: render first-beat, recover a program from the audio alone, and it must be the
-//! same song (`same_as`), sample identical when rendered, with the original's own CID.
+//! same song (`same_as`), sample identical when rendered, with the original's own CID (in BeatScript 2).
 //!
 //! Needs a built `beatscript` (`cargo build --release -p beatscript-cli`, or `$BEATSCRIPT_CLI`) and takes a few minutes (hundreds of
 //! renders), so it is `#[ignore]`d:
@@ -29,12 +29,16 @@ fn first_beat_round_trips() {
     let rep = recover(&audio, &beatscript, &opts, Some(original)).unwrap();
     eprintln!("{}", rep.text);
 
-    assert!(rep.l0.identical(), "L0: {:?}", rep.l0);
+    let l0 = rep.l0.clone().expect("a render is judged by its samples");
+    assert!(l0.identical(), "L0: {l0:?}");
     let (same, diff) = rep.same_as.clone().unwrap();
     assert!(same, "L1: {diff:?}");
-    let (ok_a, cid_a) = beatscript::check(&rep.text).unwrap();
-    let (ok_b, cid_b) = beatscript::check(original).unwrap();
+    // The recovery is written in BeatScript 2 and the fixture in BeatScript 1: the same program has a CID in each,
+    // and check gives the other one as renamed_cid.
+    let (ok_a, cid_a, _) = beatscript::check_cids(&rep.text).unwrap();
+    let (ok_b, _, renamed_b) = beatscript::check_cids(original).unwrap();
     assert!(ok_a && ok_b);
-    assert_eq!(cid_a, cid_b, "the recovered program is the original program");
+    assert_eq!(cid_a, renamed_b, "the recovered program is the original program");
+    assert!(rep.text.starts_with("#! beatscript 2\n"));
     let _ = std::fs::remove_dir_all(&dir);
 }

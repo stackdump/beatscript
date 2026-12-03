@@ -7,6 +7,21 @@ on audio we did not write.
 
 Status: plan, plus rung 1 **closed**: `crates/beatscript-round` (branch `feat/btw-roundtrip`) recovers first-beat from
 its audio alone, sample identical, `same_as` true, and with the original's own program CID (section 7).
+2026-12-02: whole tracks (section 10): a tempo and downbeat tracker for any audio, bar types, per-type recovery,
+stems, and sections found by description length, written as BeatScript 2 with lets, sections and an arrange.
+Renders keep rung 1's exactness; other audio gets an approximation with a perceptual score per section.
+2026-12-02, iteration 2 (section 11): for other audio, voices and kits chosen from the whole instrument list, velocities,
+deck level, EQ and filter, and section levels, each verified by a render; band weights that let a drum stem's hats in;
+and a downbeat vote (backbeat, kick, harmonic change, spectral change) tested on cut CC0 renders. Private test track:
+captain's scorer 0.446 -> 0.487, drums 0.50 -> 0.55, bass 0.47 -> 0.53, other 0.33 -> 0.35.
+2026-12-03, iteration 3A (section 12): sections follow which stems play (each stem's on/off per bar, held through a
+section in the section search), parts rest where their stem is off, and identical definitions merge; a new CC0 fixture
+whose sections differ only in instrumentation. Section levels by RMS, relative across sections, guarded by the
+per-section spectrum (kept on the fixture, refused on real audio). Private test track: 0.487 -> 0.538, boundary F1
+0.48 -> 0.595, bass 0.53 -> 0.58, other 0.35 -> 0.44.
+2026-12-03, iteration 3B (section 13): the scorer's four terms in the crate (`perceptual::judge`, `beatscript-round
+score`) and every sound change kept only if they rise; chords and lines read off the stems; note lengths; a tonal stem's
+bar types no longer collapse to one bar. Private track: captain's scorer 0.487 -> 0.550, other 0.35 -> 0.46; bass 0.53 -> 0.46 (a beat off).
 Written 2026-11-21. Everything here is CC0-compatible: public or permissive sources only, no
 Demucs weights bundled, no GPL code (openDJ is GPL-2.0: ideas only).
 
@@ -74,13 +89,18 @@ because `main` of the engine repo is behind its feature branches.
 
 ### Missing (after rung 1)
 
-1. Anything beyond one repeating bar: sections, `let`/`def`/`repeat`, arranges, `evolve`, generators and chance (rungs 3 and 4).
+1. ~~Anything beyond one repeating bar~~: bar types, sections, `let`s, alternations and an arrange are found (section 10).
+   Still missing: `def`, `repeat` of controls, `evolve`, generators and chance, named arranges (`then`, `loop`).
 2. More instrument identification than a short list of candidate voices (rung 1 tries 3 bass voices and 3 pads; the template bank is cheap to widen, the cost is renders).
 3. Tonal parts that are not one note a step (`melody`, `arp`, chords other than a triad on the pad; polyphony).
 4. Accents (`!`) and slides (`^`) as per-note flags, `len=`, `swing`, `key`, tempo curves (rung 2).
 5. Control-line inference from audio (the controls *are* in the render, section 6, so this is analysis, not a ceiling).
-6. Audio that is not a `beatscript` render: resampling, transcodes, browser captures (rung 6): L0 is lost; the beat tracker and stems (`demucs-rs`) come in here.
-7. Deck assignment is unobservable from the sum of the decks (they add exactly, section 3); rung 1 uses the convention drums on A, tonal on B. Wrong guesses show up only through interactions inside a deck.
+6. Audio that is not a `beatscript` render: a grid tracker, resampling, stems and a perceptual score now exist (section 10); the
+   recovery is an approximation from a short voice list, and a voice outside it (a sung vocal, a supersaw lead) is matched by
+   its nearest neighbour at best.
+7. Deck assignment: rung 1 used the convention drums on A, tonal on B. It is in fact observable where parts overlap, because a
+   deck limits its own sum (section 10): the climb now tries the bass and the pad on either deck.
+8. The `key` line and other metadata that the nets record (multi-arrange's `key am`) are not inferred.
 
 ## 3. Why synthesis beats transcription here (and what rung 1 taught)
 
@@ -123,6 +143,10 @@ Each rung adds one thing to prove. A rung is done when its fixtures reach L1 `sa
 | 5 | `matrix-130`, `hand-dubstep-140-v2/v4` | wobble basses, risers, 9 sections | control-heavy |
 | 6 | browser capture and Opus transcodes of the above | the first audio that is not a `beatscript` render: L0 is lost, stems may help | separation, perceptual score |
 
+Status 2026-12-02 (section 10): rung 1 closed; rung 3's structure (bars to sections, lets, alternations, an arrange)
+is found on renders, with multi-arrange's boundaries, order and repeats right but L1 open; rung 6 started: any audio
+gets a tracked grid and a perceptual approximation.
+
 Chance and generators (`markov`, `maybe`, `degrade`, `?p`) are deterministic functions of the part's
 text and the bar, so a recovered program that *contains* `markov(am, 0.7)` reproduces the notes by
 construction, but fitting the notes back to a `markov(...)` call is a hash inversion. Policy: write
@@ -139,16 +163,28 @@ spawn per probe; that is a change to an existing crate, so it waits.)
 |---|---|
 | `wav` | read WAV (s16 or f32; a streaming header with a bogus data length is fine), write WAV |
 | `beatscript` | `render` (subprocess), `check`, `part_velocities`, `same_as` (in process) |
-| `model` | the slice of the language a recovery is written in (drums on A; a bass and a triad pad on B; one bar, repeated): `State` -> program text |
+| `model` | the slice of the language one bar is written in (drums, a vocal `melody` on A; a bass, a triad pad, a lead on B, or the bass and pad moved to the other deck): `State` -> deck lines |
 | `spec` | the phase-blind feature: band powers of a Hann-windowed 4096-point FFT, hop 512 |
 | `vel` | the `vel=lo..hi` hash, pinned to the compiler's nets by a test |
-| `recover` | grid; template bank; orthogonal matching pursuit; render-scored hill climb; velocity fit |
+| `onset` | spectral-flux onsets; tempo (comb, lattice fit); downbeat (a vote over backbeat, kick, harmonic and spectral change) |
+| `timbre` | long-term average spectrum in third octaves; gain, deck (level, EQ, insert) and velocity fits |
+| `sound` | voices and kits from `beatscript instruments`, velocities, deck lines, section levels: each verified by a render |
+| `structure` | bar features, bar types (clustering), novelty, sections by description length (`segment`, `segment_with` for columns held through a section), `refit` |
+| `activity` | which stems play where: each stem's level per bar (or each band's, from the mix), off / quiet / loud, smoothed on/off (section 12) |
+| `dynamics` | each deck's level per section, by RMS, kept relative to the deck's other sections (section 12) |
+| `perceptual` | level-blind scores: spectral correlation, onset F-measure, chroma |
+| `song` | a whole track as BeatScript 2: lets, sections with alternations, the arrange |
+| `recover` | grid; template bank; per bar type: pursuit, render-scored climb, velocity fit; stems; sections; scores |
 | `score` | L0 (sample diff) |
-| `bin/beatscript-round` | `beatscript-round recover in.wav [--ref program.beatscript] [--out out.beatscript] [--beatscript PATH] [--jobs N] [-v]`; `beatscript-round render prog.beatscript out.wav` |
+| `bin/beatscript-round` | `beatscript-round recover [in.wav] [--stems DIR] [--ref program.beatscript] [--out out.beatscript] [--beatscript PATH] [--jobs N] [--perceptual] [--no-sound] [--no-dynamics] [--no-activity] [--max-types N] [--render OUT.wav] [--ab OUT.wav] [--report OUT.json] [-v]`; `beatscript-round grid [in.wav] [--stems DIR]`; `beatscript-round render prog.beatscript out.wav` |
 
-Tests: unit tests for every pure piece (`cargo test -p beatscript-round`); the acceptance test
-`tests/first_beat.rs` (`#[ignore]`, needs a built `beatscript`, minutes) renders first-beat, recovers, and
-asserts L0 identical, `same_as` true and an equal program CID. `fixtures/` holds the two CC0 example programs.
+Tests: unit tests for every pure piece (`cargo test -p beatscript-round`); two acceptance tests (`#[ignore]`, need a
+built `beatscript`, minutes): `tests/first_beat.rs` renders first-beat, recovers, and asserts L0 identical, `same_as` true
+and an equal program CID (the recovery is BeatScript 2, so the CID compared is the fixture's `renamed_cid`);
+`tests/multi_section.rs` renders `examples/beatscript/multi-arrange.beatscript` and asserts the recovered sections' bars,
+order and repeats; `tests/downbeat.rs` cuts beats off three renders and asserts the downbeat (section 11);
+`tests/instrumentation.rs` renders `fixtures/instrumentation.beatscript` with its stems and asserts sections that differ only in
+instrumentation, and the section levels (section 12). `fixtures/` holds the CC0 programs.
 
 ## 6. The fidelity ceiling: control lines (measured, and not where the task statement put it)
 
@@ -299,3 +335,514 @@ come after.
 - **Branch hygiene.** All work on `feat/btw-roundtrip` (off `feat/btw-same-as`); nothing pushed to
   `main`. The change is self-contained: a new crate (`crates/beatscript-round`), one line in the workspace
   `members`, its `Cargo.lock` entry, and this document. No existing crate's behaviour changes.
+
+## 10. Whole tracks: grid, bar types, sections (structure discovery)
+
+Added 2026-12-02 (`crates/beatscript-round`, val run 099f9846). Rung 1 recovered one repeating bar of a
+render. This adds what a whole track needs, for renders **and** for audio not made with BeatScript:
+
+```
+audio (mix, or demucs-style stems) --> grid: tempo + first downbeat --> bars
+  --> per channel: bar features --> bar types (clusters of bars that sound alike)
+  --> per bar type: rung 1's decomposition (pursuit, climb, velocities) on that type's bars
+  --> per bar, per part: a pattern id --> sections by minimum description length (+ novelty)
+  --> BeatScript 2: lets, sections whose parts are alternations, an arrange --> render --> scores
+```
+
+### Grid (`onset`)
+
+- **A render** is recognised by its length: it fits a whole number of bars at a tempo to the frame
+  (`grid_candidates`), and the onsets must agree with that tempo (x0.5, x1, x2, within 3%). Then the grid is
+  exact: bar `b` starts at `ceil(b * bar_frames)` and the recovery is judged by samples (L0).
+- **Other audio**: spectral-flux onsets at 100 frames a second (2048-point FFT, 48 log bands), an
+  autocorrelation comb over 60..200 BPM with a log-normal prior at 120, then a lattice fit over the whole
+  track (phase and period by weighted regression on the onset peaks near each predicted beat), snapped to a
+  whole BPM when within 0.03. The downbeat is the beat phase (of 4) with the most low-band flux and the most
+  spectral change across it. A downbeat a few milliseconds before the start (an encoder's delay) counts as the
+  start. Tested on click tracks at 126, 124, 97.5 and 140 BPM with offsets (`onset::tests`).
+- Audio at another rate is resampled to 44.1 kHz on read (`wav::read_44k`, windowed sinc).
+
+### Bar types (`structure::cluster`)
+
+Each bar becomes a vector: 16 steps x the spectral bands, log-compressed and normalised. Distance is
+`sum (a-b)^2 / (sum a^2 + sum b^2)`. Bars are clustered by average linkage with a threshold of three times
+the median nearest-bar distance (floor 0.02), at most 24 types; a near-silent bar is a rest. A render's
+bars of one pattern differ only by tails and the first bar of the song (no tails before it), so they fall
+within the floor; other audio's repeats differ by mix automation and fills, which the median scales to.
+
+### Per-type recovery (rung 1 reused)
+
+Each type is recovered once, by rung 1's pursuit, climb and velocity fit, against **that type's bars only**:
+
+- **A render** is recovered against the whole track with the type's bars in place: the pursuit and every
+  probe look only at those bars. In place matters: `vel=lo..hi` is a hash of the absolute bar, and
+  a pad's tail and a noise voice depend on what came before. The first attempt laid the type's bars end to end
+  in a pseudo-track and lost first-beat's `vel=60..90` (the hash moved with the bar index).
+- Velocities are judged by **samples** only where the probe bars have nothing but bars of their own type
+  before them (a loop of the bar then sounds sample for sample like the track). Elsewhere they are judged
+  by the spectrum, because a different history (multi-arrange's build follows two bars of kick alone) makes the
+  sample error measure noise and tails, not velocity: it turned a correct build's kick to `vel=8`. And a
+  velocity may never make the spectral error worse, since with a quiet part still missing the sample error
+  can prefer turning a loud part down.
+- **Decks are observable.** A deck is not the plain sum of its parts: on one deck a kick and a bass peak at the kick's
+  level (16400), on two decks they add (27988). Section 3's "decks add exactly" holds between decks, not inside
+  one. So the climb has a move that puts the bass or the pad on the other deck, and the pursuit's bar is also
+  tried with them moved (multi-arrange's drop has its bass on deck A).
+- Types are recovered in the order they are first heard (a render) or largest first (other audio). Each later
+  type first tries the bars already recovered: a render reuses one if it fits within 0.3% of the signal (a
+  missing pad is 1.5%), other audio if it fits as well as on its own bars give or take 15%.
+- **Other audio** is recovered against a pseudo-track of the type's bars (up to 8, longest run first) laid end
+  to end. It is judged level-blind: the candidate is scaled by its best gain before the spectral error, the
+  pursuit may pick a chord, and velocities are not fitted. A render's mixdown puts parts at about half the level
+  of single-event templates (multi-arrange's drop), so a render keeps a pursuit hit at 0.3 of its role's
+  strongest, not at a fixed gain.
+- **Stems** (`--stems DIR`, demucs-rs's `drums`, `bass`, `other`, `vocals`): each is a channel with its own
+  roles (drums: kick, snare, hihat, clap; bass: bass; other: harmony and lead; vocals: vox, a `melody` on deck
+  A on `voice-choir-aah` or `lead`). Each channel has its own bar types and its own recovery, and the parts are
+  joined into one program. The mix (the given file, or the stems' sum) gives the grid and is what the result is
+  scored against.
+
+### Sections (`structure::segment`, `song::emit`)
+
+Each bar gets one pattern id per part. Sections are chosen by **minimum description length**:
+
+- A section's definition costs 2.5 plus its parts' alternation periods. A part is an alternation of
+  1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48 or 64 bars, or the section's length; `<a b>` restarts with every
+  section, so a section with an inner period is legal BeatScript.
+- Each occurrence costs an arrange word.
+- A part-bar the definition does not reproduce is impossible for a render and costs 3 for other audio, charged to that
+  occurrence. A section break there costs 3 as well, as much as one unreproduced part-bar, so a stray fill
+  is absorbed and not made a section.
+- Checkerboard novelty (half-widths 2, 4 and 8 bars) gives a small bonus to a boundary where the sound changes.
+- A dynamic program finds the segmentation, with each definition's cost shared by its occurrences. A local
+  search on the true cost (each distinct definition counted once) then splits, merges and shifts sections.
+
+The program is BeatScript 2. Every bar pattern a section uses becomes a `let` (`kick_1`, `bass_2`), a silent
+part-bar is `rst`, and a chord is written inline in an alternation (`<chord(am) ~>`). Sections are named
+`sec_a`, `sec_b`, ...: a single letter would read as a note. The `arrange` plays them in order. One section of
+one-bar parts is written in the plain form (`end at bar N`), so rung 1's answer keeps its CID. `repeat` is
+not used: it copies timed lines (controls), which a recovery of notes does not have. The header comment
+gives the match per section and says, for other audio, that the program approximates it.
+
+### Scores
+
+- **L0, L1, L2** as in section 1, when the input is a render and `--ref` gives the program.
+- **Perceptual**, per section and overall, for anything (`perceptual`, level-blind, 0..1):
+  - spectral: the correlation of the mean-removed log band powers;
+  - onset F: within 50 ms;
+  - chroma: the mean cosine of 12-bin chroma.
+
+  With stems, each stem is also scored against the render of its own roles.
+- `beatscript-round grid AUDIO [--stems DIR]` shows the grid, the bar types and the sections without rendering
+  anything.
+- `--render OUT.wav` writes the program's render, `--ab OUT.wav` a few bars of the original then the same bars
+  of the recovery, and `--report OUT.json` the scores.
+
+### Results (2026-12-02, local `beatscript render`, gir)
+
+| fixture (CC0) | grid | sections recovered | match per section | L0 | L1 |
+|---|---|---|---|---|---|
+| `first-beat` (8 bars) | render, 124 x 8 | one loop, written in the plain form | 1.00 | **identical** | **`same_as` true**, CID = the original's `renamed_cid` |
+| `examples/beatscript/multi-arrange` (14 bars: intro 2, build 2, drop 4 x 2, outro 2) | render, 124 x 14 | bars 1-2, 3-4, 5-12, 13-14, `arrange sec_a sec_b sec_c sec_a`: **boundaries and order right**, intro and outro found to be one section | 1.00, 1.00, 0.98, 1.00 | different | false: `key am` is not inferred; the drop's bass has f2 for e2 at step 14 and its fourth bar misses three notes; the build's hihat gets `vel=96` in one bar of its alternation |
+| `examples/trance-138` (64 bars, structure only: `grid`) | render, 138 x 64 | 1-8, 9-16 (the same), 17-32, 33-56, 57-64 (the intro's again) | | | boundaries at 17, 33 and 57 are the program's intro / breakdown / drop / outro |
+| `examples/beatscript/arrange-every-n` (100 bars, structure only) | render, 124 x 100 | 1, 2-40, 41-60, 61-64, 65-88, 89-100 | | | **open**: its passes differ by design (`~3 riff rev`, `~2 bass_* drift`, `@4 kik double`), and the 16-bar passes are not found |
+
+The run that produced these took 13.7 minutes for first-beat (3 render processes, 400 velocity shapes tried per part where
+samples judge) and 16 minutes for multi-arrange (4 processes): probes now render the track up to the bars they compare,
+not 2 bars.
+
+What was learned on the way, each from a failure:
+
+- **The pseudo-track broke rung 1.** Laying first-beat's bars 2-8 end to end shifted their bar index, and a render with
+  `vel=lo..hi` is not a loop of one bar: the hash of the bar changes the velocities (`60..90` is
+  `[67, 77, 78, 89]` in bar 1 and `[71, 85, 60, 72]` in bar 2). Hence the recovery in place.
+- **Section starts reset what bar-dependent parts hear.** The same parts split into sections render differently from the
+  plain loop (675k of 1.02M samples differ in a 6-bar test). A recovered program with sections is not sample-identical to
+  a loop even when every bar's parts are right; L0 is for the plain form.
+- **A lone first bar has no tails before it**, so it clusters apart from its repeats; a four-hit gain shape from one bar
+  ranks the true range 1444th of 8001. A render's first bar now joins its nearest type when it is within three
+  thresholds (first-beat's bar 1 at 0.063 against 0.059).
+- **The half-tempo lattice ties.** arrange-every-n's onsets covered a 62 BPM lattice 10% better than the true 124; of the
+  near ties, the tracked tempo now decides.
+
+**Other audio.** A private test track (not BeatScript, not in the repo; its tempo, length, key and content stay out of
+this document; stems from demucs-rs):
+
+| | |
+|---|---|
+| tempo | tracked within 0.5% of a line fit through the captain's scorer's beats |
+| first downbeat | at the first bar line; the beat-phase scores were close, and the scorer's best alignment is one beat off: the bar phase is possibly rotated by a beat (open; see sections 11 and 13) |
+| sections | 14, four of them repeats of earlier ones |
+| match, this crate's perceptual | overall 0.51 with stems, 0.44 from the mix alone; per section 0.45 to 0.64; per stem drums 0.67, bass 0.49, other 0.34, vocals 0.15 |
+| match, the captain's scorer (`score.py`, fixed version) | mix mean_S 0.446 (spectral 0.44, timbre 0.19, rhythm 0.34, harmony 0.82); the program's own section starts against the original's: boundary F1 0.48 |
+
+That is an approximation, as the program's header says. It is far from the stop thresholds (mean_S 0.85, boundary F1
+0.70, stems 0.75). The voice list is short: nothing in it sings, so a sung vocal
+is matched by `voice-choir-aah` or a `lead` at best. The rhythm and harmony carry over; the timbre does not. The recovery is not tuned to
+this track: the cost weights are justified on their own terms in the text above, and nothing in the crate names it.
+
+### Open
+
+1. multi-arrange to L1: the `key` line (a chroma key estimate would do it); bass notes judged by the spectrum where the
+   history differs (render the candidate in context: the bars already recovered, then the type's bars).
+2. A recovered program with sections is not the loop it came from at the sample level (section starts reset
+   bar-dependent state), so L0 holds for one-loop renders only. Emitting a section at the original's section boundaries is
+   what would close it.
+3. Downbeat: the beat phase is chosen by low-band flux and spectral change, with a thin margin on real audio; a
+   harmonic-change or bass-onset cue, or Beat This! (MIT), is the next step. (Iteration 2: a vote with a backbeat and
+   a harmonic-change cue, section 11.)
+4. Voices outside the short lists, polyphony beyond one triad, and the vocal.
+5. Cost: a 14-bar render takes 16 minutes, and the private track with stems about as long, on 4 processes. In-process
+   rendering would remove the spawn per probe; that needs a library entry point in `beatscript-cli`, an existing crate.
+
+
+## 11. Sound: voices, levels, tone; and the downbeat (iteration 2)
+
+Added 2026-12-02 (val run 27ae900d). Section 10 recovers the notes and the form; every part's sound was still a first
+guess from a short list and every level the default. Measured on the private test track (recovery minus original, per
+stem): the mix several dB low overall and far lower in the highs; the drums well short in the highs; the bass a
+sub-bass with none of the original's upper harmonics.
+
+### The drum stem's hats (`recover`, band weights)
+
+The first cause was not the sound at all. On the drum stem the pursuit stopped at kick and clap with 96% of the signal
+unexplained, and never proposed a hihat. `spec::band_weights` makes each band's *summed power* count as 1, but the
+pursuit's error is in *squared* power, so a band counted by its peak level and the kick's bands outweighed a hat's by
+20 to 30 dB. For audio that is not a render each band's summed squared power now counts as 1, times its width in
+octaves (the bands are one a bin below 400 Hz, so by count the low end also outweighed the highs about four to one),
+with near-silent bands floored 20 dB under the median band so that an mp3's empty top octave does not punish a
+template without bound. Renders keep the old weights (rung 1's exactness is untouched). The drum stem now gives
+hihats besides the kick, snare and clap; its onset F went 0.53 -> 0.59.
+
+### Sound fit (`timbre`, `sound`)
+
+`timbre` is the measure: the long-term average spectrum in 28 third-octave bands (31.5 Hz to 16 kHz), in dB, with
+gains fitted by coordinate descent, and the decks' measured responses. `sound::fit` runs after the notes, per channel
+(stem) or on the mix, the vocal stem excepted:
+
+1. **Voices and kits from the whole list.** Every voice of `beatscript instruments` (73, less those whose name starts
+   with a digit, which cannot be written) for a tonal part, every kit (6) for a drum part, plays the part's commonest
+   patterns in a 4-bar excerpt. Its spectrum, times the part's occupancy, joins the other parts' with the gains that
+   fit best; two passes of coordinate descent over the parts pick the best, and the best three per part (plus the
+   current one) are the finalists. Only those are rendered over the whole song, judged section by section with the
+   level taken out. A tonal channel costs about 72 excerpt renders per part and a handful of full renders.
+2. **Velocities** where the fitted gain asks for one: a curve per part (velocities 12 to 127 against the default,
+   measured, since velocity barely moves some voices: the kick ignores it, a hihat at 64 is only 0.8 dB down).
+3. **Decks**: level (0..1, neutral 0.8, so at most +1.9 dB), EQ (`low`/`mid`/`high`, flat at 0.5, -24 dB at 0, +6 dB
+   at 1) and one insert, a filter (`hp` 40..320 Hz, `lp` 3..12 kHz), from each deck's measured responses, fitted to
+   the sum of the stems on that deck (or, from the mix alone, both decks to the mix). A control whose absence costs less
+   than 0.15 dB is left out: nothing is invented.
+4. **Sections**: a deck level in every section (a section's line persists past its end, so one written anywhere must
+   be written everywhere) when the sections' offsets spread more than 1.5 dB.
+
+Every stage is **verified by a render** and kept only if the long-term spectrum improves by 0.15 dB and the level-blind
+spectral correlation plus onset F of `perceptual` does not fall by more than 0.01. The guard exists because the
+long-term spectrum alone buys its average with the timing: on multi-arrange (rendered, recovered as other audio) the fit
+asked for `kick vel=12` (4.1 -> 1.2 dB), which the guard refused (onset F 0.98 -> 0.77). `drive` was dropped from the
+inserts after an ablation: on the private track `deck A: drive 0.3` bought 4 dB of long-term spectrum and cost the
+captain's rhythm score 0.32 -> 0.18, a loss of transients the guard's onset F did not see.
+
+### Downbeat (`onset::downbeat_vote`)
+
+Section 10's downbeat was the beat phase with the most low-band flux and spectral change. It is now a vote over four
+cues per phase, each as a fraction above or below the mean of the four phases, taken from stems where there are any:
+
+- **backbeat**: snare-band (1 to 5 kHz) onsets on beats two and four of the drum stem. When it is clear (contrast 0.08)
+  and at least 70% of the 16-bar passages agree, only the two phases it allows are candidates. It cannot tell beat one
+  from beat three, and four on the floor says nothing;
+- **kick**: low-band onsets;
+- **harmonic change**: chroma (80 Hz to 2 kHz) of the bass and other stems, beat before against beat after and two
+  against two: chords and bass notes change on the bar line;
+- **spectral change** (section 10's cue).
+
+Tests: `onset::tests::backbeat_and_chords_find_the_bar` (synthetic four on the floor with a clap on two and four and
+chords changing per bar, at four offsets), and `tests/downbeat.rs` (ignored; renders trance-138, first-beat and
+multi-arrange, cuts 0 to 3 beats plus 13 ms off the front, and requires the first downbeat within 30 ms of the
+original's next bar line): **12 of 12** within 3 to 13 ms. Section 10's cue also passes those 12 (checked with its
+binary), so the fixtures show no regression rather than a gain; the vote's backbeat is what decides when the low band
+does not (multi-arrange's backbeat is flat, trance-138's and first-beat's are clear).
+
+On the private track the vote keeps the phase it had before: the backbeat there is flat, the harmonic and spectral
+cues favour that phase, and the recovered drums put the snare on the backbeat of that bar. The scorer's best lag in
+iteration 1 (one beat) is therefore not evidence of a rotated bar by itself; see the results.
+
+### Results (2026-12-02, gir for fixtures, valoper for the private track)
+
+Fixtures (CC0), unchanged where they must be:
+
+| check | before | after |
+|---|---|---|
+| `first_beat_round_trips` (render: L0, `same_as`, CID) | pass | **pass** (L0 identical; the sound fit and the new weights do not run on renders) |
+| `multi_arrange_sections` (render: section bars, order, repeats) | pass | **pass** |
+| `downbeat_after_a_cut` (new: 3 fixtures x 4 cuts) | (section 10's cue: 12/12) | **12/12**, 3 to 13 ms |
+| multi-arrange as other audio (`--perceptual`), level-blind overall | 0.97 | 0.97 (sound fit: deck A level and high kept; `kick vel=12` refused by the guard) |
+| trance-138 as other audio (`--perceptual`), overall | 0.60 | 0.60 (spectral 0.33 -> 0.35; kept: deck levels, a level per section, `lead vel=12`; voices and the EQ refused) |
+
+The private test track (section 10), the captain's scorer, mix and per stem (`--orig-stems` the original's demucs
+stems, `--rec-stems` the recovery's):
+
+| | iteration 1 | iteration 2, first run | iteration 2, committed |
+|---|---|---|---|
+| mix mean_S | 0.446 | 0.482 | **0.487** |
+| mix spec / tim / rhy / harm | 0.44 / 0.19 / 0.34 / 0.82 | 0.53 / 0.37 / 0.18 / 0.85 | 0.39 / 0.34 / **0.40** / 0.83 |
+| stem drums | 0.50 | 0.54 | **0.55** |
+| stem bass | 0.47 | 0.53 | **0.53** |
+| stem other | 0.33 | 0.43 | 0.35 |
+| program boundary F1 | 0.48 | 0.48 | 0.48 |
+| best lag | one beat | half a beat | one beat |
+
+The first run had `drive` among the inserts and a guard of 0.02; it chose `deck A: drive 0.3` and two new voices for
+the other stem. An ablation of that program (each group of sound lines removed in turn)
+scored: no sound lines 0.446, no deck lines 0.513, **no drive 0.519** (rhythm 0.32), no section levels 0.482. Hence
+drive went and the guard tightened to 0.01; the committed run then refused the other stem's voices (its spectral
+correlation plus onset F fell by 0.01), which is why the other stem gives back what the first run gained. The guard is
+this crate's level-blind score, not the captain's, and it does not agree with it to 0.01.
+
+What the committed program writes for this track: a new voice for the bass (the stem's upper harmonics are what moved
+it), deck EQ on both decks, a deck level per section on both decks, and a velocity for the pad. Iteration 1's measured
+shortfall in the highs is narrowed by the hats the pursuit now finds and deck A's high shelf; deck level cannot exceed
++1.9 dB, so the overall level deficit is only partly closed.
+
+The downbeat on this track stays where it was (above). The best lag is again one beat, while the first run's was half a beat with
+the same grid and notes: the lag moves with the sound lines, so it measures the drums' envelope as much as the bar
+phase, and it is not taken here as evidence that the bar is rotated.
+
+### Open (iteration 2)
+
+1. A guard that agrees with the judge: the level-blind score refused the other stem's voices that the captain's scorer
+   liked (0.33 -> 0.43), and passed a drive the scorer punished. An onset-envelope correlation per band (the scorer's
+   rhythm term) is the obvious addition.
+2. Deck level stops at +1.9 dB; master level is neutral at 1.0 and also capped at 1, so a quiet recovery cannot be
+   brought up by the language's own vocabulary beyond that. Velocity barely moves most voices.
+3. The drum stem's pursuit still leaves 87% of the signal unexplained (the kit is synthetic, the stem is not), and every
+   other drum bar type reuses the first bar found.
+4. The downbeat vote's backbeat is flat on this track; a learned downbeat tracker (Beat This!, MIT) remains the next
+   step if the fixtures ever disagree with a listener.
+5. Cost: on the private track with stems the sound fit made 244 excerpt renders and a few dozen full renders; the whole
+   recovery took 16 minutes (19 under `nice 19` on a loaded host) against iteration 1's 16 without it, so most of the
+   sound fit hides in the pursuit's idle processes. trance-138 as other audio: 10 to 13 minutes on gir.
+
+
+## 12. Structure by stem activity; loudness across sections (iteration 3A)
+
+Added 2026-12-03 (val run 0bf118f4). Sections of audio that is not a render were typed by the mix's bar types alone, so
+passages that sound alike as a whole but differ in which stems play were one section. Measured on the private test track
+(section 10), stem RMS per 4 bars, original against iteration 2's recovery: the bass was missing from passages where it
+plays (the arrange reused a bass-less section, and one long section covered passages of different instrumentation),
+played where it does not, the drums gated inside that long section in a pattern a 16-bar alternation did not follow,
+and the loud drum sections were several dB short while the intro matched.
+
+### Stem activity (`activity`)
+
+Each stem's RMS per bar, in dBFS, against the stem's own loud level (its 95th-percentile bar): **off** more than 30 dB
+under it, **quiet** more than 10 dB under it, **loud** otherwise. On the private track the stems separate cleanly: a
+playing stem and an off one (bleed and tails) are tens of dB apart. Without stems, the same is read from four bands of the mix (below 150 Hz, 150-600 Hz, 600 Hz-4 kHz, above).
+
+Sections are typed by a **smoothed on/off** (`held`), not the three states bar by bar: a gap of fewer than 4 bars between
+playing bars is closed (a vocal phrase's breath, a fill) and a run of fewer than 2 bars is dropped (a tail). The first try
+used the three raw states and cut the private track into 33 sections, most of them vocal phrases and level flicker.
+
+### Sections that keep their stems (`structure::segment_with`)
+
+The section search gets one column per stem besides the mix's bar type. An activity column is **fixed**: it has period 1
+(it holds one value through a section) and costs nothing to write (the parts' rests write it, it is not a program line),
+and a bar that differs costs a mismatch, as a part-bar the section's pattern does not reproduce. So a stem that changes
+for a bar or two is absorbed, and one that changes for longer cuts the section. A band of the mix weighs a third of a
+stem: a band carries several instruments and the master's automation, and a filter ramp crosses any threshold at some
+bar (trance-138's intro opens its high band from -58 to -7 dB over 16 bars; at weight 1 that moved its boundary from 17
+to 14 and added splits at 6 and 62).
+
+Where a stem is off, its parts **rest** (the bar's pattern id becomes `rst`): a stem's bleed or tail can still form a bar
+type, and a pattern recovered from it would play where the original is silent. Within a section, a part's per-bar gating
+is the alternation the section search already writes (`<kick_1 rst rst ... kick_1>`): no new lines. `refit` now merges
+definitions that come out identical on the parts (the view the sections were found on can tell them apart, the program
+cannot).
+
+### Loudness across sections (`dynamics`)
+
+The sound fit's section levels (section 11) come from each section's long-term spectrum, a mean of dB over bands, and are
+clamped at the deck's top (knob 1, +1.9 dB). When the loud sections need more, they all sit at the top with the quiet
+ones, and the track loses its dynamics. The language has no gain above that (master level is capped at 1, there is no
+part gain, velocity barely moves most voices; `low`/`mid`/`high` at 1 add about 6 dB but the render then clips: a drum
+loop peaks at 1.000 against 0.627 at level 1).
+
+`dynamics::fit` runs after the sound fit, per deck (the stems on it; both decks against the mix without stems): each
+section's offset is the target's mean power over its playing bars against the render's, in dB (RMS, the way loud and
+quiet passages differ). Each section's level becomes its current level plus its offset, and where the loudest would pass
+the top, **every section comes down by the excess**, so they keep their loudness relative to each other. Kept only if a
+render says the per-bar loudness contour (each bar's level against the target, the deck's overall offset taken out)
+improves by 0.5 dB, the onset F does not fall by more than 0.01, and the per-section long-term spectrum (the sound fit's
+own measure, level included, weighted by bars) gets no worse than 0.1 dB. RMS is ruled by the loudest bands, and a level
+that matches it can move the rest of the spectrum away: on trance-138 as other audio, without the last guard, the stage
+improved the contour 2.9 -> 1.0 dB and cost the captain's score 0.522 -> 0.513 (timbre 0.21 -> 0.18, its middle
+sections 0.25 -> 0.17), undoing the sound fit's section levels where they were right. The crate's spectral correlation
+is not a guard here: it is level-blind per band and fell where the levels came closer by every level measure.
+`--no-dynamics` and `--no-activity` turn the two stages off.
+
+### Results
+
+CC0 fixtures (gir, release build):
+
+| fixture | before (iteration 2) | after |
+|---|---|---|
+| `instrumentation` (new: drums and pad for 32 bars, a bass in bars 9-16 and 25-32), with its stems | one section of 32 bars (bar types alone) | sections 1-8, 9-16, 17-24, 25-32 as A B A B; no bass in A; with A's drums 6 dB down, recovered deck A levels 0.4 and 0.8 (6.0 dB apart, the original's 6.0) |
+| `instrumentation`, the mix alone | one section | one section: four bands of the mix do not separate a sub-bass under a pad and drums (open) |
+| first-beat | L0 sample identical | L0 sample identical (the exact path does not read activity) |
+| multi-arrange | sections, order and repeats right | unchanged; as other audio one 14-bar section, 0.97 |
+| trance-138 as other audio | 0.60 (crate); sections 1-8, 9-16, 17-32, 33-56, 57-64 | 0.60, the same sections; dynamics refused by the spectrum guard (contour 2.9 -> 1.0 dB but per-section spectrum 4.95 -> 5.54 dB); captain's scorer 0.522, boundary F1 0.545 |
+| downbeat cuts | 12 of 12 | 12 of 12 |
+
+Private test track (section 10; captain's `score.py`, the same inputs as iteration 2: `iter2/mix.wav` with its stems;
+recovery stems split from the render by the same separator):
+
+| | iteration 2 | iteration 3A |
+|---|---|---|
+| mix | 0.487 | **0.538** |
+| spec / tim / rhy / harm | 0.39 / 0.34 / 0.40 / 0.83 | 0.55 / 0.39 / 0.37 / 0.84 |
+| program boundary F1 (against the audio-novelty reference, 2 beats) | 0.48 | **0.595** |
+| stem drums / bass / other / vocals | 0.55 / 0.53 / 0.35 / 0.37 | 0.56 / 0.58 / 0.44 / 0.37 |
+
+The program has 22 sections in 19 definitions (iteration 2: 9 sections). The bass now plays and rests where its stem does,
+the drums gate inside the long passage, and 38 part-bars rest where their stem is off. The
+rhythm component fell 0.40 -> 0.37: the vocal stem still splits sections it should not (its phrases, smoothed, still
+come and go every few bars), and every new section restarts its alternations.
+
+Dynamics, ablated (`dynamics` without the spectrum guard, both decks kept): private track 0.538 -> 0.527 (timbre 0.39
+-> 0.33), trance-138 0.522 -> 0.513. With the guard the stage keeps nothing on either track (private: both decks'
+per-section spectrum 1.5 to 2 dB worse), and keeps the instrumentation fixture's 6 dB. So on
+real audio the honest answer to the +1.9 dB ceiling is *not* to lower the quiet sections: the loudness contour gets
+closer (by about half on each deck) but what each section sounds like gets further, and both scorers
+here count the second more.
+
+### Open
+
+1. **The ceiling itself.** A deck cannot go over +1.9 dB, and the loud sections of the private track want several dB
+   more drums. Lowering the rest costs more than it gains (above). What would help is gain the language does not have
+   (a master or part gain above 1), or louder voices; that is a change to `beatscript`, not to this crate.
+2. **Activity from the mix alone is weak.** Four fixed bands do not separate a sub-bass under a pad and drums (the
+   instrumentation fixture is one section from its mix). A per-bar NMF on the mix, or a split before recovery, would.
+3. **The vocal stem over-splits.** Smoothing with a 4-bar gap still leaves phrases that change the section every few
+   bars; a vocal's presence could count for less than an instrument's, as a band does.
+4. **A track's last, partial bar** is a section of its own.
+## 13. A guard that agrees with the scorer; the other stem, the vocal carrier, the bass (iteration 3B)
+
+Added 2026-12-03 (val run a863c2ac). Iteration 2's keep/refuse guard and the captain's scorer (`score.py`, a private
+script beside the private data, generic, no GPL) disagreed by about 0.01: the guard passed `deck A: drive 0.3`, which
+cost the scorer's rhythm term 0.32 -> 0.18, and refused the other stem's voices, which the scorer scored 0.35 -> 0.43.
+On the scorer the other stem (0.35) and the vocals (0.37) were the worst stems, and every tonal stem was one bar for the
+whole song.
+
+### The scorer's terms in the crate (`perceptual::judge`)
+
+The four terms, ported to Rust at 44.1 kHz with a 4096-point FFT and a hop of 1024 (the scorer's 2048 and 512 at
+22.05 kHz: the same time and frequency resolution, nothing above 11025 Hz):
+
+| term | what |
+|---|---|
+| `spec` | log-mel (64 Slaney bands, floored 80 dB under the original's loudest) correlation: half over the whole section, half the mean frame-by-frame correlation |
+| `tim` | the long-term spectrum agreement `exp(-mean |dB| / 6)` of the two log-mel means: **level-aware** |
+| `rhy` | correlation of onset envelopes in 20-200 Hz, 200 Hz-2 kHz and 2-11 kHz (`log1p(p / mean * 100)`, rectified difference), mean of the three |
+| `harm` | mean frame-wise chroma cosine (a silent frame on either side counts 0); an 8192-point STFT chroma from 55 Hz to 4 kHz where the scorer uses a CQT |
+
+`S` is their mean, each clipped to [0, 1]; the render is shifted by the lag (at most 0.5 s) that best aligns the summed
+onset envelopes, as the scorer does, and the terms are averaged over the song's sections weighted by length (the scorer
+uses its own novelty sections). `beatscript-round score ORIG REC` prints them for any two files.
+
+Checked against `score.py` on iteration 2's renders and ablations (private track, mix, then stems):
+
+| | score.py `mean_S` | `judge` S | score.py rhy | `judge` rhy |
+|---|---|---|---|---|
+| no sound lines | 0.446 | 0.425 | 0.27 | 0.27 |
+| no deck lines | 0.513 | 0.509 | 0.31 | 0.32 |
+| no drive | 0.519 | 0.516 | 0.32 | 0.33 |
+| no section levels | 0.482 | 0.475 | 0.18 | 0.18 |
+| iteration 2, committed | 0.487 | 0.476 | 0.40 | 0.41 |
+| stem drums / bass / other / vocals | 0.553 / 0.533 / 0.350 / 0.375 | 0.570 / 0.536 / 0.352 / 0.382 | | |
+
+The order is the same in every pair and the terms are within about 0.02 (`harm` runs 0.02 to 0.05 low: STFT against CQT
+chroma). Unit test: `perceptual::judge::tests`.
+
+### The guard (`sound::Guard`)
+
+Every sound change (notes, voices, lengths, velocities, deck lines, section levels) is rendered with the parts concerned
+and kept only if `S` against its target (the stem, or the mix) rises by 0.002. The long-term spectrum (`timbre`) still
+proposes (finalists, deck settings, velocity curves); it no longer decides. Where several options are rendered (deck lines:
+the whole set, without the insert, the levels alone, the EQ alone; velocities: all, then one at a time) the best `S` is
+kept, not the first that passes. The voices: the long-term spectrum's choice is rendered first, then each part in turn
+over its finalists, a render of the channel for each.
+
+### Notes from the stems (`sound::fit_notes`, `timbre::{chroma, rank_chords, read_line}`)
+
+Before the voices, per channel, each a candidate rendered and judged by the guard:
+
+- **harmony**: each harmony pattern's chord from the stem's chroma over that pattern's bars (the 12 roots x triads, `7`,
+  `m7`, `maj7`, the root weighted 1.25), in the part's octave and an octave up (`chord(c#m7, 4)`);
+- **vox and bass**: each pattern's line read step by step: per step a harmonic sum over six harmonics (0.8 a harmonic) on
+  an 8192-point zero-padded window, voiced where the step's energy is a tenth of the loudest tenth and its pitch stands
+  out (2.5 times the mean salience); per step the commonest pitch class over the pattern's bars, then its commonest
+  octave. Two writings: every voiced step, or only where a note starts;
+- **lead**: left out altogether (the pursuit's lead on a dense stem can cost more than it explains).
+
+### Note lengths (`sound::fit_len`)
+
+`chord(c)` sounds for two steps (the tonal default `len=2`): measured, a `warm-pad` chord's level falls 40 dB within the
+bar, and `len=16` holds it at the level it starts at (bar RMS 521 -> 4424 in the first eighth). A recovered pad was a
+stab where the stem holds a chord. After the voices, each tonal part tries a few lengths (harmony 4, 8, 16; lead 1, 4;
+vox 1, 4, 8; bass 1, 4, 8, 16), each rendered and judged. The length rides on the voice's text in `Song::inst`
+(`strings len=16`), which `song::emit` writes after `inst=` as it is.
+
+### Bar types of a tonal stem: reuse only what fits as well as the type's own
+
+Section 10's rule let a later bar type reuse a bar already recovered if it fit "as well as on its own bars, give or take
+15%". On a stem whose bars the bank explains at relative errors of 0.9 to 1.0 that passes every time: the bass, the other
+stem and the vocals were each one bar for the whole song (iteration 2's program: `bass_1`, `lead_1`, `chord(b)`
+everywhere). For audio that is not a render a type now reuses a bar only if it fits within 0.01 of the type's own
+pursuit (no climb, one probe render); otherwise the type is recovered afresh (a climb of at most 4 rounds; a type of one bar
+keeps the pursuit's bar). On a monophonic stem (bass, vocals) the spectral yardstick is still blind (two different bass
+bars both fit at 0.99), so a bar is reused only if its notes agree with the line read off the type's bars
+(`read_line`) on 12 of 16 steps, and that line is a start for the climb.
+
+### Results
+
+CC0 fixtures (gir, `--perceptual`): first-beat L0 sample identical, `same_as` true (test `first_beat_round_trips`);
+multi-arrange overall 0.97 as before, judge S 0.923 -> 0.953 (hihat `drums-breakbeat`, deck A high 0.750 kept;
+velocities refused); trance-138 overall 0.76 (the floor is 0.60), judge S 0.602 -> 0.716 over the sound fit:
+the bass line read from the audio (0.602 -> 0.647), voices (0.658), the bass and pad lengths (`bass len=8`, `harmony len=16`: 0.700), deck EQ
+(0.709), section levels (0.716). The downbeat test still finds every cut.
+
+The cost: trance-138 took 44 minutes on gir where iteration 2 took 10 to 13, because ten of its 17 bar types now fit their
+own pursuit better than a bar already recovered and are climbed afresh. The private track's recovery takes over an hour
+at `--jobs 2`, niced.
+
+Private test track, the captain's scorer (`score.py`, mix and demucs stems of the recovery against those of the original):
+
+| | iteration 2 (committed) | 3B run 1 (no pitch test in reuse) | 3B run 2 (this commit) |
+|---|---|---|---|
+| mix S | 0.487 (spec 0.39, tim 0.34, rhy 0.40, harm 0.83) | 0.548 (spec 0.65, tim 0.37, rhy 0.31, harm 0.86) | **0.550** (spec 0.65, tim 0.36, rhy 0.33, harm 0.86) |
+| drums | 0.553 | 0.562 | 0.563 |
+| bass | 0.533 | 0.491 | 0.460 |
+| other | 0.350 | 0.453 | **0.459** |
+| vocals | 0.375 | 0.356 | 0.362 |
+
+Run 2's guard numbers (stem alone, the crate's judge): bass 0.265 -> 0.285 and vocals 0.223 -> 0.293 against run 1, but
+the scorer's bass stem falls: its bass lands a beat off (the scorer's lag, rhythm 0.06), so a line with more notes is
+judged by onsets a beat out of place. The bass will not be right until the downbeat is (worker 3A).
+
+What moved the other stem, in the guard's own numbers (stem alone, S): notes as recovered 0.368; chords from the chroma
+0.379; the long-term spectrum's voices 0.408; a lead voice 0.436; a harmony voice 0.447; `harmony len=16` 0.485; `lead
+len=4` 0.490. The mix's spectral term is most of the gain (0.39 -> 0.65): the pad now holds its chord through the bar.
+Both iteration 2 and this run land a beat off the original by the scorer's lag search (one beat early, one beat late);
+the downbeat is worker 3A's, whose run aligns at lag 0.
+
+### Open (iteration 3B)
+
+- **Vocals**: the carrier is a melodic voice playing the line read off the stem (`vox` with `lead`/`duo-lead`, `len=8`);
+  it adds 0.02 to the stem alone and costs the scorer's vocal stem a little (0.375 -> 0.356). A sung line is a pitch
+  contour with vibrato and glides, not 16 steps: per-step pitch keeps the notes but not the voice. Formant-matched voices
+  (a `vox`-like timbre with vowel filtering) are what the bank lacks.
+- **Bass**: the guard keeps the line read off the stem on trance-138 but refused it on the private track (relative errors
+  near 1: the read line is right in pitch; a beat of phase decides it). With the pitch test in the reuse rule its bar types are recovered afresh (run 2: 15 bass patterns where
+  run 1 had 10), but the scorer sees them a beat late. Recheck after 3A's downbeat lands.
+- **Cost**: fresh climbs per type are the price of tonal variation; a cap of 2 rounds, or climbing only types that
+  cover more than one bar, would halve trance-138's time.
+- `harm` runs 0.02 to 0.05 under the scorer's (STFT against CQT chroma); a constant-Q chroma would remove it.

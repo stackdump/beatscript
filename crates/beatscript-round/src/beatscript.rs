@@ -62,6 +62,19 @@ impl BeatscriptCli {
     }
 }
 
+impl BeatscriptCli {
+    /// `beatscript instruments`: (voices, kits), the names a part's `inst=` takes (a drum part's: a kit).
+    pub fn instruments(&self) -> Result<(Vec<String>, Vec<String>), String> {
+        let out = Command::new(&self.bin).arg("instruments").stdin(Stdio::null()).output().map_err(|e| format!("{}: {e}", self.bin.display()))?;
+        if !out.status.success() {
+            return Err(format!("beatscript instruments failed: {}", String::from_utf8_lossy(&out.stderr)));
+        }
+        let v = parse_json(String::from_utf8_lossy(&out.stdout).trim())?;
+        let list = |k: &str| -> Vec<String> { v.get(k).and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default() };
+        Ok((list("voices"), list("kits")))
+    }
+}
+
 pub fn parse_json(s: &str) -> Result<JsonValue, String> {
     JsonValue::parse(s).map_err(|e| format!("json: {e:?}"))
 }
@@ -72,6 +85,15 @@ pub fn check(text: &str) -> Result<(bool, String), String> {
     let ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
     let cid = v.get("cid").and_then(|x| x.as_str()).unwrap_or("").to_string();
     Ok((ok, cid))
+}
+
+/// `check`: ok flag, the program CID, and its CID in the other language version (`renamed_cid`).
+pub fn check_cids(text: &str) -> Result<(bool, String, String), String> {
+    let v = parse_json(&beatscript_api::check_json(text))?;
+    let ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
+    let cid = v.get("cid").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let renamed = v.get("renamed_cid").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    Ok((ok, cid, renamed))
 }
 
 /// The velocities of the hits of one part's net, in transition order (t0, t1, ...), per deck.
