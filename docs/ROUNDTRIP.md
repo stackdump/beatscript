@@ -22,6 +22,41 @@ per-section spectrum (kept on the fixture, refused on real audio). Private test 
 2026-12-03, iteration 3B (section 13): the scorer's four terms in the crate (`perceptual::judge`, `beatscript-round
 score`) and every sound change kept only if they rise; chords and lines read off the stems; note lengths; a tonal stem's
 bar types no longer collapse to one bar. Private track: captain's scorer 0.487 -> 0.550, other 0.35 -> 0.46; bass 0.53 -> 0.46 (a beat off).
+**Order of the next iterations (2026-12-03).** Timing comes first: until bars and downbeats sit on the source's
+own beats, every other score on external audio is measured against a possibly misaligned grid.
+
+1. Iteration 4 (running): the rhythm of the tonal parts (onsets, rests and lengths read off the stems, guarded by the
+   judge).
+2. **Iteration 5: a tempo map.** Per-beat times from a beat tracker (Beat This!, MIT, run outside the crate and passed
+   in as a beats file, as stems are; the crate's own tracker gives per-beat times when none is given), a piecewise
+   tempo curve fitted to them that holds through the tracker's half-beat flips and spurious half-bar downbeats, and
+   bars and downbeats aligned to the curve instead of one global tempo. The program says it with the tempo curves of
+   extension F3 (`docs/beatscript/ext-tempo.md`: `at bar N: tempo A -> B over K bars`), which the renderer already
+   follows; analysis may warp the source to a steady grid per bar, and the report records the map. Acceptance: a CC0
+   render with a tempo curve recovers its curve and its bar lines; a steady render's map comes out constant; the
+   first-beat L0 test holds.
+   Checked first on the private test track: Beat This! finds no drift there (its beats fit one tempo to well under a
+   frame over the whole track) and its downbeats agree with the recovered bar lines, not one beat later. The
+   one-beat offset reported since iteration 1 is the scorer's lag search choosing a neighbouring beat on a
+   beat-periodic signal, not drift and not the grid; the captain's log now also scores with the lag held near zero.
+3. Then, ranked by expected gain (each source's license checked before any use; ideas from papers are free, code
+   and weights only under permissive terms):
+   1. **Per-instrument transcription on the stems** (the multi-instrument systems of the 2025 AMT Challenge,
+      arXiv 2603.27528; MT3 is Apache-2.0, each entry's code and weights to be checked). As *candidates* for the
+      analysis-by-synthesis fit, not as its answer: a transcribed onset and pitch list seeds the notes the judge then
+      verifies by render. Fits the stem-first pipeline; expected to help the tonal stems' rhythm and the drums.
+   2. **Drum transcription for the drum stem** (as in MusicRE's pipeline, github.com/AaronSigel/MusicRE,
+      Apache-2.0: a pipeline over Demucs, Basic Pitch, Beat This!, All-In-One and a drum transcriber). Worth
+      borrowing: a timeline file (beats, downbeats, tempo map, sections) shared by every stage, and a quality report
+      that refuses to score what has no reference. Its section model rests on madmom, whose model files are
+      CC BY-NC-SA: not usable here.
+   3. **Self-supervised audio embeddings** as one more term of the judge (for timbre and drums), only from models
+      whose weights are permissive (for example BEATs or EnCodec under MIT; MERT's weights are CC BY-NC and are
+      out). Kept as a guard term beside the four measured ones, never as the only judge.
+   4. **Alignment of the recovered render to the source** by time warping (score following in the style of
+      arXiv 2505.05078, symbol-level tracking after transcription): a diagnostic for the scorer and a check on the
+      tempo map, not a step of recovery; lowest, since the source here is steady.
+
 Written 2026-11-21. Everything here is CC0-compatible: public or permissive sources only, no
 Demucs weights bundled, no GPL code (openDJ is GPL-2.0: ideas only).
 
