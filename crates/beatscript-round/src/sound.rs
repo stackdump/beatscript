@@ -13,6 +13,8 @@
 //!    rendered with the channel, a part at a time, and the guard's best kept. The vocal stem's melody (a carrier for a
 //!    voice the renderer cannot sing) is chosen the same way.
 //! 1b. **Note lengths** (`len=`): a pad at the default two steps is a stab where the stem holds a chord for the bar.
+//! 2b. **Rhythm** (`fit_rhythm`, section 14): per bar type, the steps that start a note, the rests and the holds, read
+//!    off the stem's onsets and sustain; last in a channel's fit, after its voices, lengths and velocities.
 //! 2. **Velocities.** The gains of that fit, against a velocity curve measured on the chosen voice, give each part a
 //!    `vel=` where the residual asks for one and the part's level follows velocity.
 //! 3. **Decks.** Each deck's level, EQ (`low`, `mid`, `high`) and one insert (a filter), fitted from the deck's
@@ -61,6 +63,8 @@ pub struct Ctx<'a> {
     pub nbars: usize,
     /// Pattern id per bar per role (`song.roles` order); `REST` when silent.
     pub ids: &'a [Vec<u32>],
+    /// Fit the tonal parts' rhythm to their stems (`rhythm`, section 14).
+    pub rhythm: bool,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -93,6 +97,12 @@ struct Guard {
 /// How much `S` a change must add to be kept.
 const GAIN: f64 = 0.002;
 
+/// The guard's largest lag, frames of `judge::HOP` (4: 0.09 s). The recovery's render starts on the input's first
+/// downbeat by construction, so a larger lag is never the right alignment, and the scorer's half-second search can lock
+/// a line a beat off (at 120 BPM or faster a beat is half a second or less): a change that moved a part a beat late could pass as an improvement
+/// (docs/ROUNDTRIP.md section 14).
+pub const GUARD_LAG: usize = 4;
+
 impl Guard {
     fn new(target: &Pcm, song: &Song, ctx: &Ctx) -> Guard {
         let fa = judge::JFeat::of(&onset::mono(&target.samples));
@@ -104,8 +114,16 @@ impl Guard {
         Guard { fa, sections }
     }
     fn score(&self, ctx: &Ctx, render: &Pcm) -> Judged {
-        let fb = judge::JFeat::of(&onset::mono(&render.samples));
-        judge::judge(&self.fa, &fb, judge::frame_of(ctx.origin), 0, &self.sections, judge::MAX_LAG)
+        self.score_feat(ctx, &judge::JFeat::of(&onset::mono(&render.samples)))
+    }
+    fn score_feat(&self, ctx: &Ctx, fb: &judge::JFeat) -> Judged {
+        judge::judge(&self.fa, fb, judge::frame_of(ctx.origin), 0, &self.sections, GUARD_LAG)
+    }
+    /// The same terms over some bars only (runs of bars [i, j)): how a change does where one pattern plays.
+    fn score_bars(&self, ctx: &Ctx, fb: &judge::JFeat, runs: &[(usize, usize)]) -> Judged {
+        let fr = |b: usize| judge::frame_of(b as f64 * ctx.bf);
+        let secs: Vec<(usize, usize)> = runs.iter().map(|(i, j)| (fr(*i), fr(*j))).collect();
+        judge::judge(&self.fa, fb, judge::frame_of(ctx.origin), 0, &secs, GUARD_LAG)
     }
 }
 
@@ -213,6 +231,7 @@ pub fn fit(song: &mut Song, ctx: &Ctx, log: &mut Vec<String>) -> Result<SoundRep
         let guard = Guard::new(&ch.pcm, song, ctx);
         // 0. The notes: chords, lines read off the stem, a lead left out (each kept only if the guard says so).
         fit_notes(song, ctx, ch, &roles, &guard, &mut rep, log)?;
+        let ch_roles = roles.clone();
         let roles: Vec<String> = roles.into_iter().filter(|r| !song.mute.contains(r)).collect();
         if roles.is_empty() {
             continue;
@@ -511,6 +530,15 @@ pub fn fit(song: &mut Song, ctx: &Ctx, log: &mut Vec<String>) -> Result<SoundRep
                 rep.lines.push(format!("{} {r}: vel={vel} (fitted gain {want:+.1} dB against the loudest part)", ch.name));
             }
         }
+        // 2b. The tonal parts' rhythm: which steps start a note, where it rests, how long it holds, per bar type
+        // (section 14). Last, on the voices, lengths and velocities now chosen: run first, it moved the later stages
+        // to another optimum (on the private track a retriggered harmony kept the length and velocity fits from raising
+        // its long-term spectrum, and the mix's `tim` fell).
+        if ctx.rhythm {
+            let t0 = std::time::Instant::now();
+            fit_rhythm(song, ctx, ch, &ch_roles, &guard, &mut rep, log)?;
+            say(log, v, format!("sound [{}]: rhythm stage {:.0} s", ch.name, t0.elapsed().as_secs_f64()));
+        }
     }
 
     // 3. Decks: level, EQ, one insert.
@@ -629,6 +657,231 @@ fn fit_notes(song: &mut Song, ctx: &Ctx, ch: &Channel, roles: &[String], guard: 
             song.patterns = c.patterns;
             song.mute = c.mute;
             cur = j;
+        }
+    }
+    Ok(())
+}
+
+/// The pitch range a role's line is read in.
+fn line_range(role: &str) -> (u8, u8) {
+    match role {
+        "bass" => (28, 55),
+        "vox" => (48, 84),
+        _ => (48, 88),
+    }
+}
+
+/// Every bar where a role plays each of its patterns.
+fn bars_of_patterns(ctx: &Ctx, ri: usize) -> BTreeMap<u32, Vec<usize>> {
+    let mut m: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+    for b in 0..ctx.nbars {
+        if ctx.ids[b][ri] != REST {
+            m.entry(ctx.ids[b][ri]).or_default().push(b);
+        }
+    }
+    m
+}
+
+/// Sorted bars as runs of consecutive bars, [i, j).
+fn runs(bars: &[usize]) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for &b in bars {
+        match out.last_mut() {
+            Some(r) if r.1 == b => r.1 = b + 1,
+            _ => out.push((b, b + 1)),
+        }
+    }
+    out
+}
+
+/// The median of values weighted by counts.
+fn weighted_median(mut v: Vec<(u8, usize)>) -> Option<u8> {
+    v.sort();
+    let total: usize = v.iter().map(|x| x.1).sum();
+    let mut acc = 0;
+    for (x, n) in v {
+        acc += n;
+        if acc * 2 >= total {
+            return Some(x);
+        }
+    }
+    None
+}
+
+/// A pattern change must add this much `S` on the bars where the pattern plays to be chosen for it.
+const LOCAL_GAIN: f64 = 0.005;
+
+/// A role's patterns' bars, read lines and plans at each threshold (`fit_rhythm`).
+struct RoleRhythm {
+    ri: usize,
+    by: BTreeMap<u32, Vec<usize>>,
+    read: BTreeMap<u32, [Option<u8>; 16]>,
+    fallback: u8,
+    /// per threshold, per pattern
+    plans: Vec<BTreeMap<u32, crate::rhythm::Plan>>,
+    /// Write no holds and leave `len=` alone: a lead on a stem it shares with a pad hears the pad's sustain as its own.
+    no_holds: bool,
+}
+
+/// A song with some of a role's patterns written to plans, and the part's `len=` the median hold of the notes that stop
+/// before the next (weighted by the bars each pattern plays).
+fn write_plans<'s>(base: &Song<'s>, role: &str, rr: &RoleRhythm, choice: &BTreeMap<u32, crate::rhythm::Plan>) -> Song<'s> {
+    let mut c = base.clone_song();
+    let mut lens: Vec<(u8, usize)> = Vec::new();
+    for (id, p) in choice {
+        let old = &base.patterns[rr.ri][*id as usize].text;
+        let text = if role == "harmony" {
+            crate::rhythm::single_chord(old).map(|t| crate::rhythm::chord_text(p, t))
+        } else {
+            Some(crate::rhythm::mono_text(p, &rr.read[id], crate::rhythm::parse_line(old).as_ref(), rr.fallback))
+        };
+        if let Some(t) = text {
+            c.patterns[rr.ri][*id as usize].text = t;
+            if let Some(l) = p.short_len() {
+                lens.push((l, rr.by[id].len()));
+            }
+        }
+    }
+    if let (Some(inst), Some(l), false) = (base.inst.get(role), weighted_median(lens), rr.no_holds) {
+        c.inst.insert(role.to_string(), with_param(inst, "len", &l.to_string()));
+    }
+    c
+}
+
+/// The tonal parts' rhythm from their stem (docs/ROUNDTRIP.md section 14; `rhythm`): per pattern (bar type), the steps
+/// that start a note, the rests, and the holds (`^` to the next note, else the part's `len=`), at three onset
+/// thresholds. Each threshold is rendered for all of the part's patterns at once; then each pattern takes the threshold
+/// that does best on its own bars (by `LOCAL_GAIN`, else it stays as it was), and that mix is rendered too. The guard
+/// keeps the best of them if `S` rises. On a stem with a harmony and a lead (the other stem) the two share its rhythm:
+/// the harmony's own candidates come first (a chord retriggered at the onsets), then the lead's, and a lead the notes
+/// stage left out (its pitches from the pursuit were noise) is tried again playing the stem's onsets, over the harmony
+/// as it stands (a chord held through the bar): the pad holds, the riff retriggers. The lead's notes there are written
+/// without holds: the stem's level is held by the pad, not by the lead. Only for a stem with no drum parts:
+/// on a mix the drums' onsets are not the tonal parts'.
+fn fit_rhythm(song: &mut Song, ctx: &Ctx, ch: &Channel, roles: &[String], guard: &Guard, rep: &mut SoundReport, log: &mut Vec<String>) -> Result<(), String> {
+    let v = ctx.verbose;
+    if roles.iter().any(|r| is_drum(r)) {
+        return Ok(());
+    }
+    let env = crate::rhythm::step_env(&ch.pcm, ctx.origin, ctx.bf, ctx.nbars);
+    let render = |s: &Song| -> Option<(Judged, judge::JFeat)> {
+        let pcm = ctx.cli.render(&crate::song::emit(&s.only(roles))).ok()?;
+        let f = judge::JFeat::of(&onset::mono(&pcm.samples));
+        Some((guard.score_feat(ctx, &f), f))
+    };
+    let Some((mut cur, mut cur_f)) = render(song) else { return Ok(()) };
+    say(log, v, format!("sound [{}]: rhythm, as it is: {}", ch.name, cur.text()));
+    // a lead the notes stage left out comes back here if its rhythm earns it (the pad holds, the riff retriggers)
+    let tonal: Vec<String> = roles.iter().filter(|r| matches!(r.as_str(), "bass" | "vox" | "lead" | "harmony") && (!song.mute.contains(*r) || r.as_str() == "lead")).cloned().collect();
+
+    let prepare = |song: &Song, role: &str| -> Option<RoleRhythm> {
+        let ri = song.roles.iter().position(|x| x == role)?;
+        let by = bars_of_patterns(ctx, ri);
+        if by.is_empty() {
+            return None;
+        }
+        let all: Vec<usize> = by.values().flatten().copied().collect();
+        let loud = crate::rhythm::loud_onset(&env, &all);
+        let (lo, hi) = line_range(role);
+        let read: BTreeMap<u32, [Option<u8>; 16]> = if role == "harmony" {
+            BTreeMap::new()
+        } else {
+            by.iter().map(|(id, bars)| (*id, timbre::read_line(&ch.pcm, &bars.iter().take(8).map(|b| ctx.input_range(*b)).collect::<Vec<_>>(), lo, hi))).collect()
+        };
+        // the commonest note the part already plays, for a note nothing else gives a pitch
+        let mut count: BTreeMap<u8, usize> = BTreeMap::new();
+        for p in &song.patterns[ri] {
+            for n in crate::rhythm::parse_line(&p.text).into_iter().flatten().flatten() {
+                *count.entry(n).or_default() += 1;
+            }
+        }
+        let fallback = count.into_iter().max_by_key(|x| x.1).map(|x| x.0).unwrap_or((lo + hi) / 2);
+        // a lead over a pad on one stem: the stem's level holds where the pad does, so its notes are written short
+        // (the length fit after the voices sets their `len=`)
+        let no_holds = role == "lead" && roles.iter().any(|r| r == "harmony" && !song.mute.contains(r));
+        let plans = crate::rhythm::SHARES
+            .iter()
+            .map(|sh| {
+                by.iter()
+                    .map(|(id, bars)| {
+                        let mut p = crate::rhythm::plan(&env, bars, *sh, loud);
+                        if no_holds {
+                            p.legato = [false; 16];
+                        }
+                        (*id, p)
+                    })
+                    .collect()
+            })
+            .collect();
+        Some(RoleRhythm { ri, by, read, fallback, plans, no_holds })
+    };
+    for role in &tonal {
+        let Some(rr) = prepare(song, role) else { continue };
+        let back = song.mute.contains(role);
+        let notes = |k: usize| -> f64 {
+            let n: usize = rr.plans[k].iter().map(|(id, p)| p.notes() * rr.by[id].len()).sum();
+            n as f64 / rr.by.values().map(|b| b.len()).sum::<usize>().max(1) as f64
+        };
+        let cands: Vec<(String, Song)> = (0..crate::rhythm::SHARES.len())
+            .map(|k| {
+                let mut c = write_plans(song, role, &rr, &rr.plans[k]);
+                c.mute.remove(role);
+                (format!("{role} rhythm from the stem{}, onsets at {} of the strongest ({:.1} notes a bar)", if back { " (back in)" } else { "" }, crate::rhythm::SHARES[k], notes(k)), c)
+            })
+            .collect();
+        let uniform = cands.len();
+        let rendered = par_map(cands, ctx.jobs, |(label, c)| {
+            let r = render(&c);
+            (label, c, r)
+        });
+        // each pattern its best threshold, on its own bars
+        let runs_of: BTreeMap<u32, Vec<(usize, usize)>> = rr.by.iter().map(|(id, b)| (*id, runs(b))).collect();
+        let mut choice: BTreeMap<u32, crate::rhythm::Plan> = BTreeMap::new();
+        let mut picked = vec![0usize; uniform];
+        for (id, r) in &runs_of {
+            let base = guard.score_bars(ctx, &cur_f, r).s();
+            let mut best: Option<(f64, usize)> = None;
+            for (k, (_, _, res)) in rendered.iter().enumerate().take(uniform) {
+                if let Some((_, f)) = res {
+                    let s = guard.score_bars(ctx, f, r).s();
+                    if s > base + LOCAL_GAIN && best.map_or(true, |b| s > b.0) {
+                        best = Some((s, k));
+                    }
+                }
+            }
+            if let Some((_, k)) = best {
+                choice.insert(*id, rr.plans[k][id].clone());
+                picked[k] += 1;
+            }
+        }
+        say(log, v, format!("sound [{}]: {role} rhythm per pattern: {} of {} patterns take a threshold ({})", ch.name, choice.len(), rr.by.len(), crate::rhythm::SHARES.iter().zip(&picked).map(|(s, n)| format!("{s}: {n}")).collect::<Vec<_>>().join(", ")));
+        let mut all: Vec<(String, Song, Option<(Judged, judge::JFeat)>)> = rendered;
+        // a part brought back plays only where a pattern earned it on its own bars: the others are written as plans too
+        // (the bars where it was left out are not compared here), so the mixed candidate is for a part that plays
+        if !back && (!choice.is_empty() && picked.iter().filter(|n| **n > 0).count() > 1 || (!choice.is_empty() && choice.len() < rr.by.len())) {
+            let c = write_plans(song, role, &rr, &choice);
+            let r = render(&c);
+            all.push((format!("{role} rhythm from the stem, each pattern its own threshold ({} of {} patterns)", choice.len(), rr.by.len()), c, r));
+        }
+        let mut best: Option<(String, Song, Judged, judge::JFeat)> = None;
+        for (label, c, r) in all {
+            match r {
+                Some((j, f)) => {
+                    say(log, v, format!("sound [{}]: {label}: {} -> {}{}", ch.name, cur.text(), j.text(), if keeps(&cur, &j) { "" } else { ": no" }));
+                    if keeps(&cur, &j) && best.as_ref().map_or(true, |b| j.s() > b.2.s()) {
+                        best = Some((label, c, j, f));
+                    }
+                }
+                None => say(log, v, format!("sound [{}]: {label}: does not render", ch.name)),
+            }
+        }
+        if let Some((label, c, j, f)) = best {
+            rep.lines.push(format!("{} {label} ({} -> {})", ch.name, cur.text(), j.text()));
+            song.patterns = c.patterns;
+            song.inst = c.inst;
+            song.mute = c.mute;
+            cur = j;
+            cur_f = f;
         }
     }
     Ok(())

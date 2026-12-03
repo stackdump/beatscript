@@ -13,6 +13,7 @@ pub mod model;
 pub mod onset;
 pub mod perceptual;
 pub mod recover;
+pub mod rhythm;
 pub mod score;
 pub mod song;
 pub mod sound;

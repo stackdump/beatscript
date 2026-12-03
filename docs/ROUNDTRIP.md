@@ -22,11 +22,16 @@ per-section spectrum (kept on the fixture, refused on real audio). Private test 
 2026-12-03, iteration 3B (section 13): the scorer's four terms in the crate (`perceptual::judge`, `beatscript-round
 score`) and every sound change kept only if they rise; chords and lines read off the stems; note lengths; a tonal stem's
 bar types no longer collapse to one bar. Private track: captain's scorer 0.487 -> 0.550, other 0.35 -> 0.46; bass 0.53 -> 0.46 (a beat off).
+2026-12-03, iteration 4 (section 14): the tonal parts' rhythm (onsets, rests, holds with `^`, `len=`) read off each
+stem per bar type and kept only if the guard's `S` rises; a CC0 fixture with rests and held notes (mix 0.599 -> 0.674,
+bass 0.899 -> 0.929). Private track (iteration 3 merged -> this): mix 0.626 -> 0.624 at lag 0.5, 0.640 -> 0.635 at 0.1;
+other 0.526 -> 0.539. The rhythm is there (run first, mix `rhy` 0.40 -> 0.50, bass 0.09 -> 0.18) but costs the timbre;
+a joint rhythm and sound step is open.
 **Order of the next iterations (2026-12-03).** Timing comes first: until bars and downbeats sit on the source's
 own beats, every other score on external audio is measured against a possibly misaligned grid.
 
-1. Iteration 4 (running): the rhythm of the tonal parts (onsets, rests and lengths read off the stems, guarded by the
-   judge).
+1. Iteration 4 (section 14, merged): the rhythm of the tonal parts. Its open item, a joint rhythm-and-sound step,
+   waits for the tempo map.
 2. **Iteration 5: a tempo map.** Per-beat times from a beat tracker (Beat This!, MIT, run outside the crate and passed
    in as a beats file, as stems are; the crate's own tracker gives per-beat times when none is given), a piecewise
    tempo curve fitted to them that holds through the tracker's half-beat flips and spurious half-bar downbeats, and
@@ -881,3 +886,151 @@ the downbeat is worker 3A's, whose run aligns at lag 0.
 - **Cost**: fresh climbs per type are the price of tonal variation; a cap of 2 rounds, or climbing only types that
   cover more than one bar, would halve trance-138's time.
 - `harm` runs 0.02 to 0.05 under the scorer's (STFT against CQT chroma); a constant-Q chroma would remove it.
+
+## 14. The rhythm of the tonal parts: onsets, rests and holds from the stems (iteration 4)
+
+Added 2026-12-03 (val run ca9be4a5). After iteration 3 a tonal part's notes came from the stem (section 13), but not
+its rhythm: a pursuit's bar, or a line read off the stem step by step, writes a note on every step where the stem is
+voiced. The scorer's `rhy` term is the correlation of onset envelopes, and on the private track it was 0.09 for the
+bass stem and 0.14 for the other stem, where the drums reached 0.55.
+
+### What the language gives (no change to it)
+
+A tonal part's rhythm is three things in BeatScript 2, all already there: the steps that start a note (a note or `~`),
+a hold (`a2^`: a slide with no `glide=` holds the note to the next onset; the compiler sets its length to the distance to
+the next note, clamped to 1..16, and the last note of the bar runs to its end), and one `len=` per part for the notes
+that are not held. `chord(am)^` holds a chord the same way. (`c2~3` is an elongation: it rests; it does not hold.)
+
+### Onsets and sustain per step (`rhythm::step_env`)
+
+Over the stem, per 16th step on the grid (a 2048-point window, a hop of 512):
+
+- **onset**: in the scorer's three bands (20-200 Hz, 200 Hz-2 kHz, 2-11 kHz) the rectified rise of log power, each band
+  scaled by its mean rise and weighted by the square root of its share of the power; a step's onset is the largest
+  within 30 ms of its start;
+- **level**: the mean power from 30 Hz to 5 kHz over the last two thirds of the step, in dB.
+
+### A plan per bar type (`rhythm::plan`)
+
+For each pattern (a bar type of the part) over the bars it plays, and a threshold (a share of the strongest onset:
+0.15, 0.3, 0.5, 0.7):
+
+- the onset is taken against its lower quartile over the 16 steps (a pad's modulation lifts every step alike; that is
+  not an onset), and a step starts a note where it reaches the share of the strongest and a floor of 0.15 of the
+  part's loud onsets (the 90th percentile over all its bars);
+- a pattern whose onsets are flat (the contrast under a fifth of the raw onset) is held or silent as a whole: every step
+  on, if it is as loud as half the loud onset, else none;
+- a note holds while the level falls by no more than 6 dB from step to step (the median over the bars) and 30 dB from
+  its first step, up to the next onset; a note that holds to the next is written with `^`, the others are short, and
+  the part's `len=` is the weighted median of their holds.
+
+The pitches come from the line read off the stem (section 13) over the note's span, else from the nearest note the part
+already plays; a harmony keeps its chord and is written with the new onsets and holds (`chord(am)^ ~ ~ ~ chord(am) ~`).
+
+### The fit (`sound::fit_rhythm`), guarded
+
+Per stem with tonal parts and no drum parts, harmony before lead, each part's four plans are written and rendered
+with the channel's parts (jobs in parallel) and judged against the stem (`sound::Guard`, the scorer's terms). Then each
+pattern takes the threshold that scores best on its own bars (`Guard::score_bars`, a gain of 0.005), and that mixed
+choice is rendered too. The best of them that raises `S` by the guard's 0.002 is kept. The mix is judged at the end of
+the fit, as before. Two cases:
+
+- **two roles on one stem** (pad and riff on the other stem): onsets cannot be split between them, since the riff's
+  notes fall between the pad's. The harmony is fitted first; a lead that the notes stage left out comes back in
+  ("back in") with its own candidate rhythms, the pad holding and the riff retriggering, kept only if the render
+  confirms it. A lead over a pad is written without holds (the stem's level is held by the pad, not by the lead), and its
+  `len=` is left to the length fit;
+- **order**: run first in a channel's fit (right after the notes), the stage moved the voices, lengths and velocities
+  that follow it to another optimum, and on the private track the mix's `tim` fell. It now runs last, on the voices,
+  lengths and velocities already chosen.
+
+The guard's lag is now 4 frames (0.09 s), not the scorer's 0.5 s: the grid is known, and a rhythm a step or a beat late
+must not be aligned away (`sound::GUARD_LAG`). `--no-rhythm` turns the stage off.
+
+### A CC0 fixture: `rests-and-holds`
+
+`fixtures/rests-and-holds.beatscript` (CC0, 124 BPM, 16 bars): a `sub-bass` with rests and held notes (5 notes a bar,
+three held), a `warm-pad` holding two chords a bar, and a `bright-pluck` riff between them, over kick and eighth-note
+hats. The ignored test `tests/rests_and_holds.rs` renders it with stems (drums; bass; pad and riff), recovers it as
+audio that is not a render, and checks that the bass starts its notes on the original's steps (onset F at least 0.8 on
+the bar it plays most) and holds a note with `^`. Result: F 1.00, steps `[0, 3, 6, 8, 14]` against the truth in the
+recovered grid's frame (the grid's first downbeat lands two beats into the original's bar; the test turns the truth by
+it).
+
+Recovered with and without the stage (gir, the crate's judge):
+
+| | `--no-rhythm` | rhythm |
+|---|---|---|
+| mix S | 0.599 (rhy 0.36) | **0.674** (rhy 0.66) |
+| bass stem | 0.899 (rhy 0.80) | **0.929** (rhy 0.82) |
+| other stem | 0.511 | 0.511 |
+| drums stem | 0.961 | 0.961 |
+| time (bar types and notes; sound fit) | 142 s; 119 s | 142 s; 139 s |
+
+On the bass the uniform plans at 0.15 and 0.3 are kept (5 notes a bar, `c3^ ~ ~ e1 ~ ~ g2 ~ a2^ ~ ~ ~ ~ ~ a2^ ~`).
+On the other stem every candidate was refused: the lead is left out, and the chord with the voice and length already
+chosen scores better than any retriggered one. With the stage run first (an earlier version, on the fixture's first
+version with offbeat hats), the riff came back in (other 0.463 -> 0.622) and the mix reached 0.826; on the private track
+that order cost the mix (below), so the stage runs last.
+
+### Cost
+
+The rhythm stage takes seconds on the fixture (4 s bass, 9 to 17 s other) and a few minutes on the private track (about
+1 minute for the bass, 2.5 for the other stem). The fresh climb's cap (section 13, 4 rounds) is now a knob,
+`BEATSCRIPT_ROUND_FRESH_ROUNDS`; on trance-138 (gir):
+
+| cap | overall | judge mix S | bar types and notes | sound fit |
+|---|---|---|---|---|
+| 4 (default) | 0.762 | 0.716 | 2108 s | 416 s |
+| 3 | 0.769 | 0.713 | 1419 s | 499 s |
+| 2 | 0.748 | 0.704 | 1253 s | 624 s |
+
+A cap of 3 saves a third of the notes stage and holds the fixture's floor, but costs the judge 0.003; the default stays
+4 (gir's load varies between runs, so the times are a guide, not a measurement). trance-138 is recovered from its mix
+alone, so the rhythm stage does not run on it; its overall 0.762 and judge 0.716 are iteration 3's, unchanged by the
+guard's shorter lag. On the private track the rhythm stage adds a few minutes to a recovery of about an hour at `--jobs 2`, niced
+(iteration 3: a little less).
+
+### Results on the private track (aggregates only)
+
+The captain's scorer (`score.py`, the mix and the demucs stems of the recovery against those of the original), at its
+default lag (0.5 s) and at `--max-lag 0.1`:
+
+| | iteration 3 (merged) | run 1: the stage first | run 2: the stage last (this commit) |
+|---|---|---|---|
+| mix S, lag 0.5 | 0.626 (spec 0.66, tim 0.58, rhy 0.40, harm 0.87) | 0.602 (spec 0.66, tim 0.37, rhy **0.50**, harm 0.87) | 0.624 (spec 0.67, tim 0.57, rhy 0.40, harm 0.86) |
+| mix S, lag 0.1 | 0.640 (rhy 0.43) | 0.602 (rhy 0.50) | 0.635 (rhy 0.42) |
+| drums S (rhy) | 0.571 (0.55) | 0.565 (0.55) | 0.570 (0.55) |
+| bass S (rhy) | 0.558 (0.09) | **0.575 (0.18)** | 0.548 (0.09) |
+| other S (rhy) | 0.526 (0.14) | 0.518 (**0.35**) | **0.539** (0.16) |
+| vocals S (rhy), lag 0.5 / 0.1 | 0.388 (0.05) / 0.384 (0.02) | 0.360 (0.04) / 0.361 (0.04) | 0.377 (0.05) / 0.383 (0.07) |
+
+The crate's judge (stems alone, the guard's numbers): iteration 3 -> run 2, mix 0.611 -> 0.613, other 0.509 -> 0.537
+(rhy 0.13 -> 0.18; the lead takes its own threshold in 13 of 16 patterns, the harmony in 2 of 7), vocals 0.267 -> 0.268;
+the bass's candidates are all refused (S 0.361 -> 0.316 to 0.343), and drums and bass are as before (the scorer's bass
+moves 0.010 with the demucs split of a mix whose other parts changed).
+
+Run 1 is the case for the rhythm: with the stage first, the scorer's rhythm term rises on the mix (0.40 -> 0.50), the
+bass (0.09 -> 0.18) and the other stem (0.14 -> 0.35), and the bass stem rises (0.558 -> 0.575). But the stages after it
+(voices, lengths, velocities, deck and section levels) then settle on another optimum: the other stem keeps its chord
+retriggered and held, refuses the length and velocity fits that iteration 3 kept, and the long-term
+spectrum falls (`tim` 0.58 -> 0.37). Ablations of run 1's program (writing the lead without holds; no section levels on
+deck B) did not bring `tim` back, so it is the order, not one line. Run 2 keeps `tim` but most of the rhythm is refused
+once the voice and length are fitted: a held, quieter chord scores higher than a retriggered one in its voice.
+
+### Open (iteration 4)
+
+- **The rhythm and the sound together**: the guard is greedy, stage by stage, and the order decides. The rhythm's gain
+  (run 1) and the timbre (run 2) need a joint step: after the rhythm is kept, refit the voice, length and velocity of the
+  parts it changed (or try each rhythm candidate with the voice's finalists), and keep the pair only if the stem and the
+  mix rise. Each candidate is judged against its stem; the mix is judged only at the end of the fit (a mix render per
+  candidate costs a render of the whole song per candidate and channel).
+- **Bass**: the bass's rhythm is refused once its voice is chosen (`rhy` 0.09 on the scorer). With the stage first it
+  was kept and doubled `rhy`; the joint step above is for it too.
+- **Two roles on one stem**: the lead comes back in on the fixture only with the stage first; with it last the pad's
+  fitted voice and length already explain the stem. Separating a pad from a riff by onsets is not possible when they
+  interleave; a harmonic split (the chord's partials against the line's) is what is missing.
+- **Grid on offbeat hats**: with open hats on the offbeats only, the beat tracker locked half a beat off (first downbeat
+  1.691 s); the fixture now has eighth-note hats, and the test turns its truth by the recovered first downbeat (two
+  beats into the original's bar).
+- **A mix without stems** gets no rhythm stage (it needs a stem per tonal role).

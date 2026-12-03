@@ -62,6 +62,8 @@ pub struct Options {
     pub dynamics: bool,
     /// Section typing by stem activity as well as bar types (`activity`; audio that is not a render only).
     pub activity: bool,
+    /// Fit the tonal parts' onsets, rests and holds to their stems (`rhythm`, in the sound fit; section 14).
+    pub rhythm: bool,
 }
 
 impl Default for Options {
@@ -86,6 +88,7 @@ impl Default for Options {
             sound: true,
             dynamics: true,
             activity: true,
+            rhythm: true,
         }
     }
 }
@@ -1305,6 +1308,13 @@ impl Analysis {
     }
 }
 
+/// Rounds of the climb for a bar type recovered afresh on audio that is not a render (section 13 set 4; a knob for
+/// experiments: BEATSCRIPT_ROUND_FRESH_ROUNDS=N).
+pub fn fresh_rounds() -> usize {
+    std::env::var("BEATSCRIPT_ROUND_FRESH_ROUNDS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(FRESH_ROUNDS)
+}
+pub const FRESH_ROUNDS: usize = 4;
+
 pub fn seg_costs(exact: bool) -> SegCosts {
     // A render repeats exactly, so a section break is cheap (one arrange word) and a bar it does not reproduce is
     // impossible. Other audio repeats only roughly: a break costs as much as one part-bar left unreproduced, so a
@@ -1449,6 +1459,7 @@ pub fn analyze(channels: &[Channel], mix: &Pcm, opts: &Options) -> Result<Analys
 /// Recover a whole track from its channels (the mix alone, or stems, each recovered with its own roles; the stems'
 /// deck lines are joined into one program). `mix` is what the grid is read from and what the program is scored against.
 pub fn recover_song(channels: Vec<Channel>, mix: &Pcm, cli: &BeatscriptCli, opts: &Options, reference: Option<&str>) -> Result<Report, String> {
+    let t_start = std::time::Instant::now();
     let an = analyze(&channels, mix, opts)?;
     let v = opts.verbose;
     let struct_seg = an.label_sections();
@@ -1571,7 +1582,7 @@ pub fn recover_song(channels: Vec<Channel>, mix: &Pcm, cli: &BeatscriptCli, opts
                             Ok(if pe2 < pe { (ps2, pe2) } else { (ps, pe) })
                         }
                         (None, Some(_)) => {
-                            rc.climb_cap = 4;
+                            rc.climb_cap = fresh_rounds();
                             rc.run(g, &seeds).and_then(|s| {
                                 let e = rc.probe_rel(&s, g)?;
                                 Ok((s, e))
@@ -1705,8 +1716,11 @@ pub fn recover_song(channels: Vec<Channel>, mix: &Pcm, cli: &BeatscriptCli, opts
     // (`sound`). Only for audio that is not a render: a render's parts are exact already.
     let mut sound_lines: Vec<String> = Vec::new();
     if !exact && opts.sound {
-        let ctx = sound::Ctx { cli, jobs: opts.jobs, verbose: v, channels: &channels, mix, origin, bf, nbars, ids: &ids };
+        let ctx = sound::Ctx { cli, jobs: opts.jobs, verbose: v, channels: &channels, mix, origin, bf, nbars, ids: &ids, rhythm: opts.rhythm };
+        say(&mut log, v, format!("time: grid, bar types and notes {:.0} s", t_start.elapsed().as_secs_f64()));
+        let t0 = std::time::Instant::now();
         let sr = sound::fit(&mut song, &ctx, &mut log)?;
+        say(&mut log, v, format!("time: sound fit {:.0} s", t0.elapsed().as_secs_f64()));
         sound_lines = sr.lines;
     }
     // 4c. Loudness across sections, per deck, relative to each other (`dynamics`, section 12).
