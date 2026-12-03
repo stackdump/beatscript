@@ -27,17 +27,25 @@ stem per bar type and kept only if the guard's `S` rises; a CC0 fixture with res
 bass 0.899 -> 0.929). Private track (iteration 3 merged -> this): mix 0.626 -> 0.624 at lag 0.5, 0.640 -> 0.635 at 0.1;
 other 0.526 -> 0.539. The rhythm is there (run first, mix `rhy` 0.40 -> 0.50, bass 0.09 -> 0.18) but costs the timbre;
 a joint rhythm and sound step is open.
+2026-12-03, iteration 5 (section 15): a tempo map. Per-beat times from a beats file (`--beats`, Beat This! run outside
+the crate) or the crate's own tracker, a piecewise tempo curve (constant and linear-in-beats pieces) robust to half-beat
+flips and spurious downbeats, the bar phase voted over the whole track, bars read off the audio warped to a steady
+grid, and F3 tempo lines in the program. CC0 renders with a ramp and with a step recover their curves exactly (bar
+lines within 6 ms; within 12 ms from Beat This!'s beats); steady renders stay one tempo; first-beat stays L0
+identical. Private track: the map comes out constant, the grid is iteration 4's, and the program and its
+render are byte-identical to iteration 4's (captain's scorer mix 0.624 at lag 0.5, 0.635 at 0.1; unchanged).
 **Order of the next iterations (2026-12-03).** Timing comes first: until bars and downbeats sit on the source's
 own beats, every other score on external audio is measured against a possibly misaligned grid.
 
 1. Iteration 4 (section 14, merged): the rhythm of the tonal parts. Its open item, a joint rhythm-and-sound step,
-   waits for the tempo map.
-2. **Iteration 5: a tempo map.** Per-beat times from a beat tracker (Beat This!, MIT, run outside the crate and passed
+   waited for the tempo map and is open again now that the grid is on the source's beats.
+2. **Iteration 5 (section 15, done): a tempo map.** Per-beat times from a beat tracker (Beat This!, MIT, run outside the crate and passed
    in as a beats file, as stems are; the crate's own tracker gives per-beat times when none is given), a piecewise
    tempo curve fitted to them that holds through the tracker's half-beat flips and spurious half-bar downbeats, and
    bars and downbeats aligned to the curve instead of one global tempo. The program says it with the tempo curves of
-   extension F3 (`docs/beatscript/ext-tempo.md`: `at bar N: tempo A -> B over K bars`), which the renderer already
-   follows; analysis may warp the source to a steady grid per bar, and the report records the map. Acceptance: a CC0
+   extension F3 (`docs/beatscript/ext-tempo.md`: `at bar N: tempo A -> B over K bars`), which the desktop's offline
+   render follows (`beatscript render` does not: section 15 renders such a program in process); analysis may warp
+   the source to a steady grid per bar, and the report records the map. Acceptance: a CC0
    render with a tempo curve recovers its curve and its bar lines; a steady render's map comes out constant; the
    first-beat L0 test holds.
    Checked first on the private test track: Beat This! finds no drift there (its beats fit one tempo to well under a
@@ -202,11 +210,12 @@ spawn per probe; that is a change to an existing crate, so it waits.)
 | module | job |
 |---|---|
 | `wav` | read WAV (s16 or f32; a streaming header with a bogus data length is fine), write WAV |
-| `beatscript` | `render` (subprocess), `check`, `part_velocities`, `same_as` (in process) |
+| `beatscript` | `render` (subprocess; a program whose tempo moves through the desktop's offline render in process, section 15), `check`, `part_velocities`, `same_as` (in process), `tempo_curve`, `length` |
 | `model` | the slice of the language one bar is written in (drums, a vocal `melody` on A; a bass, a triad pad, a lead on B, or the bass and pad moved to the other deck): `State` -> deck lines |
 | `spec` | the phase-blind feature: band powers of a Hann-windowed 4096-point FFT, hop 512 |
 | `vel` | the `vel=lo..hi` hash, pinned to the compiler's nets by a test |
 | `onset` | spectral-flux onsets; tempo (comb, lattice fit); downbeat (a vote over backbeat, kick, harmonic and spectral change) |
+| `tempomap` | per-beat times (a beats file, or a dynamic-programming tracker), their beat indices, the bar phase, a piecewise tempo curve (constant and linear-in-beats pieces, F3's shapes), its F3 lines, and a warp of the audio to a steady grid (section 15) |
 | `timbre` | long-term average spectrum in third octaves; gain, deck (level, EQ, insert) and velocity fits |
 | `sound` | voices and kits from `beatscript instruments`, velocities, deck lines, section levels: each verified by a render |
 | `structure` | bar features, bar types (clustering), novelty, sections by description length (`segment`, `segment_with` for columns held through a section), `refit` |
@@ -216,7 +225,7 @@ spawn per probe; that is a change to an existing crate, so it waits.)
 | `song` | a whole track as BeatScript 2: lets, sections with alternations, the arrange |
 | `recover` | grid; template bank; per bar type: pursuit, render-scored climb, velocity fit; stems; sections; scores |
 | `score` | L0 (sample diff) |
-| `bin/beatscript-round` | `beatscript-round recover [in.wav] [--stems DIR] [--ref program.beatscript] [--out out.beatscript] [--beatscript PATH] [--jobs N] [--perceptual] [--no-sound] [--no-dynamics] [--no-activity] [--max-types N] [--render OUT.wav] [--ab OUT.wav] [--report OUT.json] [-v]`; `beatscript-round grid [in.wav] [--stems DIR]`; `beatscript-round render prog.beatscript out.wav` |
+| `bin/beatscript-round` | `beatscript-round recover [in.wav] [--stems DIR] [--beats FILE] [--ref program.beatscript] [--out out.beatscript] [--beatscript PATH] [--jobs N] [--perceptual] [--no-sound] [--no-dynamics] [--no-activity] [--max-types N] [--render OUT.wav] [--ab OUT.wav] [--report OUT.json] [-v]`; `beatscript-round grid [in.wav] [--stems DIR] [--beats FILE]`; `beatscript-round tempomap --beats FILE [--out TABLE]` (the map of a beats file alone, no audio, and each beat's residuals); `beatscript-round render prog.beatscript out.wav` |
 
 Tests: unit tests for every pure piece (`cargo test -p beatscript-round`); two acceptance tests (`#[ignore]`, need a
 built `beatscript`, minutes): `tests/first_beat.rs` renders first-beat, recovers, and asserts L0 identical, `same_as` true
@@ -224,7 +233,9 @@ and an equal program CID (the recovery is BeatScript 2, so the CID compared is t
 `tests/multi_section.rs` renders `examples/beatscript/multi-arrange.beatscript` and asserts the recovered sections' bars,
 order and repeats; `tests/downbeat.rs` cuts beats off three renders and asserts the downbeat (section 11);
 `tests/instrumentation.rs` renders `fixtures/instrumentation.beatscript` with its stems and asserts sections that differ only in
-instrumentation, and the section levels (section 12). `fixtures/` holds the CC0 programs.
+instrumentation, and the section levels (section 12); `tests/tempo_map.rs` recovers the tempo curves of two CC0 renders
+and keeps steady renders at one tempo (section 15). `fixtures/` holds the CC0 programs, `fixtures/beats/` the beats
+files Beat This! wrote for four of their renders.
 
 ## 6. The fidelity ceiling: control lines (measured, and not where the task statement put it)
 
@@ -239,7 +250,9 @@ The task statement said the offline render plays notes and sounds but not contro
 So the public render **does** play at least master filter and resonance ramps (the `render` tool's note
 saying otherwise is out of date for r2). The `beatscript render` documentation (`crates/beatscript-cli/RENDER.md`) lists what
 is rendered (deck and master level, EQ, mute, crossfader, ducking, ramps and lfos, filter/reverb/delay/crush
-inserts, timed lines) and what is not: a `do` call to another noun, vocals, most moves, tempo curves. The
+inserts, timed lines) and what is not: a `do` call to another noun, vocals, most moves, tempo curves (a program with
+a tempo curve is rendered at its first tempo; this crate renders such a program with the desktop's offline render,
+which follows the curve: section 15). The
 start event's `notes` array names what a given program leaves out (empty for both fixtures).
 
 Consequences:
@@ -250,7 +263,8 @@ Consequences:
    `filter lp A -> B over N bars`, an lfo, a step) with a small parametric search, then verify by re-render.
    Start with one control (the master low-pass cutoff of acid-line).
 2. The real ceiling is the list `beatscript` itself skips (`do` calls to other nouns, vocals, samples and
-   `restricted` programs, which the renderer refuses, tempo curves). Audio made with those is unrecoverable
+   `restricted` programs, which the renderer refuses; tempo curves were on this list until section 15 rendered them
+   in process). Audio made with those is unrecoverable
    *by this method*, and the report must name which part of the program it could not hear.
 3. Audio from the **browser engine** (a capture) can contain more than `beatscript` renders; for that the
    claim drops to a perceptual score (rung 6).
@@ -1034,3 +1048,169 @@ once the voice and length are fitted: a held, quieter chord scores higher than a
   1.691 s); the fixture now has eighth-note hats, and the test turns its truth by the recovered first downbeat (two
   beats into the original's bar).
 - **A mix without stems** gets no rhythm stage (it needs a stem per tonal role).
+
+## 15. A tempo map: bars on the source's own beats (iteration 5)
+
+Until iteration 4 the grid was one tempo and one first downbeat for the whole track (section 10). External audio may
+drift, speed up or change tempo, and a single number then puts every later bar line in the wrong place. Iteration 5
+makes the grid a **tempo map**: per-beat times, a piecewise tempo curve fitted to them, and bars, downbeats and the
+16 steps of each bar laid on the curve. A steady source must still come out as one tempo, and a render must still
+take the exact path of rung 1.
+
+### Per-beat times
+
+- **A beats file** (`--beats FILE`, for `recover` and `grid`): one beat time in seconds per line. A downbeat is marked
+  by a second column `1`, or by a sibling file (`X.beats.txt` -> `X.downbeats.txt`, or `FILE.downbeats`) whose times are
+  matched to the nearest beat within 70 ms. The intended source is **Beat This!** (MIT), run outside the crate as the
+  stems are: no model weights are vendored, and the crate has no Python.
+- **Without one**, the crate's own tracker gives per-beat times: dynamic programming over the onset envelope (the
+  classic Ellis tracker, tightness 100) at the period section 10's tempo estimate finds, refined to a fraction of a
+  frame, each beat weighted by its onset strength.
+
+### From beats to a map
+
+1. **Indices.** Each beat gets an integer beat index by a lattice that follows the local period (a line through the
+   last eight beats that fit): a beat more than a quarter of a beat off the lattice is an outlier and kept out of the
+   fit (a tracker's half-beat flip, a stray onset), and of two beats on one index the one on the lattice (else the
+   stronger) is kept. Continuity of the
+   index is what lets a flip in the middle of a track leave the bars after it where they were.
+2. **The bar phase** is voted over the whole track, not read off the first downbeat: a beats file's downbeats are
+   counted per beat index modulo 4. When the runner-up phase is two beats away and has at least 80% of the votes (a
+   tracker that marks a downbeat every two beats), the file cannot decide, and section 11's audio vote (backbeat, kick,
+   harmonic and spectral change) chooses between the phases the file allows. Without a beats file the audio votes alone.
+3. **The curve.** Seconds as a function of bars is fitted piecewise, with the two shapes extension F3 writes: a
+   constant tempo, and a tempo linear in beats (`tempo A -> B over K bars`; its time is the closed-form integral
+   `60 L/(B-A) ln(1 + (B-A)u/(A L))`). A span is split (each side at least two bars) only while the simpler model
+   misses; a model is accepted when the largest |median of 16 consecutive residuals| (four bars) stays under **20 ms**,
+   so jitter, a few weak beats at a fade or a passage without onsets (windows whose mean weight is under one half are
+   not counted) never become a curve. Neighbouring pieces that agree are merged; then all pieces are fitted jointly on
+   the exact integral (Gauss-Newton, Huber-like weights at 10 ms), each boundary is moved up to two bars either way if
+   the joint error falls, and tempos are snapped to whole numbers (else two decimals) when the snap moves no bar line
+   more than 10 ms, the origin refitted after.
+4. **A continuous curve is preferred.** If the map has a ramp, the same pieces are fitted again with the curve held
+   continuous at each ramp's ends (the ramp starts on the tempo before it and ends on the tempo after it; two
+   constants may still meet with a step), the boundaries searched together, two bars either way; if that fit stays
+   within the 20 ms of step 3 it is kept. Fewer numbers, and the few late beats a tracker reports near a ramp's end no
+   longer bend the ramp's ends away from the tempos either side (Beat This!'s beats of the ramp fixture, on 20 ms
+   frames, otherwise gave `120.23 -> 130.23 over 7 bars` and a step to 132, 1.0% off, with a smaller residual than the
+   truth's).
+5. **One tempo stays one tempo.** A map that never moves a bar line more than 20 ms from the best single tempo is
+   that tempo, whatever its pieces: the 16-beat window catches a passage where a tracker sits a little late (on the
+   private test track, Beat This!'s beats pass the 20 ms against one tempo in a single short passage, and a whole-track
+   ramp too gentle to move any bar line 20 ms hid it; that ramp would have warped every bar for nothing). If the map is constant, nothing below changes: without a beats file the grid is
+   exactly section 10's and section 11's (tracker tempo, voted downbeat), so no steady recovery regresses. With a
+   beats file, the file decides that the tempo is one and which beat starts a bar, and the bars are laid on the crate's
+   tracker's beats when the two agree (the same tempo within 0.2%, the file's first downbeat within an eighth of a beat
+   of a tracker beat): the tracker's beats sit on the onsets the analysis reads, to the sample, while Beat This!
+   reports beats on 20 ms frames. On the private test track the file's grid as it is (the same bars, a small fraction
+   of a step from the tracker's) cost the crate's judge 0.613 -> 0.569 on the mix (drums 0.526 -> 0.456); on the tracker's beats
+   the grid is iteration 4's. When the two disagree (a tracker on the off-beats), the file's grid stands. A map that
+   moves is never treated as a render at one tempo.
+
+### Analysis on a steady grid, a program on the curve
+
+When the map moves, every channel and the mix are **warped to a steady grid** at the map's mean tempo before analysis:
+step by step (a 16th of a bar), each step's audio is shifted by a whole number of frames so that its start lands on the
+steady step, and neighbouring steps are joined with a raised-cosine crossfade of 96 frames that ends before the next
+step's own onset. Pitch is untouched (no resampling) and every onset stays where the map says it is in its bar. Bar
+types, notes, sound, sections and rhythm then run unchanged on the warped audio; the scores compare the recovery with
+the original audio, not the warped one, bar by bar through both maps.
+
+The program says the map with F3's lines (top level, before the decks):
+
+```
+tempo 120
+at bar 8: tempo 120 -> 132 over 8 bars
+```
+
+and the report JSON records it (`tempo_map`: constant or not, the origin, the bars, the pieces, the F3 lines, the
+source of the beats, how many, the outliers, the residual rms and the largest smoothed residual). The program is checked to
+parse and its length through its map is compared with the map's (the largest bar-line difference is logged).
+
+`beatscript render` plays a program with a tempo curve at its first tempo (section 6), so it cannot be the forward
+model for one. A program whose tempo moves is rendered in process by the desktop's offline render
+(`djhost::beatscript_render::arrangement_bars` played by `render_arrangement`, cut to the program's length through its
+map), which follows the curve; every other program still goes through `beatscript render`, as before. No other crate
+changed.
+
+### CC0 fixtures and tests
+
+`fixtures/tempo-ramp.beatscript` (120 for 8 bars, a ramp to 132 over 8 bars, 132 to bar 32) and
+`fixtures/tempo-step.beatscript` (124, then 130 from bar 12, 24 bars) are rendered on the curve and recovered from
+their mix as audio that is not a render (`tests/tempo_map.rs`):
+
+| fixture | truth | recovered map (crate's tracker, from the mix) | worst tempo error (per beat) | worst bar line |
+|---|---|---|---|---|
+| tempo-ramp | 120; bar 8: 120 -> 132 over 8 bars; 32 bars | 120; bar 8: 120 -> 132 over 8 bars (3 pieces) | 0.000% | 5.7 ms |
+| tempo-step | 124; bar 12: 130; 24 bars | 124; bar 12: 130 (2 pieces) | 0.000% | 1.8 ms |
+
+The bar 0 of both is found by the audio vote on the warped mix; the residual rms of the beats about the map is 2.2 ms
+and 1.5 ms. The F3 lines each writes make a program that checks and is as long as the map to the millisecond (60.34 s
+and 45.38 s). Before the vote, the step's first fit (bar phase not yet known) put its pieces at 124.09 and 130.10: the
+lattice was a beat off the bar lines, so the step fell inside a bar; with the phase voted, the fit is exact. On the unit
+test's synthetic ramp (with jitter), the recursive split first ended the ramp a bar early (0.57% off at bar 15);
+moving each boundary to where the joint error is least fixed it.
+
+`steady_renders_have_one_tempo`: first-beat, multi-arrange, trance-138, instrumentation, rests-and-holds and
+offbeat-hats come out as one tempo, with no warp, both as renders and as other audio. `first_beat_round_trips` stays
+L0 sample-identical; `downbeat_after_a_cut` stays 12 of 12.
+
+With the beats Beat This! wrote for the renders (`fixtures/beats/`, `a_beats_file_puts_the_bars_on_the_beats`):
+
+| fixture | crate's tracker | Beat This!'s beats file |
+|---|---|---|
+| offbeat-hats (open hats on the off-beats only) | 124, first downbeat 246 ms off a bar line (half a beat: it tracks the hats) | 124, first downbeat 8 ms off a bar line |
+| rests-and-holds (its tracker's beats right, its bars a beat off) | 124, first downbeat 486 ms off a bar line (three beats into a bar) | 124 on the tracker's beats, first downbeat on the bar line (0 ms) |
+| tempo-ramp | exact, bar lines within 5.7 ms | exact (120; bar 8: 120 -> 132 over 8 bars), bar lines within 11.5 ms, residual rms 8.0 ms |
+| tempo-step | exact, bar lines within 1.8 ms | exact (124; bar 12: 130), bar lines within 2.5 ms, residual rms 10.2 ms |
+
+Beat This! reports beats on 20 ms frames, so its residuals are larger than the crate's tracker's on a render; its
+gain is the bar phase (rests-and-holds) and audio like offbeat-hats, where the onsets are not on the beats.
+
+A whole recovery of the ramp from its mix (`a_ramp_round_trips_on_its_map`, about 3 minutes on gir) writes
+`tempo 120` / `at bar 8: tempo 120 -> 132 over 8 bars`, checks, and its program's bar lines are within 0.0 ms of the
+map's; the judge's mix S is 0.899 (spec 0.94, tim 0.83, rhy 0.93, harm 0.90), the per-section match 0.87.
+
+All acceptance tests on gir with this commit: `first_beat_round_trips` (L0 sample-identical), `downbeat_after_a_cut`
+(12 of 12, the largest error 13 ms), `multi_arrange_sections`, `sections_follow_the_stems`,
+`tonal_rhythm_follows_the_stems` (mix S 0.674, bass onset F 1.00, as in iteration 4) and the four of
+`tests/tempo_map.rs`.
+
+### Results on the private track (aggregates only)
+
+With the captain's Beat This! beats file (`--beats`), the map comes out **constant** (one tempo, the bar phase voted
+by the file's downbeats, which agree with the audio's vote), and the bars on the tracker's beats are iteration 4's grid
+to the sample. The recovered program and its render are byte-identical to iteration 4's (iteration 4 merged, re-run by
+the captain), so the scores are unchanged:
+
+| | iteration 4 (merged) | iteration 5 run 1: the file's grid as it is | iteration 5 run 2 (this commit) |
+|---|---|---|---|
+| map | one tempo | one tempo | one tempo |
+| captain's scorer, mix S, lag 0.5 / 0.1 | 0.624 / 0.635 | not scored | 0.624 / 0.635 |
+| drums / bass / other S | 0.570 / 0.548 / 0.539 | not scored | 0.570 / 0.548 / 0.539 |
+| vocals S, lag 0.5 / 0.1 | 0.377 / 0.383 | not scored | 0.377 / 0.383 |
+| crate's judge: mix / drums / bass / other / vocals | 0.613 / 0.526 / 0.363 / 0.537 / 0.268 | 0.569 / 0.456 / 0.361 / 0.509 / 0.228 | 0.613 / 0.526 / 0.363 / 0.537 / 0.268 |
+
+Run 1 (before the rule of step 5 that lays a constant file's bars on the tracker's beats) is what that rule is for: the
+same bars a fraction of a step later cost the crate's judge 0.044 on the mix, most of it in the timbre of the drums
+and the other stem (the sound fit chooses differently on a grid that sits off the onsets). Before that, a first fit
+of the same file was a whole-track ramp too gentle to move a bar line 20 ms, which the rule of step 5 (a map within
+20 ms of one tempo is one tempo) now refuses. A recovery takes about an hour at `--jobs 2`, niced, as iteration 4's;
+the map adds seconds. The track has no drift for the map to find, so iteration 5 cannot raise its score: what it
+shows is that the map costs this track nothing.
+
+### Open (iteration 5)
+
+- **A tempo curve inside sections.** The F3 lines are written at the top level, before the decks; a recovered song with
+  sections and an arrange plays them over the whole arrangement (checked on the ramp fixture, whose recovery is one
+  section). A curve that belongs to one section (a ramp in a build that repeats) is not yet written per section.
+- **The warp is step-synchronous.** It moves each sixteenth by whole frames and crossfades the joins: right for
+  percussive and plucked parts, audible on a held pad across a strong ramp. A phase vocoder per bar (or rendering the
+  candidates on the curve instead of warping the source) is the cleaner forward model when the curve is steep.
+- **Beat This! is run by hand.** `bt_beats.py` writes the files the crate reads; a recovery does not call it. Its beats
+  sit on 20 ms frames, which is fine for the map (the fit averages them) but is the floor of its bar lines.
+- **The length-based render grid** picks 186 bpm x 24 bars for `rests-and-holds` (onset contrast at 1.5 times the
+  tempo), so that fixture is never treated as an exact render; this predates iteration 5 (the tracker's 124 then
+  wins) and is left as it is.
+- **A swung or rubato source** (a human player) has beats that are not on a smooth curve at all; the 20 ms rule keeps
+  it at one tempo where it should perhaps follow each bar. Not tested: every fixture here is a render.

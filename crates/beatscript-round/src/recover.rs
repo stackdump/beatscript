@@ -28,6 +28,7 @@ use crate::song::{self, Pattern, Song};
 use crate::sound;
 use crate::spec::{band_weights, spec_of, Spec, HOP, NFFT};
 use crate::structure::{self, SegCosts, REST};
+use crate::tempomap::{self, Map};
 use crate::vel;
 use crate::wav::Pcm;
 
@@ -64,6 +65,9 @@ pub struct Options {
     pub activity: bool,
     /// Fit the tonal parts' onsets, rests and holds to their stems (`rhythm`, in the sound fit; section 14).
     pub rhythm: bool,
+    /// Per-beat times from outside the crate (`--beats`, e.g. Beat This!), for the tempo map (section 15); the crate's
+    /// own tracker gives them when there are none.
+    pub beats: Option<crate::tempomap::Beats>,
 }
 
 impl Default for Options {
@@ -89,6 +93,7 @@ impl Default for Options {
             dynamics: true,
             activity: true,
             rhythm: true,
+            beats: None,
         }
     }
 }
@@ -143,6 +148,8 @@ pub struct Report {
     pub judged: Vec<(String, perceptual::judge::Judged)>,
     /// The recovered program rendered (44.1 kHz), aligned with `origin`.
     pub render: Pcm,
+    /// The tempo map (section 15): one tempo, or the curve the program writes.
+    pub map: Map,
     pub log: Vec<String>,
 }
 
@@ -1285,6 +1292,11 @@ pub struct Analysis {
     /// sections of audio that is not a render (`Options::activity`).
     pub act: Vec<Activity>,
     pub use_activity: bool,
+    /// The tempo map of the input (section 15).
+    pub map: Map,
+    /// Where the map moves: each channel's audio and the mix warped to a steady grid at `bpm` (bar `b` at `origin + b *
+    /// bf`), in the order of the channels. Everything above is read off these.
+    pub warped: Option<(Vec<Pcm>, Pcm)>,
 }
 
 impl Analysis {
@@ -1339,6 +1351,13 @@ pub fn seg_costs(exact: bool) -> SegCosts {
     c
 }
 
+/// The tempo the onsets give, as `onset::Tempo`, for a tempo and one beat's time (seconds).
+fn tempo_at(ons: &onset::Onsets, bpm: f64, beat_secs: f64) -> onset::Tempo {
+    let period = 60.0 * onset::FPS / bpm;
+    let phase = ons.sample_frame(beat_secs * 44100.0).rem_euclid(period);
+    onset::Tempo { period, phase, bpm, contrast: 0.0, log: Vec::new() }
+}
+
 /// Grid, bars and bar types of a track (the mix gives the grid; each channel its own bar types).
 pub fn analyze(channels: &[Channel], mix: &Pcm, opts: &Options) -> Result<Analysis, String> {
     let mut log: Vec<String> = Vec::new();
@@ -1354,10 +1373,43 @@ pub fn analyze(channels: &[Channel], mix: &Pcm, opts: &Options) -> Result<Analys
             say(&mut log, v, l.clone());
         }
     }
+    // 0. Per-beat times and the tempo map they make (section 15): from a beats file, else the crate's tracker.
+    let beats = match &opts.beats {
+        Some(b) => Some(b.clone()),
+        None => tracked.as_ref().map(|t| tempomap::track(&ons, t)),
+    };
+    // a knob for diagnosis: BEATSCRIPT_ROUND_DUMP_BEATS=FILE writes the beats (seconds, weight)
+    if let (Ok(p), Some(b)) = (std::env::var("BEATSCRIPT_ROUND_DUMP_BEATS"), beats.as_ref()) {
+        let _ = std::fs::write(&p, b.times.iter().zip(&b.weight).map(|(t, w)| format!("{t:.4} {w:.3}\n")).collect::<String>());
+    }
+    let ix = beats.as_ref().and_then(tempomap::index);
+    let source = beats.as_ref().map_or("none".to_string(), |b| b.source.clone());
+    let secs = mix.frames() as f64 / 44100.0;
+    let provisional = ix.as_ref().map(|ix| tempomap::fit(ix, tempomap::first_downbeat(ix, 0), 0, None, &source));
+    if let Some(m) = &provisional {
+        say(&mut log, v, format!("tempo map (bar phase not yet voted): {}", m.text()));
+    }
+    let moving = provisional.as_ref().map_or(false, |m| !m.is_constant());
+    // the stems the downbeat vote reads: the drum stem's onsets and the tonal stems' sum
+    let vote_inputs = |chs: &[&Pcm], names: &[&str], mixm: &[f32]| -> (Option<onset::Onsets>, Vec<f32>) {
+        let drum_ons = names.iter().position(|n| *n == "drums").map(|i| onset::onsets(&onset::mono(&chs[i].samples), 44100.0));
+        let tonal: Vec<usize> = (0..names.len()).filter(|i| names[*i] == "bass" || names[*i] == "other").collect();
+        let harm: Vec<f32> = if tonal.is_empty() {
+            mixm.to_vec()
+        } else {
+            let ms: Vec<Vec<f32>> = tonal.iter().map(|i| onset::mono(&chs[*i].samples)).collect();
+            (0..ms.iter().map(|m| m.len()).max().unwrap_or(0)).map(|i| ms.iter().map(|m| m.get(i).copied().unwrap_or(0.0)).sum()).collect()
+        };
+        (drum_ons, harm)
+    };
+    let names: Vec<&str> = channels.iter().map(|c| c.name.as_str()).collect();
 
     // 1. The grid.
     let mut exact = false;
-    let render_grid = if opts.perceptual { None } else { pick_render_grid(mix, tracked.as_ref().map(|t| t.bpm), &mut log) };
+    let render_grid = if opts.perceptual || moving { None } else { pick_render_grid(mix, tracked.as_ref().map(|t| t.bpm), &mut log) };
+    if moving && !opts.perceptual {
+        say(&mut log, v, "the beats' tempo moves: not a render at one tempo".into());
+    }
     if let Some(g) = render_grid {
         let agrees = match &tracked {
             Some(t) => [0.5, 1.0, 2.0].iter().any(|m| (t.bpm * m / g.bpm - 1.0).abs() < 0.03),
@@ -1369,32 +1421,164 @@ pub fn analyze(channels: &[Channel], mix: &Pcm, opts: &Options) -> Result<Analys
             say(&mut log, v, format!("the length fits {} bpm x {} bars, but the onsets say {:.2} bpm: not a render", g.bpm, g.bars, tracked.as_ref().unwrap().bpm));
         }
     }
-    let (bpm, origin, nbars) = if exact {
+    let mut warped: Option<(Vec<Pcm>, Pcm)> = None;
+    let stats = |m: &mut Map| {
+        if let Some(p) = &provisional {
+            m.source = p.source.clone();
+            m.beats = p.beats;
+            m.outliers = p.outliers;
+            m.rms_ms = p.rms_ms;
+            m.dev_ms = p.dev_ms;
+        }
+    };
+    let (bpm, origin, nbars, map) = if exact {
         let g = render_grid.unwrap();
         say(&mut log, v, format!("grid: a beatscript render, {} bpm, {} bars from frame 0", g.bpm, g.bars));
-        (g.bpm, 0.0, g.bars as usize)
+        let mut m = Map::constant(g.bpm, 0.0, g.bars as usize, "the render's length");
+        stats(&mut m);
+        m.source = format!("the render's length ({})", m.source);
+        (g.bpm, 0.0, g.bars as usize, m)
     } else {
-        let t = tracked.clone().ok_or("no beat found (too short or no onsets)")?;
-        // The downbeat by a vote over cues (`onset::downbeat_vote`): the drum stem's backbeat and kick, the tonal
-        // stems' chord changes; the mix stands in for a stem that is not given.
-        let drum_ons = channels.iter().find(|c| c.name == "drums").map(|c| onset::onsets(&onset::mono(&c.pcm.samples), 44100.0));
-        let tonal: Vec<&Channel> = channels.iter().filter(|c| c.name == "bass" || c.name == "other").collect();
-        let harm: Vec<f32> = if tonal.is_empty() {
-            mono.clone()
-        } else {
-            let ms: Vec<Vec<f32>> = tonal.iter().map(|c| onset::mono(&c.pcm.samples)).collect();
-            (0..ms.iter().map(|m| m.len()).max().unwrap_or(0)).map(|i| ms.iter().map(|m| m.get(i).copied().unwrap_or(0.0)).sum()).collect()
+        // the tempo map's pieces, the bar phase, and whether the map still moves once the bars are on it
+        let file_vote = ix.as_ref().map(tempomap::vote_downbeats);
+        if let (Some(ix), Some((p, c, a))) = (ix.as_ref(), file_vote.as_ref()) {
+            if ix.down.is_some() {
+                say(&mut log, v, format!("downbeats of the beats file per beat phase: {c:?}; {}", match p { Some(p) => format!("phase {p}"), None => format!("undecided between {a:?}: the audio votes") }));
+            }
+        }
+        let (file_phase, allowed) = file_vote.map_or((None, vec![0, 1, 2, 3]), |(p, _, a)| (p, a));
+        let fit_at = |ph: usize| -> Option<Map> {
+            let ix = ix.as_ref()?;
+            let k0 = tempomap::first_downbeat(ix, ph);
+            let m = tempomap::fit(ix, k0, ph, None, &source);
+            let n = tempomap::whole_bars(&m, secs);
+            Some(tempomap::fit(ix, k0, ph, Some(n), &source))
         };
-        let (d, vote) = onset::downbeat_vote(&ons, &t, drum_ons.as_ref(), &harm);
-        let bf = 240.0 / t.bpm * 44100.0;
-        let n = ((mix.frames() as f64 - d.first_sample) / bf).floor() as usize;
-        say(&mut log, v, format!("downbeat vote (phases from the first beat): {}", vote.text()));
-        say(&mut log, v, format!("grid: tracked {} bpm, first downbeat at {:.3} s (beat phase {} of 4), {n} whole bars", t.bpm, d.first_sample / 44100.0, d.phase4));
-        (t.bpm, d.first_sample, n)
+        let audio_phase = |m: &Map, chs: &[&Pcm], mixp: &Pcm, bpm: f64, origin_s: f64, log: &mut Vec<String>| -> usize {
+            let mm = onset::mono(&mixp.samples);
+            let o = onset::onsets(&mm, 44100.0);
+            let t = tempo_at(&o, bpm, origin_s);
+            let (drum_ons, harm) = vote_inputs(chs, &names, &mm);
+            let (_, vote) = onset::downbeat_vote(&o, &t, drum_ons.as_ref(), &harm);
+            // the vote's phases are counted from the lattice's first beat; bar 0 is a whole number of beats from it
+            let first_beat = (o.sample_frame(origin_s * 44100.0) - t.phase) / t.period;
+            let shift = (first_beat.round() as i64).rem_euclid(4) as usize;
+            let rel = |r: usize| (r + shift) % 4;
+            let best = (0..4).filter(|r| allowed.contains(&((m.phase4 + *r) % 4))).max_by(|a, b| vote.total[rel(*a)].partial_cmp(&vote.total[rel(*b)]).unwrap()).unwrap_or(0);
+            say(log, v, format!("downbeat vote on the map's beats (phases from bar 0): {}", vote.text()));
+            (m.phase4 + best) % 4
+        };
+        let warp_all = |m: &Map, bpm: f64, x0: usize, which: &dyn Fn(&str) -> bool| -> (Vec<Option<Pcm>>, Pcm) {
+            let bf = 240.0 / bpm * 44100.0;
+            let ws: Vec<Option<Pcm>> = channels.iter().map(|c| which(&c.name).then(|| tempomap::warp(&c.pcm, m, bf, x0))).collect();
+            (ws, tempomap::warp(mix, m, bf, x0))
+        };
+        let grid_of = |m: &Map| -> (f64, usize) { ((m.mean_bpm() * 100.0).round() / 100.0, (m.origin * 44100.0).round().max(0.0) as usize) };
+        let mut moving_map: Option<Map> = None;
+        if moving {
+            let mut map = fit_at(file_phase.unwrap_or(0)).ok_or("no beats to make a tempo map of")?;
+            if file_phase.is_none() {
+                // the audio votes the bar phase on the map's beats, warped to a steady grid
+                let (b, x0) = grid_of(&map);
+                let (ws, wm) = warp_all(&map, b, x0, &|n| n == "drums" || n == "bass" || n == "other");
+                let chs: Vec<&Pcm> = channels.iter().zip(&ws).map(|(c, w)| w.as_ref().unwrap_or(&c.pcm)).collect();
+                let ph = audio_phase(&map, &chs, &wm, b, x0 as f64 / 44100.0, &mut log);
+                if ph != map.phase4 {
+                    map = fit_at(ph).unwrap();
+                }
+            }
+            if map.is_constant() {
+                say(&mut log, v, format!("tempo map: one tempo once the bars are voted ({})", map.text()));
+            } else {
+                moving_map = Some(map);
+            }
+        }
+        match moving_map {
+            Some(map) => {
+                let (b, x0) = grid_of(&map);
+                say(&mut log, v, format!("tempo map: {}", map.text()));
+                say(&mut log, v, format!("grid: the map's bars warped to a steady {} bpm (bar 0 at {:.3} s), {} whole bars", crate::model::tempo_text(b), x0 as f64 / 44100.0, map.nbars));
+                let (ws, wm) = warp_all(&map, b, x0, &|_| true);
+                warped = Some((ws.into_iter().map(|w| w.unwrap()).collect(), wm));
+                (b, x0 as f64, map.nbars, map)
+            }
+            None if opts.beats.is_none() => {
+                // one tempo, from the crate's tracker: the grid as it always was (section 10, the downbeat by section 11's vote)
+                let t = tracked.clone().ok_or("no beat found (too short or no onsets)")?;
+                let chs: Vec<&Pcm> = channels.iter().map(|c| &c.pcm).collect();
+                let (drum_ons, harm) = vote_inputs(&chs, &names, &mono);
+                let (d, vote) = onset::downbeat_vote(&ons, &t, drum_ons.as_ref(), &harm);
+                let bf = 240.0 / t.bpm * 44100.0;
+                let n = ((mix.frames() as f64 - d.first_sample) / bf).floor() as usize;
+                say(&mut log, v, format!("downbeat vote (phases from the first beat): {}", vote.text()));
+                say(&mut log, v, format!("grid: tracked {} bpm, first downbeat at {:.3} s (beat phase {} of 4), {n} whole bars", t.bpm, d.first_sample / 44100.0, d.phase4));
+                let mut m = Map::constant(t.bpm, d.first_sample / 44100.0, n, "");
+                stats(&mut m);
+                (t.bpm, d.first_sample, n, m)
+            }
+            None => {
+                // one tempo, from the beats file: its tempo, and the bar phase its downbeats vote (else the audio's)
+                let ph = match file_phase {
+                    Some(p) => p,
+                    None => {
+                        let m0 = fit_at(0).ok_or("no beats to make a tempo map of")?;
+                        let b = m0.constant_bpm().unwrap_or(m0.mean_bpm());
+                        let chs: Vec<&Pcm> = channels.iter().map(|c| &c.pcm).collect();
+                        audio_phase(&m0, &chs, mix, b, m0.origin, &mut log)
+                    }
+                };
+                let mut map = fit_at(ph).ok_or("no beats to make a tempo map of")?;
+                say(&mut log, v, format!("tempo map: {}", map.text()));
+                let b = map.constant_bpm().unwrap_or_else(|| map.mean_bpm());
+                let first = (map.origin * 44100.0).max(0.0);
+                // the bars where the file puts them, on the crate's tracker's beats when the two agree: the tracker's
+                // beats sit on the onsets the analysis reads (to the sample), a tracker such as Beat This! reports beats
+                // on frames (20 ms) and a little late or early of them; the file still decides the tempo is one and
+                // which beat is the bar's first. When they disagree (more than an eighth of a beat apart, or another
+                // tempo: a tracker on the off-beats), the file's grid stands.
+                let beat = 60.0 / b * 44100.0;
+                let on_tracker = tracked.as_ref().filter(|t| (t.bpm / b - 1.0).abs() < 0.002).and_then(|t| {
+                    let j = ((ons.sample_frame(first) - t.phase) / t.period).round();
+                    let mut c = ons.frame_sample(t.phase + j * t.period);
+                    if (c - first).abs() >= beat / 8.0 {
+                        return None;
+                    }
+                    let bf = 240.0 / t.bpm * 44100.0;
+                    if c < 0.0 && c > -beat / 8.0 {
+                        c = 0.0; // a hair before the start (an encoder's delay, the tracker's window): the first bar
+                    }
+                    while c < 0.0 {
+                        c += bf;
+                    }
+                    Some((t.bpm, c, ((mix.frames() as f64 - c) / bf).floor() as usize))
+                });
+                match on_tracker {
+                    Some((tb, c, n)) => {
+                        say(&mut log, v, format!("grid: {} bpm, the bars of the beats file on the tracker's beats (they agree: {:.1} ms apart), first downbeat at {:.3} s (beat phase {ph} of 4), {n} whole bars", crate::model::tempo_text(tb), (c - first).abs() / 44.1, c / 44100.0));
+                        let src = map.source.clone();
+                        let (beats, outliers, rms, dev) = (map.beats, map.outliers, map.rms_ms, map.dev_ms);
+                        map = Map::constant(tb, c / 44100.0, n, &format!("{src}, on the tracker's beats"));
+                        (map.beats, map.outliers, map.rms_ms, map.dev_ms, map.phase4) = (beats, outliers, rms, dev, ph);
+                        (tb, c, n, map)
+                    }
+                    None => {
+                        say(&mut log, v, format!("grid: {} bpm from the beats, first downbeat at {:.3} s (beat phase {ph} of 4), {} whole bars", crate::model::tempo_text(b), first / 44100.0, map.nbars));
+                        (b, first, map.nbars, map)
+                    }
+                }
+            }
+        }
     };
     if nbars == 0 {
         return Err("shorter than a bar".into());
     }
+    // what the rest is read off: the input, or where the map moves its warp to a steady grid
+    let eff: Vec<Channel> = match &warped {
+        Some((ws, _)) => channels.iter().zip(ws).map(|(c, w)| Channel { name: c.name.clone(), pcm: w.clone(), roles: c.roles.clone() }).collect(),
+        None => Vec::new(),
+    };
+    let channels: &[Channel] = if warped.is_some() { &eff } else { channels };
+    let mix: &Pcm = warped.as_ref().map_or(mix, |w| &w.1);
     let bf = 240.0 / bpm * 44100.0;
     let grid_all = Grid { bpm, bars: nbars as u32 };
     let starts: Vec<f64> = (0..nbars).map(|b| if exact { grid_all.pos(b as u32, 0) as f64 } else { origin + b as f64 * bf }).collect();
@@ -1453,7 +1637,7 @@ pub fn analyze(channels: &[Channel], mix: &Pcm, opts: &Options) -> Result<Analys
         say(&mut log, v, format!("activity {} (loud level {:.1} dB; . off, q quiet, L loud): {}", a.name, a.ref_db, a.text()));
         say(&mut log, v, format!("activity {} held (- out, # in the passage): {}", a.name, a.held_text()));
     }
-    Ok(Analysis { log, exact, tracked_bpm: tracked.map(|t| t.bpm), bpm, origin, nbars, starts, bf, feats, clus, mix_labels, nov, act, use_activity: opts.activity })
+    Ok(Analysis { log, exact, tracked_bpm: tracked.map(|t| t.bpm), bpm, origin, nbars, starts, bf, feats, clus, mix_labels, nov, act, use_activity: opts.activity, map, warped })
 }
 
 /// Recover a whole track from its channels (the mix alone, or stems, each recovered with its own roles; the stems'
@@ -1463,7 +1647,23 @@ pub fn recover_song(channels: Vec<Channel>, mix: &Pcm, cli: &BeatscriptCli, opts
     let an = analyze(&channels, mix, opts)?;
     let v = opts.verbose;
     let struct_seg = an.label_sections();
-    let Analysis { mut log, exact, tracked_bpm, bpm, origin, nbars, starts, bf, feats: _, clus, mix_labels: _, nov, act, use_activity } = an;
+    let Analysis { mut log, exact, tracked_bpm, bpm, origin, nbars, starts, bf, feats: _, clus, mix_labels: _, nov, act, use_activity, map, warped } = an;
+    // Where the map moves (section 15) the recovery runs on the audio warped to a steady grid; the originals are kept
+    // to score the program, whose tempo lines follow the map, against.
+    let mut channels = channels;
+    let orig_mix: &Pcm = mix;
+    let mut orig_pcms: Vec<Pcm> = Vec::new();
+    let warped_mix: Option<Pcm> = match warped {
+        Some((ws, wm)) => {
+            for (c, w) in channels.iter_mut().zip(ws) {
+                orig_pcms.push(std::mem::replace(&mut c.pcm, w));
+            }
+            Some(wm)
+        }
+        None => None,
+    };
+    let moving = warped_mix.is_some();
+    let mix: &Pcm = warped_mix.as_ref().unwrap_or(mix);
     let mono = onset::mono(&mix.samples);
 
     let grid_all = Grid { bpm, bars: nbars as u32 };
@@ -1734,19 +1934,48 @@ pub fn recover_song(channels: Vec<Channel>, mix: &Pcm, cli: &BeatscriptCli, opts
         return Err(format!("the recovered program does not check after the sound fit (a bug):\n{draft}"));
     }
 
+    // 4d. The tempo map (section 15): where it moves, the program says it in F3's lines, and is scored from here on
+    // against the input as it is (not warped).
+    let mut tempo_note: Option<String> = None;
+    let (origin, mono) = if moving {
+        song.tempo_lines = map.lines();
+        let text = song::emit(&song);
+        let (ok, _) = beatscript::check(&text)?;
+        if !ok {
+            return Err(format!("the recovered program does not check with its tempo lines (a bug):\n{text}"));
+        }
+        let (bars_s, _) = beatscript::tempo_curve(&text).ok_or("the tempo lines make no curve (a bug)")?;
+        let worst = (0..=nbars).map(|b| (bars_s[b.min(bars_s.len() - 1)] - map.secs(b as f64)).abs()).fold(0f64, f64::max);
+        let note = format!("tempo map: {}; the program's lines: {}; its bar lines are within {:.1} ms of the map's", map.text(), map.lines().join(" / "), worst * 1000.0);
+        say(&mut log, v, note.clone());
+        tempo_note = Some(note);
+        ((map.origin * 44100.0).max(0.0), onset::mono(&orig_mix.samples))
+    } else {
+        (origin, mono)
+    };
+    // the bar lines: of the input, and of the render (the program's own map where it has one)
+    let curve: Option<Vec<f64>> = if moving { beatscript::tempo_curve(&song::emit(&song)).map(|c| c.0) } else { None };
+    let bfp = 240.0 / bpm * 44100.0;
+    let in_bar = |b: usize| -> f64 { if moving { map.at(b as f64) * 44100.0 } else { origin + b as f64 * bf } };
+    let out_bar = |b: usize| -> f64 {
+        match &curve {
+            Some(c) => c[b.min(c.len() - 1)] * 44100.0,
+            None => b as f64 * bfp,
+        }
+    };
+
     // 5. Render it and score it.
-    let render = cli.render(&draft)?;
+    let render = cli.render(&draft_with(&song))?;
     let fa = Features::of(&mono, 44100.0);
     let fb = Features::of(&onset::mono(&render.samples), 44100.0);
-    let bfp = 240.0 / bpm * 44100.0;
     let mut sections = Vec::new();
     for (i, j, d) in &seg.sections {
-        let s = perceptual::score(&fa, &fb, origin + *i as f64 * bf, origin + *j as f64 * bf, *i as f64 * bfp, *j as f64 * bfp);
+        let s = perceptual::score(&fa, &fb, in_bar(*i), in_bar(*j), out_bar(*i), out_bar(*j));
         sections.push(SectionReport { name: song::section_name(*d), start: *i, end: *j, scores: s });
     }
-    let overall = perceptual::score(&fa, &fb, origin, origin + nbars as f64 * bf, 0.0, nbars as f64 * bfp);
+    let overall = perceptual::score(&fa, &fb, in_bar(0), in_bar(nbars), 0.0, out_bar(nbars));
     // the captain's scorer's terms (`perceptual::judge`) over the song's sections, the mix and each stem
-    let jsec: Vec<(usize, usize)> = seg.sections.iter().map(|(i, j, _)| (perceptual::judge::frame_of(*i as f64 * bf), perceptual::judge::frame_of(*j as f64 * bf))).collect();
+    let jsec: Vec<(usize, usize)> = seg.sections.iter().map(|(i, j, _)| (perceptual::judge::frame_of(out_bar(*i)), perceptual::judge::frame_of(out_bar(*j)))).collect();
     let jmix = {
         let ja = perceptual::judge::JFeat::of(&mono);
         let jb = perceptual::judge::JFeat::of(&onset::mono(&render.samples));
@@ -1773,25 +2002,25 @@ pub fn recover_song(channels: Vec<Channel>, mix: &Pcm, cli: &BeatscriptCli, opts
                 continue;
             }
             let r = cli.render(&text)?;
-            let fc = Features::of(&onset::mono(&ch.pcm.samples), 44100.0);
+            let target: &Pcm = if moving { &orig_pcms[ci] } else { &ch.pcm };
+            let fc = Features::of(&onset::mono(&target.samples), 44100.0);
             let fr = Features::of(&onset::mono(&r.samples), 44100.0);
-            let s = perceptual::score(&fc, &fr, origin, origin + nbars as f64 * bf, 0.0, nbars as f64 * bfp);
+            let s = perceptual::score(&fc, &fr, in_bar(0), in_bar(nbars), 0.0, out_bar(nbars));
             say(&mut log, v, format!("stem {} alone: {}", ch.name, s.text()));
             if !exact {
-                let ja = perceptual::judge::JFeat::of(&onset::mono(&ch.pcm.samples));
+                let ja = perceptual::judge::JFeat::of(&onset::mono(&target.samples));
                 let jb = perceptual::judge::JFeat::of(&onset::mono(&r.samples));
                 let j = perceptual::judge::judge(&ja, &jb, perceptual::judge::frame_of(origin), 0, &jsec, perceptual::judge::MAX_LAG);
                 say(&mut log, v, format!("judge, stem {} alone: {}", ch.name, j.text()));
                 judged.push((ch.name.clone(), j));
             }
             channel_scores.push((ch.name.clone(), s));
-            let _ = ci;
         }
     }
 
     let l0 = if exact { Some(score::l0(mix, &render)) } else { None };
     let same = match reference {
-        Some(r) => Some(beatscript::same_as(&draft, r)?),
+        Some(r) => Some(beatscript::same_as(&song::emit(&song), r)?),
         None => None,
     };
 
@@ -1806,11 +2035,15 @@ pub fn recover_song(channels: Vec<Channel>, mix: &Pcm, cli: &BeatscriptCli, opts
         ));
     } else {
         header.push("the input is not a beatscript render: this program approximates it, it does not reproduce it".into());
-        header.push(format!(
-            "grid: {} bpm tracked, first downbeat at {:.3} s (the audio before it is left out), {nbars} bars",
-            crate::model::tempo_text(bpm),
-            origin / 44100.0
-        ));
+        match &tempo_note {
+            Some(n) => header.push(format!("{n}; first downbeat at {:.3} s (the audio before it is left out), {nbars} bars", origin / 44100.0)),
+            None => header.push(format!(
+                "grid: {} bpm {}, first downbeat at {:.3} s (the audio before it is left out), {nbars} bars",
+                crate::model::tempo_text(bpm),
+                if opts.beats.is_some() { "from the beats file" } else { "tracked" },
+                origin / 44100.0
+            )),
+        }
         if channels.len() > 1 {
             header.push(format!("from stems: {}", channels.iter().map(|c| format!("{} -> {}", c.name, c.roles.join("+"))).collect::<Vec<_>>().join(", ")));
         }
@@ -1860,8 +2093,14 @@ pub fn recover_song(channels: Vec<Channel>, mix: &Pcm, cli: &BeatscriptCli, opts
         channel_scores,
         judged,
         render,
+        map,
         log,
     })
+}
+
+/// The program text of a song (a name for `song::emit` where the tempo lines matter to the reader).
+fn draft_with(song: &Song) -> String {
+    song::emit(song)
 }
 
 #[cfg(test)]

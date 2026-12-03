@@ -19,6 +19,7 @@ pub mod song;
 pub mod sound;
 pub mod spec;
 pub mod structure;
+pub mod tempomap;
 pub mod timbre;
 pub mod vel;
 pub mod wav;

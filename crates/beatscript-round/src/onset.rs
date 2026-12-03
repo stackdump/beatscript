@@ -162,7 +162,7 @@ pub struct Tempo {
 }
 
 /// The strength the tracker beats on: full band plus the low band, each scaled to mean 1.
-fn beat_signal(o: &Onsets) -> Vec<f32> {
+pub(crate) fn beat_signal(o: &Onsets) -> Vec<f32> {
     let m = |v: &[f32]| (v.iter().map(|x| *x as f64).sum::<f64>() / v.len().max(1) as f64).max(1e-12);
     let (me, ml) = (m(&o.env), m(&o.low));
     let e: Vec<f32> = o.env.iter().zip(&o.low).map(|(a, b)| (*a as f64 / me + *b as f64 / ml * 0.5) as f32).collect();

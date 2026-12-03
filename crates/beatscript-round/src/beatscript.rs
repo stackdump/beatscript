@@ -1,5 +1,6 @@
 //! The forward model: `beatscript render` as a subprocess (it is a bin crate, and this crate must not
-//! change existing crates), and `beatscript-api` in process for check / nets / same_as.
+//! change existing crates), or, for a program whose tempo moves (F3), the desktop's offline render in process (it
+//! follows the curve; `beatscript render` does not); and `beatscript-api` in process for check / nets / same_as.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -39,8 +40,19 @@ impl BeatscriptCli {
         "beatscript".into()
     }
 
-    /// Render a program to s16 stereo, exactly what `beatscript render` streams.
+    /// Render a program to s16 stereo: what `beatscript render` streams, or, for a program whose tempo moves (F3), what
+    /// the desktop's offline render writes (`beatscript render` runs at the program's first tempo; `djhost`'s render
+    /// follows the curve, docs/beatscript/ext-tempo.md). The two are the same stream for a program whose tempo is one
+    /// number (`beatscript-cli`'s test `the_stream_equals_what_djctl_btw_render_writes`).
     pub fn render(&self, text: &str) -> Result<Pcm, String> {
+        if tempo_curve(text).is_some() {
+            return render_curve(text);
+        }
+        self.render_cli(text)
+    }
+
+    /// `beatscript render`, always (a program's first tempo throughout).
+    pub fn render_cli(&self, text: &str) -> Result<Pcm, String> {
         let id = COUNTER.fetch_add(1, Ordering::Relaxed);
         let file = self.dir.join(format!("p{}-{id}.beatscript", std::process::id()));
         std::fs::write(&file, text).map_err(|e| e.to_string())?;
@@ -132,4 +144,45 @@ pub fn same_as(recovered: &str, original: &str) -> Result<(bool, Vec<String>), S
         }
     }
     Ok((same, lines))
+}
+
+/// The program's tempo map where it moves: (the seconds from the first bar to each bar line 0..=bars, the length in
+/// bars), or None for a program whose tempo is one number (or that does not check).
+pub fn tempo_curve(text: &str) -> Option<(Vec<f64>, u32)> {
+    let env = djhost::beatscript_env::BeatscriptEnv::new(None);
+    let c = djlive::compile::check_with(text, &env.env()).compiled?;
+    let map = c.tempo_map();
+    if !map.drives() {
+        return None;
+    }
+    let bars = c.length_bars()?;
+    Some(((0..=bars).map(|b| map.seconds_at(b)).collect(), bars))
+}
+
+/// The program's length in seconds through its tempo map (`check`'s `length`), and its tempo at each bar line.
+pub fn length(text: &str) -> Option<(f64, Vec<f64>)> {
+    let env = djhost::beatscript_env::BeatscriptEnv::new(None);
+    let c = djlive::compile::check_with(text, &env.env()).compiled?;
+    let bars = c.length_bars()?;
+    Some((c.length_seconds()?, (0..=bars).map(|b| c.tempo_map().bpm_at(b)).collect()))
+}
+
+/// The desktop's offline render (`djhost::beatscript_render::arrangement`, played by `render_arrangement`), which
+/// follows a tempo curve, as s16 stereo at 44.1 kHz.
+pub fn render_curve(text: &str) -> Result<Pcm, String> {
+    use djengine::session::arrangement::Arrangement;
+    use djhost::deck::offline::{render_arrangement, ArrangeRenderOptions};
+    let env = djhost::beatscript_env::BeatscriptEnv::new(None);
+    let c = djlive::compile::check_with(text, &env.env()).compiled.ok_or("the program does not check")?;
+    // as long as `beatscript render` plays it (the desktop's `arrangement` plays a program with no sections 16 bars)
+    let bars = djhost::beatscript_render::program_bars(&c);
+    let (j, beats) = djhost::beatscript_render::arrangement_bars(&c, bars);
+    let (arr, _) = Arrangement::from_json(&j).ok_or("the arrangement does not read back")?;
+    let r = render_arrangement(&arr, ArrangeRenderOptions { sample_rate: SAMPLE_RATE as f64, beats: Some(beats), ..Default::default() });
+    let wav = djengine::session::wav::encode_wav(&r.audio, false);
+    let mut samples: Vec<i16> = wav[44..].chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+    // the program's length through its map, to the frame (`beatscript render`'s is `bars * 240 / bpm` at one tempo)
+    let frames = (c.tempo_map().seconds_at(bars) * SAMPLE_RATE as f64).round() as usize;
+    samples.truncate(frames * 2);
+    Ok(Pcm { sr: SAMPLE_RATE, samples })
 }

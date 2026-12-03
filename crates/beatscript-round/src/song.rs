@@ -40,11 +40,14 @@ pub struct Song<'a> {
     pub sec_lines: BTreeMap<usize, Vec<String>>,
     /// Roles left out of the text (a render of some parts alone, with the same sections).
     pub mute: std::collections::BTreeSet<String>,
+    /// The tempo map's lines (F3: `tempo A -> B over K bars`, `at bar N: tempo X`) in place of `tempo {bpm}`, where the
+    /// source's tempo moves (docs/ROUNDTRIP.md, section 15).
+    pub tempo_lines: Vec<String>,
 }
 
 impl<'a> Song<'a> {
     pub fn new(bpm: f64, roles: Vec<String>, inst: BTreeMap<String, String>, flip: std::collections::BTreeSet<String>, patterns: Vec<Vec<Pattern>>, seg: &'a Segmentation, bars: usize) -> Song<'a> {
-        Song { bpm, header: Vec::new(), roles, inst, flip, patterns, seg, bars, vel: BTreeMap::new(), top: Vec::new(), sec_lines: BTreeMap::new(), mute: Default::default() }
+        Song { bpm, header: Vec::new(), roles, inst, flip, patterns, seg, bars, vel: BTreeMap::new(), top: Vec::new(), sec_lines: BTreeMap::new(), mute: Default::default(), tempo_lines: Vec::new() }
     }
 
     /// The same song with only `roles` written (a role already left out stays out: the sound fit may drop a part).
@@ -68,6 +71,7 @@ impl<'a> Song<'a> {
             top: self.top.clone(),
             sec_lines: self.sec_lines.clone(),
             mute: self.mute.clone(),
+            tempo_lines: self.tempo_lines.clone(),
         }
     }
 
@@ -128,7 +132,14 @@ pub fn emit(song: &Song) -> String {
     for h in &song.header {
         out += &format!("# {h}\n");
     }
-    out += &format!("tempo {}\n", tempo_text(song.bpm));
+    if song.tempo_lines.is_empty() {
+        out += &format!("tempo {}\n", tempo_text(song.bpm));
+    } else {
+        for l in &song.tempo_lines {
+            out += l;
+            out += "\n";
+        }
+    }
     for l in &song.top {
         out += l;
         out += "\n";
