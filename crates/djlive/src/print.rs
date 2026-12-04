@@ -691,6 +691,14 @@ pub fn action(a: &Action) -> String {
         }
         Action::Transport(w) => w.text.clone(),
         Action::Stem { verb, stem } => format!("{} {}", verb.text, stem.text),
+        Action::Clip(c) => {
+            let mut t = format!("row: clip {}", c.name.text);
+            for p in &c.params {
+                t.push(' ');
+                t.push_str(&param(p));
+            }
+            t
+        }
         Action::Loop { beats, .. } => match beats {
             Some(n) => format!("loop {} beats", numn(n)),
             None => "loop off".into(),
