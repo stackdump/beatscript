@@ -1903,6 +1903,14 @@ impl<'a> Parser<'a> {
             let body = self.control_deck_body(head)?;
             return Ok(Line { when, hold, target: None, control: Some(head), body, guard: None });
         }
+        // X2: `row: clip NAME ...`, an audio placement on the loop row (head: a word `row` before a colon, where a target goes)
+        if self.row_head_next() {
+            if let Some((_, sp)) = target {
+                return Err(two_heads(self.span(), sp.text(self.src)));
+            }
+            let c = self.clip_call()?;
+            return Ok(Line { when, hold, target: None, control: None, body: Body::Action(Action::Clip(c)), guard: None });
+        }
         if let Some(body) = self.mixmoves_body(target.map(|(_, sp)| sp))? {
             return Ok(Line { when, hold, target, control: None, body, guard: None });
         }
@@ -1920,9 +1928,14 @@ impl<'a> Parser<'a> {
                 return Err(Diagnostic::error(self.span(), format!("`{}` is a part, and a part needs a deck", self.peek().describe().trim_matches('`')))
                     .help("deck A: kick x ~ x ~"));
             };
-            if let Some((_, ws)) = &when {
-                return Err(Diagnostic::error(*ws, "a pattern plays all the time: a time word cannot hold a part")
-                    .help("use `<a b>` to change over the bars, a `section` to change the pattern over the song, and a `deck A:` line with no time word"));
+            // X1 (docs/BEATSCRIPT.md, "Placed parts"): a part line takes `at POS [for DUR]:`, a literal span inside its section.
+            // Every other time word still cannot hold a part: a pattern plays all the time it is there.
+            if let Some((w, ws)) = &when {
+                if !matches!(w, When::At(_) | When::AtPos(_)) {
+                    let msg = if matches!(w, When::Now) { "a part's span starts with `at`: `for` alone has no start" } else { "a pattern plays all the time: a time word cannot hold a part" };
+                    return Err(Diagnostic::error(*ws, msg)
+                        .help("a part takes `at bar N for M bars:` (a literal span inside its section); use `<a b>` to change over the bars, a `section` to change the pattern over the song, and a `deck A:` line with no time word to play all the time"));
+                }
             }
             let parts = self.parts()?;
             return Ok(Line { when, hold, target, control: None, body: Body::Parts(parts), guard: None });
@@ -1994,6 +2007,43 @@ impl<'a> Parser<'a> {
         }
         let action = self.action()?;
         Ok(Line { when, hold, target, control: None, body: Body::Action(action), guard: None })
+    }
+
+    /// Is the next thing the loop row's head, `row:` (X2)? `row` is no reserved word: it is the head only before a colon in the
+    /// place a target takes, so a section, a let or a def may be named `row`.
+    pub(crate) fn row_head_next(&self) -> bool {
+        self.word_is("row") && self.peek_n(1) == &Tok::Colon
+    }
+
+    /// `row: clip NAME [param=value ...]` (X2): the sample's name, then `crop=A..B`, `gain=`, `fade=`, `route=`, read as a part's
+    /// params are and checked where the line is lowered (compile.rs `clip_effect`).
+    fn clip_call(&mut self) -> R<ClipCall> {
+        let s = self.span();
+        self.bump();
+        self.bump();
+        if !self.word_is("clip") {
+            return Err(self.expected(&["clip"], &format!("`row:` holds an audio placement, `clip NAME`, found {}", self.found())).help("row: clip vox_a crop=32..64 route=vocoder"));
+        }
+        self.bump();
+        let head = s.to(self.prev_span());
+        let name = self.word("the name of a `sample` or `loop` of this program")?;
+        let mut params = Vec::new();
+        while matches!(self.peek(), Tok::Word(w) if w != "when") && self.peek_n(1) == &Tok::Eq {
+            // `fade=10ms`: a number with its unit is the word the registry's `fade` takes
+            if self.word_is("fade") && matches!(self.peek_n(2), Tok::Num { .. }) && matches!(self.peek_n(3), Tok::Unit(u) if u == "ms") {
+                let key = self.word("a parameter name")?;
+                self.bump();
+                let n = self.bump();
+                let u = self.bump();
+                let text = format!("{}ms", n.span.text(self.src));
+                let value = ParamValue::Word(Word { text, span: n.span.to(u.span) });
+                let span = key.span.to(u.span);
+                params.push(Param { span, name: key, value });
+                continue;
+            }
+            params.push(self.param()?);
+        }
+        Ok(ClipCall { head, name, params })
     }
 
     /// Is the next thing the control deck's head, `control:`? `control` is no reserved word: it is the head only before a
@@ -2643,18 +2693,21 @@ impl<'a> Parser<'a> {
             // `deck A: mute vocals`, `unmute bass`, `solo drums`: a stem of the deck (the DJ tier); a bare `mute` is the strip's
             "mute" | "unmute" | "solo" if w == "solo" || matches!(self.peek_n(1), Tok::Word(x) if x != "when") => {
                 let verb = self.word("mute, unmute or solo")?;
+                // X3: the word is a stem of the deck, or one part of its net by role (`mute kick`, `solo arp`): a stem name keeps its
+                // lowering (`bass` is both, and the same role), any other role is `deck mute_part`
                 let stem = match self.peek().clone() {
-                    Tok::Word(t) if crate::ast::STEMS.contains(&t.as_str()) => self.word("a stem")?,
+                    Tok::Word(t) if crate::ast::STEMS.contains(&t.as_str()) || ROLES.contains(&t.as_str()) => self.word("a stem or a part's role")?,
                     Tok::Word(t) => {
                         let at = self.span();
-                        let mut d = Diagnostic::error(at, format!("`{t}` is not one of a deck's stems")).expected(&crate::ast::STEMS).found(format!("`{t}`"));
-                        d = match nearest(&t, crate::ast::STEMS.iter().copied()) {
+                        let all: Vec<&str> = crate::ast::STEMS.iter().chain(ROLES.iter()).copied().collect();
+                        let mut d = Diagnostic::error(at, format!("`{t}` is not one of a deck's stems or parts")).expected(&all).found(format!("`{t}`"));
+                        d = match nearest(&t, all.iter().copied()) {
                             Some(n) => d.help(format!("did you mean `{} {n}`?", verb.text)),
-                            None => d.help(format!("{} vocals   (the four stems: drums, bass, vocals, other)", verb.text)),
+                            None => d.help(format!("{} vocals   (a stem: drums, bass, vocals, other) or {} kick   (a part's role)", verb.text, verb.text)),
                         };
                         return Err(d);
                     }
-                    _ => return Err(self.expected(&crate::ast::STEMS, &format!("`{}` takes the stem it {}, found {}", verb.text, if verb.text == "solo" { "keeps" } else { "turns" }, self.found())).help(format!("deck A: {} drums", verb.text))),
+                    _ => return Err(self.expected(&crate::ast::STEMS, &format!("`{}` takes the stem it {}, found {}", verb.text, if verb.text == "solo" { "keeps" } else { "turns" }, self.found())).help(format!("deck A: {} drums   (or a part's role: deck A: {} kick)", verb.text, verb.text))),
                 };
                 Ok(Action::Stem { verb, stem })
             }

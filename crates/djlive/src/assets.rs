@@ -525,6 +525,18 @@ pub fn substitute(text: &str, env: &Env) -> Result<String, String> {
         }
     }
     let lexed = crate::lex::lex(text);
+    // an audio placement of a swapped sample has no voice to play it: its line goes with the `sample` line (`row: clip NAME`, X2)
+    for (i, t) in lexed.tokens.iter().enumerate() {
+        let w = |k: usize| match lexed.tokens.get(k).map(|t| &t.tok) {
+            Some(crate::lex::Tok::Word(w)) => Some(w.as_str()),
+            _ => None,
+        };
+        if w(i) == Some("row") && matches!(lexed.tokens.get(i + 1).map(|t| &t.tok), Some(crate::lex::Tok::Colon)) && w(i + 2) == Some("clip") && w(i + 3).is_some_and(|n| map.contains_key(n)) {
+            let start = text[..t.span.start].rfind('\n').map_or(0, |n| n + 1);
+            let end = text[t.span.start..].find('\n').map_or(text.len(), |n| t.span.start + n);
+            edits.push((start, end, String::new()));
+        }
+    }
     for (i, t) in lexed.tokens.iter().enumerate() {
         let crate::lex::Tok::Word(w) = &t.tok else { continue };
         let after_inst = i >= 2 && lexed.tokens[i - 1].tok == crate::lex::Tok::Eq && matches!(&lexed.tokens[i - 2].tok, crate::lex::Tok::Word(k) if k == "inst" || k == "sound");

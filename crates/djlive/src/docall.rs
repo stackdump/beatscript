@@ -382,6 +382,12 @@ pub fn undo_of(c: &Call) -> Option<Call> {
         n.set("on", JsonValue::Bool(true));
         return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });
     }
+    // a part's solo ends by lifting the solo: every part of the deck sounds again (X3)
+    if c.noun == "deck" && o.get("action").and_then(JsonValue::as_str) == Some("mute_part") && o.get("solo").and_then(JsonValue::as_bool) == Some(true) {
+        let mut n = o.clone();
+        n.set("solo", JsonValue::Bool(false));
+        return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });
+    }
     if c.noun == "deck" && o.get("action").and_then(JsonValue::as_str) == Some("loop") && o.get("op").and_then(JsonValue::as_str) == Some("beats") {
         let n = JsonObject::from_pairs([("action", JsonValue::str("loop")), ("deck", o.get("deck").cloned().unwrap_or(JsonValue::Null)), ("op", JsonValue::str("exit"))]);
         return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });

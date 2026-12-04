@@ -980,12 +980,12 @@ impl Docs {
         b.push_str(&format!("- Source: {} (MIT); programs CC0. Feature requests welcome as issues; no outside code or pull requests.\n", beatscript_serve::rights::SOURCE_URL));
         b.push_str("- One line per deck (`deck A: kick x ~ x ~ | snare ~ x ~ x`), parts joined with `|`, 16 steps a bar. Mini-notation: `x` hit, `~` rest, `[..]` group, `<..>` per-bar alternation, `c2!` accent, `e2^` slide, `chord(am)`, `e(5,8)` euclid.\n");
         b.push_str("- Structure: `let`, `def` (no recursion), `repeat N`, `section NAME N bars { ... }`, `arrange`, `end after`, `loop`.\n");
-        b.push_str("- Control lines: ramps `a -> b over N bars`, `at bar N:`, `every N bars:`, `before <section> N bars:`, `do <noun> <verb>`. Seeded transforms (`rotate`, `transpose`, `degrade`, `humanize`); `evolve every N bars { ... }` with a reported tail and period.\n");
+        b.push_str("- Control lines: ramps `a -> b over N bars`, `at bar N:`, `every N bars:`, `before <section> N bars:`, `do <noun> <verb>`. A part line may take `at bar N for M bars:` inside a section (a placed part); `row: clip NAME crop=A..B route=vocoder` plays a declared sample on the loop row; `deck A: mute|unmute|solo ROLE` mutes one part. Seeded transforms (`rotate`, `transpose`, `degrade`, `humanize`); `evolve every N bars { ... }` with a reported tail and period.\n");
         b.push_str(&format!("- Only instruments from {p}/api/instruments. Always run check (the MCP tool, or POST {p}/api/check) and fix every line:column error before playing: a program with an error is refused whole.\n"));
         b.push_str(&format!("- Share link: {p}/#<CID>.<base64url(deflate(formatted text))>: the program as `fmt` prints it, its `#!` header lines and comments kept. The CID is of the canonical text, so formatting and comments never change it (they travel unsealed).\n\n"));
         b.push_str("## Docs\n");
         if self.read_doc("BEATSCRIPT.md").is_some() {
-            b.push_str(&format!("- [BEATSCRIPT.md]({p}/docs/BEATSCRIPT.md): the language reference: its two halves (structure, the track's own source, and engine calls, pinned and versioned), grammar (EBNF), mini-notation, control lines, evolve, canonical form, share links\n"));
+            b.push_str(&format!("- [BEATSCRIPT.md]({p}/docs/BEATSCRIPT.md): the language reference: its two halves (structure, the track's own source, and engine calls, pinned and versioned), grammar (EBNF), mini-notation, control lines, placed parts, audio placements, part mute and the timeline report, evolve, canonical form, share links\n"));
         }
         if self.cheatsheet().is_some() {
             b.push_str(&format!("- [cheatsheet.md]({p}/docs/cheatsheet.md): the compact grammar, the same text the compose prompt uses; read this first\n"));

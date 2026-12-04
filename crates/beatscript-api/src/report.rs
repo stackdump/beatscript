@@ -168,6 +168,11 @@ fn arrange_json(text: &str, c: &Compiled, env: &djlive::env::Env) -> Option<Json
     // (`arrange NAME: { }`) plays where the flow puts it, among the other arrangements' sections: its plays are its
     // first time through, the first run of segments that are its plays in order
     let all: Vec<_> = c.segments.iter().filter(|s| !s.chain).collect();
+    // (a section a placed part cut into stretches (X1) plays as one: its bars are those of every stretch that goes on with its name)
+    let whole = |s: &djlive::compile::Segment| -> u32 {
+        let at = c.segments.iter().position(|x| std::ptr::eq(x, s)).unwrap_or(0);
+        s.bars + c.segments[at + 1..].iter().take_while(|x| x.chain && x.name == s.name).map(|x| x.bars).sum::<u32>()
+    };
     let from = if t.arrangement.is_some() {
         (0..all.len()).find(|&i| t.plays.len() <= all.len() - i && t.plays.iter().zip(&all[i..]).all(|(p, s)| s.name == p.name)).unwrap_or(all.len())
     } else {
@@ -185,7 +190,7 @@ fn arrange_json(text: &str, c: &Compiled, env: &djlive::env::Env) -> Option<Json
                 ("pass", JsonValue::int(i64::from(p.pass))),
                 ("coda", JsonValue::Bool(p.coda)),
                 ("start_bar", seg.map_or(JsonValue::Null, |s| JsonValue::int(i64::from(s.start)))),
-                ("bars", seg.map_or(JsonValue::Null, |s| JsonValue::int(i64::from(s.bars)))),
+                ("bars", seg.map_or(JsonValue::Null, |s| JsonValue::int(i64::from(whole(s))))),
                 (
                     "reads",
                     JsonValue::Array(
@@ -390,6 +395,12 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
     }
     if let Some(a) = arrange {
         fields.push(("arrange", a));
+    }
+    // the program as lanes, blocks and chips (djlive timeline.rs): derived, so no CID moves; each span also in UTF-16 units
+    {
+        let mut tl = c.timeline.to_json(text);
+        crate::utf16::add_utf16_spans(&mut tl, text);
+        fields.push(("timeline", tl));
     }
     // every doc comment (sections, lets, defs, the arrange): said only when the program has some, so no other report changes
     if !docs.is_empty() {

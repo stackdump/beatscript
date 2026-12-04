@@ -32,6 +32,219 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": null,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.snare",
+          "target": "A",
+          "role": "snare",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.hihat",
+          "target": "A",
+          "role": "hihat",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.bass",
+          "target": "A",
+          "role": "bass",
+          "inst": "sub-bass",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.melody",
+          "target": "B",
+          "role": "melody",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.arp",
+          "target": "B",
+          "role": "arp",
+          "inst": "pluck",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.harmony",
+          "target": "B",
+          "role": "harmony",
+          "inst": "warm-pad",
+          "route": null,
+          "kind": "part"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 9,
+          "end_line": 6,
+          "end_col": 21,
+          "span": {
+            "start": 183,
+            "end": 195,
+            "start16": 183,
+            "end16": 195
+          },
+          "text": "kick x ~ x ~",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 24,
+          "end_line": 6,
+          "end_col": 37,
+          "span": {
+            "start": 198,
+            "end": 211,
+            "start16": 198,
+            "end16": 211
+          },
+          "text": "snare ~ x ~ x",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 40,
+          "end_line": 6,
+          "end_col": 79,
+          "span": {
+            "start": 214,
+            "end": 253,
+            "start16": 214,
+            "end16": 253
+          },
+          "text": "hihat humanize([x*8], 3, 12) vel=40..90",
+          "params": {
+            "vel": "40..90"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 7,
+          "col": 9,
+          "end_line": 7,
+          "end_col": 77,
+          "span": {
+            "start": 262,
+            "end": 330,
+            "start16": 262,
+            "end16": 330
+          },
+          "text": "bass every(4, rotate(riff, 2), [<riff reverse(riff)>]) inst=sub-bass",
+          "params": {
+            "inst": "sub-bass"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 8,
+          "col": 9,
+          "end_line": 8,
+          "end_col": 60,
+          "span": {
+            "start": 339,
+            "end": 390,
+            "start16": 339,
+            "end16": 390
+          },
+          "text": "melody transpose([<riff octave(riff, 1)>], 7) oct=4",
+          "params": {
+            "oct": "4"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 8,
+          "col": 63,
+          "end_line": 8,
+          "end_col": 118,
+          "span": {
+            "start": 393,
+            "end": 448,
+            "start16": 393,
+            "end16": 448
+          },
+          "text": "arp degrade(slow([a4 c5 e5 g5], 2), 0.25, 7) inst=pluck",
+          "params": {
+            "inst": "pluck"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 9,
+          "col": 9,
+          "end_line": 9,
+          "end_col": 44,
+          "span": {
+            "start": 457,
+            "end": 492,
+            "start16": 457,
+            "end16": 492
+          },
+          "text": "harmony fast(stab, 2) inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        }
+      ],
+      "chips": []
+    },
     "expanded_cid": "z4EBG9j5mrAskkUGWU2w1kWhFSaKKQY23BEi3JNF4rjfymEDYLT"
   },
   "fmt": {

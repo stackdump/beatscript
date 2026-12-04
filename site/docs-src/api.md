@@ -94,6 +94,11 @@ error in caret form. `version` is the language version of the text (1 or 2) and 
 other one. `cid` and `canonical` are null when `ok` is false. **Always check before you play, share or render, and fix every
 error at its line:col**; a program with an error is refused whole.
 
+- A report that is `ok` also carries `timeline` (derived, so no CID moves): `lanes` (`id` like `B.bass`, `row.vox_a`, `ctl.master`;
+  `target`, `role`, `inst`, `route`, `kind` part, audio or control), `blocks` (a part of a deck or a `row: clip` over its bars: `lane`,
+  `section`, `play`, `start`, `bars`, `line`, `col`, `end_line`, `end_col`, `span` with `start`/`end` bytes and `start16`/`end16`, `text` or
+  `let`, `params`, `placed`, and for audio `sample` and `crop`) and `chips` (a control line with its `start`, `bars`, `every`, `text`, `call`).
+  A view edits by patching the text at a block's span. See "The timeline extensions" in [BEATSCRIPT.md](https://beatscript.app/docs/BEATSCRIPT.md).
 - `POST /api/fmt` `{"text"}` gives `{"ok", "text", "canonical", "cid", "comments": [...], "diagnostics": [...]}`: `text` is the program formatted with its `#!` header lines, comments and blank lines between blocks kept, and upgraded to BeatScript 2 (`#! beatscript 2` first); `canonical` has none of them but the version line (the CID is of it); `from_cid` is the CID of the text sent, so a BeatScript 1 text's old and new CIDs are both in the answer.
 - `POST /api/open` `{"url": "<link, #fragment, <CID>.<packed> or CID>"}` gives `{"ok", "cid", "canonical", "verified", "warnings", "notes_unverified", "error"}`.
   A link whose CID is not its text's is refused (`verified: false`, never trust its text).

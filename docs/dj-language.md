@@ -282,6 +282,8 @@ A riser into a drop, a stinger and the control nets are in no stem.
 deck A: mute vocals                              # the existing `mute`, with a stem: `stemMute`, or the roles on a net deck
 deck A: solo drums                               # the other three muted
 at bar 32 for 8 bars: deck B: mute bass          # `for` puts it back; `unmute bass` too
+deck A: mute kick                                # a part's role (the timeline extensions): `deck mute_part deck=A role=kick on=true`
+deck B: solo arp                                 # only that part sounds; `for` lets the others back
 control: move bass_swap on B over 8 bars         # swaps the bass stems when both decks have them, the lows otherwise (engine)
 ```
 

@@ -554,6 +554,7 @@ impl Body {
                 Action::Stem { verb, .. } => verb.text.as_str(),
                 Action::Loop { .. } => "loop",
                 Action::Jump { .. } => "jump",
+                Action::Clip(_) => "row",
                 Action::Change { name, .. } | Action::Shaped { name, .. } => name.text.as_str(),
                 Action::Macro { .. } => "macro",
             }),
@@ -793,4 +794,17 @@ pub enum Action {
     /// `deck A: jump -8 beats`, `jump 16 bars`, `jump tune.drop`: a beat jump, keeping the phase, or a jump to a cue point
     /// (the DJ tier).
     Jump { head: Word, by: JumpBy },
+    /// `row: clip NAME [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]`: an audio placement of a declared sample or loop on the
+    /// loop row, over the line's own `at ... for ...` (X2, docs/BEATSCRIPT.md "Audio placements").
+    Clip(ClipCall),
+}
+
+/// The audio placement `row: clip NAME params`: the sample's name and its params as written (`crop` a range of source beats,
+/// `gain` a number, `fade` a word, `route` a word), checked where the line is lowered.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClipCall {
+    /// `row: clip`, from `row` to `clip`.
+    pub head: Span,
+    pub name: Word,
+    pub params: Vec<Param>,
 }

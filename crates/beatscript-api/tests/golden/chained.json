@@ -45,6 +45,69 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": null,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.bass",
+          "target": "A",
+          "role": "bass",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 3,
+          "col": 9,
+          "end_line": 3,
+          "end_col": 21,
+          "span": {
+            "start": 117,
+            "end": 129,
+            "start16": 117,
+            "end16": 129
+          },
+          "text": "kick x ~ x ~",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 3,
+          "col": 24,
+          "end_line": 3,
+          "end_col": 285,
+          "span": {
+            "start": 132,
+            "end": 393,
+            "start16": 132,
+            "end16": 393
+          },
+          "text": "bass <c2 d2 e2 f2 g2 a2 b2 c3 d3 e3 f3 g3 a3 b3 c4 d4 e4 f4 g4 a4 b4 c5 d5 e5 f5 g5 a5 b5 c6 d6 e6 f6 g6 a6 b6 c7 d7 e7 f7 g7 a7 b7 c2 d2 e2 f2 g2 a2 b2 c3 d3 e3 f3 g3 a3 b3 c4 d4 e4 f4 g4 a4 b4 c5 d5 e5 f5 g5 a5 b5 c6 d6 e6 f6 g6 a6 b6 c7 d7 e7 f7 g7 a7 b7 c2>",
+          "params": {},
+          "placed": false
+        }
+      ],
+      "chips": []
+    },
     "expanded_cid": "z4EBG9jFCKzffK8Z4syJqPLnewaHHFdBhZHy2r1gpDT7CFsggQo"
   },
   "fmt": {

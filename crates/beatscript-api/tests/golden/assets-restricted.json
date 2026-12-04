@@ -46,6 +46,43 @@
     "uses_assets": true,
     "restricted": true,
     "seconds": null,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "B.melody",
+          "target": "B",
+          "role": "melody",
+          "inst": "harp",
+          "route": null,
+          "kind": "part"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "B.melody",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 5,
+          "col": 9,
+          "end_line": 5,
+          "end_col": 39,
+          "span": {
+            "start": 189,
+            "end": 219,
+            "start16": 189,
+            "end16": 219
+          },
+          "text": "melody <c4 e4 g4 e4> inst=harp",
+          "params": {
+            "inst": "harp"
+          },
+          "placed": false
+        }
+      ],
+      "chips": []
+    },
     "expanded_cid": "z4EBG9jAJ4g1ik7iwdC51L8btSGTRmVkmKUTZECAR8pbL5c3y6k"
   },
   "fmt": {

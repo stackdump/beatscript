@@ -41,6 +41,7 @@ pub mod nets;
 pub mod parse;
 pub mod partial;
 pub mod pattern;
+pub mod placed;
 pub mod perform;
 pub mod ports;
 pub mod print;
@@ -61,6 +62,7 @@ pub mod sugar;
 pub mod tempo;
 pub mod version;
 pub mod template;
+pub mod timeline;
 pub mod uses;
 
 pub use compile::{check, program_cid, Check, Compiled};

@@ -3,6 +3,23 @@
 
 ## Unreleased
 
+### Timeline extensions: placed parts, audio placements, part mute, and a `timeline` report (2026-12-03)
+Three additions to BeatScript 2 and one derived report, for the djrust booth's timeline mode (docs/TIMELINE.md in djrust-vevr-se). No
+existing program changes: every CID, canonical text and render is as it was (the CID pins, the goldens and the corpus are unchanged).
+- **X1, placed parts.** A part line takes `at bar N [for M bars]:` inside a section: `at bar 8 for 8 bars: deck B: bass acid_a inst=acid`.
+  Whole bars of the section; lowered by cutting the section at the placement edges into stretches of one section (as a stack's stretches
+  are), so an `<a b>` keeps its phase and `song_bars`, `sections` and `plays` do not move. Errors name the most that fits; two parts of one
+  role that overlap warn (the later plays); a section that plays alone only.
+- **X2, audio placements.** `row: clip NAME [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]` plays a declared `sample` / `loop` on the loop
+  row (the program names audio by content address only). New registry verbs `clips play asset=` and `clips stop asset=`; the line lowers to
+  `loops library_load`, `clips crop`, `quantize`, `gain`, `fade`, the vocoder's modulator and `clips play`, and is put back by its `for`.
+  A clip name is accepted where `vocoder modulator=clip:` takes an id. A `substitute` fork drops the swapped sample's `row: clip` lines.
+- **X3, part mute.** `deck A: mute|unmute|solo ROLE` takes a part's role as well as a stem; it lowers to the new registry verb
+  `deck mute_part deck= role= on= solo=`.
+- **`check` gains `timeline`** (`lanes`, `blocks`, `chips`, each with its line/col/span), derived and not part of the CID.
+- The registry snapshot is re-blessed (`clips play`/`stop`, `deck mute_part`); the browser and the offline render do not play the audio row
+  or a part mute, and `check` says so.
+
 ### Blocks on a phone, and a way out of a zoom that is not an X
 - **A phone gets its own Blocks view** (600 px and under): the program as a vertical, full-width list (one statement per row, nested rows
   indented, patterns as a strip of cells, no sideways panning), a bottom sheet to edit the opened piece (swipe down, tap outside or Done

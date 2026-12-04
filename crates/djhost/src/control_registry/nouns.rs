@@ -46,6 +46,12 @@ const A_DECK: &[Action] = &[
     Action::new("auto_gain", "the Auto level chip (on; omitted flips it)", Effect::Write),
     Action::new("role_disable", "lock a role out of the track (role, on; omitted flips it)", Effect::Write)
         .probe(r#"{"role":"__no_such_role__"}"#),
+    Action::new("mute_part", "mute or unmute one part of the deck's net by its role (a BeatScript `deck B: mute bass`; what a timeline lane's M and S send): on=true mutes, on=false lets it sound; solo=true plays only that role and mutes the deck's other parts", Effect::Write)
+        .with(&[
+            Param::new("role", "string", "the part: kick, snare, hihat, clap, bass, melody, harmony or arp").req(),
+            Param::new("on", "boolean", "true mutes the part (default), false lets it sound"),
+            Param::new("solo", "boolean", "true: only this role sounds, the deck's other parts are muted"),
+        ]),
     Action::new("copy", "copy the other deck onto this one", Effect::Write),
 ];
 
@@ -245,6 +251,16 @@ const A_LOG: &[Action] = &[
 
 const A_CLIPS: &[Action] = &[
     Action::new("list", "", Effect::Read),
+    Action::new("play", "start a clip on the loop row at the next bar line: by `id` (from list) or by `asset`, the audio file it was made from (a BeatScript `row: clip NAME` sends the asset); a clip already playing is left alone", Effect::Write)
+        .with(&[
+            Param::new("id", "string", "the clip's id (from list)"),
+            Param::new("asset", "string", "the clip's file by its content address, sha256:<64 hex> of its bytes (the clip the row loaded from it by `loops library_load asset=`)"),
+        ]),
+    Action::new("stop", "stop a clip on the loop row at the next bar line: by `id` or by `asset`; a clip that is not playing is left alone", Effect::Write)
+        .with(&[
+            Param::new("id", "string", "the clip's id (from list)"),
+            Param::new("asset", "string", "the clip's file by its content address, sha256:<64 hex>"),
+        ]),
     Action::new("scene_save", "", Effect::Write),
     Action::new("scene_launch", "", Effect::Write),
     Action::new("scene_rename", "", Effect::Write),
@@ -1243,8 +1259,9 @@ pub(super) const NOUNS: &[Noun] = &[
          other deck onto this one by default, or this deck onto `to`; a net deck's spec, sound, \
          kit, palette and role mutes, or a sample deck's audio, landing on the source's next bar \
          at its tempo and place in the song; start=top: the net from its start, as a recorded \
-         load). Returns the deck's state after.",
-        schema: r#"{"type":"object","properties":{"deck":{"type":"string","enum":["A","B"]},"action":{"type":"string"},"on":{"type":"boolean"},"genre":{"type":"string"},"seed":{"type":"number"},"structure":{"type":"string","description":"loop (endless) or minimal|standard|extended|ab|drop|build|jam"},"spec":{"type":"string"},"path":{"type":"string"},"asset":{"type":"string","asset":true,"description":"file, library_load: an audio file or loop by its content address, sha256:<64 hex> of its bytes (asset-bearing: the program that names it is private, never shared, and a machine without the file refuses it by CID)"},"delta":{"type":"integer"},"bpm":{"type":"number"},"value":{"type":"number"},"ratio":{"type":"number"},"align":{"type":"string","enum":["beat","bar"]},"index":{"type":"integer"},"slot":{"type":"integer"},"op":{"type":"string"},"beats":{"type":"number"},"seconds":{"type":"number"},"from_seconds":{"type":"number","description":"seek: where the playhead was (the record; the seek goes to `seconds`)"},"strokes":{"type":"integer","description":"scratch: direction changes of the platter"},"duration":{"type":"number","description":"scratch, nudge: how long the gesture lasted, in seconds (the record)"},"position":{"type":"number","description":"scratch: the deck's beat when the platter began to turn"},"role":{"type":"string"},"id":{"type":"string"},"bars":{"type":"integer"},"palette":{"type":["string","null"],"description":"sound palette id (studio, synth, synthwave, jazz, …); null = the default"},"step":{"type":"integer","description":"sound: move ±n palettes"},"from":{"type":"string","enum":["A","B"]},"to":{"type":"string","enum":["A","B"]},"start":{"type":"string","enum":["bar","top"]}},"required":["action"]}"#,
+         load), mute_part (role, on?, solo?: one part of the net, by role, muted or let sound; solo=true \
+         sounds only that role: a BeatScript `deck B: mute bass`, and a timeline lane's M and S). Returns the deck's state after.",
+        schema: r#"{"type":"object","properties":{"deck":{"type":"string","enum":["A","B"]},"action":{"type":"string"},"on":{"type":"boolean"},"genre":{"type":"string"},"seed":{"type":"number"},"structure":{"type":"string","description":"loop (endless) or minimal|standard|extended|ab|drop|build|jam"},"spec":{"type":"string"},"path":{"type":"string"},"asset":{"type":"string","asset":true,"description":"file, library_load: an audio file or loop by its content address, sha256:<64 hex> of its bytes (asset-bearing: the program that names it is private, never shared, and a machine without the file refuses it by CID)"},"delta":{"type":"integer"},"bpm":{"type":"number"},"value":{"type":"number"},"ratio":{"type":"number"},"align":{"type":"string","enum":["beat","bar"]},"index":{"type":"integer"},"slot":{"type":"integer"},"op":{"type":"string"},"beats":{"type":"number"},"seconds":{"type":"number"},"from_seconds":{"type":"number","description":"seek: where the playhead was (the record; the seek goes to `seconds`)"},"strokes":{"type":"integer","description":"scratch: direction changes of the platter"},"duration":{"type":"number","description":"scratch, nudge: how long the gesture lasted, in seconds (the record)"},"position":{"type":"number","description":"scratch: the deck's beat when the platter began to turn"},"role":{"type":"string"},"solo":{"type":"boolean","description":"mute_part: only this role sounds"},"id":{"type":"string"},"bars":{"type":"integer"},"palette":{"type":["string","null"],"description":"sound palette id (studio, synth, synthwave, jazz, …); null = the default"},"step":{"type":"integer","description":"sound: move ±n palettes"},"from":{"type":"string","enum":["A","B"]},"to":{"type":"string","enum":["A","B"]},"start":{"type":"string","enum":["bar","top"]}},"required":["action"]}"#,
         params: &[],
         aliases: &[],
         local: false,
@@ -1688,9 +1705,13 @@ pub(super) const NOUNS: &[Noun] = &[
          fx_link {on}, key_lock {id,on}, row_key_lock {on}, quantize {id,beats|null}, \
          row_quantize {beats}, fade {id,fade: off|10ms|beat|bar|null}, row_fade {fade}, \
          follow {id,mode: source|louder|null}, row_follow {mode}, gain {id,value}, rename \
-         {id,title}, color {id,color}, restore {id,at?}, forget {id}. Playing a clip onto deck \
-         A/B is not this tool's.",
-        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["list","scene_save","scene_launch","scene_rename","scene_delete","crop","sequence","retune","fx","fx_link","key_lock","row_key_lock","quantize","row_quantize","fade","row_fade","follow","row_follow","gain","rename","color","restore","forget"]},"id":{"type":"string","description":"clip id (from list)"},"name":{"type":"string"},"to":{"type":"string"},"from":{"type":"integer"},"beats":{"type":["integer","null"]},"on":{"type":"boolean"},"value":{"type":"number"},"title":{"type":"string"},"color":{"type":["string","null"]},"fade":{"type":["string","null"]},"mode":{"type":["string","null"]},"fx":{"type":"object"},"steps":{"type":"array"},"replacing":{"type":"string"},"voices":{"type":"object"},"at":{"type":"integer"}}}"#,
+         {id,title}, color {id,color}, restore {id,at?}, forget {id}. play {asset} / stop {asset}: \
+         start or stop the row's clip made from an audio file by its content address \
+         (`sha256:<hex>`; `loops library_load asset=` puts it on the row first), at the next bar \
+         line: what BeatScript's `row: clip NAME` sends, and the verbs the booth's timeline \
+         audio lanes use; crop, quantize, gain and fade take `asset` in place of `id` too. \
+         Playing a clip onto deck A/B is not this tool's.",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["list","play","stop","scene_save","scene_launch","scene_rename","scene_delete","crop","sequence","retune","fx","fx_link","key_lock","row_key_lock","quantize","row_quantize","fade","row_fade","follow","row_follow","gain","rename","color","restore","forget"]},"id":{"type":"string","description":"clip id (from list)"},"asset":{"type":"string","asset":true,"description":"play, stop: the clip's file by its content address, sha256:<64 hex> of its bytes"},"name":{"type":"string"},"to":{"type":"string"},"from":{"type":"integer"},"beats":{"type":["integer","null"]},"on":{"type":"boolean"},"value":{"type":"number"},"title":{"type":"string"},"color":{"type":["string","null"]},"fade":{"type":["string","null"]},"mode":{"type":["string","null"]},"fx":{"type":"object"},"steps":{"type":"array"},"replacing":{"type":"string"},"voices":{"type":"object"},"at":{"type":"integer"}}}"#,
         params: &[],
         aliases: &[],
         local: false,

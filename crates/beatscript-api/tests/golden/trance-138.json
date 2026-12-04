@@ -59,6 +59,938 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": 111.304,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.hihat",
+          "target": "A",
+          "role": "hihat",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.clap",
+          "target": "A",
+          "role": "clap",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.snare",
+          "target": "A",
+          "role": "snare",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.bass",
+          "target": "A",
+          "role": "bass",
+          "inst": "sub-bass",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.arp",
+          "target": "B",
+          "role": "arp",
+          "inst": "bright-pluck",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.harmony",
+          "target": "B",
+          "role": "harmony",
+          "inst": "warm-pad",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.melody",
+          "target": "B",
+          "role": "melody",
+          "inst": "detuned-saw",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.master",
+          "target": "master",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "ctl.control",
+          "target": "control",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 16,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 39,
+          "span": {
+            "start": 2492,
+            "end": 2528,
+            "start16": 2492,
+            "end16": 2528
+          },
+          "let": "deckA(kk, hh, clap_in, rst, bass_in)",
+          "params": {
+            "vel": "112"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 16,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 39,
+          "span": {
+            "start": 2492,
+            "end": 2528,
+            "start16": 2492,
+            "end16": 2528
+          },
+          "let": "deckA(kk, hh, clap_in, rst, bass_in)",
+          "params": {
+            "vel": "70..95"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.clap",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 16,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 39,
+          "span": {
+            "start": 2492,
+            "end": 2528,
+            "start16": 2492,
+            "end16": 2528
+          },
+          "let": "deckA(kk, hh, clap_in, rst, bass_in)",
+          "params": {
+            "vel": "100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 16,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 39,
+          "span": {
+            "start": 2492,
+            "end": 2528,
+            "start16": 2492,
+            "end16": 2528
+          },
+          "let": "deckA(kk, hh, clap_in, rst, bass_in)",
+          "params": {
+            "vel": "80..110"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 16,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 39,
+          "span": {
+            "start": 2492,
+            "end": 2528,
+            "start16": 2492,
+            "end16": 2528
+          },
+          "let": "deckA(kk, hh, clap_in, rst, bass_in)",
+          "params": {
+            "inst": "sub-bass",
+            "oct": "2",
+            "len": "1"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 16,
+          "line": 60,
+          "col": 3,
+          "end_line": 60,
+          "end_col": 24,
+          "span": {
+            "start": 2531,
+            "end": 2552,
+            "start16": 2531,
+            "end16": 2552
+          },
+          "let": "deckB(rst, pads, rst)",
+          "params": {
+            "inst": "bright-pluck",
+            "vel": "70..95",
+            "len": "1"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 16,
+          "line": 60,
+          "col": 3,
+          "end_line": 60,
+          "end_col": 24,
+          "span": {
+            "start": 2531,
+            "end": 2552,
+            "start16": 2531,
+            "end16": 2552
+          },
+          "let": "deckB(rst, pads, rst)",
+          "params": {
+            "inst": "warm-pad",
+            "len": "16",
+            "vel": "80"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 16,
+          "line": 60,
+          "col": 3,
+          "end_line": 60,
+          "end_col": 24,
+          "span": {
+            "start": 2531,
+            "end": 2552,
+            "start16": 2531,
+            "end16": 2552
+          },
+          "let": "deckB(rst, pads, rst)",
+          "params": {
+            "inst": "detuned-saw",
+            "len": "8",
+            "vel": "105"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "breakdown",
+          "play": 1,
+          "start": 16,
+          "bars": 16,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 49,
+          "span": {
+            "start": 2630,
+            "end": 2676,
+            "start16": 2630,
+            "end16": 2676
+          },
+          "let": "deckA(rst, every(16, rst, hh), rst, roll, rst)",
+          "params": {
+            "vel": "112"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "breakdown",
+          "play": 1,
+          "start": 16,
+          "bars": 16,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 49,
+          "span": {
+            "start": 2630,
+            "end": 2676,
+            "start16": 2630,
+            "end16": 2676
+          },
+          "let": "deckA(rst, every(16, rst, hh), rst, roll, rst)",
+          "params": {
+            "vel": "70..95"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.clap",
+          "section": "breakdown",
+          "play": 1,
+          "start": 16,
+          "bars": 16,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 49,
+          "span": {
+            "start": 2630,
+            "end": 2676,
+            "start16": 2630,
+            "end16": 2676
+          },
+          "let": "deckA(rst, every(16, rst, hh), rst, roll, rst)",
+          "params": {
+            "vel": "100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "breakdown",
+          "play": 1,
+          "start": 16,
+          "bars": 16,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 49,
+          "span": {
+            "start": 2630,
+            "end": 2676,
+            "start16": 2630,
+            "end16": 2676
+          },
+          "let": "deckA(rst, every(16, rst, hh), rst, roll, rst)",
+          "params": {
+            "vel": "80..110"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "breakdown",
+          "play": 1,
+          "start": 16,
+          "bars": 16,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 49,
+          "span": {
+            "start": 2630,
+            "end": 2676,
+            "start16": 2630,
+            "end16": 2676
+          },
+          "let": "deckA(rst, every(16, rst, hh), rst, roll, rst)",
+          "params": {
+            "inst": "sub-bass",
+            "oct": "2",
+            "len": "1"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "breakdown",
+          "play": 1,
+          "start": 16,
+          "bars": 16,
+          "line": 66,
+          "col": 3,
+          "end_line": 66,
+          "end_col": 58,
+          "span": {
+            "start": 2679,
+            "end": 2734,
+            "start16": 2679,
+            "end16": 2734
+          },
+          "let": "deckB(every(16, rst, arps), pads, every(16, rst, mels))",
+          "params": {
+            "inst": "bright-pluck",
+            "vel": "70..95",
+            "len": "1"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "breakdown",
+          "play": 1,
+          "start": 16,
+          "bars": 16,
+          "line": 66,
+          "col": 3,
+          "end_line": 66,
+          "end_col": 58,
+          "span": {
+            "start": 2679,
+            "end": 2734,
+            "start16": 2679,
+            "end16": 2734
+          },
+          "let": "deckB(every(16, rst, arps), pads, every(16, rst, mels))",
+          "params": {
+            "inst": "warm-pad",
+            "len": "16",
+            "vel": "80"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "breakdown",
+          "play": 1,
+          "start": 16,
+          "bars": 16,
+          "line": 66,
+          "col": 3,
+          "end_line": 66,
+          "end_col": 58,
+          "span": {
+            "start": 2679,
+            "end": 2734,
+            "start16": 2679,
+            "end16": 2734
+          },
+          "let": "deckB(every(16, rst, arps), pads, every(16, rst, mels))",
+          "params": {
+            "inst": "detuned-saw",
+            "len": "8",
+            "vel": "105"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "drop",
+          "play": 2,
+          "start": 32,
+          "bars": 24,
+          "line": 72,
+          "col": 3,
+          "end_line": 72,
+          "end_col": 33,
+          "span": {
+            "start": 2871,
+            "end": 2901,
+            "start16": 2871,
+            "end16": 2901
+          },
+          "let": "deckA(kk, hh, cl, rst, basses)",
+          "params": {
+            "vel": "112"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "drop",
+          "play": 2,
+          "start": 32,
+          "bars": 24,
+          "line": 72,
+          "col": 3,
+          "end_line": 72,
+          "end_col": 33,
+          "span": {
+            "start": 2871,
+            "end": 2901,
+            "start16": 2871,
+            "end16": 2901
+          },
+          "let": "deckA(kk, hh, cl, rst, basses)",
+          "params": {
+            "vel": "70..95"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.clap",
+          "section": "drop",
+          "play": 2,
+          "start": 32,
+          "bars": 24,
+          "line": 72,
+          "col": 3,
+          "end_line": 72,
+          "end_col": 33,
+          "span": {
+            "start": 2871,
+            "end": 2901,
+            "start16": 2871,
+            "end16": 2901
+          },
+          "let": "deckA(kk, hh, cl, rst, basses)",
+          "params": {
+            "vel": "100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "drop",
+          "play": 2,
+          "start": 32,
+          "bars": 24,
+          "line": 72,
+          "col": 3,
+          "end_line": 72,
+          "end_col": 33,
+          "span": {
+            "start": 2871,
+            "end": 2901,
+            "start16": 2871,
+            "end16": 2901
+          },
+          "let": "deckA(kk, hh, cl, rst, basses)",
+          "params": {
+            "vel": "80..110"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "drop",
+          "play": 2,
+          "start": 32,
+          "bars": 24,
+          "line": 72,
+          "col": 3,
+          "end_line": 72,
+          "end_col": 33,
+          "span": {
+            "start": 2871,
+            "end": 2901,
+            "start16": 2871,
+            "end16": 2901
+          },
+          "let": "deckA(kk, hh, cl, rst, basses)",
+          "params": {
+            "inst": "sub-bass",
+            "oct": "2",
+            "len": "1"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "drop",
+          "play": 2,
+          "start": 32,
+          "bars": 24,
+          "line": 73,
+          "col": 3,
+          "end_line": 73,
+          "end_col": 26,
+          "span": {
+            "start": 2904,
+            "end": 2927,
+            "start16": 2904,
+            "end16": 2927
+          },
+          "let": "deckB(arps, pads, mels)",
+          "params": {
+            "inst": "bright-pluck",
+            "vel": "70..95",
+            "len": "1"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "drop",
+          "play": 2,
+          "start": 32,
+          "bars": 24,
+          "line": 73,
+          "col": 3,
+          "end_line": 73,
+          "end_col": 26,
+          "span": {
+            "start": 2904,
+            "end": 2927,
+            "start16": 2904,
+            "end16": 2927
+          },
+          "let": "deckB(arps, pads, mels)",
+          "params": {
+            "inst": "warm-pad",
+            "len": "16",
+            "vel": "80"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "drop",
+          "play": 2,
+          "start": 32,
+          "bars": 24,
+          "line": 73,
+          "col": 3,
+          "end_line": 73,
+          "end_col": 26,
+          "span": {
+            "start": 2904,
+            "end": 2927,
+            "start16": 2904,
+            "end16": 2927
+          },
+          "let": "deckB(arps, pads, mels)",
+          "params": {
+            "inst": "detuned-saw",
+            "len": "8",
+            "vel": "105"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "outro",
+          "play": 3,
+          "start": 56,
+          "bars": 8,
+          "line": 77,
+          "col": 3,
+          "end_line": 77,
+          "end_col": 39,
+          "span": {
+            "start": 2956,
+            "end": 2992,
+            "start16": 2956,
+            "end16": 2992
+          },
+          "let": "deckA(kk, hh, clap_out, rst, basses)",
+          "params": {
+            "vel": "112"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "outro",
+          "play": 3,
+          "start": 56,
+          "bars": 8,
+          "line": 77,
+          "col": 3,
+          "end_line": 77,
+          "end_col": 39,
+          "span": {
+            "start": 2956,
+            "end": 2992,
+            "start16": 2956,
+            "end16": 2992
+          },
+          "let": "deckA(kk, hh, clap_out, rst, basses)",
+          "params": {
+            "vel": "70..95"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.clap",
+          "section": "outro",
+          "play": 3,
+          "start": 56,
+          "bars": 8,
+          "line": 77,
+          "col": 3,
+          "end_line": 77,
+          "end_col": 39,
+          "span": {
+            "start": 2956,
+            "end": 2992,
+            "start16": 2956,
+            "end16": 2992
+          },
+          "let": "deckA(kk, hh, clap_out, rst, basses)",
+          "params": {
+            "vel": "100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "outro",
+          "play": 3,
+          "start": 56,
+          "bars": 8,
+          "line": 77,
+          "col": 3,
+          "end_line": 77,
+          "end_col": 39,
+          "span": {
+            "start": 2956,
+            "end": 2992,
+            "start16": 2956,
+            "end16": 2992
+          },
+          "let": "deckA(kk, hh, clap_out, rst, basses)",
+          "params": {
+            "vel": "80..110"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "outro",
+          "play": 3,
+          "start": 56,
+          "bars": 8,
+          "line": 77,
+          "col": 3,
+          "end_line": 77,
+          "end_col": 39,
+          "span": {
+            "start": 2956,
+            "end": 2992,
+            "start16": 2956,
+            "end16": 2992
+          },
+          "let": "deckA(kk, hh, clap_out, rst, basses)",
+          "params": {
+            "inst": "sub-bass",
+            "oct": "2",
+            "len": "1"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "outro",
+          "play": 3,
+          "start": 56,
+          "bars": 8,
+          "line": 78,
+          "col": 3,
+          "end_line": 78,
+          "end_col": 24,
+          "span": {
+            "start": 2995,
+            "end": 3016,
+            "start16": 2995,
+            "end16": 3016
+          },
+          "let": "deckB(rst, pads, rst)",
+          "params": {
+            "inst": "bright-pluck",
+            "vel": "70..95",
+            "len": "1"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "outro",
+          "play": 3,
+          "start": 56,
+          "bars": 8,
+          "line": 78,
+          "col": 3,
+          "end_line": 78,
+          "end_col": 24,
+          "span": {
+            "start": 2995,
+            "end": 3016,
+            "start16": 2995,
+            "end16": 3016
+          },
+          "let": "deckB(rst, pads, rst)",
+          "params": {
+            "inst": "warm-pad",
+            "len": "16",
+            "vel": "80"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "outro",
+          "play": 3,
+          "start": 56,
+          "bars": 8,
+          "line": 78,
+          "col": 3,
+          "end_line": 78,
+          "end_col": 24,
+          "span": {
+            "start": 2995,
+            "end": 3016,
+            "start16": 2995,
+            "end16": 3016
+          },
+          "let": "deckB(rst, pads, rst)",
+          "params": {
+            "inst": "detuned-saw",
+            "len": "8",
+            "vel": "105"
+          },
+          "placed": false
+        }
+      ],
+      "chips": [
+        {
+          "lane": "ctl.master",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "line": 61,
+          "col": 3,
+          "end_line": 61,
+          "end_col": 44,
+          "span": {
+            "start": 2555,
+            "end": 2596,
+            "start16": 2555,
+            "end16": 2596
+          },
+          "text": "master: filter lp 400 -> 16000 over 16 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "breakdown",
+          "play": 1,
+          "start": 24,
+          "line": 67,
+          "col": 3,
+          "end_line": 67,
+          "end_col": 54,
+          "span": {
+            "start": 2737,
+            "end": 2788,
+            "start16": 2737,
+            "end16": 2788
+          },
+          "text": "at bar 8: master: filter lp 16000 -> 1500 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "breakdown",
+          "play": 1,
+          "start": 25,
+          "line": 68,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 54,
+          "span": {
+            "start": 2791,
+            "end": 2842,
+            "start16": 2791,
+            "end16": 2842
+          },
+          "text": "at bar 9: master: filter lp 1500 -> 18000 over 7 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "outro",
+          "play": 3,
+          "start": 56,
+          "line": 79,
+          "col": 3,
+          "end_line": 79,
+          "end_col": 43,
+          "span": {
+            "start": 3019,
+            "end": 3059,
+            "start16": 3019,
+            "end16": 3059
+          },
+          "text": "master: filter lp 18000 -> 800 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.control",
+          "section": "outro",
+          "play": 3,
+          "start": 63,
+          "line": 80,
+          "col": 3,
+          "end_line": 80,
+          "end_col": 43,
+          "span": {
+            "start": 3062,
+            "end": 3102,
+            "start16": 3062,
+            "end16": 3102
+          },
+          "text": "at bar 7: move echo_out on A over 1 bars",
+          "call": "move"
+        },
+        {
+          "lane": "ctl.control",
+          "section": "outro",
+          "play": 3,
+          "start": 63,
+          "line": 81,
+          "col": 3,
+          "end_line": 81,
+          "end_col": 43,
+          "span": {
+            "start": 3105,
+            "end": 3145,
+            "start16": 3105,
+            "end16": 3145
+          },
+          "text": "at bar 7: move echo_out on B over 1 bars",
+          "call": "move"
+        }
+      ]
+    },
     "docs": [
       {
         "kind": "let",
