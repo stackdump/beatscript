@@ -123,6 +123,1424 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": 147.692,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "B.arp",
+          "target": "B",
+          "role": "arp",
+          "inst": "bright-pluck",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.melody",
+          "target": "B",
+          "role": "melody",
+          "inst": "piano",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.master",
+          "target": "master",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.snare",
+          "target": "A",
+          "role": "snare",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.hihat",
+          "target": "A",
+          "role": "hihat",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.bass",
+          "target": "A",
+          "role": "bass",
+          "inst": "distorted-lead",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.harmony",
+          "target": "B",
+          "role": "harmony",
+          "inst": "strings",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.A",
+          "target": "A",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "ctl.control",
+          "target": "control",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "A.melody",
+          "target": "A",
+          "role": "melody",
+          "inst": "subdrop",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.clap",
+          "target": "A",
+          "role": "clap",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "B.arp",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 8,
+          "line": 34,
+          "col": 3,
+          "end_line": 34,
+          "end_col": 10,
+          "span": {
+            "start": 1257,
+            "end": 1264,
+            "start16": 1257,
+            "end16": 1264
+          },
+          "let": "rain(7)",
+          "params": {
+            "inst": "bright-pluck",
+            "oct": "5",
+            "vel": "36..78"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 8,
+          "line": 35,
+          "col": 11,
+          "end_line": 35,
+          "end_col": 63,
+          "span": {
+            "start": 1275,
+            "end": 1327,
+            "start16": 1275,
+            "end16": 1327
+          },
+          "text": "melody <p_a p_b p_c p_d> inst=piano len=8 vel=60..80",
+          "params": {
+            "inst": "piano",
+            "len": "8",
+            "vel": "60..80"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "breakin",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 40,
+          "col": 3,
+          "end_line": 40,
+          "end_col": 12,
+          "span": {
+            "start": 1422,
+            "end": 1431,
+            "start16": 1422,
+            "end16": 1431
+          },
+          "let": "breaks(8)",
+          "params": {
+            "kit": "drums-breakbeat"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "breakin",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 40,
+          "col": 3,
+          "end_line": 40,
+          "end_col": 12,
+          "span": {
+            "start": 1422,
+            "end": 1431,
+            "start16": 1422,
+            "end16": 1431
+          },
+          "let": "breaks(8)",
+          "params": {
+            "vel": "50..72"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "breakin",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 40,
+          "col": 3,
+          "end_line": 40,
+          "end_col": 12,
+          "span": {
+            "start": 1422,
+            "end": 1431,
+            "start16": 1422,
+            "end16": 1431
+          },
+          "let": "breaks(8)",
+          "params": {
+            "vel": "38..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "breakin",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 41,
+          "col": 3,
+          "end_line": 41,
+          "end_col": 10,
+          "span": {
+            "start": 1434,
+            "end": 1441,
+            "start16": 1434,
+            "end16": 1441
+          },
+          "let": "rain(7)",
+          "params": {
+            "inst": "bright-pluck",
+            "oct": "5",
+            "vel": "36..78"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "breakin",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 42,
+          "col": 11,
+          "end_line": 42,
+          "end_col": 63,
+          "span": {
+            "start": 1452,
+            "end": 1504,
+            "start16": 1452,
+            "end16": 1504
+          },
+          "text": "melody <p_a p_b p_c p_d> inst=piano len=8 vel=60..80",
+          "params": {
+            "inst": "piano",
+            "len": "8",
+            "vel": "60..80"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "drive",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 47,
+          "col": 3,
+          "end_line": 47,
+          "end_col": 13,
+          "span": {
+            "start": 1576,
+            "end": 1586,
+            "start16": 1576,
+            "end16": 1586
+          },
+          "let": "breaks(16)",
+          "params": {
+            "kit": "drums-breakbeat"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "drive",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 47,
+          "col": 3,
+          "end_line": 47,
+          "end_col": 13,
+          "span": {
+            "start": 1576,
+            "end": 1586,
+            "start16": 1576,
+            "end16": 1586
+          },
+          "let": "breaks(16)",
+          "params": {
+            "vel": "50..72"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "drive",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 47,
+          "col": 3,
+          "end_line": 47,
+          "end_col": 13,
+          "span": {
+            "start": 1576,
+            "end": 1586,
+            "start16": 1576,
+            "end16": 1586
+          },
+          "let": "breaks(16)",
+          "params": {
+            "vel": "38..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "drive",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 48,
+          "col": 11,
+          "end_line": 48,
+          "end_col": 77,
+          "span": {
+            "start": 1597,
+            "end": 1663,
+            "start16": 1597,
+            "end16": 1663
+          },
+          "text": "bass <riff_a riff_a riff_a riff_b> inst=distorted-lead vel=96..115",
+          "params": {
+            "inst": "distorted-lead",
+            "vel": "96..115"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "drive",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 49,
+          "col": 3,
+          "end_line": 49,
+          "end_col": 16,
+          "span": {
+            "start": 1666,
+            "end": 1679,
+            "start16": 1666,
+            "end16": 1679
+          },
+          "let": "stabs(dm, d#)",
+          "params": {
+            "inst": "strings",
+            "len": "1",
+            "vel": "88..112"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "drive",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 50,
+          "col": 3,
+          "end_line": 50,
+          "end_col": 11,
+          "span": {
+            "start": 1682,
+            "end": 1690,
+            "start16": 1682,
+            "end16": 1690
+          },
+          "let": "rain(11)",
+          "params": {
+            "inst": "bright-pluck",
+            "oct": "5",
+            "vel": "36..78"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "bars": 8,
+          "line": 55,
+          "col": 11,
+          "end_line": 55,
+          "end_col": 63,
+          "span": {
+            "start": 1796,
+            "end": 1848,
+            "start16": 1796,
+            "end16": 1848
+          },
+          "text": "melody <p_a p_b p_c p_d> inst=piano len=8 vel=70..92",
+          "params": {
+            "inst": "piano",
+            "len": "8",
+            "vel": "70..92"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "bars": 8,
+          "line": 55,
+          "col": 66,
+          "end_line": 55,
+          "end_col": 147,
+          "span": {
+            "start": 1851,
+            "end": 1932,
+            "start16": 1851,
+            "end16": 1932
+          },
+          "text": "harmony <chord(dm, 3) chord(d#, 3) chord(a#, 3) chord(a, 3)> inst=dark-pad len=16",
+          "params": {
+            "inst": "dark-pad",
+            "len": "16"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "bars": 8,
+          "line": 55,
+          "col": 150,
+          "end_line": 55,
+          "end_col": 228,
+          "span": {
+            "start": 1935,
+            "end": 2013,
+            "start16": 1935,
+            "end16": 2013
+          },
+          "text": "arp degrade([arp(dm7, updown, 16)], 0.6, 5) inst=bright-pluck oct=5 vel=30..50",
+          "params": {
+            "inst": "bright-pluck",
+            "oct": "5",
+            "vel": "30..50"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "bars": 8,
+          "line": 56,
+          "col": 11,
+          "end_line": 56,
+          "end_col": 35,
+          "span": {
+            "start": 2024,
+            "end": 2048,
+            "start16": 2024,
+            "end16": 2048
+          },
+          "text": "hihat x ~ ~ ~ vel=30..45",
+          "params": {
+            "vel": "30..45"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "riser",
+          "play": 4,
+          "start": 40,
+          "bars": 8,
+          "line": 61,
+          "col": 11,
+          "end_line": 61,
+          "end_col": 66,
+          "span": {
+            "start": 2168,
+            "end": 2223,
+            "start16": 2168,
+            "end16": 2223
+          },
+          "text": "snare <q2 q2 q4 q4 eighths eighths s16 s16> vel=60..100",
+          "params": {
+            "vel": "60..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "riser",
+          "play": 4,
+          "start": 40,
+          "bars": 8,
+          "line": 63,
+          "col": 11,
+          "end_line": 63,
+          "end_col": 105,
+          "span": {
+            "start": 2272,
+            "end": 2366,
+            "start16": 2272,
+            "end16": 2366
+          },
+          "text": "harmony <chord(dm, 3) chord(dm, 3) chord(d#, 3) chord(d#, 3)>*2 inst=strings len=16 vel=55..90",
+          "params": {
+            "inst": "strings",
+            "len": "16",
+            "vel": "55..90"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "riser",
+          "play": 4,
+          "start": 40,
+          "bars": 8,
+          "line": 64,
+          "col": 3,
+          "end_line": 64,
+          "end_col": 10,
+          "span": {
+            "start": 2369,
+            "end": 2376,
+            "start16": 2369,
+            "end16": 2376
+          },
+          "let": "rain(3)",
+          "params": {
+            "inst": "bright-pluck",
+            "oct": "5",
+            "vel": "36..78"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "bars": 16,
+          "line": 72,
+          "col": 3,
+          "end_line": 72,
+          "end_col": 12,
+          "span": {
+            "start": 2510,
+            "end": 2519,
+            "start16": 2510,
+            "end16": 2519
+          },
+          "let": "breaks(2)",
+          "params": {
+            "kit": "drums-breakbeat"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "bars": 16,
+          "line": 72,
+          "col": 3,
+          "end_line": 72,
+          "end_col": 12,
+          "span": {
+            "start": 2510,
+            "end": 2519,
+            "start16": 2510,
+            "end16": 2519
+          },
+          "let": "breaks(2)",
+          "params": {
+            "vel": "50..72"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "bars": 16,
+          "line": 72,
+          "col": 3,
+          "end_line": 72,
+          "end_col": 12,
+          "span": {
+            "start": 2510,
+            "end": 2519,
+            "start16": 2510,
+            "end16": 2519
+          },
+          "let": "breaks(2)",
+          "params": {
+            "vel": "38..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "bars": 16,
+          "line": 73,
+          "col": 11,
+          "end_line": 73,
+          "end_col": 78,
+          "span": {
+            "start": 2530,
+            "end": 2597,
+            "start16": 2530,
+            "end16": 2597
+          },
+          "text": "bass <riff_a riff_a riff_b riff_b> inst=distorted-lead vel=100..120",
+          "params": {
+            "inst": "distorted-lead",
+            "vel": "100..120"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.melody",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "bars": 16,
+          "line": 73,
+          "col": 81,
+          "end_line": 73,
+          "end_col": 123,
+          "span": {
+            "start": 2600,
+            "end": 2642,
+            "start16": 2600,
+            "end16": 2642
+          },
+          "text": "melody toms inst=subdrop oct=3 vel=85..120",
+          "params": {
+            "inst": "subdrop",
+            "oct": "3",
+            "vel": "85..120"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.clap",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "bars": 16,
+          "line": 73,
+          "col": 126,
+          "end_line": 73,
+          "end_col": 150,
+          "span": {
+            "start": 2645,
+            "end": 2669,
+            "start16": 2645,
+            "end16": 2669
+          },
+          "text": "clap e(5, 16) vel=60..90",
+          "params": {
+            "vel": "60..90"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "bars": 16,
+          "line": 74,
+          "col": 3,
+          "end_line": 74,
+          "end_col": 16,
+          "span": {
+            "start": 2672,
+            "end": 2685,
+            "start16": 2672,
+            "end16": 2685
+          },
+          "let": "stabs(dm, d#)",
+          "params": {
+            "inst": "strings",
+            "len": "1",
+            "vel": "88..112"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "bars": 16,
+          "line": 75,
+          "col": 11,
+          "end_line": 75,
+          "end_col": 64,
+          "span": {
+            "start": 2696,
+            "end": 2749,
+            "start16": 2696,
+            "end16": 2749
+          },
+          "text": "melody <p_a p_b p_c p_d> inst=piano len=6 vel=80..100",
+          "params": {
+            "inst": "piano",
+            "len": "6",
+            "vel": "80..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "bars": 16,
+          "line": 76,
+          "col": 3,
+          "end_line": 76,
+          "end_col": 11,
+          "span": {
+            "start": 2752,
+            "end": 2760,
+            "start16": 2752,
+            "end16": 2760
+          },
+          "let": "rain(19)",
+          "params": {
+            "inst": "bright-pluck",
+            "oct": "5",
+            "vel": "36..78"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "bars": 8,
+          "line": 85,
+          "col": 3,
+          "end_line": 85,
+          "end_col": 12,
+          "span": {
+            "start": 2935,
+            "end": 2944,
+            "start16": 2935,
+            "end16": 2944
+          },
+          "let": "breaks(1)",
+          "params": {
+            "kit": "drums-breakbeat"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "bars": 8,
+          "line": 85,
+          "col": 3,
+          "end_line": 85,
+          "end_col": 12,
+          "span": {
+            "start": 2935,
+            "end": 2944,
+            "start16": 2935,
+            "end16": 2944
+          },
+          "let": "breaks(1)",
+          "params": {
+            "vel": "50..72"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "bars": 8,
+          "line": 85,
+          "col": 3,
+          "end_line": 85,
+          "end_col": 12,
+          "span": {
+            "start": 2935,
+            "end": 2944,
+            "start16": 2935,
+            "end16": 2944
+          },
+          "let": "breaks(1)",
+          "params": {
+            "vel": "38..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "bars": 8,
+          "line": 86,
+          "col": 11,
+          "end_line": 86,
+          "end_col": 94,
+          "span": {
+            "start": 2955,
+            "end": 3038,
+            "start16": 2955,
+            "end16": 3038
+          },
+          "text": "bass transpose([<riff_a riff_a riff_a riff_b>], 1) inst=distorted-lead vel=104..124",
+          "params": {
+            "inst": "distorted-lead",
+            "vel": "104..124"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.melody",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "bars": 8,
+          "line": 86,
+          "col": 97,
+          "end_line": 86,
+          "end_col": 155,
+          "span": {
+            "start": 3041,
+            "end": 3099,
+            "start16": 3041,
+            "end16": 3099
+          },
+          "text": "melody transpose([toms], 1) inst=subdrop oct=3 vel=90..124",
+          "params": {
+            "inst": "subdrop",
+            "oct": "3",
+            "vel": "90..124"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.clap",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "bars": 8,
+          "line": 86,
+          "col": 158,
+          "end_line": 86,
+          "end_col": 183,
+          "span": {
+            "start": 3102,
+            "end": 3127,
+            "start16": 3102,
+            "end16": 3127
+          },
+          "text": "clap e(7, 16) vel=65..100",
+          "params": {
+            "vel": "65..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "bars": 8,
+          "line": 87,
+          "col": 3,
+          "end_line": 87,
+          "end_col": 16,
+          "span": {
+            "start": 3130,
+            "end": 3143,
+            "start16": 3130,
+            "end16": 3143
+          },
+          "let": "stabs(d#m, e)",
+          "params": {
+            "inst": "strings",
+            "len": "1",
+            "vel": "88..112"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "bars": 8,
+          "line": 88,
+          "col": 11,
+          "end_line": 88,
+          "end_col": 51,
+          "span": {
+            "start": 3154,
+            "end": 3194,
+            "start16": 3154,
+            "end16": 3194
+          },
+          "text": "melody p_up inst=piano len=6 vel=85..105",
+          "params": {
+            "inst": "piano",
+            "len": "6",
+            "vel": "85..105"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "bars": 8,
+          "line": 88,
+          "col": 54,
+          "end_line": 88,
+          "end_col": 200,
+          "span": {
+            "start": 3197,
+            "end": 3343,
+            "start16": 3197,
+            "end16": 3343
+          },
+          "text": "arp degrade([<arp(d#m7, updown, 16) arp(d#m7, updown, 16) arp(emaj7, updown, 16) arp(d#m7, up, 16)>], 0.25, 23) inst=bright-pluck oct=5 vel=40..85",
+          "params": {
+            "inst": "bright-pluck",
+            "oct": "5",
+            "vel": "40..85"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "outro",
+          "play": 7,
+          "start": 72,
+          "bars": 8,
+          "line": 95,
+          "col": 11,
+          "end_line": 95,
+          "end_col": 71,
+          "span": {
+            "start": 3501,
+            "end": 3561,
+            "start16": 3501,
+            "end16": 3561
+          },
+          "text": "melody <p_a p_b p_c p_d ~ ~ ~ ~> inst=piano len=8 vel=55..75",
+          "params": {
+            "inst": "piano",
+            "len": "8",
+            "vel": "55..75"
+          },
+          "placed": false
+        }
+      ],
+      "chips": [
+        {
+          "lane": "ctl.master",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "line": 36,
+          "col": 3,
+          "end_line": 36,
+          "end_col": 44,
+          "span": {
+            "start": 1330,
+            "end": 1371,
+            "start16": 1330,
+            "end16": 1371
+          },
+          "text": "master: filter lp 500 -> 9000 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "line": 37,
+          "col": 3,
+          "end_line": 37,
+          "end_col": 21,
+          "span": {
+            "start": 1374,
+            "end": 1392,
+            "start16": 1374,
+            "end16": 1392
+          },
+          "text": "master: reverb 0.3",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "breakin",
+          "play": 1,
+          "start": 8,
+          "line": 40,
+          "col": 3,
+          "end_line": 40,
+          "end_col": 12,
+          "span": {
+            "start": 1422,
+            "end": 1431,
+            "start16": 1422,
+            "end16": 1431
+          },
+          "text": "master: filter lp 3000 -> 14000 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drive",
+          "play": 2,
+          "start": 16,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 21,
+          "span": {
+            "start": 1533,
+            "end": 1551,
+            "start16": 1533,
+            "end16": 1551
+          },
+          "text": "master: filter off",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drive",
+          "play": 2,
+          "start": 16,
+          "line": 46,
+          "col": 3,
+          "end_line": 46,
+          "end_col": 22,
+          "span": {
+            "start": 1554,
+            "end": 1573,
+            "start16": 1554,
+            "end16": 1573
+          },
+          "text": "master: reverb 0.15",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drive",
+          "play": 2,
+          "start": 16,
+          "line": 47,
+          "col": 3,
+          "end_line": 47,
+          "end_col": 13,
+          "span": {
+            "start": 1576,
+            "end": 1586,
+            "start16": 1576,
+            "end16": 1586
+          },
+          "text": "master: filter lp 3000 -> 14000 over 16 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "line": 53,
+          "col": 3,
+          "end_line": 53,
+          "end_col": 45,
+          "span": {
+            "start": 1722,
+            "end": 1764,
+            "start16": 1722,
+            "end16": 1764
+          },
+          "text": "master: filter lp 9000 -> 2500 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "line": 54,
+          "col": 3,
+          "end_line": 54,
+          "end_col": 21,
+          "span": {
+            "start": 1767,
+            "end": 1785,
+            "start16": 1767,
+            "end16": 1785
+          },
+          "text": "master: reverb 0.5",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "riser",
+          "play": 4,
+          "start": 40,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 44,
+          "span": {
+            "start": 2076,
+            "end": 2117,
+            "start16": 2076,
+            "end16": 2117
+          },
+          "text": "master: filter hp 100 -> 4500 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "riser",
+          "play": 4,
+          "start": 40,
+          "line": 60,
+          "col": 3,
+          "end_line": 60,
+          "end_col": 40,
+          "span": {
+            "start": 2120,
+            "end": 2157,
+            "start16": 2120,
+            "end16": 2157
+          },
+          "text": "master: reverb 0.2 -> 0.6 over 8 bars",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "riser",
+          "play": 4,
+          "start": 40,
+          "line": 62,
+          "col": 3,
+          "end_line": 62,
+          "end_col": 38,
+          "span": {
+            "start": 2226,
+            "end": 2261,
+            "start16": 2226,
+            "end16": 2261
+          },
+          "text": "deck A: level 0.85 -> 1 over 8 bars",
+          "call": "level"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "line": 67,
+          "col": 3,
+          "end_line": 67,
+          "end_col": 21,
+          "span": {
+            "start": 2406,
+            "end": 2424,
+            "start16": 2406,
+            "end16": 2424
+          },
+          "text": "master: filter off",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "line": 68,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 22,
+          "span": {
+            "start": 2427,
+            "end": 2446,
+            "start16": 2427,
+            "end16": 2446
+          },
+          "text": "master: reverb 0.15",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.control",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "line": 69,
+          "col": 3,
+          "end_line": 69,
+          "end_col": 13,
+          "span": {
+            "start": 2449,
+            "end": 2459,
+            "start16": 2449,
+            "end16": 2459
+          },
+          "text": "wheel play",
+          "call": "wheel"
+        },
+        {
+          "lane": "ctl.control",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "line": 70,
+          "col": 3,
+          "end_line": 70,
+          "end_col": 20,
+          "span": {
+            "start": 2462,
+            "end": 2479,
+            "start16": 2462,
+            "end16": 2479
+          },
+          "text": "wheel level db=-6",
+          "call": "wheel"
+        },
+        {
+          "lane": "ctl.control",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "line": 71,
+          "col": 3,
+          "end_line": 71,
+          "end_col": 28,
+          "span": {
+            "start": 2482,
+            "end": 2507,
+            "start16": 2482,
+            "end16": 2507
+          },
+          "text": "wheel sync deck=A ratio=2",
+          "call": "wheel"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "climax",
+          "play": 5,
+          "start": 48,
+          "line": 72,
+          "col": 3,
+          "end_line": 72,
+          "end_col": 12,
+          "span": {
+            "start": 2510,
+            "end": 2519,
+            "start16": 2510,
+            "end16": 2519
+          },
+          "text": "master: filter lp 3000 -> 14000 over 2 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "line": 84,
+          "col": 3,
+          "end_line": 84,
+          "end_col": 21,
+          "span": {
+            "start": 2914,
+            "end": 2932,
+            "start16": 2914,
+            "end16": 2932
+          },
+          "text": "master: filter off",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "line": 85,
+          "col": 3,
+          "end_line": 85,
+          "end_col": 12,
+          "span": {
+            "start": 2935,
+            "end": 2944,
+            "start16": 2935,
+            "end16": 2944
+          },
+          "text": "master: filter lp 3000 -> 14000 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "lift",
+          "play": 6,
+          "start": 64,
+          "line": 89,
+          "col": 3,
+          "end_line": 89,
+          "end_col": 41,
+          "span": {
+            "start": 3346,
+            "end": 3384,
+            "start16": 3346,
+            "end16": 3384
+          },
+          "text": "master: reverb 0.15 -> 0.4 over 8 bars",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.control",
+          "section": "outro",
+          "play": 7,
+          "start": 72,
+          "line": 92,
+          "col": 3,
+          "end_line": 92,
+          "end_col": 14,
+          "span": {
+            "start": 3412,
+            "end": 3423,
+            "start16": 3412,
+            "end16": 3423
+          },
+          "text": "wheel pause",
+          "call": "wheel"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "outro",
+          "play": 7,
+          "start": 72,
+          "line": 93,
+          "col": 3,
+          "end_line": 93,
+          "end_col": 45,
+          "span": {
+            "start": 3426,
+            "end": 3468,
+            "start16": 3426,
+            "end16": 3468
+          },
+          "text": "master: filter lp 8000 -> 1500 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "outro",
+          "play": 7,
+          "start": 72,
+          "line": 94,
+          "col": 3,
+          "end_line": 94,
+          "end_col": 22,
+          "span": {
+            "start": 3471,
+            "end": 3490,
+            "start16": 3471,
+            "end16": 3490
+          },
+          "text": "master: reverb 0.45",
+          "call": "reverb"
+        }
+      ]
+    },
     "expanded_cid": "z4EBG9jBo1qTzSQpkxCe6kbjYQp9X8MX8xE1jxoboQwgnaxjNak"
   },
   "fmt": {

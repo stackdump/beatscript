@@ -32,6 +32,189 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": null,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.snare",
+          "target": "A",
+          "role": "snare",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.hihat",
+          "target": "A",
+          "role": "hihat",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.melody",
+          "target": "B",
+          "role": "melody",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.bass",
+          "target": "B",
+          "role": "bass",
+          "inst": "detuned-saw",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.harmony",
+          "target": "B",
+          "role": "harmony",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 5,
+          "col": 9,
+          "end_line": 5,
+          "end_col": 22,
+          "span": {
+            "start": 160,
+            "end": 173,
+            "start16": 153,
+            "end16": 166
+          },
+          "text": "kick e(3,8,2)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 5,
+          "col": 25,
+          "end_line": 5,
+          "end_col": 38,
+          "span": {
+            "start": 176,
+            "end": 189,
+            "start16": 169,
+            "end16": 182
+          },
+          "text": "snare ~ x ~ x",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 5,
+          "col": 41,
+          "end_line": 5,
+          "end_col": 69,
+          "span": {
+            "start": 192,
+            "end": 220,
+            "start16": 185,
+            "end16": 213
+          },
+          "text": "hihat x*16 vel=30..70 seed=3",
+          "params": {
+            "vel": "30..70",
+            "seed": "3"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 9,
+          "end_line": 6,
+          "end_col": 43,
+          "span": {
+            "start": 229,
+            "end": 263,
+            "start16": 222,
+            "end16": 256
+          },
+          "text": "melody markov(0.6, 11) oct=5 len=3",
+          "params": {
+            "oct": "5",
+            "len": "3"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.bass",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 46,
+          "end_line": 6,
+          "end_col": 75,
+          "span": {
+            "start": 266,
+            "end": 295,
+            "start16": 259,
+            "end16": 288
+          },
+          "text": "bass 1 ~ 3 5 inst=detuned-saw",
+          "params": {
+            "inst": "detuned-saw"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 78,
+          "end_line": 6,
+          "end_col": 105,
+          "span": {
+            "start": 298,
+            "end": 325,
+            "start16": 291,
+            "end16": 318
+          },
+          "text": "harmony chord(dm7, 3) ~ ~ ~",
+          "params": {},
+          "placed": false
+        }
+      ],
+      "chips": []
+    },
     "expanded_cid": "z4EBG9j3rYeuqWNna3BcYdohsoF8BbTeKBwLURDEGjqMyPi23xV"
   },
   "fmt": {

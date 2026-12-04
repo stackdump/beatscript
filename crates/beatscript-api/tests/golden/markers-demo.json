@@ -82,6 +82,504 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": 46.452,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.hihat",
+          "target": "A",
+          "role": "hihat",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.master",
+          "target": "master",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "A.bass",
+          "target": "A",
+          "role": "bass",
+          "inst": "wobble-lead",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.melody",
+          "target": "B",
+          "role": "melody",
+          "inst": "pwm-lead",
+          "route": null,
+          "kind": "part"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "build",
+          "play": 0,
+          "start": 0,
+          "bars": 8,
+          "line": 18,
+          "col": 11,
+          "end_line": 18,
+          "end_col": 18,
+          "span": {
+            "start": 526,
+            "end": 533,
+            "start16": 526,
+            "end16": 533
+          },
+          "text": "kick kk",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "build",
+          "play": 0,
+          "start": 0,
+          "bars": 8,
+          "line": 18,
+          "col": 21,
+          "end_line": 18,
+          "end_col": 29,
+          "span": {
+            "start": 536,
+            "end": 544,
+            "start16": 536,
+            "end16": 544
+          },
+          "text": "hihat hh",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "drop",
+          "play": 1,
+          "start": 8,
+          "bars": 16,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "let": "groove(A, 16)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "drop",
+          "play": 1,
+          "start": 8,
+          "bars": 16,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "let": "groove(A, 16)",
+          "params": {
+            "vel": "70..95"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "drop",
+          "play": 1,
+          "start": 8,
+          "bars": 16,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "let": "groove(A, 16)",
+          "params": {
+            "inst": "wobble-lead"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "drop",
+          "play": 1,
+          "start": 8,
+          "bars": 16,
+          "line": 23,
+          "col": 11,
+          "end_line": 23,
+          "end_col": 36,
+          "span": {
+            "start": 640,
+            "end": 665,
+            "start16": 640,
+            "end16": 665
+          },
+          "text": "melody lead inst=pwm-lead",
+          "params": {
+            "inst": "pwm-lead"
+          },
+          "placed": false
+        }
+      ],
+      "chips": [
+        {
+          "lane": "ctl.master",
+          "section": "build",
+          "play": 0,
+          "start": 0,
+          "line": 19,
+          "col": 3,
+          "end_line": 19,
+          "end_col": 44,
+          "span": {
+            "start": 547,
+            "end": 588,
+            "start16": 547,
+            "end16": 588
+          },
+          "text": "master: filter hp 100 -> 5000 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 8,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 9,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 10,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 11,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 12,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 13,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 14,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 15,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 16,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 17,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 18,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 19,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 20,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 21,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 22,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 23,
+          "line": 22,
+          "col": 3,
+          "end_line": 22,
+          "end_col": 16,
+          "span": {
+            "start": 616,
+            "end": 629,
+            "start16": 616,
+            "end16": 629
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 1,
+          "start": 10,
+          "line": 28,
+          "col": 3,
+          "end_line": 28,
+          "end_col": 31,
+          "span": {
+            "start": 762,
+            "end": 790,
+            "start16": 762,
+            "end16": 790
+          },
+          "text": "at bar 2: master: reverb 0.3",
+          "call": "reverb"
+        }
+      ]
+    },
     "expanded_cid": "z4EBG9jFNsEJ8p6Gr2mmuGvfG3qX58bFUf42LqTYh9Nw4BtrSaE"
   },
   "fmt": {

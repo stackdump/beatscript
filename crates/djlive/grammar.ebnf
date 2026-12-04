@@ -25,11 +25,17 @@ setting     = "tempo" tempo
 tempo       = arith [ "->" arith "over" dur [ shape ] ] ;     (* tempo 126   tempo 100 -> 130 over 8 bars exp *)
 
 (* == Lines: when, where, what == *)
-headed      = "deck" deck ":" parts [ guard ]                (* a deck's parts: no time word before them *)
+headed      = "deck" deck ":" parts [ guard ]
+            | "at" pos [ "for" dur ] ":" "deck" deck ":" parts [ guard ]   (* a placed part, in a section *)
+            | [ timing ":" ] "row" ":" "clip" NAME { cparam } [ cguard ]   (* an audio placement on the loop row *)
             | [ timing ":" ] [ target ":" ] control [ cguard ]
             | [ timing ":" ] "control" ":" ( engine | do | duck | mix ) [ cguard ]   (* the control deck *)
             | [ timing ":" ] ( invoke | duck | mix ) [ cguard ] ;   (* a def's call, a duck and a mix name their decks themselves *)
 timing      = when [ "for" dur ] | "for" dur ;
+cparam      = "crop" "=" arith ".." arith                     (* source beats: crop=32..64 *)
+            | "gain" "=" arith
+            | "fade" "=" ( "off" | "beat" | "bar" | time )
+            | "route" "=" "vocoder" [ ":" INT ] ;             (* the vocoder's modulator; vocoder:2 .. 4 *)
 when        = "every" dur [ "from" ( arith | pos ) ]          (* every 16 bars   every 2 beats   every 4 bars from 8 *)
             | "on" "phrase"                                   (* every 8 bars: a phrase *)
             | "on" "next" "bar"
@@ -103,7 +109,7 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
-            | ( "mute" | "unmute" | "solo" ) STEM                (* deck X: one of its stems; solo mutes the other three [booth] *)
+            | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
             | "loop" ( arith "beats" | "off" )                  (* deck X: a slip loop, `for` lets go [booth] *)
             | "jump" ( arith ( "beats" | "bars" ) | NAME "." NAME ) ;   (* deck X: a beat jump, back when negative; or to a cue point [booth] *)
 STEM        = "drums" | "bass" | "vocals" | "other" ;          (* a net deck's: its drum roles, bass, the melody (the lead), the rest *)

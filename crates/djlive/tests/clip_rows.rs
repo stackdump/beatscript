@@ -134,3 +134,12 @@ fn the_canonical_text_is_a_fixed_point() {
     let twice = canonical(&djlive::parse::parse(&once).program);
     assert_eq!(once, twice);
 }
+
+#[test]
+fn a_substitute_fork_drops_the_clip_lines_of_the_swapped_sample() {
+    let src = prog("  at bar 0 for 8 bars: row: clip vox_a crop=32..64\n  at bar 8 for 8 bars: deck B: bass a2 ~ c3 ~ inst=vox_a").replace("license restricted-private\n", "license restricted-private else bright-pluck\n");
+    let out = djlive::assets::substitute(&src, &djlive::env::Env::default()).expect("a fork");
+    assert!(!out.contains("row: clip"), "{out}");
+    assert!(!out.contains("sample vox_a"), "{out}");
+    assert!(out.contains("inst=bright-pluck"), "{out}");
+}

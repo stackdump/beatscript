@@ -224,11 +224,17 @@ setting     = "tempo" tempo
 tempo       = arith [ "->" arith "over" dur [ shape ] ] ;     (* tempo 126   tempo 100 -> 130 over 8 bars exp *)
 
 (* == Lines: when, where, what == *)
-headed      = "deck" deck ":" parts [ guard ]                (* a deck's parts: no time word before them *)
+headed      = "deck" deck ":" parts [ guard ]
+            | "at" pos [ "for" dur ] ":" "deck" deck ":" parts [ guard ]   (* a placed part, in a section *)
+            | [ timing ":" ] "row" ":" "clip" NAME { cparam } [ cguard ]   (* an audio placement on the loop row *)
             | [ timing ":" ] [ target ":" ] control [ cguard ]
             | [ timing ":" ] "control" ":" ( engine | do | duck | mix ) [ cguard ]   (* the control deck *)
             | [ timing ":" ] ( invoke | duck | mix ) [ cguard ] ;   (* a def's call, a duck and a mix name their decks themselves *)
 timing      = when [ "for" dur ] | "for" dur ;
+cparam      = "crop" "=" arith ".." arith                     (* source beats: crop=32..64 *)
+            | "gain" "=" arith
+            | "fade" "=" ( "off" | "beat" | "bar" | time )
+            | "route" "=" "vocoder" [ ":" INT ] ;             (* the vocoder's modulator; vocoder:2 .. 4 *)
 when        = "every" dur [ "from" ( arith | pos ) ]          (* every 16 bars   every 2 beats   every 4 bars from 8 *)
             | "on" "phrase"                                   (* every 8 bars: a phrase *)
             | "on" "next" "bar"
@@ -302,7 +308,7 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
-            | ( "mute" | "unmute" | "solo" ) STEM                (* deck X: one of its stems; solo mutes the other three [booth] *)
+            | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
             | "loop" ( arith "beats" | "off" )                  (* deck X: a slip loop, `for` lets go [booth] *)
             | "jump" ( arith ( "beats" | "bars" ) | NAME "." NAME ) ;   (* deck X: a beat jump, back when negative; or to a cue point [booth] *)
 STEM        = "drums" | "bass" | "vocals" | "other" ;          (* a net deck's: its drum roles, bass, the melody (the lead), the rest *)
@@ -516,7 +522,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 
 | action | no target | `deck A:` / `deck B:` | `master:` | `control:` |
 |---|---|---|---|---|
-| a part line (`kick x ~ x ~`) | — | yes (no time word) | — | — |
+| a part line (`kick x ~ x ~`) | — | yes (a time word only as `at bar N [for M bars]:`, inside a section: a placed part) | — | — |
 | `swap pairs`, `move`, `load pair`, `queue`, `crossfader` | yes | — | — | yes |
 | `load SPEC`, `play`, `stop`, `sync`, `mute`, `unmute` | — | yes | — | — |
 | `mute STEM`, `unmute STEM`, `solo STEM`, `loop`, `jump` (the DJ tier) | — | yes | — | — |
@@ -629,6 +635,8 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `swap pairs with echo_out` | `autodj {action: set, style: echo}`, then `autodj {action: next}`: the loop-set pair steps to the next group on the next bar line, with that move across the handover (`filter_exit` → style `filter`, `echo_out` → `echo`, `loop_roll` → `roll`; none: `auto`) |
 | `move bass_swap on B over 8 bars` | `moves {action: arm, kind: bass_swap, deck: B, bars: 8}` |
 | `load pair dnb:2602 group 2` | `loopsets {action: load_pair, spec: dnb:2602, group: 2}` |
+| `deck A: mute kick` | `deck {action: mute_part, deck: A, role: kick, on: true}` (a part's role; `unmute kick`: `on: false`; `solo kick`: `on: false, solo: true`, only that role sounds) |
+| `row: clip vox_a crop=32..64 route=vocoder` | `loops {action: library_load, asset: sha256:…}`, `clips {action: crop, asset, from: 32, to: 64}`, `clips {action: quantize, asset, beats: 4}`, `clips {action: gain …}`, `clips {action: fade …}`, `vocoder {action: set, instance: 0, modulator: clip:sha256:…, on: true}`, then `clips {action: play, asset}` |
 | `deck B: load techno:42` | `deck {action: load, deck: B, spec: techno:42}` |
 | `queue play` / `queue jump 3` | `queue {action: play}` / `queue {action: jump, n: 3}` |
 | `deck A: play` / `stop` / `sync` | `deck {action: play, deck: A}` / `stop` / `sync` |
@@ -680,7 +688,7 @@ Any line can have a time word, then the target, then what it does: `at bar 16 fo
 | `on phrase:` | on bars 8, 16, 24 ...: every phrase |
 | `on next phrase [8\|16\|32]:` | once, on the first bar that is a multiple of 8 (or 16, 32) |
 | `at bar 32:` | once, on bar 32 (in a `section`: bar 0 is its first bar, so `at bar 4` is the fifth) |
-| `at bar 16 beat 3:` | once, on the last quarter of bar 16. Beats count from 0 like bars: `beat 0` is the bar line, `beat 4` is an error (write `at bar 17`) |
+| `at bar 16 beat 3:` | once, on the last quarter of bar 16 (beats count from 0: `beat 4` is an error, write `at bar 17`) |
 | `after drop:` | once, on the bar the section `drop` ends on |
 | `before drop 4 bars:` | once, four bars ahead of the section: the roll that leads into a drop (`before drop 2 beats:` is a half bar ahead) |
 | `for 4 bars` / `for 2 beats` | after any of the above: the effect is **put back** after that long (`for 4 bars:` alone is now) |
@@ -1577,6 +1585,96 @@ use template(passacaglia, ground=walk) as episode_form   a form, for a role: tem
   the MCP `expand`, the editor) writes the line out under `# from: <source> -> <CID>`, and a name in a role or a phrase's place
   as its source. A program's JSON-LD and lineage say it is based on what it uses (`isBasedOn`: a stored program's CID, the
   call, the library). Long note: `docs/beatscript/ext-roles.md`, "Name a source".
+
+## The timeline extensions
+
+Three additions to the language, and one derived report, for a view that draws a program as lanes against bars (the booth's
+Timeline, a phone's read-only view). The timeline is a view of the program, not a second format: every edit a view makes is a text
+patch, and a program that uses none of this keeps its text, its CID and its audio. They are part of BeatScript 2: no version line
+of their own.
+
+### Placed parts: `at bar N for M bars: deck A: parts`
+
+```text
+section drop 16 bars {
+  deck A: kick x ~ ~ ~ | snare ~ ~ x ~
+  at bar 0 for 8 bars: deck B: bass acid_b inst=acid
+  at bar 8 for 8 bars: deck B: bass acid_a inst=acid
+}
+```
+
+A part line may take `at POS [for DUR]:` before its deck, inside a section. The parts play over that span of the section: from
+`POS` (a bar of the **section**, counted from 0, as a control line's `at bar` counts) for `DUR` (to the section's end with no
+`for`).
+
+- **Whole bars, inside a section.** `at bar 2 beat 3:` and `for 3 beats` are errors on a part, as is a placed part outside every
+  section. The span must fit: `at bar 12 for 8 bars:` in a 16-bar section says the most that fits.
+- **A placed part plays as if it had been there from the section's first bar, and is heard only over its span.** An alternation
+  `<a b>` keeps the phase it would have had; cutting a span does not shift the music.
+- **Lowering.** The section is cut at every edge a placement says into stretches of the **same section** (the stretches of a
+  stack are the same mechanism: `chain` and `phase`), each carrying the lines live in it. `song_bars`, `sections` and `plays` of the
+  check report are unchanged, and a program with no placed part is not cut at all. The cuts are the literal edges of the text, a
+  finite split, no recursion.
+- **One role at a time.** Two parts of one role on one deck that are live in the same bars are two parts of one role, which a deck
+  cannot play: the later line plays over the overlap and `check` warns.
+- **A section that plays alone.** A section with a placed part cannot be stacked with another or hold an `evolve`: a stack cuts the
+  song itself. `check` says so at the line.
+- The other time words (`every`, `after`, `before`, `on next phrase`) still cannot hold a part: a pattern plays all the time.
+
+### Audio placements: `row: clip NAME`
+
+```text
+use restricted
+sample vox_a from "sha256:9f2c…" license restricted-private else bright-pluck
+section chant 8 bars {
+  at bar 0 for 8 bars: row: clip vox_a crop=32..64 route=vocoder
+}
+```
+
+`row: clip NAME [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]` plays a `sample` or `loop` of the program on the booth's loop row.
+`row:` is a head beside `master:` and `control:`; the line takes the time words of any control line (`at bar N for M bars:`; with
+none it starts with its section and plays to its end, and a `for` puts the clip away at its end). `NAME` is declared: the program
+names audio by its content address only, never by path (BTW-ASSETS.md), so the rights are the sample's: a `row: clip` of a
+`restricted-private` sample needs `use restricted` and the program is private, and `btw fork {substitute: true}` drops the swapped
+sample's `row: clip` lines with its `sample` line.
+
+- `crop=A..B`: whole source beats, the end after the start (32 beats are 8 bars of 4/4). Default the whole sample.
+- `gain=G`: 0 to 4. `fade=`: `off`, `beat`, `bar` or milliseconds (`10ms`), the clip's own fade.
+- `route=vocoder` (or `vocoder:2` to `vocoder:4`): the clip is that vocoder's **modulator** for the span, and the vocoder is let go
+  when it ends. A **clip name is accepted wherever `vocoder modulator=clip:` takes an id**: `do vocoder set modulator=clip:vox_a`
+  resolves to the sample's asset.
+- Two `row: clip` of one name that overlap are one clip slot twice: an error at the later line. End to end is fine, and two samples
+  may sound together.
+- It lowers to registry calls (the table under "Control"): the loop onto the row, its crop, `quantize` to the bar, gain and fade,
+  the vocoder, and the new registry verbs **`clips play asset=…`** and **`clips stop asset=…`** (the clip made from that file, started
+  and stopped on a bar line). The browser and the offline render have no loop row: the line checks, and `check` warns that it
+  is not played there, as for any booth-only call.
+
+### Part mute: `deck A: mute|unmute|solo ROLE`
+
+`mute`, `unmute` and `solo` on a deck take a **part's role** (`kick`, `snare`, `hihat`, `clap`, `bass`, `melody`, `harmony`,
+`arp`) as well as a stem. The line lowers to one registry verb: `deck {action: mute_part, deck, role, on, solo?}`. `mute` is
+`on: true`, `unmute` is `on: false`, and `solo ROLE` plays only that role and mutes the deck's other parts (`on: false, solo: true`).
+`for N bars` puts it back (a mute is unmuted; a solo lets the other parts sound again). A stem's name keeps its lowering, so `mute
+bass` is the stem `bass`, which is the bass role as before.
+
+### The `timeline` report
+
+`check` gains a `timeline` beside `arrange` and `sections`: it is **derived** (no CID, net or audio moves for it) and says what a
+view draws.
+
+```text
+lanes   [{id, target, role, inst, route, kind}]    id "B.bass", "row.vox_a", "ctl.master"; kind part | audio | control
+blocks  [{lane, section, play, start, bars, line, col, end_line, end_col, span{start,end,start16,end16},
+          text | let, params, placed, sample?, crop?}]
+chips   [{lane, section, play, start, bars?, every?, line, col, end_line, end_col, span, text, call}]
+```
+
+Bars are the song's, counted from 0. A **block** is a part of a deck (or a `row: clip`) over its bars, one block however many
+stretches the lowering cut its section into; `text` is the text it was written as (`let` is the call of a `let` or `def` that
+made it); `line` and `col` count from 1 and `span` is the byte range (and its UTF-16 range) of that text, so a view edits by
+patching exactly that span. A **chip** is a control line (a filter ramp, a call, a mute, a vocoder state) with its start bar and its
+length when it has a `for`. `play` is the index of the play of the arrangement a block belongs to (a section played twice is two).
 
 ## The language extensions
 

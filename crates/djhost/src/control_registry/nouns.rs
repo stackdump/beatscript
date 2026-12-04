@@ -251,10 +251,16 @@ const A_LOG: &[Action] = &[
 
 const A_CLIPS: &[Action] = &[
     Action::new("list", "", Effect::Read),
-    Action::new("play", "start the clip made from an audio asset on the loop row, on the next bar line (a BeatScript `row: clip NAME`); a clip already playing is left alone", Effect::Write)
-        .with(&[Param::new("asset", "string", "the clip's file by its content address, sha256:<64 hex> of its bytes (the clip the row loaded from it by `loops library_load asset=`)").req()]),
-    Action::new("stop", "stop the clip made from an audio asset, at the next bar line; a clip that is not playing is left alone", Effect::Write)
-        .with(&[Param::new("asset", "string", "the clip's file by its content address, sha256:<64 hex>").req()]),
+    Action::new("play", "start a clip on the loop row at the next bar line: by `id` (from list) or by `asset`, the audio file it was made from (a BeatScript `row: clip NAME` sends the asset); a clip already playing is left alone", Effect::Write)
+        .with(&[
+            Param::new("id", "string", "the clip's id (from list)"),
+            Param::new("asset", "string", "the clip's file by its content address, sha256:<64 hex> of its bytes (the clip the row loaded from it by `loops library_load asset=`)"),
+        ]),
+    Action::new("stop", "stop a clip on the loop row at the next bar line: by `id` or by `asset`; a clip that is not playing is left alone", Effect::Write)
+        .with(&[
+            Param::new("id", "string", "the clip's id (from list)"),
+            Param::new("asset", "string", "the clip's file by its content address, sha256:<64 hex>"),
+        ]),
     Action::new("scene_save", "", Effect::Write),
     Action::new("scene_launch", "", Effect::Write),
     Action::new("scene_rename", "", Effect::Write),

@@ -77,6 +77,1926 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": 116.571,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.hihat",
+          "target": "A",
+          "role": "hihat",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.harmony",
+          "target": "B",
+          "role": "harmony",
+          "inst": "warm-pad",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.master",
+          "target": "master",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "B.melody",
+          "target": "B",
+          "role": "melody",
+          "inst": "pwm-lead",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.snare",
+          "target": "A",
+          "role": "snare",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.control",
+          "target": "control",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "A.bass",
+          "target": "A",
+          "role": "bass",
+          "inst": "wobble-lead",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.B",
+          "target": "B",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "ctl.A",
+          "target": "A",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 8,
+          "line": 32,
+          "col": 11,
+          "end_line": 32,
+          "end_col": 21,
+          "span": {
+            "start": 1141,
+            "end": 1151,
+            "start16": 1141,
+            "end16": 1151
+          },
+          "text": "kick kicks",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 8,
+          "line": 32,
+          "col": 24,
+          "end_line": 32,
+          "end_col": 45,
+          "span": {
+            "start": 1154,
+            "end": 1175,
+            "start16": 1154,
+            "end16": 1175
+          },
+          "text": "hihat hats vel=50..80",
+          "params": {
+            "vel": "50..80"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "bars": 8,
+          "line": 33,
+          "col": 11,
+          "end_line": 33,
+          "end_col": 40,
+          "span": {
+            "start": 1186,
+            "end": 1215,
+            "start16": 1186,
+            "end16": 1215
+          },
+          "text": "harmony changes inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "build",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 37,
+          "col": 11,
+          "end_line": 37,
+          "end_col": 21,
+          "span": {
+            "start": 1295,
+            "end": 1305,
+            "start16": 1295,
+            "end16": 1305
+          },
+          "text": "kick kicks",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "build",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 37,
+          "col": 24,
+          "end_line": 37,
+          "end_col": 45,
+          "span": {
+            "start": 1308,
+            "end": 1329,
+            "start16": 1308,
+            "end16": 1329
+          },
+          "text": "hihat x*8 vel=50..100",
+          "params": {
+            "vel": "50..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "build",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 38,
+          "col": 11,
+          "end_line": 38,
+          "end_col": 40,
+          "span": {
+            "start": 1340,
+            "end": 1369,
+            "start16": 1340,
+            "end16": 1369
+          },
+          "text": "harmony changes inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "build",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 38,
+          "col": 43,
+          "end_line": 38,
+          "end_col": 79,
+          "span": {
+            "start": 1372,
+            "end": 1408,
+            "start16": 1372,
+            "end16": 1408
+          },
+          "text": "melody <lead_a lead_b> inst=pwm-lead",
+          "params": {
+            "inst": "pwm-lead"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "build",
+          "play": 1,
+          "start": 8,
+          "bars": 8,
+          "line": 39,
+          "col": 3,
+          "end_line": 39,
+          "end_col": 17,
+          "span": {
+            "start": 1411,
+            "end": 1425,
+            "start16": 1411,
+            "end16": 1425
+          },
+          "let": "riser(8, drop)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "drop",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 44,
+          "col": 3,
+          "end_line": 44,
+          "end_col": 16,
+          "span": {
+            "start": 1496,
+            "end": 1509,
+            "start16": 1496,
+            "end16": 1509
+          },
+          "let": "groove(A, 16)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "drop",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 44,
+          "col": 3,
+          "end_line": 44,
+          "end_col": 16,
+          "span": {
+            "start": 1496,
+            "end": 1509,
+            "start16": 1496,
+            "end16": 1509
+          },
+          "let": "groove(A, 16)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "drop",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 44,
+          "col": 3,
+          "end_line": 44,
+          "end_col": 16,
+          "span": {
+            "start": 1496,
+            "end": 1509,
+            "start16": 1496,
+            "end16": 1509
+          },
+          "let": "groove(A, 16)",
+          "params": {
+            "vel": "70..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "drop",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "let": "wub(1, 16)",
+          "params": {
+            "inst": "wobble-lead"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "drop",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 46,
+          "col": 11,
+          "end_line": 46,
+          "end_col": 47,
+          "span": {
+            "start": 1533,
+            "end": 1569,
+            "start16": 1533,
+            "end16": 1569
+          },
+          "text": "melody <lead_a lead_b> inst=pwm-lead",
+          "params": {
+            "inst": "pwm-lead"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "drop",
+          "play": 2,
+          "start": 16,
+          "bars": 16,
+          "line": 46,
+          "col": 50,
+          "end_line": 46,
+          "end_col": 79,
+          "span": {
+            "start": 1572,
+            "end": 1601,
+            "start16": 1572,
+            "end16": 1601
+          },
+          "text": "harmony changes inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "bars": 8,
+          "line": 49,
+          "col": 11,
+          "end_line": 49,
+          "end_col": 51,
+          "span": {
+            "start": 1641,
+            "end": 1681,
+            "start16": 1641,
+            "end16": 1681
+          },
+          "text": "hihat degrade([x*8], 0.4, 7) vel=75..105",
+          "params": {
+            "vel": "75..105"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "bars": 8,
+          "line": 50,
+          "col": 11,
+          "end_line": 50,
+          "end_col": 40,
+          "span": {
+            "start": 1692,
+            "end": 1721,
+            "start16": 1692,
+            "end16": 1721
+          },
+          "text": "harmony changes inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "bars": 8,
+          "line": 50,
+          "col": 43,
+          "end_line": 50,
+          "end_col": 90,
+          "span": {
+            "start": 1724,
+            "end": 1771,
+            "start16": 1724,
+            "end16": 1771
+          },
+          "text": "melody reverse([<lead_a lead_b>]) inst=pwm-lead",
+          "params": {
+            "inst": "pwm-lead"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "build2",
+          "play": 4,
+          "start": 40,
+          "bars": 4,
+          "line": 56,
+          "col": 11,
+          "end_line": 56,
+          "end_col": 21,
+          "span": {
+            "start": 1895,
+            "end": 1905,
+            "start16": 1895,
+            "end16": 1905
+          },
+          "text": "kick kicks",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "build2",
+          "play": 4,
+          "start": 40,
+          "bars": 4,
+          "line": 56,
+          "col": 24,
+          "end_line": 56,
+          "end_col": 45,
+          "span": {
+            "start": 1908,
+            "end": 1929,
+            "start16": 1908,
+            "end16": 1929
+          },
+          "text": "hihat x*8 vel=60..100",
+          "params": {
+            "vel": "60..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "build2",
+          "play": 4,
+          "start": 40,
+          "bars": 4,
+          "line": 57,
+          "col": 11,
+          "end_line": 57,
+          "end_col": 40,
+          "span": {
+            "start": 1940,
+            "end": 1969,
+            "start16": 1940,
+            "end16": 1969
+          },
+          "text": "harmony changes inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "build2",
+          "play": 4,
+          "start": 40,
+          "bars": 4,
+          "line": 57,
+          "col": 43,
+          "end_line": 57,
+          "end_col": 79,
+          "span": {
+            "start": 1972,
+            "end": 2008,
+            "start16": 1972,
+            "end16": 2008
+          },
+          "text": "melody slow(lead_a, 2) inst=pwm-lead",
+          "params": {
+            "inst": "pwm-lead"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "build2",
+          "play": 4,
+          "start": 40,
+          "bars": 4,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 18,
+          "span": {
+            "start": 2031,
+            "end": 2046,
+            "start16": 2031,
+            "end16": 2046
+          },
+          "let": "riser(4, drop2)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "bars": 16,
+          "line": 64,
+          "col": 3,
+          "end_line": 64,
+          "end_col": 16,
+          "span": {
+            "start": 2118,
+            "end": 2131,
+            "start16": 2118,
+            "end16": 2131
+          },
+          "let": "groove(A, 16)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "bars": 16,
+          "line": 64,
+          "col": 3,
+          "end_line": 64,
+          "end_col": 16,
+          "span": {
+            "start": 2118,
+            "end": 2131,
+            "start16": 2118,
+            "end16": 2131
+          },
+          "let": "groove(A, 16)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "bars": 16,
+          "line": 64,
+          "col": 3,
+          "end_line": 64,
+          "end_col": 16,
+          "span": {
+            "start": 2118,
+            "end": 2131,
+            "start16": 2118,
+            "end16": 2131
+          },
+          "let": "groove(A, 16)",
+          "params": {
+            "vel": "70..100"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "bars": 16,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "let": "wub(1, 16)",
+          "params": {
+            "inst": "wobble-lead"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "bars": 16,
+          "line": 70,
+          "col": 11,
+          "end_line": 70,
+          "end_col": 60,
+          "span": {
+            "start": 2276,
+            "end": 2325,
+            "start16": 2276,
+            "end16": 2325
+          },
+          "text": "melody octave([<lead_b lead_a>], 1) inst=pwm-lead",
+          "params": {
+            "inst": "pwm-lead"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "bars": 16,
+          "line": 70,
+          "col": 63,
+          "end_line": 70,
+          "end_col": 92,
+          "span": {
+            "start": 2328,
+            "end": 2357,
+            "start16": 2328,
+            "end16": 2357
+          },
+          "text": "harmony changes inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "outro",
+          "play": 6,
+          "start": 60,
+          "bars": 8,
+          "line": 73,
+          "col": 11,
+          "end_line": 73,
+          "end_col": 21,
+          "span": {
+            "start": 2393,
+            "end": 2403,
+            "start16": 2393,
+            "end16": 2403
+          },
+          "text": "kick kicks",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "outro",
+          "play": 6,
+          "start": 60,
+          "bars": 8,
+          "line": 73,
+          "col": 24,
+          "end_line": 73,
+          "end_col": 45,
+          "span": {
+            "start": 2406,
+            "end": 2427,
+            "start16": 2406,
+            "end16": 2427
+          },
+          "text": "hihat hats vel=40..70",
+          "params": {
+            "vel": "40..70"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "outro",
+          "play": 6,
+          "start": 60,
+          "bars": 8,
+          "line": 74,
+          "col": 11,
+          "end_line": 74,
+          "end_col": 40,
+          "span": {
+            "start": 2438,
+            "end": 2467,
+            "start16": 2438,
+            "end16": 2467
+          },
+          "text": "harmony changes inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        }
+      ],
+      "chips": [
+        {
+          "lane": "ctl.master",
+          "section": "intro",
+          "play": 0,
+          "start": 0,
+          "line": 34,
+          "col": 3,
+          "end_line": 34,
+          "end_col": 44,
+          "span": {
+            "start": 1218,
+            "end": 1259,
+            "start16": 1218,
+            "end16": 1259
+          },
+          "text": "master: filter lp 400 -> 6000 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "build",
+          "play": 1,
+          "start": 8,
+          "line": 39,
+          "col": 3,
+          "end_line": 39,
+          "end_col": 17,
+          "span": {
+            "start": 1411,
+            "end": 1425,
+            "start16": 1411,
+            "end16": 1425
+          },
+          "text": "master: filter hp 100 -> 5000 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "build",
+          "play": 1,
+          "start": 8,
+          "line": 39,
+          "col": 3,
+          "end_line": 39,
+          "end_col": 17,
+          "span": {
+            "start": 1411,
+            "end": 1425,
+            "start16": 1411,
+            "end16": 1425
+          },
+          "text": "master: reverb 0.1 -> 0.5 over 8 bars",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.control",
+          "section": "build",
+          "play": 1,
+          "start": 12,
+          "line": 39,
+          "col": 3,
+          "end_line": 39,
+          "end_col": 17,
+          "span": {
+            "start": 1411,
+            "end": 1425,
+            "start16": 1411,
+            "end16": 1425
+          },
+          "text": "before drop 4 bars: move loop_roll on A over 4 bars",
+          "call": "move"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 16,
+          "line": 42,
+          "col": 3,
+          "end_line": 42,
+          "end_col": 21,
+          "span": {
+            "start": 1453,
+            "end": 1471,
+            "start16": 1453,
+            "end16": 1471
+          },
+          "text": "master: filter off",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 16,
+          "line": 43,
+          "col": 3,
+          "end_line": 43,
+          "end_col": 22,
+          "span": {
+            "start": 1474,
+            "end": 1493,
+            "start16": 1474,
+            "end16": 1493
+          },
+          "text": "master: reverb 0.15",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 16,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 17,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 18,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 19,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 20,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 21,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 22,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 23,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 24,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 25,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 26,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 27,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 28,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 29,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 30,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop",
+          "play": 2,
+          "start": 31,
+          "line": 45,
+          "col": 3,
+          "end_line": 45,
+          "end_col": 13,
+          "span": {
+            "start": 1512,
+            "end": 1522,
+            "start16": 1512,
+            "end16": 1522
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "line": 51,
+          "col": 3,
+          "end_line": 51,
+          "end_col": 45,
+          "span": {
+            "start": 1774,
+            "end": 1816,
+            "start16": 1774,
+            "end16": 1816
+          },
+          "text": "master: filter lp 6000 -> 1200 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "line": 52,
+          "col": 3,
+          "end_line": 52,
+          "end_col": 22,
+          "span": {
+            "start": 1819,
+            "end": 1838,
+            "start16": 1819,
+            "end16": 1838
+          },
+          "text": "master: reverb 0.45",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.B",
+          "section": "breakdown",
+          "play": 3,
+          "start": 32,
+          "line": 53,
+          "col": 3,
+          "end_line": 53,
+          "end_col": 20,
+          "span": {
+            "start": 1841,
+            "end": 1858,
+            "start16": 1841,
+            "end16": 1858
+          },
+          "text": "deck B: level 0.6",
+          "call": "level"
+        },
+        {
+          "lane": "ctl.B",
+          "section": "build2",
+          "play": 4,
+          "start": 40,
+          "line": 58,
+          "col": 3,
+          "end_line": 58,
+          "end_col": 20,
+          "span": {
+            "start": 2011,
+            "end": 2028,
+            "start16": 2011,
+            "end16": 2028
+          },
+          "text": "deck B: level 0.9",
+          "call": "level"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "build2",
+          "play": 4,
+          "start": 40,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 18,
+          "span": {
+            "start": 2031,
+            "end": 2046,
+            "start16": 2031,
+            "end16": 2046
+          },
+          "text": "master: filter hp 100 -> 5000 over 4 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "build2",
+          "play": 4,
+          "start": 40,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 18,
+          "span": {
+            "start": 2031,
+            "end": 2046,
+            "start16": 2031,
+            "end16": 2046
+          },
+          "text": "master: reverb 0.1 -> 0.5 over 4 bars",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.control",
+          "section": "build2",
+          "play": 4,
+          "start": 40,
+          "line": 59,
+          "col": 3,
+          "end_line": 59,
+          "end_col": 18,
+          "span": {
+            "start": 2031,
+            "end": 2046,
+            "start16": 2031,
+            "end16": 2046
+          },
+          "text": "before drop2 4 bars: move loop_roll on A over 4 bars",
+          "call": "move"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "line": 62,
+          "col": 3,
+          "end_line": 62,
+          "end_col": 21,
+          "span": {
+            "start": 2075,
+            "end": 2093,
+            "start16": 2075,
+            "end16": 2093
+          },
+          "text": "master: filter off",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "line": 63,
+          "col": 3,
+          "end_line": 63,
+          "end_col": 22,
+          "span": {
+            "start": 2096,
+            "end": 2115,
+            "start16": 2096,
+            "end16": 2115
+          },
+          "text": "master: reverb 0.15",
+          "call": "reverb"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 45,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 46,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 47,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 48,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 49,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 50,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 51,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 52,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 53,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 54,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 55,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 56,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 57,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 58,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "drop2",
+          "play": 5,
+          "start": 59,
+          "line": 65,
+          "col": 3,
+          "end_line": 65,
+          "end_col": 13,
+          "span": {
+            "start": 2134,
+            "end": 2144,
+            "start16": 2134,
+            "end16": 2144
+          },
+          "text": "master: filter lp 300 -> 2800 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 45,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 46,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 47,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 48,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 49,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 50,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 51,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 52,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 53,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 54,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 55,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 56,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 57,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 58,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 59,
+          "line": 66,
+          "col": 3,
+          "end_line": 68,
+          "end_col": 4,
+          "span": {
+            "start": 2147,
+            "end": 2221,
+            "start16": 2147,
+            "end16": 2221
+          },
+          "text": "deck A: filter lp 8000 -> 600 over 1 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.A",
+          "section": "drop2",
+          "play": 5,
+          "start": 44,
+          "line": 69,
+          "col": 3,
+          "end_line": 69,
+          "end_col": 44,
+          "span": {
+            "start": 2224,
+            "end": 2265,
+            "start16": 2224,
+            "end16": 2265
+          },
+          "text": "deck A: resonance 0.2 -> 0.7 over 16 bars",
+          "call": "resonance"
+        },
+        {
+          "lane": "ctl.master",
+          "section": "outro",
+          "play": 6,
+          "start": 60,
+          "line": 75,
+          "col": 3,
+          "end_line": 75,
+          "end_col": 44,
+          "span": {
+            "start": 2470,
+            "end": 2511,
+            "start16": 2470,
+            "end16": 2511
+          },
+          "text": "master: filter lp 8000 -> 500 over 8 bars",
+          "call": "filter"
+        }
+      ]
+    },
     "expanded_cid": "z4EBG9jExZJgAUPbCsG48G2PuevB6F3oCMBc8zhrv6rLtyywbrL"
   },
   "fmt": {

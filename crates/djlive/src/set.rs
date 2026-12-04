@@ -743,6 +743,7 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
         arranged: true,
         segments,
         notes: parsed.comments.iter().map(|sp| sp.text(src).trim_start_matches('#').trim().to_string()).filter(|n| !n.is_empty()).collect(),
+        timeline: Default::default(),
         end: end_bar,
         looped,
         loop_from: 0,

@@ -63,6 +63,101 @@
     "uses_assets": true,
     "restricted": false,
     "seconds": null,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.bass",
+          "target": "A",
+          "role": "bass",
+          "inst": "thud",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.melody",
+          "target": "B",
+          "role": "melody",
+          "inst": "harp",
+          "route": null,
+          "kind": "part"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 9,
+          "end_line": 6,
+          "end_col": 21,
+          "span": {
+            "start": 398,
+            "end": 410,
+            "start16": 398,
+            "end16": 410
+          },
+          "text": "kick x ~ x ~",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 24,
+          "end_line": 6,
+          "end_col": 48,
+          "span": {
+            "start": 413,
+            "end": 437,
+            "start16": 413,
+            "end16": 437
+          },
+          "text": "bass c2 ~ c2 ~ inst=thud",
+          "params": {
+            "inst": "thud"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 7,
+          "col": 9,
+          "end_line": 7,
+          "end_col": 39,
+          "span": {
+            "start": 446,
+            "end": 476,
+            "start16": 446,
+            "end16": 476
+          },
+          "text": "melody <c4 e4 g4 e4> inst=harp",
+          "params": {
+            "inst": "harp"
+          },
+          "placed": false
+        }
+      ],
+      "chips": []
+    },
     "expanded_cid": "z4EBG9j2hQz9nQVz3eecPWTkvd5qSGVs9EzMrugDNhmQaMpVece"
   },
   "fmt": {

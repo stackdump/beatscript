@@ -63,6 +63,282 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": null,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.snare",
+          "target": "A",
+          "role": "snare",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.hihat",
+          "target": "A",
+          "role": "hihat",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.harmony",
+          "target": "B",
+          "role": "harmony",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.arp",
+          "target": "B",
+          "role": "arp",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.control",
+          "target": "control",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "ctl.master",
+          "target": "master",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 5,
+          "col": 9,
+          "end_line": 5,
+          "end_col": 20,
+          "span": {
+            "start": 130,
+            "end": 141,
+            "start16": 130,
+            "end16": 141
+          },
+          "text": "kick e(5,8)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.snare",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 5,
+          "col": 23,
+          "end_line": 5,
+          "end_col": 36,
+          "span": {
+            "start": 144,
+            "end": 157,
+            "start16": 144,
+            "end16": 157
+          },
+          "text": "snare ~ x ~ x",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 5,
+          "col": 39,
+          "end_line": 5,
+          "end_col": 59,
+          "span": {
+            "start": 160,
+            "end": 180,
+            "start16": 160,
+            "end16": 180
+          },
+          "text": "hihat x*8 vel=60..90",
+          "params": {
+            "vel": "60..90"
+          },
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 9,
+          "end_line": 6,
+          "end_col": 27,
+          "span": {
+            "start": 189,
+            "end": 207,
+            "start16": 189,
+            "end16": 207
+          },
+          "text": "harmony chord(am7)",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "B.arp",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 6,
+          "col": 30,
+          "end_line": 6,
+          "end_col": 49,
+          "span": {
+            "start": 210,
+            "end": 229,
+            "start16": 210,
+            "end16": 229
+          },
+          "text": "arp arp(am7, up, 8)",
+          "params": {},
+          "placed": false
+        }
+      ],
+      "chips": [
+        {
+          "lane": "ctl.control",
+          "section": null,
+          "play": null,
+          "start": 0,
+          "every": 16,
+          "line": 8,
+          "col": 1,
+          "end_line": 8,
+          "end_col": 36,
+          "span": {
+            "start": 231,
+            "end": 266,
+            "start16": 231,
+            "end16": 266
+          },
+          "text": "every 16 bars: freeze phrase bars=2",
+          "call": "freeze"
+        },
+        {
+          "lane": "ctl.control",
+          "section": null,
+          "play": null,
+          "start": 8,
+          "bars": 4,
+          "line": 9,
+          "col": 1,
+          "end_line": 9,
+          "end_col": 50,
+          "span": {
+            "start": 267,
+            "end": 316,
+            "start16": 267,
+            "end16": 316
+          },
+          "text": "at bar 8 for 4 bars: trick on deck=A kind=stutter",
+          "call": "trick"
+        },
+        {
+          "lane": "ctl.control",
+          "section": null,
+          "play": null,
+          "start": 0,
+          "line": 10,
+          "col": 1,
+          "end_line": 10,
+          "end_col": 38,
+          "span": {
+            "start": 317,
+            "end": 354,
+            "start16": 317,
+            "end16": 354
+          },
+          "text": "do vocoder set mix=0 -> 1 over 8 bars",
+          "call": "vocoder"
+        },
+        {
+          "lane": "ctl.control",
+          "section": null,
+          "play": null,
+          "start": 0,
+          "line": 11,
+          "col": 1,
+          "end_line": 11,
+          "end_col": 28,
+          "span": {
+            "start": 355,
+            "end": 382,
+            "start16": 355,
+            "end16": 382
+          },
+          "text": "wheel sync deck=A ratio=1/4",
+          "call": "wheel"
+        },
+        {
+          "lane": "ctl.control",
+          "section": null,
+          "play": null,
+          "start": 4,
+          "line": 12,
+          "col": 1,
+          "end_line": 12,
+          "end_col": 42,
+          "span": {
+            "start": 383,
+            "end": 424,
+            "start16": 383,
+            "end16": 424
+          },
+          "text": "at bar 4: wheel interval beats=1/2 deck=A",
+          "call": "wheel"
+        },
+        {
+          "lane": "ctl.master",
+          "section": null,
+          "play": null,
+          "start": 0,
+          "line": 13,
+          "col": 1,
+          "end_line": 13,
+          "end_col": 19,
+          "span": {
+            "start": 425,
+            "end": 443,
+            "start16": 425,
+            "end16": 443
+          },
+          "text": "master: reverb 0.2",
+          "call": "reverb"
+        }
+      ]
+    },
     "expanded_cid": "z4EBG9jFVYrPzD1sQgeDaYMj9EXGQdjggTtDM2bnsDgkp2gXxZP"
   },
   "fmt": {

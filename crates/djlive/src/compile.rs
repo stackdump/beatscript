@@ -528,6 +528,8 @@ pub struct Compiled {
     pub segments: Vec<Segment>,
     /// The comments, in order, `#` off: not part of the program's CID (a link carries them unsealed).
     pub notes: Vec<String>,
+    /// The program as lanes, blocks and chips, for a view that draws it (timeline.rs): derived, never part of the CID.
+    pub timeline: crate::timeline::Timeline,
     /// The bar the program ends on: the song's (an arranged song ends after its last section unless it
     /// is told to `loop`), or `end at bar N` of the program's own count. None: it plays on.
     pub end: Option<u32>,
@@ -1142,6 +1144,7 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         launches: crate::launch::Launches { table: lowered.launches.clone(), scenes: Default::default() },
         flat_lines: lowered.globals.iter().flat_map(|f| std::iter::once(f.span).chain(f.via.iter().copied())).collect(),
         notes: notes_of(&parsed.comments, src),
+        timeline: crate::timeline::build(&lowered, src),
     };
     // F12: the assertions. A name that is nowhere is an error; a false static one is one too when enforcing; a level one is a note
     // (a scene is not judged: its assertions are the program's, about the song as written)

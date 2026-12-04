@@ -50,7 +50,7 @@ impl Lower<'_> {
         let Some((w, ws)) = &l.when else { return true };
         if sc.segment.is_none() {
             self.err(
-                Diagnostic::error(*ws, "a placed part belongs in a `section`: a part outside every section plays the whole song")
+                Diagnostic::error(*ws, "a part takes no time word outside a `section`: a placed part belongs in a `section`, and a part outside every section plays the whole song")
                     .help("section drop 8 bars { at bar 4 for 4 bars: deck A: kick x ~ x ~ }"),
             );
             return false;

@@ -69,7 +69,7 @@ MCP tool list and the glance table below, so none of them can drift from what dj
 | `status` | `djapp_status` | app, output, inputs, gear, controllers, clock, counters, notes | (params only) |
 | `state` | `djapp_state` | the live state: decks, mixer, transport, loops, inputs, vocoder, tricks (`section` picks one) | (params only) |
 | `audio` | `djapp_audio` | audio devices and routing: list, switch the output, re-route an input strip | **devices** · output · input |
-| `deck` | `djapp_deck` | one deck: transport, load, tempo, sync, sections, cues, loops, macros, sound, copy | **state** · play · pause · toggle · stop · cue · load · demo · file · next · seed_step · tempo · pitch · pitch_range · nudge · sync · section · hot_cue · clear_cue · loop · jump · seek · scratch · role · macro · master_macro · stinger · panic · rewind · focus · sound · auto_gain · role_disable · copy |
+| `deck` | `djapp_deck` | one deck: transport, load, tempo, sync, sections, cues, loops, macros, sound, copy | **state** · play · pause · toggle · stop · cue · load · demo · file · next · seed_step · tempo · pitch · pitch_range · nudge · sync · section · hot_cue · clear_cue · loop · jump · seek · scratch · role · macro · master_macro · stinger · panic · rewind · focus · sound · auto_gain · role_disable · mute_part · copy |
 | `perform` | `djapp_perform` | any DeckAction (the session JSON) through Engine::perform | (params only) |
 | `transport` | `djapp_transport` | the transport and master tempo: start / stop / tap / lock / free tempo / auto | **state** · start · stop · toggle · tap · lock · unlock · free_bpm · auto |
 | `mixer` | `djapp_mixer` | crossfader, master, headphones, a strip's volume / gain / EQ / PFL / mute / aux send | (params only) |
@@ -91,7 +91,7 @@ MCP tool list and the glance table below, so none of them can drift from what dj
 | `route` | `djapp_route` | loop routing: a loop's parts out to gear as notes while it plays | **status** · set · toggle · clear · notes · offset · add_dest · open |
 | `log` | `djapp_log` | the action log and its beat-stamped arrangement: save / load / play a passage | **lines** · arrangement · save · load · play · stop · clear · open |
 | `screenshot` | `djapp_screenshot` | a PNG of the window | (params only) |
-| `clips` | `djapp_clips` | the loop row in full: scenes, crops, sequences, retune, clip FX, per-clip launch settings | **list** · scene_save · scene_launch · scene_rename · scene_delete · crop · sequence · retune · fx · fx_link · key_lock · row_key_lock · quantize · row_quantize · fade · row_fade · follow · row_follow · gain · rename · color · restore · forget |
+| `clips` | `djapp_clips` | the loop row in full: scenes, crops, sequences, retune, clip FX, per-clip launch settings | **list** · play · stop · scene_save · scene_launch · scene_rename · scene_delete · crop · sequence · retune · fx · fx_link · key_lock · row_key_lock · quantize · row_quantize · fade · row_fade · follow · row_follow · gain · rename · color · restore · forget |
 | `wander` | `djapp_wander` | the walk on each deck: status, on / off, pace, lock, grab | **status** · on · off · pace · lock · grab |
 | `automix` | `djapp_automix` | auto-mix: status, set, off, now, defer | **status** · set · off · now · defer |
 | `autonext` | `djapp_autonext` | auto-next every N bars on a deck | **status** · on · off · toggle · set · up · down |
