@@ -41,6 +41,7 @@ pub mod nets;
 pub mod parse;
 pub mod partial;
 pub mod pattern;
+pub mod placed;
 pub mod perform;
 pub mod ports;
 pub mod print;

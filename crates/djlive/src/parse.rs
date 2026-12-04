@@ -1920,9 +1920,14 @@ impl<'a> Parser<'a> {
                 return Err(Diagnostic::error(self.span(), format!("`{}` is a part, and a part needs a deck", self.peek().describe().trim_matches('`')))
                     .help("deck A: kick x ~ x ~"));
             };
-            if let Some((_, ws)) = &when {
-                return Err(Diagnostic::error(*ws, "a pattern plays all the time: a time word cannot hold a part")
-                    .help("use `<a b>` to change over the bars, a `section` to change the pattern over the song, and a `deck A:` line with no time word"));
+            // X1 (docs/BEATSCRIPT.md, "Placed parts"): a part line takes `at POS [for DUR]:`, a literal span inside its section.
+            // Every other time word still cannot hold a part: a pattern plays all the time it is there.
+            if let Some((w, ws)) = &when {
+                if !matches!(w, When::At(_) | When::AtPos(_)) {
+                    let msg = if matches!(w, When::Now) { "a part's span starts with `at`: `for` alone has no start" } else { "a pattern plays all the time: a time word cannot hold a part" };
+                    return Err(Diagnostic::error(*ws, msg)
+                        .help("a part takes `at bar N for M bars:` (a literal span inside its section); use `<a b>` to change over the bars, a `section` to change the pattern over the song, and a `deck A:` line with no time word to play all the time"));
+                }
             }
             let parts = self.parts()?;
             return Ok(Line { when, hold, target, control: None, body: Body::Parts(parts), guard: None });

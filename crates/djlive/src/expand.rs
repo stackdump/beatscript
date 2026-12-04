@@ -549,6 +549,8 @@ impl<'a> Lower<'a> {
         }
         // F10: each placed section's lines, in the stretches it plays over (algebra.rs)
         self.layer_lines(&plan, &sections, &mut out);
+        // X1: a section's placed parts cut its play into stretches (placed.rs)
+        self.split_placed_parts(&mut out);
         out.globals = globals;
         out.evolves = std::mem::take(&mut self.evolves);
         out.quiet = std::mem::take(&mut self.quiet);
@@ -850,7 +852,17 @@ impl<'a> Lower<'a> {
         if !self.budget(span) {
             return;
         }
-        let Some(timing) = self.timing(l, sc, span) else { return };
+        // X1: a placed part's `at`/`for` are held to their rules (placed.rs) before the line is timed
+        if matches!(l.body, Body::Parts(_)) && l.when.is_some() && !self.check_placement(l, sc) {
+            return;
+        }
+        let Some(mut timing) = self.timing(l, sc, span) else { return };
+        // (a placed part starts on a bar line: `at bar 4` and `at bar 4 beat 0` are one placement)
+        if let (Body::Parts(_), Timing::AtPos(r)) = (&l.body, timing) {
+            if let Some(b) = r.as_u32() {
+                timing = Timing::At(b);
+            }
+        }
         let mut line = l.clone();
         // the control deck lowers as the line with no head: the same controls, keys and nets as `move echo_out on B` has
         line.control = None;
