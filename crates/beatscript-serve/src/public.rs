@@ -413,9 +413,18 @@ pub fn shape_check(v: &Value) -> Value {
     if let Some(a) = v.get("docs").and_then(Value::as_array).filter(|a| !a.is_empty()) {
         m.insert("docs".into(), Value::Array(a.clone()));
     }
+    timeline(&mut m, v);
     station(&mut m, v);
     references(&mut m, v);
     Value::Object(m)
+}
+
+/// The program as lanes, blocks and chips (djlive timeline.rs), as beatscript-api wrote it: every checked program has one (a program with
+/// no placed part, audio placement or part mute has only the lanes of its decks). The MCP check's shape keeps it too.
+pub fn timeline(m: &mut Map<String, Value>, v: &Value) {
+    if let Some(t) = v.get("timeline").filter(|t| t.is_object()) {
+        m.insert("timeline".into(), t.clone());
+    }
 }
 
 /// A station program's report (beatscript-api's `station`: its knobs, where its walk starts, the first chapter's tracks and the first
@@ -1546,6 +1555,22 @@ mod tests {
         // a refused link has no text
         let bad = shape_open(&serde_json::from_str(&beatscript_api::open_json("zabc.AAAA")).unwrap());
         assert!(bad.get("text").is_none(), "{bad}");
+    }
+
+    /// The timeline report reaches a client: `/api/check` and the MCP `check` answer through these shapes, which keep `timeline`
+    /// (lanes with their blocks and chips, each with its line/col span) for a program with a placed part and for one without.
+    #[test]
+    fn the_shapes_keep_the_timeline() {
+        let text = "tempo 120\nsection drop 8 bars {\n  deck A: kick x ~ x ~\n  at bar 4 for 2 bars: deck B: bass a1 ~ ~ ~\n}\narrange drop\n";
+        let raw: Value = serde_json::from_str(&beatscript_api::check_json(text)).unwrap();
+        for rep in [shape_check(&raw), crate::compose::engine::go_check_report(&raw)] {
+            let lanes = rep["timeline"]["lanes"].as_array().unwrap_or_else(|| panic!("{rep}"));
+            assert!(lanes.iter().any(|l| l["id"] == "B.bass"), "{rep}");
+        }
+        let bare: Value = serde_json::from_str(&beatscript_api::check_json("tempo 120\ndeck A: kick x ~ x ~\n")).unwrap();
+        for rep in [shape_check(&bare), crate::compose::engine::go_check_report(&bare)] {
+            assert!(rep["timeline"]["lanes"].is_array(), "{rep}");
+        }
     }
 
     /// Doc comments (project-datum 6662) reach a client: `/api/check` and the MCP `check` answer through these shapes,

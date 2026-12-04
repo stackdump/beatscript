@@ -152,6 +152,8 @@ pub fn go_check_report(r: &Value) -> Value {
     m.insert("uses_assets".into(), b(&r["uses_assets"]));
     m.insert("restricted".into(), b(&r["restricted"]));
     m.insert("seconds".into(), opt_float(&r["seconds"]));
+    // the timeline report (lanes, blocks, chips), as /api/check keeps it
+    crate::public::timeline(&mut m, r);
     // a station program's report (radio), as /api/check keeps it
     crate::public::station(&mut m, r);
     // what the recipe makes: expanded_cid, refs, resolution (beatscript_api::resolution), as /api/check keeps them
