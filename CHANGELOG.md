@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+### beatscript.app/radio: the genre first, and the playing track written out (2026-12-05)
+- **Genre picker at the top of the player.** `GENRE techno ▾` is the player's first row, with the genre's lock and **next genre**
+  beside it: on a phone it comes before the playlist. A pick retunes at once (no Tune press), keeps the position and bridges the
+  change. Next genre is picked from the station's CID and N (`station-model.js` `nextGenre` / `genreBar`, pure and unit-tested).
+- The playlist's "scan" + "genre ▾" pair, which read as "scan genre", is gone: the button is **scan nearby** (a notch along an
+  unlocked knob, never the genre) and the genre's lock moved beside the picker. The tuner's note says the genre changes on a pick.
+- **show expanded** in the peek: the playing program written out, each reference under its `# from:` line, by the language
+  service's eject (`expansion-model.js` `ejectAll`; the same edit as the editor's Eject). show short goes back; apply and keep work
+  on either. `site/test/radio-genre.mjs` (390, 412 and 1280 px) and `site/test/radio-peek-expand.mjs` check them in Chrome;
+  `site/test/player-shots.mjs` adds `player-peek-expanded-mobile.png`.
+
 ### beatscript.app: the view switch is one segmented control (2026-12-05)
 - Code, Blocks and Timeline in the header are the same width (the widest label's), height, padding, font and corners: Timeline was
   wider than the other two. On a phone the buttons' padding and the phrase dots shrink so Follow stays on screen at 412 px; at 360 px

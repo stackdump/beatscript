@@ -2,7 +2,8 @@
 // player-shots.mjs: screenshots of the radio player (/radio) while it plays, with a queue of five rows in mixed render
 // states (ready, rendering, failed, queued, none) above the station's own tracks, at a desktop and a phone width.
 //
-//   node site/test/player-shots.mjs [--out DIR]          writes DIR/player-desktop.png, player-mobile.png, player-peek.png
+//   node site/test/player-shots.mjs [--out DIR]          writes DIR/player-desktop.png, player-mobile.png, player-peek.png,
+//                                                        player-peek-expanded-mobile.png
 //
 // Runs against mock-server.mjs (the real wasm when site/web/wasm is built: the station track plays on the real engine).
 // The render states are set through the mock's /__render_state/<cid> (what /api/render/<cid>/status then answers) and,
@@ -65,6 +66,13 @@ try {
   await sleep(700);
   await page.shot(path.join(OUT, 'player-mobile.png'));
   const m = await page.eval('JSON.stringify({ overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth, playing: window.__radio.playing, source: window.__radio.playingFrom })');
+  // the peek on the phone, the playing track written out ("show expanded")
+  await page.click('#p-peek');
+  await page.click('#peek-expand');
+  await page.waitFor(`document.getElementById('peek-expand').getAttribute('aria-pressed') === 'true'`, 10000).catch(() => {});
+  await page.eval(`document.getElementById('peek').scrollIntoView({ block: 'start' })`);
+  await sleep(400);
+  await page.shot(path.join(OUT, 'player-peek-expanded-mobile.png'));
   console.log(m);
   if (JSON.parse(m).overflowX) { console.log('the phone layout scrolls sideways'); code = 1; }
   const bad = page.errors().filter((e) => !/favicon/i.test(e.text));
