@@ -3998,7 +3998,8 @@ test('library: a phone mark has a ref and no time or via; the page reads it, key
 test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a point, pinch), the backing store, Effects', async () => {
   const bm = await J('blocks-model.js');
   assert.equal(bm.viewOf('blocks'), 'blocks');
-  for (const v of [null, '', 'code', 'Blocks', 'stage']) assert.equal(bm.viewOf(v), 'code');
+  assert.equal(bm.viewOf('timeline'), 'timeline');
+  for (const v of [null, '', 'code', 'Blocks', 'Timeline', 'stage']) assert.equal(bm.viewOf(v), 'code');
   const cam = { x: 10, y: 20, zoom: 2 };
   assert.deepEqual(bm.toWorld(cam, 100, 50), { x: 60, y: 45 });
   assert.deepEqual(bm.toCss(cam, 60, 45), { x: 100, y: 50 });
@@ -4435,3 +4436,139 @@ test('top-bar modes: generate, compose and radio are one group with one active t
     assert.equal(on, mode ? 1 : 0, `at most one tab is active (${mode})`);
   }
 });
+
+// ---- Timeline (js/timeline.js): the read-only view's model from check's `timeline` report -------------------------------------
+{
+  const tm = await J('timeline-model.js');
+  // a report as the checker gives it (crates/djlive/src/timeline.rs to_json): two sections, a part lane, an audio lane with a
+  // private sample, a control lane with an `every` chip
+  const fixture = () => ({
+    ok: true, song_bars: 16, seconds: 30, restricted: true,
+    sections: [{ name: 'intro', start: 0, bars: 8 }, { name: 'drop', start: 8, bars: 8 }],
+    timeline: {
+      lanes: [
+        { id: 'A.kick', target: 'A', role: 'kick', inst: null, route: null, kind: 'part' },
+        { id: 'B.bass', target: 'B', role: 'bass', inst: 'sub-bass', route: null, kind: 'part' },
+        { id: 'row.vox_a', target: 'row', role: null, inst: null, route: 'vocoder', kind: 'audio' },
+        { id: 'ctl.master', target: 'master', role: null, inst: null, route: null, kind: 'control' },
+      ],
+      blocks: [
+        { lane: 'A.kick', section: 'intro', play: 0, start: 0, bars: 8, line: 4, col: 3, text: 'kick x ~ x ~', params: {}, placed: false },
+        { lane: 'A.kick', section: 'drop', play: 1, start: 8, bars: 8, line: 7, col: 3, let: 'four(kk)', params: {}, placed: false },
+        { lane: 'B.bass', section: 'drop', play: 1, start: 8, bars: 8, line: 8, col: 3, text: 'bass a2 e2', params: {}, placed: false },
+        { lane: 'row.vox_a', section: 'drop', play: 1, start: 8, bars: 8, line: 9, col: 3, text: 'row: clip vox_a', sample: 'vox_a', params: {}, placed: true },
+        { lane: 'row.pad', section: 'intro', play: 0, start: 0, bars: 4, line: 5, col: 3, text: 'row: clip pad', sample: 'pad', params: {}, placed: true },
+      ],
+      chips: [{ lane: 'ctl.master', section: 'drop', play: 1, start: 8, every: 2, line: 10, col: 3, text: 'master: filter lp 800', call: 'filter' }],
+    },
+  });
+  const TEXT = 'use restricted\nsample vox_a from "sha256:9f2c" license restricted-private else bright-pluck\nloop pad from "sha256:aa" license cc0\n';
+
+  test('timeline-model: lanes, labels and blocks from the report; a private sample is a labelled placeholder', () => {
+    const m = tm.timelineModel(fixture(), TEXT);
+    assert.equal(m.bars, 16);
+    assert.equal(m.playsOn, false);
+    assert.deepEqual(m.sections.map((s) => [s.name, s.start, s.bars, s.shade]), [['intro', 0, 8, 0], ['drop', 8, 8, 1]]);
+    assert.deepEqual(m.lanes.map((l) => l.label), ['A · kick', 'B · bass · sub-bass', 'row · → vocoder', 'master', 'row.pad']);
+    const kick = m.lanes[0].blocks;
+    assert.deepEqual(kick.map((b) => [b.start, b.bars, b.label, b.kind]), [[0, 8, 'kick x ~ x ~', 'part'], [8, 8, 'four(kk)', 'part']]);
+    const vox = m.lanes[2].blocks[0];
+    assert.equal(vox.label, 'vox_a · private', 'never the sound: the name and "private"');
+    assert.equal(vox.kind, 'private');
+    // a sample declared in the text with an open licence is an audio block, even in a restricted program
+    const pad = m.lanes[4].blocks[0];
+    assert.equal(pad.kind, 'audio');
+    assert.equal(pad.label, 'row: clip pad');
+    assert.match(kick[1].title, /four\(kk\) · drop · bars 9–16 \(line 7\)/);
+  });
+
+  test('timeline-model: a sample whose declaration is not in the text of a restricted program is drawn as private', () => {
+    const m = tm.timelineModel(fixture(), 'use restricted\n');
+    assert.equal(m.lanes[2].blocks[0].kind, 'private');
+    assert.equal(m.lanes[4].blocks[0].kind, 'private');
+    // an open program with no declaration: an audio block
+    const r = fixture(); r.restricted = false;
+    assert.equal(tm.timelineModel(r, '').lanes[4].blocks[0].kind, 'audio');
+    assert.deepEqual([...tm.privateAssets(TEXT)], ['vox_a']);
+    assert.deepEqual([...tm.declaredAssets(TEXT)].sort(), ['pad', 'vox_a']);
+  });
+
+  test('timeline-model: chips repeat every N bars to the end of their section, capped', () => {
+    const m = tm.timelineModel(fixture(), TEXT);
+    const c = m.lanes[3].chips[0];
+    assert.deepEqual(c.at, [8, 10, 12, 14]);
+    assert.equal(c.call, 'filter');
+    const r = fixture(); r.song_bars = 4096; r.sections = []; r.timeline.chips[0].every = 1;
+    assert.equal(tm.timelineModel(r, TEXT).lanes[3].chips[0].at.length, tm.MAX_REPEATS);
+  });
+
+  test('timeline-model: a program that plays on fills the window, and its playhead wraps', () => {
+    const r = { ok: true, song_bars: 0, sections: [], timeline: { lanes: [{ id: 'A.kick', target: 'A', role: 'kick', kind: 'part' }], blocks: [{ lane: 'A.kick', section: '', play: 0, start: 0, bars: 0, text: 'kick x' }], chips: [] } };
+    const m = tm.timelineModel(r, '');
+    assert.equal(m.playsOn, true);
+    assert.equal(m.bars, tm.PLAYS_ON_BARS);
+    assert.equal(m.lanes[0].blocks[0].bars, tm.PLAYS_ON_BARS, 'a 0-bar block plays the whole song: it fills the window');
+    assert.equal(tm.PLAYS_ON_BARS, 16, 'the iPad\'s and the Android app\'s window');
+    assert.equal(tm.playheadBar({ running: true, bar: 18 }, m, { bar: 18.5 }), 2.5, 'wraps on the window');
+    assert.equal(tm.playheadBar({ running: true, bar: 5 }, m, { bar: 5.25 }), 5.25);
+  });
+
+  test('timeline-model: the playhead from status (song_bar from 1) and marks (the fraction); none when nothing plays', () => {
+    const m = tm.timelineModel(fixture(), TEXT);
+    assert.equal(tm.playheadBar(null, m), null);
+    assert.equal(tm.playheadBar({ running: false, song_bar: 3 }, m), null);
+    assert.equal(tm.playheadBar({ running: true, song_bar: 1 }, m, { bar: 0 }), 0);
+    assert.equal(tm.playheadBar({ running: true, song_bar: 9 }, m, { bar: 8.25 }), 8.25);
+    assert.equal(tm.playheadBar({ running: true, song_bar: 9 }, m), 8, 'no marks: the whole bar');
+    assert.equal(tm.playheadBar({ running: true }, m, { bar: 3.5 }), 3.5, 'no bar in status: the marks');
+    assert.equal(tm.playheadBar({ running: true, song_bar: 40 }, m, { bar: 39.5 }), 16, 'held at the end of a song that ends');
+    assert.equal(tm.playheadBar({ running: true }, m), null);
+    assert.equal(tm.sectionAt(m, 8.25), 1);
+    assert.equal(tm.sectionAt(m, 0), 0);
+    assert.equal(tm.sectionAt(m, null), -1);
+  });
+
+  test('timeline-model: no timeline in the report (an older module, or a text that does not check): null', () => {
+    assert.equal(tm.timelineModel(null, ''), null);
+    assert.equal(tm.timelineModel({ ok: true, song_bars: 8 }, ''), null);
+    const r = fixture(); delete r.timeline.blocks; delete r.timeline.chips;
+    assert.equal(tm.timelineModel(r, '').lanes.length, 4, 'lanes with nothing placed still draw');
+  });
+
+  test('timeline-model: bar width, follow scroll, the phone layout and the orientation lock', () => {
+    assert.equal(tm.barPx(16, 800), 50);
+    assert.equal(tm.barPx(1000, 800), tm.MIN_BAR_PX, 'a long song scrolls sideways instead of squeezing');
+    assert.equal(tm.followScroll(100, 0, 400, 2000), 0, 'inside the view: no move');
+    assert.equal(tm.followScroll(390, 0, 400, 2000), 290, 'past the right edge: a quarter in');
+    assert.equal(tm.followScroll(1990, 0, 400, 2000), 1600, 'never past the end');
+    assert.equal(tm.followScroll(null, 37, 400, 2000), 37);
+    assert.equal(tm.timelineLayout({ width: 1440, height: 900, coarse: false }), 'full', 'desktop unchanged');
+    assert.equal(tm.timelineLayout({ width: 800, height: 1280, coarse: false }), 'full', 'a narrow desktop window is not a phone');
+    assert.equal(tm.timelineLayout({ width: 412, height: 915, coarse: true }), 'compact', 'a phone upright: the compact fallback');
+    assert.equal(tm.timelineLayout({ width: 915, height: 412, coarse: true }), 'full', 'a phone on its side: the full lanes');
+    assert.equal(tm.timelineLayout({ width: 1024, height: 1366, coarse: true }), 'full', 'a tablet: full');
+    assert.equal(tm.ROTATE_HINT, 'Rotate for timeline');
+    assert.equal(tm.shouldLockLandscape({ phone: true, standalone: true, fullscreen: false, canLock: true }), true);
+    assert.equal(tm.shouldLockLandscape({ phone: true, standalone: false, fullscreen: true, canLock: true }), true);
+    assert.equal(tm.shouldLockLandscape({ phone: true, standalone: false, fullscreen: false, canLock: true }), false, 'a browser tab never tries');
+    assert.equal(tm.shouldLockLandscape({ phone: false, standalone: true, fullscreen: true, canLock: true }), false, 'desktop never tries');
+    assert.equal(tm.shouldLockLandscape({ phone: true, standalone: true, fullscreen: false, canLock: false }), false);
+  });
+
+  test('timeline-model: every shipped example draws from the checker it runs on', { skip: !realWasm && 'needs the built wasm (site/web/wasm)' }, () => {
+    const dir = path.join(here, '..', 'examples');
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.beatscript'))) {
+      const text = fs.readFileSync(path.join(dir, f), 'utf8');
+      const r = facade.check(text);
+      if (!r.ok) continue;
+      assert.ok(r.timeline, `${f}: the report has a timeline`);
+      const m = tm.timelineModel(r, text);
+      assert.ok(m && m.bars >= 1, f);
+      for (const l of m.lanes) for (const b of l.blocks) {
+        assert.ok(b.start >= 0 && b.bars > 0 && b.start + b.bars <= m.bars + 1e-9, `${f}: ${l.id} block inside the drawing`);
+        assert.ok(b.label, `${f}: ${l.id} block has words`);
+      }
+      if (r.song_bars > 0) assert.equal(m.bars, Math.max(r.song_bars, m.bars));
+    }
+  });
+}

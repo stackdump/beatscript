@@ -61,6 +61,7 @@
     <div class="seg view-seg" id="view-seg" role="group" aria-label="Editor view">
       <button type="button" id="view-code" aria-pressed="true" title="Code: the program as text">Code</button>
       <button type="button" id="view-blocks" aria-pressed="false" title="Blocks: the same program as pieces to drag and tap (the text and its CID stay the same)">Blocks</button>
+      <button type="button" id="view-timeline" aria-pressed="false" title="Timeline: the program's sections and lanes, and where it is playing (read-only)">Timeline</button>
     </div>
     <button type="button" class="tb tb-sm" id="btn-follow" aria-pressed="true" title="Follow: the editor scrolls with the song (L)"><span class="gl-ic" aria-hidden="true">⇣</span><span class="lbl">follow</span> <kbd>L</kbd></button>
     <div class="h-prog" id="h-prog" aria-hidden="true"><i id="h-prog-fill"></i></div>
@@ -71,6 +72,7 @@
   <main class="stage">
     <div class="ed" id="ed"><div class="ed-tools" id="ed-tools" role="toolbar" aria-label="Code"><button type="button" class="tb tb-sm" id="btn-fmt" title="Format: the canonical text (the code view's; Blocks always is)"><span class="gl-ic" aria-hidden="true">{ }</span><span class="lbl">fmt</span></button></div></div>
     <div class="blk" id="blk" hidden></div>
+    <div class="tl" id="tl" hidden></div>
     <p class="sr" id="blk-help">The program as blocks, one piece per statement. Drag a piece to move it: it snaps only where the grammar lets it go. Tap a drum step in a pattern's grid to turn it on or off; tap a step of a bass, melody, harmony or arp part to choose a rest, the key's root, a scale degree or a note, with a line saying where its pitch comes from. Tap a piece's text to edit it. Command or Control plus Enter evaluates, Command or Control plus Z undoes, the arrow keys pan, Command or Control plus plus or minus zooms. Pinch to zoom on a touch screen.</p>
     <p class="sr" id="ed-help">Edit the program. Command or Control plus Enter evaluates it, Escape or Command plus period stops it. Tab indents; press Escape and then Tab to leave the editor. With the caret on a number, a note or a chord numeral, Alt plus Up or Down arrow changes it by one step (with Shift, by ten), and Alt plus Page Up or Page Down moves both ends of a range; its new value is read out. With the caret on a reference (a gen call, a seed, a stored program's part or a template), Alt plus E shows or hides its expansion and Alt plus Shift plus E every reference's; Alt plus Enter lists copying it, ejecting it into local text and opening the whole.</p>
     <section class="problems" id="problems" aria-label="Problems">

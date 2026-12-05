@@ -8,9 +8,9 @@ export const ZOOM_MAX = 3;
 /** The largest backing store edge drawn (a 4x phone at full zoom would ask for ~6000 px): past it the canvas is drawn softer. */
 export const MAX_BACKING = 4096;
 
-/** The editor's view from what was stored: 'blocks' or 'code' (anything else, nothing stored, or storage refused: code). */
+/** The editor's view from what was stored: 'blocks', 'timeline' or 'code' (anything else, nothing stored, or storage refused: code). */
 export function viewOf(stored) {
-  return stored === 'blocks' ? 'blocks' : 'code';
+  return stored === 'blocks' || stored === 'timeline' ? stored : 'code';
 }
 
 export function clampZoom(z) {
