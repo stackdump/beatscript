@@ -3,6 +3,18 @@
 
 ## Unreleased
 
+### beatscript.app: a read-only Timeline view (2026-12-05)
+- **Timeline** joins Code and Blocks in the header's view switch: the program as sections, one lane per deck part, audio row and
+  control line, and their blocks and chips, drawn from the checker's `timeline` report (the wasm's check, as `/api/check` gives it).
+  A playhead follows the running program and the section under it is lit. It is **read-only** (docs/TIMELINE.md §8.8: the editor is
+  the desktop's): no drag, resize, split, mute, solo or bake, and no draft / apply bar; the text and its CID never change. A private
+  asset's block is a dashed placeholder, `name · private`, never a waveform; parts are pattern placeholders (their text).
+- Phones lay it out for landscape; held upright they get a compact fallback with a **Rotate for timeline** hint, and an installed app
+  or a fullscreen page asks for landscape (`screen.orientation.lock`, a refusal ignored). Desktop is unchanged. `?view=timeline` opens it.
+- On a phone, the header's "section 1/4 ·" gives way while a section plays (its name stays), so the view switch and Follow fit.
+- `js/timeline-model.js` (pure, unit-tested) and `js/timeline.js`; `site/test/timeline-browser.mjs` checks it in Chrome and writes
+  `site/test/shots/timeline-*.png`. The look matches the iPad's and the Android app's Timeline.
+
 ### Timeline extensions: placed parts, audio placements, part mute, and a `timeline` report (2026-12-03)
 Three additions to BeatScript 2 and one derived report, for the djrust booth's timeline mode (docs/TIMELINE.md in djrust-vevr-se). No
 existing program changes: every CID, canonical text and render is as it was (the CID pins, the goldens and the corpus are unchanged).
