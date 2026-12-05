@@ -592,6 +592,45 @@ export function scanRequest(state, opts = {}) {
   return r.ok ? { ...r, pick } : r;
 }
 
+// ---- the genre picker -------------------------------------------------------------------------------------------------------------
+
+/**
+ * "Next genre": where the shuffle goes from the station's genre. Picked from the station's CID and N (never Math.random),
+ * so the same station at the same position always goes to the same genre; never the genre it is on. null when nothing
+ * else is left.
+ */
+export function nextGenre(genre, cid, n, genres = SEEDED_GENRES) {
+  const rest = genres.filter((g) => g !== genre);
+  if (!rest.length) return null;
+  return rest[fnv1a32(`genre|${cid || ''}#${n}`) % rest.length];
+}
+
+/**
+ * What the player's genre picker shows (the radio's first control on a phone): the station's genre, the genres to pick
+ * from (the seeded generator's, and the station's own if it is another), whether a pick can be made now and why not, the
+ * lock beside it, and where "next genre" goes. A pick retunes at once (no Tune press) and keeps the position.
+ */
+export function genreBar(state, { waiting = false } = {}) {
+  const k = state && state.knobs;
+  const value = (k && k.genre) || '';
+  const locked = !!(state && Array.isArray(state.locks) && state.locks.includes('genre'));
+  const options = value && !SEEDED_GENRES.includes(value) ? [value, ...SEEDED_GENRES] : [...SEEDED_GENRES];
+  const why = !k || !state.cid ? 'tuning in' : locked ? 'the genre is locked: unlock it to change it' : waiting ? 'retuning' : '';
+  const next = k && state.cid ? nextGenre(value, state.cid, state.n) : null;
+  return {
+    value,
+    label: value || '…',
+    options,
+    locked,
+    disabled: !!why,
+    why,
+    next,
+    nextDisabled: !!why || !next,
+    nextTitle: why || (next ? `Next genre: ${next} (the same position)` : 'no other genre'),
+    lockLabel: locked ? 'Unlock genre' : 'Lock genre',
+  };
+}
+
 // ---- the share URL ---------------------------------------------------------------------------------------------------------------
 
 /** `/radio?s=<the station text, or its CID>&n=N`. The text form carries the station; the CID form needs it stored. */

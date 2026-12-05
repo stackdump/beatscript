@@ -250,6 +250,13 @@ the station's knobs: a turn is a retune, so the next track is the new station's 
 still. Nothing a listener does is written into the station they were on: a tuned station is another text, which was there
 before they turned to it.
 
+**Genre first.** The player's first row is the genre: `GENRE techno ▾`, the station's genre, a lock beside it, and
+**next genre**. Picking a genre retunes at once (no Tune press), at the same position, and the change comes in over a bridge as
+any retune does. Next genre goes to a genre picked from the station's CID and N (`station-model.js` `nextGenre`, never
+`Math.random`), so the same station at the same position always goes to the same one. A locked genre cannot be picked or
+shuffled. The genre has no notch (its neighbourhoods are later work); the other knobs are what **scan nearby** and the tuner's
+− and + turn. On a phone this row comes before the playlist, so a listener picks a vibe and then wanders.
+
 While it plays the page is a player: a transport (previous, play/pause, next, stop), a readout (the title, elapsed and total
 time, the section and bar, the tempo and key), a level meter and the decks' roles lit as they fire. Under it, a playlist: the
 tab's "up next" queue first (MCP's `queue` tool and the playlist itself write it: add by CID, share link or example name,
@@ -271,7 +278,11 @@ land a new program at its own bar 0 on a bar line (as a scene does), which is no
 
 **Peek.** The `{ } code` key opens the playing program's text in a drawer, without stopping it. An edit applies on the next bar
 (a hot reload, as Cmd+Enter in the editor), the row says "edited" with the edit's CID, "back to station" puts the track back, and
-"keep my version" puts a link to the edit in the clipboard.
+"keep my version" puts a link to the edit in the clipboard. **show expanded** swaps the short text for the program written out:
+every `gen@2`, `seed(...)` and `template(...)` replaced by the notes it makes, each under its `# from: <call> -> <cid>` line, by the
+language service's own eject (`beatscript.eject`, as the editor's Eject and the MCP `expand` tool), one reference at a time
+(`expansion-model.js` `ejectAll`). It stays on for the next track; **show short** brings the short text back. Apply and keep work on
+the written-out text as on the short one.
 
 ## A station on any page: `<beatscript-radio>`
 
