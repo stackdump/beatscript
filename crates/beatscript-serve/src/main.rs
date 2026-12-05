@@ -67,11 +67,10 @@ mod beta; // the Android beta sign-up (off unless -android-beta-url)
 mod feedback; // user feedback (bug, request, other): optionally signed, stored privately
 mod public; // P2 + P3: info, site doc, assetlinks, instruments, context, programs, check, fmt, share, open, qr
 mod authsvc; // P4: /api/auth/*
-mod caps; // capabilities: caps.json, the signed grant (/.well-known/btw-capabilities.json, beatscript-capabilities.json)
 mod oauth; // MCP authorization: OAuth 2.1 (/.well-known/oauth-*, /oauth/*)
 mod cards; // P5: PUT /api/shares, /p/<cid>, /c/*, /card/*
 mod hub; // P6: pairing, devices, sessions (SSE), the up-next queue
-mod compose; // P7: POST /api/compose, /api/admin/*
+mod compose; // the program store (put, stored, meta), the in-process checker, /api/admin/*
 mod mcp; // P7: /mcp
 mod opensite; // open data: sitemap, feeds, dumps (beatscript_serve::opendata)
 mod ontology; // /ontology/: the BeatScript ontology (derived from bitwrap 0.2.0), its release, SPARQL and MCP
@@ -212,9 +211,6 @@ impl Config {
         self.raw.get(k).cloned().or_else(|| beatscript_serve::flag_env(k)).unwrap_or_else(|| d.to_string())
     }
     pub fn flag_num(&self, k: &str, d: i64) -> i64 {
-        self.flag(k, &d.to_string()).trim().parse().unwrap_or(d)
-    }
-    pub fn flag_f64(&self, k: &str, d: f64) -> f64 {
         self.flag(k, &d.to_string()).trim().parse().unwrap_or(d)
     }
     pub fn flag_bool(&self, k: &str, d: bool) -> bool {
@@ -779,11 +775,11 @@ fn add_site(h: &mut HeaderMap, app: &App, path: &str) {
         h.insert("strict-transport-security", HeaderValue::from_static("max-age=31536000"));
     }
     // licenseHeaders: what the site stores and serves publicly (CC0)
-    if path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path == "/api/compose" || path == "/api/device/compose" || path.starts_with("/c/") {
+    if path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path.starts_with("/c/") {
         h.insert("x-content-license", HeaderValue::from_static("CC0-1.0"));
     }
     // Go's middleware sets these Links before the handler runs, so a handler's own `Link` (h.Set) replaces them
-    if (path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path == "/api/compose" || path == "/api/device/compose" || path.starts_with("/c/")) && !h.contains_key(header::LINK) {
+    if (path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path.starts_with("/c/")) && !h.contains_key(header::LINK) {
         h.append(header::LINK, HeaderValue::from_str(&format!("<{}/privacy>; rel=\"privacy-policy\"", app.cfg.public_url)).unwrap());
         h.append(header::LINK, HeaderValue::from_static("<https://creativecommons.org/publicdomain/zero/1.0/>; rel=\"license\""));
     }
@@ -1036,13 +1032,6 @@ async fn main() {
     // an `import` (and a borrowed part) of a CID is resolved from the programs this site keeps, in every check it makes: the
     // check, share, open, render and the storage gate. Only public Creative Commons programs and the examples are in the store.
     beatscript_api::known::set_source(Arc::new(StoreSnippets(app.clone())));
-    match caps::Caps::open(&cfg.data, &cfg.public_url) {
-        Ok(c) => caps::init(Arc::new(c)),
-        Err(e) => {
-            eprintln!("beatscript-serve: caps: {e}");
-            std::process::exit(1);
-        }
-    }
     // the phase modules, in dependency order: each may read what the earlier ones put on App
     let phases: Router = Router::new()
         .merge(public::routes(&app))
@@ -1329,10 +1318,6 @@ mod surface_tests {
         assert_eq!((v["proto"].as_str(), v["pair"][0].as_str()), (Some("btw-site/1"), Some("btw-pair/2")), "the wire strings are kept");
         let (_, hs, _) = call(&r, "GET", "/.well-known/beatscript-site", &[("origin", "https://elsewhere.example")], "").await;
         assert_eq!(h(&hs, "access-control-allow-origin"), "*");
-        let (s, _, a) = call(&r, "GET", "/.well-known/btw-capabilities.json", &[], "").await;
-        let (s2, _, b) = call(&r, "GET", "/.well-known/beatscript-capabilities.json", &[], "").await;
-        assert_eq!((s, &a), (s2, &b));
-        assert_ne!(s, 404);
         // the name is beatscript
         let (_, _, b) = call(&r, "GET", "/healthz", &[], "").await;
         assert_eq!(serde_json::from_slice::<Value>(&b).unwrap()["name"], "beatscript");

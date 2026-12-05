@@ -54,8 +54,6 @@ miniz_oxide = { version = "0.8", default-features = false, features = ["with-all
 # sign-in (P4, authsvc): EIP-191 personal_sign is a secp256k1 recovery over a Keccak-256 digest
 k256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
 sha3 = "0.10"
-# compose: Gemini over HTTPS (rustls with ring, webpki roots; blocking, on a compose thread)
-ureq = "3"
 # /ontology/ (ontology.rs): the BeatScript ontology (forked from the bitwrap ontology 0.2.0), its query side and, in
 # tests, its release builder (src/ontology/fork.rs: the Turtle, RDF/XML and JSON-LD serializers). Oxigraph is the
 # engine ontology.bitwrap.io runs (MIT OR Apache-2.0); in-memory store only, no RocksDB. regex: the public-query

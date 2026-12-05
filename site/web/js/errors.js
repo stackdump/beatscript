@@ -47,8 +47,7 @@ export function summary(report) {
 }
 
 /**
- * What to show for an error: {title, lines[], kind}. `lines` is more detail (the attempts of an unrepairable
- * compose, each with its diagnostics).
+ * What to show for an error: {title, lines[], kind}. `lines` is more detail when there is any.
  */
 export function describeError(err) {
   const e = err instanceof ApiError ? err : new ApiError({ code: 'network', message: err && err.message ? err.message : String(err) });
@@ -63,15 +62,7 @@ export function describeError(err) {
     case 'challenge_stale':
       return { kind: 'warn', title: e.code === 'auth_required' ? 'signed-in only: sign in first' : e.message || 'sign-in failed, try again', lines };
     case 'not_configured':
-      return { kind: 'info', title: 'compose is not configured on this server', lines };
-    case 'disabled':
-      return { kind: 'info', title: 'compose is switched off for now', lines };
-    case 'spend_cap':
-      return { kind: 'info', title: "today's compose budget is used up; try again tomorrow", lines };
-    case 'prompt_too_long':
-      return { kind: 'warn', title: e.message || 'the prompt is too long', lines };
-    case 'model_error':
-      return { kind: 'error', title: 'the model could not be reached or answered badly; try again', lines };
+      return { kind: 'info', title: e.message && e.message !== e.code ? e.message : 'not available on this server', lines };
     case 'restricted':
       return { kind: 'error', title: 'this program uses private or restricted sounds and cannot be stored or streamed', lines };
     case 'cid_mismatch':
@@ -80,16 +71,6 @@ export function describeError(err) {
       return { kind: 'error', title: e.message || 'not found', lines };
     case 'network':
       return { kind: 'error', title: `cannot reach the server (${e.message})`, lines };
-    case 'unrepairable': {
-      const d = e.details || {};
-      const attempts = Array.isArray(d.attempts) ? d.attempts : [];
-      for (const a of attempts) {
-        lines.push(`attempt ${a.n}: ${a.ok ? 'ok' : `${a.errors ?? (a.diagnostics || []).length} error${(a.errors ?? 1) === 1 ? '' : 's'}`}`);
-        for (const dg of a.diagnostics || []) lines.push(`  ${diagLine(dg)}`);
-      }
-      if (!attempts.length) for (const dg of d.diagnostics || []) lines.push(diagLine(dg));
-      return { kind: 'error', title: 'unrepairable: see attempts', lines };
-    }
     default:
       return { kind: 'error', title: e.message || `error ${e.status || ''} ${e.code}`.trim(), lines };
   }

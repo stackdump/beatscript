@@ -30,11 +30,8 @@ Groups (phase 1 of docs/RUST-SERVER.md):
             Opus is reported (status, header names), not diffed: beatscript-serve's encoder is not Go's (RUST-SERVER.md §4)
 
 P7 (run each on a fresh bench/pair.sh: both are stateful sequences on the five seeded tokens):
-  compose   POST /api/compose: the gate (no user, bad token/cookie, BtwDevice), wrong methods, the body rules (type,
-            syntax, unknown fields, trailing data, too large), validation, every fake-model scenario (good, repair,
-            unrepairable, oversize, max tokens, blocked, model error), base_cid and current, the user-hour and
-            address-day windows, the kill switch through POST /api/admin/compose, admin stats/compose (token
-            missing, wrong, lower-case scheme; methods; misses; bodies) and the /api/admin redirect
+  admin     /api/admin/*: the admin token (missing, wrong, lower-case scheme), misses and the /api/admin redirect.
+            (The model compose route, POST /api/compose, is gone: BeatScript has no LLM compose.)
   mcp       /mcp transport (landing, event-stream GET, DELETE, other methods, content types, bad JSON, batches,
             notifications, responses, sampling responses), JSON-RPC (ids, versions, initialize versions, unparsable
             params, unsupported methods), tools/list byte for byte with cursors, and every tool's success and
@@ -786,7 +783,7 @@ class Run:
                      ("HEAD", "/api/nope"), ("DELETE", "/api/programs/zabc"), ("GET", "/api/render/"), ("GET", "/api/render/zabc/x"),
                      ("GET", "/api/playlists/nope"), ("OPTIONS", "/api/nope"),
                      ("GET", "/api/devices/"), ("GET", "/api/device/"), ("GET", "/api/session/"), ("GET", "/api/session/x"), ("GET", "/api/pair/"),
-                     ("GET", "/api/pair/a/b"), ("GET", "/api/admin"), ("GET", "/api/compose/"), ("GET", "/pair/"), ("GET", "/mcp/x/y"), ("PUT", "/pair")]:
+                     ("GET", "/api/pair/a/b"), ("GET", "/api/admin"), ("GET", "/pair/"), ("GET", "/mcp/x/y"), ("PUT", "/pair")]:
             self.case("misc", m, p)
 
     def render(self):
@@ -815,94 +812,18 @@ class Run:
         import contract_hub
         contract_hub.run(self)
 
-    # ---------- P7: compose and admin ----------
+    # ---------- P7: admin ----------
 
-    def compose(self):
-        J = {"Content-Type": "application/json"}
-
-        def tok(n=1):
-            return {"Authorization": f"Bearer {TOKEN % n}", "Content-Type": "application/json"}
-
-        def post(label, body, headers=None, raw=None, fix=None, path="/api/compose"):
-            b = raw if raw is not None else json.dumps(body).encode()
-            return self.case("compose", "POST", path, headers if headers is not None else tok(), b, fix=fix, label=label)
-
+    def admin(self):
         admin = {"Authorization": "Bearer admin-test-token", "Content-Type": "application/json"}
-        # the gate: no user is a 401 before anything else, whatever the request
-        post("no user", {"prompt": "x"}, J)
-        post("no user, no body", None, {}, raw=b"")
-        post("unknown token", {"prompt": "x"}, {"Authorization": "Bearer btw_nope", "Content-Type": "application/json"})
-        post("not a beatscript token", {"prompt": "x"}, {"Authorization": "Bearer abc", "Content-Type": "application/json"})
-        post("device scheme", {"prompt": "x"}, {"Authorization": "BtwDevice a.1.b", "Content-Type": "application/json"})
-        post("bad cookie", {"prompt": "x"}, {"Cookie": "btw_session=abc.def", "Content-Type": "application/json"})
-        for m in ["GET", "HEAD", "PUT", "DELETE", "OPTIONS"]:
-            self.case("compose", m, "/api/compose", tok())
-        # the body
-        post("no content type", {"prompt": "x"}, {"Authorization": f"Bearer {TOKEN % 1}"})
-        post("text/plain", {"prompt": "x"}, {"Authorization": f"Bearer {TOKEN % 1}", "Content-Type": "text/plain"})
-        post("json with charset", {"prompt": ""}, {"Authorization": f"Bearer {TOKEN % 1}", "Content-Type": "application/json; charset=utf-8"})
-        for label, raw in [("empty", b""), ("spaces", b"  \n"), ("syntax", b'{"prompt":x}'), ("syntax late", b'{"prompt":"a",, }'), ("cut off", b'{"prompt":"a'),
-                           ("number", b"12"), ("array", b"[1]"), ("null", b"null"), ("unknown field", b'{"prompt":"a","nope":1}'),
-                           ("wrong type", b'{"prompt":5}'), ("bpm string", b'{"prompt":"a","bpm":"120"}'), ("two values", b'{"prompt":"a"} {}'),
-                           ("trailing junk", b'{"prompt":"a"}x'), ("length bool", b'{"prompt":"a","length":true}'), ("case-insensitive", b'{"PROMPT":"  "}'),
-                           ("too large", b'{"prompt":"' + b"a" * 120000 + b'"}'), ("control char", b'{"prompt":"a\x01"}')]:
-            post(label, None, raw=raw)
-        for label, body in [("prompt empty", {"prompt": "   "}), ("prompt too long", {"prompt": "x" * 801}), ("genre", {"prompt": "a", "genre": "a\"b"}),
-                            ("bpm low", {"prompt": "a", "bpm": 30}), ("bpm high", {"prompt": "a", "bpm": 301}), ("key", {"prompt": "a", "key": "h#"}),
-                            ("length word", {"prompt": "a", "length": "huge"}), ("length 3", {"prompt": "a", "length": 3}), ("length 999", {"prompt": "a", "length": "999"}),
-                            ("base_cid bad", {"prompt": "a", "base_cid": "nope"}), ("base_cid unknown", {"prompt": "a", "base_cid": "z" + "1" * 40}),
-                            ("current private", {"prompt": "a", "current": "#! visibility: private\ntempo 120\ndeck A: kick x ~\n"}),
-                            ("current broken", {"prompt": "a", "current": "tempo 120\ndeck A: kik x ~\n"}),
-                            ("current too large", {"prompt": "a", "current": "#" * 16385})]:
-            post(label, body)
-        ex = json.loads(send(self.a.go, "GET", "/api/examples")["body"])
-        rv = (RV_REASON, lambda b: b.replace(b"v=r2rs", b"v=r2"))
-        # the fake model's scenarios (compose/fixtures), each on both servers in the same order
-        post("good", {"prompt": "dark techno, 128", "genre": "techno", "bpm": 128, "key": "Am", "length": "short"}, fix=rv)
-        post("good again (stored once)", {"prompt": "dark techno, 128"}, fix=rv)
-        post("repair", {"prompt": "fake-repair acid"}, fix=rv)
-        post("unrepairable", {"prompt": "fake-unrepairable"})
-        post("oversize", {"prompt": "fake-oversize"}, fix=rv)
-        post("max tokens", {"prompt": "fake-max-tokens", "length": 64}, fix=rv)
-        post("blocked", {"prompt": "fake-blocked"})
-        post("model error", {"prompt": "fake-error"})
-        if ex:
-            post("base_cid example", {"prompt": "make it faster", "base_cid": ex[0]["cid"]}, fix=rv)
-            txt = send(self.a.go, "GET", f"/examples/{ex[0]['name']}.beatscript")["body"].decode()
-            post("current", {"prompt": "add a snare", "current": txt}, fix=rv)
-        # the per-user hour window (10): user 1 has been admitted 10 times above
-        post("user hour limit", {"prompt": "one more"}, fix=(RETRY_REASON, retry_norm))
-        # the kill switch through the admin endpoint
-        self.case("compose", "POST", "/api/admin/compose", admin, b'{"enabled":false}', fix=(DATA_REASON, data_norm), label="switch off")
-        post("switched off", {"prompt": "x"}, tok(2))
-        self.case("compose", "GET", "/api/admin/stats", admin, fix=(STATS_REASON, stats_norm), label="stats, off")
-        self.case("compose", "POST", "/api/admin/compose", admin, b'{"enabled":true}', label="switch on")
-        post("switched on again", {"prompt": "fake-blocked"}, tok(2))
-        # the per-address day window (40): users 2 to 5 fill it from this address
-        n = 0
-        for u in [2, 3, 4, 5]:
-            for i in range(10):
-                g, _ = post(f"fill address window u{u} #{i}", {"prompt": "fake-blocked"}, tok(u), fix=(RETRY_REASON, retry_norm))
-                n += 1
-        post("address day limit", {"prompt": "fake-blocked"}, tok(5), fix=(RETRY_REASON, retry_norm))
-        # admin: token missing, wrong, lower-case scheme; methods; misses; bodies
+        # token missing, wrong, lower-case scheme; misses; the /api/admin redirect
         for label, h in [("no token", {}), ("wrong token", {"Authorization": "Bearer nope"}), ("lowercase scheme", {"Authorization": "bearer admin-test-token"}),
                          ("empty bearer", {"Authorization": "Bearer "}), ("good", {"Authorization": "Bearer admin-test-token"})]:
-            self.case("compose", "GET", "/api/admin/stats", h, fix=(STATS_REASON, stats_norm), label=f"stats {label}")
-        self.case("compose", "HEAD", "/api/admin/stats", admin, label="HEAD stats")
-        self.case("compose", "GET", "/api/admin/stats/", admin, fix=(STATS_REASON, stats_norm), label="stats slash")
-        self.case("compose", "POST", "/api/admin/stats", admin, b"{}")
-        self.case("compose", "GET", "/api/admin/compose", admin)
-        self.case("compose", "GET", "/api/admin/nope", admin)
-        self.case("compose", "GET", "/api/admin/", admin)
-        self.case("compose", "GET", "/api/admin/nope")
+            self.case("admin", "GET", "/api/admin/nope", h, label=f"miss {label}")
+        self.case("admin", "GET", "/api/admin/", admin)
         for m in ["GET", "HEAD", "POST"]:
-            self.case("compose", m, "/api/admin")
-        self.case("compose", "GET", "/api/admin?x=1")
-        for label, raw, h in [("no type", b'{"enabled":true}', {"Authorization": "Bearer admin-test-token"}), ("empty", b"", admin), ("not bool", b'{"enabled":1}', admin),
-                              ("unknown", b'{"enabled":true,"x":1}', admin), ("missing", b"{}", admin), ("two", b'{"enabled":true} {}', admin),
-                              ("too large", b'{"enabled":true' + b" " * 2000 + b"}", admin), ("syntax", b"{", admin)]:
-            self.case("compose", "POST", "/api/admin/compose", h, raw, label=f"admin body {label}")
+            self.case("admin", m, "/api/admin")
+        self.case("admin", "GET", "/api/admin?x=1")
 
     # ---------- P7: MCP ----------
 
@@ -1233,22 +1154,12 @@ Run.cards = cards
 TOKEN = "beatscript_contracttesttoken000000000000000%d"  # bench/pair.sh seeds users 1..5
 RV_REASON = "render URL: beatscript-serve's Opus is its own render version (v=r2rs, RUST-SERVER.md §5.1); equal once undone"
 RETRY_REASON = "rate limit: Retry-After and retry_after are the seconds left in a sliding window, measured at two instants"
-DATA_REASON = "kill switch reason: it names each server's own data dir (<data>/compose.off)"
-STATS_REASON = "admin stats: reset_in_seconds is the time to UTC midnight, measured at two instants"
 CREATED_REASON = "stored meta: created is the second the program was stored on each server"
 
 
 def retry_norm(b):
     b = re.sub(rb"^Retry-After: \d+$", b"Retry-After: N", b)
     return re.sub(rb'"retry_after":\d+', b'"retry_after":N', re.sub(rb"try again in [^\"]+?\.?\"", b'try again in T"', b))
-
-
-def data_norm(b):
-    return re.sub(rb"the flag file [^ ]+/compose.off", b"the flag file <data>/compose.off", b)
-
-
-def stats_norm(b):
-    return data_norm(re.sub(rb'"reset_in_seconds":\d+', b'"reset_in_seconds":N', b))
 
 
 def created_norm(b):

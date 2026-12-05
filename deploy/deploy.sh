@@ -64,7 +64,7 @@
 # checkout and the wasm stay at the new pin: for a full return, deploy the previous pin.
 #
 # data/ is never copied, moved or read here: beatscript-serve is pointed at DATA_DIR by absolute path. The env file
-# (~/.env-services/beatscript -> btw-bitwrap: the Gemini key, the admin token, the session secret) stays on the host
+# (~/.env-services/beatscript -> btw-bitwrap: the admin token, the session secret) stays on the host
 # and is only ever sourced by ~/services.
 #
 # Environment (the defaults are the production values):

@@ -28,7 +28,7 @@ PAGES = [
     "/docs/found-phrases.md", "/schema", "/context/v1.jsonld", "/context/beatscript-v1.jsonld", "/feed.json", "/feed.xml",
     "/atom.xml", "/feed.atom", "/sitemap.xml", "/radio", "/embed.js", "/authorship", "/privacy/", "/ontology/", "/api/info",
     "/llms-full.txt", "/schema.md", "/schema.jsonld", "/grammar", "/themes", "/themes.jsonld", "/phrasebook", "/phrasebook.jsonld",
-    "/docs/embed.md", "/docs/radio.md", "/docs/open-data.md", "/.well-known/beatscript-site", "/beatscript-capabilities.json",
+    "/docs/embed.md", "/docs/radio.md", "/docs/open-data.md", "/.well-known/beatscript-site",
 ]
 
 

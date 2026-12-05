@@ -386,8 +386,6 @@ export class App {
     const u = this.user;
     this.el['user-lbl'].textContent = u ? 'account' : 'sign in';
     this.el['btn-user'].title = u ? `Account: signed in with ${accountKind(u)} as ${u.id}` : 'Sign in';
-    // compose needs a session: say so only to someone who has none
-    this.el['btn-compose'].title = u ? 'Compose with a model' : 'Compose with a model (sign in)';
     this.emit('user');
   }
 

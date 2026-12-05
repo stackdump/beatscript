@@ -12,7 +12,7 @@
 //
 // What it never keeps (route() answers 'pass' and the browser goes to the network as if there were no worker):
 // anything not GET, other origins, a request carrying Authorization, the rest of /api/ (auth, devices, pair, session,
-// programs, shares, render, compose, generate, private), /p/<cid> and its HTML, /.well-known/ (App Links, site doc),
+// programs, shares, render, generate, private), /p/<cid> and its HTML, /.well-known/ (App Links, site doc),
 // the docs, the radio, and every page but the shell. A response marked private or no-store is not kept either.
 //
 // Updates: a new worker installs in the background and waits. The page (js/pwa.js) offers a reload only while nothing

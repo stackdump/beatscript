@@ -67,7 +67,7 @@ What the site knows about who stored a CID:
 |---|---|---|---|---|
 | `PUT /api/shares/<cid>`, cookie or bearer | the account | an access-log line `{method:"PUT", path:"/api/shares/<cid>", status, user}` in `-data/log/access-YYYYMMDD.jsonl` | 30 days (`logKeepDays`) | yes: `201` is the first uploader, `200` a later re-share |
 | the same route from a phone (`BtwDevice`) | the device's owner at that moment | the same line, with `user` = owner (the device id is not logged) | 30 days | yes |
-| compose (`POST /api/compose`, `/api/device/compose`) | the account | `-data/log/compose-YYYYMMDD.jsonl` (0600) `{user, cid, forked_from, prompt_sha256, …}` | no pruning in code | yes, but only for successful composes: a failed attempt is not stored |
+| compose (`POST /api/compose`, `/api/device/compose`; removed 2026-12-05, its logs remain) | the account | `-data/log/compose-YYYYMMDD.jsonl` (0600) `{user, cid, forked_from, prompt_sha256, …}` | no pruning in code | yes, but only for successful composes: a failed attempt is not stored |
 | MCP `share`, `render`, `record` (bearer) | the account, known to mcpsrv for its limits only | **nowhere per CID**: the access log shows path `/mcp` and no user | – | **no** |
 | anonymous `PUT /api/programs/<cid>`, or the store write when a render runs from a link | no account (IP hash only) | the access log | 30 days | no account |
 | `meta` | – | no uploader field; `meta.author` is never written | – | – |

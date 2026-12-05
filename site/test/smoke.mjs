@@ -303,23 +303,28 @@ try {
     }
   }
 
-  // ---- 6. compose, sign-in, MCP ---------------------------------------------------------------------------------------------------------
+  // ---- 6. compose (the seeded generator), sign-in, MCP -----------------------------------------------------------------------------------
   step = 6;
   if (want()) {
     await page.goto(url());
     await ready();
     await page.click('#btn-compose');
     await page.waitFor('!document.getElementById("drawer").hidden', 3000);
-    check('signed out, the compose button says it needs a sign-in', (await page.eval('document.getElementById("btn-compose").title')) === 'Compose with a model (sign in)');
-    check('compose is visible but disabled until signed in, with the reason', (await page.eval('document.querySelector("#drawer-body fieldset").disabled')) === true && /signed-in|sign in/i.test(await q('#drawer-body')));
-    await shot(7, 'compose-signed-out');
+    check('the compose button names the seeded generator and needs no sign-in', /no model, no sign-in/.test(await page.eval('document.getElementById("btn-compose").title')), await page.eval('document.getElementById("btn-compose").title'));
+    check('compose has no prompt box and no model switch: the seeded generator only', (await page.eval('!document.querySelector("#drawer-body textarea") && !document.querySelector("#drawer-body input[name=c-mode]") && !!document.getElementById("g-genre") && !!document.getElementById("g-seed")')) === true);
+    check('signed out, compose is not disabled', (await page.eval('document.querySelector("#drawer-body fieldset").disabled')) === false);
+    await shot(7, 'compose-seeded');
+    await page.eval('(()=>{document.getElementById("g-seed").value="42";})()');
+    await page.eval('[...document.querySelectorAll("#drawer-body button")].find(b=>b.textContent==="Generate").click()');
+    await page.waitFor('document.querySelector("#drawer-body .okbox") || document.querySelector("#drawer-body .err")', 10000);
+    check('compose generates a program from the seed and puts it in the editor', !!(await page.eval('document.querySelector("#drawer-body .okbox")')) && /seed 42/.test(await q('#drawer-body .okbox')) && /tempo/.test(await text()), await q('#drawer-body [role=status]'));
+    await shot(9, 'compose-generated');
     await page.click('#btn-user');
     await page.waitFor('document.getElementById("drawer-title").textContent==="Sign in"', 3000);
     await shot(8, 'signin');
     await page.eval('[...document.querySelectorAll("#drawer-body button")].find(b=>/browser key/i.test(b.textContent)).click()');
     await page.waitFor('__app.user', 6000);
     check('sign in with a browser-local Ed25519 key', /ed25519:/.test(await page.eval('__app.user.id')));
-    check('the compose button stops asking to sign in once there is a session', (await page.eval('document.getElementById("btn-compose").title')) === 'Compose with a model');
     check('the key is kept in localStorage btw-ed25519-v1', (await page.eval('!!localStorage.getItem("btw-ed25519-v1")')) === true);
     const keyState = JSON.parse(await page.eval(`(async () => {
       const ls = localStorage.getItem('btw-ed25519-v1');
@@ -330,27 +335,6 @@ try {
     })()`, true));
     check('the private key is a non-extractable CryptoKey in IndexedDB: a script can use it to sign and cannot read it out', keyState.hasRec && keyState.extractable === false && keyState.type === 'private' && keyState.exp !== 'exported', JSON.stringify(keyState));
     check('and localStorage holds only its public half, no JWK', Object.keys(JSON.parse(keyState.ls)).join() === 'publicKeyHex' && JSON.parse(keyState.ls).publicKeyHex === keyState.pub && !/"d"|privateKey/.test(keyState.ls), keyState.ls);
-    await page.click('#btn-compose');
-    await page.waitFor('!document.querySelector("#drawer-body fieldset").disabled', 3000);
-    check('compose is enabled once signed in', true);
-    await page.eval('(()=>{const t=document.getElementById("c-prompt"); t.focus();})()');
-    await page.type('dark techno with an acid line');
-    await page.eval('[...document.querySelectorAll("#drawer-body button")].find(b=>b.textContent==="Compose").click()');
-    await page.waitFor('document.querySelector("#drawer-body .okbox")', 10000);
-    await page.waitFor('document.getElementById("btn-play").classList.contains("on")', 8000);
-    check('compose puts the program in the editor and starts the stream at once', (await page.eval('__app.driver.kind')) === 'stream' && (isMock ? /composed from/.test(await text()) : /section/.test(await text())), await page.eval('__app.driver.kind'));
-    await shot(9, 'compose-done');
-    check('fork-current is possible now that the program is stored', (await page.eval('!document.getElementById("c-fork").disabled')) === true);
-    if (isMock) for (const [prompt, expect] of [['FAIL', /unrepairable: see attempts/], ['LIMIT', /rate limited, try again in 38 s/], ['NOKEY', /compose is not configured/]]) {
-      await page.eval('(()=>{const t=document.getElementById("c-prompt"); t.value=""; t.focus();})()');
-      await page.type(prompt);
-      await page.eval('[...document.querySelectorAll("#drawer-body button")].find(b=>/^Compos/.test(b.textContent)).click()');
-      await page.waitFor(`document.querySelector("#drawer-body .err")`, 6000);
-      const msg = await q('#drawer-body .err');
-      check(`compose error "${prompt}" reads well`, expect.test(msg || ''), String(msg));
-      if (prompt === 'FAIL') { check('and lists the attempts with their diagnostics', /attempt 1/.test(msg) && /\d+:\d+ error:/.test(msg), String(msg)); await shot(10, 'compose-unrepairable'); }
-      await sleep(200);
-    }
     await page.eval('document.getElementById("btn-play").classList.contains("on") && document.getElementById("btn-play").click()');
     await page.click('#btn-mcp');
     await page.waitFor('document.getElementById("drawer-title").textContent==="MCP"', 3000);

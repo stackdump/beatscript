@@ -9,6 +9,12 @@
 > public test fixtures in `site/testdata` that beatscript-serve's tests pin. Deploy: `site/deploy/deploy.sh` (host,
 > artifacts, nginx) and `deploy/deploy.sh` (the binary and its `~/services` entry). The Go sections below are kept as the history of the contracts beatscript-serve was ported against; where they
 > name a Go file, the code is in beatscript-serve now.
+>
+> **Status (2026-12-05): no LLM compose.** BeatScript never asks a language model for a program. Programs come from the
+> seeded generator (the page's compose and generate panels, the wasm's `beatscript_generate`, `POST /api/generate`, the MCP
+> `generate` tool) and from assistants over MCP (`eval`, `load`, `queue`, `share`, `push_private`). The model compose route
+> (`POST /api/compose`, `POST /api/device/compose`), its Gemini client, fixture model, limits, spend cap, kill switch and admin
+> endpoints, and the signed capability grant that gated it, are removed. The G2 compose contract below is struck to a note.
 
 One page, one Go service, one Rust renderer, one wasm module (as first built; the Go service is now beatscript-serve). This file is the contract the parts are
 built against in parallel; if you must deviate, change this file in the same commit and say so.
@@ -21,7 +27,7 @@ Readers: Matt in the morning, and the agents building the parts. Keep it true.
 the private engine repo (its BeatScript crates are this repo now), branch `feat/btw-language`): a full-height editor, eval/stop, firing
 markers like the desktop's, fmt / share / open-by-CID, examples, a slim transport bar. Plus:
 
-- `POST /api/compose` — Gemini Flash writes a program (signed-in, rate-limited, capped).
+- `POST /api/generate` — the seeded generator writes a whole program from a genre and a seed (no model, no sign-in).
 - `GET /api/render/<cid>?format=opus|wav` — streams the Rust offline render as it renders.
 - `GET /api/render/<cid>.<packed>?format=opus|wav` — the same stream with the program in the URL (the share link's
   `<CID>.<packed>`), nothing stored first: it is opened and checked against the CID (a mismatch is 422 `cid_mismatch`),
@@ -65,7 +71,7 @@ internal/site/api/          lead shared types and interfaces (api.go) — alread
 internal/site/server/       G1   routes, static, programs store, sessions hub (SSE), render, config
 internal/site/auth/         G1   wallet sign-in, cookie sessions, bearer tokens
 internal/site/btwd/         G1   client for the btwd subprocess (+ a fake btwd for tests; btwd is the CLI's old name)
-internal/site/compose/      G2   Gemini client, fake model, prompt, repair loop, HTTP handler
+internal/site/compose/      G2   (removed: the model compose service)
 internal/site/limits/       G2   per-user / per-IP limiter, daily spend cap, kill switch, JSONL log
 internal/site/mcpsrv/       G3   MCP server (mark3labs/mcp-go, already in go.mod)
 site/docs-src/         G3   llms.txt / llms-full.txt / docs generation + link test
@@ -73,7 +79,7 @@ internal/site/card/         G4   share cards: PNG per CID (gg + gomono, as beats
 site/web/                   W1   the page: index.html, css/, js/ (editor, driver, stream player, ui)
 site/web/js/engine*.js, site/web/wasm/   R2   in-browser engine glue and the built wasm
 site/examples/              G3   *.beatscript + index.json
-site/testdata/              each owner makes subdirs: testdata/{compose,render,mcp,corpus}
+site/testdata/              each owner makes subdirs: testdata/{render,mcp,corpus}
 ```
 No new Go module dependencies (stdlib + what `go.mod` has). Port for tests: pick a random free port; the
 deployed service listened on `:18097` (Go, retired); beatscript-serve listens on `:18099`. Of the Go rows above only
@@ -126,7 +132,7 @@ only for usage/IO/panic):
 - `beatscript check` → CheckReport · `beatscript fmt` → fmt JSON · `beatscript instruments` · `beatscript open <url|cid>` · `beatscript share` · `beatscript highlight` → `[[start,end,"class"],…]` (UTF-8 byte offsets, same classes as the wasm `beatscript_highlight`; the card renderer colours code with it)
 - `beatscript nets` → `{"cid":…,"decks":{"A":{"cid":…,"envelope":{…}}},"segments":[…]}` (for debugging/tests)
 - `beatscript cheatsheet` → markdown on stdout: the compact grammar **generated from `docs/BEATSCRIPT.md`** (`include_str!`),
-  what the compose prompt and `/docs/cheatsheet.md` both serve.
+  what `/docs/cheatsheet.md` serves.
 - `beatscript render [--sr 44100] [--format s16le|f32le] [--chunk-ms 250] [--max-bars 256] [--from-bar 0]` — **streams** raw
   interleaved stereo PCM to stdout as it renders (a write + flush per chunk; the first chunk after at most
   ~`chunk-ms` of audio), and **one JSON line on stderr first**: `{"event":"start","sample_rate":44100,"channels":2,
@@ -233,24 +239,7 @@ func btwd.New(bin string, opts btwd.Options) (*btwd.Client, error)   // implemen
 // internal/site/auth (G1)
 func auth.New(opts auth.Options) (*auth.Service, error)              // implements api.Authenticator; Options{DataDir, Secret []byte, Secure bool, Origin string}
 func (s *auth.Service) Mount(mux *http.ServeMux)                      // /api/auth/*
-// internal/site/compose (G2)
-func compose.New(o compose.Options) (*compose.Service, error)        // implements api.Composer
-type compose.Options struct {
-    Checker api.Checker; Store api.ProgramStore
-    Examples func() []api.Example; ExampleText func(name string) (string, bool)   // public CC0 examples for prompts + base_cid lookups
-    DataDir string; PublicURL string
-    Model string; APIKey string; Endpoint string                     // Endpoint "" = Google; tests point at httptest
-    FakeModel compose.Model                                           // non-nil (or Model=="fake") = the recorded-fixture model
-    Limits limits.Config; MaxPromptChars, MaxProgramBytes, MaxRepair int
-    MaxOutputTokens int; Thinking string                              // added by G2: 16384 / "LOW" (MINIMAL|LOW|MEDIUM|HIGH); thinking tokens count against maxOutputTokens
-    Now func() time.Time                                              // tests
-    Logger *log.Logger                                                // optional; nil = the standard logger
-}
-func (s *compose.Service) Handler(a api.Authenticator) http.Handler   // POST /api/compose (401 without a user; never anonymous)
-func (s *compose.Service) AdminHandler(adminToken string) http.Handler // POST /api/admin/compose {enabled}, GET /api/admin/stats: mount it at "/api/admin/" (it routes by full path; no token configured = 503, wrong token = 401)
-func (s *compose.Service) Close() error                                // closes the log file
-// internal/site/limits (G2)
-type limits.Config struct{ UserHour, UserDay, IPDay int; DailySpendUSD, PriceInPerM, PriceOutPerM float64; DataDir string }
+// internal/site/compose (G2): removed 2026-12-05 (no LLM compose)
 // internal/site/mcpsrv (G3)
 func mcpsrv.Handler(b api.Backend, a api.Authenticator, publicURL string) http.Handler   // mounted at /mcp and /mcp/
 // site/docs-src (G3)
@@ -275,19 +264,13 @@ Shared types, interfaces and the typed `*api.Error` are in `internal/site/api/ap
 
 ### Config (flags, each also an env var `BEATSCRIPT_<UPPER>`; env wins only where no flag is given)
 `-addr :18097`, `-web site/web`, `-examples site/examples`, `-data ./data`, `-btwd /path/btwd`,
-`-public-url https://btw.bitwrap.io`, `-model gemini-3.8-flash` (BEATSCRIPT_MODEL; `fake` selects the recorded fixture
-model), `GEMINI_API_KEY` (env only, never a flag, never logged, never sent to a client), `-compose-user-hour 10`,
-`-compose-user-day 50`, `-compose-ip-day 40`, `-daily-spend-usd 2.00`, `-price-in-per-m 1.50 -price-out-per-m 7.50`
-(Google's 2027 list prices for `gemini-3.8-flash`: $1.50 / $7.50 per 1M tokens; $0.75 / $3.75 until 2026-12-31),
-`-max-prompt-chars 800`, `-max-program-bytes 16384`, `-max-repair 3`, `-max-refine 1`, `-max-output-tokens 16384` (per model call, thinking included), `BEATSCRIPT_THINKING=LOW` (`MINIMAL|LOW|MEDIUM|HIGH`, passed as `thinkingLevel`), `-render-ip-hour 30`, `-render-concurrency 2`,
-`-render-max-bars 256`, `-render-max-seconds 600`, `BEATSCRIPT_ADMIN_TOKEN`, `BEATSCRIPT_COMPOSE_ENABLED=0|1`, `BEATSCRIPT_SESSION_SECRET` (else generated into `-data`).
-Compose is **"not configured"** (503 `not_configured`) when there is no key and the model is not `fake`.
+`-public-url https://btw.bitwrap.io`, `-max-program-bytes 16384`, `-render-max-bars 256`, `-render-max-seconds 600`, `BEATSCRIPT_ADMIN_TOKEN`, `BEATSCRIPT_SESSION_SECRET` (else generated into `-data`). (The model compose flags and `GEMINI_API_KEY` went with compose.)
 
 ### HTTP API
 | route | auth | notes |
 |---|---|---|
 | `GET /` `/js/* /css/* /wasm/*` … | – | static from `-web` (`Cache-Control: no-cache` + ETag); `/p` → redirect to `/` keeping the fragment is done in JS |
-| `GET /healthz` `GET /api/info` | – | info: name, version, model, compose `{enabled,configured,limits}`, render limits, auth kinds |
+| `GET /healthz` `GET /api/info` | – | info: name, version, the CC0 notice, render limits, auth kinds |
 | `GET /api/examples` `GET /examples/<name>.beatscript` | – | list `[{name,title,description,cid,bpm,bars,license}]`, raw text |
 | `GET /api/instruments` | – | `beatscript instruments` JSON |
 | `POST /api/check` `/api/fmt` `/api/share` `/api/open` | – | body `{"text":…}` (or `{"url":…}` for open); rate-limited per IP |
@@ -300,9 +283,9 @@ Compose is **"not configured"** (503 `not_configured`) when there is no key and 
 | `GET /api/render/<cid>.<packed>?format=opus\|wav` | – | the same, the program carried in the URL (verified, then stored) |
 | `POST /api/session` / `GET /api/session/<id>/events` (SSE) / `POST /api/session/<id>/report` / `POST …/reply` | cookie optional | the browser ↔ MCP bridge, see Sessions |
 | `GET /api/auth/challenge` `POST /api/auth/login` `POST /api/auth/logout` `GET /api/auth/me` `POST /api/auth/token` `DELETE /api/auth/token` | – / cookie | see Auth |
-| `POST /api/compose` | **cookie or bearer** | see Compose |
+| `POST /api/generate` | – | the seeded generator (no model, no sign-in) |
 | `POST /mcp` (+`GET` landing, SSE) | tools: write tools need bearer | see MCP |
-| `POST /api/admin/compose` `GET /api/admin/stats` | `Authorization: Bearer $BEATSCRIPT_ADMIN_TOKEN` | kill switch `{"enabled":false}`; counters |
+| `GET`/`POST /api/admin/beta` `/api/admin/feedback` | `Authorization: Bearer $BEATSCRIPT_ADMIN_TOKEN` | the Android beta list, the feedback inbox |
 | `GET /c/<cid>` · `/c/<cid>.<packed>` · `GET /card/<cid>.png` · `/card/<cid>.square.png` · `/card/default.png` | – | share cards, see Cards |
 | `GET /llms.txt` `/llms-full.txt` `/docs/BEATSCRIPT.md` `/docs/cheatsheet.md` `/docs/api.md` | – | generated/served by G3's package; every link in `llms.txt` must return 200 (test) |
 
@@ -331,45 +314,13 @@ the same secp256k1 `did:pkh:eip155:1:<addr>` the bitwrap wallet core uses) or a 
 4. `GET /api/auth/me` → `{"user":{"id":…,"kind":"eth|ed25519","address":…}}` or `{"user":null}`.
 5. **Bearer tokens for MCP / scripts:** `POST /api/auth/token` (cookie required) → `{"token":"btw_<43 base64url>"}` once; only its
    SHA-256 is stored (`-data/tokens.json`), max 5 per user; `DELETE` revokes all. `Authorization: Bearer btw_…` is accepted wherever the cookie is.
-Anonymous: read, play, open, check, fmt, share, render (limited). Signed in: compose, MCP write tools, driving sessions.
+Anonymous: read, play, open, check, fmt, share, generate, render (limited). Signed in: MCP write tools, driving sessions.
 
-### Compose (G2)
-`POST /api/compose` `{"prompt":"…","genre":"…","bpm":128,"key":"am","length":"short|medium|long|<bars>","base_cid":"z…"}` (only `prompt` required).
-Response 200:
-```json
-{"program":"<canonical text>","text":"<text as the model wrote it, repaired>","cid":"z…",
- "check":{…CheckReport…},"attempts":[{"n":1,"ok":false,"errors":2,"diagnostics":[…],"tokens_in":…,"tokens_out":…}, …],
- "model":"gemini-3.8-flash","forkedFrom":"z…|null","license":"CC0-1.0","composedBy":"gemini-3.8-flash",
- "header":["#! license: CC0-1.0","#! composed-by: gemini-3.8-flash","#! forked-from: z…"],
- "render_url":"/api/render/<cid>?format=opus","share_url":"https://btw.bitwrap.io/#…","cost_usd":0.0007,"usage":{"in":…,"out":…}}
-```
-Pipeline: validate → limits (kill switch, user/hour, user/day, ip/day, global spend) → system prompt = `beatscript cheatsheet` + `beatscript instruments`
-+ 2–3 public CC0 example programs (never restricted, never private) → model → `check` → on errors send the diagnostics (`render` form) back, up to
-`-max-repair` (3) repair rounds → success or `422 unrepairable` with the last diagnostics and every attempt. A program that passes with
-warnings then gets up to `-max-refine` (1; 0 = none) refine rounds: the warnings go back to the model, and a reply is kept only if it passes
-everything the first did and has fewer warnings (never worse); each round is reserved, paid for and recorded as an attempt with `refine: true`. With `base_cid`: the base program (public,
-unrestricted, from the programs store or examples) is given to the model as the program to edit; the result records `forkedFrom`.
-Output is stored via the programs store with meta `{license:"CC0-1.0", composedBy:"gemini-<model>", forkedFrom, prompt_sha256, created}`.
-The `#! composed-by:` etc. header lives in the **stored object / `.beatscript` download**, never in the canonical text (comments are not in the CID);
-if the model's own text already has that comment line, keep it as is. Errors: `auth_required 401`, `rate_limited 429 (+Retry-After)`,
-`spend_cap 503`, `disabled 503`, `not_configured 503`, `bad_request 400`, `prompt_too_long 413`, `model_error 502`, `unrepairable 422`.
-Every attempt is logged (JSONL under `-data/log/compose-YYYYMMDD.jsonl`: ts, user, ip_hash, prompt_chars, model, tokens, cost, attempts, outcome — **never the key, never the prompt text beyond a hash + first 80 chars**).
-**As built (G2).** Order inside `Compose`: auth (the handler answers 401 `auth_required` before anything else, for every method and body; the service refuses a nil user too) → validate (400/413; strict JSON; `length` may be a number) →
-`base_cid` lookup (400 for unknown, private, non-CC0, restricted or asset-using: one message for all, so it says nothing about what exists) → kill switch (503 `disabled`; `BEATSCRIPT_COMPOSE_ENABLED=0`, the file `<data>/compose.off`, or the admin endpoint; the file is read on every request and survives restarts) →
-not configured (503 `not_configured`; `Status().Reason` says to set `GEMINI_API_KEY` and restart, or `BEATSCRIPT_MODEL=fake`) → per-user hour, per-user day, per-IP day (sliding windows, 429 + `Retry-After`; a refused request spends no quota) → spend cap
-(503 `spend_cap` + `Retry-After` to UTC midnight). Before **each** model call a worst-case cost (input estimate + the full `maxOutputTokens`, since thinking counts as output) is *held* against the day's cap and replaced by the real cost
-(`promptTokenCount` in, `candidatesTokenCount + thoughtsTokenCount` out) after the call, so concurrent requests cannot overshoot by more than the calls in flight. The day's spend is persisted (`<data>/spend/YYYY-MM-DD.json`, atomic writes) and a new UTC day starts at zero.
-A reply the model cut off (`finishReason: MAX_TOKENS`: thinking can eat the whole budget), an empty reply, one over `-max-program-bytes`, or one that uses `use restricted` / `sample` / `loop` assets is a **failed attempt**: the model is told why and asked for a shorter / clean program, like a checker error.
-A refused prompt (`promptFeedback.blockReason`, `finishReason: SAFETY`...), an HTTP error from Google or no answer is a 502 `model_error` with a fixed message (Google's own words go to the log only, with the key redacted; an upstream 429 also sets `Retry-After`). `forkedFrom` is `null` in the HTTP answer when there is no parent.
-The `422 unrepairable` body carries `details: {diagnostics (the last), attempts (all), last_text, cost_usd}`; other errors raised after a model call carry `details.attempts` too.
-The log line (`-data/log/compose-YYYYMMDD.jsonl`) has `ts, user, ip_hash, prompt_chars, prompt_sha256, prompt_head (80 chars), model, tokens_in, tokens_out, cost_usd, attempts, outcome (ok or the error code), cid, forked_from, detail, ms`;
-`ip_hash` is a salted SHA-256 of the address (the /64 for IPv6), the salt kept in `<data>/ip-salt`.
-Recorded fixtures for `BEATSCRIPT_MODEL=fake` live in `site/testdata/compose/*.json` and are embedded (a test keeps `internal/site/compose/fixtures/` identical); pick a scenario by putting `fake-repair`, `fake-unrepairable`, `fake-error`, `fake-blocked`, `fake-max-tokens` or `fake-oversize` in the prompt (default: a good program on the first try).
-`internal/site/compose/live_test.go` (`-tags live`, `GEMINI_API_KEY` + `BTWD_BIN`) runs the three real prompts and writes `site/testdata/compose/real-<UTC date>.json`.
-Behind nginx, a compose with repairs can take a minute: give `/api/compose` a `proxy_read_timeout` of 180 s.
-The Gemini call: `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`, header `x-goog-api-key`,
-body `systemInstruction`, `contents`, `generationConfig{maxOutputTokens, thinkingConfig{thinkingLevel:"LOW"}}` (temperature/topP/topK are ignored on 3.6+), response
-`candidates[0].content.parts[].text` (skip `thought:true`), `usageMetadata{promptTokenCount,candidatesTokenCount,thoughtsTokenCount}`. The model is a config value.
+### Compose (G2): removed
+
+`POST /api/compose` (a hosted model writing a program, with repair rounds, limits, a daily spend cap, a kill switch and a JSONL log under
+`-data/log/compose-*.jsonl`) and `POST /api/device/compose` are gone (2026-12-05): BeatScript has no LLM compose. The page's compose
+panel is the seeded generator with the genre's BPM and key open to change; programs otherwise come from assistants over MCP.
 
 ### Render (G1 + R1)
 `GET /api/render/<cid>?format=opus|wav` → program from the store → `beatscript render` → chunked response **from the first chunk**.
@@ -399,7 +350,6 @@ Run it: `make btwsite-build` → `site/bin/btwsite`; `make btwsite-test` (vet + 
 - **Auth**: as specified. Added: login/challenge/token have per-IP limits; a nonce is burned by any login attempt (good or bad); expired/forged cookie → `/api/auth/me` says `{"user":null}` and clears it, but `UserFrom` returns a 401 `*api.Error` for it (compose etc. answer 401);
   a bearer token cannot mint tokens (cookie required); **minting a 6th token drops the user's oldest** (max 5 stays true; `DELETE` revokes all of that user's); `tokens.json` holds SHA-256 hashes only (0600); the cookie secret is `BEATSCRIPT_SESSION_SECRET` or `-data/session.secret` (0600, generated).
   The challenge's first line names the host of `-public-url` (`btw.bitwrap.io sign-in`).
-- **Compose door**: `POST /api/compose` is mounted only behind `composeGate` (a signed-in user, else 401 before anything about the service is said) and `mountCompose` refuses to mount without an Authenticator; `/api/admin/` is mounted always and is closed (503) while `BEATSCRIPT_ADMIN_TOKEN` is empty.
 - **Programs**: `PUT /api/programs/<cid>` takes the program text (`Content-Type` must not be JSON; ≤ `-max-program-bytes`), `201` new / `200` already there (first meta wins; stored object `-data/programs/<cid>.json`, written with `link(2)` so a race stores once). Errors: `413 too_large`, `422 bad_request` (diagnostics in `details`),
   `422 restricted`, `422 cid_mismatch`, `507 store_full` (`-store-max-mb`), `429`. A `#! name:` header line of the submitted text becomes `meta.name` (other header claims are ignored). `GET /api/programs/<cid>` and `.beatscript` also answer for the **public examples** (`meta.source:"example"`), so they render and have cards;
   `.beatscript` = `#! name|license|composed-by|forked-from|cid` lines + canonical text, `Cache-Control: immutable`, `ETag`. An example that does not check, or is restricted/asset-using, is left out of the list with a start-up warning (it does not stop the server).
@@ -420,10 +370,8 @@ Run it: `make btwsite-build` → `site/bin/btwsite`; `make btwsite-test` (vet + 
 Changes (each has a regression test, `sec1_test.go` in the package):
 - **Cross-origin auth requests are refused (403 `cross_site`).** `POST /api/auth/login`, `POST /api/auth/logout`, `POST` and `DELETE /api/auth/token` look at `Origin` (must be this site's host: the request's `Host` or the `-public-url` host; `null` and any other origin fail) and, without one, `Sec-Fetch-Site` (`cross-site` and `same-site` fail). Before this a page on any origin could post a text/plain "form" with its own sign-in and the visitor's browser got the author's cookie; the visitor's open anonymous session was then claimed by the author at its next report (`claimLocked`), who read and drove it over MCP. A client with neither header (curl, scripts, MCP clients) is unaffected; the page's own fetches send `Origin`.
 - **ed25519 small-order public keys are not identities** (`smallOrderKeys`, libsodium's list): with the identity point as the key, `R = identity, S = 0` verifies for every message under Go's `ed25519.Verify`, so anyone could sign in as that "user". (beats' own `verifySignature` has the same property for its share signer; `internal/share` is untouched.)
-- **Compose spend:** a model call the caller abandons in flight (disconnect, our own timeout) is settled at the full output allowance (`ModelError.Aborted`), not the input cost; a refused connection still costs only the input. The kill switch is read before every model call of a repair loop. A model reply whose `#!` header says private or not CC0 is a failed attempt. A `base_cid` is checked once per CID and text (it is looked at before the windows and the cap).
 - **MCP:** the per-user checker and render-store allowances also count per address (4 users' worth): a user costs nothing to make. Untyped backend errors are logged, not echoed.
 - **Sessions:** at most 40 open SSE streams per address (`/64` for IPv6); the stored reports of all sessions share a 128 MiB budget (`maxStateBytes`: the least recently reported lose theirs, a live page reports again within a second; measured ~340 KiB per full report, 5000 sessions allowed).
-- **`/api/info` `compose.reason`** is `ComposeStatus.PublicReason` (no data-dir path, flag-file name, environment variable or admin endpoint); the full `Reason` is in `GET /api/admin/stats`.
 
 Left as they are (decide): a signed cookie cannot be revoked (logout only clears it; 7 days; rotate `session.secret` to end every session), tokens never expire (revoke-all only); the cookie is not `__Host-`-prefixed (a sibling `*.bitwrap.io` page that can set cookies could toss one; the prefix means renaming the cookie when `-public-url` is https and touching the auth tests); identities are free (any key signs in), so per-user limits are only as strong as the per-address and global ones under them (per-address compose 40/day, global `-daily-spend-usd`, kill switch); a sign-in challenge is not bound to the page that shows it (wallet phishing relay); `/api/admin/` is reachable through nginx `location /api/` and is closed only by the app (503 empty token, 401 wrong): `location /api/admin/ { allow 127.0.0.1; deny all; }` would close it at the edge.
 
@@ -443,8 +391,8 @@ Tools (names exact): `check` · `fmt` · `eval` (auth: push text into a session,
 `instruments` · `stop` (auth) . Unauthenticated calls to an auth tool return an MCP tool error `auth_required` that says how to get a token (the page's "MCP token" button).
 Descriptions are written for an LLM: they say to run `check` first and fix `line:col` errors.
 **No `compose` tool (2026-11-20).** An MCP caller is already a capable model, so it writes the program itself; a compose tool only spent the
-site's model budget (Gemini) and kept callers from learning the language. Compose stays in the web app and for paired phones
-(`POST /api/compose`, `POST /api/device/compose`), which never went through mcpsrv. The server instructions and the `check` description carry the
+site's model budget and kept callers from learning the language. (The web app's and paired phones' model compose,
+`POST /api/compose` and `POST /api/device/compose`, never went through mcpsrv; both are gone since 2026-12-05.) The server instructions and the `check` description carry the
 authoring loop instead (cheat-sheet and one or two `list_examples` programs → `instruments` → write → `check` and fix every `line:col` →
 `eval`/`load` to play, `share` to store) and one gotcha: a voice whose name starts with a digit (`808-bass`) cannot be written, since the lexer reads
 `inst=808-bass` as `808 - bass` and `inst=` takes no string; they say to use a voice that starts with a letter (`sub-bass`). That is a lexer bug in
@@ -477,7 +425,7 @@ Page state is driven by the SSE events from the server (so MCP `eval`/`load`/`st
 - *Source rule:* Cmd+Enter plays on the engine once it has loaded, else on the stream; Play after compose / open-by-link uses the stream; the transport's `engine|stream` buttons pin a source. A program is `PUT /api/programs/<cid>` (its canonical text) before it is streamed.
 - *Virtual clock rule:* `BeatscriptRun` puts a program's bar 0 on the first grid it sees *with a clock*, so a virtual source (stream, record mode) returns `grid() = null` until the runtime's own `play` commands have been echoed into its flags (the engine already does). Otherwise every section and generation comes a bar late.
 - *`status()` is expensive* (it hashes every net: ~25 ms a call on a big song); the page asks for it at start, on a section change and every 8 bars, and carries bar/phrase/song_bar/section_bar/generation forward from `marks()` (~1 ms), so a frame costs ~1.5 ms.
-- *Read from the server:* `/api/info` `public_url` (share links), `compose.limits.max_prompt_chars`; optional response header `X-Btw-Bpm` on `/api/render` (else the program's `tempo`, else 120: a program with no `tempo` plays at the render's own tempo, which the page cannot know without it).
+- *Read from the server:* `/api/info` `public_url` (share links); optional response header `X-Btw-Bpm` on `/api/render` (else the program's `tempo`, else 120: a program with no `tempo` plays at the render's own tempo, which the page cannot know without it).
 - *Record mode* (the demo video; `site/tools/record-demo.mjs`): `?record=1&cid=<CID>|example=<name>` hides the chrome (a header, the editor, a slim transport bar), follow on, plays; `&clock=manual` uses no audio and no wall clock. `window.__btw`: `ready` (Promise), `setTime(s)`, `frame([s])` (one service+marks+paint pass, synchronous), `info()` -> `{cid,name,bpm,bars,seconds,sections}`, `reset()` (the runtime only counts forward: a rewind is a reset), `recorder.start()/stop()` (MediaRecorder on the master gain; `stop()` resolves to base64 webm/opus). Markers are inline styles written from `marks()` by one function of (marks, text, time): no CSS animation, no rAF dependence, the follow-scroll ease is computed from the fake clock; the same fake times are the same pixels (smoke step 9 compares screenshot hashes). Frames must be rendered in increasing time order.
 
 ## The installed app (R15) — `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `js/pwa-model.js`
@@ -517,7 +465,7 @@ The PWA is the front door and public test surface (plan item 10a, project-datum 
 - **Storage.** `navigator.storage.persist()` is asked once, only when the app was installed (display-mode standalone) or the person signed
   in (the account key lives in this browser); never on a plain visit (`shouldPersist`).
 - **Offline notice.** While the network is gone the strip says what still works (editor, engine, examples already opened) and what needs
-  the network (sharing, stream, sign-in, compose, radio).
+  the network (sharing, stream, sign-in, radio).
 - **No install nag.** Nothing listens for `beforeinstallprompt` (a unit test checks); installing is the browser's own menu.
 - **Share in.** `/?share_url=…` (or text, title) opens a link or CID with the page's `openAny` (a `/p/<CID>` URL on any host is that CID,
   fetched and checked), or puts a shared program (text starting `#!`) in the editor; nothing plays; the share's parameters leave the
@@ -560,13 +508,13 @@ PNG because X/Mastodon/Bluesky drop SVG), but a distinct look: **code-first, no 
 
 ## docs and llms.txt (G3)
 Served by the site: `/llms.txt` (llmstxt.org: H1, `>` summary, short key facts, `##` sections of links), `/llms-full.txt` (the complete grammar and cheat-sheet inlined), `/docs/BEATSCRIPT.md` (verbatim from `docs/BEATSCRIPT.md`, copied by a make target),
-`/docs/cheatsheet.md` (**`beatscript cheatsheet` output — the same text the compose system prompt uses**), `/docs/api.md`, `/api/instruments`, `/examples/*.beatscript` (hand-dubstep-140-v4, matrix-130, trance-138, the rest of `site/examples/`).
+`/docs/cheatsheet.md` (**`beatscript cheatsheet` output**), `/docs/api.md`, `/api/instruments`, `/examples/*.beatscript` (hand-dubstep-140-v4, matrix-130, trance-138, the rest of `site/examples/`).
 A test fetches every link in `llms.txt` and demands 200. Matt's draft for `llms.txt` (adjust paths to what is served):
 ```
 # BeatScript
 > BeatScript: AI-assisted algorithmic composition. BeatScript is also the name of its small, total, deterministic language for writing whole music tracks as text. Programs compile to Petri nets, play in the browser and the djrust desktop app, and are content-addressed: the same canonical text always has the same CID. Programs are CC0 by default and remixable by fork.
 Key facts: one line per deck with |-separated parts and 16 steps a bar; mini-notation (x hit, ~ rest, [..] group, <..> per-bar alternation, c2! accent, e2^ slide, chord(am)); structure (let, def with no recursion, repeat N, section, arrange, end after); control lines (ramps a -> b over N bars, at bar, every, before <section>, do <noun> <verb>); seeded transforms; evolve with a reported tail and period; only instruments from /api/instruments; always run check and fix line:column errors before playing.
-## Docs: BEATSCRIPT.md, cheatsheet.md, instruments. ## Examples: the three named above. ## API: /mcp tools (no compose: callers write programs), POST /api/compose (the web app; signed in, rate-limited), GET /api/render/<cid> (streams), share-link format p#<CID>.<deflate(canonical)>. ## Optional: https://blog.stackdump.com/posts/generator-you-can-read and https://ontology.bitwrap.io.
+## Docs: BEATSCRIPT.md, cheatsheet.md, instruments. ## Examples: the three named above. ## API: /mcp tools (no compose: callers write programs), POST /api/generate (the seeded generator), GET /api/render/<cid> (streams), share-link format p#<CID>.<deflate(canonical)>. ## Optional: https://blog.stackdump.com/posts/generator-you-can-read and https://ontology.bitwrap.io.
 ```
 (Write it properly in llmstxt.org shape: sections as `## Docs`, `## Examples`, `## API`, `## Optional` with `- [name](url): note` lines.)
 - **As built (G3)** — `site/docs-src`:
@@ -596,10 +544,9 @@ Measured against the real release `beatscript`: a 12 KB `evolve` program takes 4
 ## Tests (each owner writes theirs; the lead runs all)
 - Rust: `cargo test -p beatscript-api -p beatscript-cli -p djweb`; wasm↔Rust CID parity: Node loads the built wasm and compares CIDs (program, nets, song_nets) with `beatscript check` for `examples/*.beatscript`, `docs/beatscript/*.beatscript`,
   and the public saved programs `hand-dubstep-140-v2`, `hand-dubstep-140-v4`, `matrix-130` (copied into `crates/djweb/tests/corpus/`, all CC0 public) — byte-equal JSON for `check`/`fmt`.
-- Go: `go test ./internal/site/...` — compose with the fake model (good, repairable, unrepairable → clean 422, auth refusal, rate limit, spend cap, kill switch, not-configured), limits, auth (challenge/login/tokens/cookie tamper),
+- Go: `go test ./internal/site/...` — limits, auth (challenge/login/tokens/cookie tamper),
   programs store, render streaming (first byte < 1 s against a real `beatscript` when `BEATSCRIPT_BIN` is set, else a fake; cache hit; join), MCP (tools/list, calls, auth required), every link in `llms.txt` returns 200.
-- Browser smoke (Playwright MCP / headless Chrome): load the page, play an example, see markers (gutter dots, a flash), diagnostics for a broken program, compose with the fake model. Script in `site/test/`.
-- Real model: if a key is present, three composes ("dark techno 128 with an acid line", "happy hardcore 174", "ambient piano with evolving arp"): programs, CIDs, attempts, cost recorded in `site/testdata/compose/real-<date>.json`.
+- Browser smoke (Playwright MCP / headless Chrome): load the page, play an example, see markers (gutter dots, a flash), diagnostics for a broken program, compose with the seeded generator. Script in `site/test/`.
 
 ## Deploy (lead)
 **Now:** beatscript-serve only. `site/deploy/deploy.sh host` and `artifacts` (wasm + sidecars, docs), then the engine repo

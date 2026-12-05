@@ -3,6 +3,10 @@
 *Design only. Nothing here is implemented.* Branch `design/btw-debugger`, cut from `origin/feat/btw-language`
 at `dad7d72`. Written 2026-11-17 for Matt.
 
+> **Status (2026-12-05): BeatScript has no LLM compose.** `POST /api/compose` and `POST /api/device/compose` are removed, so
+> the hosted Ask box and §6.9's compose edit mode have no route to build on; read "the compose route today" below as the route as it was. The model's part is now played by an assistant over MCP (`eval`, `load`, `queue`, `share`, `push_private`), and new
+> programs otherwise come from the seeded generator.
+
 **The ask.** A user of BeatScript (djapp on the desktop, beatscript.app on the web, djandroid on the phone) can
 pause playback at a chosen place, see exactly where they are, and say "add a transition effect here",
 "make this bar halftime", "drop the hats for 2 bars". A model gets that exact context and answers with a

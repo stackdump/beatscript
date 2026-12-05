@@ -13,7 +13,6 @@
 export const PREFS = Object.freeze({
   follow: ['beatscript-follow', 'btw-follow'],
   level: ['beatscript-level', 'btw-level'],
-  composeMode: ['beatscript.composeMode', 'btw.composeMode'],
   betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
   source: ['beatscript-source', 'btw-source'],
   // the radio player's "Play from" (auto, render, live): new with the player, so its old key was never written

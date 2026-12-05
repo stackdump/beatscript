@@ -21,8 +21,6 @@ GET /api/pair/<id> ── paired, the device's fingerprint (both ends show it)
                               GET /api/device/events (SSE)  ◀───────────  Authorization: BtwDevice <device>.<ts>.<sig>
                               hello, eval, load, stop, get, ping, unpaired ──▶
                               POST /api/device/report (≤ 1/s)  ◀────────  what plays (SessionState)
-                              POST /api/device/compose  ◀──────────  {prompt, genre?, key?, length?} (signed)
-                              compose as the owner ─────────────────▶  {program, cid, check, share_url, render_url}
 POST /api/devices/<id>/push ─▶ eval | load | stop ──────────────────────▶
 DELETE /api/devices/<id> ────▶ unpaired ────────────────────────────────▶  (or the phone: DELETE /api/device)
 ```
@@ -131,24 +129,11 @@ as the official host, so it asks "Connect?" before pairing with a beatscript.app
   streams count toward the 40 SSE streams per address, and reports share the hub's token bucket
   (10/s, burst 20).
 
-## Compose from the phone
+## No compose from the phone
 
-`POST /api/device/compose` is the web's `POST /api/compose` for a paired phone. It is signed like
-every device request (the `btw-pair/1 request` text, so the body's SHA-256 is covered) and runs
-compose **as the pairing owner**: the same per-user hourly and daily allowance (shared with the web
-and MCP, counted against the owner's account), the per-address day limit, the kill switch and the
-daily spend cap. Body `{prompt, genre?, key?, length?, bpm?, base_cid?, current?}` (`current`: the program in the phone's editor, sent with every prompt after the first; vetted like a `base_cid` program and given to the model to modify), unknown fields refused with a 400 that names the field.
-The answer is the web route's JSON in one body (the web route does not stream): `program` (canonical
-text) and `cid` to play on the phone, plus `check`, `attempts`, `share_url` and `render_url`. The
-result is stored publicly (CC0) like any compose. No credential beyond the device key is involved.
-
-### Capabilities (2026-11-20)
-
-The claim answer and `GET /api/device/me` also carry `caps` (e.g. `["compose"]`) and `grant`, a signed
-`btw-cap+jws` statement of the **account's** capabilities (its `sub` is the hello's `user`). The phone uses it only
-to decide what to show, and refreshes it with `GET /api/auth/grant` (BtwDevice-signed). The server checks the
-allowlist on `/api/device/compose` whatever the phone holds: a refusal is `403 capability_required`. Format, keys
-and verification: [CAPABILITIES.md](CAPABILITIES.md).
+There is no model compose (`POST /api/device/compose` is gone, with the web's `POST /api/compose` and the signed capability grant
+that gated it). A phone gets programs from its own seeded generator, from the owner's page and from an assistant over MCP (`eval`,
+`load`, `queue`, `push_private`).
 
 ## Share and fetch from the phone (CID-only links)
 
@@ -217,7 +202,7 @@ It receives the phone's events, read as a booth reads them, plus `set`:
 
 | event | data | the booth |
 |---|---|---|
-| `hello` | `{device_id, user, address, fingerprint, kind: "booth", events, programs, site_id, caps?, grant?, moved_to?}` | `programs` is the resolver template, `https://beatscript.app/api/programs/{cid}` |
+| `hello` | `{device_id, user, address, fingerprint, kind: "booth", events, programs, site_id, moved_to?}` | `programs` is the resolver template, `https://beatscript.app/api/programs/{cid}` |
 | `eval` | `{type, text, cid, play, name?}` | stores the program in its LiveStore under `cid` and plays it now |
 | `load` | `{type, text, cid, name?}` | stores the program in its LiveStore under `cid`; does not play |
 | `set` | `{type: "set", text, cid, play, extra: {members: [{n, cid, set}]}}` | stores the set and plays it when `play` is true (see below) |
@@ -306,5 +291,5 @@ This is the site's existing public read; the booth uses it as it is, and this is
 
 ## Privacy
 
-A program composed from a paired phone is stored publicly under CC0-1.0 like any other, and the answer says so (`notice`,
-`license`). The prompt goes to a third-party model. See `/privacy`.
+A program shared from a paired phone is stored publicly under CC0-1.0 like any other, and the answer says so (`license`).
+Nothing a phone sends goes to a language model. See `/privacy`.

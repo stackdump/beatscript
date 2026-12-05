@@ -41,8 +41,8 @@
 # btw.bitwrap.io keeps their signatures good, so nobody has to re-pair.
 #
 # Env: HOST (default pflow.dev), BRANCH (default main). RUST (the private engine checkout) is no longer needed here:
-# the wasm is built into site/web/wasm of this checkout. The Gemini key is NEVER read here: it is on the host in
-# ~/.env-services/btw-bitwrap (mode 0600; ~/.env-services/beatscript links to it) and only ever sourced by ~/services.
+# the wasm is built into site/web/wasm of this checkout. The service's secrets are NEVER read here: they are on the host
+# in ~/.env-services/btw-bitwrap (mode 0600; ~/.env-services/beatscript links to it) and only ever sourced by ~/services.
 set -euo pipefail
 
 HOST=${HOST:-pflow.dev}
@@ -152,7 +152,7 @@ verify)
   for u in / /healthz /api/info /api/examples /llms.txt /docs/cheatsheet.md /card/default.png; do
     printf '%-24s ' "$u"; curl -s -o /dev/null -m 15 -w '%{http_code} %{content_type}\n' "https://$DOMAIN$u"
   done
-  printf 'compose (anonymous)      '; curl -s -m 15 -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"prompt":"x"}' "https://$DOMAIN/api/compose"
+  printf 'generate (anonymous)     '; curl -s -m 15 -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"genre":"techno","seed":"1"}' "https://$DOMAIN/api/generate"
   ;;
 nginx-http-beatscript)
   scp -q "$HERE/nginx/beatscript.app.http.conf" "$HOST:/tmp/beatscript.app"

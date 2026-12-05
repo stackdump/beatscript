@@ -4,7 +4,7 @@
 // static files, /api/info, examples, check/fmt/share/open (through the REAL wasm when site/web/wasm is
 // built, else the page's JS mock), programs (PUT verifies the CID), a render stream (a synthesised click
 // track as a streaming WAV: a kick on every beat, a hat on the off-beat, a bass note a bar), auth (any
-// signature is accepted), compose (canned programs), the radio's station answer (wasm-mock.js mockStation, unless the
+// signature is accepted), the seeded generator (a canned program), the radio's station answer (wasm-mock.js mockStation, unless the
 // built wasm has beatscript_station), sessions (SSE + reports) and two test-only routes
 // (/__push/<id>, /__state/<id>).
 //
@@ -14,9 +14,6 @@
 // needs and no more (see STRICT_CSP): the smoke run under it (`smoke.mjs --strict-csp`) is the proof that the server's
 // policy can be this tight. No `blob:` for scripts or workers, no 'unsafe-inline' for styles (the page sets styles through
 // the CSSOM, which a style-src without 'unsafe-inline' allows), nothing but 'self' to connect to.
-//
-// Compose behaviour by prompt: "FAIL" -> 422 unrepairable (with attempts), "LIMIT" -> 429 retry_after 38,
-// "NOKEY" -> 503 not_configured, anything else -> a program (the first example, retuned).
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -210,24 +207,16 @@ async function handleRender(req, res, cid, url) {
   res.end();
 }
 
-// ---- compose (canned) ---------------------------------------------------------------------------------------------------
-function compose(body, user) {
-  if (!user) return [401, { error: { code: 'auth_required', message: 'sign in to compose' } }];
-  const prompt = String(body.prompt || '');
-  if (!prompt) return [400, { error: { code: 'bad_request', message: 'a prompt is required' } }];
-  if (prompt === 'FAIL') {
-    const attempts = [1, 2, 3].map((n) => ({ n, ok: false, errors: 2, diagnostics: [{ severity: 'error', line: 3, col: 14, end_col: 15, message: '`kick` has no pattern', expected: ['`x`', '`~`'], help: 'kick x ~ x ~' }, { severity: 'error', line: 5, col: 1, end_col: 4, message: 'expected a statement, found `foo`' }], tokens_in: 900, tokens_out: 200 }));
-    return [422, { error: { code: 'unrepairable', message: 'the model could not write a program that checks', details: { attempts } } }];
-  }
-  if (prompt === 'LIMIT') return [429, { error: { code: 'rate_limited', message: 'slow down', retry_after: 38 } }, { 'Retry-After': '38' }];
-  if (prompt === 'NOKEY') return [503, { error: { code: 'not_configured', message: 'no model key' } }];
+// ---- the seeded generator (canned: the page uses the wasm's beatscript_generate when it has one) ------------------------------
+function generate(body) {
+  const genre = String(body.genre || 'techno');
+  const seed = String(body.seed || '1');
   const base = examples.find((e) => /first|acid/.test(e.name)) || examples[0];
   let text = base.text.replace(/^tempo\s+\d+/m, `tempo ${body.bpm || 128}`);
-  text = `# composed from: ${prompt.slice(0, 50)}\n${text}`;
+  text = `# generated: ${genre} seed ${seed}\n${text}`;
   const c = M.check(text);
-  programs.set(c.cid, { text: c.canonical, meta: { license: 'CC0-1.0', composed_by: 'gemini-fake', source: 'compose', name: prompt.slice(0, 40) } });
-  const sh = M.share(text);
-  return [200, { program: c.canonical, text, cid: c.cid, check: c, attempts: [{ n: 1, ok: false, errors: 1, diagnostics: [{ severity: 'error', line: 2, col: 1, end_col: 4, message: 'a first try the model got wrong' }], tokens_in: 800, tokens_out: 150 }, { n: 2, ok: true, errors: 0, tokens_in: 1100, tokens_out: 160 }], model: 'gemini-fake', forkedFrom: body.base_cid || null, license: 'CC0-1.0', composedBy: 'gemini-fake', header: ['#! license: CC0-1.0', '#! composed-by: gemini-fake'], render_url: `/api/render/${c.cid}?format=opus`, share_url: sh.url, cost_usd: 0.0007, usage: { in: 1900, out: 310 } }];
+  programs.set(c.cid, { text: c.canonical, meta: { license: 'CC0-1.0', source: 'generate', name: `${genre} ${seed}` } });
+  return [200, { ok: true, text, cid: c.cid, check: c, name: `${genre} ${seed}`, generator: 'seeded@2', seed }];
 }
 
 // ---- routes ---------------------------------------------------------------------------------------------------------------
@@ -236,7 +225,7 @@ async function route(req, res) {
   const p = url.pathname;
   const m = req.method;
   if (p === '/healthz') return send(res, 200, 'ok');
-  if (p === '/api/info') return send(res, 200, { name: 'beatscript.app (mock)', version: 'mock', model: 'fake', public_url: 'https://beatscript.app', compose: { enabled: true, configured: true, limits: { user_per_hour: 10 } }, render: { max_bars: 256 }, auth: ['eth', 'ed25519'], real_wasm: realWasm });
+  if (p === '/api/info') return send(res, 200, { name: 'beatscript.app (mock)', version: 'mock', public_url: 'https://beatscript.app', render: { max_bars: 256 }, auth: ['eth', 'ed25519'], real_wasm: realWasm });
   if (p === '/api/examples') return send(res, 200, examples.map(({ text, ...e }) => e));
   let mm;
   if ((mm = /^\/examples\/([\w.-]+)\.beatscript$/.exec(p))) { const e = examples.find((x) => x.name === mm[1]); return e ? send(res, 200, e.text) : err(res, 404, 'not_found', 'no such example'); }
@@ -289,7 +278,7 @@ async function route(req, res) {
   }
   // the radio (station-model.js): a station's answer, or {ok: false, error, diagnostics} with 422
   if (m === 'POST' && p === '/api/station') { const a = M.station(await readJson(req)); return send(res, a && a.ok ? 200 : 422, a); }
-  if (m === 'POST' && p === '/api/compose') { const [st, body, hd] = compose(await readJson(req), userOf(req)); return send(res, st, body, hd || {}); }
+  if (m === 'POST' && p === '/api/generate') { const [st, body] = generate(await readJson(req)); return send(res, st, body); }
   // sessions
   if (m === 'POST' && p === '/api/session') {
     const id = crypto.randomBytes(16).toString('base64url').slice(0, 22);

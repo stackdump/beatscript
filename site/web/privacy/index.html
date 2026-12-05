@@ -24,7 +24,7 @@
 
 <main class="rules">
 <h1>Privacy policy</h1>
-<p class="meta">Effective 1 December 2026. This covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you download directly, and the website <a href="https://beatscript.app/">beatscript.app</a> (btw.bitwrap.io, its old address, redirects there).</p>
+<p class="meta">Effective 5 December 2026. This covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you download directly, and the website <a href="https://beatscript.app/">beatscript.app</a> (btw.bitwrap.io, its old address, redirects there).</p>
 
 <p>BeatScript lets you write whole music tracks as text, in a small language also called BeatScript, and hear them. It is run by Matt York.</p>
 
@@ -44,7 +44,9 @@
 
 <p>The server stores only Creative Commons programs. Private programs stay on your devices. A private push to your phone is end-to-end encrypted and never stored (see <a href="#what-we-store">what is stored</a>).</p>
 
-<p>Data goes to a third party in one case only: when you use Compose, your prompt goes to Google's Gemini API.</p>
+<p>Programs are written by you, by the seeded generator, or by an assistant you connect over MCP. The site itself never sends what you write to a language model.</p>
+
+<p>When you connect an assistant over MCP, the page's state goes to that assistant (see <a href="#mcp">MCP tokens</a>).</p>
 
 <p>Feedback is optional. A message you send is kept privately, read only by the site's owner, and erased after a year (see <a href="#feedback">feedback</a>).</p>
 
@@ -54,9 +56,9 @@
 
 <p>There are two builds.</p>
 
-<p>The Google Play build has no pairing, no Compose, no publishing and no self-updater.</p>
+<p>The Google Play build has no pairing, no publishing and no self-updater.</p>
 
-<p>The direct-download build, from the download link on beatscript.app, adds pairing with your beatscript.app account, Compose, short share links, opening programs by CID, the Desktop page and a check for its own updates.</p>
+<p>The direct-download build, from the download link on beatscript.app, adds pairing with your beatscript.app account, short share links, opening programs by CID, the Desktop page and a check for its own updates.</p>
 
 <p>Everything below applies to both builds unless it says otherwise.</p>
 
@@ -80,10 +82,6 @@
 
 <p>A private program is reported without its text, CID or section name. The site keeps only the latest report, in memory. You can unpair in the app or on the site at any time.</p>
 
-<p>Compose, direct-download build, paired only. The app sends your prompt and the program in the editor, signed with the pairing key, to beatscript.app. If the program in the editor is private, nothing is sent.</p>
-
-<p>The request counts against the limits of the account you paired with. What the server does with it is described under <a href="#compose">Compose</a>.</p>
-
 <p>Share and open by CID, direct-download build. A short share link sends the program to beatscript.app, which stores it publicly under CC0 (see <a href="#generated">below</a>). A private program gets no link.</p>
 
 <p>Opening a program by its CID fetches it from the site. The app checks that the text matches the CID.</p>
@@ -104,7 +102,7 @@
 
 <h3>Permissions</h3>
 
-<p>Internet and network state: the optional sound pack download and, in the direct-download build, pairing, Compose, share links and the update check.</p>
+<p>Internet and network state: the optional sound pack download and, in the direct-download build, pairing, share links and the update check.</p>
 
 <p>Wi-Fi state and Wi-Fi multicast: finding HEOS speakers, and in the direct-download build the desktop app, on your network.</p>
 
@@ -138,7 +136,7 @@
 
 <p>Programs stored before this rule aren't deleted. They stay as they are.</p>
 
-<p>Private programs stay on your devices. A cover, a program with your own samples, or anything under another licence is yours to keep and play locally. It is never stored on the server, and the app never uploads it, shares it, reports it or sends it to Compose.</p>
+<p>Private programs stay on your devices. A cover, a program with your own samples, or anything under another licence is yours to keep and play locally. It is never stored on the server, and the app never uploads it, shares it or reports it.</p>
 
 <p>In the app it shows a <em>Private</em> badge and lives in the app's own storage, with the sample files you add yourself.</p>
 
@@ -152,13 +150,13 @@
 
 <h3>Signing in</h3>
 
-<p>Signing in is optional. You need it only for Compose, for MCP tokens (letting an assistant drive the page) and for pairing a phone.</p>
+<p>Signing in is optional. You need it only for MCP tokens (letting an assistant drive the page) and for pairing a phone.</p>
 
 <p>There is no password and no email. You sign a one-time message with either an Ethereum wallet, in which case your identity is your public wallet address, or a browser key: an Ed25519 key the page makes and keeps in your browser (IndexedDB), in which case your identity is its public key.</p>
 
 <p>The server gets only the public address or public key, never a private key. A signed session cookie keeps you signed in for up to 7 days.</p>
 
-<h3>MCP tokens and paired phones</h3>
+<h3 id="mcp">MCP tokens and paired phones</h3>
 
 <p>If you create an MCP token, the server stores a hash of it with your identity and the time you created it. You can revoke all your tokens from the MCP panel.</p>
 
@@ -180,13 +178,15 @@
 
 <p>Google's own records of the test group follow Google's terms.</p>
 
-<h3 id="compose">Compose</h3>
+<h3 id="compose">Compose and generate</h3>
 
-<p>Compose asks a language model to write a program for you. From the website or the app, the server sends your prompt and the current program to Google's Gemini API, which returns a program. Google processes that request under its own terms.</p>
+<p>Compose and generate run the seeded generator. It writes a whole program from a genre, a seed and a few settings, by fixed rules, with no language model. The same inputs always give the same program.</p>
 
-<p>For each Compose request the server logs your identity, a salted hash of your IP address, the prompt's length, a hash of the prompt, its first 80 characters with anything that looks like a secret removed, the model, token counts, cost and outcome.</p>
+<p>In the browser the generator runs on your device. When it runs on the server instead, the server receives only those inputs.</p>
 
-<p>The log is used to enforce usage limits and to fix problems. The full prompt and your token are never logged.</p>
+<p>Earlier versions of the site had a Compose that sent a prompt to a third-party language model. That feature is gone. The request log it kept holds an identity, a salted hash of an IP address, a hash and the first 80 characters of each prompt, and usage counts, but no programs.</p>
+
+<p>That old log is kept until deleted. Your entries are deleted when you ask for your data to be deleted.</p>
 
 <h3 id="feedback">Feedback</h3>
 
@@ -206,23 +206,19 @@
 
 <p>Everything generated here is published. The program, its CID, its share link and social card, and every audio stream or render made from it are stored publicly and released under CC0 1.0 (public domain). Anyone with the link can play, copy and reuse them.</p>
 
-<p>That holds for a program composed from the web page, by an assistant over MCP, or from a paired phone, and for audio streamed from any stored program.</p>
+<p>That holds for a program generated on the web page, written by an assistant over MCP, or shared from a paired phone, and for audio streamed from any stored program.</p>
 
-<p>Compose results carry this notice in a <code>notice</code> field. Responses that carry generated work send <code>X-Content-License: CC0-1.0</code>.</p>
+<p>The site's <code>/api/info</code> carries this notice in a <code>notice</code> field. Responses that carry stored work send <code>X-Content-License: CC0-1.0</code>.</p>
 
-<p>The prompt and the program being edited go to Google's Gemini API, so don't put anything private in a prompt.</p>
-
-<p>A program marked <code>#! visibility: private</code>, or one that uses samples or <code>use restricted</code>, is never stored, shared or rendered, and Compose won't produce one.</p>
+<p>A program marked <code>#! visibility: private</code>, or one that uses samples or <code>use restricted</code>, is never stored, shared or rendered.</p>
 
 <h3>Server logs</h3>
 
 <p>For each request the server records the time, method, path, status, response size and duration. It also records a keyed hash of your IP address, which can't be reversed into the address, and your identity if you're signed in.</p>
 
-<p>It doesn't record cookies, tokens, keys, query strings, request bodies or prompt text.</p>
+<p>It doesn't record cookies, tokens, keys, query strings or request bodies.</p>
 
 <h2>Who gets data</h2>
-
-<p>Google (Gemini API): Compose prompts and the current program, only when you use Compose.</p>
 
 <p>Google Play services: the QR scanner component in the Android app.</p>
 
@@ -238,7 +234,7 @@
 <tbody>
 <tr><td>Server request logs (hashed IP)</td><td>30 days, then deleted automatically</td></tr>
 <tr><td>Feedback, with the key id if it was signed</td><td>365 days, then deleted automatically. Signed feedback is deleted when you ask for your data to be deleted.</td></tr>
-<tr><td>Compose log</td><td>Until deleted. Your entries are deleted when you ask for your data to be deleted.</td></tr>
+<tr><td>The old Compose request log (no longer written)</td><td>Until deleted. Your entries are deleted when you ask for your data to be deleted.</td></tr>
 <tr><td>MCP token hashes</td><td>Until you revoke them, or ask for your data to be deleted</td></tr>
 <tr><td>Paired-device records</td><td>Until you unpair, or ask for your data to be deleted</td></tr>
 <tr><td>What a paired phone last reported</td><td>In memory only, while the phone is connected (about 10 minutes after it last reports)</td></tr>
@@ -256,9 +252,9 @@
 
 <h2>Your choices, and deleting your data</h2>
 
-<p>Use BeatScript without signing in and without Compose, and none of your data goes to Google.</p>
+<p>Use BeatScript without signing in, and the server holds nothing tied to an identity of yours.</p>
 
-<p>Mark a program private to keep it off the server and out of Compose.</p>
+<p>Mark a program private to keep it off the server.</p>
 
 <p>Send feedback unsigned, or not at all. It is never needed to use BeatScript.</p>
 

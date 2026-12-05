@@ -315,19 +315,6 @@ impl Engine {
             None => beatscript_api::instruments_json().trim().to_string(),
         }
     }
-
-    /// `Cheatsheet`.
-    pub fn cheatsheet(&self) -> String {
-        let s = match &self.checker {
-            Some(c) => c.cheatsheet(),
-            None => beatscript_api::cheatsheet(),
-        };
-        if s.ends_with('\n') {
-            s
-        } else {
-            s + "\n"
-        }
-    }
 }
 
 /// Field readers over a Go-shaped CheckReport.
@@ -358,9 +345,6 @@ impl Rep<'_> {
     /// The diagnostics of severity info: notes, not warnings (6685).
     pub fn infos(&self) -> i64 {
         self.0["infos"].as_i64().unwrap_or(0)
-    }
-    pub fn sections(&self) -> usize {
-        self.0["sections"].as_array().map_or(0, Vec::len)
     }
     pub fn diagnostics(&self) -> Vec<Value> {
         self.0["diagnostics"].as_array().cloned().unwrap_or_default()

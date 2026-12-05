@@ -3,6 +3,20 @@
 
 ## Unreleased
 
+### beatscript.app: no LLM compose (2026-12-05)
+- **BeatScript never asks a language model for a program.** Programs come from the seeded generator (the compose and generate
+  panels, `POST /api/generate`, the MCP `generate` tool) and from assistants over MCP (`eval`, `load`, `queue`, `share`,
+  `push_private`).
+- Removed: `POST /api/compose` and `POST /api/device/compose`, the Gemini client, prompt, repair loop and recorded-fixture model,
+  the compose limits, daily spend cap, kill switch and JSONL log, `/api/admin/compose` and `/api/admin/stats`, and the signed
+  capability grant that gated compose (`caps.rs`, `GET /api/auth/grant`, `/.well-known/btw-capabilities.json` and
+  `beatscript-capabilities.json`, the `caps`/`grant` fields of the device hello and the OAuth token answer). `ureq` is no longer a
+  dependency. `/api/info` has no `compose` or `model` field.
+- The page's **compose** panel is the seeded generator (genre, BPM, key, length, seed: no sign-in, no prompt). Its model mode, model
+  labels and the fork/compose-from-here wording are gone; stored tracks keep the `composed_by` they were stored with.
+- `/privacy` names no third-party model: the site sends nothing written on it to a language model, and the old Compose request log
+  (no longer written) is kept until deleted. The API reference documents `POST /api/generate` in place of Compose.
+
 ### beatscript.app/radio: the genre first, and the playing track written out (2026-12-05)
 - **Genre picker at the top of the player.** `GENRE techno ▾` is the player's first row, with the genre's lock and **next genre**
   beside it: on a phone it comes before the playlist. A pick retunes at once (no Tune press), keeps the position and bridges the

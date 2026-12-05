@@ -484,17 +484,10 @@ test('errors: the API error shape becomes the sentences the page shows', () => {
   assert.equal(errs.describeError(E(429, 'rate_limited', { retry_after: 37.2 })).title, 'rate limited, try again in 38 s');
   assert.equal(errs.describeError(errs.apiErrorFrom(429, { error: { code: 'rate_limited' } }, '12')).title, 'rate limited, try again in 12 s', 'Retry-After header counts');
   assert.match(errs.describeError(E(401, 'auth_required')).title, /^signed-in only/);
-  assert.equal(errs.describeError(E(503, 'not_configured')).title, 'compose is not configured on this server');
-  assert.match(errs.describeError(E(503, 'spend_cap')).title, /budget/);
+  assert.equal(errs.describeError(E(503, 'not_configured')).title, 'm', 'not_configured says what the server said');
+  assert.equal(errs.describeError(errs.apiErrorFrom(503, { error: { code: 'not_configured' } }, null)).title, 'not available on this server');
   assert.match(errs.describeError(E(429, 'busy', { retry_after: 5 })).title, /render slots are busy, try again in 5 s/);
   assert.equal(errs.describeError(new Error('boom')).kind, 'error');
-  const attempts = [
-    { n: 1, ok: false, errors: 2, diagnostics: [{ severity: 'error', line: 3, col: 14, message: 'a thing' }, { severity: 'error', line: 5, col: 1, message: 'another' }] },
-    { n: 2, ok: false, errors: 1, diagnostics: [{ severity: 'error', line: 3, col: 14, message: 'a thing' }] },
-  ];
-  const d = errs.describeError(E(422, 'unrepairable', { details: { attempts } }));
-  assert.equal(d.title, 'unrepairable: see attempts');
-  assert.deepEqual(d.lines, ['attempt 1: 2 errors', '  3:14 error: a thing', '  5:1 error: another', 'attempt 2: 1 error', '  3:14 error: a thing']);
 });
 
 test('errors: diagnostics read as line:col, the message, "expected: ..." and a did-you-mean', () => {
@@ -3352,7 +3345,7 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
   const st = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   assert.deepEqual(JSON.parse(JSON.stringify(prefs.PREFS)), {
     follow: ['beatscript-follow', 'btw-follow'], level: ['beatscript-level', 'btw-level'],
-    composeMode: ['beatscript.composeMode', 'btw.composeMode'], betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
+    betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
     source: ['beatscript-source', 'btw-source'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
     editorView: ['beatscript.editorView', 'btw.editorView'],
     blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],

@@ -137,10 +137,10 @@ struct Page {
 }
 
 const PAGES: [Page; 4] = [
-    Page { slug: "cheatsheet", raw: "/docs/cheatsheet.md", title: "Cheat sheet", blurb: "The language on one page: the compact grammar, the same text the compose prompt uses. Read this first." },
+    Page { slug: "cheatsheet", raw: "/docs/cheatsheet.md", title: "Cheat sheet", blurb: "The language on one page: the compact grammar. Read this first." },
     Page { slug: "language", raw: "/docs/BEATSCRIPT.md", title: "Language reference", blurb: "Grammar (EBNF), mini-notation, control lines, evolve, canonical form and share links." },
     Page { slug: "arrange", raw: "/docs/arrange.md", title: "Arrange mutations", blurb: "`arrange { }`: mutations between sections that rewrite patterns as the song goes, deterministic and seeded by the program's CID." },
-    Page { slug: "api", raw: "/docs/api.md", title: "API reference", blurb: "Every HTTP route, sign-in and tokens, compose, render streaming, sessions and the MCP tools, with examples." },
+    Page { slug: "api", raw: "/docs/api.md", title: "API reference", blurb: "Every HTTP route, sign-in and tokens, the seeded generator, render streaming, sessions and the MCP tools, with examples." },
 ];
 
 /// JSON safe inside a `<script>` element: `<`, `>` and `&` written as `<` `>` `&` (they only occur
@@ -975,7 +975,7 @@ impl Docs {
         b.push_str("# BeatScript\n\n");
         b.push_str("> BeatScript: AI-assisted algorithmic composition. BeatScript is also the name of its small, total, deterministic language for writing whole music tracks as text. Programs compile to Petri nets, play in the browser, in the djrust desktop app and in the BeatScript Android app, and are content-addressed: the same canonical text always has the same CID. Programs are CC0 by default and remixable by fork.\n\n");
         b.push_str("Key facts:\n");
-        b.push_str(&format!("- Everything generated here is public: programs, share links, cards and rendered audio are stored publicly under CC0-1.0, and a compose prompt goes to a third-party model. Never put anything private in a prompt. Terms: {p}/privacy.\n"));
+        b.push_str(&format!("- Everything stored here is public: programs, share links, cards and rendered audio are stored publicly under CC0-1.0. Terms: {p}/privacy.\n"));
         b.push_str(&format!("- Who authored a program and what rights it has (CC0, prompts and authorship, lineage, private work), in plain language: {p}{AUTHORSHIP_PATH}.\n"));
         b.push_str(&format!("- Source: {} (MIT); programs CC0. Feature requests welcome as issues; no outside code or pull requests.\n", beatscript_serve::rights::SOURCE_URL));
         b.push_str("- One line per deck (`deck A: kick x ~ x ~ | snare ~ x ~ x`), parts joined with `|`, 16 steps a bar. Mini-notation: `x` hit, `~` rest, `[..]` group, `<..>` per-bar alternation, `c2!` accent, `e2^` slide, `chord(am)`, `e(5,8)` euclid.\n");
@@ -988,7 +988,7 @@ impl Docs {
             b.push_str(&format!("- [BEATSCRIPT.md]({p}/docs/BEATSCRIPT.md): the language reference: its two halves (structure, the track's own source, and engine calls, pinned and versioned), grammar (EBNF), mini-notation, control lines, placed parts, audio placements, part mute and the timeline report, evolve, canonical form, share links\n"));
         }
         if self.cheatsheet().is_some() {
-            b.push_str(&format!("- [cheatsheet.md]({p}/docs/cheatsheet.md): the compact grammar, the same text the compose prompt uses; read this first\n"));
+            b.push_str(&format!("- [cheatsheet.md]({p}/docs/cheatsheet.md): the compact grammar; read this first\n"));
         }
         b.push_str(&format!("- [Found phrases]({p}{FOUND_PATH}.md): the technique for sung lines: borrow public-domain text for its shape, pick a line for its meter (trochees chant on the kick, iambs lilt on the offbeat, anapests and dactyls want a triplet feel, shanties call and respond), keep the vocal low, cycle it buried and spotlit, cross it onto the drums with xfer, fix pronunciation with phoneme escapes ([page]({p}{FOUND_PATH}))\n"));
         b.push_str(&format!("- [Forms]({p}{FORMS_PATH}.md): arrange shapes from classical music: quodlibet (themes take turns and cross-morph), passacaglia (a fixed ground under cumulative variations), canon (a theme chasing its own copy), rondo (a refrain returning mutated), fugue (a subject re-entering transposed), theme and variations (one source, a transform a section); each a template built from public-domain themes, `arrange from template(quodlibet, @psalm42_deep_calleth)` ([page]({p}{FORMS_PATH}))\n"));
@@ -999,7 +999,7 @@ impl Docs {
         b.push_str(&format!("- [Build your own]({p}{SDK_PATH}.md): the supported surfaces and how each is versioned (the language and its CIDs, the JSON reports, the embed config, the npm player and studio pinned by exact version and SRI, the MCP server and HTTP API, the ontology release, the engine crates as a git dependency pinned by rev); MIT code, CC0 programs and output; the engine crates for native builders (djlive, beatscript-api, beatscriptls, djengine, djhost and its features audio, sf2, midi, decode, network, off by default) and the UniFFI crate the Android and iPad apps use; check, fmt, expand and highlight outside the studio: the `beatscript` CLI, `beatscript lsp`, the MCP, `<beatscript-studio>`'s tools, the wasm module's exports, Rust and HTTP ([page]({p}{SDK_PATH}))\n"));
         b.push_str(&format!("- [Stage view]({p}/docs/api#stage-view): {p}/?view=stage&cid=<CID> (or &example=<name>, or a share link's #...) shows a program on a projector or second screen: full screen (a button and F; Esc leaves it and never stops the music), read-only, large high-contrast type that follows the system's light or dark theme and prefers-contrast, the firing markers and the follow-scroll on, and for a `set {{ }}` the tracklist line (`2/5  now <track>  ·  next <track>`); record mode (?record=1, the demo video) is the same page without the person\n"));
         b.push_str(&format!("- [Instruments]({p}/api/instruments): the voices, families, drum kits and palettes a program may name (JSON)\n"));
-        b.push_str(&format!("- [API reference]({p}/docs/api.md): every HTTP route, sign-in and tokens, compose, render streaming, sessions, the MCP tools with examples\n"));
+        b.push_str(&format!("- [API reference]({p}/docs/api.md): every HTTP route, sign-in and tokens, the seeded generator, render streaming, sessions, the MCP tools with examples\n"));
         b.push_str(&format!("- [Ontology]({p}/ontology/): the BeatScript ontology, the vocabulary behind BeatScript (genres, grooves, rhythms, sections, the engine concepts and the language's own grammar, voices, controls and MCP tools) as Turtle, JSON-LD, SPARQL ({p}/ontology/sparql) and a read-only MCP server ({p}/ontology/mcp); term IRIs under {p}/ontology/ns#. Derived from the bitwrap ontology 0.2.0 (each term linked to its bitwrap IRI by prov:wasDerivedFrom), it evolves on its own\n"));
         b.push_str(&format!("- [llms-full.txt]({p}/llms-full.txt): this file with the cheat-sheet, the grammar and an example program inlined\n"));
         b.push_str(&format!("- [Grammar]({p}/grammar): every production as a railroad diagram; [grammar.ebnf]({p}/grammar.ebnf) is the language's one grammar (EBNF), held to the parser both ways\n"));
@@ -1042,7 +1042,6 @@ impl Docs {
         b.push('\n');
         b.push_str("## API\n");
         b.push_str(&format!("- [MCP server]({p}/mcp): streamable HTTP; tools check, fmt, eval, load, get, share, open, render, record, list_examples, instruments, stop, devices, queue (an up-next list that never composes); writes need a bearer token. There is no compose tool: write the program yourself (cheat-sheet, list_examples, instruments, then check until ok)\n"));
-        b.push_str(&format!("- [Compose]({p}/docs/api.md#compose): POST {p}/api/compose writes a program from a prompt for the web app (signed in, rate limited, capped; not an MCP tool)\n"));
         b.push_str(&format!("- [Render]({p}/docs/api.md#render): GET {p}/api/render/<CID>?format=opus|wav streams the offline render as it renders\n"));
         b.push_str(&format!("- [Linked data]({p}/docs/api.md#linked-data-json-ld): the versioned JSON-LD @context ({p}/context/beatscript-v1.jsonld, the BeatScript vocabulary under {p}/schema#; BeatScript 1 documents name the first one, {p}/context/v1.jsonld) and a program's JSON-LD document ({p}/c/<CID>.jsonld)\n"));
         b.push_str(&format!("- [Share links]({p}/docs/api.md#share-links): the link format, and how to open one safely\n"));

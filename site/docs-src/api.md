@@ -3,7 +3,7 @@
 `https://beatscript.app` is a code-centric web view of **BeatScript**, AI-assisted algorithmic composition: a small language for writing whole music tracks as text
 (reference: [BEATSCRIPT.md](https://beatscript.app/docs/BEATSCRIPT.md), compact grammar: [cheatsheet.md](https://beatscript.app/docs/cheatsheet.md),
 index for models: [llms.txt](https://beatscript.app/llms.txt)). This page documents everything the service answers: the HTTP routes,
-sign-in, composing with a model, streaming renders, driving a browser tab, and the MCP server.
+sign-in, the seeded generator, streaming renders, driving a browser tab, and the MCP server.
 
 Conventions. Bodies are JSON unless noted; programs are plain UTF-8 text. A program is at most **16384 bytes**. Every program the
 service stores or shares is **CC0-1.0** (public domain); programs that use `sample` / `loop` assets or `use restricted` are private
@@ -12,11 +12,11 @@ and are refused by every route that stores, shares or renders. A program's **CID
 A program starts with its version line, `#! beatscript 2`, which its canonical text keeps first; a text with no version line (or
 `#! btw 1`) is BeatScript 1, the old spelling, and keeps the CID it always had (the language reference, "Versions").
 
-**Privacy and licence.** Everything generated here is published: a composed program, its CID, share link, social card and every render or
-audio stream made from it are stored publicly and released under CC0-1.0, and anyone with the link can play, copy and reuse them. A compose
-prompt goes to a third-party model provider, so never put anything private in one. Responses that carry generated work send
-`X-Content-License: CC0-1.0` and a `Link: </privacy>; rel="privacy-policy"` header, a compose result has a `notice` field, and the human
-version is `/privacy`. `GET /.well-known/btw-site` names the site (`site_id`, its origins, `moved_to` once it has moved).
+**Privacy and licence.** Everything stored here is published: a program, its CID, share link, social card and every render or
+audio stream made from it are stored publicly and released under CC0-1.0, and anyone with the link can play, copy and reuse them. The
+service calls no language model: programs come from people, from the seeded generator and from assistants over MCP. Responses that carry
+stored work send `X-Content-License: CC0-1.0` and a `Link: </privacy>; rel="privacy-policy"` header, `GET /api/info` has a `notice` field, and
+the human version is `/privacy`. `GET /.well-known/btw-site` names the site (`site_id`, its origins, `moved_to` once it has moved).
 
 ## Routes
 
@@ -24,7 +24,7 @@ version is `/privacy`. `GET /.well-known/btw-site` names the site (`site_id`, it
 |---|---|---|
 | `GET /` and `/js/*`, `/css/*`, `/wasm/*` | | the page |
 | `GET /?view=stage&cid=<cid>` (or `&example=<name>`, or a share link's `#…`) | | the program on a stage: full screen, read-only, large type, [Stage view](#stage-view) |
-| `GET /healthz`, `GET /api/info` | | liveness; name, version, model, compose `{enabled, configured, limits}`, render limits, auth kinds |
+| `GET /healthz`, `GET /api/info` | | liveness; name, version, the CC0 `notice`, render limits, auth kinds |
 | `GET /api/examples`, `GET /examples/<name>.beatscript` | | the public example programs: list as JSON, text as written |
 | `GET /api/instruments` | | the voices, families, drum kits and palettes a program may name |
 | `POST /api/check`, `/api/fmt`, `/api/share`, `/api/open` | | the language tools, below; limited per IP |
@@ -33,7 +33,7 @@ version is `/privacy`. `GET /.well-known/btw-site` names the site (`site_id`, it
 | `GET /api/render/<cid>?format=opus\|wav` | | stream the offline render, [Render](#render) |
 | `POST /api/session`, `GET /api/session/<id>/events`, `POST /api/session/<id>/report`, `POST /api/session/<id>/reply` | cookie optional | the browser to MCP bridge, [Sessions](#sessions) |
 | `GET /api/auth/challenge`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/token`, `DELETE /api/auth/token` | | [Sign-in and tokens](#sign-in-and-tokens) |
-| `POST /api/compose` | cookie or bearer | [Compose](#compose) |
+| `POST /api/generate` | | the seeded generator: a whole program from a genre and a seed, [Generate](#generate) |
 | `POST /api/feedback` | optional: cookie, bearer, paired phone or a signature | [Feedback](#feedback) |
 | `POST /mcp` (and a landing page on `GET`) | write tools need a bearer token | [MCP](#mcp) |
 | `GET /c/<cid>`, `GET /c/<cid>.<packed>`, `GET /p/<cid>`, `GET /card/<cid>.png` | | share pages with link previews, and their card images; `/p/<cid>` is the CID-only short link |
@@ -44,16 +44,15 @@ version is `/privacy`. `GET /.well-known/btw-site` names the site (`site_id`, it
 Every error is JSON with the HTTP status of the failure:
 
 ```json
-{"error": {"code": "rate_limited", "message": "10 composes an hour is the limit", "retry_after": 30}}
+{"error": {"code": "rate_limited", "message": "too many requests from this address; try again in 30s", "retry_after": 30}}
 ```
 
-`retry_after` (seconds, also the `Retry-After` header) is there when waiting helps. Some errors carry `details` (the diagnostics and
-attempts of an `unrepairable` compose). Codes: `auth_required` 401, `bad_signature` 401, `challenge_stale` 401, `bad_request` 400,
-`not_found` 404, `no_session` 404, `too_large` 413, `prompt_too_long` 413, `rate_limited` 429, `busy` 429 (all render slots taken),
-`cid_mismatch` 422 (a link or body whose CID is not its text's), `restricted` 422, `unrepairable` 422, `model_error` 502,
-`spend_cap` 503 (the day's money limit is spent), `disabled` 503 (the compose kill switch is off), `not_configured` 503 (no model key).
+`retry_after` (seconds, also the `Retry-After` header) is there when waiting helps. Some errors carry `details` (the check report of a
+program that does not check). Codes: `auth_required` 401, `bad_signature` 401, `challenge_stale` 401, `bad_request` 400,
+`not_found` 404, `no_session` 404, `too_large` 413, `rate_limited` 429, `busy` 429 (all render slots taken),
+`cid_mismatch` 422 (a link or body whose CID is not its text's), `restricted` 422, `not_configured` 503 (a feature this server has not set up).
 
-Limits are per client address (IPv6 per /64) and, when signed in, per user. `GET /api/info` says the current compose limits.
+Limits are per client address (IPv6 per /64) and, when signed in, per user. `GET /api/info` says the current limits.
 Ask for `retry_after` seconds and try again; do not loop.
 
 ## Sign-in and tokens
@@ -71,7 +70,7 @@ Identity is a key, not an account: an Ethereum wallet (`personal_sign`, EIP-191)
    (only its SHA-256 is kept; at most 5 per user). The page's **MCP token** button does exactly this. `DELETE /api/auth/token` revokes them all.
    Send it as `Authorization: Bearer btw_...` wherever the cookie is accepted.
 
-Anonymous callers can read, check, format, share, open, render (limited) and play. Signed-in callers can also compose, use MCP's write
+Anonymous callers can read, check, format, share, open, generate, render (limited) and play. Signed-in callers can also use MCP's write
 tools and drive their own browser tabs.
 
 ## Check, format, share, open
@@ -151,38 +150,25 @@ and `trance-138` are whole tracks.
 and a drum kit with `kit=NAME`. A name that is not a voice is a check error with the nearest names; a family word (`inst=reese`) is accepted
 with a warning that it plays the family's generic voice.
 
-## Compose
+## Generate
 
-`POST /api/compose` writes a program with a language model (Gemini Flash), checks it, and repairs it. **Signed in only**, rate limited,
-and the service has a daily spend cap.
+`POST /api/generate` runs the **seeded generator**: genre rules, a seed and fixed algorithms write a whole program, with no language model
+and no sign-in. The same inputs always give the same program and CID, and the seed is in the program's header, so the track can be
+derived again. The page's **compose** and **generate** panels run the same generator in the browser (the wasm's `beatscript_generate`)
+and use this route only when the module predates it; the MCP `generate` tool is the same generator too.
 
 ```bash
-curl -s https://beatscript.app/api/compose -H 'Authorization: Bearer btw_...' -H 'content-type: application/json' \
-  -d '{"prompt": "dark techno at 128 with an acid line and a long breakdown", "genre": "techno", "bpm": 128, "key": "am", "length": "medium"}'
+curl -s https://beatscript.app/api/generate -H 'content-type: application/json' \
+  -d '{"genre": "techno", "seed": "42", "length": "standard"}'
 ```
 
-Request: `prompt` (required, at most 800 characters), `genre`, `bpm` (40 to 300), `key` (`am`, `f#m`, `d:dorian`), `length`
-(`short`, `medium`, `long`, or a number of bars), `base_cid` (the CID of a public program, an example or a stored one, to edit instead of starting fresh).
+Request, every field optional: `genre` (one of the generator's genres; `techno` when absent), `seed` (a number or a word), `length`
+(`standard`, `short` or `long`), `bpm` (40 to 300) and `key` (`am`, `f#m`, `d:dorian`) to override the genre's, `ending` (`end` or `loop`),
+`generator` (1 or 2), and `part` / `section` to pick out one section's part as well.
 
-Response 200:
-
-```json
-{"program": "<canonical text>", "text": "<as the model wrote it, repaired>", "cid": "z4EBG9j...",
- "check": {"ok": true, "...": "a check report"},
- "attempts": [{"n": 1, "ok": false, "errors": 2, "diagnostics": [], "tokens_in": 4100, "tokens_out": 900}, {"n": 2, "ok": true, "errors": 0}],
- "model": "gemini-3.8-flash", "forkedFrom": null, "license": "CC0-1.0", "composedBy": "gemini-3.8-flash",
- "header": ["#! license: CC0-1.0", "#! composed-by: gemini-3.8-flash"],
- "render_url": "/api/render/z4EBG9j...?format=opus", "share_url": "https://beatscript.app/#z4EBG9j....<packed>",
- "cost_usd": 0.0007, "usage": {"in": 4100, "out": 1700}}
-```
-
-What happens: the request is validated and limited (kill switch, per user per hour and per day, per IP per day, the global daily spend); the
-model gets the cheat-sheet, the instruments and two or three public CC0 examples; its program is checked, and while it has errors the
-diagnostics go back to the model, at most 3 repair rounds. A program that never checks is **422 `unrepairable`** with the last diagnostics
-and every attempt in `details`. The result is stored as a public CC0-1.0 program with `composedBy` and `forkedFrom`; the `#!` header lines live in the
-stored object and the `.beatscript` download, never in the canonical text. A call takes about 5 to 60 seconds. Errors: `auth_required`,
-`rate_limited` (with `retry_after`), `spend_cap`, `disabled`, `not_configured`, `bad_request`, `prompt_too_long`, `model_error`, `unrepairable`.
-Never put anything private in a prompt: it goes to Google's model, and what comes back is published as CC0.
+The answer is the program (`ok`, `text`, `cid`, `name`, `generator`, and the genre, seed, BPM, key and length it used) with its parts. A
+program that checks is stored as a public CC0-1.0 program (`source: "generate"`) and the answer says so (`stored`); one that does not
+check comes back with its `check` report and is not stored. The route is limited per address like an upload.
 
 ## Render
 
@@ -197,7 +183,7 @@ come within about a second for a typical program and the response is chunked, so
 - The offline render plays the notes and sounds. It does **not** play control lines (filters, reverb, `do ...` lines), so it can sound plainer
   than the browser. A program with no end is cut at the bar limit (256 bars); give it `end at bar N`.
 - Limits: uncached renders per IP per hour, a few renders at once (more get `busy` with `retry_after`), a maximum length, and a disk cap
-  with eviction of the least recently used. A program must be stored first (`PUT /api/programs/<cid>`, the MCP `render` tool, or compose).
+  with eviction of the least recently used. A program must be stored first (`PUT /api/programs/<cid>`, the MCP `render` tool, or `POST /api/generate`).
 - `GET /api/render/<cid>/status` says how far a render is.
 
 ```bash
@@ -257,7 +243,7 @@ Without the header the read tools still work; `eval`, `load`, `get`, `stop`, `de
 (sign in on the page and press **Create an MCP token**). Other clients take the same URL and header, for example
 `{"mcpServers": {"beatscript": {"type": "http", "url": "https://beatscript.app/mcp", "headers": {"Authorization": "Bearer btw_..."}}}}`.
 
-There is **no `compose` tool**: an MCP client is already a model, so it writes the program itself ([Compose](#compose) is the web app's).
+There is **no `compose` tool**, and the service calls no model: an MCP client is already a model, so it writes the program itself (the `generate` tool is the seeded generator, no model).
 The loop: read [cheatsheet.md](https://beatscript.app/docs/cheatsheet.md) and one or two `list_examples` programs, call `instruments`, write the program, call `check`
 and fix every `line:col` error until `ok`, then `eval` / `load` to play it and `share` to store it. A voice whose name starts with a digit
 (`808-bass`) cannot be written: `inst=808-bass` reads as the sum `808 - bass` and a quoted `inst="808-bass"` is refused ("expected a number or a

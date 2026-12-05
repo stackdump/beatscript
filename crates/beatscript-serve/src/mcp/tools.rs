@@ -1263,7 +1263,7 @@ impl Tools {
         Ok(self.eng.fmt(&c.ip, &text)?)
     }
 
-    /// The seeded generator (beatscript_api::generate): no model, no sign-in. The program is stored like compose's (public,
+    /// The seeded generator (beatscript_api::generate): no model, no sign-in. The program is stored like a share's (public,
     /// CC0, source "generate", its seed in the meta) and comes back with its render and share links.
     fn generate_tool(&self, c: &Caller, a: Args) -> R {
         a.only(&["genre", "bpm", "key", "length", "seed", "seeds", "generator", "part", "section", "ending"])?;

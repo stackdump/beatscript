@@ -17,8 +17,8 @@
 #
 # The rename (btw -> beatscript, 2026-11-22) keeps its compatibility promises, and these check them: the old names
 # still answer, /docs/BTW.md and /examples/<n>.btw with the same bytes as /docs/BEATSCRIPT.md and <n>.beatscript, and
-# /.well-known/btw-site and btw-capabilities.json as before, /context/v1.jsonld byte for byte as published; the new
-# names answer too (/.well-known/beatscript-site, beatscript-capabilities.json, /context/beatscript-v1.jsonld; nginx's
+# /.well-known/btw-site as before, /context/v1.jsonld byte for byte as published; the new
+# names answer too (/.well-known/beatscript-site, /context/beatscript-v1.jsonld; nginx's
 # catch-all already sends them to beatscript-serve); /healthz says name beatscript and the exact version.
 #
 # curl retries a transport failure, and only that: no answer at all (exit 6 resolve, 7 connect, 28 timeout, 35 TLS,
@@ -55,7 +55,7 @@ for i in $(seq 1 30); do command curl -s -m 5 $U/healthz | grep -qF "\"version\"
 # (shown on stderr without `tee /dev/stderr`, which reopens a redirected stderr file and truncates the log)
 HZ=$(curl -s -m 10 $U/healthz); printf '%s\n' "$HZ" >&2
 printf '%s' "$HZ" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("version") == sys.argv[1], d; assert d.get("name") == "beatscript", d' "$V"; echo "/healthz: name beatscript, version $V"
-for p in /grammar /grammar.ebnf /.well-known/btw-capabilities.json /.well-known/beatscript-capabilities.json /.well-known/btw-site /.well-known/beatscript-site /docs/cheatsheet /authorship /authorship.md /phrasebook /phrasebook.txt /phrasebook.jsonld /docs/found-phrases /docs/found-phrases.md /docs/forms /docs/forms.md /themes /themes.txt /themes.jsonld /docs/embed /docs/embed.md /docs/sdk /docs/sdk.md /embed.js /js/embed-player.js /radio /js/station.js /js/station-model.js; do
+for p in /grammar /grammar.ebnf /.well-known/btw-site /.well-known/beatscript-site /docs/cheatsheet /authorship /authorship.md /phrasebook /phrasebook.txt /phrasebook.jsonld /docs/found-phrases /docs/found-phrases.md /docs/forms /docs/forms.md /themes /themes.txt /themes.jsonld /docs/embed /docs/embed.md /docs/sdk /docs/sdk.md /embed.js /js/embed-player.js /radio /js/station.js /js/station-model.js; do
   c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U$p); echo "$p $c"; test "$c" = 200
 done
 for p in /grammar.css /lineage.css /mcp.css /card/card.css /css/beatscript.css /docs/assets/docs.css /css/embed.css /css/station.css; do

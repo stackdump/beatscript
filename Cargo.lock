@@ -437,7 +437,6 @@ dependencies = [
  "tokio",
  "tower",
  "unsafe-libopus",
- "ureq",
 ]
 
 [[package]]

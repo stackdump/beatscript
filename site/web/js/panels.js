@@ -1,4 +1,4 @@
-// The panels: a drawer for compose, the MCP panel and sign-in, and small popovers for share, open and export.
+// The panels: a drawer for compose and generate (the seeded generator), the MCP panel and sign-in, and small popovers for share, open and export.
 // Built with DOM calls (no inline handlers, no innerHTML of anything from the server). Loaded when first asked for.
 
 import { h, shortCid, accountKind } from './util.js';
@@ -13,8 +13,6 @@ import { generateBody } from './generate.js';
 import { libraryBody } from './library.js';
 import { feedbackBody } from './feedback.js';
 
-const GENRES = ['ambient', 'dnb', 'dubstep', 'house', 'techno', 'trance', 'lofi', 'jazz', 'bossa', 'funk', 'hardcore', 'breakbeat', 'synthwave', 'garage'];
-
 export class Panels {
   constructor(app) {
     this.app = app;
@@ -26,8 +24,7 @@ export class Panels {
     app.on((type) => {
       if (this.current === 'mcp' && (type === 'session' || type === 'user')) this.render();
       if (this.current === 'phone' && type === 'user') { this.phoneStop(); this.render(); }
-      if ((this.current === 'compose' || this.current === 'user') && type === 'user') this.render();
-      if (this.current === 'compose' && (type === 'check' || type === 'program')) this.refreshFork();
+      if (this.current === 'user' && type === 'user') this.render();
       // the library changed (a mark, a removal, a sync): the list follows, without taking the focus
       if (this.current === 'marks' && (type === 'library' || type === 'user')) this.quietRender();
       if (this.current === 'marks' && type === 'library-status') this.libraryStatus();
@@ -120,7 +117,7 @@ export class Panels {
     if (u) {
       out.push(h('p', { class: 'note' }, `Signed in with ${accountKind(u)}. Your account's key:`));
       out.push(h('pre', { class: 'acct-key', title: u.id }, u.id));
-      out.push(h('p', { class: 'note' }, 'You can compose, create MCP tokens and let an assistant drive this page.'));
+      out.push(h('p', { class: 'note' }, 'You can create MCP tokens and let an assistant drive this page.'));
       out.push(h('button', { type: 'button', class: 'tb', onclick: async () => { try { await app.api.logout(); } catch (e) { app.showError(e); } this.wipeToken(); app.user = null; app.updateUser(); this.render(); } }, 'Sign out'));
       if (u.kind === 'ed25519') {
         out.push(h('p', { class: 'note' }, 'Your identity is a key kept in this browser. Clearing site data loses it, and the account with it.'));
@@ -162,20 +159,10 @@ export class Panels {
 
   // ---- compose ----------------------------------------------------------------------------------------------------------
 
+  /** The compose panel: the seeded generator with the genre's BPM and key open to change. Programs come from it, from the
+   *  generate panel and from an assistant over MCP; there is no model compose. */
   composeBody() {
-    const mode = this.composeMode();
-    const sw = h('div', { class: 'row', role: 'radiogroup', 'aria-label': 'Generator' },
-      ...[['model', 'model (LLM)'], ['seeded', 'seeded (no model)']].map(([v, label]) => {
-        const r = h('input', { type: 'radio', name: 'c-mode', value: v });
-        r.checked = mode === v;
-        r.addEventListener('change', () => { prefSet('composeMode', v); this.render(); });
-        return h('label', { class: 'check' }, r, h('span', {}, label));
-      }));
-    return [sw, ...(mode === 'seeded' ? this.seededBody() : this.modelBody())];
-  }
-
-  composeMode() {
-    return prefGet('composeMode') === 'seeded' ? 'seeded' : 'model';
+    return this.seededBody();
   }
 
   /** The seeded generator: genre, BPM, key, length and a seed -> a whole program, the same every time. Runs in the
@@ -212,7 +199,7 @@ export class Panels {
         if (!r.ok && !r.text) throw new Error(r.error || 'the generator refused the request');
         app.setProgram(r.text, { name: r.name || `${req.genre} ${req.seed}`, cid: r.cid });
         if (r.ok && !storedBy) {
-          // stored like compose's: public, CC0. A failure to store is said, not fatal: the program is in the editor.
+          // stored like a share: public, CC0. A failure to store is said, not fatal: the program is in the editor.
           try { await app.api.putProgram(r.cid, r.text); storedBy = 'put'; } catch (e) { console.warn('beatscript: generate: not stored', e); }
         }
         if (storedBy) app.stored.add(r.cid);
@@ -228,92 +215,6 @@ export class Panels {
       }
     });
     return out;
-  }
-
-  modelBody() {
-    const app = this.app;
-    const info = app.info && app.info.compose;
-    const signedIn = !!app.user;
-    const notConfigured = info && info.configured === false;
-    const disabledAll = !signedIn || notConfigured || (info && info.enabled === false);
-    const out = [];
-    if (!signedIn) {
-      out.push(h('p', { class: 'note warn' }, 'Compose is for signed-in users: a model writes a BeatScript program for you, and it costs something to run. Sign in (a wallet or a key in this browser), then come back.'));
-      out.push(h('button', { type: 'button', class: 'tb primary', onclick: () => app.panel('user') }, 'Sign in'));
-    } else if (notConfigured) {
-      out.push(h('p', { class: 'note warn' }, 'Compose is not configured on this server (there is no model key).'));
-    } else if (info && info.enabled === false) {
-      out.push(h('p', { class: 'note warn' }, 'Compose is switched off for now.'));
-    } else {
-      out.push(h('p', { class: 'note' }, 'Describe a track. A model writes the program, the checker fixes it up to three times, and the result is stored as CC0 and plays at once.'));
-      out.push(h('p', { class: 'note' }, (app.info && app.info.notice) || 'Everything generated here is public: the program, its link and its audio are released under CC0-1.0, and the prompt goes to a third-party model.', ' ', h('a', { href: "/privacy#generated", class: "link", target: "_blank", rel: "noopener" }, 'Privacy and licence')));
-    }
-    const maxPrompt = String((info && info.limits && info.limits.max_prompt_chars) || 800);
-    const prompt = h('textarea', { id: 'c-prompt', maxlength: maxPrompt, placeholder: 'dark techno, 128, with an acid line that opens up', 'aria-label': 'What to compose' });
-    const genre = h('input', { type: 'text', id: 'c-genre', list: 'c-genres', placeholder: 'genre' });
-    const dl = h('datalist', { id: 'c-genres' }, ...GENRES.map((g) => h('option', { value: g })));
-    const bpm = h('input', { type: 'number', id: 'c-bpm', min: '40', max: '300', step: '1', placeholder: 'bpm' });
-    const key = h('input', { type: 'text', id: 'c-key', placeholder: 'key, e.g. am' });
-    const len = h('select', { id: 'c-len' }, ...['', 'short', 'medium', 'long'].map((v) => h('option', { value: v }, v || 'any length')));
-    this.fork = h('input', { type: 'checkbox', id: 'c-fork' });
-    this.forkLabel = h('label', { class: 'check' }, this.fork, h('span', {}, 'fork the current program'));
-    const status = h('div', { role: 'status' });
-    const go = h('button', { type: 'button', class: 'tb primary' }, 'Compose');
-    const fs = h('fieldset', { class: 'plain', disabled: disabledAll },
-      h('label', {}, 'Prompt', prompt),
-      h('div', { class: 'row' }, h('label', {}, 'Genre', genre, dl), h('label', {}, 'BPM', bpm)),
-      h('div', { class: 'row' }, h('label', {}, 'Key', key), h('label', {}, 'Length', len)),
-      this.forkLabel, go);
-    out.push(fs, status);
-    this.refreshFork();
-    go.addEventListener('click', async () => {
-      const req = { prompt: prompt.value.trim() };
-      if (!req.prompt) { status.replaceChildren(h('div', { class: 'err' }, 'Write a prompt first.')); return; }
-      if (genre.value.trim()) req.genre = genre.value.trim();
-      if (bpm.value) req.bpm = Number(bpm.value);
-      if (key.value.trim()) req.key = key.value.trim();
-      if (len.value) req.length = len.value;
-      if (this.fork.checked && !this.fork.disabled && app.cid) req.base_cid = app.cid;
-      app.ensureAudio(); // the click is the gesture the sound needs
-      go.disabled = true;
-      go.textContent = 'Composing…';
-      status.replaceChildren(h('p', { class: 'note' }, 'Asking the model, then checking what it wrote…'));
-      this.abort = new AbortController();
-      try {
-        const r = await app.api.compose(req, this.abort.signal);
-        const attempts = r.attempts || [];
-        app.stored.add(r.cid);
-        // the text as the model wrote it keeps its comments; they are not in the CID, so it checks to the same one
-        app.setProgram(r.text || r.program, { name: req.prompt.slice(0, 48), cid: r.cid });
-        if (r.program && (!app.report || app.report.cid !== r.cid)) app.setProgram(r.program, { name: req.prompt.slice(0, 48), cid: r.cid });
-        status.replaceChildren(h('div', { class: 'okbox' },
-          h('div', {}, h('b', {}, 'Composed. '), `${attempts.length} attempt${attempts.length === 1 ? '' : 's'}`, r.cost_usd != null ? ` · $${Number(r.cost_usd).toFixed(4)}` : '', ` · ${r.composedBy || r.model || ''}`),
-          h('div', { class: 'note' }, 'CID ', h('code', {}, shortCid(r.cid, 8, 8)), ` · ${r.license || 'CC0-1.0'}${r.forkedFrom ? ` · forked from ${shortCid(r.forkedFrom)}` : ''}`),
-          ...(attempts.length > 1 ? [h('pre', {}, attempts.map((a) => `attempt ${a.n}: ${a.ok ? 'ok' : `${a.errors} error(s)`}`).join('\n'))] : [])));
-        await app.play('load'); // the stream starts at once; the engine loads behind it
-      } catch (e) {
-        if (e.name === 'AbortError') return;
-        const d = describeError(e);
-        status.replaceChildren(h('div', { class: 'err' }, d.title, ...(d.lines.length ? [h('pre', {}, d.lines.join('\n'))] : [])));
-        if (e instanceof ApiError && e.code === 'auth_required') { app.user = null; app.updateUser(); }
-      } finally {
-        go.disabled = false;
-        go.textContent = 'Compose';
-        this.abort = null;
-      }
-    });
-    return out;
-  }
-
-  /** "Fork current" works when the current program's CID is stored on the server (an example, or one put or composed). */
-  refreshFork() {
-    if (!this.fork) return;
-    const app = this.app;
-    const cid = app.report && app.report.ok ? app.report.cid : null;
-    const stored = !!cid && (app.stored.has(cid) || app.examples.some((e) => e.cid === cid));
-    this.fork.disabled = !stored;
-    if (!stored) this.fork.checked = false;
-    this.forkLabel.title = stored ? 'The model edits this program instead of starting fresh' : 'Play the program once (or pick an example) so the server has it, then it can be forked';
   }
 
   // ---- MCP ------------------------------------------------------------------------------------------------------------------
@@ -343,7 +244,7 @@ export class Panels {
       } finally { make.disabled = !app.user; }
     } }, 'Create an MCP token');
     out.push(make);
-    if (!app.user) out.push(h('p', { class: 'note warn' }, 'Sign in to make a token (the write tools, eval, load and compose, need one).'), h('button', { type: 'button', class: 'tb', onclick: () => app.panel('user') }, 'Sign in'));
+    if (!app.user) out.push(h('p', { class: 'note warn' }, 'Sign in to make a token (the write tools, eval, load and queue, need one).'), h('button', { type: 'button', class: 'tb', onclick: () => app.panel('user') }, 'Sign in'));
     else out.push(h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => { try { await app.api.revokeTokens(); this.wipeToken(); app.toast('All your MCP tokens and app connections are revoked.', 'ok'); if (this.reloadConnections) this.reloadConnections(); } catch (e) { app.showError(e); } } }, 'Revoke all my tokens'));
     out.push(result);
     out.push(h('p', { class: 'note' }, 'Or connect without a token: claude.ai and Claude Code sign in by OAuth. Add ', h('code', {}, `${origin.replace(/\/$/, '')}/mcp`), ' as a connector (or ', h('code', {}, `claude mcp add --transport http beatscript ${origin.replace(/\/$/, '')}/mcp`), ') and approve it here when asked.'));

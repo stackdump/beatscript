@@ -13,7 +13,7 @@
 //! Go's structs and written back as encoding/json writes them (`api.CheckReport` and friends: field order, omitempty,
 //! diagnostics clipped), with beatscript.Client's limits: 4 calls at once (shared with the render route's checks), per
 //! caller address 2 in flight and a bank of 30 s of checker time refilled at 0.5 s/s, 10 s per call, 256 KiB of
-//! program text, 4 MiB of answer. MCP and compose (P7) use it through `app.checker`.
+//! program text, 4 MiB of answer. MCP uses it through `app.checker`.
 
 mod gojson;
 pub mod qr;
@@ -50,7 +50,7 @@ const MAX_STDIN: usize = 256 << 10;
 const MAX_STDOUT: usize = 4 << 20;
 const MAX_DIAGNOSTICS: usize = 200;
 
-const PUBLIC_NOTICE: &str = "Everything generated here is published: the program, its CID, share link and rendered audio are stored publicly and released under CC0-1.0 (public domain), and anyone with the link can play, copy and reuse them. The prompt goes to a third-party model provider. Do not put anything private in a prompt.";
+const PUBLIC_NOTICE: &str = "Everything stored here is published: the program, its CID, share link and rendered audio are stored publicly and released under CC0-1.0 (public domain), and anyone with the link can play, copy and reuse them.";
 const CONTENT_LICENSE: &str = "CC0-1.0";
 
 // ---------- the checker ----------
@@ -62,7 +62,7 @@ struct OwnerState {
     refs: usize,
 }
 
-/// The in-process checker (check, fmt, same_as, share, open, instruments), shared with MCP and compose (P7).
+/// The in-process checker (check, fmt, same_as, share, open, instruments), shared with MCP.
 /// Every call names its owner: the caller's address (`client_ip`), or "" for work no one is charged for.
 pub struct Checker {
     slots: Arc<Semaphore>,
@@ -86,7 +86,7 @@ fn busy() -> ApiError {
     ApiError::new(503, "busy", "the checker is busy; try again in a moment").retry(2)
 }
 
-#[allow(dead_code)] // same_as, cheatsheet: for MCP and compose (P7)
+#[allow(dead_code)] // same_as, cheatsheet: for MCP
 impl Checker {
     /// `slots` is the process's checker concurrency (beatscript's MaxConcurrent, 4): `App::check_slots`.
     pub fn new(slots: Arc<Semaphore>) -> Checker {
@@ -648,45 +648,6 @@ fn answer(r: Result<Response<Body>, Response<Body>>) -> Response<Body> {
 
 // ---------- P2 ----------
 
-/// What /api/info says of compose: `compose.Service.Status`, from the same flags, files and environment (P7 owns
-/// the service; this reads its switch and its day's spend record as Go does on every request).
-fn compose_status(cfg: &crate::Config) -> (bool, bool, String, String) {
-    let name = cfg.flag("model", "").trim().to_string();
-    let key = std::env::var("GEMINI_API_KEY").unwrap_or_default();
-    let (configured, model) = if name.eq_ignore_ascii_case("fake") {
-        (true, "fake".to_string())
-    } else if !key.trim().is_empty() {
-        (true, if name.is_empty() { "gemini-3.8-flash".into() } else { name })
-    } else {
-        (false, if name.is_empty() { "gemini-3.8-flash".into() } else { name })
-    };
-    let enabled_flag = !matches!(cfg.flag("compose-enabled", "true").trim().to_lowercase().as_str(), "0" | "false" | "no" | "off" | "f");
-    let file_off = cfg.data.join("compose.off").exists();
-    let enabled = enabled_flag && !file_off;
-    let cap = cfg.flag_f64("daily-spend-usd", 2.0);
-    let day = &store::rfc3339_now()[..10];
-    let (spent, broke) = match std::fs::read(cfg.data.join("spend").join(format!("{day}.json"))) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (0.0, false),
-        Err(_) => (0.0, true),
-        Ok(b) => match serde_json::from_slice::<Value>(&b) {
-            Ok(v) if v.is_object() => (v["usd"].as_f64().unwrap_or(0.0), false),
-            _ => (0.0, true),
-        },
-    };
-    let reason = if !configured {
-        "compose is not available on this site right now"
-    } else if !enabled {
-        "compose is switched off for now"
-    } else if broke {
-        "compose is closed for now"
-    } else if cap >= 0.0 && spent >= cap {
-        "today's compose budget is used up; it resets at 00:00 UTC"
-    } else {
-        ""
-    };
-    (enabled, configured, model, reason.to_string())
-}
-
 fn site_doc(st: &Pub) -> Value {
     let cfg = st.cfg();
     let mut origins = vec![json!(st.public_url)];
@@ -710,34 +671,11 @@ fn parse_origins(list: &str) -> Vec<String> {
 
 async fn info(State(st): St) -> Response<Body> {
     let cfg = st.cfg();
-    // Go: `s.composer.Status()` (the live service: its kill switch, spend record and in-memory "cap hit today"),
-    // with only the public reason shown; the file-based reading is for a start where compose is not up
-    let (enabled, configured, model, reason, limits) = match crate::compose::get() {
-        Some(c) => {
-            let cs = c.status();
-            let mut reason = cs["public_reason"].as_str().unwrap_or("").to_string();
-            if reason.is_empty() && cs["reason"].as_str().is_some_and(|r| !r.is_empty()) {
-                reason = "compose is not available right now".into();
-            }
-            let lim = (cs["user_per_hour"].clone(), cs["user_per_day"].clone(), cs["ip_per_day"].clone(), cs["daily_cap_usd"].clone());
-            (cs["enabled"].as_bool().unwrap_or(false), cs["configured"].as_bool().unwrap_or(false), cs["model"].as_str().unwrap_or("").to_string(), reason, Some(lim))
-        }
-        None => {
-            let (e, c, m, r) = compose_status(cfg);
-            (e, c, m, r, None)
-        }
-    };
-    let (uh, ud, ipd, cap) = limits.unwrap_or_else(|| {
-        (json!(cfg.flag_num("compose-user-hour", 10)), json!(cfg.flag_num("compose-user-day", 50)), json!(cfg.flag_num("compose-ip-day", 40)), json!(cfg.flag_f64("daily-spend-usd", 2.0)))
-    });
     let max_prog = cfg.max_program_bytes;
     let v = json!({
         "name": "beatscript", "version": cfg.version, "public_url": st.public_url,
         "android_beta": crate::beta::get(&st.app).enabled(), "site": site_doc(&st), "license": CONTENT_LICENSE,
-        "notice": PUBLIC_NOTICE, "model": model,
-        "compose": {"enabled": enabled, "configured": configured, "reason": reason, "limits": {
-            "user_per_hour": uh, "user_per_day": ud, "ip_per_day": ipd, "daily_cap_usd": cap,
-            "max_prompt_chars": cfg.flag_num("max-prompt-chars", 800), "max_program_bytes": max_prog}},
+        "notice": PUBLIC_NOTICE,
         "render": {"formats": ["opus", "wav"], "default_format": "opus", "sample_rates": [44100, 48000],
             "max_bars": cfg.render_max_bars, "concurrency": cfg.render_concurrency, "ip_per_hour": cfg.render_ip_hour},
         "auth": {"kinds": ["eth", "ed25519"], "cookie": "btw_session", "token_prefix": "btw_"},

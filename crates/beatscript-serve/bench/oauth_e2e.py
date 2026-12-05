@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
-"""End-to-end check of the MCP OAuth 2.1 flow and the capability grant, over HTTP, against a local beatscript-serve.
+"""End-to-end check of the MCP OAuth 2.1 flow, over HTTP, against a local beatscript-serve.
 
     python3 bench/oauth_e2e.py [--bin target/debug/beatscript-serve] [--web <btwsite/web>] [--base http://127.0.0.1:PORT]
 
 Without --base it starts its own beatscript-serve (-public-url http://127.0.0.1:PORT, a throwaway -data dir, BEATSCRIPT_ADMIN_TOKEN
-set) and stops it at the end. With --base it drives a server you started (set ADMIN_TOKEN in the environment for the
-caps-admin steps). Needs Python `cryptography` (Ed25519). Exit status 0 only if every check passed.
+set) and stops it at the end. With --base it drives a server you started. Needs Python `cryptography` (Ed25519). Exit
+status 0 only if every check passed.
 
 What it covers: discovery (RFC 9728, RFC 8414), dynamic client registration (RFC 7591) and its refusals, the consent
 page, sign-in over /api/auth/challenge + /login with an Ed25519 key, the consent decision (a bearer token cannot
 approve), the code exchange (a wrong PKCE verifier and a wrong redirect are refused, a code works once), the bto_ token
-at /mcp (works for an auth tool, 401 with WWW-Authenticate without or with a bad token, refused at /api/compose and
-/api/auth/grant), refresh rotation and reuse detection (reuse revokes the grant), revocation, a legacy btw_ token
-still working, and the btw-cap+jws grant verifying against /.well-known/btw-capabilities.json.
+at /mcp (works for an auth tool, 401 with WWW-Authenticate without or with a bad token, no identity at /api/auth/me),
+refresh rotation and reuse detection (reuse revokes the grant), revocation, and a legacy btw_ token still working.
 """
 import argparse, base64, hashlib, json, os, secrets, shutil, socket, subprocess, sys, tempfile, time
 import urllib.error, urllib.parse, urllib.request
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
 
 FAILS = []
@@ -278,10 +277,6 @@ def run(base, admin):
     check("bad bto_ token: /mcp is 401 with WWW-Authenticate error=invalid_token", st == 401 and "invalid_token" in h.get("www-authenticate", ""), (st, h))
     st, h, _, j = c.req("POST", "/mcp", {"jsonrpc": "2.0", "id": 7, "method": "tools/list"}, {"Accept": "application/json, text/event-stream"})
     check("anonymous tools/list still works (discovery)", st == 200 and "tools" in j.get("result", {}), (st, j))
-    st, _, _, j = c.req("POST", "/api/compose", {"prompt": "a calm techno loop"}, {"Authorization": "Bearer " + access})
-    check("bto_ token is refused at /api/compose", st in (401, 403), (st, j))
-    st, _, _, j = c.req("GET", "/api/auth/grant", headers={"Authorization": "Bearer " + access})
-    check("bto_ token is refused at /api/auth/grant", st in (401, 403), (st, j))
     st, _, _, j = c.req("GET", "/api/auth/me", headers={"Authorization": "Bearer " + access})
     check("bto_ token does not identify at /api/auth/me", st == 200 and (j or {}).get("user") is None or st in (401, 403), (st, j))
 
@@ -334,8 +329,6 @@ def run(base, admin):
     check("create a legacy btw_ token", st in (200, 201) and legacy.startswith("btw_"), (st, j))
     st, _, _, j = mcp_call(c, legacy, "devices")
     check("legacy btw_ token works at /mcp", st == 200, (st, j))
-    st, _, _, j = c.req("GET", "/api/auth/grant", headers={"Authorization": "Bearer " + legacy})
-    check("a btw_ token may fetch the grant", st == 200 and "grant" in j, (st, j))
     v5, c5 = pkce()
     st, _, _, t5 = tok(**base_form, code=fresh_code(c5), code_verifier=v5)
     st, _, _, j = c.req("DELETE", "/api/auth/token", headers=ck)
@@ -344,55 +337,6 @@ def run(base, admin):
     check("after 'revoke all', the OAuth access token is dead", st == 401, st)
     st, _, _, _ = mcp_call(c, legacy, "devices")
     check("after 'revoke all', the legacy token is dead too", st == 401, st)
-
-    # ---- the capability grant
-    st, _, _, j = c.req("GET", "/api/auth/grant", headers=ck)
-    check("GET /api/auth/grant (cookie)", st == 200 and set(j) >= {"caps", "exp", "grant"}, (st, j))
-    st, _, _, me = c.req("GET", "/api/auth/me", headers=ck)
-    check("/api/auth/me carries caps", st == 200 and "caps" in me, me)
-    st, _, _, jw = c.req("GET", "/.well-known/btw-capabilities.json")
-    check("capabilities key set is published", st == 200 and jw["keys"] and jw["keys"][0]["alg"] == "Ed25519", (st, jw))
-    hdr, pay, sig = j["grant"].split(".")
-    header, payload = json.loads(unb64u(hdr)), json.loads(unb64u(pay))
-    key = next((k for k in jw["keys"] if k["kid"] == header.get("kid")), None)
-    verified = False
-    if key:
-        try:
-            Ed25519PublicKey.from_public_bytes(unb64u(key["pub"])).verify(unb64u(sig), (hdr + "." + pay).encode())
-            verified = True
-        except Exception as e:
-            print("   verify error:", e)
-    check("grant header is {alg:EdDSA, typ:btw-cap+jws} with a published kid", header.get("alg") == "EdDSA" and header.get("typ") == "btw-cap+jws" and key is not None, header)
-    check("grant signature verifies against the published key", verified)
-    now = time.time()
-    check("grant payload: iss = public URL, sub = the account id, exp ~7 days", payload["iss"] == base and payload["sub"] == w.uid and 6 * 86400 < payload["exp"] - now <= 7 * 86400 + 60 and payload["exp"] == j["exp"], payload)
-    tampered = pay[:-2] + ("AA" if pay[-2:] != "AA" else "BB")
-    bad = False
-    try:
-        Ed25519PublicKey.from_public_bytes(unb64u(key["pub"])).verify(unb64u(sig), (hdr + "." + tampered).encode())
-    except Exception:
-        bad = True
-    check("a tampered payload does not verify", bad)
-
-    # ---- the allowlist: enforce on, an identity without compose cannot compose; with it, it can
-    if admin:
-        ah = {"Authorization": "Bearer " + admin}
-        st, _, _, j = c.req("GET", "/api/admin/caps", headers=ah)
-        check("admin: GET caps (default enforce false)", st == 200 and j.get("enforce") is False, (st, j))
-        st, _, _, j = c.req("POST", "/api/admin/caps", {"identity": w.uid, "caps": ["compose"]}, ah)
-        check("admin: grant compose to the account", st == 200 and j["identities"].get(w.uid) == ["compose"], (st, j))
-        st, _, _, g1 = c.req("GET", "/api/auth/grant", headers=ck)
-        check("the grant now carries compose", g1.get("caps") == ["compose"], g1)
-        st, _, _, j = c.req("POST", "/api/admin/caps", {"enforce": True}, ah)
-        check("admin: enforce on", st == 200 and j["enforce"] is True, (st, j))
-        st, _, _, j = c.req("POST", "/api/compose", {"prompt": "a calm techno loop"}, ck)
-        check("enforce on, account allowed: compose is not refused for capability", not (st == 403 and "capab" in json.dumps(j).lower()), (st, j))
-        st, _, _, j = c.req("POST", "/api/admin/caps", {"identity": w.uid, "caps": []}, ah)
-        st, _, _, j = c.req("POST", "/api/compose", {"prompt": "a calm techno loop"}, ck)
-        check("enforce on, account removed: compose is refused (403)", st == 403, (st, j))
-        c.req("POST", "/api/admin/caps", {"enforce": False}, ah)
-    else:
-        print("skip caps-admin steps (no ADMIN_TOKEN)")
 
 
 if __name__ == "__main__":
