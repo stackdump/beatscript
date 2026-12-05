@@ -3,12 +3,12 @@
 //
 //   node site/test/timeline-browser.mjs
 //
-// Checks: the header's view switch has Timeline beside Code and Blocks; Timeline hides the code editor and Blocks, draws the
+// Checks: the header's view switch has Timeline beside Code and Blocks, the three one size and shape; Timeline hides the code editor and Blocks, draws the
 // check's sections and lanes with their blocks (three examples), keeps the text and the CID, and has no editing handle; it is
 // remembered across a reload; a playhead appears when the program plays and moves with it, inside its section, and leaves
 // when it stops; a text that does not check keeps the last good drawing with a note. Desktop has no rotate hint. A phone in
 // landscape gets the full lanes; in portrait a compact fallback with the "Rotate for timeline" hint.
-// Screenshots: site/test/shots/timeline-*.png.
+// Screenshots: site/test/shots/timeline-*.png, and the header's view switch in view-switch-{desktop,phone}.png.
 // Skips (exit 0) when the wasm is not built or Chrome is not installed. Exit 1 if any check failed or the page logged a console error.
 
 import { spawn } from 'node:child_process';
@@ -40,6 +40,8 @@ const A = 'window.__btw.app';
 const ready = () => page.eval('(async()=>{ for (let i=0;i<300 && !(window.__btw);i++) await new Promise(r=>setTimeout(r,50)); await window.__btw.ready.catch(()=>{}); for (let i=0;i<300 && !(window.__btw.app.beatscript);i++) await new Promise(r=>setTimeout(r,50)); return true })()', true);
 const frame = () => page.eval('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))', true);
 const tl = () => page.eval('window.__timeline ? window.__timeline() : null');
+const segSizes = () => page.eval(`[...document.getElementById('view-seg').querySelectorAll('button')].map(b=>{ const r=b.getBoundingClientRect(), s=getComputedStyle(b); return [Math.round(r.width*10)/10, Math.round(r.height*10)/10, s.padding, s.fontSize, s.fontWeight, s.borderRadius].join(' ') })`);
+const sameSize = (xs) => xs.length === 3 && xs.every((x) => x === xs[0]);
 const state = () => page.eval(`(()=>{ const a=${A}; const v=id=>{const e=document.getElementById(id); return e && getComputedStyle(e).display !== 'none' && !e.hidden}; return { text: a.editor.text, cid: a.report && a.report.cid, ed: v('ed'), blk: v('blk'), tl: v('tl'), pressed: ['view-code','view-blocks','view-timeline'].filter(id=>document.getElementById(id).getAttribute('aria-pressed')==='true') }; })()`);
 
 await page.goto(`${base}/`);
@@ -48,6 +50,9 @@ await page.eval("try { localStorage.removeItem('beatscript.editorView') } catch 
 
 // ---- 1. the switch, and three examples drawn ----
 check('the view switch is Code | Blocks | Timeline', await page.eval(`[...document.getElementById('view-seg').querySelectorAll('button')].map(b=>b.textContent).join('|') === 'Code|Blocks|Timeline'`));
+{ const z = await segSizes(); check('desktop: Code, Blocks and Timeline are one size and shape (width, height, padding, font, corners)', sameSize(z), JSON.stringify(z)); }
+const hdrShot = async (file) => { const c = await page.eval(`(()=>{ const r=document.getElementById('hdr').getBoundingClientRect(); return { x: 0, y: r.y, width: innerWidth, height: r.height } })()`); await page.shot(path.join(SHOTS, file), { clip: c }); };
+await hdrShot('view-switch-desktop.png');
 for (const ex of ['trance-138', 'vocals', 'arrange-mutations']) {
   await page.eval(`${A}.loadExample(${JSON.stringify(ex)}, { quiet: true })`, true);
   if ((await state()).pressed[0] !== 'view-code') await page.click('#view-code');
@@ -131,6 +136,9 @@ for (const [w, hgt, name] of [[915, 412, 'phone-landscape'], [412, 915, 'phone-p
     check(`${name}: the hint reads "Rotate for timeline"`, await page.eval(`document.querySelector('#tl .tl-hint').textContent.includes('Rotate for timeline')`));
   }
   check(`${name}: the page does not scroll sideways`, !overflow);
+  { const z = await segSizes(); check(`${name}: Code, Blocks and Timeline are one size and shape`, sameSize(z), JSON.stringify(z)); }
+  if (w < hgt) await hdrShot('view-switch-phone.png');
+  check(`${name}: Follow is on screen`, await page.eval(`(()=>{ const f=[...document.querySelectorAll('.hdr button')].find(b=>/follow/i.test(b.textContent)||/follow/i.test(b.title||'')); if (!f) return false; const r=f.getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth + 1 })()`));
   check(`${name}: the Timeline button is on screen`, await page.eval(`(()=>{ const r=document.getElementById('view-timeline').getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth + 1 })()`));
   await page.shot(path.join(SHOTS, `timeline-${name}.png`));
 }

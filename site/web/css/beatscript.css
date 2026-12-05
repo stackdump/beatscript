@@ -528,8 +528,9 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .drawer #gen-call { overflow-wrap: anywhere; }
 
 /* ---- Blocks (js/blocks.js): the program as pieces on a canvas; the code editor is hidden while it is shown ---- */
-.view-seg { flex: none; }
-.view-seg button { padding: 5px 10px; }
+/* the view switch is one segmented control: Code, Blocks and Timeline the same width (the widest label's), height, padding and font */
+.view-seg { flex: none; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.view-seg button { padding: 5px 10px; text-align: center; white-space: nowrap; }
 .view-blocks .stage > .ed { display: none; }
 .blk { position: relative; flex: 1 1 auto; min-height: 0; background: var(--stage); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .blk[hidden] { display: none; }
@@ -548,8 +549,9 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 @media (prefers-reduced-motion: reduce) { .blk-rejected .blk-canvas { animation: none; } }
 /* the toggle sits in the hdr row beside follow (the top bar's examples picker keeps its room); a phone gets finger-sized buttons */
 .hdr .view-seg button { padding: 3px 10px; font-size: 12px; }
-@media (max-width: 480px) { .hdr .view-seg button { padding: 0 8px; min-height: 36px; } .blk-zoom .tb { min-width: 44px; min-height: 44px; } }
-@media (max-width: 360px) { .hdr .view-seg button { padding: 0 6px; font-size: 12px; } }
+/* a phone: the three equal buttons take the widest label's room, so the phrase dots shrink and Follow stays on screen */
+@media (max-width: 480px) { .hdr .view-seg button { padding: 0 6px; min-height: 36px; } .hdr .h-phrase { gap: 3px; } .hdr .h-phrase i { width: 7px; height: 7px; } .blk-zoom .tb { min-width: 44px; min-height: 44px; } }
+@media (max-width: 360px) { .hdr .view-seg button { padding: 0 5px; font-size: 12px; } .hdr .h-phrase { display: none; } }
 .view-seg[hidden] { display: none; }
 .blk-menu { position: absolute; z-index: 6; display: flex; flex-direction: column; min-width: 160px; padding: 4px; gap: 2px; border-radius: 6px; background: #10162a; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
 .blk-menu .tb { justify-content: flex-start; min-height: 40px; }
