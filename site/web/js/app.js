@@ -31,6 +31,7 @@ import { Background } from './background.js';
 import { PresenceTracker, UpNext, pauseMessage } from './queue-model.js';
 import { Assist } from './assist.js';
 import { BlocksView } from './blocks.js';
+import { TimelineView } from './timeline.js';
 import { Fit } from './fit.js';
 import { Scrubber } from './scrub.js';
 import { prefGet, prefSet } from './prefs.js';
@@ -117,7 +118,13 @@ export class App {
     });
     this.painter = new MarkerPainter(this.editor);
     // the Code | Blocks toggle (blocks.js): the same text, shown as pieces; not in record or stage mode, whose editor is the picture
-    if (!this.record && !this.stage) this.blocks = new BlocksView(this, $('blk'), { code: $('view-code'), blocks: $('view-blocks') });
+    // and the read-only Timeline (timeline.js): its sections, lanes and blocks from the check, a playhead from the runtime
+    if (!this.record && !this.stage) {
+      const tl = $('tl') ? new TimelineView(this, $('tl')) : null;
+      this.blocks = new BlocksView(this, $('blk'), { code: $('view-code'), blocks: $('view-blocks'), timeline: tl ? $('view-timeline') : null }, tl);
+      this.timeline = tl;
+      if (!tl && $('view-timeline')) $('view-timeline').hidden = true;
+    }
     else { const seg = $('view-seg'); if (seg) seg.hidden = true; }
     this.wire();
     if (this.stage) installStage(this);
@@ -1248,7 +1255,8 @@ export class App {
     const secTxt = hm.section ? `${pre} · ${hm.section}` : pre;
     if (this._last.sec !== secTxt) {
       this._last.sec = secTxt;
-      el['h-sec-txt'].replaceChildren(pre, ...(hm.section ? [' · ', h('span', { class: 'nm' }, hm.section)] : []));
+      // the prefix is its own span: a phone hides it while a section plays, so the section's name stays (css: .h-pre)
+      el['h-sec-txt'].replaceChildren(...(hm.section ? [h('span', { class: 'h-pre' }, `${pre} · `), h('span', { class: 'nm' }, hm.section)] : [pre]));
     }
     el['h-bar'].hidden = false;
     this.setText(el['h-bar'], hm.songBars ? `bar ${hm.songBar}/${hm.songBars}` : `bar ${hm.bar}`);

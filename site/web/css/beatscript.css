@@ -346,7 +346,10 @@ a.tb { text-decoration: none; color: inherit; }
   .hdr { min-height: 44px; gap: 8px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
   .hdr .spacer { display: none; }
   .hdr .h-state { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; } /* the Follow button stays on screen */
-  .hdr .h-sec, .hdr .h-phrase { flex: none; }
+  .hdr .h-phrase { flex: none; }
+  /* the section's name gives way (an ellipsis) before the view switch (Code | Blocks | Timeline) and Follow leave the screen */
+  .hdr .h-sec { flex: 0 1 auto; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hdr .h-sec .h-pre { display: none; } /* "section 1/4 · " gives way; the name stays */
   .banner { flex-wrap: wrap; }
   .banner .tb { min-height: 44px; padding: 0 14px; }
   .drawer { top: 52px; } /* the top bar is 52 px here */
@@ -660,3 +663,44 @@ html.blk-sheet-open, html.blk-sheet-open body { overscroll-behavior: none; }
 .blk-sheet-nav { flex: none; min-width: 44px; min-height: 44px; justify-content: center; font-size: 26px; line-height: 1; padding: 0 4px; }
 .blk-sheet-nav:disabled { opacity: .3; }
 .blk-crumb.ahead { opacity: .45; font-style: italic; }
+
+/* ---- Timeline (js/timeline.js): the program as sections, lanes and blocks, read-only, with a playhead; the code editor and
+   Blocks are hidden while it is shown. Colours match the iPad's and the Android app's (amber parts, teal audio, a dashed
+   placeholder for a private asset). A phone lays it out for landscape; in portrait it is a compact fallback with a hint. ---- */
+.view-timeline .stage > .ed, .view-timeline .stage > .blk { display: none; }
+.tl { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #12141a; color: #dbe0e6; overflow: hidden; --tl-lane: 30px; --tl-strip: 22px; --tl-part: #fab833; --tl-audio: #4fb3bf; --tl-dim: #8c949e; --tl-panel: #1c1f26; }
+.tl[hidden] { display: none; }
+.tl-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.tl-grid { position: relative; min-width: 100%; padding-bottom: 12px; font-size: 12px; }
+.tl-row { display: flex; height: var(--tl-lane); }
+.tl-head { height: var(--tl-strip); position: sticky; top: 0; z-index: 3; background: #12141a; }
+.tl-ruler { height: 16px; position: sticky; top: var(--tl-strip); z-index: 3; background: #12141a; border-bottom: 1px solid #2a2e38; }
+.tl-lab { position: sticky; left: 0; z-index: 2; flex: none; box-sizing: border-box; width: var(--tl-label, 120px); padding: 0 8px; background: var(--tl-panel); color: #dbe0e6; line-height: var(--tl-lane); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-size: 11.5px; border-right: 1px solid #2a2e38; }
+.tl-head .tl-lab, .tl-ruler .tl-lab { line-height: var(--tl-strip); color: var(--tl-dim); }
+.tl-ruler .tl-lab { line-height: 16px; }
+.tl-track { position: relative; flex: 1 1 auto; }
+.tl-sec { position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; padding: 0 6px; border-radius: 3px; background: #252a35; color: #dbe0e6; line-height: calc(var(--tl-strip) - 4px); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-sec.s1 { background: #2d3341; }
+.tl-sec.now { background: #4a3f1f; color: #fff; box-shadow: inset 0 0 0 1px var(--tl-part); }
+.tl-tick { position: absolute; top: 0; height: 16px; padding-left: 3px; border-left: 1px solid #3a3f4b; color: var(--tl-dim); font-size: 10px; line-height: 16px; font-family: var(--mono); }
+.tl-lane { border-bottom: 1px solid #1f232b; }
+.tl-band { position: absolute; top: 0; bottom: 0; }
+.tl-band.s1 { background: rgba(255,255,255,.025); }
+.tl-blk { position: absolute; top: 4px; bottom: 4px; box-sizing: border-box; padding: 0 6px; border-radius: 4px; background: rgba(250,184,51,.22); border: 1px solid rgba(250,184,51,.75); color: #f6e7c8; line-height: calc(var(--tl-lane) - 10px); font-family: var(--mono); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-blk.k-audio { background: rgba(79,179,191,.22); border-color: rgba(79,179,191,.8); color: #d5f1f4; }
+.tl-blk.k-private { background: transparent; border: 1px dashed var(--tl-dim); color: var(--tl-dim); }
+.tl-chip { position: absolute; top: 9px; height: 12px; min-width: 4px; box-sizing: border-box; margin-left: -1px; padding: 0 4px; border-radius: 6px; background: #3a3f4b; color: var(--tl-dim); font-size: 9.5px; line-height: 12px; white-space: nowrap; overflow: hidden; }
+.tl-chip.rep { width: 4px; padding: 0; opacity: .4; }
+.tl-ph { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--tl-part); z-index: 4; pointer-events: none; will-change: transform; }
+.tl-ph[hidden] { display: none; }
+.tl-note { flex: none; margin: 8px 10px 0; padding: 6px 10px; border-radius: 4px; background: var(--tl-panel); border: 1px solid #2a2e38; color: #dbe0e6; font-size: 12.5px; }
+.tl-note[hidden] { display: none; }
+.tl-empty { padding: 16px 12px; color: var(--tl-dim); }
+.tl-hint { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; background: #2a2414; color: #ffe2a0; font-size: 13.5px; border-bottom: 1px solid #4a3f1f; }
+.tl-hint[hidden] { display: none; }
+.tl-rot { display: inline-block; font-size: 16px; transform: rotate(90deg); }
+/* the compact fallback (a phone held upright): narrower labels, thinner lanes */
+.tl[data-layout="compact"] { --tl-lane: 22px; --tl-strip: 20px; }
+.tl[data-layout="compact"] .tl-lab { padding: 0 4px; font-size: 10px; }
+.tl[data-layout="compact"] .tl-blk { top: 3px; bottom: 3px; padding: 0 3px; font-size: 9.5px; line-height: calc(var(--tl-lane) - 8px); }
+.tl[data-layout="compact"] .tl-chip { top: 5px; }

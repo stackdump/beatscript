@@ -50,13 +50,18 @@ export async function loadBlocks({ stub = false } = {}) {
 }
 
 export class BlocksView {
-  /** app: the page (app.js). root: the .blk element. tabs: the Code | Blocks buttons {code, blocks}. */
-  constructor(app, root, tabs) {
+  /** app: the page (app.js). root: the .blk element. tabs: the Code | Blocks | Timeline buttons {code, blocks, timeline?}.
+   *  timeline: the read-only Timeline view (timeline.js), shown and hidden by this switch, or null. */
+  constructor(app, root, tabs, timeline = null) {
     this.app = app;
     this.root = root;
     this.tabs = tabs;
-    // ?view=blocks opens Blocks for this load (a link to show a program as pieces); it is not stored: the toggle's choice is
-    this.view = /(?:^|[?&])view=blocks(?:&|$)/.test(location.search) ? 'blocks' : viewOf(prefGet('editorView', 'code'));
+    this.timeline = timeline;
+    // ?view=blocks (or ?view=timeline) opens that view for this load (a link to show a program as pieces, or its timeline); it
+    // is not stored: the toggle's choice is
+    const asked = /(?:^|[?&])view=(blocks|timeline)(?:&|$)/.exec(location.search);
+    this.view = asked ? asked[1] : viewOf(prefGet('editorView', 'code'));
+    if (this.view === 'timeline' && !timeline) this.view = 'code';
     this.pkg = null; // {mod, kind}
     this.ws = null; // the Workspace
     this.wsText = null; // the text the workspace holds
@@ -325,6 +330,7 @@ export class BlocksView {
 
   async setView(view, { remember = true } = {}) {
     view = viewOf(view);
+    if (view === 'timeline' && !this.timeline) view = 'code';
     if (remember) prefSet('editorView', view);
     if (view === this.view && (view === 'code' || this.ws)) return;
     this.view = view;
@@ -335,8 +341,11 @@ export class BlocksView {
 
   _tabsState() {
     const blocks = this.shown;
-    this.tabs.code.setAttribute('aria-pressed', String(!blocks));
+    const tl = this.view === 'timeline';
+    this.tabs.code.setAttribute('aria-pressed', String(!blocks && !tl));
     this.tabs.blocks.setAttribute('aria-pressed', String(blocks));
+    if (this.tabs.timeline) this.tabs.timeline.setAttribute('aria-pressed', String(tl));
+    if (this.timeline) this.timeline.setShown(tl);
     document.documentElement.classList.toggle('view-blocks', blocks);
     this.root.hidden = !blocks;
     this.root.classList.toggle('mob', this.mobile);
@@ -914,6 +923,7 @@ export class BlocksView {
     const cv = this.canvas;
     this.tabs.code.addEventListener('click', () => this.setView('code').then(() => this.app.editor.ta.focus({ preventScroll: true })));
     this.tabs.blocks.addEventListener('click', () => this.setView('blocks'));
+    if (this.tabs.timeline) this.tabs.timeline.addEventListener('click', () => this.setView('timeline'));
     this.zoomBox.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b || !this.cam) return;
