@@ -28,9 +28,7 @@ fn it_is_compact() {
     // brought it to about 25 KB. Past 30 KB the compose prompt costs too much: trim BEATSCRIPT.md's sheet plan instead.
     // Raised to 32 KB by the BeatScript leftovers batch (val run 16aa6899): forms' grammar (binding, source, form and track,
     // whose productions the sheet carries whole) took it to 30113 bytes after the batch's own prose had been trimmed twice
-    // 32.1 KB with the generator's loop length (val run c303c4a9); the compose prompt is gone (no LLM compose), so the cap
-    // is now the sheet's own size for an assistant reading it over MCP.
-    assert!((7_000..=32_100).contains(&len), "the cheat sheet is {len} bytes");
+    assert!((7_000..=32_000).contains(&len), "the cheat sheet is {len} bytes");
 }
 
 #[test]

@@ -75,7 +75,7 @@ const TAIL: &str = "## On beatscript.app
 - Everything above checks here; `import` and `<cid>` need the program (a link carries it). `sample` checks (a local file needs `use restricted`), but a program with either is not public: never stored or rendered: only its inline link.
 - `loop`, the booth's lines (`move`, `swap pairs`, `load`, `sync`, `queue`, `crossfader`, `play`, `stop`, `mute`) and the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal`) check. The browser engine plays `wheel` and `move` (every move but a `phrase_sync` that steps a seed); it does not play `swap pairs`, `load`, `sync`, `queue`, `macro` (`render` and `listen` do) or the other sugar nouns: the page lists each as \"not played here\". The grammar above leaves them and the DJ tier out (`solo drums`, `loop 4 beats`, `jump -8 beats`, `cue`: `needs: booth`).
 - `inst=` and `kit=` take what `/api/instruments` lists.
-- ✦generate (key G): the seeded generator, no model or sign-in; `[` `]` step the seed as it plays. Length `loop` repeats: no intro or outro, `loop` last.
+- ✦generate (key G): seeded, no model; `[` `]` step the seed; length `loop` repeats (no intro).
 ";
 
 #[derive(PartialEq)]
