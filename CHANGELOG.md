@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+### beatscript.app: the view switch is one segmented control (2026-12-05)
+- Code, Blocks and Timeline in the header are the same width (the widest label's), height, padding, font and corners: Timeline was
+  wider than the other two. On a phone the buttons' padding and the phrase dots shrink so Follow stays on screen at 412 px; at 360 px
+  and under the phrase dots give way. `site/test/timeline-browser.mjs` checks the three match and writes
+  `site/test/shots/view-switch-{desktop,phone}.png`.
+
 ### beatscript.app: a read-only Timeline view (2026-12-05)
 - **Timeline** joins Code and Blocks in the header's view switch: the program as sections, one lane per deck part, audio row and
   control line, and their blocks and chips, drawn from the checker's `timeline` report (the wasm's check, as `/api/check` gives it).
