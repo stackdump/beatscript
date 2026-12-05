@@ -4490,6 +4490,8 @@ test('top-bar modes: generate, compose and radio are one group with one active t
     const r = fixture(); r.restricted = false;
     assert.equal(tm.timelineModel(r, '').lanes[4].blocks[0].kind, 'audio');
     assert.deepEqual([...tm.privateAssets(TEXT)], ['vox_a']);
+    // no licence tag is a local file's default, restricted-private (assets.rs); `restricted` / `private` are its other spellings
+    assert.deepEqual([...tm.privateAssets('sample a from "~/a.wav" else bright-pluck\nloop b from "sha256:1" license private\nsample c from "sha256:2" license cc-by\n')].sort(), ['a', 'b']);
     assert.deepEqual([...tm.declaredAssets(TEXT)].sort(), ['pad', 'vox_a']);
   });
 

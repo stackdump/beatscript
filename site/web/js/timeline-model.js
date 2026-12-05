@@ -17,14 +17,21 @@ export const MAX_REPEATS = 64;
 /** The hint over the compact portrait fallback on a phone: the same words as the iPad's and the Android app's. */
 export const ROTATE_HINT = 'Rotate for timeline';
 
-const PRIVATE_DECL = /^[ \t]*(sample|loop)[ \t]+([A-Za-z_][\w-]*)[^\n]*?\blicense[ \t]+restricted-private\b/gm;
-const ANY_DECL = /^[ \t]*(sample|loop)[ \t]+([A-Za-z_][\w-]*)\b/gm;
+const ANY_DECL = /^[ \t]*(sample|loop)[ \t]+([A-Za-z_][\w-]*)\b([^\n]*)/gm;
+/** The licence words that mean restricted-private (crates/djlive/src/assets.rs AssetRights::from_tag). */
+const PRIVATE_TAGS = new Set(['restricted-private', 'restricted', 'private']);
 
-/** The names of the program's `sample` / `loop` declarations that are `license restricted-private`. */
+/**
+ * The names of the program's `sample` / `loop` declarations whose rights are restricted-private: tagged so, or with no
+ * `license` tag at all (a local file's default: nothing says it is open, assets.rs).
+ */
 export function privateAssets(text) {
   const out = new Set();
   if (typeof text !== 'string') return out;
-  for (const m of text.matchAll(PRIVATE_DECL)) out.add(m[2]);
+  for (const m of text.matchAll(ANY_DECL)) {
+    const tag = /\blicense[ \t]+([A-Za-z-]+)/.exec(m[3]);
+    if (!tag || PRIVATE_TAGS.has(tag[1])) out.add(m[2]);
+  }
   return out;
 }
 
