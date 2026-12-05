@@ -250,3 +250,71 @@ fn ending_is_validated_and_needs_generator_3() {
     let j = beatscript_api::generate::generate_json(r#"{"genre":"techno","seed":3,"ending":"loop"}"#);
     assert!(j.contains("loop"), "{j}");
 }
+
+/// The `loop` length: a program made to repeat. Its arrange ends in `loop` and nothing else ends it, it has no intro or outro
+/// and plays each section once, each section is the standard song's (the same deck lines), it checks with no errors and is
+/// canonical, and the same seed is the same text and CID.
+#[test]
+fn loop_length_is_a_seamless_loop_for_every_genre() {
+    use beatscript_api::generate::{generate_version, GENERATOR_VERSION, LOOP_LENGTH};
+    for g in genres() {
+        for seed in ["1", "7", "77", "1234", "dusk", "4294967295"] {
+            let r = GenRequest { genre: g.clone(), length: LOOP_LENGTH.into(), seed: seed.into(), ..Default::default() };
+            let out = generate(&r).unwrap();
+            let again = generate(&r).unwrap();
+            assert_eq!(out.text, again.text, "{g} {seed}: not deterministic");
+            assert_eq!(cid(&out.text), cid(&again.text));
+            assert_eq!(out.length, "loop");
+            assert!(out.text.contains("#! length: loop\n"), "{g} {seed}");
+            assert!(out.text.starts_with("#! beatscript 2\n#! name: "), "{g} {seed}: the version line, then the name");
+            let lines: Vec<&str> = out.body.lines().collect();
+            let n = lines.len();
+            assert!(lines[n - 2].starts_with("arrange ") && lines[n - 1] == "loop", "{g} {seed}: the arrange ends in loop:\n{}", out.body);
+            assert!(!lines.iter().any(|l| l.trim() == "end" || l.trim_end().ends_with(" end")), "{g} {seed}: no end:\n{}", out.body);
+            let order: Vec<&str> = lines[n - 2]["arrange ".len()..].split(' ').collect();
+            assert!(!order.contains(&"intro") && !order.contains(&"outro"), "{g} {seed}: {order:?}");
+            let uniq: std::collections::BTreeSet<_> = order.iter().collect();
+            assert_eq!(uniq.len(), order.len(), "{g} {seed}: a section twice: {order:?}");
+            // every section sets the whole master state, so the pass after the wrap hears what the first pass heard
+            for sec in out.body.split("\nsection ").skip(1) {
+                let block = sec.split("\n}\n").next().unwrap();
+                assert!(block.contains("master: filter"), "{g} {seed}: no filter in {block}");
+                assert!(block.contains("master: reverb"), "{g} {seed}: no reverb in {block}");
+            }
+            // the sections play the standard song's deck lines
+            let std = generate(&GenRequest { length: String::new(), ..r.clone() }).unwrap();
+            for l in out.body.lines().filter(|l| l.starts_with("  deck ") || l.starts_with("  groove(") || l.starts_with("  band(")) {
+                assert!(std.body.contains(l), "{g} {seed}: {l} is not the standard song's");
+            }
+            let rep = check(&out.text);
+            assert_eq!(rep.get("ok").and_then(JsonValue::as_bool), Some(true), "{g} {seed}:\n{}\n{}", out.text, rep.js_stringified());
+            assert_eq!(rep.get("errors").and_then(JsonValue::as_i64), Some(0));
+            let f = JsonValue::parse(&beatscript_api::fmt_json(&out.text)).unwrap();
+            let canon = f.get("canonical").and_then(JsonValue::as_str).unwrap().to_string();
+            assert_eq!(canon, format!("{}{}", djlive::version::CANONICAL_HEAD, out.body), "{g} {seed}: not canonical");
+            // ending=loop says the same; generator 4 is the default
+            assert_eq!(generate(&GenRequest { ending: "loop".into(), ..r.clone() }).unwrap().text, out.text);
+            assert_eq!(generate_version(GENERATOR_VERSION, &r).unwrap().text, out.text);
+        }
+    }
+}
+
+#[test]
+fn loop_length_refusals_and_its_parts_call() {
+    use beatscript_api::generate::{gen_call, generate_version, loop_parts_call};
+    let r = GenRequest { genre: "techno".into(), length: "loop".into(), seed: "42".into(), ..Default::default() };
+    // a loop always loops, and BeatScript 1 generators have no loop
+    assert!(generate(&GenRequest { ending: "end".into(), ..r.clone() }).is_err());
+    assert!(generate_version(1, &r).is_err());
+    assert!(generate_version(2, &r).is_err());
+    assert!(generate_version(3, &r).is_ok());
+    let g = generate(&r).unwrap();
+    let c = cid(&g.text);
+    assert_eq!(gen_call(4, &r, &g, &c), None, "gen@N has no loop length");
+    assert_eq!(loop_parts_call(4, &r, &g).as_deref(), Some("gen@4 techno seed=42"));
+    let parts = beatscript_api::generate::parts_of(&g.text, "gen@4 techno seed=42", true, Some("bass"), None).unwrap();
+    assert!(parts[0].let_text.is_some(), "{:?}", parts[0]);
+    let j = JsonValue::parse(&beatscript_api::generate_json(r#"{"genre":"house","seed":5,"length":"loop"}"#)).unwrap();
+    assert_eq!(j.get("ok").and_then(JsonValue::as_bool), Some(true));
+    assert_eq!(j.get("length").and_then(JsonValue::as_str), Some("loop"));
+}

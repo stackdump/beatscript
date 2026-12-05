@@ -6,6 +6,13 @@ import { LENGTHS } from './station-model.js';
 
 export { LENGTHS };
 
+/**
+ * The lengths the generate panel offers: a station's (short, standard, long) and `loop`, a program made to repeat seamlessly
+ * (the standard song's sections without intro or outro, each once, the arrange ending in `loop`). A station has no loop: its
+ * tracks end, so the next can start.
+ */
+export const GEN_LENGTHS = [...LENGTHS, 'loop'];
+
 /** The roles a generated part line can name (beatscript-api::generate's parts; the MCP generate tool's `part` enum). */
 export const ROLES = ['kick', 'snare', 'hihat', 'clap', 'bass', 'melody', 'harmony', 'arp'];
 
@@ -47,13 +54,17 @@ export function callSeed(seed) {
 
 /** The request beatscript_generate / POST /api/generate take. */
 export function genRequest({ genre, seed, length, ending }) {
-  const r = { genre: genre || 'techno', seed: String(seed == null ? '' : seed).trim() || '1', length: LENGTHS.includes(length) ? length : 'standard' };
-  // `end` (the default) is left out so the request, and the program, are the ones every earlier request made
-  if (ending === 'loop') r.ending = 'loop';
+  const r = { genre: genre || 'techno', seed: String(seed == null ? '' : seed).trim() || '1', length: GEN_LENGTHS.includes(length) ? length : 'standard' };
+  // `end` (the default) is left out so the request, and the program, are the ones every earlier request made; a loop length
+  // always loops, so it says no ending
+  if (ending === 'loop' && r.length !== 'loop') r.ending = 'loop';
   return r;
 }
 
-/** `gen@2 techno seed=42 section=drop part=bass` (with ` length=L` unless it is standard): one part of one section, as a reference. */
+/**
+ * `gen@2 techno seed=42 section=drop part=bass` (with ` length=L` unless it is standard): one part of one section, as a reference.
+ * A loop's sections are the standard song's, so its parts are named by the standard song's call (no `length=`).
+ */
 export function genCall({ genre, seed, length, section, part }) {
   let s = `gen@2 ${genre || 'techno'} seed=${callSeed(seed)}`;
   if (length && length !== 'standard' && LENGTHS.includes(length)) s += ` length=${length}`;
@@ -117,7 +128,7 @@ export function loadGenState(store, genres) {
   return {
     genre: genres.includes(v.genre) ? v.genre : 'techno',
     seed: typeof v.seed === 'string' && v.seed.trim() && v.seed.length <= 64 ? v.seed.trim() : randomSeed(),
-    length: LENGTHS.includes(v.length) ? v.length : 'standard',
+    length: GEN_LENGTHS.includes(v.length) ? v.length : 'standard',
     ending: v.ending === 'loop' ? 'loop' : 'end',
     section: typeof v.section === 'string' ? v.section : '',
     part: ROLES.includes(v.part) ? v.part : '',

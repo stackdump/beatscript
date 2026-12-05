@@ -538,7 +538,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                     ("genre", json!({"type": "string", "enum": beatscript_api::generate::genres(), "description": "The genre whose rhythms, chords, instruments and song structure it uses (default techno)."})),
                     ("bpm", json!({"type": "number", "minimum": 40, "maximum": 300, "description": "Tempo; default the genre's."})),
                     ("key", sprop("Key: am, c, f#m, d:dorian ...; default the genre's.", &[("maxLength", json!(16))])),
-                    ("length", json!({"type": "string", "enum": ["short", "standard", "long"], "description": "Song length (default standard)."})),
+                    ("length", json!({"type": "string", "enum": beatscript_api::generate::LENGTHS, "description": "Song length (default standard), or loop: a program made to repeat seamlessly (the standard song's sections without intro or outro, each once, the arrange ending in `loop`; generator 3 or later)."})),
                     ("ending", json!({"type": "string", "enum": ["end", "loop"], "description": "How the song ends: end (default: after its last section) or loop (it starts again at its end). loop needs generator 3 or later."})),
                     ("seed", json!({"type": ["string", "integer"], "description": "A number or a word (default 1). Same inputs, same program text and CID."})),
                     ("generator", json!({"type": "integer", "enum": beatscript_api::generate::VERSIONS, "description": format!("The version of the seeded generator, as gen@N names it in a program: 1 (seeded@1, frozen), 2 (seeded@2, the chords and arps as Roman numerals), 3 (seeded@3: seeded@2's music written in BeatScript 2, `#! beatscript 2` first) or 4 (seeded@4: seeded@3 with the acid genre's bass on the 303, `inst=acid-bass`); default {}. A version always prints the same program for the same inputs.", beatscript_api::generate::GENERATOR_VERSION)})),
@@ -2547,6 +2547,8 @@ pub fn generate_and_store(app: &AppState, eng: &Engine, public: &str, ip: &str, 
     }
     let call = beatscript_api::generate::gen_call(ask.version, req, &g, Rep(&rep).cid());
     out["gen"] = call.as_ref().map_or(Value::Null, |c| json!(c));
+    // a loop has no call of its own; its parts are the standard song's, named by that song's call
+    let call = call.or_else(|| beatscript_api::generate::loop_parts_call(ask.version, req, &g));
     match &call {
         Some(call) => match beatscript_api::generate::parts_of(&g.text, call, true, ask.part.as_deref(), ask.section.as_deref()) {
             Ok(parts) => {
@@ -2616,6 +2618,7 @@ pub fn generate_summary(app: &AppState, eng: &Engine, public: &str, ip: &str, as
     out["bars"] = rep["song_bars"].clone();
     let call = beatscript_api::generate::gen_call(ask.version, &ask.req, &g, &cid);
     out["gen"] = call.as_ref().map_or(Value::Null, |c| json!(c));
+    let call = call.or_else(|| beatscript_api::generate::loop_parts_call(ask.version, &ask.req, &g));
     if let Some(call) = &call {
         if let Ok(parts) = beatscript_api::generate::parts_of(&g.text, call, false, ask.part.as_deref(), ask.section.as_deref()) {
             out["parts"] = Value::Array(parts.iter().map(|p| part_json(p, false)).collect());

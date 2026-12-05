@@ -355,7 +355,7 @@ export function createToolSurface({ beatscript, caps = {}, site = 'https://beats
         genre: str('The genre whose rhythms, chords, instruments and song structure it uses: techno, house, jazz, dnb, ... (default techno).', { maxLength: 32 }),
         bpm: { type: 'number', minimum: 40, maximum: 300, description: "Tempo; default the genre's." },
         key: str("Key: am, c, f#m, d:dorian ...; default the genre's.", { maxLength: 16 }),
-        length: { type: 'string', enum: ['short', 'standard', 'long'], description: 'Song length (default standard).' },
+        length: { type: 'string', enum: ['short', 'standard', 'long', 'loop'], description: 'Song length (default standard), or loop: a program made to repeat seamlessly (no intro or outro, the arrange ending in loop).' },
         seed: { type: ['string', 'integer'], description: 'A number or a word (default 1). Same inputs, same program text and CID.' },
         generator: { type: 'integer', enum: [1, 2], description: 'The version of the seeded generator: 1 (seeded@1, frozen) or 2 (seeded@2).' },
       }),

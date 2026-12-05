@@ -163,7 +163,8 @@ curl -s https://beatscript.app/api/generate -H 'content-type: application/json' 
 ```
 
 Request, every field optional: `genre` (one of the generator's genres; `techno` when absent), `seed` (a number or a word), `length`
-(`standard`, `short` or `long`), `bpm` (40 to 300) and `key` (`am`, `f#m`, `d:dorian`) to override the genre's, `ending` (`end` or `loop`),
+(`standard`, `short`, `long`, or `loop`: a program made to repeat seamlessly, the standard song's sections without intro or outro,
+each once, the arrange ending in `loop`), `bpm` (40 to 300) and `key` (`am`, `f#m`, `d:dorian`) to override the genre's, `ending` (`end` or `loop`; a `loop` length always loops),
 `generator` (1 or 2), and `part` / `section` to pick out one section's part as well.
 
 The answer is the program (`ok`, `text`, `cid`, `name`, `generator`, and the genre, seed, BPM, key and length it used) with its parts. A

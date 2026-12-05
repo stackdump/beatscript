@@ -174,7 +174,8 @@ export class Panels {
     genre.value = 'techno';
     const bpm = h('input', { type: 'number', id: 'g-bpm', min: '40', max: '300', step: '1', placeholder: "genre's" });
     const key = h('input', { type: 'text', id: 'g-key', placeholder: "genre's, e.g. am" });
-    const len = h('select', { id: 'g-len' }, ...['standard', 'short', 'long'].map((v) => h('option', { value: v }, v)));
+    // `loop`: a program made to repeat seamlessly (no intro or outro, each section once, the arrange ending in `loop`)
+    const len = h('select', { id: 'g-len', title: 'loop: a program made to repeat seamlessly' }, ...['standard', 'short', 'long', 'loop'].map((v) => h('option', { value: v }, v)));
     const seed = h('input', { type: 'text', id: 'g-seed', placeholder: 'a number or a word', 'aria-label': 'Seed' });
     seed.value = String(Math.floor(Math.random() * 100000));
     const dice = h('button', { type: 'button', class: 'tb', title: 'A new random seed', 'aria-label': 'Roll a new seed' }, '🎲');

@@ -1406,6 +1406,12 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
 - **Params**: the genre, then `seed=` (a whole number or a word; a call always says its seed), `bpm=` (40 to 300), `key=`,
   `length=` (short, standard or long), and which piece: `section=` (one of the program's sections) and `part=` (a role).
   `seed=42` and `seed = 42` are one call.
+- **A loop, not a call**: ✦generate, `POST /api/generate`, MCP `generate` and the phone's generator also take the length
+  `loop`, a program made to repeat seamlessly: the standard song for the same genre and seed with its intro and outro left
+  out, each section once in the blueprint's order (so the last flows back into the first), every section setting its own
+  filter and reverb (so the pass after the wrap sounds as the first), main sections 16 bars and the others 8, and the arrange
+  ending in `loop` (`#! length: loop` in the header; BeatScript 2, generator 3 and later). A call has no `length=loop`: the
+  loop's sections are the standard song's, so its parts are named by the standard song's calls.
 - **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, `gen@3` is `seeded@3` and `gen@4` is `seeded@4` (a generated
   program's `#! generator:` line). A bare `gen` is `gen@2`, and the canonical text writes the version, so it is in the CID (a
   `#! seeds:` line is a comment, and is not). Every version stays callable: a generator that would print another program for the

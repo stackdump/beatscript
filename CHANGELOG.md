@@ -3,6 +3,16 @@
 
 ## Unreleased
 
+### The seeded generator's `loop` length (2026-12-05)
+- **`length=loop`**: a program made to repeat seamlessly. It is the standard song for the same genre and seed (the same material
+  and section bodies) with its intro and outro left out, each section once in the blueprint's order so the last flows back into
+  the first, every section setting its own filter and reverb so the pass after the wrap sounds as the first, main sections 16
+  bars and the others 8, and the arrange ending in `loop` (`#! length: loop`). Deterministic per seed, like every length; the
+  other lengths print what they always printed, so no CID moves.
+- Offered by the generate and compose panels (Length: loop; the Ending select shows loop and is off), `POST /api/generate`, MCP
+  `generate` (the `length` enum) and the page's in-browser tools. A `gen@N` call has no loop length: a loop's parts are the
+  standard song's, so MCP generate names them with the standard song's call and `gen` is null.
+
 ### beatscript.app: no LLM compose (2026-12-05)
 - **BeatScript never asks a language model for a program.** Programs come from the seeded generator (the compose and generate
   panels, `POST /api/generate`, the MCP `generate` tool) and from assistants over MCP (`eval`, `load`, `queue`, `share`,

@@ -35,6 +35,30 @@ pub const ACID_BASS_FROM: u32 = 4;
 /// The acid voice's own name (djrust's instrument table: `acid` is the same voice).
 pub const ACID_BASS: &str = "acid-bass";
 
+/// The `loop` length: a program made to repeat seamlessly. It is the standard song for the same genre and seed (the same
+/// blueprint, material, instruments and section bodies, so a `gen@N ... section=S part=R` reference of the standard song is
+/// the same part here) with its intro and outro left out and each section once, in the blueprint's order, so the last
+/// section flows back into the first; every section sets the whole master state (filter and reverb), so the second pass
+/// sounds as the first; the main sections are 16 bars and the others 8; and the arrange ends in `loop`. BeatScript 2 only
+/// (generator 3 and later).
+pub const LOOP_LENGTH: &str = "loop";
+
+/// The lengths [`generate`] takes, the default (`standard`) second.
+pub const LENGTHS: [&str; 4] = ["short", "standard", "long", LOOP_LENGTH];
+
+/// The sections a loop leaves out: the ones that start or end a song.
+fn loop_skips(name: &str) -> bool {
+    matches!(name, "intro" | "outro")
+}
+
+/// A loop section's bars: 16 for a main section, 8 for one that leads into or out of one.
+fn loop_bars(name: &str) -> i64 {
+    match name {
+        "buildup" | "breakdown" | "bridge" | "pre-chorus" | "solo" => 8,
+        _ => 16,
+    }
+}
+
 /// What a caller may set. Empty / `None` fields take the genre's own.
 #[derive(Clone, Debug, Default)]
 pub struct GenRequest {
@@ -42,7 +66,8 @@ pub struct GenRequest {
     pub bpm: Option<f64>,
     /// `am`, `c`, `f#m`, `d:dorian`
     pub key: String,
-    /// `short` | `standard` | `long`
+    /// `short` | `standard` | `long` | `loop` (a song made to repeat: the standard song's body sections, no intro or
+    /// outro, and a `loop` line; see [`LOOP_LENGTH`])
     pub length: String,
     /// A number or a word.
     pub seed: String,
@@ -373,14 +398,20 @@ fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> {
         "" | "standard" | "medium" => "standard",
         "short" | "minimal" => "short",
         "long" | "extended" => "long",
-        other => return Err(format!("unknown length {other:?}; one of: short, standard, long")),
+        "loop" if version >= 3 => LOOP_LENGTH,
+        "loop" => return Err("length=loop needs generator 3 or later (BeatScript 2)".to_string()),
+        other => return Err(format!("unknown length {other:?}; one of: short, standard, long, loop")),
     };
+    let loop_form = length == LOOP_LENGTH;
+    // a loop is the standard song's body: the same blueprint and the same draws from the seed
     let size = match length {
         "short" => "minimal",
         "long" => "extended",
         _ => "standard",
     };
     let looped = match req.ending.trim() {
+        "" if loop_form => true,
+        "end" if loop_form => return Err("length=loop always ends in `loop`; leave ending out (or say loop)".to_string()),
         "" | "end" => false,
         "loop" if version >= 3 => true,
         "loop" => return Err("ending=loop needs generator 3 or later (BeatScript 2)".to_string()),
@@ -485,13 +516,20 @@ fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> {
     let theme = t.theme_table(&genre);
     let mut seen: Vec<String> = Vec::new();
     let mut order: Vec<String> = Vec::new();
+    // a loop: no intro or outro, each section once (a blueprint of nothing else keeps its sections)
+    let loop_body = loop_form && tmpl.sections.iter().any(|s| !loop_skips(&s.name));
     for s in &tmpl.sections {
+        if loop_form {
+            if (loop_body && loop_skips(&s.name)) || seen.contains(&s.name) {
+                continue;
+            }
+        }
         order.push(s.name.clone());
         if seen.contains(&s.name) {
             continue;
         }
         seen.push(s.name.clone());
-        let bars = section_bars(s.steps);
+        let bars = if loop_form { loop_bars(&s.name) } else { section_bars(s.steps) };
         let has = |r: &str| s.active.contains(r);
         let open = theme.and_then(|th| th.energy.get(&s.name)).map(|e| e.filter_open).unwrap_or(match s.name.as_str() {
             "intro" | "outro" | "breakdown" => 0.4,
@@ -504,6 +542,10 @@ fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> {
                 let from = cutoff(open * 0.5);
                 let to = cutoff((open + 0.4).min(1.0));
                 ln(&mut b, &format!("  master: filter lp {from} -> {to} over {bars} bars exp"));
+                if loop_form {
+                    // the whole master state, so the pass after the wrap hears what the first pass heard
+                    ln(&mut b, "  master: reverb 0.25");
+                }
             }
             "outro" => {
                 ln(&mut b, &format!("  master: filter lp {} -> {} over {bars} bars", cutoff(open), cutoff(0.1)));
@@ -666,6 +708,11 @@ pub fn generate_version(version: u32, req: &GenRequest) -> Result<Generated, Str
 /// cannot be written (a seed that is not one word) or does not resolve to the program `cid` (never, for a generator that keeps
 /// its versions).
 pub fn gen_call(version: u32, req: &GenRequest, g: &Generated, cid: &str) -> Option<String> {
+    // a call has no loop length (`gen@N` is short, standard or long): a loop is the standard song's sections, so its parts
+    // are named by the standard song's calls
+    if g.length == LOOP_LENGTH {
+        return None;
+    }
     let mut s = format!("gen@{version} {} seed={}", g.genre, g.seed.to_lowercase());
     if let Some(b) = req.bpm {
         s.push_str(&format!(" bpm={}", djlive::print::num(b)));
@@ -679,6 +726,19 @@ pub fn gen_call(version: u32, req: &GenRequest, g: &Generated, cid: &str) -> Opt
     install();
     let r = djlive::gen::resolve_word(&s, &djlive::gen::Host::default()).ok()?;
     (r.cid == cid).then_some(r.call)
+}
+
+/// The call that names the parts of a `loop` program `g` ([`LOOP_LENGTH`]): the standard song's call for the same genre, seed,
+/// tempo and key, whose sections the loop plays (so `<call> section=S part=R` is the part the loop plays in S). None for any
+/// other length (its own [`gen_call`] names its parts), or when the standard song's call cannot be written.
+pub fn loop_parts_call(version: u32, req: &GenRequest, g: &Generated) -> Option<String> {
+    if g.length != LOOP_LENGTH {
+        return None;
+    }
+    let std = GenRequest { length: String::new(), ending: String::new(), ..req.clone() };
+    let sg = generate_version(version, &std).ok()?;
+    let cid = crate::report::check_report(&sg.text).get("cid").and_then(JsonValue::as_str)?.to_string();
+    gen_call(version, &std, &sg, &cid)
 }
 
 /// One part of a generated program, as `generate` answers it: its role, the section it is taken from (the drop or chorus when

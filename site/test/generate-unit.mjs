@@ -98,6 +98,39 @@ test('generate: the structure is the check report\'s sections in play order and 
   assert.deepEqual(M.structureOf(null), { sections: [], bars: 0 });
 });
 
+test('generate: the loop length is offered, sends no ending, and names its parts by the standard song\'s call', () => {
+  assert.deepEqual(M.GEN_LENGTHS, ['short', 'standard', 'long', 'loop']);
+  assert.ok(!M.LENGTHS.includes('loop'), 'a station has no loop length');
+  assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'loop' }), { genre: 'house', seed: '7', length: 'loop' });
+  assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'loop', ending: 'loop' }), { genre: 'house', seed: '7', length: 'loop' });
+  assert.equal(M.genCall({ genre: 'house', seed: '7', length: 'loop', section: 'chorus', part: 'bass' }), 'gen@2 house seed=7 section=chorus part=bass');
+  const mem = (v) => ({ getItem: () => v, setItem() {} });
+  assert.equal(M.loadGenState(mem('{"length":"loop"}'), ['techno']).length, 'loop');
+});
+
+test('generate: a loop from the real generator ends its arrange in loop, has no intro or outro, and is the same every time', { skip: !wasm }, () => {
+  for (const [genre, seed] of [['techno', '42'], ['house', '7'], ['jazz', 'dusk'], ['dnb', '1234']]) {
+    const req = JSON.stringify(M.genRequest({ genre, seed, length: 'loop' }));
+    const r = JSON.parse(wasm.beatscript_generate(req));
+    assert.ok(r.ok, `${genre} ${seed}: ${r.error || ''}`);
+    assert.equal(r.length, 'loop');
+    const lines = r.text.trimEnd().split('\n');
+    assert.equal(lines.at(-1), 'loop', `${genre} ${seed}: ends in loop`);
+    assert.match(lines.at(-2), /^arrange /);
+    assert.ok(!/\b(intro|outro)\b/.test(lines.at(-2)), lines.at(-2));
+    assert.ok(!lines.some((l) => l.trim() === 'end'), 'no end');
+    assert.equal(JSON.parse(wasm.beatscript_generate(req)).cid, r.cid);
+    // its parts' references are the standard song's, and they check
+    for (const name of new Set(M.structureOf(r.check).sections.map((x) => x.name))) {
+      for (const part of M.rolesIn(r.text, name)) {
+        const call = M.genCall({ genre, seed, length: 'loop', section: name, part });
+        const c = JSON.parse(wasm.beatscript_check(`tempo ${r.bpm}\nkey ${r.key}\nlet borrowed = ${call}\ndeck A: kick borrowed\n`));
+        assert.equal((c.diagnostics || []).filter((d) => d.severity === 'error').length, 0, call);
+      }
+    }
+  }
+});
+
 test('generate: the remembered inputs are checked, a bad one takes the default', () => {
   const mem = (v) => ({ getItem: () => v, setItem() {} });
   const g = ['techno', 'house'];

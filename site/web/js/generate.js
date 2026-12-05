@@ -10,7 +10,7 @@
 import { h, shortCid } from './util.js';
 import { describeError } from './errors.js';
 import { SEEDED_GENRES } from './station-model.js';
-import { LENGTHS, genRequest, genCall, stepSeed, randomSeed, structureOf, rolesIn, loadGenState, saveGenState } from './generate-model.js';
+import { GEN_LENGTHS, genRequest, genCall, stepSeed, randomSeed, structureOf, rolesIn, loadGenState, saveGenState } from './generate-model.js';
 
 /** The panel's body. `panels` keeps the state across renders (panels.gen). */
 export function generateBody(panels) {
@@ -25,7 +25,8 @@ export function generateBody(panels) {
   const prev = h('button', { type: 'button', class: 'tb', id: 'gen-prev', title: 'The previous seed ([, or Down in the seed box)', 'aria-label': 'Previous seed' }, '−1');
   const next = h('button', { type: 'button', class: 'tb', id: 'gen-next', title: 'The next seed (], or Up in the seed box)', 'aria-label': 'Next seed' }, '+1');
   const dice = h('button', { type: 'button', class: 'tb', id: 'gen-random', title: 'A random seed', 'aria-label': 'Random seed' }, '🎲');
-  const len = h('select', { id: 'gen-length', 'aria-label': 'Length' }, ...LENGTHS.map((v) => h('option', { value: v }, v)));
+  // `loop` is a program made to repeat seamlessly: no intro or outro, each section once, the arrange ending in `loop`
+  const len = h('select', { id: 'gen-length', 'aria-label': 'Length' }, ...GEN_LENGTHS.map((v) => h('option', { value: v }, v)));
   len.value = st.length;
   // how the song ends: `end` after its last section (the default) or `loop`, which starts it again (beats.bitwrap.io's Loop)
   const ending = h('select', { id: 'gen-ending', 'aria-label': 'Ending' }, h('option', { value: 'end' }, 'end'), h('option', { value: 'loop' }, 'loop'));
@@ -40,11 +41,22 @@ export function generateBody(panels) {
 
   let preview = null; // the generated answer for the current inputs (not yet in the editor)
 
+  // a loop length always loops: the Ending select shows it and is off
+  const syncEnding = () => {
+    const loopLen = len.value === 'loop';
+    ending.disabled = loopLen;
+    ending.value = loopLen ? 'loop' : st.ending === 'loop' ? 'loop' : 'end';
+    ending.title = loopLen ? 'A loop length always ends in loop' : '';
+  };
+  syncEnding();
+
   const req = () => genRequest({ genre: genre.value, seed: seed.value, length: len.value, ending: ending.value });
 
   /** Generate for the current inputs without touching the editor: the structure line and the section and part lists. */
   const refresh = () => {
-    st.genre = genre.value; st.seed = seed.value.trim() || '1'; st.length = len.value; st.ending = ending.value;
+    st.genre = genre.value; st.seed = seed.value.trim() || '1'; st.length = len.value;
+    if (len.value !== 'loop') st.ending = ending.value;
+    syncEnding();
     save();
     preview = null;
     try { preview = app.beatscript && app.beatscript.generate ? app.beatscript.generate(req()) : null; } catch (e) { console.warn('beatscript: generate preview', e); }
@@ -129,7 +141,7 @@ export function generateBody(panels) {
   });
 
   const body = h('div', { class: 'gen', id: 'gen' },
-    h('p', { class: 'note' }, 'The seeded generator writes a whole track from a seed, with the genre\'s rhythms, chords and song structure. No model and no sign-in: the same genre, seed and length always give the same program and CID.'),
+    h('p', { class: 'note' }, 'The seeded generator writes a whole track from a seed, with the genre\'s rhythms, chords and song structure. No model and no sign-in: the same genre, seed and length always give the same program and CID. Length loop writes a program made to repeat seamlessly: no intro or outro, and the arrange ends in loop.'),
     h('fieldset', { class: 'plain' },
       h('div', { class: 'row' }, h('label', {}, 'Genre', genre), h('label', {}, 'Length', len), h('label', {}, 'Ending', ending)),
       h('div', { class: 'row gen-seed' }, h('label', {}, 'Seed', seed), prev, next, dice),
