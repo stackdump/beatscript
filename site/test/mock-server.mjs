@@ -9,11 +9,16 @@
 // (/__push/<id>, /__state/<id>).
 //
 //   node site/test/mock-server.mjs [--port 18197] [--web site/web] [--examples site/examples] [--mock-wasm] [--csp strict|<policy>]
+//                                  [--render-delay <ms>]
 //
 // --csp sets that Content-Security-Policy (and X-Frame-Options: DENY) on every response. `strict` is the policy the page
 // needs and no more (see STRICT_CSP): the smoke run under it (`smoke.mjs --strict-csp`) is the proof that the server's
 // policy can be this tight. No `blob:` for scripts or workers, no 'unsafe-inline' for styles (the page sets styles through
 // the CSSOM, which a style-src without 'unsafe-inline' allows), nothing but 'self' to connect to.
+//
+// --render-delay (or MOCK_RENDER_DELAY_MS) holds every GET /api/render/<cid> that long before its first byte, as the real
+// server takes to start a render: the mock otherwise streams at once, which hides what a press does while it waits
+// (newcomer-slow-browser.mjs). 0 by default.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -32,6 +37,7 @@ const EXAMPLES = path.resolve(arg('examples', path.join(here, '..', 'examples'))
 const FORCE_MOCK = arg('mock-wasm', false) === true;
 const STRICT_CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const CSP = arg('csp', null) === 'strict' ? STRICT_CSP : typeof arg('csp', null) === 'string' ? arg('csp', null) : null;
+const RENDER_DELAY_MS = Math.max(0, Number(arg('render-delay', process.env.MOCK_RENDER_DELAY_MS || 0)) || 0);
 
 // ---- the checker: the real wasm if it is built, else the page's JS mock ----------------------------------------
 let M; // {check, fmt, open, share, instruments}
@@ -185,14 +191,16 @@ async function handleRender(req, res, cid, url) {
   const sr = Number(url.searchParams.get('sr')) || 44100;
   const secs = Math.min(c.seconds || 30, Number(url.searchParams.get('max')) || 40);
   renderLog.push({ cid, t: Date.now() });
+  let open = true;
+  res.on('close', () => { open = false; });
+  // the real server's time to the first byte (--render-delay): a page that gives up meanwhile (Stop) has closed the request
+  if (RENDER_DELAY_MS) { await new Promise((r) => setTimeout(r, RENDER_DELAY_MS)); if (!open) return; }
   res.writeHead(200, { 'Content-Type': 'audio/wav', 'X-Btw-Cid': cid, 'X-Btw-Seconds': String(secs), 'X-Btw-Bpm': String(c.tempo || 120), 'X-Btw-Cache': 'miss', 'Cache-Control': 'no-store', 'Transfer-Encoding': 'chunked' });
   res.write(wavHeader(sr));
   const total = Math.floor(secs * sr);
   const chunk = Math.floor(sr * 0.25);
   const pace = Number(url.searchParams.get('pace') || 60); // ms per 250 ms chunk: about 4x real time
   let done = 0;
-  let open = true;
-  res.on('close', () => { open = false; });
   while (open && done < total) {
     const n = Math.min(chunk, total - done);
     const buf = synth(p.text, c, done, n, sr);

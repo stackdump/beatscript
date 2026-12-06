@@ -26,6 +26,13 @@
   goes to the hero's Play while the hero is on, and **Skip to the editor** otherwise; it focuses its target without following
   its `#fragment`, which the page read as a program link (a `Refused` banner, and the hero hidden).
 - fit.js no longer toggles the top bar's `has-more` class, whose rule went with the always-shown menu button (`tight` stays).
+- **`site/test/newcomer-slow-browser.mjs`** (listed in `site/test/smoke.md`) runs those presses as a new visitor at 1440 x 900
+  against a mock that holds each render's first byte 1.5 s (`mock-server.mjs --render-delay <ms>` or `MOCK_RENDER_DELAY_MS`,
+  0 by default, so nothing else changes): the hero's Play shows Stop and `loading` within 200 ms and before any sound; a second
+  press stops it with no error toast and no sound after; Play plays; Play then Another one 300 ms later ends with the generated
+  track playing and no error toast; three Down keys on the focused genre picker make one generation, in the genre picked last,
+  with the focus still on the picker (where this Chrome's Down opens the list, as on macOS, the page sends Windows' and Linux'
+  keydown and change events); the skip link and See the code with Blocks saved put the focus on what shows.
 
 ### beatscript.app: a browser test for the newcomer path (2026-12-05)
 - **`site/test/newcomer-browser.mjs`** walks a new visitor's first minute on `/`, at 1440 x 900 and at 412 x 915 (touch), on the

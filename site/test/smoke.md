@@ -21,6 +21,13 @@ node site/test/landing-shots.mjs [--only phone]     a new visitor's landing (144
 node site/test/newcomer-browser.mjs [--shots DIR]   the newcomer path (1440 x 900 and 412 x 915): the hero and the top bar, Play to the
                                                        first sound and Another one (each under 3 s, printed with the time to interactive),
                                                        See the code, a reload remembering it, hide code
+node site/test/newcomer-slow-browser.mjs [--delay 1500]   the landing's presses while the server starts a render (the mock holds
+                                                       each render's first byte --delay ms): Stop and loading within 200 ms of
+                                                       Play, a second press stops quietly, Another one during Play's start plays
+                                                       the new track, three arrow keys on the genre picker make one generation
+                                                       and keep the focus, the skip link and See the code's focus
+node site/test/mock-server.mjs --render-delay 1500  (or MOCK_RENDER_DELAY_MS=1500) the mock with the real server's time to a render's
+                                                       first byte; 0 by default
 node site/test/background-browser.mjs [--seconds 30] [--mode frozen] [--without-pump]
                                                        a hidden tab keeps time (see DESIGN.md "A phone, and the page in the background")
 BEATSCRIPT_CHROME_ARGS="--disable-audio-output" ...           extra Chrome flags for every launch: a null audio sink when the sound card is busy
