@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // timeline-browser.mjs: the read-only Timeline view (js/timeline.js) in headless Chrome, against mock-server.mjs with the real wasm.
 //
-//   node site/test/timeline-browser.mjs
+//   node site/test/timeline-browser.mjs        (the mock serves the site's own CSP, style-src 'self': a style="" is a console error)
 //
 // Checks: the header's view switch has Timeline beside Code and Blocks, the three one size and shape; Timeline hides the code editor and Blocks, draws the
 // check's sections and lanes with their blocks (three examples), keeps the text and the CID, and has no editing handle; it is
@@ -30,7 +30,7 @@ let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? '  ok  ' : ' FAIL '} ${name}${!ok && detail ? `\n         ${detail}` : ''}`); if (!ok) failed++; };
 
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-const srv = spawn('node', [path.join(here, 'mock-server.mjs'), '--port', String(port), '--web', web], { stdio: ['ignore', 'ignore', 'inherit'] });
+const srv = spawn('node', [path.join(here, 'mock-server.mjs'), '--port', String(port), '--web', web, '--csp', 'strict'], { stdio: ['ignore', 'ignore', 'inherit'] });
 process.on('exit', () => { try { srv.kill('SIGKILL'); } catch { /* gone */ } });
 const base = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 80; i++) { try { if ((await fetch(`${base}/healthz`)).ok) break; } catch { /* starting */ } await sleep(100); }

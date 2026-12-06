@@ -75,12 +75,18 @@ export function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-/** A DOM element in one call: h('button', {class:'x', onclick}, 'text', child). */
+/** A DOM element in one call: h('button', {class:'x', onclick}, 'text', child). `style` is an object ({left: '4px'},
+ *  custom properties too) set through the CSSOM: the site's CSP is style-src 'self', which refuses a style="" attribute
+ *  (setAttribute('style', ...)) but not el.style. */
 export function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (k === 'class') e.className = v;
+    else if (k === 'style') {
+      if (typeof v === 'string') e.style.cssText = v;
+      else for (const [p, x] of Object.entries(v)) if (x != null) e.style.setProperty(p.startsWith('--') ? p : p.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), String(x));
+    }
     else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
     else if (k === 'text') e.textContent = v;
     else e.setAttribute(k, v === true ? '' : v);

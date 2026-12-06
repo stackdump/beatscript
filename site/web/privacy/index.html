@@ -184,9 +184,7 @@
 
 <p>In the browser the generator runs on your device. When it runs on the server instead, the server receives only those inputs.</p>
 
-<p>Earlier versions of the site had a Compose that sent a prompt to a third-party language model. That feature is gone. The request log it kept holds an identity, a salted hash of an IP address, a hash and the first 80 characters of each prompt, and usage counts, but no programs.</p>
-
-<p>That old log is kept until deleted. Your entries are deleted when you ask for your data to be deleted.</p>
+<p>Earlier versions of the site had a Compose that sent a prompt to a third-party language model. That feature is gone, and the request log it kept (an identity, a salted hash of an IP address, part of each prompt and usage counts) was deleted on 5 December 2026, with its spending records and its salt.</p>
 
 <h3 id="feedback">Feedback</h3>
 
@@ -234,7 +232,6 @@
 <tbody>
 <tr><td>Server request logs (hashed IP)</td><td>30 days, then deleted automatically</td></tr>
 <tr><td>Feedback, with the key id if it was signed</td><td>365 days, then deleted automatically. Signed feedback is deleted when you ask for your data to be deleted.</td></tr>
-<tr><td>The old Compose request log (no longer written)</td><td>Until deleted. Your entries are deleted when you ask for your data to be deleted.</td></tr>
 <tr><td>MCP token hashes</td><td>Until you revoke them, or ask for your data to be deleted</td></tr>
 <tr><td>Paired-device records</td><td>Until you unpair, or ask for your data to be deleted</td></tr>
 <tr><td>What a paired phone last reported</td><td>In memory only, while the phone is connected (about 10 minutes after it last reports)</td></tr>

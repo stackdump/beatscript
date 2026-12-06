@@ -125,7 +125,7 @@ export class Panels {
       out.push(this.legalLinks());
       return out;
     }
-    out.push(h('p', { class: 'note' }, 'Anyone can read, play, share and open programs. Signing in is for keeping your programs and for driving this page from an assistant over MCP. You prove who you are by signing a one-time message; no password and no email.'));
+    out.push(h('p', { class: 'note' }, 'Anyone can read, play, share and open programs without an account. Signing in keeps your drafts and links with you, and connects your phone to this page. There is no password and no email: a wallet or a key made in this browser is enough.'));
     const doSign = async (kind) => {
       status.replaceChildren();
       try {
@@ -141,7 +141,7 @@ export class Panels {
     out.push(wallet);
     if (!hasWallet()) out.push(h('p', { class: 'note' }, 'No wallet extension was found in this browser (an eth wallet such as MetaMask provides window.ethereum).'));
     out.push(h('button', { type: 'button', class: 'tb', onclick: () => doSign('ed25519') }, localKeyInfo() ? 'Sign in with this browser\'s key' : 'Make a browser key and sign in'));
-    out.push(h('p', { class: 'note' }, 'A browser key is an Ed25519 key made here and kept in this browser, where this page can use it to sign but nothing can read it out. It identifies you on this site only and is lost if you clear site data.'));
+    out.push(h('p', { class: 'note' }, 'A browser key is made here and stays in this browser. It works on this site only, and clearing site data loses it.'));
     const k = localKeyInfo();
     if (k) {
       out.push(h('p', { class: 'note' }, 'This browser\'s key: ', h('code', {}, `${k.slice(0, 10)}…${k.slice(-6)}`)));

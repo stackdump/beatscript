@@ -53,6 +53,8 @@ if (isMock) {
 console.log(`# server ${base} (${isMock ? 'mock' : 'real'})${MOCKWASM ? ', JS-mock wasm' : ''}${STRICT && isMock ? ', strict CSP' : ''}`);
 
 const page = await launch({ width: 1280, height: 800 });
+// every document records the CSP violations it sees (the server's policy, the mock's under --strict-csp): step 18 reads them
+await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI || ''} ${e.sourceFile || ''}:${e.lineNumber || ''}`));" });
 const T = (path2 = '') => `${base}/${path2}`;
 // a navigation that is always a real load (the same URL with a new fragment is not one)
 const fresh = async (u) => { await page.goto('about:blank'); await page.goto(u); };
@@ -242,8 +244,21 @@ try {
   // ---- 5. fmt, share, open ------------------------------------------------------------------------------------------------------------
   step = 5;
   if (want()) {
+    // right after a deploy's restart the server may answer /healthz before the page's module and /api/info do: wait for
+    // all three (and the module up in the page) before typing, so a cold server is not read as a broken share (the
+    // 4 s popover wait flaked here and rolled deploys back)
+    if (!isMock) {
+      for (let i = 0; i < 60; i++) {
+        try {
+          const ok = await Promise.all(['healthz', 'api/info', 'wasm/beatscript_bg.wasm'].map((p) => fetch(T(p), { method: p.startsWith('wasm') ? 'HEAD' : 'GET' }).then((r) => r.ok)));
+          if (ok.every(Boolean)) break;
+        } catch { /* restarting */ }
+        await sleep(1000);
+      }
+    }
     await page.goto(url());
     await ready();
+    await page.waitFor('__app.wasmOk === true', 30000).catch(() => null);
     await setText('#! btw 1\n#! name: tidy\ntempo   126  # speed\nkey  am\n\n\ndeck A:   kick x ~ x ~   |   snare ~ x ~ x\n');
     await sleep(400);
     await page.click('#btn-fmt');
@@ -262,8 +277,9 @@ try {
     await page.click('#btn-fmt');
     await sleep(200);
     check('and then says it is already in canonical form: what the server sends is what this button makes', (await text()) === formatted && /Already in canonical form/.test(await q('#toasts')), await q('#toasts'));
+    await page.waitFor('__app.report && __app.report.ok', 15000).catch(() => null);
     await page.click('#btn-share');
-    await page.waitFor('document.querySelector(".pop input")', 4000);
+    await page.waitFor('document.querySelector(".pop input")', 15000);
     const link = await page.eval('document.querySelector(".pop input").value');
     check('share shows a self-sealing link', /^https?:\/\/[^/]+\/#z[1-9A-HJ-NP-Za-km-z]{20,}\.[A-Za-z0-9_-]+$/.test(link), link.slice(0, 80));
     check('and puts it in the address bar', (await page.eval('location.hash')).startsWith('#z'));
@@ -1092,6 +1108,30 @@ try {
       check('and Alt+E shows its expansion (the note names the stored program\'s CID)', !!sn && sn.text.startsWith('⇒ ') && sn.text.endsWith(`[z…${canon.cid.slice(-8)}]`) && !/is not here/.test(await q('#toasts')), `${JSON.stringify(sn)} ${await q('#toasts')}`);
       check('a screen reader is told when the whole opens', await (async () => { await page.click('.as-exp:not(.as-lens)'); await sleep(120); const said = await q('.as-live'); await page.key('Escape'); return /^The whole expansion of z…[1-9A-HJ-NP-Za-km-z]{8}\.drop\.bass is open, \d+ lines?/.test(said); })(), await q('.as-live'));
     }
+  }
+
+  // ---- 18. the Timeline and Blocks views under the site's CSP: their positions are set through the CSSOM, never a style="" -------------------
+  // (2026-12-05: the Timeline drew every block at left 0 width 0 on beatscript.app, its style attributes refused by style-src 'self')
+  step = 18;
+  if (want()) {
+    await page.goto(url());
+    await ready();
+    await page.eval("try { localStorage.removeItem('beatscript.editorView') } catch {}; true");
+    await page.eval('__app.loadExample("trance-138", { quiet: true })', true);
+    await page.waitFor('__app.report && __app.report.ok', 8000).catch(() => null);
+    await page.click('#view-timeline');
+    await page.waitFor('document.querySelectorAll("#tl .tl-blk").length > 0', 8000).catch(() => null);
+    await sleep(200);
+    const tl = await page.eval(`(()=>{ const b=[...document.querySelectorAll('#tl .tl-blk')]; return { n: b.length, placed: b.filter(e=>e.style.left && e.style.width && e.getBoundingClientRect().width > 1).length, lefts: new Set(b.map(e=>e.style.left)).size } })()`);
+    check('Timeline draws its blocks placed and sized (left and width set, not all at one spot)', tl.n > 0 && tl.placed === tl.n && tl.lefts > 1, JSON.stringify(tl));
+    await shot(18, 'timeline-csp');
+    await page.click('#view-blocks');
+    await sleep(400);
+    await page.click('#view-code');
+    await sleep(200);
+    const v = await page.eval('window.__csp || null');
+    check('Timeline and Blocks drew with no CSP violation', Array.isArray(v) && v.length === 0, JSON.stringify(v));
+    await page.eval("try { localStorage.removeItem('beatscript.editorView') } catch {}; true");
   }
 
   // ---- 10. no console errors anywhere ----------------------------------------------------------------------------------------------------------------

@@ -146,11 +146,11 @@ export class TimelineView {
     // the section strip and the ruler
     const secs = m.sections.map((s, i) => h('div', {
       class: `tl-sec s${s.shade}`, 'data-i': String(i), title: `${s.name} · bars ${s.start + 1}–${s.start + s.bars}`,
-      style: `left:${x(s.start)};width:${w(s.bars)}`,
+      style: { left: x(s.start), width: w(s.bars) },
     }, h('span', null, s.name)));
     const every = px >= 24 ? 4 : px >= 10 ? 8 : 16;
     const ticks = [];
-    for (let b = 0; b <= m.bars; b += every) ticks.push(h('span', { class: 'tl-tick', style: `left:${x(b)}` }, b < m.bars ? String(b + 1) : ''));
+    for (let b = 0; b <= m.bars; b += every) ticks.push(h('span', { class: 'tl-tick', style: { left: x(b) } }, b < m.bars ? String(b + 1) : ''));
     const total = this.report && typeof this.report.seconds === 'number' ? mmss(this.report.seconds) : '';
     const corner = m.playsOn ? 'plays on' : `${m.songBars} bars${total ? ` · ${total}` : ''}`;
     const head = h('div', { class: 'tl-row tl-head' },
@@ -161,18 +161,18 @@ export class TimelineView {
     // the lanes
     const rows = m.lanes.map((lane) => {
       const kids = [];
-      for (const s of m.sections) kids.push(h('div', { class: `tl-band s${s.shade}`, style: `left:${x(s.start)};width:${x(s.bars)}` }));
+      for (const s of m.sections) kids.push(h('div', { class: `tl-band s${s.shade}`, style: { left: x(s.start), width: x(s.bars) } }));
       for (const b of lane.blocks) {
         kids.push(h('div', {
           class: `tl-blk k-${b.kind}`, title: b.title, 'aria-label': b.title,
-          style: `left:${x(b.start)};width:${w(b.bars)}`,
+          style: { left: x(b.start), width: w(b.bars) },
         }, h('span', null, b.label)));
       }
       for (const c of lane.chips) {
         c.at.forEach((bar, i) => {
           kids.push(h('div', {
             class: `tl-chip${i ? ' rep' : ''}${c.bars ? ' span' : ''}`, title: c.title, ...(i ? { 'aria-hidden': 'true' } : { 'aria-label': c.title }),
-            style: `left:${x(bar)}${c.bars && !i ? `;width:${w(c.bars)}` : ''}`,
+            style: { left: x(bar), width: c.bars && !i ? w(c.bars) : null },
           }, i ? null : h('span', null, c.call || c.label)));
         });
       }

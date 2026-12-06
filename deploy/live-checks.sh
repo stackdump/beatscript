@@ -330,8 +330,16 @@ for p in ("/js/app.js", "/wasm/beatscript_bg.wasm"):
     assert "cache-control: public, max-age=31536000, immutable" in h, (p, h)
 print("/sw.js lists", len(f), "files; their ?v= URLs are immutable")' "$U"
 c=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U/.well-known/assetlinks.json); echo "/.well-known/assetlinks.json $c"; case "$c" in '200 application/json'*) ;; *) echo 'assetlinks: want 200 application/json'; exit 1;; esac
-# live smoke: 5 = share (incl. the rights line linking /authorship), 13 = caret on the glyph, 14 = gutter rows
-CHROME=${CHROME:-/usr/bin/google-chrome} BEATSCRIPT_CHROME_ARGS=--disable-audio-output node site/test/smoke.mjs --server $U --only 5,13,14
+# live smoke: 5 = share (incl. the rights line linking /authorship), 13 = caret on the glyph, 14 = gutter rows,
+# 18 = the Timeline and Blocks views under the live CSP (a style="" refused by style-src 'self' fails it).
+# First the page's own assets must answer: right after the restart /healthz can be up before them, and step 5 then
+# read a cold server as a broken share popover (auto-rollbacks, 2026-12)
+for i in $(seq 1 30); do
+  ok=1; for p in / /api/info /js/app.js /wasm/beatscript_bg.wasm; do c=$(command curl -s -o /dev/null -m 10 -w '%{http_code}' $U$p || :); [ "$c" = 200 ] || ok=0; done
+  [ "$ok" = 1 ] && break; sleep 2
+done
+echo "the page's assets answer 200 (/ /api/info /js/app.js /wasm/beatscript_bg.wasm)"
+CHROME=${CHROME:-/usr/bin/google-chrome} BEATSCRIPT_CHROME_ARGS=--disable-audio-output node site/test/smoke.mjs --server $U --only 5,13,14,18
 # --- 6689/6690 reference programs ---
 curl -s -m 20 $U/docs/found-phrases.md | grep -q such-stuff-as-dreams-122-reference.beatscript; echo /docs/found-phrases.md names the such-stuff reference file
 curl -s -m 20 $U/docs/found-phrases.md | grep -q examples/beatscript/tyger-tyger-128.beatscript; echo /docs/found-phrases.md names the tyger reference file

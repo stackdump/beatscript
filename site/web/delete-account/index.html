@@ -40,7 +40,7 @@
 
 <p>This can't be undone. A deleted identity key can't be recovered by anyone.</p>
 
-<p>The Google Play build stores nothing about you on the server, except old Compose log entries (described below) if you used Compose while it existed.</p>
+<p>The Google Play build stores nothing about you on the server. (The old Compose log, the one exception, was deleted on 5 December 2026.)</p>
 
 <h2>2. On the website, yourself</h2>
 
@@ -58,8 +58,6 @@
 
 <p>Include your identity address. For a wallet sign-in, that is your wallet address (<code>0x…</code>). For a browser key, it is the key shown in the Sign in or Account panel (<code>ed25519:…</code>).</p>
 
-<p>If you used the old Compose only from the app, give the date you used it and the token you pasted. The first few characters are enough.</p>
-
 <p>You may be asked to sign a short message with your key, to prove the identity is yours before anything is deleted.</p>
 
 <h3>What is deleted</h3>
@@ -67,8 +65,6 @@
 <p>Every MCP token hash linked to your identity.</p>
 
 <p>Every paired-device record linked to your identity: the device's public key, its name and the pairing time.</p>
-
-<p>Your entries in the old Compose log, which is no longer written: prompt hash, first 80 characters, usage and cost.</p>
 
 <p>Feedback you sent signed with your key, found by its key id. Unsigned feedback carries no identity, so it can't be matched to you; quote the message and when you sent it, and it will be deleted too. All feedback is erased after 365 days.</p>
 
