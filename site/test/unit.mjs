@@ -4624,20 +4624,108 @@ test('blocks-mobile: rows are the statements, nested ones indented, a pattern a 
     { piece_id: (1 << 30) + 5, kind: 'Setting', category: 'settings', rect: R(0, 0, 90, 30), label: 'tempo 120' },
     { piece_id: 0, kind: 'Chrome', category: 'raw', rect: R(0, 0, 10, 10), label: '' },
   ];
+  // the #! header lines are no rows (they stay in the text, the CID and the code view); asked for, they are
+  assert.deepEqual(m.rowsOf(pieces, { headers: true }).map((r) => r.id), [1, 2, 4, 11, 12, 13]);
   const rows = m.rowsOf(pieces, { errIds: new Set([3]), warnIds: new Set() });
-  assert.deepEqual(rows.map((r) => r.id), [1, 2, 4, 11, 12, 13], 'statements and comment lines only; fields, the palette and chrome are not rows');
-  assert.deepEqual(rows.map((r) => r.depth), [0, 0, 0, 0, 1, 1], 'what a section holds is indented one level');
-  assert.equal(rows[1].err, true, 'a problem on a field marks its row');
-  assert.equal(rows[0].err, false);
-  const kicks = rows[2];
+  assert.deepEqual(rows.map((r) => r.id), [2, 4, 11, 12, 13], 'statements and comment lines only; the header, fields, the palette and chrome are not rows');
+  assert.deepEqual(rows.map((r) => r.depth), [0, 0, 0, 1, 1], 'what a section holds is indented one level');
+  assert.equal(rows[0].err, true, 'a problem on a field marks its row');
+  assert.equal(rows[1].err, false);
+  const kicks = rows[1];
   assert.equal(kicks.head, 'let kicks', 'the pattern is the strip, not text');
   assert.equal(kicks.strips.length, 1);
   assert.deepEqual(kicks.strips[0].cells.map((c) => c.on), [true, false, false, true]);
+  assert.deepEqual(kicks.strips[0].params, [], 'a pattern of steps names nothing');
   assert.equal(m.rowOf(rows, pieces, 3).id, 2, 'a field belongs to the row that holds it');
   assert.equal(m.rowOf(rows, pieces, 12).id, 12, 'the innermost row');
   const live = m.liveRows(rows, { sounding: [4], active: [11] });
   assert.deepEqual([...live].sort(), [11, 4]);
   assert.equal(m.liveRows(rows, null).size, 0);
+});
+
+test('blocks-params: a call\'s values are named from the language\'s signatures; its pattern argument is not', async () => {
+  const bp = await J('blocks-params.js');
+  // the same cases as the Android app's BlocksParamsTest
+  assert.deepEqual(bp.leaves('degrade(hats, 0.4, 527)'), [['hats', null], ['0.4', 'drop'], ['527', 'seed']]);
+  assert.deepEqual(bp.leaves('maybe(x, 0.5, 3)'), [['x', null], ['0.5', 'chance'], ['3', 'seed']]);
+  assert.deepEqual(bp.leaves('e(5, 8)'), [['5', 'hits'], ['8', 'steps']]);
+  assert.deepEqual(bp.leaves('euclid(3, 8, 2)'), [['3', 'hits'], ['8', 'steps'], ['2', 'rotate']]);
+  // markov's first argument is a key only when it is a word (the generator writes <markov(0.4, 2328) markov(0.4, 4679)>)
+  assert.deepEqual(bp.leaves('<markov(0.4, 2328) markov(0.4, 4679)>'), [['0.4', 'density'], ['2328', 'seed'], ['0.4', 'density'], ['4679', 'seed']]);
+  assert.deepEqual(bp.leaves('markov(am, 0.6, 9)'), [['am', 'key'], ['0.6', 'density'], ['9', 'seed']]);
+  assert.deepEqual(bp.leaves('markov(0.3)'), [['0.3', 'density']]);
+  // a group or an expression in an argument is not one value; a nested call names its own
+  assert.deepEqual(bp.leaves('every(4, [fill], backbeat)'), [['4', 'every'], ['fill', null], ['backbeat', null]]);
+  assert.deepEqual(bp.leaves('transpose(rotate([x ~], 2), 7)'), [['x', null], ['~', null], ['2', 'steps'], ['7', 'semitones']]);
+  assert.deepEqual(bp.leaves('e($i + 1, 8)').map((l) => l[1]), [null, null, null, 'steps']);
+  assert.ok(bp.leaves('wobble(0.4, 3)').every((l) => l[1] === null), 'an unknown call names nothing');
+  assert.deepEqual(bp.leaves('x ~ ~ x').map((l) => l[1]), [null, null, null, null], 'steps outside a call have no names');
+  // names only when the cells are the text's values one for one
+  assert.deepEqual(bp.paramNames('degrade(hats, 0.4, 527)', ['hats', '0.4', '527']), [null, 'drop', 'seed']);
+  assert.deepEqual(bp.paramNames('degrade(hats, 0.4, 527)', ['hats', '0.4']), [], 'split another way: no names rather than wrong ones');
+  assert.deepEqual(bp.paramNames('x ~ ~ x', ['x', '~', '~', 'x']), [], 'nothing named: no names');
+  assert.deepEqual(bp.signature('poly', ['3']), ['steps']);
+  assert.deepEqual(bp.signature('poly', ['x']), []);
+});
+
+test('blocks-mobile: the #! header is not drawn as blocks; a press where it was pans; a call\'s values are named', async () => {
+  const m = await J('blocks-mobile-model.js');
+  const R = (x, y, w, h) => ({ x, y, w, h });
+  // the shape of the workspace's layout (crates/beatscript-blocks layout.rs headers()): a hat (a piece 0 path, comment) round
+  // a Header piece per #! line, each with its text op, on top of the first stack
+  const list = {
+    bounds: R(374, 20, 885.85, 2953), focus: null, trash: R(3934, 39934, 52, 52), palette_panel: null,
+    pieces: [
+      { piece_id: 1, kind: 'Header', category: 'comment', rect: R(382, 32, 178, 18), label: '#! beatscript 2' },
+      { piece_id: 2, kind: 'Header', category: 'comment', rect: R(382, 52, 178, 18), label: '#! name: demo' },
+      { piece_id: 6, kind: 'Setting', category: 'settings', rect: R(374, 120, 120, 34), label: 'tempo 140' },
+      { piece_id: 5, kind: 'Field', category: 'value', rect: R(422, 127, 36, 20), label: '140' },
+      { piece_id: 10, kind: 'Let', category: 'structure', rect: R(374, 160, 400, 38), label: 'let h = degrade(hats, 0.4, 527)' },
+      { piece_id: 11, kind: 'Pattern', category: 'pattern', rect: R(430, 164, 300, 28), label: 'degrade(hats, 0.4, 527)' },
+      { piece_id: 12, kind: 'Field', category: 'value', rect: R(500, 168, 40, 20), label: 'hats' },
+      { piece_id: 13, kind: 'Field', category: 'value', rect: R(560, 168, 30, 20), label: '0.4' },
+      { piece_id: 14, kind: 'Field', category: 'value', rect: R(600, 168, 40, 20), label: '527' },
+      { piece_id: (2 ** 30) + 3, kind: 'Setting', category: 'settings', rect: R(0, 0, 90, 30), label: 'tempo 120' },
+    ],
+    ops: [
+      { op: 'path', piece_id: 0, category: 'comment', bbox: R(374, 20, 194, 100), d: 'M0 0' },
+      { op: 'text', piece_id: 1, x: 386, y: 45, text: '#! beatscript 2' },
+      { op: 'text', piece_id: 2, x: 386, y: 65, text: '#! name: demo' },
+      { op: 'path', piece_id: 6, category: 'settings', bbox: R(374, 120, 120, 34), d: 'M0 0' },
+      { op: 'text', piece_id: 6, x: 380, y: 140, text: 'tempo' },
+      { op: 'path', piece_id: 0, category: 'raw', bbox: R(3934, 39934, 52, 52), d: 'M0 0' },
+    ],
+  };
+  const { list: out, area } = m.withoutHeader(list);
+  assert.deepEqual(area, R(374, 20, 194, 100), 'the hat is where a press pans');
+  assert.ok(!out.pieces.some((p) => p.kind === 'Header'), 'no Header pieces');
+  assert.ok(!out.ops.some((o) => o.piece_id === 1 || o.piece_id === 2 || (o.op === 'path' && o.piece_id === 0 && o.category === 'comment')), 'neither their ops nor the hat');
+  assert.ok(out.ops.some((o) => o.op === 'path' && o.piece_id === 0 && o.category === 'raw'), 'other chrome (the trash) stays');
+  assert.equal(out.ops.length, 3);
+  assert.equal(out.bounds.y, 120, 'the bounds start below the hat');
+  assert.equal(out.bounds.y + out.bounds.h, 20 + 2953, 'and end where they did');
+  assert.equal(list.pieces.length, 10, 'the layout it was given is not changed');
+  // nothing to hide: the same list
+  const plain = { bounds: R(0, 0, 10, 10), pieces: [], ops: [] };
+  assert.equal(m.withoutHeader(plain).list, plain);
+  assert.equal(m.withoutHeader(plain).area, null);
+  // a press on the hidden header pans; on a piece, in a focus or on the palette it does not
+  assert.equal(m.onHiddenHeader(out, area, 400, 60), true);
+  assert.equal(m.onHiddenHeader(out, area, 400, 130), false, 'below the hat: the tempo');
+  assert.equal(m.onHiddenHeader({ ...out, focus: 6 }, area, 400, 60), false, 'in a focus the breadcrumb bar is there');
+  assert.equal(m.onHiddenHeader({ ...out, pieces: [...out.pieces, { piece_id: (2 ** 30) + 9, rect: R(380, 40, 60, 30) }] }, area, 400, 60), false, 'a palette piece over it');
+  assert.equal(m.onHiddenHeader(out, null, 400, 60), false);
+  // the list: no header row, and the call's values named (hats is the pattern argument: no name)
+  const rows = m.rowsOf(out.pieces);
+  assert.deepEqual(rows.map((r) => r.kind), ['Setting', 'Let']);
+  assert.deepEqual(rows[1].strips[0].params, [null, 'drop', 'seed']);
+  assert.deepEqual(rows[1].strips[0].cells.map((c) => c.label), ['hats', '0.4', '527']);
+  // the canvas: a value's name where it is edited
+  assert.equal(m.fieldParam(out.pieces, 13), 'drop');
+  assert.equal(m.fieldParam(out.pieces, 14), 'seed');
+  assert.equal(m.fieldParam(out.pieces, 12), null, 'a pattern argument');
+  assert.equal(m.fieldParam(out.pieces, 5), null, 'a value outside a call');
+  assert.equal(m.fieldParam(out.pieces, 999), null);
 });
 
 test('blocks-mobile: the sheet dismisses on a swipe down, its camera fits the width, the back chip says where it goes', async () => {

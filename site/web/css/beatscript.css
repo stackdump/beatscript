@@ -596,6 +596,7 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .blk-zoom { position: absolute; right: 10px; top: 10px; /* the workspace draws its bin at the bottom right */ z-index: 3; display: flex; gap: 4px; }
 .blk-zoom .tb { min-width: 30px; justify-content: center; background: var(--panel); }
 .blk-hint { position: absolute; z-index: 6; max-width: min(360px, calc(100% - 24px)); padding: 6px 10px; border-radius: 5px; background: #1c2340; border: 1px solid var(--line-2, #2a3350); color: #dfe6ff; font-size: 13px; line-height: 1.5; }
+.blk-hint-name { color: #ffd23f; font: 700 12px var(--mono, monospace); }
 .blk-hint-link { all: unset; cursor: pointer; margin: 0 2px; padding: 1px 6px; border-radius: 4px; border: 1px solid #ffd23f; color: #ffd23f; font-family: var(--mono, monospace); font-size: 12px; }
 .blk-hint-link:hover, .blk-hint-link:focus-visible { background: #ffd23f; color: #10162a; }
 .blk-field { position: absolute; z-index: 5; box-sizing: border-box; padding: 2px 8px; border-radius: 5px; border: 2px solid #ffd23f; background: #10162a; color: #fff; font-family: var(--mono, monospace); outline: none; }
@@ -676,6 +677,12 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .blk-cell.lg { font-size: 8px; letter-spacing: -.4px; }
 .blk-cell:nth-child(4n+1) { margin-left: 2px; }
 .blk-cell.on { background: #fff; }
+/* a call's values: a chip per value, its parameter's name over it (blocks-params.js); a pattern argument has no name */
+.blk-strip.blk-params { gap: 4px; flex-wrap: wrap; }
+.blk-param { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 34px; padding: 2px 7px; border-radius: 4px; background: #fff; color: #10162a; font: 700 11px/1.2 var(--mono, monospace); font-style: normal; white-space: nowrap; }
+.blk-param small { font: 600 9px/1.2 var(--sans, system-ui, sans-serif); color: #4a5470; letter-spacing: .02em; }
+.blk-param.bare { background: rgba(255,255,255,.14); color: var(--ink); justify-content: flex-end; }
+.blk-m[data-theme="b"] .blk-param { border-radius: 0; background: #c6ff00; }
 .blk-m-menu { position: absolute; right: 6px; top: calc(100% - 4px); z-index: 5; display: flex; flex-direction: column; min-width: 180px; padding: 4px; gap: 2px; border-radius: 8px; background: #10162a; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 8px 22px rgba(0,0,0,.55); }
 .blk-m-menu .tb { min-height: 48px; justify-content: flex-start; padding: 0 14px; font-size: 15px; }
 .blk-m-menu .tb.danger { color: #ff8a8a; }

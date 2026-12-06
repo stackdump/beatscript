@@ -3,7 +3,7 @@
 
 ## Unreleased
 
-### beatscript.app: the status says playing, the source behind a gear, drawers that lead with their action (2026-12-05)
+### beatscript.app: the status says playing, the source behind a gear, drawers that lead with their action, Blocks without the header (2026-12-05)
 - **The drawers lead with their action; the rest is under Details.** Each of share, open, export, mobile and MCP shows its plain
   action first and keeps everything else in a closed **Details** toggle (`Panels.more`, a `<details class="more">` that a
   re-render under an open panel keeps as it was left). **Share this track**: Copy link (focused, and the link is still copied
@@ -31,6 +31,16 @@
   `span#h-sec` at 360 and 412). On a phone it is its glyph (✕, `aria-label` "Hide code", the title unchanged); the header's empty
   state takes no gap and the view switch sits right; at 360 the gaps are 6 px, the switch's buttons a little narrower and the
   section's ▸ is not drawn. The idle header says `stopped`, not `not playing` (as the Android app's does).
+- **Blocks: the `#!` header lines are not blocks, and a call's values are named.** The workspace draws the header as a hat on
+  top of the first stack; the page takes the hat and its lines out of the display list (`blocks-mobile-model.js`
+  `withoutHeader`, as the Android app's `BlocksList.withoutHeader`), so the canvas starts at the program and the phone's list
+  has no header rows. The lines stay in the text and the CID, and the code view shows them. The start camera moves down by
+  what the hat took, so there is no empty band; a press where the hat was pans (`onHiddenHeader`); a statement still drops
+  above the first one. In the phone's list a call's values are chips with their parameter's name over the value
+  (`degrade(hats, 0.4, 527)` shows `hats`, `drop 0.4`, `seed 527`; a pattern argument has no name), from the language's
+  signatures in `js/blocks-params.js` (the same table and tokenizer as the Android app's `BlocksParams`; a strip the workspace
+  split another way gets no names rather than wrong ones). On the canvas the name is the field editor's label and a line over
+  its hint, and the pointer's title over the value. `rowsOf` takes `headers: true` for the old rows.
 
 ### beatscript.app: a short top bar, one generate drawer, notes that are not problems (2026-12-05)
 - **Notes are not problems.** A diagnostic of severity info, note, hint or style (the generator's notices, such as
