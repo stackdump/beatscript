@@ -6,6 +6,7 @@ mod export;
 mod files;
 mod listen;
 mod mix;
+mod phrases;
 #[cfg(test)]
 mod radio_listen;
 mod lsp;
@@ -25,6 +26,9 @@ usage: beatscript <command> [options]
                                          with --same-as, a `same_as` field: is the other program (a file, or a share link that
                                          carries its text) the same song, by its nets; with --expand, each entry of refs carries
                                          its expansion (the BeatScript the reference is written out as)
+  phrases      FILE.wav [--name N] [--bpm B --downbeat S] [--phrase BARS]  a recording's phrases (from its loudness on its
+                                         beat grid: a quiet start, 8-bar phrases, dips, the most repeated one as the hook) as
+                                         `cue N.PLACE at bar K` lines to paste into a program (docs/beatscript/audio.md)
   diff         A B                       are A and B (each a file or a share link) the same song, and if not, what changed in
                                          music: same_as's report with its `diff` (song settings, arrangement, transforms, notes)
   same-as      [--file F | -]            {\"a\": text, \"b\": text} as JSON in; are they the same song (by their nets), as JSON
@@ -236,6 +240,7 @@ fn run(args: &[String]) -> Result<(), String> {
             let [a, b] = o.positional.as_slice() else { return Err("diff takes two programs: beatscript diff A B (each a file or a share link)".into()) };
             out(&beatscript_api::same_as_json(&other_program(a)?, &other_program(b)?))
         }
+        "phrases" => out(&phrases::run(rest)?),
         "instruments" => out(&beatscript_api::instruments_json()),
         "cheatsheet" => out(&beatscript_api::cheatsheet()),
         "selftest" => selftest::run(),

@@ -52,6 +52,27 @@ const A_DECK: &[Action] = &[
             Param::new("on", "boolean", "true mutes the part (default), false lets it sound"),
             Param::new("solo", "boolean", "true: only this role sounds, the deck's other parts are muted"),
         ]),
+    Action::new("stems", "load a split track's stems as layers of this deck (docs/STEMS-DECK.md): a stems folder by `path` (drums.wav, bass.wav, other.wav, vocals.wav; or the *_<stem>_<bpm>bpm.wav names; a provenance.json gives the tempo and key), or a stems set by its manifest's `asset` CID (what a BeatScript tail writes). One playhead, each layer its own buffer: tempo, pitch, key lock, loops, cues, seek and sync apply to all of them together; `role`, `mute_part` and the STEMS buttons mute and solo layers, `stem_select` rotates to one (in phase, on the beat with quantize on), `stem_level` sets one's level. Decodes off the window's thread: `deck state` shows `stems` when it lands", Effect::Write)
+        .with(&[
+            Param::new("path", "string", "a stems folder on this machine"),
+            Param::new("asset", "string", "a stems set's manifest CID (sha256:...)"),
+            Param::new("bpm", "number", "the tempo, when the provenance does not say (default: the provenance's, the file names', else measured)"),
+            Param::new("key", "string", "\"A minor\", \"8A\"; default: the provenance's, else detected on the pitched stems"),
+        ])
+        .probe(r#"{"path":"/no/such/stems"}"#),
+    Action::new("stem_level", "one layer's level on a stems deck: drums, bass, other or vocals (or a role of one: kick, melody ...), 0 to 2, 1 as split. A BeatScript tail writes it as `control: do deck stem_level deck=A stem=drums value=0.5`", Effect::Write)
+        .with(&[
+            Param::new("stem", "string", "drums, bass, other or vocals (or a role: kick, snare, hihat, clap, bass, melody, harmony, arp)").req(),
+            Param::new("value", "number", "0 to 2 (1: as split)").req(),
+        ])
+        .probe(r#"{"stem":"drums","value":1}"#),
+    Action::new("stem_select", "switch a stems deck to one layer: drums, bass, other or vocals (or a role of one) sounds alone and the others are muted, not stopped (one playhead, so switching back is in phase); add=true takes that layer in or out of what sounds instead, so several can be layered. Lands on the deck's next beat or bar line when quant says so (default: the deck's quantize) and the deck is playing, else now. Also the deck panel's stem buttons (shift-click: add) and the bindable `stemSelect` pad target. A BeatScript tail writes it as `control: do deck stem_select deck=A stem=drums quant=beat`", Effect::Write)
+        .with(&[
+            Param::new("stem", "string", "drums, bass, other or vocals (or a role: kick, snare, hihat, clap, bass, melody, harmony, arp)").req(),
+            Param::new("add", "boolean", "true: take this layer in or out of what sounds (default false: it alone sounds)"),
+            Param::new("quant", "string", "now, beat or bar (default: the deck's quantize)"),
+        ])
+        .probe(r#"{"stem":"drums"}"#),
     Action::new("copy", "copy the other deck onto this one", Effect::Write),
 ];
 
@@ -1252,6 +1273,7 @@ pub(super) const NOUNS: &[Noun] = &[
          own steps too), jump (beats: negative is back; a beat jump in the deck's place in the \
          beat: a sample deck by its grid, a net deck in whole steps on its next bar line while it \
          plays; refused with why: no grid, past the song's end), seek (seconds, from_seconds?), scratch (seconds net, beats?, strokes?, duration?, position?: a jog gesture), \
+         stems (asset: a stems set's manifest CID | path; bpm?, key?: a split track as synchronized layers of one deck), stem_level (stem, value 0-2), stem_select (stem, add?, quant? now|beat|bar: one layer alone, the others muted in phase, or add=true one in or out; a BeatScript `deck A: eden vocals` lowers to it), \
          role (role, on), macro (id: a net macro), master_macro (id, bars?), stinger (hit: 1-4), panic, rewind, \
          focus, sound (palette: an id or null = the default | step: ±n along the playable ones; \
          neither lists them: the track's whole sound from a palette, the same song from the next \
@@ -1261,7 +1283,7 @@ pub(super) const NOUNS: &[Noun] = &[
          at its tempo and place in the song; start=top: the net from its start, as a recorded \
          load), mute_part (role, on?, solo?: one part of the net, by role, muted or let sound; solo=true \
          sounds only that role: a BeatScript `deck B: mute bass`, and a timeline lane's M and S). Returns the deck's state after.",
-        schema: r#"{"type":"object","properties":{"deck":{"type":"string","enum":["A","B"]},"action":{"type":"string"},"on":{"type":"boolean"},"genre":{"type":"string"},"seed":{"type":"number"},"structure":{"type":"string","description":"loop (endless) or minimal|standard|extended|ab|drop|build|jam"},"spec":{"type":"string"},"path":{"type":"string"},"asset":{"type":"string","asset":true,"description":"file, library_load: an audio file or loop by its content address, sha256:<64 hex> of its bytes (asset-bearing: the program that names it is private, never shared, and a machine without the file refuses it by CID)"},"delta":{"type":"integer"},"bpm":{"type":"number"},"value":{"type":"number"},"ratio":{"type":"number"},"align":{"type":"string","enum":["beat","bar"]},"index":{"type":"integer"},"slot":{"type":"integer"},"op":{"type":"string"},"beats":{"type":"number"},"seconds":{"type":"number"},"from_seconds":{"type":"number","description":"seek: where the playhead was (the record; the seek goes to `seconds`)"},"strokes":{"type":"integer","description":"scratch: direction changes of the platter"},"duration":{"type":"number","description":"scratch, nudge: how long the gesture lasted, in seconds (the record)"},"position":{"type":"number","description":"scratch: the deck's beat when the platter began to turn"},"role":{"type":"string"},"solo":{"type":"boolean","description":"mute_part: only this role sounds"},"id":{"type":"string"},"bars":{"type":"integer"},"palette":{"type":["string","null"],"description":"sound palette id (studio, synth, synthwave, jazz, …); null = the default"},"step":{"type":"integer","description":"sound: move ±n palettes"},"from":{"type":"string","enum":["A","B"]},"to":{"type":"string","enum":["A","B"]},"start":{"type":"string","enum":["bar","top"]}},"required":["action"]}"#,
+        schema: r#"{"type":"object","properties":{"deck":{"type":"string","enum":["A","B"]},"action":{"type":"string"},"on":{"type":"boolean"},"genre":{"type":"string"},"seed":{"type":"number"},"structure":{"type":"string","description":"loop (endless) or minimal|standard|extended|ab|drop|build|jam"},"spec":{"type":"string"},"path":{"type":"string"},"asset":{"type":"string","asset":true,"description":"file, library_load: an audio file or loop by its content address, sha256:<64 hex> of its bytes (asset-bearing: the program that names it is private, never shared, and a machine without the file refuses it by CID)"},"delta":{"type":"integer"},"bpm":{"type":"number"},"value":{"type":"number"},"ratio":{"type":"number"},"align":{"type":"string","enum":["beat","bar"]},"index":{"type":"integer"},"slot":{"type":"integer"},"op":{"type":"string"},"beats":{"type":"number"},"seconds":{"type":"number"},"from_seconds":{"type":"number","description":"seek: where the playhead was (the record; the seek goes to `seconds`)"},"strokes":{"type":"integer","description":"scratch: direction changes of the platter"},"duration":{"type":"number","description":"scratch, nudge: how long the gesture lasted, in seconds (the record)"},"position":{"type":"number","description":"scratch: the deck's beat when the platter began to turn"},"role":{"type":"string"},"solo":{"type":"boolean","description":"mute_part: only this role sounds"},"stem":{"type":"string","description":"stem_level, stem_select: drums, bass, other or vocals (or a role of one)"},"add":{"type":"boolean","description":"stem_select: take this layer in or out of what sounds"},"quant":{"type":"string","enum":["now","beat","bar"],"description":"stem_select: when the switch lands (default: the deck's quantize)"},"key":{"type":"string","description":"stems: the key, when the provenance does not say"},"id":{"type":"string"},"bars":{"type":"integer"},"palette":{"type":["string","null"],"description":"sound palette id (studio, synth, synthwave, jazz, …); null = the default"},"step":{"type":"integer","description":"sound: move ±n palettes"},"from":{"type":"string","enum":["A","B"]},"to":{"type":"string","enum":["A","B"]},"start":{"type":"string","enum":["bar","top"]}},"required":["action"]}"#,
         params: &[],
         aliases: &[],
         local: false,

@@ -371,6 +371,56 @@ pub enum SampleKind {
     Sample,
     /// `loop "NAME-OR-HASH" as NAME`: an Apple Loop.
     Loop,
+    /// `let NAME = stems "sha256:HEX" bpm 133.47 key dm`: a split track (a stems set's manifest), played on a deck
+    /// (audio.rs, docs/beatscript/audio.md).
+    Stems,
+    /// `let NAME = audio "sha256:HEX" bpm 120`: one audio file (a track, a library loop) played on a deck (audio.rs).
+    Audio,
+}
+
+impl SampleKind {
+    /// A source a deck plays (`stems`, `audio`), not a sound an instrument or the loop row plays.
+    pub fn on_deck(self) -> bool {
+        matches!(self, SampleKind::Stems | SampleKind::Audio)
+    }
+}
+
+/// What an audio value says of its source's grid: `bpm 133.47 key dm offset 0.12s` (audio.rs). All optional; `bpm` is what a
+/// cue point in bars needs, `offset` where the source's bar 1 starts (seconds, default 0).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AudioMeta {
+    pub bpm: Option<Num>,
+    pub key: Option<Word>,
+    pub offset: Option<Num>,
+    /// `keylock`: played at the program's tempo by a time stretch that keeps its pitch (the booth's `key tempo`).
+    pub keylock: bool,
+}
+
+/// Where a cue point is: bars of the source's grid (`at bar 33 beat 2`) or seconds into the file (`at 86.077s`).
+#[derive(Clone, Debug, PartialEq)]
+pub enum CueAt {
+    Pos(crate::dur::Pos),
+    Secs(Num),
+}
+
+impl CueAt {
+    pub fn canonical(&self) -> String {
+        match self {
+            CueAt::Pos(p) => p.canonical(),
+            CueAt::Secs(n) => format!("{}s", crate::audio::secs_text(n.value)),
+        }
+    }
+}
+
+/// `deck A: eden vocals @verse`: a deck plays an audio value (audio.rs): its name, the stems that sound (none: all of them),
+/// and the cue point it starts at (none: the top of the file). Lowered to registry calls before the compiler reads it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AudioPlay {
+    pub name: Word,
+    pub stems: Vec<Word>,
+    /// The cue point's name, without its `@`.
+    pub cue: Option<Word>,
+    pub span: Span,
 }
 
 /// `cue SOURCE.NAME at bar N [beat B]`: a cue point, a named position in a sample the program declares (the DJ tier). A
@@ -381,8 +431,8 @@ pub struct CueDecl {
     pub source: Word,
     /// The cue point's name: `jump SOURCE.NAME` goes there.
     pub name: Word,
-    /// Where it is in the source, bars and beats from its first bar line.
-    pub at: crate::dur::Pos,
+    /// Where it is in the source: bars and beats from its first bar line, or seconds into the file.
+    pub at: CueAt,
 }
 
 /// The four DJ stems (docs/dj-language.md "Stems"): `mute | unmute | solo` take one.
@@ -407,6 +457,8 @@ pub struct SampleDecl {
     pub license: Option<Word>,
     /// `else VOICE`: an original stand-in voice.
     pub otherwise: Option<Word>,
+    /// `bpm`, `key`, `offset` of an audio value (`stems`, `audio`); default for the others.
+    pub meta: AudioMeta,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -535,6 +587,8 @@ pub enum Body {
     Mix(crate::mixmoves::MixBlock),
     /// `sing "robots on the road" on melody voice=alto`: typed lyrics sung on a part's notes (sing.rs).
     Sing(crate::sing::SingCall),
+    /// `deck A: eden vocals @verse`: a deck plays an audio value (audio.rs).
+    Audio(AudioPlay),
 }
 
 impl Body {
@@ -561,7 +615,7 @@ impl Body {
             Body::Do(d) => Some(d.noun.text.as_str()),
             Body::Duck(_) => Some("duck"),
             Body::Mix(_) => Some("mix"),
-            Body::Parts(_) | Body::Invoke(_) | Body::Sing(_) => None,
+            Body::Parts(_) | Body::Invoke(_) | Body::Sing(_) | Body::Audio(_) => None,
         }
     }
 }

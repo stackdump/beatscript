@@ -1,0 +1,31 @@
+#! beatscript 2
+#! name: Audio stems on a deck
+#! genre: techno
+#! license: CC0-1.0
+# Audio as notation (docs/beatscript/audio.md): a stems set on deck A, arranged by the sections like the net on deck B.
+# The content address is a stand-in: no file has it, so a booth answers "missing asset" by CID. Put the CID of a stems set
+# you may give away in its place (license cc0 says you may), or drop the license and add `use restricted` for your own.
+tempo 133.47
+key dm
+let eden = stems "sha256:0e5f3a1c9b2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f" bpm 133.47 key dm license cc0
+cue eden.verse at 86.077s
+cue eden.hook at 105.958s
+cue eden.outro at bar 64
+let acid = d2 d2! ~ d3^ f2 ~ d2 c3^ d2 ~ a2! d2 ~ f2^ g2 d2
+let acid2 = d2 ~ d3! d2 ~ f3^ d2 ~ a2 a2! ~ c3^ d2 ~ g2! f2^
+section intro 8 bars {
+  deck B: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ | bass <acid acid2> inst=acid
+  master: filter lp 600 -> 16000 over 8 bars
+}
+section groove 16 bars {
+  deck A: eden vocals @verse
+  at bar 8: deck A: eden vocals+other @hook
+  deck B: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ | bass <acid acid2> inst=acid
+}
+section break 8 bars {
+  at bar 0 for 4 bars: deck A: eden drums+bass @outro
+  deck B: hihat x x ~ x x x ~ x x x ~ x x x ~ x | bass acid2 inst=acid
+  master: filter hp 1200 -> 20 over 8 bars
+}
+arrange intro groove break
+loop

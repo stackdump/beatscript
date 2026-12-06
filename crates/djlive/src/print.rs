@@ -393,6 +393,7 @@ pub fn stmt(s: &Stmt) -> String {
             let else_ = d.otherwise.as_ref().map_or(String::new(), |v| format!(" else {}", v.text));
             match d.kind {
                 crate::ast::SampleKind::Loop => format!("loop {} as {}{else_}", quoted(&d.src.text), d.name.text),
+                crate::ast::SampleKind::Stems | crate::ast::SampleKind::Audio => crate::audio::print_decl(d),
                 crate::ast::SampleKind::Sample => {
                     let tag = d.license.as_ref().and_then(|w| crate::assets::AssetRights::parse(&w.text)).unwrap_or(crate::assets::AssetRights::RestrictedPrivate);
                     format!("sample {} from {} license {}{else_}", d.name.text, quoted(&d.src.text), tag.id())
@@ -500,6 +501,7 @@ pub fn line(l: &Line) -> String {
         Body::Action(a) => s.push_str(&action(a)),
         Body::Do(d) => s.push_str(&do_call(d)),
         Body::Sing(c) => s.push_str(&crate::sing::print_call(c)),
+        Body::Audio(a) => s.push_str(&crate::audio::print_play(a)),
         Body::Invoke(i) => {
             s.push_str(&format!("{}({})", i.name.text, i.args.iter().map(|a| source_tokens(a)).collect::<Vec<_>>().join(", ")));
         }

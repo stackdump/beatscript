@@ -339,10 +339,11 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
             // (`sample` and `use restricted` are of a program that is never public: the page checks them, it cannot play them;
             // `use SOURCE as NAME` only names what a program can write in place, and BEATSCRIPT.md teaches it: the sheet is at its cap)
             // (the DJ tier's `cue` and `STEM` are the booth's, as its `[booth]` alternatives of `action` are: the closing note names them)
-            "MOVE" | "SPEC" | "import" | "sample" | "license" | "use" | "use_source" | "cue" | "STEM" => continue,
+            // (an audio value and the deck line that plays it are the booth's too: the browser has no sample deck)
+            "MOVE" | "SPEC" | "import" | "sample" | "license" | "use" | "use_source" | "cue" | "STEM" | "play" | "stems" | "audio" | "secs" => continue,
             // (the audio row is the booth's, `row: clip NAME`: the browser has no loop row; a placed part and part mute play everywhere)
             "cparam" => continue,
-            "headed" => lines.retain(|(c, _)| !c.contains("\"row\" \":\" \"clip\"")),
+            "headed" => lines.retain(|(c, _)| !c.contains("\"row\" \":\" \"clip\"") && !c.contains("\":\" play")),
             // (`engine` is what the control deck takes: the booth's lines, and a timed `tempo`)
             "action" | "engine" => {
                 lines.retain(|(c, note)| !booth_alt(c) && !note.as_deref().is_some_and(|n| n.contains("[booth]")));
@@ -359,7 +360,7 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
             _ => {}
         }
         for (i, (code, comment)) in lines.iter().enumerate() {
-            let code = code.replace("| import | end", "| end").replace("| sample | cue | use | set", "| set").replace("| sample | use | set", "| set");
+            let code = code.replace("( audio | sexpr", "( sexpr").replace("| import | end", "| end").replace("| sample | cue | use | set", "| set").replace("| sample | use | set", "| set");
             let line = if i == 0 { format!("{name} = {code}") } else { format!("    {code}") };
             out.push_str(&squeeze(&line));
             if let Some(c) = comment.as_ref().filter(|c| c.len() <= LONG) {

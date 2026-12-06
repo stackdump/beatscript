@@ -1278,7 +1278,7 @@ pub(crate) struct Compiler<'a> {
     /// Every `sing` line's windows, for the constraints (constraint.rs): the same whatever the host.
     pub(crate) sing_lines: Vec<crate::sing::SingLine>,
     /// The cue points the program declares, `(sample, name) -> where` (`cue tune.drop at bar 32`, the DJ tier).
-    pub(crate) cues: BTreeMap<(String, String), crate::dur::Pos>,
+    pub(crate) cues: BTreeMap<(String, String), crate::ast::CueAt>,
     /// Does the program use a construct of the DJ tier (a cue point, a stem, a deck's loop or jump)? check says `needs: booth`.
     pub(crate) booth: bool,
     /// The program's samples and loops by name, `name -> src` (`sha256:HEX` once the file is found): what `row: clip NAME` names (X2).
@@ -1347,7 +1347,7 @@ impl<'a> Compiler<'a> {
                 self.err(Diagnostic::error(c.name.span, format!("`{}.{}` is a cue point already, at {}", c.source.text, c.name.text, was.canonical())).help("give this one another name, or keep one of the two"));
                 continue;
             }
-            self.cues.insert(k, c.at);
+            self.cues.insert(k, c.at.clone());
         }
     }
 
@@ -2215,7 +2215,7 @@ impl<'a> Compiler<'a> {
         } else if snapped {
             self.diags.push(
                 Diagnostic::warning(part.pattern.span, format!("`{}` does not divide the bar into sixteenths; its hits snap to the nearest one", print::seq(&written.pattern)))
-                    .help("steps count 4, 8, 16 fit exactly; 3 or 5 or 6 per bar snap"),
+                    .help("steps count 4, 8, 16 fit exactly; 3 or 5 or 6 per bar snap. For a roll faster than sixteenths (a trap hat), ratchet one step: `x:2`, `x:3` or `x:4` plays that many hits inside it"),
             );
         }
         // what `check` says of the Euclidean terms the ontology names (F6) and of every chance term (F7)
