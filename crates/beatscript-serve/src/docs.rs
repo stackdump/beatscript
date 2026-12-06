@@ -84,6 +84,14 @@ const MARKS_PATH: &str = "/docs/marks";
 const MARKS_TITLE: &str = "Drafts and marks";
 const MARKS_BLURB: &str = "Build a few drafts, listen for a while, and press the heart (Mark this) where you want to change something: the mark opens the editor at that bar. The web editor and the Android app share them through your account; a private program's never leave its device.";
 const POLISH_BLURB: &str = "The listen loop: check, listen, change one line, listen again with compare. What listen measures (bands, clashes, true peak, loudness range, width), the delivery targets, the order of fixes and the BeatScript lines that make each one.";
+/// Start here: a person's first five minutes (docs/beatscript/start-here.md): press Play, change the tempo, hear it, then where
+/// to go next. The docs index's first card, ahead of the cheat sheet, whose page links it in one line at its top
+/// ([`START_LINE`]); `/docs/start-here` and its markdown, its JSON-LD, llms.txt and the sitemap. Built in, like the forms.
+/// The Android app's own Start here (its in-app docs) says the same with the app's controls.
+const START_MD: &str = include_str!("../../../docs/beatscript/start-here.md");
+/// The line the cheat sheet's page has under its title. Only the page: `/docs/cheatsheet.md` is the compact grammar a model
+/// reads (generated from BEATSCRIPT.md, under its 32 KB cap), and stays as it is generated.
+const START_LINE: &str = "New to BeatScript? [Start here](/docs/start-here): press Play, change one number, hear it.";
 
 /// Who authored a program and what rights it has (docs/AUTHORSHIP.md, `beatscript_serve::rights`): `/authorship` and
 /// `/authorship.md`, listed in the docs index, its JSON-LD and llms.txt.
@@ -136,8 +144,9 @@ struct Page {
     blurb: &'static str,
 }
 
-const PAGES: [Page; 4] = [
-    Page { slug: "cheatsheet", raw: "/docs/cheatsheet.md", title: "Cheat sheet", blurb: "The language on one page: the compact grammar. Read this first." },
+const PAGES: [Page; 5] = [
+    Page { slug: "start-here", raw: "/docs/start-here.md", title: "Start here", blurb: "New to BeatScript? Press Play, change one number and hear the change. Then where to go next." },
+    Page { slug: "cheatsheet", raw: "/docs/cheatsheet.md", title: "Cheat sheet", blurb: "The language on one page: the compact grammar." },
     Page { slug: "language", raw: "/docs/BEATSCRIPT.md", title: "Language reference", blurb: "Grammar (EBNF), mini-notation, control lines, evolve, canonical form and share links." },
     Page { slug: "arrange", raw: "/docs/arrange.md", title: "Arrange mutations", blurb: "`arrange { }`: mutations between sections that rewrite patterns as the song goes, deterministic and seeded by the program's CID." },
     Page { slug: "api", raw: "/docs/api.md", title: "API reference", blurb: "Every HTTP route, sign-in and tokens, the seeded generator, render streaming, sessions and the MCP tools, with examples." },
@@ -234,8 +243,8 @@ fn heading_id(text: &str, seen: &mut HashMap<String, ()>) -> String {
     }
 }
 
-/// `^(?:https?://[^/#?]+)?/docs/(BEATSCRIPT|BTW|cheatsheet|api|arrange)\.md(#[^\s]*)?$` → `/docs/<slug><#frag>` (BTW.md is the
-/// language reference's name before the rename).
+/// `^(?:https?://[^/#?]+)?/docs/(BEATSCRIPT|BTW|cheatsheet|api|arrange|start-here)\.md(#[^\s]*)?$` → `/docs/<slug><#frag>` (BTW.md
+/// is the language reference's name before the rename).
 fn rewrite_doc_link(dest: &str) -> Option<String> {
     let mut rest = dest;
     for scheme in ["https://", "http://"] {
@@ -255,6 +264,7 @@ fn rewrite_doc_link(dest: &str) -> Option<String> {
         "cheatsheet" => "cheatsheet",
         "api" => "api",
         "arrange" => "arrange",
+        "start-here" => "start-here",
         _ => return None,
     };
     if !(tail.is_empty() || (tail.starts_with('#') && !tail.chars().any(char::is_whitespace))) {
@@ -711,7 +721,9 @@ impl Docs {
 
     fn page_src(&self, slug: &str) -> Option<String> {
         match slug {
-            "cheatsheet" => self.cheatsheet(),
+            "start-here" => Some(START_MD.to_string()),
+            // the page (not the markdown) says where a newcomer starts, in one line under its title
+            "cheatsheet" => self.cheatsheet().map(|s| with_start_line(&s)),
             "language" => self.read_doc("BEATSCRIPT.md"),
             "arrange" => self.read_doc("arrange.md"),
             "api" => self.api_md(),
@@ -790,7 +802,7 @@ impl Docs {
         b.push_str("<li><a href=\"/ontology/\">Ontology</a>: the BeatScript ontology, the vocabulary behind BeatScript (genres, grooves, rhythms, sections, the engine, the language's own terms), as Turtle, JSON-LD, SPARQL and MCP. Derived from the bitwrap ontology 0.2.0, it evolves on its own</li>\n");
         b.push_str("<li><a href=\"/\">The editor</a></li>\n</ul>\n");
         b.push_str(&format!("<script type=\"application/ld+json\">{}</script>\n", script_json(&self.index_ld(&nav))));
-        Bytes::from(shell("Docs", "BeatScript docs: the cheat sheet, the language reference and the API reference.", &format!("{}/docs/", self.public), "", "", &nav, &[], &b))
+        Bytes::from(shell("Docs", "BeatScript docs: start here, the cheat sheet, the language reference and the API reference.", &format!("{}/docs/", self.public), "", "", &nav, &[], &b))
     }
 
     /// The answer for `path`, None when it is not a docs route.
@@ -900,6 +912,7 @@ impl Docs {
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
             "/docs/cheatsheet.md" => body(MD, self.cheatsheet()),
+            "/docs/start-here.md" => body(MD, Some(START_MD.to_string())),
             "/docs/api.md" => body(MD, self.api_md()),
             "/docs/assets/docs.css" => Some(self.src("assets/docs.css").map_or(Answer::NotInstalled, |b| Answer::Body("text/css; charset=utf-8", Bytes::from(b), None, true))),
             "/docs/assets/docs.js" => Some(self.src("assets/docs.js").map_or(Answer::NotInstalled, |b| Answer::Body("text/javascript; charset=utf-8", Bytes::from(b), None, true))),
@@ -963,7 +976,7 @@ impl Docs {
         matches!(
             path,
             "/llms.txt" | "/llms-full.txt" | "/docs/BEATSCRIPT.md" | "/docs/BTW.md" | "/docs/cheatsheet.md" | "/docs/api.md" | "/docs/assets/docs.css" | "/docs/assets/docs.js" | "/docs/" | "/docs/cheatsheet" | "/docs/language" | "/docs/api" | "/docs/arrange.md" | "/docs/arrange" | "/schema" | "/schema.jsonld" | "/schema.md" | "/docs/open-data" | "/docs/open-data.md" | "/grammar" | "/grammar.ebnf" | "/grammar.css" | "/lineage.css" | "/mcp.css" | "/authorship" | "/authorship.md" | "/phrasebook" | "/docs/found-phrases" | "/docs/found-phrases.md" | "/docs/forms" | "/docs/forms.md" | "/themes"
-                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/polish" | "/docs/polish.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md"
+                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/polish" | "/docs/polish.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md"
         )
     }
 
@@ -990,6 +1003,7 @@ impl Docs {
         if self.cheatsheet().is_some() {
             b.push_str(&format!("- [cheatsheet.md]({p}/docs/cheatsheet.md): the compact grammar; read this first\n"));
         }
+        b.push_str(&format!("- [Start here]({p}/docs/start-here.md): the page for a person new to BeatScript, not for writing programs: press Play on beatscript.app, change one number (the tempo) and hear it, then where to go next ([page]({p}/docs/start-here))\n"));
         b.push_str(&format!("- [Found phrases]({p}{FOUND_PATH}.md): the technique for sung lines: borrow public-domain text for its shape, pick a line for its meter (trochees chant on the kick, iambs lilt on the offbeat, anapests and dactyls want a triplet feel, shanties call and respond), keep the vocal low, cycle it buried and spotlit, cross it onto the drums with xfer, fix pronunciation with phoneme escapes ([page]({p}{FOUND_PATH}))\n"));
         b.push_str(&format!("- [Forms]({p}{FORMS_PATH}.md): arrange shapes from classical music: quodlibet (themes take turns and cross-morph), passacaglia (a fixed ground under cumulative variations), canon (a theme chasing its own copy), rondo (a refrain returning mutated), fugue (a subject re-entering transposed), theme and variations (one source, a transform a section); each a template built from public-domain themes, `arrange from template(quodlibet, @psalm42_deep_calleth)` ([page]({p}{FORMS_PATH}))\n"));
         b.push_str(&format!("- [Radio: stations]({p}{RADIO_PATH}.md): a station is one small program (`station {{ from gen@2 techno seed=42; next seed=~; forms seeded passacaglia }}`) naming an endless, deterministic run of tracks: position N is always the same track (the same CID), the walk steps the seed (`seed=+N` counts on, `seed=~` draws from the CID of the track before), the forms take turns, and the segue from N to N+1 is the cross form of their seeds; a listener turns knobs (genre, seed, step, forms, tempo, key, length) and keeps N; the MCP `station` tool and POST {p}/api/station answer it ([page]({p}{RADIO_PATH}))\n"));
@@ -1068,6 +1082,14 @@ impl Docs {
             b.push_str(&format!("\n---\n\nExample program {} (CC0-1.0, {p}/examples/{name}.beatscript):\n\n```beatscript\n{}\n```\n", crate::site::go_quote(&name), text.trim_end_matches('\n')));
         }
         b
+    }
+}
+
+/// The cheat sheet with [`START_LINE`] under its title (the first `# ` line), for its page.
+fn with_start_line(cs: &str) -> String {
+    match cs.find('\n').filter(|_| cs.starts_with("# ")) {
+        Some(i) => format!("{}\n\n{START_LINE}\n\n{}", &cs[..i], cs[i..].trim_start_matches('\n')),
+        None => format!("{START_LINE}\n\n{cs}"),
     }
 }
 
@@ -1280,7 +1302,7 @@ mod tests {
         std::fs::write(src.join("assets/docs.css"), "body{}").unwrap();
         let d = Docs::new(Some(dir.clone()), Some(src), "https://beatscript.app");
         let ex = Examples { list: Vec::new(), text: HashMap::new() };
-        let routes = ["/docs/", "/docs/cheatsheet", "/docs/language", "/docs/arrange", "/docs/api", "/schema", "/docs/open-data", "/grammar", "/authorship", "/phrasebook", FOUND_PATH, FORMS_PATH, RADIO_PATH, SDK_PATH, "/themes"];
+        let routes = ["/docs/", "/docs/start-here", "/docs/cheatsheet", "/docs/language", "/docs/arrange", "/docs/api", "/schema", "/docs/open-data", "/grammar", "/authorship", "/phrasebook", FOUND_PATH, FORMS_PATH, RADIO_PATH, SDK_PATH, "/themes"];
         let mut sheets = std::collections::BTreeSet::new();
         for path in routes {
             assert!(d.is_route(path), "{path}");
@@ -1442,6 +1464,82 @@ mod tests {
                 assert!(djengine::vocal::phoneme::pd_phrase(tok).is_some(), "the page names `{tok}`, which is no phrasebook line");
             }
         }
+    }
+
+    /// One page for a person's first five minutes (docs/beatscript/start-here.md), many views: the page and its markdown, the
+    /// docs index's first card (ahead of the cheat sheet) and its JSON-LD, llms.txt and the sitemap, with no inline style; the
+    /// cheat sheet's page links it in one line at its top (its markdown, the compact grammar a model reads, does not). The page
+    /// says the curated track's own tempo line and the editor's own labels, so neither drifts from it, and its words are plain:
+    /// no first person, no exclamation mark.
+    #[test]
+    fn the_start_here_page_is_one_doc_in_many_views() {
+        let d = Docs::new(None, None, "https://beatscript.app");
+        let ex = Examples { list: Vec::new(), text: HashMap::new() };
+        let Some(Answer::Body(ct, b, _, _)) = d.answer("/docs/start-here", &ex) else { panic!("/docs/start-here is not served") };
+        assert!(ct.starts_with("text/html"));
+        let html = String::from_utf8_lossy(&b);
+        assert!(inline_styles(&html).is_empty(), "{:?}", inline_styles(&html));
+        assert!(html.contains("<title>Start here · BeatScript docs</title>") && html.contains("<link rel=\"canonical\" href=\"https://beatscript.app/docs/start-here\">"));
+        assert!(html.contains("<link rel=\"alternate\" type=\"text/markdown\" href=\"/docs/start-here.md\""));
+        // its links to the other pages are the pages, not their markdown
+        assert!(html.contains("<a href=\"/docs/cheatsheet\">Cheat sheet</a>") && html.contains("<a href=\"/docs/language\">Language reference</a>"), "{html}");
+        assert!(d.is_route("/docs/start-here") && d.is_route("/docs/start-here.md"));
+        let r = d.respond(&Method::GET, &HeaderMap::new(), "/docs/start-here.md", &ex).expect("the markdown is a route");
+        assert_eq!(r.status(), 200);
+        assert!(r.headers()[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/markdown"));
+        assert!(matches!(d.answer("/docs/start-here.md", &ex), Some(Answer::Body(_, b, ..)) if b == START_MD.as_bytes()));
+        // the index: its first card, ahead of the cheat sheet (the engine's own cheat sheet is installed everywhere)
+        let index = String::from_utf8_lossy(&d.render_index()).to_string();
+        let card = |slug: &str| index.find(&format!("<li><a href=\"/docs/{slug}\"><strong>")).unwrap_or_else(|| panic!("no {slug} card"));
+        assert!(card("start-here") < card("cheatsheet"), "Start here is not the first card");
+        assert!(index[..card("start-here")].matches("<li>").count() == 0, "a card ahead of Start here");
+        assert!(index.contains("\"@id\":\"https://beatscript.app/docs/start-here\""), "the index's JSON-LD");
+        assert!(rewrite_doc_link("https://beatscript.app/docs/start-here.md").as_deref() == Some("/docs/start-here"));
+        let l = d.llms_txt(&ex);
+        assert!(l.contains("https://beatscript.app/docs/start-here.md") && l.contains("https://beatscript.app/docs/start-here)"), "llms.txt lacks the page");
+        assert!(beatscript_serve::opendata::sitemap("https://beatscript.app", &[]).contains("<loc>https://beatscript.app/docs/start-here</loc>"));
+        // the cheat sheet's page: the line, right under its title; its markdown: as generated
+        let Some(Answer::Body(_, b, _, _)) = d.answer("/docs/cheatsheet", &ex) else { panic!("/docs/cheatsheet is not served") };
+        let cs = String::from_utf8_lossy(&b).to_string();
+        let main = &cs[cs.find("<main").unwrap()..];
+        let h1 = main.find("</h1>").expect("the cheat sheet's title");
+        let link = main.find("<a href=\"/docs/start-here\">Start here</a>").expect("the cheat sheet's page does not link Start here");
+        assert!(link > h1 && main[h1..link].matches("<p>").count() == 1, "the line is not the first under the title");
+        assert!(!d.cheatsheet().unwrap().contains("start-here"), "the markdown is the compact grammar, as generated");
+        assert_eq!(d.cheatsheet(), Some(beatscript_api::cheatsheet()));
+        // the page says what the curated track and the editor say
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = |rel: &str| std::fs::read_to_string(root.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        let track = read("site/examples/trance-138-radio-edit.beatscript");
+        let tempo = track.lines().find(|l| l.starts_with("tempo ")).expect("the curated track's tempo line");
+        assert!(START_MD.contains(&format!("`{tempo}`")), "the page does not say the curated track's `{tempo}`");
+        let n = tempo.trim_start_matches("tempo ").trim();
+        assert!(START_MD.contains(&format!("Change `{n}` to `150`")), "the page changes the tempo it names");
+        assert!(read("site/web/js/landing-track.js").contains("trance-138-radio-edit"), "the landing no longer plays the curated track");
+        for (file, label) in [
+            ("site/web/js/landing.js", "'Play'"),
+            ("site/web/js/landing.js", "'See the code'"),
+            ("site/web/js/landing.js", "'Another one'"),
+            ("site/web/index.html", "<span class=\"lbl\">hide code</span>"),
+            ("site/web/index.html", "<span class=\"lbl\">generate</span>"),
+            ("site/web/index.html", "<option value=\"\">examples</option>"),
+            ("site/web/js/generate.js", "'Generate & play'"),
+            ("site/web/js/examples-model.js", "tracks: 'Tracks', learn: 'Learn the language'"),
+            ("site/web/js/app.js", "this.play('eval')"),
+        ] {
+            assert!(read(file).contains(label), "{file} no longer has {label}: say the page's control as the editor does");
+        }
+        for said in ["**Play**", "**See the code**", "**Another one**", "**hide code**", "**generate**", "**Generate & play**", "**examples**", "**Tracks**", "**Learn the language**", "**Ctrl+Enter**", "**Radio**"] {
+            assert!(START_MD.contains(said), "the page does not say {said}");
+        }
+        assert!(root.join("site/examples/first-beat.beatscript").is_file(), "the page names first-beat");
+        // plain words: no first person, no exclamation mark, no line a renderer breaks (each paragraph is one line)
+        let prose = visible_md(START_MD);
+        assert!(!prose.contains('!'), "an exclamation mark");
+        for w in prose.split(|c: char| !c.is_ascii_alphabetic() && c != '\'').filter(|w| !w.is_empty()) {
+            assert!(!["I", "I'm", "we", "We", "our", "Our", "us", "me", "my", "My"].contains(&w), "first person: {w}");
+        }
+        assert!(!html.contains("<br>"), "a hard-wrapped line in the page: write each paragraph on one line");
     }
 
     /// One doc (docs/beatscript/embed.md), many views: the page and its markdown, the docs index and its JSON-LD, llms.txt and
@@ -1754,7 +1852,7 @@ mod tests {
         let d = Docs::new(Some(dir.clone()), src.is_dir().then_some(src.clone()), "https://beatscript.app");
         let ex = Examples { list: Vec::new(), text: HashMap::new() };
         let mut hits = Vec::new();
-        for path in ["/docs/", "/docs/cheatsheet", "/docs/language", "/docs/arrange", "/docs/api", "/schema", "/docs/open-data", "/grammar", AUTHORSHIP_PATH, "/phrasebook", FOUND_PATH, FORMS_PATH, RADIO_PATH, SDK_PATH, "/themes"] {
+        for path in ["/docs/", "/docs/start-here", "/docs/cheatsheet", "/docs/language", "/docs/arrange", "/docs/api", "/schema", "/docs/open-data", "/grammar", AUTHORSHIP_PATH, "/phrasebook", FOUND_PATH, FORMS_PATH, RADIO_PATH, SDK_PATH, "/themes"] {
             match d.answer(path, &ex) {
                 Some(Answer::Body(_, b, _, _)) => hits.extend(standalone_btw(path, &visible_html(&String::from_utf8_lossy(&b)))),
                 _ => assert!(path == "/docs/api" && !src.is_dir(), "{path} is not served"),

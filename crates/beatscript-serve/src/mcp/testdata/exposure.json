@@ -18,7 +18,8 @@
     "ext-sugar.md": "the language (pattern sugar): check compiles it",
     "ext-tempo.md": "the language (tempo curves): check compiles it",
     "ext-timing.md": "the language (sub-bar timing): check compiles it",
-    "showcase.md": "one example track, not a feature"
+    "showcase.md": "one example track, not a feature",
+    "start-here.md": "a person's first five minutes on the web page (press Play, change the tempo, where next): the page's controls, not a feature a tool calls"
   },
   "features": [
     {

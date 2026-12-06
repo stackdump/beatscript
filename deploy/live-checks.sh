@@ -274,6 +274,13 @@ curl -s -m 20 $U/llms.txt | grep -q "$U/docs/embed"; echo 'llms.txt lists /docs/
 curl -s -m 20 $U/docs/sdk.md | grep -q '^# Build your own'; echo '/docs/sdk.md is the sdk doc'
 curl -s -m 20 $U/sitemap.xml | grep -q "<loc>$U/docs/sdk</loc>"; echo 'sitemap lists /docs/sdk'
 curl -s -m 20 $U/llms.txt | grep -q "$U/docs/sdk"; echo 'llms.txt lists /docs/sdk'
+# Start here: a person's first page, the docs index's first card, linked from the cheat sheet's page
+for p in /docs/start-here /docs/start-here.md; do c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U$p); echo "$p $c"; test "$c" = 200; done
+curl -s -m 20 $U/docs/start-here.md | grep -q '^# Start here'; curl -s -m 20 $U/docs/start-here.md | grep -qF '`tempo 138`'; echo '/docs/start-here.md is Start here, with the tempo line'
+curl -s -m 20 $U/docs/ | grep -o '<li><a href="/docs/[a-z-]*"><strong>' | head -1 | grep -q '/docs/start-here"'; echo 'the docs index lists Start here first'
+curl -s -m 20 $U/docs/cheatsheet | grep -q 'href="/docs/start-here"'; echo '/docs/cheatsheet links Start here'
+curl -s -m 20 $U/sitemap.xml | grep -q "<loc>$U/docs/start-here</loc>"; echo 'sitemap lists /docs/start-here'
+curl -s -m 20 $U/llms.txt | grep -q "$U/docs/start-here"; echo 'llms.txt lists /docs/start-here'
 curl -s -m 20 $U/c/$EC | grep -q 'application/json+oembed'; curl -s -m 20 $U/c/$EC | grep -q 'name="twitter:player"'; echo "/c/$EC: oEmbed discovery and the player card"
 printf '%s' "$(mcp '{"jsonrpc":"2.0","id":11,"method":"tools/list","params":{}}')" | grep -q 'embed_url'; echo 'mcp share names embed_url'
 # --- 6665/6666: the lexicon harvest ---

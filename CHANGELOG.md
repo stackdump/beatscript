@@ -20,6 +20,14 @@
   three. The line is now written in the same turn as the program.
 
 ### beatscript.app: the status says playing, the source behind a gear, drawers that lead with their action, Blocks without the header (2026-12-05)
+- **Start here: a page for a person's first five minutes.** `/docs/start-here` (and its markdown, `/docs/start-here.md`,
+  from `docs/beatscript/start-here.md`) says how to hear a track (Play), change one number (See the code, the curated track's
+  `tempo 138` to 150, Ctrl+Enter or ⌘+Enter, the change on the next bar; a mistake shows under the code and the track plays
+  on) and where to go next (Another one, Radio, generate, the examples' Tracks and Learn the language, the cheat sheet, the
+  language reference). It is the docs index's first card, ahead of the cheat sheet, whose page now has one line under its
+  title pointing to it (the cheat sheet's markdown, the compact grammar a model reads, is unchanged); in the index's JSON-LD,
+  llms.txt and the sitemap; the menu's **start here** link now lands on it. A test holds the page to the curated track's own
+  tempo line and the editor's own labels, and to plain words. The Android app's Start here says the same with its controls.
 - **The drawers lead with their action; the rest is under Details.** Each of share, open, export, mobile and MCP shows its plain
   action first and keeps everything else in a closed **Details** toggle (`Panels.more`, a `<details class="more">` that a
   re-render under an open panel keeps as it was left). **Share this track**: Copy link (focused, and the link is still copied
