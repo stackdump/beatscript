@@ -95,6 +95,11 @@ export async function launch({ width = 1280, height = 800, args = [], newcomer =
       return page.eval(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; const r=e.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}})()`);
     },
     async click(sel, { dx, dy } = {}) {
+      // a tool in the page's closed menu (#tools-more, under ☰) is reached as a person reaches it: the menu opens first
+      if (await page.eval(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); const m=document.getElementById('btn-menu'); return !!(e && m && e.closest('#tools-more') && m.getAttribute('aria-expanded')!=='true' && !e.getClientRects().length)})()`)) {
+        await page.click('#btn-menu');
+        await sleep(60);
+      }
       const r = await page.rect(sel);
       if (!r) throw new Error(`no element ${sel}`);
       const x = r.x + (dx ?? r.w / 2);

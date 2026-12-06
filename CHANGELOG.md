@@ -21,6 +21,14 @@
   genre too (`followGenre`: a genre picked in the drawer stays until the program's genre changes), and both generate through one
   helper, `generate.js` `generateAndPlay`. Fixed on the way: a generation still on its way no longer clears a seed typed after its
   press.
+- **A short top bar; compose is generate.** The bar shows the examples picker, **generate**, **share** and **menu** (☰), which
+  is always there now. The menu holds the rest in groups: open, export, marks; sign in (or the account), mobile, android beta
+  (when the server offers it); docs: **start here** (`/docs/start-here`) and **cheat sheet** (`/docs/cheatsheet`, still
+  `#lnk-docs`), grammar; radio; and **mcp** under *for developers*. On a narrow bar generate and share move into the menu's first
+  group too, share first (`js/fit.js`: `TOOL_PRIORITY` is the bar's two tools only; `countToDrop` takes a menu button that is
+  always there). The compose button and panel are gone: its genre, BPM, key, length and seed are the generate drawer's (BPM and
+  key under Advanced), so the mode tabs are generate and radio (`js/modes-model.js`). The browser tests reach a tool in the
+  menu as a person does: `cdp.mjs` `click` opens the menu first.
 
 ### beatscript.app: a player first for a new visitor (2026-12-05)
 - **The landing.** A visitor on `/` with nothing to open (no `#link`, `?cid=`, `?example=` or share target, not record or stage

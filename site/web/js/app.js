@@ -161,7 +161,7 @@ export class App {
   }
 
   dom() {
-    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-engine', 'src-stream', 'src-render', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more', 't-source-sel'];
+    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-engine', 'src-stream', 'src-render', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more', 't-source-sel'];
     this.el = {};
     for (const id of ids) this.el[id] = $(id);
     this.lights = [...this.el['h-phrase'].children];
@@ -179,7 +179,6 @@ export class App {
     const radio = document.getElementById('lnk-radio');
     if (radio) radio.addEventListener('click', () => { this.closePanel(); this.syncModes(); });
     window.addEventListener('pageshow', (e) => { if (e.persisted) this.closePanel(); this.syncModes(); });
-    el['btn-compose'].addEventListener('click', () => this.panel('compose'));
     el['btn-mcp'].addEventListener('click', () => this.panel('mcp'));
     el['btn-phone'].addEventListener('click', () => this.panel('phone'));
     el['btn-beta'].addEventListener('click', () => this.panel('beta'));
@@ -191,8 +190,8 @@ export class App {
     this.on((type) => { if (type === 'user' && this.user && !this.record) this.library.scheduleSync(800); });
     window.addEventListener('online', () => { if (this.user) this.library.scheduleSync(500); });
     el['drawer-close'].addEventListener('click', () => this.closePanel());
-    // the tools that do not fit the bar are in a menu (fit.js moves them; css shows the button while it has any): picking one
-    // closes it, as do Esc and a click elsewhere
+    // the menu (always in the bar) holds every tool but generate and share, and those too when they do not fit (fit.js moves
+    // them): picking one closes it, as do Esc and a click elsewhere
     el['btn-menu'].addEventListener('click', () => this.setMenu(el['btn-menu'].getAttribute('aria-expanded') !== 'true'));
     el['tools-more'].addEventListener('click', (e) => { if (e.target.closest('.tb')) this.setMenu(false, false); });
     document.addEventListener('pointerdown', (e) => {
@@ -200,7 +199,6 @@ export class App {
     }, { capture: true });
     // the top bar and the transport fit their width by measuring (priority-plus tools, the transport's collapse steps)
     this.fit = new Fit(el, { narrow: () => window.matchMedia('(max-width: 480px)').matches });
-    this.fit.onMenuEmpty = () => this.setMenu(false, false);
     this.fit.start();
     el['btn-follow'].addEventListener('click', () => this.setFollow(!this.follow.on));
     el['btn-decks'].addEventListener('click', () => {
@@ -290,7 +288,7 @@ export class App {
     if (this.hero) this.hero.setShown(true);
   }
 
-  /** Open or close the menu of the tools that do not fit the bar; on open the focus goes to its first item, on close (by key) back to the button. */
+  /** Open or close the menu; on open the focus goes to its first item, on close (by key) back to the button. */
   setMenu(open, refocus = true) {
     const b = this.el['btn-menu'];
     const more = this.el['tools-more'];
@@ -833,7 +831,7 @@ export class App {
     return marksPrivate(text) || !!(report && (report.restricted || report.uses_assets));
   }
 
-  /** Which source plays this program: 'engine' | 'stream' | null. `trigger`: 'eval' (an edit, Cmd+Enter) or 'load' (open, compose). */
+  /** Which source plays this program: 'engine' | 'stream' | null. `trigger`: 'eval' (an edit, Cmd+Enter) or 'load' (open, generate). */
   pickSource(trigger, report) {
     return chooseSource({ engine: !!this.engineSrc, stream: this.canStream(report), render: this.canRender(report), pref: this.sourcePref, trigger, loops: !!(report && report.loops) });
   }
@@ -1626,7 +1624,7 @@ export class App {
     this.toast(`${label}. The caret is on ${line == null ? 'the top' : 'the first line that sounds there'}; press Play to hear it.`, 'info');
   }
 
-  // ---- panels (compose, share, open, MCP, sign-in): loaded when first asked for ----------------------------------------------------
+  // ---- panels (generate, share, open, MCP, sign-in): loaded when first asked for ----------------------------------------------------
 
   async panel(which) {
     try {
@@ -1644,7 +1642,7 @@ export class App {
     this.syncModes();
   }
 
-  /** The mode tabs (generate, compose, radio) are one group: exactly the active mode's tab shows as active, the others do not. */
+  /** The mode tabs (generate, radio) are one group: exactly the active mode's tab shows as active, the others do not. */
   syncModes() {
     const cur = activeMode(this.panels && this.panels.current, location.pathname);
     for (const [m, id] of Object.entries(MODE_TABS)) {

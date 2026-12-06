@@ -82,7 +82,7 @@ try {
   await page.eval('(async()=>{ for (let i=0;i<300 && !(window.__btw);i++) await new Promise(r=>setTimeout(r,50)); await window.__btw.ready; return true })()', true);
   await sleep(300);
   check('the page is up and nobody is signed in', (await page.eval('__app.wasmOk')) === true && (await page.eval('!__app.user')) === true);
-  check('the toolbar has a generate button, beside compose', (await page.eval('!!document.getElementById("btn-generate") && document.getElementById("btn-generate").nextElementSibling.id === "btn-compose"')) === true);
+  check('the top bar has a generate button in view, beside share, and no compose', (await page.eval('!!document.getElementById("btn-generate") && document.getElementById("btn-generate").nextElementSibling.id === "btn-share" && document.getElementById("btn-generate").getClientRects().length > 0 && !document.getElementById("btn-compose")')) === true);
   await shot('toolbar');
 
   // one click
@@ -139,7 +139,7 @@ try {
   await page.waitFor(`document.getElementById("gen-seed").value !== ${JSON.stringify(rolled)} && __app.isPlaying() && document.getElementById("gen-status").textContent.endsWith("seed " + document.getElementById("gen-seed").value)`, 15000).catch(() => {});
   const diced = await page.eval('document.getElementById("gen-seed").value');
   check('the dice rolls a new seed and plays it', diced !== rolled && (await q('#gen-status')) === `Playing: Techno, seed ${diced}` && (await page.eval('__app.isPlaying()')) === true, `${diced} ${await q('#gen-status')}`);
-  // BPM and key (what compose had) reach the generator
+  // BPM and key (what the compose panel had) reach the generator
   await typeIn('#gen-seed', '42');
   await set('#gen-bpm', '128');
   await set('#gen-key', 'dm');

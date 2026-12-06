@@ -30,24 +30,39 @@
       <select id="examples" aria-label="Examples"><option value="">examples</option></select>
     </label>
     <span class="spacer"></span>
+    <!-- the bar: generate and share (with the examples picker and the menu); on a narrow bar js/fit.js moves them to the menu -->
     <div class="tools" id="tools">
+    <button type="button" class="tb" id="btn-generate" title="Generate: a whole track from a genre and a seed, played at once; no model, no sign-in (G)" aria-expanded="false" aria-controls="drawer" aria-keyshortcuts="g"><span class="gl-ic" aria-hidden="true">✦</span><span class="lbl">generate</span></button>
     <button type="button" class="tb" id="btn-share" title="Share: a link that seals its own text"><span class="gl-ic" aria-hidden="true">↗</span><span class="lbl">share</span></button>
+    </div>
+    <button type="button" class="tb tb-menu" id="btn-menu" aria-expanded="false" aria-controls="tools-more" aria-haspopup="true" title="Menu: open, export, marks, sign in, the docs and the rest"><span class="gl-ic" aria-hidden="true">☰</span><span class="lbl-m">menu</span></button>
+    <!-- the menu: every other tool, in groups; its first group is the bar's tools that do not fit (js/fit.js moves them there) -->
+    <div class="tools-more" id="tools-more">
+    <div class="tm-group tm-bar" id="tools-moved"></div>
+    <div class="tm-group">
     <button type="button" class="tb" id="btn-open" title="Open a link or a CID"><span class="gl-ic" aria-hidden="true">⤓</span><span class="lbl">open</span></button>
     <button type="button" class="tb" id="btn-export" title="Export for a DAW: MIDI or stems"><span class="gl-ic" aria-hidden="true">⇩</span><span class="lbl">export</span></button>
-    <button type="button" class="tb" id="btn-generate" title="Generate: a whole track from a genre and a seed, no model, no sign-in (G)" aria-expanded="false" aria-controls="drawer" aria-keyshortcuts="g"><span class="gl-ic" aria-hidden="true">✦</span><span class="lbl">generate</span></button>
-    <button type="button" class="tb" id="btn-compose" title="Compose: a whole track from a genre, BPM, key and seed, no model, no sign-in" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">✦</span><span class="lbl">compose</span></button>
-    <button type="button" class="tb" id="btn-mcp" title="MCP: let an assistant drive this page" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">⌘</span><span class="lbl">mcp</span></button>
+    <button type="button" class="tb" id="btn-marks" title="Drafts and marks: what you built and the spots you marked while listening" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">&#x2665;</span><span class="lbl">marks</span></button>
+    </div>
+    <div class="tm-group">
+    <button type="button" class="tb" id="btn-user" title="Sign in" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">◉</span><span class="lbl" id="user-lbl">sign in</span></button>
     <button type="button" class="tb" id="btn-phone" title="Mobile: connect the BeatScript app on your phone: scan this QR code" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">▯</span><span class="lbl">mobile</span></button>
     <button type="button" class="tb" id="btn-beta" hidden title="Join the Android beta of BeatScript" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">▸</span><span class="lbl">android beta</span></button>
-    <button type="button" class="tb" id="btn-marks" title="Drafts and marks: what you built and the spots you marked while listening" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">&#x2665;</span><span class="lbl">marks</span></button>
-    <a class="tb" id="lnk-docs" href="/docs/cheatsheet" target="_blank" rel="noopener" title="The language on one page, and the full docs (opens in a new tab)"><span class="gl-ic" aria-hidden="true">?</span><span class="lbl">docs</span></a>
-    <a class="tb" id="lnk-grammar" href="/grammar" target="_blank" rel="noopener" title="The grammar, every production as a railroad diagram (opens in a new tab)"><span class="gl-ic" aria-hidden="true">&#x2261;</span><span class="lbl">grammar</span></a>
-    <a class="tb" id="lnk-radio" href="/radio" title="Radio: endless stations, position N always the same track"><span class="gl-ic" aria-hidden="true">&#x25CE;</span><span class="lbl">radio</span></a>
-    <button type="button" class="tb" id="btn-user" title="Sign in" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">◉</span><span class="lbl" id="user-lbl">sign in</span></button>
     </div>
-    <button type="button" class="tb tb-menu" id="btn-menu" aria-expanded="false" aria-controls="tools-more" aria-haspopup="true" title="More: the tools that do not fit the bar"><span class="gl-ic" aria-hidden="true">☰</span><span class="lbl-m">menu</span></button>
-    <!-- the tools that do not fit the bar, moved here by js/fit.js lowest priority first (the same elements) -->
-    <div class="tools-more" id="tools-more"></div>
+    <div class="tm-group" role="group" aria-labelledby="tm-docs-h">
+    <span class="tm-h" id="tm-docs-h">docs</span>
+    <a class="tb" id="lnk-start" href="/docs/start-here" target="_blank" rel="noopener" title="Start here: from the first sound to your own track (opens in a new tab)"><span class="gl-ic" aria-hidden="true">&#x2192;</span><span class="lbl">start here</span></a>
+    <a class="tb" id="lnk-docs" href="/docs/cheatsheet" target="_blank" rel="noopener" title="The language on one page, and the full docs (opens in a new tab)"><span class="gl-ic" aria-hidden="true">?</span><span class="lbl">cheat sheet</span></a>
+    <a class="tb" id="lnk-grammar" href="/grammar" target="_blank" rel="noopener" title="The grammar, every production as a railroad diagram (opens in a new tab)"><span class="gl-ic" aria-hidden="true">&#x2261;</span><span class="lbl">grammar</span></a>
+    </div>
+    <div class="tm-group">
+    <a class="tb" id="lnk-radio" href="/radio" title="Radio: endless stations, position N always the same track"><span class="gl-ic" aria-hidden="true">&#x25CE;</span><span class="lbl">radio</span></a>
+    </div>
+    <div class="tm-group" role="group" aria-labelledby="tm-dev-h">
+    <span class="tm-h" id="tm-dev-h">for developers</span>
+    <button type="button" class="tb" id="btn-mcp" title="MCP: let an assistant drive this page" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">⌘</span><span class="lbl">mcp</span></button>
+    </div>
+    </div>
   </header>
 
   <div class="hdr" id="hdr">

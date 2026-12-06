@@ -1,22 +1,19 @@
 // fit.js: the top bar and the transport fit their width by measuring, never by overflowing it.
 //
 // The rule (the UI style guide): nothing the user can act on is clipped, hidden or off screen at any width. So
-//   - the top bar is a priority-plus bar: the tools that do not fit move, lowest priority first, into the menu (#tools-more,
-//     opened by ☰). They are the same elements, moved, so their listeners and the panels that set aria-expanded on them are
-//     unchanged. share, open and export stay longest (fmt is the code editor's own, in its corner); sign in goes after them only. The examples picker keeps its width
-//     (160 to 280 px) until every tool is in the menu, and only then may shrink.
+//   - the top bar is short: the examples picker, generate, share and the menu (☰, always there). The menu (#tools-more) holds
+//     every other tool in groups (index.html). The bar's tools that do not fit move, lowest priority first, into the menu's first
+//     group (#tools-moved); they are the same elements, moved, so their listeners and the panels that set aria-expanded on them
+//     are unchanged. generate stays longest (fmt is the code editor's own, in its corner). The examples picker keeps its width
+//     (160 to 280 px) until every bar tool is in the menu, and only then may shrink.
 //   - the transport collapses in steps as its width runs out: the footer links move to the ⌃ sheet, then the keyboard hint
 //     goes and the volume slider is at its 80 px floor, then the sound source is one dropdown, then the status uses its short
 //     words, then the tempo and the time go. Each step is taken only when the bar (or its status) still does not fit.
 // Both are measured: a ResizeObserver asks for a fit on the next frame, and fitting puts everything back first and then
 // takes steps until it fits.
 
-/** How long each tool stays in the bar: higher stays longer. */
-export const TOOL_PRIORITY = {
-  'btn-share': 9, 'btn-open': 8, 'btn-export': 7, 'btn-user': 6,
-  'btn-generate': 5, 'btn-compose': 4, 'btn-marks': 3, 'btn-mcp': 2, 'btn-phone': 2,
-  'btn-beta': 1, 'lnk-docs': 1, 'lnk-grammar': 1, 'lnk-radio': 1,
-};
+/** How long each of the bar's tools stays in the bar: higher stays longer. The menu's own tools are not here: they never leave it. */
+export const TOOL_PRIORITY = { 'btn-generate': 9, 'btn-share': 8 };
 
 /** The order the tools leave the bar: the lowest priority first, and of equals the one further right first. */
 export function dropOrder(ids, pri = TOOL_PRIORITY) {
@@ -26,12 +23,13 @@ export function dropOrder(ids, pri = TOOL_PRIORITY) {
 }
 
 /**
- * How many tools (taken in `order`) must leave to free `over` px: each frees its width and one gap, and the first one to
- * leave brings the menu button in (its width and a gap). 0 when nothing is over.
+ * How many tools (taken in `order`) must leave to free `over` px: each frees its width and one gap. `menuW`: the width the
+ * first one to leave brings in (a menu button shown only then, and its gap); 0 when the menu button is always there.
+ * 0 when nothing is over.
  */
-export function countToDrop(order, widths, over, gap, menuW) {
+export function countToDrop(order, widths, over, gap, menuW = 0) {
   if (!(over > 0)) return 0;
-  let need = over + menuW + gap;
+  let need = over + (menuW > 0 ? menuW + gap : 0);
   let n = 0;
   while (n < order.length && need > 0) { need -= (widths[order[n]] || 0) + gap; n++; }
   return n;
@@ -47,7 +45,9 @@ export class Fit {
   constructor(el, { narrow = () => false } = {}) {
     this.el = el;
     this.narrow = narrow; // a phone's bar (under 480 px) is laid out by css, wrapped into its sheet
-    this.order = [...el.tools.children]; // the tools in the bar's own order
+    this.order = [...el.tools.children]; // the bar's tools in its own order
+    // where the bar's tools that do not fit go: the menu's first group (or the menu itself, on a page without the group)
+    this.moved = el['tools-more'].querySelector('#tools-moved') || el['tools-more'];
     this.legal = el.transport.querySelector('.t-legal');
     this.legalNext = this.legal ? this.legal.nextSibling : null;
     this.frame = 0;
@@ -87,8 +87,6 @@ export class Fit {
 
   fitTop() {
     const { top, tools } = this.el;
-    const more = this.el['tools-more'];
-    const menu = this.el['btn-menu'];
     if (!top.clientWidth) return; // not shown (record mode)
     // everything back in the bar, in its order
     for (const t of this.order) tools.appendChild(t);
@@ -96,28 +94,21 @@ export class Fit {
     const shown = this.order.filter((t) => !t.hidden && t.getClientRects().length);
     const gap = parseFloat(getComputedStyle(tools).columnGap) || 8;
     let excess = top.scrollWidth - top.clientWidth;
-    if (excess <= 1) { this._menuEmpty(); return; }
+    if (excess <= 1) return;
     const widths = Object.fromEntries(shown.map((t) => [t.id, t.getBoundingClientRect().width]));
     const order = dropOrder(shown.map((t) => t.id));
-    top.classList.add('has-more');
-    const menuW = menu.getBoundingClientRect().width;
-    top.classList.remove('has-more');
-    let n = countToDrop(order, widths, excess, gap, menuW);
+    // the menu button is always in the bar: a tool leaving frees its width and brings nothing in
+    let n = countToDrop(order, widths, excess, gap, 0);
     const moveOut = (k) => {
       const out = new Set(order.slice(0, k));
-      // the menu lists them in the bar's order
-      for (const t of this.order) if (out.has(t.id)) more.appendChild(t);
+      // the menu's first group lists them in the bar's order
+      for (const t of this.order) if (out.has(t.id)) this.moved.appendChild(t);
       top.classList.toggle('has-more', k > 0);
     };
     moveOut(n);
     // the estimate is checked: one more at a time until it fits, and the picker may shrink only when all are in the menu
     while ((excess = top.scrollWidth - top.clientWidth) > 1 && n < order.length) moveOut(++n);
     if (excess > 1) top.classList.add('tight');
-  }
-
-  _menuEmpty() {
-    const menu = this.el['btn-menu'];
-    if (menu.getAttribute('aria-expanded') === 'true' && this.onMenuEmpty) this.onMenuEmpty();
   }
 
   // ---- the transport --------------------------------------------------------------------------------------------------------

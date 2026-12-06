@@ -93,6 +93,11 @@ try {
     check('the editor shows highlighted code (syntax spans from beatscript_highlight)', (await count('.ly-hl .c-keyword')) > 0 && (await count('.ly-hl [class^="c-"]')) > 10);
     check('examples are in the picker', (await count('#examples option')) > 2, `${await count('#examples option')} options`);
     check('a gutter with a number per line', (await count('.ed-gutter .gl')) === (await page.eval('__app.editor.text.split("\\n").length')));
+    // the top bar is short: the examples, generate, share and the menu; every other tool is in the menu
+    const seen = (ids) => page.eval(`${JSON.stringify(ids)}.map((id) => { const e = document.getElementById(id); return [id, !!e && e.getClientRects().length > 0]; })`);
+    const inBar = await seen(['examples', 'btn-generate', 'btn-share', 'btn-menu']);
+    const inMenu = await seen(['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
+    check('the top bar shows the examples, generate, share and the menu, and nothing else', inBar.every((x) => x[1]) && inMenu.every((x) => !x[1]), JSON.stringify(inBar.concat(inMenu).filter((x) => x[1])));
     await shot(1, 'load');
   }
 
@@ -319,22 +324,23 @@ try {
     }
   }
 
-  // ---- 6. compose (the seeded generator), sign-in, MCP -----------------------------------------------------------------------------------
+  // ---- 6. generate (the seeded generator; compose is its Advanced now), sign-in, MCP (both in the menu) ------------------------
   step = 6;
   if (want()) {
     await page.goto(url());
     await ready();
-    await page.click('#btn-compose');
+    await page.click('#btn-generate');
     await page.waitFor('!document.getElementById("drawer").hidden', 3000);
-    check('the compose button names the seeded generator and needs no sign-in', /no model, no sign-in/.test(await page.eval('document.getElementById("btn-compose").title')), await page.eval('document.getElementById("btn-compose").title'));
-    check('compose has no prompt box and no model switch: the seeded generator only', (await page.eval('!document.querySelector("#drawer-body textarea") && !document.querySelector("#drawer-body input[name=c-mode]") && !!document.getElementById("g-genre") && !!document.getElementById("g-seed")')) === true);
-    check('signed out, compose is not disabled', (await page.eval('document.querySelector("#drawer-body fieldset").disabled')) === false);
-    await shot(7, 'compose-seeded');
-    await page.eval('(()=>{document.getElementById("g-seed").value="42";})()');
-    await page.eval('[...document.querySelectorAll("#drawer-body button")].find(b=>b.textContent==="Generate").click()');
-    await page.waitFor('document.querySelector("#drawer-body .okbox") || document.querySelector("#drawer-body .err")', 10000);
-    check('compose generates a program from the seed and puts it in the editor', !!(await page.eval('document.querySelector("#drawer-body .okbox")')) && /seed 42/.test(await q('#drawer-body .okbox')) && /tempo/.test(await text()), await q('#drawer-body [role=status]'));
-    await shot(9, 'compose-generated');
+    check('the generate button names the seeded generator and needs no sign-in', /no model, no sign-in/.test(await page.eval('document.getElementById("btn-generate").title')), await page.eval('document.getElementById("btn-generate").title'));
+    check('generate has no prompt box and no model switch: the seeded generator only, with BPM and key under Advanced', (await page.eval('!document.querySelector("#drawer-body textarea") && !document.querySelector("#drawer-body input[name=c-mode]") && !!document.getElementById("gen-genre") && !!document.getElementById("gen-go") && !!document.querySelector("#gen-adv #gen-seed") && !!document.querySelector("#gen-adv #gen-bpm") && !!document.querySelector("#gen-adv #gen-key")')) === true);
+    check('signed out, generate is not disabled', (await page.eval('document.querySelector("#drawer-body fieldset").disabled')) === false);
+    await shot(7, 'generate-seeded');
+    // a seed typed under Advanced is the one Generate & play uses
+    await page.eval('(()=>{document.getElementById("gen-adv").open=true; const e=document.getElementById("gen-seed"); e.value="42"; e.dispatchEvent(new Event("input",{bubbles:true})); e.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    await page.eval('document.getElementById("gen-go").click()');
+    await page.waitFor('/seed 42$/.test(document.getElementById("gen-status").textContent) || document.querySelector("#gen-status .err")', 15000);
+    check('generate writes a program from the seed, puts it in the editor and says what plays', /^(Playing|Generated): .+, seed 42$/.test(await q('#gen-status')) && /^#! seed: 42$/m.test(await text()) && /tempo/.test(await text()), await q('#gen-status'));
+    await shot(9, 'generate-generated');
     await page.click('#btn-user');
     await page.waitFor('document.getElementById("drawer-title").textContent==="Sign in"', 3000);
     await shot(8, 'signin');
@@ -680,14 +686,16 @@ try {
       await ready();
       const unnamed = async () => page.eval(`[...document.querySelectorAll('button, a[href], input, select, textarea')].filter((e) => !e.closest('[hidden]') && e.type !== 'hidden' && !(e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') && document.getElementById(e.getAttribute('aria-labelledby')) && document.getElementById(e.getAttribute('aria-labelledby')).textContent) || (e.labels && [...e.labels].map((l) => l.textContent).join('')) || e.textContent || e.title || '').trim()).map((e) => e.outerHTML.slice(0, 90))`);
       let bad = await unnamed();
-      for (const b of ['btn-compose', 'btn-mcp', 'btn-user']) {
+      for (const b of ['btn-generate', 'btn-mcp', 'btn-user']) {
         await page.click(`#${b}`);
         await page.waitFor('!document.getElementById("drawer").hidden', 3000);
         bad = bad.concat(await unnamed());
         const inDrawer = await page.eval('document.getElementById("drawer").contains(document.activeElement)');
         await page.key('Escape');
         await sleep(150);
-        check(`${b}: the panel takes the focus when it opens, and Esc closes it and returns the focus to its button`, inDrawer && (await page.eval('document.getElementById("drawer").hidden')) && (await page.eval('document.activeElement && document.activeElement.id')) === b, `${inDrawer} ${await page.eval('document.activeElement && document.activeElement.id')}`);
+        // a tool in the menu (closed again) cannot take the focus back: the menu's button does
+        const back = (await page.eval(`!!document.getElementById(${JSON.stringify(b)}).closest('#tools-more')`)) ? 'btn-menu' : b;
+        check(`${b}: the panel takes the focus when it opens, and Esc closes it and returns the focus to its button (${back})`, inDrawer && (await page.eval('document.getElementById("drawer").hidden')) && (await page.eval('document.activeElement && document.activeElement.id')) === back, `${inDrawer} ${await page.eval('document.activeElement && document.activeElement.id')}`);
       }
       for (const b of ['btn-share', 'btn-open']) {
         await page.click(`#${b}`);

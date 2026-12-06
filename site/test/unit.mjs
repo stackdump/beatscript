@@ -4269,21 +4269,53 @@ test('blocks-model: on a phone the starting camera puts the program just right o
   assert.equal(bm.fitCamera(cam, { ops: [] }, 390), cam, 'no bounds: kept');
 });
 
-test('fit: the priority-plus top bar drops the lowest priority first, the rightmost of equals first; enough to free the excess', async () => {
+test('fit: the bar\'s tools that do not fit go to the menu, share before generate; enough to free the excess', async () => {
   const { dropOrder, countToDrop, TOOL_PRIORITY, BAR_STEPS } = await J('fit.js');
-  const ids = ['btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-marks', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-user'];
-  const order = dropOrder(ids);
-  assert.deepEqual(order.slice(0, 3), ['lnk-radio', 'lnk-grammar', 'lnk-docs']);
-  // share, open and export are the last to go; sign in goes only before them (fmt is not in the bar: the code editor has it)
-  assert.deepEqual(order.slice(-4), ['btn-user', 'btn-export', 'btn-open', 'btn-share']);
-  assert.equal(TOOL_PRIORITY['btn-fmt'], undefined);
+  const ids = ['btn-generate', 'btn-share'];
+  assert.deepEqual(dropOrder(ids), ['btn-share', 'btn-generate'], 'generate stays longest');
+  // the menu's own tools never leave it, so they have no priority; fmt is not in the bar (the code editor has it)
+  for (const id of ['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-mcp', 'btn-phone', 'btn-beta', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-fmt', 'btn-compose']) assert.equal(TOOL_PRIORITY[id], undefined, id);
   assert.ok(ids.every((id) => TOOL_PRIORITY[id] > 0));
-  const widths = Object.fromEntries(ids.map((id) => [id, 70]));
+  // of equals, the one further right leaves first
+  assert.deepEqual(dropOrder(['a', 'b', 'c'], { a: 1, b: 1, c: 2 }), ['b', 'a', 'c']);
+  const order = ['t1', 't2', 't3', 't4'];
+  const widths = Object.fromEntries(order.map((id) => [id, 70]));
   assert.equal(countToDrop(order, widths, 0, 8, 78), 0, 'nothing over: nothing moves');
-  // 1 px over: the menu button (78 + 8) comes in, so two 70 px tools (78 each) must leave
+  // 1 px over with a menu button that comes in with the first: it (78 + 8) must be freed too, so two 70 px tools (78 each)
   assert.equal(countToDrop(order, widths, 1, 8, 78), 2);
-  assert.equal(countToDrop(order, widths, 10000, 8, 78), ids.length, 'never more than there are');
+  // the menu button is always there (the bar today): one tool frees enough
+  assert.equal(countToDrop(order, widths, 1, 8, 0), 1);
+  assert.equal(countToDrop(order, widths, 78, 8), 1);
+  assert.equal(countToDrop(order, widths, 79, 8), 2);
+  assert.equal(countToDrop(order, widths, 10000, 8, 78), order.length, 'never more than there are');
   assert.deepEqual(BAR_STEPS, ['fit-legal', 'fit-hint', 'fit-source', 'fit-status', 'fit-meta']);
+});
+
+test('toolbar: the bar is the examples, generate, share and the menu; the menu holds the rest in groups; no compose', () => {
+  const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+  const top = html.slice(html.indexOf('<header class="top"'), html.indexOf('</header>'));
+  const bar = top.slice(top.indexOf('id="tools"'), top.indexOf('id="btn-menu"'));
+  const menu = top.slice(top.indexOf('id="tools-more"'));
+  const ids = (s) => [...s.matchAll(/<(?:button|a)\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids(bar), ['btn-generate', 'btn-share']);
+  assert.ok(top.indexOf('id="examples"') < top.indexOf('id="tools"'), 'the examples picker first');
+  assert.deepEqual(ids(menu), ['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
+  assert.match(menu, /^id="tools-more">\s*<div class="tm-group tm-bar" id="tools-moved"><\/div>/, 'the bar\'s tools that do not fit go to the menu\'s top');
+  assert.doesNotMatch(html, /btn-compose|>compose</);
+  // the docs: Start here and the cheat sheet (the id stays #lnk-docs: deploy/live-checks.sh greps it)
+  assert.match(menu, /id="lnk-start" href="\/docs\/start-here"[^>]*>.*<span class="lbl">start here<\/span>/);
+  assert.match(menu, /id="lnk-docs" href="\/docs\/cheatsheet"[^>]*>.*<span class="lbl">cheat sheet<\/span>/);
+  // MCP is the developers' (the jargon behind a heading), and every label is lowercase
+  assert.match(menu, /<span class="tm-h" id="tm-dev-h">for developers<\/span>\s*<button[^>]*id="btn-mcp"/);
+  for (const m of top.matchAll(/<span class="(?:lbl|lbl-m|tm-h)"[^>]*>([^<]+)<\/span>/g)) assert.equal(m[1], m[1].toLowerCase(), m[1]);
+  // the menu button is always shown (no rule hides it while nothing has moved into the menu)
+  const css = fs.readFileSync(path.join(web, 'css', 'beatscript.css'), 'utf8');
+  assert.doesNotMatch(css, /:not\(\.has-more\)\s*\.tb-menu/);
+  // the app wires no compose, and the menu never closes for being empty
+  const app = fs.readFileSync(path.join(web, 'js', 'app.js'), 'utf8');
+  const panels = fs.readFileSync(path.join(web, 'js', 'panels.js'), 'utf8');
+  assert.doesNotMatch(app, /btn-compose|onMenuEmpty/);
+  assert.doesNotMatch(panels, /btn-compose|composeBody|seededBody/);
 });
 
 test('blocks-model: the palette pieces against their pane (window.__blkBounds), the program\'s first piece (window.__blkStack)', async () => {
@@ -4574,16 +4606,17 @@ test('blocks-mobile: the sheet dismisses on a swipe down, its camera fits the wi
   assert.deepEqual(g.map((x) => [x.group, x.items.length]), [['Blocks', 2], ['Deck', 1]]);
 });
 
-test('top-bar modes: generate, compose and radio are one group with one active tab', async () => {
+test('top-bar modes: generate and radio are one group with one active tab (compose is generate\'s Advanced)', async () => {
   const md = await J('modes-model.js');
+  assert.deepEqual(md.MODE_TABS, { generate: 'btn-generate', radio: 'lnk-radio' });
   assert.equal(md.activeMode(null, '/'), null);
   assert.equal(md.activeMode('generate', '/'), 'generate');
-  assert.equal(md.activeMode('compose', '/'), 'compose');
+  assert.equal(md.activeMode('compose', '/'), null, 'there is no compose panel');
   assert.equal(md.activeMode(null, '/radio'), 'radio', 'the radio page is the radio mode');
   assert.equal(md.activeMode(null, '/radio/'), 'radio');
   assert.equal(md.activeMode('share', '/'), null, 'a popover (share, open) is not a mode');
   assert.equal(md.activeMode('generate', '/radio'), 'generate', 'an open panel is the active one; never two');
-  for (const mode of [null, 'generate', 'compose', 'radio']) {
+  for (const mode of [null, 'generate', 'radio']) {
     const on = Object.values(md.modeStates(mode)).filter(Boolean).length;
     assert.equal(on, mode ? 1 : 0, `at most one tab is active (${mode})`);
   }

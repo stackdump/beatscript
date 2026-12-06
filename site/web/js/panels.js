@@ -1,4 +1,4 @@
-// The panels: a drawer for compose and generate (the seeded generator), the MCP panel and sign-in, and small popovers for share, open and export.
+// The panels: a drawer for generate (the seeded generator, js/generate.js), the MCP panel and sign-in, and small popovers for share, open and export.
 // Built with DOM calls (no inline handlers, no innerHTML of anything from the server). Loaded when first asked for.
 
 import { h, shortCid, accountKind } from './util.js';
@@ -7,8 +7,6 @@ import { qrChoice } from './qr-model.js';
 import { SHARE_RIGHTS } from './rights.js';
 import { signIn, hasWallet, localKeyInfo, resetLocalKey } from './auth.js';
 import { prefGet, prefSet, prefRemove } from './prefs.js';
-// the seeded generator's genres (beatscript-api::generate::genres, beats' catalogue): one list, shared with the radio's genre knob
-import { SEEDED_GENRES } from './station-model.js';
 import { generateBody } from './generate.js';
 import { libraryBody } from './library.js';
 import { feedbackBody } from './feedback.js';
@@ -34,7 +32,7 @@ export class Panels {
   }
 
   show(which) {
-    const tb = { generate: 'btn-generate', compose: 'btn-compose', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', feedback: 'btn-feedback', marks: 'btn-marks', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
+    const tb = { generate: 'btn-generate', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', feedback: 'btn-feedback', marks: 'btn-marks', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
     if (this.current === which) return this.close();
     this.close();
     this.current = which;
@@ -68,7 +66,7 @@ export class Panels {
     const inPanel = !ae || ae === document.body || this.el.drawer.contains(ae) || !!(this.app.pop && this.app.pop.contains(ae));
     this.el.drawer.hidden = true;
     this.popClose();
-    for (const b of ['btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-marks', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
+    for (const b of ['btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-marks', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
     const was = this.trigger;
     this.current = null;
     this.trigger = null;
@@ -93,9 +91,9 @@ export class Panels {
     if (w === 'export') return this.exportPanel();
     if (w === 'open') return this.open();
     const body = this.el['drawer-body'];
-    const title = { generate: 'Generate', compose: 'Compose', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', feedback: 'Feedback', marks: 'Drafts and marks', user: this.app.user ? 'Account' : 'Sign in' }[w];
+    const title = { generate: 'Generate', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', feedback: 'Feedback', marks: 'Drafts and marks', user: this.app.user ? 'Account' : 'Sign in' }[w];
     this.el['drawer-title'].textContent = title;
-    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'compose' ? this.composeBody() : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : w === 'feedback' ? feedbackBody(this) : w === 'marks' ? libraryBody(this) : this.userBody()));
+    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : w === 'feedback' ? feedbackBody(this) : w === 'marks' ? libraryBody(this) : this.userBody()));
     this.el.drawer.hidden = false;
     this.popClose();
     const first = body.querySelector('textarea:not(:disabled), input:not(:disabled), select:not(:disabled), button:not(:disabled)'); // a disabled control cannot take the focus
@@ -157,67 +155,6 @@ export class Panels {
   /** The privacy policy, the delete-account page and the source (code MIT, programs CC0): plain links, reachable without signing in. */
   legalLinks() {
     return h('p', { class: 'note legal' }, h('a', { href: '/privacy', class: 'link' }, 'Privacy policy'), h('a', { href: '/delete-account', class: 'link' }, 'Delete your account and data'), h('a', { href: 'https://github.com/stackdump/beatscript', class: 'link', target: '_blank', rel: 'noopener' }, 'Source (code MIT, programs CC0)'));
-  }
-
-  // ---- compose ----------------------------------------------------------------------------------------------------------
-
-  /** The compose panel: the seeded generator with the genre's BPM and key open to change. Programs come from it, from the
-   *  generate panel and from an assistant over MCP; there is no model compose. */
-  composeBody() {
-    return this.seededBody();
-  }
-
-  /** The seeded generator: genre, BPM, key, length and a seed -> a whole program, the same every time. Runs in the
-   *  wasm (no sign-in, no cost); falls back to POST /api/generate on a module that predates it. */
-  seededBody() {
-    const app = this.app;
-    const out = [h('p', { class: 'note' }, 'A deterministic generator writes the track from a seed, using the genre\'s rhythms, chords and song structure. No model and no sign-in; the same inputs always give the same program and CID. The seed is in the header, so the track can be re-derived. It is stored as CC0 and plays at once.')];
-    const genre = h('select', { id: 'g-genre' }, ...SEEDED_GENRES.map((g) => h('option', { value: g }, g)));
-    genre.value = 'techno';
-    const bpm = h('input', { type: 'number', id: 'g-bpm', min: '40', max: '300', step: '1', placeholder: "genre's" });
-    const key = h('input', { type: 'text', id: 'g-key', placeholder: "genre's, e.g. am" });
-    // `loop`: a program made to repeat seamlessly (no intro or outro, each section once, the arrange ending in `loop`)
-    const len = h('select', { id: 'g-len', title: 'loop: a program made to repeat seamlessly' }, ...['standard', 'short', 'long', 'loop'].map((v) => h('option', { value: v }, v)));
-    const seed = h('input', { type: 'text', id: 'g-seed', placeholder: 'a number or a word', 'aria-label': 'Seed' });
-    seed.value = String(Math.floor(Math.random() * 100000));
-    const dice = h('button', { type: 'button', class: 'tb', title: 'A new random seed', 'aria-label': 'Roll a new seed' }, '🎲');
-    dice.addEventListener('click', () => { seed.value = String(Math.floor(Math.random() * 100000)); });
-    const status = h('div', { role: 'status' });
-    const go = h('button', { type: 'button', class: 'tb primary' }, 'Generate');
-    out.push(h('fieldset', { class: 'plain' },
-      h('div', { class: 'row' }, h('label', {}, 'Genre', genre), h('label', {}, 'BPM', bpm)),
-      h('div', { class: 'row' }, h('label', {}, 'Key', key), h('label', {}, 'Length', len)),
-      h('div', { class: 'row' }, h('label', {}, 'Seed', seed), dice),
-      go), status);
-    go.addEventListener('click', async () => {
-      const req = { genre: genre.value, length: len.value, seed: seed.value.trim() || '1' };
-      if (bpm.value) req.bpm = Number(bpm.value);
-      if (key.value.trim()) req.key = key.value.trim();
-      app.ensureAudio();
-      go.disabled = true;
-      try {
-        let r = app.beatscript && app.beatscript.generate ? app.beatscript.generate(req) : null;
-        let storedBy = null;
-        if (!r) { r = await app.api.generate(req); storedBy = 'server'; }
-        if (!r.ok && !r.text) throw new Error(r.error || 'the generator refused the request');
-        app.setProgram(r.text, { name: r.name || `${req.genre} ${req.seed}`, cid: r.cid });
-        if (r.ok && !storedBy) {
-          // stored like a share: public, CC0. A failure to store is said, not fatal: the program is in the editor.
-          try { await app.api.putProgram(r.cid, r.text); storedBy = 'put'; } catch (e) { console.warn('beatscript: generate: not stored', e); }
-        }
-        if (storedBy) app.stored.add(r.cid);
-        status.replaceChildren(h('div', { class: r.ok ? 'okbox' : 'err' },
-          h('div', {}, h('b', {}, r.ok ? 'Generated. ' : 'Generated, but it does not check. '), `${r.generator || 'seeded'} · seed ${r.seed}`),
-          h('div', { class: 'note' }, 'CID ', h('code', {}, shortCid(r.cid || '', 8, 8)), storedBy ? ' · CC0-1.0, stored' : ' · not stored')));
-        if (r.ok) await app.play('load');
-      } catch (e) {
-        const d = describeError(e);
-        status.replaceChildren(h('div', { class: 'err' }, d.title, ...(d.lines.length ? [h('pre', {}, d.lines.join('\n'))] : [])));
-      } finally {
-        go.disabled = false;
-      }
-    });
-    return out;
   }
 
   // ---- MCP ------------------------------------------------------------------------------------------------------------------
