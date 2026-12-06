@@ -34,9 +34,12 @@ import { BlocksView } from './blocks.js';
 import { TimelineView } from './timeline.js';
 import { Fit } from './fit.js';
 import { Scrubber } from './scrub.js';
-import { prefGet, prefSet } from './prefs.js';
+import { prefGet, prefSet, prefRemove } from './prefs.js';
 import { STARTER } from './starter.js';
-import { groupExamples } from './examples-model.js';
+import { Hero } from './landing.js';
+import { heroShows } from './landing-model.js';
+import { LANDING_TRACK } from './landing-track.js';
+import { groupExamples, exampleGroup } from './examples-model.js';
 import { storedText } from './provenance-model.js';
 import { Library, lineAtBeat, sectionLine } from './library.js';
 import { barBeat, markLabel, markBeat, programMeta, parseBarHash, shortCid as libCid } from './library-model.js';
@@ -94,12 +97,18 @@ export class App {
     // the drafts built here and the marks made while listening (library.js): this browser's copy, synced to the account when signed in
     this.library = new Library(this);
     this._playTrigger = null;
+    // the landing (landing.js): a new visitor on `/` with nothing to open hears a track before reading any code. Decided before
+    // anything is drawn, so the editor never shows first; the code view is one press away (See the code)
+    this.heroWanted = heroShows({ pathname: location.pathname, search: location.search, hash: location.hash, codeSeen: prefGet('codeSeen'), record: this.record, stage: this.stage });
+    this.hero = null;
+    this.wasmReady = null; // loadWasm's promise: the landing's Play waits for it when pressed before the module is here
   }
 
   // ---- boot --------------------------------------------------------------------------------------------
 
   async start() {
     document.documentElement.classList.toggle('record', this.record);
+    document.documentElement.classList.toggle('hero-on', this.heroWanted);
     defineProgramView();
     early(this);
     this.dom();
@@ -131,11 +140,16 @@ export class App {
     if (this.stage) installStage(this);
     if (!this.record) this.presence.attach(window);
     if (!this.manual) { this.bg = new Background(this); this.bg.start(); }
-    this.setProgram(STARTER, { name: 'starter', quiet: true, keepHash: true });
+    // the landing's player (not in record mode or the stage view): shown now for a new visitor, else behind `hide code`
+    if (!this.record) this.hero = new Hero(this, { shown: this.heroWanted });
+    // the landing plays the curated track, in the page (landing-track.js): its name shows at once, before the module is here
+    if (this.heroWanted) this.setProgram(LANDING_TRACK.text, { name: LANDING_TRACK.title, quiet: true, keepHash: true, example: true });
+    else this.setProgram(STARTER, { name: 'starter', quiet: true, keepHash: true });
     this.renderHeader(null, true);
     this.updateTransport();
 
-    const boot = [this.loadWasm(), this.loadInfo()];
+    this.wasmReady = this.loadWasm();
+    const boot = [this.wasmReady, this.loadInfo()];
     if (!this.record) boot.push(this.loadAuth());
     await Promise.all(boot);
     await this.loadInitial();
@@ -155,13 +169,7 @@ export class App {
 
   wire() {
     const el = this.el;
-    el['btn-play'].addEventListener('click', () => {
-      // a render under way is stopped too (nothing plays yet, but it is on its way)
-      if (this.isPlaying() || this.pendingPlayer) return this.stop();
-      // "Still listening? Press play to continue": a paused queue goes on with its next item
-      if (this.upNext.pausedReason && this.upNext.wants()) return this.upNext.resume();
-      return this.play('eval');
-    });
+    el['btn-play'].addEventListener('click', () => this.togglePlay('eval'));
     el['btn-fmt'].addEventListener('click', () => this.fmt());
     el['btn-share'].addEventListener('click', () => this.panel('share'));
     el['btn-export'].addEventListener('click', () => this.panel('export'));
@@ -207,7 +215,12 @@ export class App {
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => document.getElementById('app').style.setProperty('--bar-h', `${el.transport.offsetHeight}px`)).observe(el.transport);
     }
-    el.examples.addEventListener('change', () => this.loadExample(el.examples.value));
+    el.examples.addEventListener('change', () => {
+      const name = el.examples.value;
+      // a lesson is read as much as heard: Learn the language opens the code view; a track plays where it is (examples-model.js)
+      if (name && exampleGroup(name) === 'learn') this.showCode({ remember: false });
+      this.loadExample(name);
+    });
     for (const b of el['t-source'].querySelectorAll('button')) b.addEventListener('click', () => this.setSourcePref(b.dataset.src));
     el['t-source-sel'].addEventListener('change', () => this.setSourcePref(el['t-source-sel'].value));
     // the render's own transport: pause, a seek bar, loop (shown while a render plays)
@@ -247,6 +260,34 @@ export class App {
 
   audioWanted() {
     return true;
+  }
+
+  /**
+   * The play button (the transport's and the landing's: one action, two buttons kept in step). Stop while anything plays or a
+   * render is on its way; a queue paused by "Still listening?" goes on with its next item; else play with `trigger`.
+   */
+  togglePlay(trigger = 'eval') {
+    // a render under way is stopped too (nothing plays yet, but it is on its way)
+    if (this.isPlaying() || this.pendingPlayer) return this.stop();
+    // "Still listening? Press play to continue": a paused queue goes on with its next item
+    if (this.upNext.pausedReason && this.upNext.wants()) return this.upNext.resume();
+    return this.play(trigger);
+  }
+
+  /**
+   * The code view (the editor, with Code | Blocks | Timeline) in place of the landing's player. `remember`: the person chose it
+   * (See the code), so the next visit opens on the code too; a link, a shared program, an assistant's push, a draft or a mark
+   * opens it without that.
+   */
+  showCode({ remember = true } = {}) {
+    if (remember) prefSet('codeSeen', '1');
+    if (this.hero && this.hero.shown) this.hero.setShown(false);
+  }
+
+  /** The landing's player in place of the code view (`hide code`): the next visit opens on the player again. */
+  showHero() {
+    prefRemove('codeSeen');
+    if (this.hero) this.hero.setShown(true);
   }
 
   /** Open or close the menu of the tools that do not fit the bar; on open the focus goes to its first item, on close (by key) back to the button. */
@@ -329,6 +370,7 @@ export class App {
       this.wasmOk = false;
       console.warn('beatscript: the module did not load', e);
       this.banner({ kind: 'error', text: 'The BeatScript module could not be loaded, so checking, formatting and sound are off. You can still edit text.', detail: String(e && e.message ? e.message : e) });
+      this.showCode({ remember: false }); // the landing has no sound to offer: the editor still works
       this.el['btn-play'].disabled = true;
       this.el['btn-fmt'].disabled = true;
       this.el['btn-share'].disabled = true;
@@ -375,6 +417,8 @@ export class App {
     for (const g of groupExamples(this.examples)) {
       sel.append(h('optgroup', { label: g.label }, ...g.items.map((ex) => h('option', { value: ex.name, title: ex.description || '' }, ex.title || ex.name))));
     }
+    // the curated track is in the editor before the list came: the picker names it
+    if (this.editor && this.editor.text === LANDING_TRACK.text && this.examples.some((e) => e.name === LANDING_TRACK.name)) sel.value = LANDING_TRACK.name;
     this.updateTransport();
   }
 
@@ -397,8 +441,9 @@ export class App {
 
   async loadInitial() {
     const q = this.q;
-    // shared into the installed app (manifest share_target: ?share_url=, share_text=, share_title=): open what was shared
-    if (await openShared(this)) return;
+    // shared into the installed app (manifest share_target: ?share_url=, share_text=, share_title=): open what was shared, in the
+    // code view (so does the text kept across an update)
+    if (await openShared(this)) { this.showCode({ remember: false }); return; }
     // /?cid=<CID>#bar=<N>: a mark's link (docs/MARKS.md) opens the program with the caret at that bar
     const atBar = parseBarHash(location.hash);
     try {
@@ -412,11 +457,21 @@ export class App {
       return;
     }
     if (location.hash.length > 1) return this.openHash();
-    // no link: the first example makes a better page than an empty editor
-    if (this.examples.length && !this.record) {
-      const ex = this.examples.find((e) => /dubstep|matrix|trance/.test(e.name)) || this.examples[0];
-      try { await this.loadExample(ex.name, { quiet: true }); } catch { /* the starter stays */ }
+    // no link: the track a new visitor hears first (landing-track.js), from the page itself, so nothing waits on the server
+    if (!this.record) this.loadLanding();
+  }
+
+  /** The curated track in the editor (checked, now that the module is here), and named in the examples picker. */
+  loadLanding() {
+    const t = LANDING_TRACK;
+    if (this.editor.text !== t.text) this.setProgram(t.text, { name: t.title, quiet: true, example: true });
+    else {
+      this.name = t.title;
+      this.runCheckNow();
+      this.cid = (this.report && this.report.cid) || this.cid;
+      this.updateName();
     }
+    if (this.examples.some((e) => e.name === t.name)) this.el.examples.value = t.name;
   }
 
   /** Put `text` in the editor. It does not play: sound waits for an eval. */
@@ -442,6 +497,7 @@ export class App {
     this.el['h-name'].textContent = n;
     this.progName = n;
     if (this.bg) this.bg.sync();
+    if (this.hero) this.hero.syncName();
     document.title = this.name && this.name !== 'starter' ? `${n} · BeatScript` : 'BeatScript: write a whole track as text';
   }
 
@@ -502,6 +558,7 @@ export class App {
   async openAny(input, { from } = {}) {
     const s = String(input || '').trim();
     if (!s) return;
+    this.showCode({ remember: false }); // a link opens in the code view, with its banner
     try {
       if (CID_RE.test(s)) {
         const p = await this.api.getProgram(s);
@@ -1242,6 +1299,7 @@ export class App {
   renderHeader(hm, fresh) {
     const el = this.el;
     const rep = this.evalReport;
+    if (this.hero) this.hero.onHeader(hm); // the landing's "drop · bar 3 of 72" and its progress line
     if (!hm || !hm.running) {
       this._last.sec = null; // the running branch caches what it wrote; this one overwrites it
       this.setText(el['h-sec-txt'], this.report && this.report.ok ? 'ready' : 'not playing');
@@ -1431,6 +1489,7 @@ export class App {
     const bpm = (this.driver && this.driver.last && this.driver.last.grid && this.driver.last.grid.bpm) || (this.report && this.report.tempo);
     this.setText(el['t-bpm'], bpm ? `${Math.round(bpm * 10) / 10} bpm` : '');
     if (this.bg) this.bg.sync();
+    if (this.hero) this.hero.sync(); // the landing's Play is this bar's play, kept in step
   }
 
   updateTime(f) {
@@ -1534,6 +1593,7 @@ export class App {
     if (text != null) this.setProgram(text, { cid: dr.cid });
     else await this.loadByCid(dr.cid);
     this.closePanel();
+    this.showCode({ remember: false });
   }
 
   /** A mark opened from the panel: its program in the editor, the caret on the lines that sound at its bar. */
@@ -1542,6 +1602,7 @@ export class App {
     if (text != null && this.editor.text !== text) this.setProgram(text, { cid: m.cid });
     else if (text == null && this.cid !== m.cid) await this.loadByCid(m.cid); // a mark from the phone: the account's public copy
     this.closePanel();
+    this.showCode({ remember: false });
     this.openAtBar(m.bar, m.beat, m);
   }
 

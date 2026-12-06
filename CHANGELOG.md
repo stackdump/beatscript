@@ -3,6 +3,28 @@
 
 ## Unreleased
 
+### beatscript.app: a player first for a new visitor (2026-12-05)
+- **The landing.** A visitor on `/` with nothing to open (no `#link`, `?cid=`, `?example=` or share target, not record or stage
+  mode) who has never chosen the code view sees a player in the stage in place of the editor: one big Play (the transport's play
+  and stop, kept in step, busy while the sound is on its way), the track's name and genre line (`Trance 138, radio edit`,
+  `Trance · 138 BPM`; a generated track's genre, `seed N` and BPM), where the song is while it plays, **Another one** (the seeded
+  generator, a random seed, the picked genre, the standard length, playing from its first bar), a genre picker that does the same
+  in the genre it is set to, **Radio: pick a genre, press play** (a link to /radio) and **See the code**. The header row is hidden
+  while it shows. `js/landing.js` is the DOM; `js/landing-model.js` (when it shows, what it says, the generator's request) is pure.
+- **See the code** shows the editor with Code | Blocks | Timeline and is remembered (the `codeSeen` preference,
+  `beatscript.codeSeen`); **hide code** in the code view's header goes back to the player and forgets it. Links, shared programs,
+  an assistant's `eval` or `load`, and opening a draft or a mark go straight to the code view without remembering it, as does a
+  Learn example picked from the examples menu. `?view=code` (or `blocks`, `timeline`) opens on the code too.
+- **The curated track is in the page.** `trance-138-radio-edit` is embedded (`js/landing-track.js`), so Play needs only the
+  language module, not `/api/examples`; it replaces the first example whose name said dubstep, matrix or trance. A unit test holds
+  it byte for byte to `site/examples/trance-138-radio-edit.beatscript`, which checks with no errors and no warnings.
+- **The examples picker in two groups**: **Tracks** (the trance, matrix, dubstep, such-stuff-as-dreams and assyrian tracks) and
+  **Learn the language** (first-beat to markers-demo); an example neither list names is a lesson (`js/examples-model.js`, pure).
+- Tests: `site/test/landing-unit.mjs` (in the CI unit run) and `site/test/landing-shots.mjs` (desktop 1440 x 900 and phone
+  412 x 915: the player, Play to the first sound, Another one, a genre pick, See the code and hide code, no overflow).
+  `site/test/cdp.mjs` gives every other browser test a returning visitor (`codeSeen` set before any page script);
+  `launch({ newcomer: true })` leaves it unset.
+
 ### The seeded generator's version 5: each genre's conventions, written out (2026-12-05)
 - **`seeded@5` is the default** (`gen@5`, MCP `generate`, `POST /api/generate`, the compose and generate panels). It was written
   to read and sound like the programs assistants write with check and listen, after measuring where `seeded@4` differed from

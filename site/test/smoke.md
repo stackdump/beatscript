@@ -15,6 +15,9 @@ node site/test/smoke.mjs --server http://127.0.0.1:18199   against a real beatsc
 node --test site/test/unit.mjs                      the pure-JS unit tests (no browser)
 node site/test/mobile.mjs [--shots DIR]             the phone layout (412 x 915, touch) and that the desktop one is unchanged
 node site/test/mobile-shots.mjs --prefix before     screenshots of the page as a phone shows it, for before/after
+node site/test/landing-shots.mjs [--only phone]     a new visitor's landing (1440 x 900 and 412 x 915): Play to the first sound,
+                                                       Another one, See the code and hide code; every other script here is a
+                                                       returning visitor (cdp.mjs sets `codeSeen`; `launch({ newcomer: true })` does not)
 node site/test/background-browser.mjs [--seconds 30] [--mode frozen] [--without-pump]
                                                        a hidden tab keeps time (see DESIGN.md "A phone, and the page in the background")
 BEATSCRIPT_CHROME_ARGS="--disable-audio-output" ...           extra Chrome flags for every launch: a null audio sink when the sound card is busy

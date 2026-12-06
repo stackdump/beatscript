@@ -20,7 +20,12 @@ function freePort() {
   });
 }
 
-export async function launch({ width = 1280, height = 800, args = [] } = {}) {
+// The page opens a new visitor on the landing's player (js/landing.js) and keeps the editor behind See the code until it has
+// been chosen once (the `beatscript.codeSeen` preference). Every test written for the editor is a returning visitor's, so each
+// fresh profile is given that preference before any page script runs; `newcomer: true` leaves it unset (landing-shots.mjs).
+const RETURNING = "try { localStorage.setItem('beatscript.codeSeen', '1'); } catch { /* a document with no storage (about:blank) */ }";
+
+export async function launch({ width = 1280, height = 800, args = [], newcomer = false } = {}) {
   const port = await freePort();
   const profile = mkdtempSync(join(tmpdir(), 'beatscript-chrome-'));
   const proc = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${width},${height}`, '--force-device-scale-factor=1', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-gpu-vsync', '--font-render-hinting=none', ...(process.env.BEATSCRIPT_CHROME_ARGS || '').split(' ').filter(Boolean), ...args, 'about:blank'], { stdio: 'ignore' });
@@ -59,6 +64,7 @@ export async function launch({ width = 1280, height = 800, args = [] } = {}) {
     if (d.method === 'Log.entryAdded') logs.push({ type: `log.${d.params.entry.level}`, text: `${d.params.entry.text} ${d.params.entry.url || ''}` });
   });
   await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Log.enable');
+  if (!newcomer) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: RETURNING });
   await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 
   const page = {

@@ -1,0 +1,195 @@
+// The landing: what a new visitor sees in the stage in place of the editor. One big Play (the transport's play and stop, kept
+// in step), the track's name and its genre line, where the song is while it plays, Another one (the seeded generator, a random
+// seed, the picked genre), a genre picker that generates in the genre it is set to, the radio one tap away, and See the code.
+// The editor stays behind See the code until it is chosen once (the `codeSeen` preference); `hide code` in the code view's
+// header comes back here. Links, shared programs, an assistant's eval or load and a draft or a mark open the code view
+// (app.js showCode).
+//
+// The pure parts (whether it shows, what it says, the generator's request) are landing-model.js; this file is the DOM, built
+// with h() and the CSSOM (no inline style attributes or handlers: the page runs under a strict CSP).
+
+import { h } from './util.js';
+import { describeError } from './errors.js';
+import { SEEDED_GENRES } from './station-model.js';
+import { heroLabel, tempoOf, pickerGenre, anotherRequest, whereNow, genreLabel } from './landing-model.js';
+import { LANDING_TRACK } from './landing-track.js';
+
+export class Hero {
+  /** app: the page (app.js). shown: whether this load opens on the hero (landing-model.js heroShows). */
+  constructor(app, { shown = false } = {}) {
+    this.app = app;
+    this.shown = false;
+    this.waiting = false; // Play pressed before the language module was here: it plays once the module is
+    this.busy = false; // Another one, or a genre pick, under way
+    this.lastGenre = 'trance';
+    this._text = {};
+    this.build();
+    this.setShown(shown);
+  }
+
+  build() {
+    const play = h('button', { type: 'button', class: 'hero-play', id: 'hero-play', 'aria-label': 'Play', title: 'Play' }, h('span', { class: 'hero-ic', 'aria-hidden': 'true' }));
+    const title = h('h1', { class: 'hero-title', id: 'hero-title' });
+    const line = h('p', { class: 'hero-line', id: 'hero-line' });
+    const fill = h('i', {});
+    const where = h('p', { class: 'hero-where', id: 'hero-where', 'aria-hidden': 'true' });
+    const prog = h('div', { class: 'hero-prog', 'aria-hidden': 'true' }, fill);
+    const another = h('button', { type: 'button', class: 'tb hero-another', id: 'hero-another', title: 'A new track in this genre' }, 'Another one');
+    const genre = h('select', { id: 'hero-genre', 'aria-label': 'Genre' }, ...SEEDED_GENRES.map((g) => h('option', { value: g }, genreLabel(g))));
+    genre.value = this.lastGenre;
+    const radio = h('a', { class: 'tb hero-radio', id: 'hero-radio', href: '/radio' }, 'Radio: pick a genre, press play');
+    const code = h('button', { type: 'button', class: 'hero-code', id: 'hero-code', 'aria-controls': 'ed', 'aria-expanded': 'false' }, 'See the code');
+    const msg = h('p', { class: 'hero-msg', id: 'hero-msg', role: 'status', 'aria-live': 'polite' });
+    this.root = h('section', { class: 'hero', id: 'hero', 'aria-label': 'Player', hidden: true },
+      play,
+      h('div', { class: 'hero-txt' }, title, line, prog, where),
+      h('div', { class: 'hero-row' }, another, h('label', { class: 'hero-genre' }, h('span', { class: 'hero-genre-lbl' }, 'Genre'), genre)),
+      radio,
+      code,
+      msg);
+    this.el = { play, title, line, fill, where, another, genre, radio, code, msg };
+    const stage = document.querySelector('main.stage');
+    stage.prepend(this.root);
+    this.hideBtn = document.getElementById('btn-hide-code');
+
+    play.addEventListener('click', () => this.onPlay());
+    another.addEventListener('click', () => this.another(genre.value));
+    genre.addEventListener('change', () => this.another(genre.value));
+    code.addEventListener('click', () => {
+      this.app.showCode();
+      // the editor takes the focus when it is the view (Blocks and the Timeline keep theirs)
+      const b = this.app.blocks;
+      if (!b || b.view === 'code') this.app.editor.ta.focus({ preventScroll: true });
+    });
+    // radio is another page: no drawer is left open behind it (as the top bar's radio link)
+    radio.addEventListener('click', () => this.app.closePanel());
+    if (this.hideBtn) {
+      this.hideBtn.addEventListener('click', () => {
+        this.app.showHero();
+        this.el.play.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  /** Show the hero (the editor's views are hidden while it is: css `html.hero-on`) or the code view. */
+  setShown(on) {
+    this.shown = !!on;
+    document.documentElement.classList.toggle('hero-on', this.shown);
+    this.root.hidden = !this.shown;
+    if (this.hideBtn) this.hideBtn.hidden = this.shown;
+    this.el.code.setAttribute('aria-expanded', String(!this.shown));
+    if (this.shown) {
+      this._text = {};
+      this.syncName();
+      this.sync();
+    }
+  }
+
+  /** Write `s` into `el` when it changed (sync runs with the transport, often). */
+  set(key, el, s) {
+    if (this._text[key] === s) return;
+    this._text[key] = s;
+    el.textContent = s;
+  }
+
+  /** The title the editor's program has as an example: the curated track's (in the page), else the picked example's. */
+  exampleTitle() {
+    const app = this.app;
+    if (app.editor.text === LANDING_TRACK.text) return LANDING_TRACK.title;
+    const name = app.el.examples && app.el.examples.value;
+    const ex = name ? (app.examples || []).find((e) => e.name === name) : null;
+    return ex ? ex.title || ex.name : '';
+  }
+
+  /** The name, the genre line and the picker, from the program in the editor (app.js updateName and every check call this). */
+  syncName() {
+    if (!this.shown) return;
+    const app = this.app;
+    const text = app.editor.text;
+    const lab = heroLabel({ text, title: this.exampleTitle(), name: app.name && app.name !== 'starter' ? app.name : '', tempo: tempoOf(text, app.report), fallback: app.progName });
+    this.set('title', this.el.title, lab.title);
+    this.set('line', this.el.line, lab.line);
+    // the picker follows the program's genre (a pick made here is the program's genre too), never while it is being used
+    const g = pickerGenre(lab.genre, this.lastGenre, SEEDED_GENRES);
+    if (lab.genre === g) this.lastGenre = g;
+    if (this.el.genre.value !== g && document.activeElement !== this.el.genre) this.el.genre.value = g;
+  }
+
+  /** Play or Stop, and busy while the sound is on its way: the transport's state (app.js updateTransport calls this). */
+  sync() {
+    if (!this.shown) return;
+    const app = this.app;
+    const playing = app.isPlaying();
+    const going = playing || !!app.pendingPlayer || this.waiting || this.busy;
+    const p = app.player;
+    const grid = app.driver && app.driver.last && app.driver.last.grid;
+    const sounding = p ? p.state === 'playing' || p.state === 'paused' || p.state === 'ended' : !!(grid && grid.playing && (grid.playing.A || grid.playing.B));
+    const busy = this.waiting || this.busy || !!app.pendingPlayer || (playing && !sounding);
+    const b = this.el.play;
+    b.classList.toggle('on', going);
+    b.classList.toggle('busy', busy);
+    const label = going ? 'Stop' : 'Play';
+    if (b.getAttribute('aria-label') !== label) { b.setAttribute('aria-label', label); b.title = label; }
+    this.el.another.disabled = this.busy;
+    this.el.genre.disabled = this.busy;
+  }
+
+  /** Where the song is (app.js renderHeader passes its model every frame; null when nothing plays). */
+  onHeader(hm) {
+    if (!this.shown) return;
+    const w = whereNow(hm);
+    this.set('where', this.el.where, w.text);
+    const width = `${(w.fraction * 100).toFixed(1)}%`;
+    if (this.el.fill.style.width !== width) this.el.fill.style.width = width;
+  }
+
+  say(s) {
+    this.set('msg', this.el.msg, s || '');
+  }
+
+  /** The big button: the transport's play and stop. Pressed before the language module is here, it plays when it is. */
+  async onPlay() {
+    const app = this.app;
+    if (this.waiting) { this.waiting = false; this.say(''); this.sync(); return; } // a second press while waiting: never mind
+    if (!app.beatscript && app.wasmOk !== false && app.wasmReady) {
+      this.waiting = true;
+      this.say('Loading the sound…');
+      this.sync();
+      await app.wasmReady;
+      if (!this.waiting) return;
+      this.waiting = false;
+      this.say('');
+    }
+    try { await app.togglePlay('load'); } catch (e) { app.showError(e); }
+    this.sync();
+  }
+
+  /** Another one: a track from the seeded generator in `genre`, a random seed, the standard length, playing from its first bar. */
+  async another(genre) {
+    if (this.busy) return;
+    const app = this.app;
+    app.ensureAudio();
+    this.busy = true;
+    this.say('');
+    this.sync();
+    try {
+      if (!app.beatscript && app.wasmOk !== false && app.wasmReady) await app.wasmReady;
+      const req = anotherRequest(genre);
+      let r = app.beatscript && app.beatscript.generate ? app.beatscript.generate(req) : null;
+      if (!r) r = await app.api.generate(req);
+      if (!r || (!r.ok && !r.text)) throw new Error((r && r.error) || 'the generator refused the request');
+      // a new track starts at its first bar: what played stops first (never a reload into the running song)
+      if (app.isPlaying() || app.pendingPlayer) app.stop();
+      this.lastGenre = genre;
+      app.setProgram(r.text, { name: r.name || `${req.genre} ${req.seed}`, cid: r.cid });
+      this.busy = false;
+      if (r.ok) await app.play('load');
+      else this.say('That track does not check, so it does not play. Try another one.');
+    } catch (e) {
+      this.say(describeError(e).title);
+    } finally {
+      this.busy = false;
+      this.sync();
+    }
+  }
+}

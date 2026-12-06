@@ -24,6 +24,9 @@ export const PREFS = Object.freeze({
   // the Blocks look (classic, a, b, c) and whether its landing sounds are on (blocks.js, blocks-theme.js): new with themes
   blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'],
   blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],
+  // '1' once the code view was chosen over the landing's player (landing.js: See the code; hide code removes it): new with the
+  // landing, so its old key was never written
+  codeSeen: ['beatscript.codeSeen', 'btw.codeSeen'],
 });
 
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };
