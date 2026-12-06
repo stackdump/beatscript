@@ -67,7 +67,7 @@
 
   <div class="hdr" id="hdr">
     <span class="h-name" id="h-name" title="program name"></span>
-    <span class="h-sec" id="h-sec"><span class="h-arrow" aria-hidden="true">▸</span> <span id="h-sec-txt">not playing</span></span>
+    <span class="h-sec" id="h-sec"><span class="h-arrow" aria-hidden="true">▸</span> <span id="h-sec-txt">stopped</span></span>
     <span class="h-bar" id="h-bar" hidden></span>
     <span class="h-phrase" id="h-phrase" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="h-gen" id="h-gen" hidden></span>
@@ -79,8 +79,8 @@
       <button type="button" id="view-timeline" aria-pressed="false" title="Timeline: the program's sections and lanes, and where it is playing (read-only)">Timeline</button>
     </div>
     <button type="button" class="tb tb-sm" id="btn-follow" aria-pressed="true" title="Follow: the editor scrolls with the song (L)"><span class="gl-ic" aria-hidden="true">⇣</span><span class="lbl">follow</span> <kbd>L</kbd></button>
-    <!-- back to the landing's player (js/landing.js); shown in the code view -->
-    <button type="button" class="tb tb-sm" id="btn-hide-code" hidden title="Hide the code and show the player">hide code</button>
+    <!-- back to the landing's player (js/landing.js); shown in the code view. On a phone only its glyph, so the row fits -->
+    <button type="button" class="tb tb-sm" id="btn-hide-code" hidden title="Hide the code and show the player" aria-label="Hide code"><span class="gl-ic" aria-hidden="true">✕</span><span class="lbl">hide code</span></button>
     <div class="h-prog" id="h-prog" aria-hidden="true"><i id="h-prog-fill"></i></div>
   </div>
 

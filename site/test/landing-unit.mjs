@@ -51,7 +51,7 @@ test('landing: app.js opens a visitor with no link on the curated track, not the
   assert.match(app, /if \(!this\.record\) this\.loadLanding\(\);/);
   // the code view's way back to the player is in the header, hidden until the code view shows
   const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
-  assert.match(html, /<button type="button" class="tb tb-sm" id="btn-hide-code" hidden [^>]*>hide code<\/button>/);
+  assert.match(html, /<button type="button" class="tb tb-sm" id="btn-hide-code" hidden [^>]*aria-label="Hide code"[^>]*>.*<span class="lbl">hide code<\/span><\/button>/);
 });
 
 test('landing: the curated track checks with no errors and no warnings', { skip: !wasm && 'needs the built wasm (site/web/wasm)' }, () => {

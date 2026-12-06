@@ -1308,7 +1308,7 @@ export class App {
     if (this.hero) this.hero.onHeader(hm); // the landing's "drop · bar 3 of 72" and its progress line
     if (!hm || !hm.running) {
       this._last.sec = null; // the running branch caches what it wrote; this one overwrites it
-      this.setText(el['h-sec-txt'], this.report && this.report.ok ? 'ready' : 'not playing');
+      this.setText(el['h-sec-txt'], this.report && this.report.ok ? 'ready' : 'stopped');
       el['h-bar'].hidden = true; el['h-phrase'].hidden = true; el['h-gen'].hidden = true;
       el['h-prog-fill'].style.width = '0%';
       this.setText(el['h-state'], '');

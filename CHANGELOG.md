@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+### beatscript.app: the status says playing, the source behind a gear, drawers that lead with their action (2026-12-05)
+- **The code view's header fits a phone.** At 412 px wide **hide code** ran off the right edge (the layout probe's P1 on
+  `span#h-sec` at 360 and 412). On a phone it is its glyph (✕, `aria-label` "Hide code", the title unchanged); the header's empty
+  state takes no gap and the view switch sits right; at 360 the gaps are 6 px, the switch's buttons a little narrower and the
+  section's ▸ is not drawn. The idle header says `stopped`, not `not playing` (as the Android app's does).
+
 ### beatscript.app: a short top bar, one generate drawer, notes that are not problems (2026-12-05)
 - **Notes are not problems.** A diagnostic of severity info, note, hint or style (the generator's notices, such as
   `e(4,16): the ontology's kick rhythm of ...`) is listed in its own colour, with a quiet dotted line in the editor and no gutter
