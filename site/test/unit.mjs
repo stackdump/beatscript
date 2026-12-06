@@ -1434,7 +1434,9 @@ test('qr: over the threshold, signed out: no code, the copy links remain', () =>
   assert.equal(c.kind, 'toolong');
   assert.equal(c.link, undefined);
   assert.match(c.message, /too long for a QR code/);
-  assert.match(c.message, /Copy a link/);
+  assert.match(c.message, /Copy the link/);
+  // plain words: no character counts and no CID in what a newcomer reads (the share panel's Details has those)
+  for (const m of [c.message, qrChoice({ report: rep, origin, signedIn: true, shortStored: false }).message]) assert.doesNotMatch(m, /characters|CID|\d/);
 });
 
 test('qr: the threshold is the same one the server accepts (a code drawn here is never refused there)', () => {

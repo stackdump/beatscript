@@ -66,6 +66,7 @@ export class Panels {
     const inPanel = !ae || ae === document.body || this.el.drawer.contains(ae) || !!(this.app.pop && this.app.pop.contains(ae));
     this.el.drawer.hidden = true;
     this.popClose();
+    this.moreOpen = null; // the next panel opens with its Details closed
     for (const b of ['btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-marks', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
     const was = this.trigger;
     this.current = null;
@@ -159,14 +160,28 @@ export class Panels {
 
   // ---- MCP ------------------------------------------------------------------------------------------------------------------
 
+  /**
+   * A `details` toggle, "Details", closed when a panel first opens: what a newcomer does not need (CIDs, session ids, key
+   * fingerprints, the other formats). `key` names it so a panel re-rendered under it (a reconnect, a sign-in) keeps it as it was
+   * left until the panel closes.
+   */
+  more(key, ...kids) {
+    const d = h('details', { class: 'more' }, h('summary', {}, 'Details'), h('div', { class: 'more-body' }, ...kids));
+    if (key) {
+      d.open = !!(this.moreOpen && this.moreOpen[key]);
+      d.addEventListener('toggle', () => { (this.moreOpen = this.moreOpen || {})[key] = d.open; });
+    }
+    return d;
+  }
+
   mcpBody() {
     const app = this.app;
     const out = [];
     const sid = app.session && app.session.id;
     const origin = (app.info && app.info.public_url) || location.origin;
+    // first the plain way in (Connect to Claude); the token, the connections and this tab's session id after it
     out.push(h('p', { class: 'note' }, 'An assistant (Claude Code, for one) can use this site over MCP: write, check and format programs, and drive this very page so you can listen while it works.'));
-    out.push(h('div', {}, h('div', { class: 'note' }, 'This page\'s session id'), h('pre', {}, sid || (app.session && app.session.error) || 'connecting…'),
-      h('p', { class: 'note' }, app.session && app.session.connected ? 'Connected: tools that target a session can reach this tab.' : 'Not connected yet.')));
+    out.push(this.connectClaudeView());
     const result = h('div', { role: 'status' });
     if (this.tokenView && app.user) result.append(this.tokenView); // a token already shown stays until the panel is closed
     const make = h('button', { type: 'button', class: 'tb primary', disabled: !app.user, onclick: async () => {
@@ -188,9 +203,10 @@ export class Panels {
     else out.push(h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => { try { await app.api.revokeTokens(); this.wipeToken(); app.toast('All your MCP tokens and app connections are revoked.', 'ok'); if (this.reloadConnections) this.reloadConnections(); } catch (e) { app.showError(e); } } }, 'Revoke all my tokens'));
     out.push(result);
     out.push(h('p', { class: 'note' }, 'Or connect without a token: claude.ai and Claude Code sign in by OAuth. Add ', h('code', {}, `${origin.replace(/\/$/, '')}/mcp`), ' as a connector (or ', h('code', {}, `claude mcp add --transport http beatscript ${origin.replace(/\/$/, '')}/mcp`), ') and approve it here when asked.'));
-    out.push(this.connectClaudeView());
     if (app.user) out.push(this.connectionsView());
     out.push(h('p', { class: 'note' }, 'Read-only tools (check, fmt, share, open, instruments, list_examples) need no token. Docs for assistants: ', h('a', { href: '/llms.txt', class: 'link' }, '/llms.txt'), '.'));
+    out.push(this.more('mcp', h('div', { class: 'note' }, 'This page\'s session id'), h('pre', { id: 'mcp-sid' }, sid || (app.session && app.session.error) || 'connecting…'),
+      h('p', { class: 'note' }, app.session && app.session.connected ? 'Connected: tools that target a session can reach this tab.' : 'Not connected yet.')));
     return out;
   }
 
@@ -293,23 +309,32 @@ export class Panels {
   phoneBody() {
     const app = this.app;
     const out = [];
-    out.push(h('p', { class: 'note' }, 'Connect the BeatScript app on an Android phone: in the app open the menu, then beatscript.app › Scan to connect, and point it at the code (or scan it with the phone\'s camera, which opens the app). It is a pairing code, not an invite. Then this page (and an assistant over MCP) can send programs to the phone and play them there.'));
+    // first what it is for and the one action (Connect your phone, which shows its code); how pairing works, the booth's link and
+    // the keys' fingerprints are under Details
+    out.push(h('p', { class: 'note' }, 'Play tracks from this page on an Android phone, in the BeatScript app.'));
     if (app.info && app.info.android_beta) out.push(h('p', { class: 'note pair-beta' }, 'BeatScript for Android is in beta. ', h('button', { type: 'button', class: 'link', onclick: () => app.panel('beta') }, 'Join the Android beta →')));
     if (!app.user) {
-      out.push(h('p', { class: 'note warn' }, 'Sign in first: a phone is paired to your identity (a wallet or this browser\'s key).'), h('button', { type: 'button', class: 'tb primary', onclick: () => app.panel('user') }, 'Sign in'));
+      out.push(h('p', { class: 'note warn' }, 'Sign in first: the phone connects to the account signed in here.'), h('button', { type: 'button', class: 'tb primary', onclick: () => app.panel('user') }, 'Sign in'));
+      out.push(this.more('phone', h('p', { class: 'note' }, 'A phone is paired to your identity: a wallet, or this browser\'s key.')));
       return out;
     }
     const qrBox = h('div', { class: 'pair-qr', role: 'status' });
     const list = h('div', { class: 'pair-devices' });
-    const show = h('button', { type: 'button', class: 'tb primary', onclick: () => this.phoneOfferNew(qrBox, list) }, 'Show a pairing code');
+    const fps = h('div', { class: 'pair-fps' });
+    const booth = h('div', { class: 'stack pair-booth' });
+    const show = h('button', { type: 'button', class: 'tb primary', id: 'pair-show', onclick: () => this.phoneOfferNew(qrBox, list, fps, booth) }, 'Connect your phone');
     out.push(show, qrBox);
-    out.push(h('h3', {}, 'Paired phones'), list);
-    out.push(h('p', { class: 'note' }, 'The code works once and for two minutes. It carries no lasting secret: the phone makes its own key, and only its public half is kept here. Unpair here or on the phone at any time.'));
-    this.phoneList(list);
+    out.push(h('h3', {}, 'Your phones'), list);
+    out.push(this.more('phone',
+      h('p', { class: 'note' }, 'The code is a pairing code, not an invite: in the app open the menu, then beatscript.app › Scan to connect (or scan it with the phone\'s camera, which opens the app). Then this page, and an assistant over MCP, can send programs to the phone and play them there.'),
+      h('p', { class: 'note' }, 'The code works once and for two minutes. It carries no lasting secret: the phone makes its own key, and only its public half is kept here. Unpair here or on the phone at any time.'),
+      booth, fps));
+    this.phoneList(list, fps);
     return out;
   }
 
-  async phoneOfferNew(qrBox, list) {
+  /** Show a pairing code: its QR in `qrBox`, the same link for a booth in `booth` (under Details) while it lasts. */
+  async phoneOfferNew(qrBox, list, fps, booth) {
     this.phoneStop();
     try {
       const o = await this.app.api.pairNew();
@@ -318,8 +343,9 @@ export class Panels {
       // a booth (the desktop DJ app) has no camera: it pastes the same link (site/PAIRING.md "The booth")
       const linkRow = h('div', { class: 'linkrow' }, h('input', { type: 'text', readonly: true, value: o.url, 'aria-label': 'Pairing link', onfocus: (e) => e.target.select() }), h('button', { type: 'button', class: 'tb tb-sm', onclick: () => this.copy(o.url) }, 'Copy'));
       qrBox.replaceChildren(h('img', { src: o.qr, alt: 'Pairing QR code', width: '240', height: '240', class: 'qr' }),
-        h('div', { class: 'note' }, 'Pairing a booth? Paste this link into the DJ app:'), linkRow,
-        h('p', { class: 'note' }, 'Waiting for the device… ', left));
+        h('p', { class: 'note' }, 'In the BeatScript app open the menu, then beatscript.app › Scan to connect, and point the phone at this code. The phone\'s camera works too.'),
+        h('p', { class: 'note' }, 'Waiting for the phone… ', left));
+      if (booth) booth.replaceChildren(h('div', { class: 'note' }, 'Pairing a booth? Paste this link into the DJ app:'), linkRow);
       const ends = Date.now() + o.expires_in * 1000;
       const tick = async () => {
         if (this.phoneOffer !== o || this.current !== 'phone') return;
@@ -329,14 +355,17 @@ export class Panels {
         try { st = await this.app.api.pairState(o.pair_id); } catch { /* keep trying until it expires */ }
         if (st && st.state === 'paired') {
           const d = st.device || {};
-          qrBox.replaceChildren(h('div', { class: 'okbox' }, h('b', {}, `Paired: ${d.name || (d.kind === 'booth' ? 'a booth' : 'a phone')}`), h('div', { class: 'note' }, 'Its key fingerprint (the phone shows the same): ', h('code', {}, d.fingerprint || '?'))));
+          // its key fingerprint (the phone shows the same) is under Details, with the other phones'
+          qrBox.replaceChildren(h('div', { class: 'okbox' }, h('b', {}, `Connected: ${d.name || (d.kind === 'booth' ? 'a booth' : 'a phone')}`)));
+          if (booth) booth.replaceChildren();
           this.phoneOffer = null;
-          this.phoneList(list);
+          this.phoneList(list, fps);
           return;
         }
         if ((st && st.state !== 'waiting') || s === 0) {
           const why = st && st.state === 'used' ? 'That code was used up.' : 'That code expired.';
-          qrBox.replaceChildren(h('p', { class: 'note warn' }, `${why} Show a new one to try again.`));
+          qrBox.replaceChildren(h('p', { class: 'note warn' }, `${why} Press Connect your phone for a new one.`));
+          if (booth) booth.replaceChildren();
           this.phoneOffer = null;
           return;
         }
@@ -348,15 +377,18 @@ export class Panels {
     }
   }
 
-  async phoneList(list) {
+  /** The paired phones, each with Play this on the phone, Stop and Unpair; their key fingerprints go to `fps` (under Details). */
+  async phoneList(list, fps) {
     const app = this.app;
     clearTimeout(this.phoneListTimer);
     // while the panel is open the list follows the phones' connection state
-    this.phoneListTimer = setTimeout(() => { if (this.current === 'phone' && list.isConnected) this.phoneList(list); }, 4000);
+    this.phoneListTimer = setTimeout(() => { if (this.current === 'phone' && list.isConnected) this.phoneList(list, fps); }, 4000);
     let r;
     try { r = await app.api.devices(); } catch (e) { list.replaceChildren(h('div', { class: 'err' }, describeError(e).title)); return; }
     const ds = (r && r.devices) || [];
-    if (!ds.length) { list.replaceChildren(h('p', { class: 'note' }, 'None yet.')); return; }
+    const fpsSay = (rows) => { if (fps) fps.replaceChildren(...rows); };
+    if (!ds.length) { list.replaceChildren(h('p', { class: 'note' }, 'None yet.')); fpsSay([]); return; }
+    fpsSay([h('div', { class: 'note' }, 'Key fingerprints (each phone shows its own):'), ...ds.map((d) => h('div', { class: 'note' }, `${d.name} `, h('code', { title: 'key fingerprint' }, d.fingerprint)))]);
     list.replaceChildren(...ds.map((d) => {
       const st = d.state || {};
       const line = d.connected ? (st.playing ? `connected, playing${st.section ? ` (${st.section}, bar ${st.bar})` : ''}` : 'connected') : `not connected${d.last_seen ? ` (last seen ${d.last_seen})` : ''}`;
@@ -366,14 +398,14 @@ export class Panels {
           await app.api.pushDevice(d.id, body);
           app.toast(type === 'stop' ? `Stopped ${d.name}.` : `Sent to ${d.name}.`, 'ok');
         } catch (e) { app.showError(e); }
-        this.phoneList(list);
+        this.phoneList(list, fps);
       };
       return h('div', { class: 'pair-device' },
-        h('div', {}, h('b', {}, d.name), ' ', h('code', { title: 'key fingerprint' }, d.fingerprint)),
+        h('div', {}, h('b', {}, d.name)),
         h('div', { class: 'note' }, line),
         h('button', { type: 'button', class: 'tb tb-sm primary', disabled: !d.connected, onclick: () => push('eval') }, 'Play this on the phone'),
         h('button', { type: 'button', class: 'tb tb-sm', disabled: !d.connected, onclick: () => push('stop') }, 'Stop'),
-        h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => { try { await app.api.unpairDevice(d.id); app.toast(`Unpaired ${d.name}.`, 'ok'); } catch (e) { app.showError(e); } this.phoneList(list); } }, 'Unpair'));
+        h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => { try { await app.api.unpairDevice(d.id); app.toast(`Unpaired ${d.name}.`, 'ok'); } catch (e) { app.showError(e); } this.phoneList(list, fps); } }, 'Unpair'));
     }));
   }
 
@@ -399,7 +431,7 @@ export class Panels {
     }
   }
 
-  /** Export for a DAW: the MIDI file at once, the stems when the server has made them (it answers 202 till then). */
+  /** Export (for a DAW): the MIDI file at once, the stems when the server has made them (it answers 202 till then). */
   exportPanel() {
     const app = this.app;
     const text = app.editor.text;
@@ -492,19 +524,24 @@ export class Panels {
       const b = h('button', { type: 'button', class: 'tb', title, onclick: () => go(format, b) }, label);
       return b;
     };
+    // in front: the notes (MIDI) and the stems as WAV; the Opus and dry forms, and what the render keeps, under Details
     const btns = [
-      btn('MIDI', 'midi', 'A Standard MIDI File of the notes the render plays'),
-      btn('Stems (WAV)', 'stems', 'A zip: a 32-bit float WAV per part and per deck that add up to the master'),
+      btn('Download MIDI', 'midi', 'A Standard MIDI File of the notes the render plays'),
+      btn('Download stems', 'stems', 'A zip: a 32-bit float WAV per part and per deck that add up to the master'),
       btn('Stems (Opus)', 'stems-opus', 'The same zip with smaller Ogg Opus stems'),
       btn('Dry stems (WAV)', 'stems-dry', 'A zip: each part before its deck and the master, and every move it leaves out in manifest.json'),
       btn('Dry stems (Opus)', 'stems-dry-opus', 'The same dry zip with smaller Ogg Opus stems'),
     ];
-    const box = this.pop('Export for a DAW',
-      h('p', { class: 'note' }, 'The server renders this program and keeps it publicly under its CID (CC0-1.0 unless you shared it with other rights). The notes are the ones the render plays; each stem is its part as it sits in the mix, and the stems add up to the master. Stems take a minute or two for a long song.'),
-      h('p', { class: 'note' }, 'Dry stems: each part as its voices make it, with no level, filter, EQ, sends or master effects, so you mix it in the DAW; manifest.json lists every move left out, with bar times.'),
-      h('div', { class: 'btnrow' }, ...btns),
+    btns[0].classList.add('primary');
+    const box = this.pop('Export',
+      h('p', { class: 'note' }, 'Take this track into another music app. MIDI is the notes, a track per part; stems are an audio file per part, ready to mix. Stems take a minute or two for a long song. The track is saved publicly (CC0) to make the files.'),
+      h('div', { class: 'btnrow' }, btns[0], btns[1]),
       status,
       ready,
+      this.more(null,
+        h('p', { class: 'note' }, 'The server renders this program and keeps it publicly under its CID (CC0-1.0 unless you shared it with other rights). The notes are the ones the render plays; each stem is its part as it sits in the mix, and the stems add up to the master.'),
+        h('p', { class: 'note' }, 'Dry stems: each part as its voices make it, with no level, filter, EQ, sends or master effects, so you mix it in the DAW; manifest.json lists every move left out, with bar times.'),
+        h('div', { class: 'btnrow wrap' }, btns[2], btns[3], btns[4])),
       h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'tb', onclick: () => this.close() }, 'Close')));
     box.querySelector('button').focus({ preventScroll: true });
   }
@@ -558,7 +595,12 @@ export class Panels {
       let rep;
       try { rep = build(false); } catch { qrBox.replaceChildren(); return; }
       const c = qrChoice({ report: rep, origin, signedIn: !!app.user, shortStored: shortStored && this.lastShare && this.lastShare.cid === rep.cid });
-      if (!c.link) { qrBox.replaceChildren(h('div', { class: 'note' }, c.message)); return; }
+      if (!c.link) {
+        // too long for a code: the short link that fits is offered here, not only under Details
+        const mk = c.kind === 'short-pending' && shortBox.querySelector('button');
+        qrBox.replaceChildren(h('div', { class: 'note' }, c.message), mk ? h('button', { type: 'button', class: 'tb tb-sm', onclick: () => mk.click() }, 'Make a short link') : null);
+        return;
+      }
       qrBox.replaceChildren(h('div', { class: 'note' }, 'Drawing the QR code…'));
       try {
         const q = await app.api.qr(c.link);
@@ -569,7 +611,7 @@ export class Panels {
           h('img', { class: 'qrimg', src: q.qr, width: side, height: side, alt: `QR code for the link to this program (${c.chars} characters). Scan it with a phone camera to open the program in BeatScript.` }),
           h('div', { class: 'note' }, c.message));
       } catch (e) {
-        if (seq === qrSeq) qrBox.replaceChildren(h('div', { class: 'note' }, `No QR code: ${describeError(e).title}. The links above still work.`));
+        if (seq === qrSeq) qrBox.replaceChildren(h('div', { class: 'note' }, `No QR code: ${describeError(e).title}. Copy link still works.`));
       }
     };
     // The family tree of a program the server keeps: how many forks it has, where it came from, a link to /p/<CID>/tree.
@@ -614,19 +656,25 @@ export class Panels {
     paintShort();
     paintQR();
     if (this.lastShare && (app.stored.has(this.lastShare.cid) || app.examples.some((e) => e.cid === this.lastShare.cid))) paintTree(this.lastShare.cid);
-    const box = this.pop('Share this program', h('p', { class: 'note' }, 'The link carries the program and its CID; opening it checks that the text hashes to the CID before anything plays. The address bar now holds it too.'),
-      rows, qrBox, shortBox, treeBox, h('label', { class: 'check dim' }, notes, 'also carry my comments (as unverified notes; they are not part of the CID)'),
+    // in front: Copy link and the QR code, and the line on rights. The links themselves (the self-sealing one and its length, the
+    // one for posts), the short link, the family tree and the comments' box are under Details.
+    const copyBtn = h('button', { type: 'button', class: 'tb primary', id: 'sh-copy', onclick: () => this.copy(this.lastShare.url) }, 'Copy link');
+    const box = this.pop('Share this track', h('p', { class: 'note' }, 'The link opens this track in BeatScript. Send it, or scan the code with a phone.'),
+      h('div', { class: 'btnrow' }, copyBtn),
+      qrBox,
       // one line on rights, and the page that says the rest (beatscript-serve /authorship): never the whole text here
       h('p', { class: 'note rights' }, SHARE_RIGHTS.text, ' ', h('a', { href: SHARE_RIGHTS.href, class: 'link', target: '_blank', rel: 'noopener' }, SHARE_RIGHTS.link)),
-      h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'tb primary', onclick: () => this.copy(this.lastShare.url) }, 'Copy link'), h('button', { type: 'button', class: 'tb', onclick: () => this.close() }, 'Close')));
+      this.more(null, h('p', { class: 'note' }, 'The link carries the program and its CID; opening it checks that the text hashes to the CID before anything plays. The address bar now holds it too.'),
+        rows, shortBox, treeBox, h('label', { class: 'check dim' }, notes, 'also carry my comments (as unverified notes; they are not part of the CID)')),
+      h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'tb', onclick: () => this.close() }, 'Close')));
     // copy at once: the click that opened this is the gesture
     this.copy(this.lastShare.url);
-    box.querySelector('input').focus({ preventScroll: true });
+    copyBtn.focus({ preventScroll: true });
   }
 
   open() {
     const app = this.app;
-    const input = h('input', { type: 'text', id: 'open-in', placeholder: 'a BeatScript link (#CID.packed) or a bare CID', 'aria-label': 'Link or CID' });
+    const input = h('input', { type: 'text', id: 'open-in', placeholder: 'Paste a BeatScript link', 'aria-label': 'Link to open' });
     const go = async () => {
       const v = input.value.trim();
       if (!v) return;
@@ -635,8 +683,9 @@ export class Panels {
       await app.openAny(v);
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-    this.pop('Open a link or a CID', h('p', { class: 'note' }, 'A link is checked against its own CID and refused if they differ. A bare CID is fetched from this server and checked the same way. Nothing plays until you press play.'),
-      h('div', { class: 'linkrow' }, input, h('button', { type: 'button', class: 'tb primary', onclick: go }, 'Open')));
+    this.pop('Open a link', h('p', { class: 'note' }, 'Paste a link to a track. Nothing plays until you press play.'),
+      h('div', { class: 'linkrow' }, input, h('button', { type: 'button', class: 'tb primary', onclick: go }, 'Open')),
+      this.more(null, h('p', { class: 'note' }, 'A link is checked against its own CID and refused if they differ. A bare CID works too: it is fetched from this server and checked the same way.')));
     input.focus();
   }
 }

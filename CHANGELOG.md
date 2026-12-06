@@ -4,6 +4,17 @@
 ## Unreleased
 
 ### beatscript.app: the status says playing, the source behind a gear, drawers that lead with their action (2026-12-05)
+- **The drawers lead with their action; the rest is under Details.** Each of share, open, export, mobile and MCP shows its plain
+  action first and keeps everything else in a closed **Details** toggle (`Panels.more`, a `<details class="more">` that a
+  re-render under an open panel keeps as it was left). **Share this track**: Copy link (focused, and the link is still copied
+  when it opens), the QR code and the line on rights; under Details the self-sealing link and its length, the link for posts,
+  the short link, the family tree and "also carry my comments". A program too long for a QR code gets **Make a short link**
+  beside the message, and the QR messages say it in plain words, with no character counts (`js/qr-model.js`). **Open a link**:
+  paste a link; that a bare CID works and how the link is checked are under Details. **Export**: Download MIDI and Download
+  stems, a line on what each is and that the track is saved publicly (CC0); the Opus and dry stems and the CID note are under
+  Details. **Mobile**: Connect your phone (it was Show a pairing code) shows the code with one line on where to scan it; how
+  pairing works, the booth's link and every phone's key fingerprint are under Details (the device rows no longer show a
+  fingerprint). **MCP** (still the menu's *for developers* item): Connect to Claude first, this tab's session id under Details.
 - **The status says playing; the source is behind a gear.** The transport's status is one word for anyone: `playing`,
   `loading` (with a render's progress where the bar has room: `loading 42%`), `stopped`, and `paused`, `ended`, `error`,
   `offline`, `no sound` where they apply; a dot beside it is green while it sounds. What the sound is doing in detail (`stream ·
