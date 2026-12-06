@@ -36,6 +36,7 @@ import { Fit } from './fit.js';
 import { Scrubber } from './scrub.js';
 import { prefGet, prefSet } from './prefs.js';
 import { STARTER } from './starter.js';
+import { groupExamples } from './examples-model.js';
 import { storedText } from './provenance-model.js';
 import { Library, lineAtBeat, sectionLine } from './library.js';
 import { barBeat, markLabel, markBeat, programMeta, parseBarHash, shortCid as libCid } from './library-model.js';
@@ -369,8 +370,11 @@ export class App {
       this.examples = (await this.api.examples()) || [];
       if (!Array.isArray(this.examples)) this.examples = this.examples.examples || [];
     } catch { this.examples = []; }
+    // two groups: Tracks to listen to, then Learn the language (examples-model.js)
     const sel = this.el.examples;
-    for (const ex of this.examples) sel.append(h('option', { value: ex.name, title: ex.description || '' }, ex.title || ex.name));
+    for (const g of groupExamples(this.examples)) {
+      sel.append(h('optgroup', { label: g.label }, ...g.items.map((ex) => h('option', { value: ex.name, title: ex.description || '' }, ex.title || ex.name))));
+    }
     this.updateTransport();
   }
 
