@@ -17,7 +17,7 @@ import { headerModel, programName, arrangePlay, arrangeLabel } from './header-mo
 import { readProgramView, defineProgramView } from './program-ld.js';
 import { reportedMixer } from './mixer-model.js';
 import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT } from './source-model.js';
-import { describeError, diagLine, diagDetails, summary, ApiError } from './errors.js';
+import { describeError, diagLine, diagDetails, summary, ApiError, severityKind, isProblem, problemBadge } from './errors.js';
 import { suggestionsFor } from './suggest.js';
 import { h, debounce, fmtTime, shortCid, accountKind, mapCaret, clamp, CID_RE, MAX_LOAD_TEXT, trunc, cleanName, isLoopbackHost, marksPrivate } from './util.js';
 import { fragmentOf, guardLink } from './link.js';
@@ -671,22 +671,27 @@ export class App {
     const r = this.report;
     const ds = (r && r.diagnostics) || [];
     const notes = [...this.engineNotes];
+    // only errors and warnings are problems; the check's and the generator's notes (severity info, note, hint, style) are listed
+    // in their own colour and counted apart (errors.js severityKind)
+    const infos = ds.filter((d) => !isProblem(d)).length;
     const sumEl = this.el['pr-sum-txt'];
-    sumEl.textContent = r ? `${summary(r)}${notes.length ? ` · ${notes.length} not played here` : ''}` : '';
-    const errs = ds.filter((d) => d.severity !== 'warning');
-    const dotClass = `pr-dot ${errs.length ? 'error' : ds.length || notes.length ? 'warn' : ''}`;
+    sumEl.textContent = r ? `${summary(r)}${notes.length ? ` · ${notes.length} not played here` : ''}${infos ? ` · ${infos} note${infos === 1 ? '' : 's'}` : ''}` : '';
+    const badge = problemBadge(r, notes.length);
+    const dotClass = `pr-dot ${badge.dot}`;
     this.el['pr-dot'].className = dotClass;
     this.el['t-prob-dot'].className = dotClass;
-    this.setText(this.el['t-prob-n'], String(ds.length + notes.length));
-    const said = `${r ? summary(r) : 'no problems'}${notes.length ? `, ${notes.length} not played here` : ''}`;
-    this.el['t-prob'].setAttribute('aria-label', ds.length || notes.length ? `${said}: open the list of problems` : 'No problems');
-    this.el['t-prob'].title = ds.length || notes.length ? said : 'No problems';
-    const first = errs[0] || ds[0];
+    // the count is hidden at 0 and says what it counts otherwise: `1 problem`, `3 problems`
+    this.setText(this.el['t-prob-n'], badge.label);
+    this.el['t-prob-n'].hidden = !badge.label;
+    const said = `${r ? summary(r) : 'no problems'}${notes.length ? `, ${notes.length} not played here` : ''}${infos ? `, ${infos} note${infos === 1 ? '' : 's'}` : ''}`;
+    this.el['t-prob'].setAttribute('aria-label', badge.count ? `${said}: open the list of problems` : infos ? `No problems, ${infos} note${infos === 1 ? '' : 's'}: open the list` : 'No problems');
+    this.el['t-prob'].title = badge.count || infos ? said : 'No problems';
+    const first = ds.find((d) => severityKind(d.severity) === 'error') || ds.find(isProblem);
     // the summary already counts the skipped lines ("1 not played here"); the slot beside it names them, once
     this.el['pr-first'].textContent = first ? `${first.line}:${first.col} ${first.message}` : notes.length ? notes.join(', ') : '';
     const list = this.el['pr-list'];
     list.replaceChildren(...ds.map((d) => {
-      const b = h('button', { type: 'button', class: 'pr-row', title: 'Jump to this' }, h('span', { class: 'pos' }, `${d.line}:${d.col}`), h('span', { class: `sev-${d.severity || 'error'}` }, `${d.severity || 'error'}: `), d.message,
+      const b = h('button', { type: 'button', class: 'pr-row', title: 'Jump to this' }, h('span', { class: 'pos' }, `${d.line}:${d.col}`), h('span', { class: `sev-${severityKind(d.severity)}` }, `${d.severity || 'error'}: `), d.message,
         ...diagDetails(d).map((t) => h('span', { class: `more${t.startsWith('did you mean') ? ' help' : ''}` }, t)));
       // in Blocks, the piece the problem is on comes into view; in Code (or with no piece for it) the caret goes there
       b.addEventListener('click', () => { if (!(this.blocks && this.blocks.shown && this.blocks.reveal(d.line, d.col))) this.editor.jumpTo(d.line, d.col, d.end_col); });
@@ -859,7 +864,7 @@ export class App {
       if (!report || !report.ok) {
         const n = report ? report.errors : 0;
         this.toast(`Not applied: ${n} error${n === 1 ? '' : 's'}. The last good program keeps playing.`, 'warn');
-        const first = (report.diagnostics || []).find((d) => d.severity !== 'warning');
+        const first = (report.diagnostics || []).find((d) => severityKind(d.severity) === 'error');
         if (first) this.editor.jumpTo(first.line, first.col, first.end_col);
         return;
       }

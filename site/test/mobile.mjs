@@ -96,14 +96,15 @@ try {
   check('the code wraps: no sideways scroll in the editor', await page.eval('(() => { const s = document.querySelector(".ed-scroll"); return s.scrollWidth <= s.clientWidth; })()'));
   const follow = await one('#btn-follow');
   check(`the header's Follow button is on screen and 44 px (${Math.round(follow.w)} x ${Math.round(follow.h)})`, follow.shown && follow.right <= W + 0.5 && follow.w >= 44 && follow.h >= 44, JSON.stringify(follow));
-  check('the problems dot says there are none', (await page.eval('document.getElementById("t-prob-dot").className')) === 'pr-dot ' && (await one('#t-prob-n')).text === '0');
+  // the count is hidden at 0 (only errors and warnings are counted: errors.js problemBadge)
+  check('the problems dot says there are none, with no count', (await page.eval('document.getElementById("t-prob-dot").className')) === 'pr-dot ' && !(await one('#t-prob-n')).shown);
   await shot('bar-playing');
 
   // ---- a problem: the dot and count open the list --------------------------------------------------------------------------------
   await page.eval('(()=>{const ta=document.querySelector(".ed-ta"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);})()');
   await page.type('\nfoo bar\n');
   await sleep(600);
-  check('the count is 1 and the dot is red', (await one('#t-prob-n')).text === '1' && /error/.test(await page.eval('document.getElementById("t-prob-dot").className')));
+  check('the count says 1 problem and the dot is red', (await one('#t-prob-n')).text === '1 problem' && /error/.test(await page.eval('document.getElementById("t-prob-dot").className')));
   check('the list is closed until asked for', !(await one('#pr-list')).shown);
   await tap('#t-prob');
   await sleep(250);

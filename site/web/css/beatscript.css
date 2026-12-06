@@ -165,6 +165,8 @@ a.tb { text-decoration: none; color: inherit; }
 .sq { position: absolute; height: 3px; background-repeat: repeat-x; background-size: 6px 3px; }
 .sq-error { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='M0 2.5 L1.5 .5 L3 2.5 L4.5 .5 L6 2.5' fill='none' stroke='%23e05050' stroke-width='1'/%3E%3C/svg%3E"); }
 .sq-warn { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='M0 2.5 L1.5 .5 L3 2.5 L4.5 .5 L6 2.5' fill='none' stroke='%23e5c07b' stroke-width='1'/%3E%3C/svg%3E"); }
+/* a note (severity info, note, hint, style): a quiet dotted line, not a problem's squiggle */
+.sq-info { height: 2px; background-image: radial-gradient(circle, var(--teal) 0 0.8px, transparent 1px); background-size: 4px 2px; opacity: .7; }
 
 .c-comment { color: #6c786c; } .c-keyword { color: #c678dd; } .c-role { color: #61afef; } .c-action { color: #e5c07b; }
 .c-deck { color: #e06c75; } .c-number { color: #d19a66; } .c-step, .c-note { color: #98c379; } .c-rest { color: #7a7a86; }
@@ -178,6 +180,7 @@ a.tb { text-decoration: none; color: inherit; }
 @media (max-width: 480px) { .ed-tools { top: 6px; right: 10px; } .ed-tools .tb { min-width: 44px; min-height: 44px; justify-content: center; } .ed-tools .lbl { display: none; } }
 .ed-tip { position: absolute; z-index: 20; max-width: min(520px, 90%); background: #1c2340; border: 1px solid var(--line-2); border-radius: 4px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 6px 22px rgba(0,0,0,.45); pointer-events: none; }
 .ed-tip strong { color: var(--red); font-weight: 600; margin-right: 4px; }
+.ed-tip strong.sev-warning { color: var(--warn); } .ed-tip strong.sev-info { color: var(--teal); }
 .ed-tip em { display: block; font-style: normal; color: var(--amber); margin-top: 3px; font-family: var(--mono); font-size: 12px; }
 .ed-edges { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
 .edge { position: absolute; right: 18px; pointer-events: auto; background: rgba(240,168,48,.14); border: 1px solid rgba(240,168,48,.5); color: var(--amber); border-radius: 10px; padding: 2px 9px; font: 12px var(--mono); }
@@ -197,6 +200,8 @@ a.tb { text-decoration: none; color: inherit; }
 .pr-row:hover, .pr-row.cur { background: rgba(255,255,255,.05); }
 .pr-row .pos { color: var(--link); margin-right: 8px; }
 .pr-row .sev-error { color: var(--red); } .pr-row .sev-warning { color: var(--warn); } .pr-row .sev-note { color: var(--warn); }
+/* a note from the check or the generator (severity info, note, hint, style): listed, in its own colour, never a problem */
+.pr-row .sev-info { color: var(--teal); }
 .pr-note { cursor: default; }
 .pr-row .more { display: block; color: var(--dim); padding-left: 3.4ch; }
 .pr-row .more.help { color: var(--amber); }

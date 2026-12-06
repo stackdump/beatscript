@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+### beatscript.app: a short top bar, one generate drawer, notes that are not problems (2026-12-05)
+- **Notes are not problems.** A diagnostic of severity info, note, hint or style (the generator's notices, such as
+  `e(4,16): the ontology's kick rhythm of ...`) is listed in its own colour, with a quiet dotted line in the editor and no gutter
+  mark; it never makes the dot red and is not counted. Only errors and warnings are problems. The transport's count on a phone is
+  hidden at 0 and says `1 problem`, `3 problems` otherwise (a generated track showed a red `3`); the strip adds `· 3 notes`.
+  `js/errors.js` `severityKind`, `countKinds` and `problemBadge` (pure, unit-tested) decide it, and the play's jump to the first
+  error and a report settled while an import is fetched (`js/closure.js`) count the same way.
+
 ### beatscript.app: a player first for a new visitor (2026-12-05)
 - **The landing.** A visitor on `/` with nothing to open (no `#link`, `?cid=`, `?example=` or share target, not record or stage
   mode) who has never chosen the code view sees a player in the stage in place of the editor: one big Play (the transport's play

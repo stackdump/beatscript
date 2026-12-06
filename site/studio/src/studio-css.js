@@ -89,8 +89,10 @@ a.dl { color: var(--link); font-size: 12.5px; }
 .sq { position: absolute; height: 3px; background-repeat: repeat-x; background-size: 6px 3px; }
 .sq-error { background-image: linear-gradient(135deg, transparent 40%, var(--red) 40% 60%, transparent 60%), linear-gradient(45deg, transparent 40%, var(--red) 40% 60%, transparent 60%); background-size: 3px 3px, 3px 3px; background-position: 0 0, 3px 0; }
 .sq-warn { background-image: linear-gradient(135deg, transparent 40%, var(--warn) 40% 60%, transparent 60%), linear-gradient(45deg, transparent 40%, var(--warn) 40% 60%, transparent 60%); background-size: 3px 3px, 3px 3px; background-position: 0 0, 3px 0; }
+.sq-info { height: 2px; background-image: radial-gradient(circle, var(--teal) 0 0.8px, transparent 1px); background-size: 4px 2px; opacity: .7; }
 .ed-tip { position: absolute; z-index: 20; max-width: min(520px, 90%); background: var(--panel); border: 1px solid var(--line-2); border-radius: 4px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 6px 22px rgba(0,0,0,.45); pointer-events: none; }
 .ed-tip strong { color: var(--red); font-weight: 600; margin-right: 4px; }
+.ed-tip strong.sev-warning { color: var(--warn); } .ed-tip strong.sev-info { color: var(--teal); }
 .ed-tip em { display: block; font-style: normal; color: var(--amber-2); margin-top: 3px; font-family: var(--mono); font-size: 12px; }
 .ed-edges { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
 

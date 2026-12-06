@@ -10,7 +10,7 @@
 // one module and one copy of every file on a page that has both elements. Then the studio adds:
 //   beatscript-studio.js     the element             tool-surface.js        its tools, MCP-shaped (./tools)
 //   studio-css.js            its stylesheet          beatscript-studio.d.ts its types
-//   js/editor.js and what it imports, from site/web/js, unchanged (geometry.js, wrap-model.js, highlight.js, util.js)
+//   js/editor.js and what it imports, from site/web/js, unchanged (geometry.js, wrap-model.js, highlight.js, util.js, errors.js)
 //   test/csp.html            a page under an artifact-like CSP (the player's own page is test/player-csp.html)
 //   package.json, README.md, hashes.json (sha256 of every file, and the module's own hashes.json)
 // embed-config.js (./config) is the player's: its build copies it. No npm, no bundler: files are copied as they are.

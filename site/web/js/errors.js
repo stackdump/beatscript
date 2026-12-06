@@ -1,5 +1,6 @@
 // Words for errors: the API's {error:{code,message,retry_after,details}} shape, and the checker's
-// diagnostics (line:col, message, expected, did-you-mean). Pure, so the tests can pin the wording.
+// diagnostics (line:col, message, expected, did-you-mean), and which of them are problems (severityKind). Pure, so the tests
+// can pin the wording.
 
 export class ApiError extends Error {
   constructor({ status = 0, code = 'error', message = '', retryAfter = 0, details = null } = {}) {
@@ -34,11 +35,50 @@ export function diagDetails(d) {
   return out;
 }
 
+/** The severities that are notes, not problems: what the check (or the generator, or the genre's conventions) noticed with
+ *  nothing wrong, such as the generator's `e(4,16): the ontology's kick rhythm of ...`. */
+const INFO_SEVERITIES = new Set(['info', 'information', 'note', 'hint', 'style']);
+
+/**
+ * What a diagnostic's severity is to the page: 'error' | 'warning' | 'info'. Info (info, note, hint, style) is shown in the
+ * list in its own colour, never counted as a problem and never makes the dot red; only errors and warnings are problems. A
+ * severity the page does not know, or none, is an error, as it always was.
+ */
+export function severityKind(severity) {
+  const s = String(severity || 'error').toLowerCase();
+  if (s === 'warning' || s === 'warn') return 'warning';
+  return INFO_SEVERITIES.has(s) ? 'info' : 'error';
+}
+
+/** Whether a diagnostic is a problem (an error or a warning), not a note. */
+export function isProblem(d) {
+  return severityKind(d && d.severity) !== 'info';
+}
+
+/** A list of diagnostics counted by kind: {errors, warnings, infos}. */
+export function countKinds(diagnostics) {
+  const n = { errors: 0, warnings: 0, infos: 0 };
+  for (const d of diagnostics || []) n[`${severityKind(d && d.severity)}s`]++;
+  return n;
+}
+
+/**
+ * The problems strip and the transport's badge for a check report and the lines the engine skipped (`notes`, each a problem):
+ * {count, label, dot}. `label` is '' at 0 (the count is hidden), else `1 problem`, `3 problems`; `dot` is the dot's class,
+ * 'error' for any error, 'warn' for warnings or skipped lines, '' (the plain dot) for none or notes only.
+ */
+export function problemBadge(report, notes = 0) {
+  const k = countKinds(report && report.diagnostics);
+  const count = k.errors + k.warnings + (notes | 0);
+  return { count, label: count ? `${count} problem${count === 1 ? '' : 's'}` : '', dot: k.errors ? 'error' : count ? 'warn' : '' };
+}
+
 /** "2 errors, 1 warning" / "no problems". */
 export function summary(report) {
   if (!report) return '';
-  const e = report.errors ?? (report.diagnostics || []).filter((d) => d.severity !== 'warning').length;
-  const w = report.warnings ?? (report.diagnostics || []).filter((d) => d.severity === 'warning').length;
+  const k = countKinds(report.diagnostics);
+  const e = report.errors ?? k.errors;
+  const w = report.warnings ?? k.warnings;
   if (!e && !w) return 'no problems';
   const parts = [];
   if (e) parts.push(`${e} error${e === 1 ? '' : 's'}`);

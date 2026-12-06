@@ -499,6 +499,40 @@ test('errors: diagnostics read as line:col, the message, "expected: ..." and a d
   assert.equal(errs.summary({ errors: 1, warnings: 0 }), '1 error');
 });
 
+test('errors: only errors and warnings are problems; info, note, hint and style are notes, counted apart and never red', () => {
+  for (const s of ['info', 'note', 'hint', 'style', 'INFO', 'information']) assert.equal(errs.severityKind(s), 'info', s);
+  assert.equal(errs.severityKind('warning'), 'warning');
+  assert.equal(errs.severityKind('error'), 'error');
+  assert.equal(errs.severityKind(undefined), 'error', 'no severity is an error, as before');
+  assert.equal(errs.severityKind('fatal'), 'error', 'a severity the page does not know is an error');
+  assert.equal(errs.isProblem({ severity: 'info' }), false);
+  assert.equal(errs.isProblem({ severity: 'warning' }), true);
+  // a generated track: three of the generator's notes (the ontology's kick rhythm, ...), nothing wrong
+  const gen = { ok: true, errors: 0, warnings: 0, infos: 3, diagnostics: [1, 2, 3].map((i) => ({ severity: 'info', line: 4 + i, col: 5, message: 'e(4,16): the ontology\'s kick rhythm of ...' })) };
+  assert.deepEqual(errs.countKinds(gen.diagnostics), { errors: 0, warnings: 0, infos: 3 });
+  assert.deepEqual(errs.problemBadge(gen), { count: 0, label: '', dot: '' }, 'no red dot, no count');
+  assert.equal(errs.summary(gen), 'no problems');
+  assert.equal(errs.summary({ diagnostics: gen.diagnostics }), 'no problems', 'a report with no counts is counted by kind');
+  // the count says what it counts, hidden at 0
+  const one = { diagnostics: [{ severity: 'warning' }, { severity: 'info' }] };
+  assert.deepEqual(errs.problemBadge(one), { count: 1, label: '1 problem', dot: 'warn' });
+  const three = { diagnostics: [{ severity: 'error' }, { severity: 'warning' }, { severity: 'note' }] };
+  assert.deepEqual(errs.problemBadge(three, 1), { count: 3, label: '3 problems', dot: 'error' }, 'a line the engine skipped is a problem');
+  assert.deepEqual(errs.problemBadge(null), { count: 0, label: '', dot: '' });
+  assert.deepEqual(errs.problemBadge(null, 2), { count: 2, label: '2 problems', dot: 'warn' });
+});
+
+test('errors: the page counts problems with severityKind everywhere it counts them (the strip, the editor, a settled report)', () => {
+  const app = fs.readFileSync(path.join(web, 'js', 'app.js'), 'utf8');
+  const editor = fs.readFileSync(path.join(web, 'js', 'editor.js'), 'utf8');
+  const closure = fs.readFileSync(path.join(web, 'js', 'closure.js'), 'utf8');
+  for (const [f, src] of [['app.js', app], ['editor.js', editor], ['closure.js', closure]]) {
+    assert.doesNotMatch(src, /severity !== 'warning'/, `${f} counts a note as an error`);
+  }
+  assert.match(app, /problemBadge\(r, notes\.length\)/);
+  assert.match(editor, /sq-\$\{kind === 'warning' \? 'warn' : kind\}/);
+});
+
 test('errors: the real checker gives line, column and a did-you-mean for a broken part', { skip: !realWasm }, () => {
   const r = facade.check('deck A: kick | snare ~ x\n');
   assert.equal(r.ok, false);
