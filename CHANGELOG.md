@@ -26,6 +26,11 @@
   goes to the hero's Play while the hero is on, and **Skip to the editor** otherwise; it focuses its target without following
   its `#fragment`, which the page read as a program link (a `Refused` banner, and the hero hidden).
 - fit.js no longer toggles the top bar's `has-more` class, whose rule went with the always-shown menu button (`tight` stays).
+- **A phone's bar shows no problems indicator when there is nothing to list.** At 412 px a playing track showed two green dots
+  side by side: the status's and the problems indicator's (no count at 0 problems). The indicator is now gone with no problems
+  and no notes; with notes only (the generator's, the check's) it is a faint ⓘ in place of the dot; with problems the dot and
+  `1 problem` / `N problems` as before. It still opens the list, and from the landing's player it opens the code view with the
+  list. A wide page is unchanged (its strip above the bar). `mobile.mjs` checks all three.
 - **`site/test/newcomer-slow-browser.mjs`** (listed in `site/test/smoke.md`) runs those presses as a new visitor at 1440 x 900
   against a mock that holds each render's first byte 1.5 s (`mock-server.mjs --render-delay <ms>` or `MOCK_RENDER_DELAY_MS`,
   0 by default, so nothing else changes): the hero's Play shows Stop and `loading` within 200 ms and before any sound; a second

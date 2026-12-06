@@ -411,6 +411,11 @@ a.tb { text-decoration: none; color: inherit; }
   .t-prob { order: 3; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 44px; padding: 0 10px; background: none; border: 0; border-radius: 4px; color: var(--dim); font: 13px var(--mono); }
   .t-prob:hover, .t-prob[aria-expanded="true"] { background: rgba(255,255,255,.06); }
   .t-prob .t-prob-n { color: var(--ink); }
+  /* nothing to list: no indicator at all; notes only (the generator's, the check's): a faint ⓘ in place of the dot (app.js renderProblems) */
+  .t-prob[hidden] { display: none; }
+  .t-prob .t-prob-i { display: none; font: 18px/1 var(--sans); color: var(--dim); opacity: .75; }
+  .t-prob.info .t-prob-i { display: inline; }
+  .t-prob.info .pr-dot { display: none; }
   .transport > .spacer { display: none; } /* the gear's margin pushes it and the caret right: one gap fewer, so the row fits at 412 with the heart and a count */
   #btn-decks { order: 5; font-size: 18px; }
   #btn-decks[aria-expanded="true"] > span[aria-hidden] { display: inline-block; transform: rotate(180deg); }

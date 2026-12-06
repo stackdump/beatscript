@@ -678,6 +678,8 @@ export class App {
       this.toast(this.report && this.report.ok === false ? 'No problems to list.' : 'No problems.', 'ok');
       return;
     }
+    // the list is under the code: from the landing's player (a phone's bar ⓘ or count) it opens the code view, this once
+    if (list.hidden && this.hero && this.hero.shown) this.showCode({ remember: false });
     list.hidden = !list.hidden;
     for (const b of [this.el['pr-sum'], this.el['t-prob']]) b.setAttribute('aria-expanded', String(!list.hidden));
   }
@@ -705,6 +707,10 @@ export class App {
     // the count is hidden at 0 and says what it counts otherwise: `1 problem`, `3 problems`
     this.setText(this.el['t-prob-n'], badge.label);
     this.el['t-prob-n'].hidden = !badge.label;
+    // the bar's indicator (a phone's; a wide page has the strip above the bar): nothing at all when there is nothing to list (a
+    // green dot beside the status's green dot read as noise), a quiet ⓘ for notes only, the dot and the count for problems
+    this.el['t-prob'].hidden = !badge.count && !infos;
+    this.el['t-prob'].classList.toggle('info', !badge.count && !!infos);
     const said = `${r ? summary(r) : 'no problems'}${notes.length ? `, ${notes.length} not played here` : ''}${infos ? `, ${infos} note${infos === 1 ? '' : 's'}` : ''}`;
     this.el['t-prob'].setAttribute('aria-label', badge.count ? `${said}: open the list of problems` : infos ? `No problems, ${infos} note${infos === 1 ? '' : 's'}: open the list` : 'No problems');
     this.el['t-prob'].title = badge.count || infos ? said : 'No problems';

@@ -5,11 +5,11 @@
 //
 // Headless Chrome with touch emulation against mock-server.mjs (real wasm when built). Taps, not clicks. Checks, at 412 x 915:
 //   - the bar is one row: stop/play, a short status (an icon and a word: playing, loading, stopped), the problems as a dot and a
-//     count, the sound settings' gear and the caret
+//     count (none at all with nothing to list, a faint ⓘ for notes only), the sound settings' gear and the caret
 //   - the sound source (auto, engine, stream, render) is behind the gear; the level and the problems strip are not in the bar until
 //     the caret opens the sheet
 //   - every control is at least 44 x 44 css px, and nothing in the bar or the sheet is cut off or wider than the screen
-//   - the dot and count open the list of problems on a tap; the caret opens the sheet; the gear opens the sound settings, where a
+//   - the dot and count (or the ⓘ) open the list of problems on a tap; the caret opens the sheet; the gear opens the sound settings, where a
 //     tap on `stream` switches the source and `auto` goes back
 //   - the bar clears the bottom safe-area inset (env(safe-area-inset-bottom)), here emulated at 34 px
 // and at 1280 x 800: the strip, the gear, the level and the hint are in the bar, with the status's word and its detail as its title.
@@ -74,8 +74,8 @@ try {
   check(`the status is an icon and a word: ${JSON.stringify(st.text)} (playing, loading, stopped ...)`, st.shown && /^(playing|loading|stopped|paused|ended|offline|error|no sound)$/.test(st.text) && !st.cut, JSON.stringify(st));
   check('playing on the engine, it says playing, and its title says the rest', st.text === 'playing' && /^engine · live/.test(await page.eval('document.getElementById("t-status").title')), await page.eval('document.getElementById("t-status").title'));
   check('the status icon is there', (await one('#t-status .st-ic')).shown);
-  const inBar = { play: await one('#btn-play'), prob: await one('#t-prob'), gear: await one('#btn-sound'), caret: await one('#btn-decks') };
-  check('the bar has stop/play, the problems dot and count, the gear and the caret', inBar.play.shown && inBar.prob.shown && inBar.gear.shown && inBar.caret.shown, JSON.stringify(inBar));
+  const inBar = { play: await one('#btn-play'), gear: await one('#btn-sound'), caret: await one('#btn-decks') };
+  check('the bar has stop/play, the gear and the caret', inBar.play.shown && inBar.gear.shown && inBar.caret.shown, JSON.stringify(inBar));
   for (const [k, v] of Object.entries(inBar)) check(`${k}: a touch target of at least 44 x 44 (${Math.round(v.w)} x ${Math.round(v.h)})`, v.w >= 44 && v.h >= 44);
   for (const sel of ['#t-source', '.t-level', '#pr-sum', '.t-hint', '.t-bpm']) check(`${sel} is not in the bar`, !(await one(sel)).shown);
   check('the strip above the bar is gone', !(await one('#problems')).shown);
@@ -100,8 +100,9 @@ try {
   check('the code wraps: no sideways scroll in the editor', await page.eval('(() => { const s = document.querySelector(".ed-scroll"); return s.scrollWidth <= s.clientWidth; })()'));
   const follow = await one('#btn-follow');
   check(`the header's Follow button is on screen and 44 px (${Math.round(follow.w)} x ${Math.round(follow.h)})`, follow.shown && follow.right <= W + 0.5 && follow.w >= 44 && follow.h >= 44, JSON.stringify(follow));
-  // the count is hidden at 0 (only errors and warnings are counted: errors.js problemBadge)
-  check('the problems dot says there are none, with no count', (await page.eval('document.getElementById("t-prob-dot").className')) === 'pr-dot ' && !(await one('#t-prob-n')).shown);
+  // nothing to list: no problems indicator at all, so no second green dot beside the status's (only errors and warnings are
+  // counted: errors.js problemBadge; notes alone get a faint ⓘ, below)
+  check('with nothing to list, the bar has no problems indicator', (await page.eval('(__app.report.diagnostics || []).length')) === 0 && !(await one('#t-prob')).shown, JSON.stringify(await one('#t-prob')));
   await shot('bar-playing');
 
   // ---- a problem: the dot and count open the list --------------------------------------------------------------------------------
@@ -109,6 +110,8 @@ try {
   await page.type('\nfoo bar\n');
   await sleep(600);
   check('the count says 1 problem and the dot is red', (await one('#t-prob-n')).text === '1 problem' && /error/.test(await page.eval('document.getElementById("t-prob-dot").className')));
+  const prob1 = await one('#t-prob');
+  check(`the dot and count: a touch target of at least 44 x 44 (${Math.round(prob1.w)} x ${Math.round(prob1.h)})`, prob1.shown && prob1.w >= 44 && prob1.h >= 44, JSON.stringify(prob1));
   const bar1 = await one('#transport');
   check(`playing, with the heart and a problem counted, the bar is still one row (${Math.round(bar1.h)} px high)`, bar1.h > 0 && bar1.h <= 66, `${bar1.h}`);
   check('the list is closed until asked for', !(await one('#pr-list')).shown);
@@ -130,6 +133,33 @@ try {
   await sleep(150);
   check('a tap on a problem jumps to it', (await page.eval('__app.editor.ta.selectionStart')) > 0 && (await page.eval('document.activeElement === __app.editor.ta')));
   await tap('#t-prob');
+  await sleep(150);
+
+  // ---- notes only (a generated track's, from the generator): a faint ⓘ, no dot and no count, and it opens the list -------------
+  const noted = await page.eval(`(() => {
+    for (const genre of ['techno', 'trance', 'house', 'dubstep', 'lofi', 'drum-and-bass']) for (let s = 1; s <= 30; s++) {
+      let r;
+      try { r = __app.beatscript.generate({ genre, seed: String(s), length: 'standard' }); } catch { continue; }
+      const ds = (r && r.check && r.check.diagnostics) || [];
+      if (r && r.ok && ds.length && ds.every((d) => ['info', 'note', 'hint', 'style'].includes(String(d.severity).toLowerCase()))) { __app.setProgram(r.text, { name: 'notes' }); return genre + ' ' + s; }
+    }
+    return null;
+  })()`);
+  if (!noted) console.log('  note: no generated track with notes only in the seeds tried; the ⓘ is not checked');
+  else {
+    await page.waitFor('(__app.report.diagnostics || []).length > 0 && __app.report.errors === 0', 5000).catch(() => {});
+    await sleep(300);
+    const pi = await one('#t-prob');
+    const glyph = await one('#t-prob .t-prob-i');
+    check(`notes only (${noted}): a faint ⓘ, with no dot and no count`, pi.shown && glyph.shown && glyph.text === 'ⓘ' && !(await one('#t-prob-dot')).shown && !(await one('#t-prob-n')).shown, JSON.stringify({ pi, glyph }));
+    check(`the ⓘ: a touch target of at least 44 x 44 (${Math.round(pi.w)} x ${Math.round(pi.h)})`, pi.w >= 44 && pi.h >= 44);
+    await tap('#t-prob');
+    await sleep(250);
+    check('a tap on the ⓘ opens the list, its notes in their info colour', (await one('#pr-list')).shown && (await page.eval('document.querySelectorAll("#pr-list .sev-info").length')) > 0);
+    await shot('notes-open');
+    await tap('#t-prob');
+    await sleep(150);
+  }
 
   // ---- the sheet: the caret ------------------------------------------------------------------------------------------------------
   await tap('#btn-decks');
