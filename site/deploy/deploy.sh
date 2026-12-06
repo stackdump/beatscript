@@ -1,47 +1,34 @@
 #!/usr/bin/env bash
-# One-time host steps for beatscript.app (and btw.bitwrap.io) on pflow.dev: nginx vhosts, certificates, the
-# btw_front upstream, and the retired Go server's clean-up. A DEPLOY is not here: it is deploy/deploy.sh at the root
-# of this repo (build, ship, ~/services, restart, live checks, all from one pin). The steps below that shipped files
-# from the old three-repo layout (host, artifacts, docs) now refuse and point there.
+# One-time host steps for beatscript.app on pflow.dev: the nginx vhost, its certificate, the btw_front upstream,
+# and the retired Go server's clean-up. A DEPLOY is not here: it is deploy/deploy.sh at the root of this repo (build,
+# ship, ~/services, restart, live checks, all from one pin). The steps below that shipped files from the old three-repo
+# layout (host, artifacts, docs) now refuse and point there.
 #
-#   site/deploy/deploy.sh host        checkout $BRANCH (default main) into ~/Workspace/btw-bitwrap-io on the host
-#   site/deploy/deploy.sh artifacts   copy what is built from the PRIVATE repo (wasm + sidecars, docs); never in git
-#   site/deploy/deploy.sh docs        copy only site/web/docs (BEATSCRIPT.md redacted by scripts/beatscript-gen-docs.sh, cheatsheet.md)
 #   site/deploy/deploy.sh restart     restart beatscript only (stop, start), /healthz on :18099
 #   site/deploy/deploy.sh upstream    install conf.d/btw-front.conf (upstream btw_front -> :18099) if it is missing
-#   site/deploy/deploy.sh retire-go         one time: stop the Go server, drop its btw-bitwrap entry from ~/services
+#   site/deploy/deploy.sh retire-go         one time (done): stop the Go server, drop its btw-bitwrap entry from ~/services
 #                                               (backup first; refuses unless btw_front -> :18099 and beatscript-serve is healthy)
-#   site/deploy/deploy.sh retire-go-binary  one time, after retire-go: delete the old Go binary ./btw-bitwrap-io
-#   site/deploy/deploy.sh nginx-http  port-80 vhost only (ACME), reload
-#   site/deploy/deploy.sh cert        certbot (webroot) for btw.bitwrap.io
-#   site/deploy/deploy.sh nginx-full  the real btw.bitwrap.io vhost (443 + proxy to btw_front), nginx -t, reload
-#   site/deploy/deploy.sh verify      curl the public URL
-#   site/deploy/deploy.sh nginx-http-beatscript   beatscript.app + www, port-80 vhost only (ACME), reload
-#   site/deploy/deploy.sh cert-beatscript         certbot (webroot), one cert for beatscript.app + www (CERT_NAMES="-d beatscript.app" for apex only; re-run later to --expand); needs DNS A -> this host
+#   site/deploy/deploy.sh retire-go-binary  one time (done), after retire-go: delete the old Go binary ./btw-bitwrap-io
+#   site/deploy/deploy.sh nginx-http-beatscript   beatscript.app, port-80 vhost only (ACME), reload
+#   site/deploy/deploy.sh cert-beatscript         certbot (webroot), one cert for beatscript.app (CERT_NAMES to add names; re-run later to --expand); needs DNS A -> this host
 #   site/deploy/deploy.sh nginx-full-beatscript   the real beatscript.app vhost (443 + proxy to btw_front), nginx -t, reload
 #   site/deploy/deploy.sh verify-beatscript       curl https://beatscript.app
-#   site/deploy/deploy.sh nginx-redirect-btw      btw.bitwrap.io becomes a 301 to beatscript.app, except /api/, /mcp, /context/
-#                                                    (nginx/btw.bitwrap.io.redirect.conf), nginx -t, reload; restores on failure
-#   site/deploy/deploy.sh nginx-assetlinks        Android App Links on every claimed host: installs snippets/beatscript-assetlinks.conf
-#                                                    (nginx/assetlinks.snippet.conf), reinstalls the btw.bitwrap.io vhost from
-#                                                    nginx/btw.bitwrap.io.redirect.conf (it includes the snippet) and adds the include to
-#                                                    beats.bitwrap.io's 443 server block if it is not there; nginx -t, reload; restores on failure
-#   site/deploy/deploy.sh verify-assetlinks       the three hosts: 200, application/json, no redirect, the repo's fingerprints, and no ASSETLINKS_FILE in
-#                                                    the running server's env; exits nonzero on any miss
+#   site/deploy/deploy.sh verify-assetlinks       beatscript.app: 200, application/json, no redirect, the repo's fingerprints, and no
+#                                                    ASSETLINKS_FILE in the running server's env; exits nonzero on any miss
 #   site/deploy/deploy.sh services-env-unset      patch ~/services so a restart unsets variables deleted from ~/.env-services/<name> (idempotent, backup)
 #
 # The beatscript-serve binary, the wasm and the docs are built and installed by deploy/deploy.sh, which also owns the
 # beatscript service's ~/services entry and CMD (it was btw-rust until the rename: deploy/deploy.sh renames it, in one
 # guarded deploy) and runs the live checks.
 # `build` is kept as a no-op so an older runbook that calls it still runs; `services` and `public-url` (which wrote
-# the Go server's ~/services entry) refuse.
+# the Go server's ~/services entry) refuse, as do the steps that set up or patched the old bitwrap.io vhosts
+# (nginx-http, cert, nginx-full, verify, nginx-redirect-btw, nginx-assetlinks): beatscript.app is the only host
+# (2026-12-05), and this script never touches another site's nginx.
 #
-# beatscript.app is the public origin (since 2026-11-19); btw.bitwrap.io is a second name for the SAME process
-# that redirects pages there. Phones paired under btw.bitwrap.io sign that host; beatscript-serve's -legacy-hosts
-# btw.bitwrap.io keeps their signatures good, so nobody has to re-pair.
+# The names btw_front (the nginx upstream), btw-bitwrap (the env file) and ~/Workspace/btw-bitwrap-io (the data dir)
+# are the host's own, from before the move; they are only names, and renaming them is a host change, not a deploy.
 #
-# Env: HOST (default pflow.dev), BRANCH (default main). RUST (the private engine checkout) is no longer needed here:
-# the wasm is built into site/web/wasm of this checkout. The service's secrets are NEVER read here: they are on the host
+# Env: HOST (default pflow.dev), BRANCH (default main). The service's secrets are NEVER read here: they are on the host
 # in ~/.env-services/btw-bitwrap (mode 0600; ~/.env-services/beatscript links to it) and only ever sourced by ~/services.
 set -euo pipefail
 
@@ -52,7 +39,6 @@ GO=$(cd "$HERE/../.." && pwd)
 REMOTE_DIR='$HOME/Workspace/btw-bitwrap-io'
 SERVICE=beatscript   # btw-rust before the rename (deploy/deploy.sh's cutover)
 PORT=18099
-DOMAIN=btw.bitwrap.io
 
 step=${1:-}
 run() { ssh -o BatchMode=yes "$HOST" "$@"; }
@@ -65,6 +51,10 @@ build)
   ;;
 artifacts)
   echo "artifacts: retired: deploy/deploy.sh (repo root) builds, ships and checks beatscript.app from one pin" >&2; exit 1 ;;
+nginx-http|cert|nginx-full|verify|nginx-redirect-btw|nginx-assetlinks)
+  echo "$step: retired: beatscript.app is the only host, and this script no longer sets up or patches the bitwrap.io" >&2
+  echo "vhosts (they are left as they are on the host). Use the *-beatscript steps." >&2
+  exit 1 ;;
 services|public-url)
   echo "$step: retired with the Go server (it wrote the btw-bitwrap entry in ~/services). beatscript's entry is" >&2
   echo "written by deploy/deploy.sh (repo root)." >&2
@@ -124,36 +114,6 @@ docs)
 restart)
   run "~/services stop $SERVICE; sleep 1; ~/services start $SERVICE; sleep 3; curl -s -m 5 http://127.0.0.1:$PORT/healthz; echo"
   ;;
-nginx-http)
-  scp -q "$HERE/nginx/btw.bitwrap.io.http.conf" "$HOST:/tmp/btw.bitwrap.io"
-  run bash -s <<'EOS'
-set -euo pipefail
-sudo -n install -m 644 /tmp/btw.bitwrap.io /etc/nginx/sites-available/btw.bitwrap.io
-[ -e /etc/nginx/sites-enabled/btw.bitwrap.io ] || sudo -n ln -s /etc/nginx/sites-available/btw.bitwrap.io /etc/nginx/sites-enabled/btw.bitwrap.io
-sudo -n nginx -t && sudo -n systemctl reload nginx && echo "nginx reloaded (http stage)"
-EOS
-  ;;
-cert)
-  run "sudo -n certbot certonly --webroot -w /var/www/acme -d $DOMAIN --non-interactive --agree-tos --keep-until-expiring 2>&1 | tail -15; sudo -n certbot certificates 2>/dev/null | grep -A3 'Name: $DOMAIN'"
-  ;;
-nginx-full)
-  scp -q "$HERE/nginx/btw.bitwrap.io.conf" "$HOST:/tmp/btw.bitwrap.io"
-  run bash -s <<'EOS'
-set -euo pipefail
-[ -f /etc/nginx/conf.d/btw-front.conf ] || { echo 'no /etc/nginx/conf.d/btw-front.conf (upstream btw_front): run deploy.sh upstream first' >&2; exit 1; }
-[ -e /etc/letsencrypt/live/btw.bitwrap.io/fullchain.pem ] || sudo -n test -e /etc/letsencrypt/live/btw.bitwrap.io/fullchain.pem
-sudo -n cp /etc/nginx/sites-available/btw.bitwrap.io /etc/nginx/sites-available/btw.bitwrap.io.bak.http
-sudo -n install -m 644 /tmp/btw.bitwrap.io /etc/nginx/sites-available/btw.bitwrap.io
-if sudo -n nginx -t; then sudo -n systemctl reload nginx && echo "nginx reloaded (full vhost)"; else
-  echo "nginx -t FAILED: restoring the http-stage vhost"; sudo -n cp /etc/nginx/sites-available/btw.bitwrap.io.bak.http /etc/nginx/sites-available/btw.bitwrap.io; sudo -n nginx -t; exit 1; fi
-EOS
-  ;;
-verify)
-  for u in / /healthz /api/info /api/examples /llms.txt /docs/cheatsheet.md /card/default.png; do
-    printf '%-24s ' "$u"; curl -s -o /dev/null -m 15 -w '%{http_code} %{content_type}\n' "https://$DOMAIN$u"
-  done
-  printf 'generate (anonymous)     '; curl -s -m 15 -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"genre":"techno","seed":"1"}' "https://$DOMAIN/api/generate"
-  ;;
 nginx-http-beatscript)
   scp -q "$HERE/nginx/beatscript.app.http.conf" "$HOST:/tmp/beatscript.app"
   run bash -s <<'EOS'
@@ -178,55 +138,19 @@ if sudo -n nginx -t; then sudo -n systemctl reload nginx && echo "nginx reloaded
   echo "nginx -t FAILED: restoring the http-stage vhost"; sudo -n cp /etc/nginx/sites-available/beatscript.app.bak.http /etc/nginx/sites-available/beatscript.app; sudo -n nginx -t; exit 1; fi
 EOS
   ;;
-nginx-redirect-btw)
-  scp -q "$HERE/nginx/btw.bitwrap.io.redirect.conf" "$HOST:/tmp/btw.bitwrap.io"
-  run bash -s <<'EOS'
-set -euo pipefail
-[ -f /etc/nginx/conf.d/btw-front.conf ] || { echo 'no /etc/nginx/conf.d/btw-front.conf (upstream btw_front): run deploy.sh upstream first' >&2; exit 1; }
-sudo -n cp /etc/nginx/sites-available/btw.bitwrap.io /etc/nginx/sites-available/btw.bitwrap.io.bak.proxy
-sudo -n install -m 644 /tmp/btw.bitwrap.io /etc/nginx/sites-available/btw.bitwrap.io
-if sudo -n nginx -t; then sudo -n systemctl reload nginx && echo "nginx reloaded (btw.bitwrap.io redirects to beatscript.app)"; else
-  echo "nginx -t FAILED: restoring the proxy vhost"; sudo -n cp /etc/nginx/sites-available/btw.bitwrap.io.bak.proxy /etc/nginx/sites-available/btw.bitwrap.io; sudo -n nginx -t; exit 1; fi
-EOS
-  ;;
-nginx-assetlinks)
-  scp -q "$HERE/nginx/assetlinks.snippet.conf" "$HOST:/tmp/beatscript-assetlinks.conf"
-  scp -q "$HERE/nginx/btw.bitwrap.io.redirect.conf" "$HOST:/tmp/btw.bitwrap.io"
-  run bash -s <<'EOS'
-set -euo pipefail
-[ -f /etc/nginx/conf.d/btw-front.conf ] || { echo 'no /etc/nginx/conf.d/btw-front.conf (upstream btw_front): run deploy.sh upstream first' >&2; exit 1; }
-S=/etc/nginx/sites-available
-INC='include /etc/nginx/snippets/beatscript-assetlinks.conf;'
-stamp=$(date +%Y%m%d%H%M%S)
-sudo -n cp $S/btw.bitwrap.io $S/btw.bitwrap.io.bak.assetlinks-$stamp
-sudo -n cp $S/beats.bitwrap.io $S/beats.bitwrap.io.bak.assetlinks-$stamp
-sudo -n install -m 644 /tmp/beatscript-assetlinks.conf /etc/nginx/snippets/beatscript-assetlinks.conf
-sudo -n install -m 644 /tmp/btw.bitwrap.io $S/btw.bitwrap.io
-# beats.bitwrap.io: certbot manages that file, so add one line after its blocklist includes, once
-if ! grep -qF "$INC" $S/beats.bitwrap.io; then
-  sudo -n sed -i "0,/include \/etc\/nginx\/blocklist-botcheck.conf;/s||include /etc/nginx/blocklist-botcheck.conf;\n\n    # Android App Links: 200 from this host itself (snippets/beatscript-assetlinks.conf, proxied to beatscript-serve)\n    $INC|" $S/beats.bitwrap.io
-fi
-grep -cF "$INC" $S/beats.bitwrap.io | grep -qx 1 || { echo "beats.bitwrap.io: the include is not there exactly once" >&2; ok=0; }
-if [ "${ok:-1}" = 1 ] && sudo -n nginx -t; then sudo -n systemctl reload nginx && echo "nginx reloaded (assetlinks on btw.bitwrap.io and beats.bitwrap.io)"; else
-  echo "nginx -t FAILED: restoring both vhosts"
-  sudo -n cp $S/btw.bitwrap.io.bak.assetlinks-$stamp $S/btw.bitwrap.io
-  sudo -n cp $S/beats.bitwrap.io.bak.assetlinks-$stamp $S/beats.bitwrap.io
-  sudo -n nginx -t; exit 1; fi
-EOS
-  ;;
 services-env-unset)
   # ~/services only ever added variables to a service's window shell, so one deleted from ~/.env-services/<name>
   # survived every restart (BTW_ASSETLINKS_FILE shadowed the embedded assetlinks.json). Idempotent; see the script.
   run python3 - < "$HERE/services-env-unset.py"
   ;;
 verify-assetlinks)
-  # Exits nonzero unless all three hosts answer 200 application/json with no redirect, package app.beatscript and
+  # Exits nonzero unless beatscript.app answers 200 application/json with no redirect, package app.beatscript and
   # exactly the fingerprints in the repo's embedded list, AND the running beatscript-serve carries no assetlinks
   # override in its environment (a leftover BTW_/BEATSCRIPT_ASSETLINKS_FILE shadows the list: 2026-11-26).
   want=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))[0]["target"]["sha256_cert_fingerprints"]))' \
     "$GO/crates/beatscript-serve/src/public/assetlinks.json")
   tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT; bad=0
-  for h in beatscript.app btw.bitwrap.io beats.bitwrap.io; do
+  for h in beatscript.app; do
     printf '%-20s ' "$h"
     if ! out=$(curl -sS -m 15 -o "$tmp" -w '%{http_code} %{content_type} redirects=%{num_redirects}' "https://$h/.well-known/assetlinks.json"); then
       echo "curl failed"; bad=1; continue; fi
@@ -250,5 +174,5 @@ verify-beatscript)
   done
   ;;
 *)
-  sed -n 2,40p "$0"; exit 2 ;;
+  sed -n 2,36p "$0"; exit 2 ;;
 esac

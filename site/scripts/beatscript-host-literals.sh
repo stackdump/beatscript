@@ -2,7 +2,7 @@
 # Fails when the site's web page names a production host outside a comment or the mock, or when the API reference
 # names the legacy host. The page's host belongs in beatscript-serve's -public-url, not in code: see site/deploy/MIGRATION.md.
 # The API reference (site/docs-src/api.md, served at /docs/api.md) writes https://beatscript.app, which beatscript-serve
-# replaces with its -public-url as it serves the page; btw.bitwrap.io is only a legacy name for the same server.
+# replaces with its -public-url as it serves the page.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 bad=$(git grep -nE 'beatscript\.bitwrap\.io|beatscript\.app' -- 'site/web/js/*.js' 'site/web/index.html' \

@@ -226,11 +226,11 @@ mod tests {
 
     /// btwsite/testdata/pair/vectors.json (v1) and qr-golden.json, pinned here (the files are outside this repo).
     const VEC1: &str = r#"{
-  "claim_message": "btw-pair/1 claim\nhost: btw.bitwrap.io\npair: pairPAIRpairPAIRpair01\ntoken: 449acafbd7a6f31eb4980ebf99d321dcfdb5f2caf2fa322a95860b8e3297a37f\nkey: iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\nname: Pixel 9\nts: 1795000000000",
-  "claim_sig": "yEXq66RBKemYihKtlit3hlaNqvQBC15agAUNWRJEAX4dugwhFykDn2igqzLG2NOHC0gCr9B03YFeAGYZ3F2AAA",
+  "claim_message": "btw-pair/1 claim\nhost: beatscript.app\npair: pairPAIRpairPAIRpair01\ntoken: 449acafbd7a6f31eb4980ebf99d321dcfdb5f2caf2fa322a95860b8e3297a37f\nkey: iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\nname: Pixel 9\nts: 1795000000000",
+  "claim_sig": "qVhbGeJmZxw6fUOM4UJ2ccyvlVfoakyOyvI8TnVZy4cGAVtCWNvwSFDMGnXr6Y2MikVK38TEQBku0bZQb2buDg",
   "key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
-  "request_message": "btw-pair/1 request\nhost: btw.bitwrap.io\ndevice: devDEVdevDEVdevDEVdev1\nmethod: POST\npath: /api/device/report\nts: 1795000000123\nbody: 322b23ab3358fa4126a2ade4d955c51d0cf9556f0d06deda98cc94530e2a4561",
-  "request_sig": "xsa0SIF-PsNWEH0B_KtvhGtK1cjjaoqfzn4dbtY5NcHVa23CFU-aSj2Z7_rZQRSA_U2IqXVOePPAGIeVMhskCw"
+  "request_message": "btw-pair/1 request\nhost: beatscript.app\ndevice: devDEVdevDEVdevDEVdev1\nmethod: POST\npath: /api/device/report\nts: 1795000000123\nbody: 322b23ab3358fa4126a2ade4d955c51d0cf9556f0d06deda98cc94530e2a4561",
+  "request_sig": "9-_Qp1akcgxSGPdahKch6VIMebgVCkP6U7vIybexqeALm3zNLbJbmliLtOQP-W_X6XiV1BPX11MxeLP0MKkODg"
 }"#;
     const QR_GOLDEN: &str = r#"{
   "claim_message": "btw-pair/1 claim\nhost: beatscript.app\npair: AAECAwQFBgcICQoLDA0ODw\ntoken: 53ee3f45e0d6a0002fa2ca51799e594a5760e72bb16506d916a1d84801ce7bf0\nkey: iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w\nname: Pixel 9\nts: 1795000000000",

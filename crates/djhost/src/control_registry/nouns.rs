@@ -1755,7 +1755,7 @@ pub(super) const NOUNS: &[Noun] = &[
         default_action: "status",
         actions: &A_AUTONEXT,
         doc:
-        "Auto-next every N bars on deck A or B (beats.bitwrap.io's Auto-DJ Regen, per deck): \
+        "Auto-next every N bars on deck A or B (an Auto-DJ Regen, per deck): \
          the deck steps to its next seed by itself, exactly as one click of the browser wheel \
          (seed + 1, same song settings), landing on the N-bar line of its own grid (the one the \
          master clock follows). action status (default: every deck's on, bars, bars_left, \
@@ -1836,7 +1836,7 @@ pub(super) const NOUNS: &[Noun] = &[
         default_action: "status",
         actions: &A_AUTODJ,
         doc:
-        "Auto-DJ (docs/AUTO-DJ.md; beats.bitwrap.io's Auto-DJ, for two decks): every `bars` bars \
+        "Auto-DJ (docs/AUTO-DJ.md; for two decks): every `bars` bars \
          (8-64) on a phrase line it hands over to the next thing, with effects automated across \
          the transition. A loop-set pair (group g on both decks) goes to group g + 1, wrapping; \
          two playing decks do a bass swap and a crossfader cut to the incoming deck, the \

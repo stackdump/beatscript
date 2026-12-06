@@ -123,7 +123,7 @@ modelled on `snapshot_share`:
 - **No nonce.** A claim is a statement, not a request, so submitting it again is a no-op (it has the same credential
   CID). Request freshness is the job of the session cookie or token.
 - **Kept out of the signed bytes**: name, credits, uploader, upload time, a "backfilled" flag, the site. The claim
-  stays portable (the same bytes are valid on beats.bitwrap.io, on a CDN or in the ledger) and carries only what
+  stays portable (the same bytes are valid on beatscript.app, on a CDN or in the ledger) and carries only what
   the signer can vouch for. How it relates to the upload is recorded beside it (below).
 
 Like every wallet credential, it is named by its CID: the JCS of the whole credential (proof included), then

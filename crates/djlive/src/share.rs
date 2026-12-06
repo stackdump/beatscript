@@ -28,14 +28,32 @@ use crate::compile::{check_with, program_cid, Check, Compiled};
 use crate::env::Env;
 use crate::print;
 
-/// Where a link opens: beatscript.app's editor, which reads the fragment. [`parse_link`] reads only what follows the `#`, so
-/// a link made on an older host (`https://beats.bitwrap.io/p#...`, `https://btw.bitwrap.io/#...`) still opens; none is
-/// ever made on one.
+/// Where a link opens: beatscript.app's editor, which reads the fragment. [`parse_link`] reads what follows the `#`.
 pub const BASE: &str = "https://beatscript.app/";
 
-/// Where a BeatScript link opens when the caller names no site: beatscript.app. (btw.bitwrap.io, the site's
-/// old name, is only a legacy host the server still answers; no link is made on it.)
+/// Where a BeatScript link opens when the caller names no site: beatscript.app.
 pub const ORIGIN: &str = "https://beatscript.app";
+
+/// The hosts the site lived on before beatscript.app. A link made there is refused (2026-12-05: beatscript.app is the
+/// only host, and links made on the old ones no longer open); its fragment alone still opens, as any fragment does.
+const RETIRED_HOSTS: [&str; 2] = ["beats.bitwrap.io", "btw.bitwrap.io"];
+
+/// Err when `s` is a URL on one of the [`RETIRED_HOSTS`], in any form (`/#`, `/p#`, `/c/`): it is not opened.
+pub fn refuse_retired_host(s: &str) -> Result<(), String> {
+    match url_host(s.trim()).filter(|h| RETIRED_HOSTS.contains(&h.as_str())) {
+        Some(h) => Err(format!("{h} links are no longer opened: BeatScript links are made and opened on beatscript.app (https://beatscript.app/#<CID>.<text>)")),
+        None => Ok(()),
+    }
+}
+
+/// The host of a link written as a URL (`scheme://host[:port]/...`), lowercased; None for a fragment, a `CID.packed` or a CID.
+fn url_host(s: &str) -> Option<String> {
+    let before_frag = s.split('#').next().unwrap_or("");
+    let (_, rest) = before_frag.split_once("://")?;
+    let auth = rest.split(['/', '?']).next().unwrap_or("");
+    let host = auth.rsplit('@').next().unwrap_or("").split(':').next().unwrap_or("");
+    Some(host.to_ascii_lowercase())
+}
 
 fn pack(text: &str) -> String {
     base64_url(&miniz_oxide::deflate::compress_to_vec(text.as_bytes(), 10))
@@ -124,6 +142,7 @@ pub struct Link {
 /// A link, its fragment, `CID.text`, or a bare CID.
 pub fn parse_link(s: &str) -> Result<Link, String> {
     let s = s.trim();
+    refuse_retired_host(s)?;
     let frag = match s.split_once('#') {
         Some((_, f)) => f,
         None => s,

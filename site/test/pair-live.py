@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pair-live.py: the btw-pair/1 flow end to end against a running server (site/PAIRING.md).
 
-    python3 site/test/pair-live.py [https://btw.bitwrap.io]
+    python3 site/test/pair-live.py [https://beatscript.app]
 
 A throwaway browser-key user signs in, shows a pairing code, a throwaway phone key claims it, opens the
 device stream, the "page" pushes a program and a stop, the phone reports, the page sees it, the page
@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://btw.bitwrap.io").rstrip("/")
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://beatscript.app").rstrip("/")
 HOST = urlparse(BASE).netloc
 UA = {"User-Agent": "Mozilla/5.0 (beatscript pair-live test)"}
 

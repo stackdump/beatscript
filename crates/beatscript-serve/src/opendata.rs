@@ -4,8 +4,8 @@
 //!   checked against its CID as every read of the store is). A private program, a non-CC0 one, one whose text says it is
 //!   not public (`#! visibility:`) or one that does not hash to its name never appears: not in the sitemap, the feeds
 //!   or a dump.
-//! - [`sitemap`], [`json_feed`], [`atom_feed`]: the discovery documents, shaped as beats.bitwrap.io's `/feed.rss` items
-//!   are (title, link, guid = CID, date, an enclosure per format) and its snapshot manifest is.
+//! - [`sitemap`], [`json_feed`], [`atom_feed`]: the discovery documents, shaped as the original beats site's `/feed.rss` items
+//!   were (title, link, guid = CID, date, an enclosure per format) and its snapshot manifest is.
 //! - [`build_dump`]: a content-addressed archive of all of them (`programs/<cid>.beatscript`, `programs/<cid>.jsonld`, and
 //!   `manifest.jsonld`, the list of CIDs): deterministic bytes, so the same set of programs is the same archive and the
 //!   same name. `beatscript-dump` (src/bin) writes it; nothing here schedules it.

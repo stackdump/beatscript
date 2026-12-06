@@ -11,8 +11,8 @@
 //! arrange from seed@2(jazz, 7)                           seeds v2: the same track, and its genre's swing
 //! ```
 //!
-//! The generator is `djrust::gen::compose` (beats.bitwrap.io's, byte for byte: `djrust/tests/beats_composer.rs` holds it
-//! to beats' own JavaScript) and the notes are what `musicality::note_log` hears it play. Seeds are versioned, in the text
+//! The generator is `djrust::gen::compose` (the original beats composer's, byte for byte: `djrust/tests/beats_composer.rs` holds it
+//! to that composer's JavaScript) and the notes are what `musicality::note_log` hears it play. Seeds are versioned, in the text
 //! ([`VERSIONS`]): a bare `seed(...)` is v1 for good, `seed@2(...)` writes the track's swing as well ([`SWING`]). A reference
 //! always means the same music, so the CID of the unexpanded text is stable, and [`expand`] gives the literal text it stands
 //! for, which plays the same (tests/seed.rs).
@@ -63,7 +63,7 @@ pub fn generator_of(call: &str) -> String {
     let v = call.split('(').next().and_then(head_version).unwrap_or(1);
     format!("seeds@v{v}")
 }
-/// The song structures of the generator, the default first (beats.bitwrap.io's "standard").
+/// The song structures of the generator, the default first ("standard").
 pub const STRUCTURES: [&str; 4] = ["standard", "loop", "minimal", "extended"];
 /// Drum kits a part may name with `kit=` (the web engine's).
 pub const KITS: [&str; 6] = ["drums", "drums-808", "drums-breakbeat", "drums-cr78", "drums-lofi", "drums-v8"];
@@ -73,7 +73,7 @@ const DECK_B: [&str; 3] = ["melody", "harmony", "arp"];
 /// The most bars of changing music a part can carry (an alternation's cap).
 pub(crate) const MAX_PERIOD: usize = 64;
 
-/// The genres of seeds v1: beats.bitwrap.io's, the genres of the BeatScript ontology (https://beatscript.app/ontology/genre/...), forked from the bitwrap ontology.
+/// The genres of seeds v1: the original beats composer's, the genres of the BeatScript ontology (https://beatscript.app/ontology/genre/...), forked from the bitwrap ontology.
 /// The engine's tables have a few more (dj-only); a seed names only these, so that every seed is a beats track and
 /// `tests/seed.rs` can hold it to beats' own JavaScript.
 pub const GENRES: [&str; 19] = [

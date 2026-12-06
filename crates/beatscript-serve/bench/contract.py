@@ -145,7 +145,7 @@ def http_body(addr, method, path, headers, body):
 # differ: the bytes are another encoder's.
 # Measured 2026-11-20 on every card of the group (34 PNGs: 8 examples x 2 sizes, links, generic for each reason): mean
 # <= 0.053, big <= 0.00001 (about 7 pixels: glyph edges), worst channel 105. For scale: Go's own generic card drawn
-# under another site name (btwsite/testdata/cards/samples/default.png: btw.bitwrap.io in the corner, not beatscript.app)
+# under another site name (btwsite/testdata/cards/samples/default.png: the old site name in the corner, not beatscript.app)
 # is mean 0.30, big 0.0023, and another program's card is mean 9.4, big 0.064. The thresholds sit 3x and 50x above what
 # is measured and 2x and 4.7x below a changed word of text.
 PNG_MEAN = 0.15
@@ -373,7 +373,7 @@ class Run:
         for p in ["/context/v1.jsonld", "/context.jsonld", "/context"]:
             self.case("p2", "GET", p)
             self.case("p2", "HEAD", p)
-            self.case("p2", "GET", p, headers={"If-None-Match": '"btw-context-v1"'})
+            self.case("p2", "GET", p, headers={"If-None-Match": '"context-v1-r2"'})
             self.case("p2", "GET", p, headers={"If-None-Match": '"other"'})
             self.case("p2", "GET", p, headers=o)
             self.case("p2", "OPTIONS", p)
@@ -431,7 +431,7 @@ class Run:
         # open: links, fragments, CIDs, the refusals
         sh = json.loads(send(self.a.go, "POST", "/api/share", J, json.dumps({"text": good}).encode())["body"])
         frag = sh["url"].split("#", 1)[1]
-        for u in [sh["url"], sh["social_url"], sh["url"].replace("/#", "/p#", 1).replace("://beatscript.app", "://beats.bitwrap.io", 1), "#" + frag, frag, info[0]["cid"], "  " + info[0]["cid"] + "\n", "-x", "a\x00b",
+        for u in [sh["url"], sh["social_url"], "#" + frag, frag, info[0]["cid"], "  " + info[0]["cid"] + "\n", "-x", "a\x00b",
                   "https://beatscript.app/p/" + info[0]["cid"], frag[:-3] + "AAA", "nonsense", "x" * ((100 << 10) + 1)]:
             post("/api/open", {"url": u})
         post("/api/open", {"url": "", "text": info[0]["cid"]})
@@ -703,7 +703,7 @@ class Run:
         # cross-site: refused before the nonce is spent
         g, r = chal()
         for name, extra in [("evil origin", {"Origin": "https://evil.example", "Content-Type": "text/plain"}),
-                            ("null origin", {"Origin": "null"}), ("legacy host origin", {"Origin": "https://btw.bitwrap.io"}),
+                            ("null origin", {"Origin": "null"}), ("legacy host origin", {"Origin": "https://legacy.example"}),
                             ("other port", {"Origin": "https://beatscript.app:8443"}), ("junk origin", {"Origin": "::::"}),
                             ("cross-site fetch", {"Sec-Fetch-Site": "cross-site"}), ("same-site fetch", {"Sec-Fetch-Site": "same-site"})]:
             self.auth_case("POST", "/api/auth/login", login_req("ed25519", ed.pub, ed.sign(g["message"]), g["nonce"], extra),

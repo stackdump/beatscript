@@ -3165,8 +3165,8 @@ canonical text with the `#!` header lines, the comments and one blank line betwe
 opens as it was written. The CID is still the canonical text's: the header lines and comments are in neither the
 CID nor the signature, and come along **unsealed** (open says so). `sig` is the author's wallet signature over the
 CID, carried as given (the wallet makes and checks it). The site's links are on `https://beatscript.app` unless
-another origin is named. BeatScript links are made on beatscript.app only: a link made on an older host
-(`btw.bitwrap.io`, `beats.bitwrap.io/p#`) still opens, since only the part after `#` is read, and none is made there. The
+another origin is named. BeatScript links are made and opened on beatscript.app only: a link on the site's old hosts is refused
+(its fragment alone, the part after `#`, still opens). The
 engine's form (second line, what the apps and the booth make) packs the canonical text; there `~notes` carries the
 comments, shown as **unverified**. `btw open <url or CID>` decodes it, parses and canonicalises the text, recompiles it and
 recomputes the CID, and **refuses** a link whose CID is not its text's (`refused: the link says z... but its text
@@ -3668,8 +3668,6 @@ What the language does not do, as honestly as the long notes say it. (Each featu
 - A very long *chain* costs a stretch at a time, a very long *net* (above 64 bars) is not possible.
 - A link's signature is carried, not checked: the wallet's to make and check.
 - A per-part filter or resonance: parts share their deck's insert.
-- On the web (beats-bitwrap-io `/p`): the page decodes a link and checks its CID; playing it needs BeatScript compiled to
-  wasm, which `djlive` is ready for (pure, no I/O) but nothing has built yet.
 
 **The offline render** of `djctl btw render` and `btw test` carries the nets, the tempo curve, `duck`, `mix` and a
 performance's mixer calls, and nothing else of the control lines: no filter, insert, `do` call, ramp, lfo, `move`, `load`,

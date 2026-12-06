@@ -1,7 +1,7 @@
 {
   "@context": {
     "bw": "https://ontology.bitwrap.io/ns#",
-    "djrust": "https://beats.bitwrap.io/ns/djrust#",
+    "djrust": "https://beatscript.app/ns/djrust#",
     "dct": "http://purl.org/dc/terms/",
     "author": "dct:creator",
     "bars": "djrust:bars",

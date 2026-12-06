@@ -284,7 +284,7 @@ fn config_from(args: Vec<String>) -> Result<Config, String> {
         max_program_bytes: num("max-program-bytes", "16384")? as usize,
         data: data.clone(),
         alt_origins: get("alt-origins", ""),
-        legacy_hosts: get("legacy-hosts", "btw.bitwrap.io"),
+        legacy_hosts: get("legacy-hosts", ""),
         playlist_limits: beatscript_serve::playlists::model::Limits {
             max_playlists: num("playlists-max", "100")? as usize,
             max_items: num("playlists-max-items", "500")? as usize,
@@ -1201,14 +1201,14 @@ mod surface_tests {
             assert_eq!((s, h(&hs, "etag"), &b2), (200, "\"beatscript-context-v1\"", &b), "{p} answers the BeatScript context");
             let (s, ..) = call(&r, "GET", p, &[("if-none-match", "\"beatscript-context-v1\"")], "").await;
             assert_eq!(s, 304, "{p}");
-            let (s, ..) = call(&r, "GET", p, &[("if-none-match", "\"btw-context-v1\"")], "").await;
+            let (s, ..) = call(&r, "GET", p, &[("if-none-match", "\"context-v1-r2\"")], "").await;
             assert_eq!(s, 200, "{p}: the old ETag is not this file's");
         }
         // the alias: the first context, byte for byte, with its own ETag
         let (s, hs, b) = call(&r, "GET", "/context/v1.jsonld", &[], "").await;
-        assert_eq!((s, h(&hs, "etag"), h(&hs, "cache-control")), (200, "\"btw-context-v1\"", "public, max-age=31536000, immutable"));
+        assert_eq!((s, h(&hs, "etag"), h(&hs, "cache-control")), (200, "\"context-v1-r2\"", "public, max-age=31536000, immutable"));
         assert_eq!(&b[..], include_bytes!("../../../docs/btw-context-v1.jsonld"));
-        let (s, ..) = call(&r, "GET", "/context/v1.jsonld", &[("if-none-match", "\"btw-context-v1\"")], "").await;
+        let (s, ..) = call(&r, "GET", "/context/v1.jsonld", &[("if-none-match", "\"context-v1-r2\"")], "").await;
         assert_eq!(s, 304);
         let (s, hs, _) = call(&r, "OPTIONS", "/context/beatscript-v1.jsonld", &[], "").await;
         assert_eq!((s, h(&hs, "access-control-allow-origin")), (204, "*"));

@@ -192,7 +192,7 @@ class Phone:
         if v == 2:
             msg = f"btw-pair/2 request\nsite: {SITE}\ndevice: {dev}\nmethod: {method}\npath: {path}\nts: {ts}\nbody: {bh}"
         else:
-            msg = f"btw-pair/1 request\nhost: btw.bitwrap.io\ndevice: {dev}\nmethod: {method}\npath: {path}\nts: {ts}\nbody: {bh}"
+            msg = f"btw-pair/1 request\nhost: legacy.example\ndevice: {dev}\nmethod: {method}\npath: {path}\nts: {ts}\nbody: {bh}"
         return f"BtwDevice {dev}.{ts}.{self.sign(msg)}"
 
 
@@ -504,7 +504,7 @@ class Hub:
         time.sleep(1.1)
         phone1 = Phone(3)
         p3, t3 = offers[3]
-        bg, br = phone1.claim(p3["go"], t3["go"], proto="btw-pair/1", host="btw.bitwrap.io"), phone1.claim(p3["rs"], t3["rs"], proto="btw-pair/1", host="btw.bitwrap.io")
+        bg, br = phone1.claim(p3["go"], t3["go"], proto="btw-pair/1", host="legacy.example"), phone1.claim(p3["rs"], t3["rs"], proto="btw-pair/1", host="legacy.example")
         g = raw(self.a.go, "POST", "/api/pair/claim", hg, bg)
         r = raw(self.a.rs, "POST", "/api/pair/claim", hg, br)
         self.reg("device", json.loads(g["body"]).get("device_id"), json.loads(r["body"]).get("device_id"))

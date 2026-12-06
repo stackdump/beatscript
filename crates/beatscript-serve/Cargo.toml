@@ -1,6 +1,6 @@
 [package]
 name = "beatscript-serve"
-description = "Prototype of the beatscript.app server in Rust: the render route (GET/HEAD /api/render/<cid>[.<packed>]?format=opus|wav and /status, the djrust engine in-process, Ogg Opus encoded natively (no ffmpeg), streamed as it renders) and /api/playlists. docs/RUST-SERVER.md in beats-bitwrap-io is the plan."
+description = "Prototype of the beatscript.app server in Rust: the render route (GET/HEAD /api/render/<cid>[.<packed>]?format=opus|wav and /status, the djrust engine in-process, Ogg Opus encoded natively (no ffmpeg), streamed as it renders) and /api/playlists. docs/RUST-SERVER.md is the plan."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

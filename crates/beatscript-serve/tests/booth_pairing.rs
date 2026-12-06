@@ -44,7 +44,7 @@ fn start() -> Server {
     std::fs::write(d.join("session.secret"), hex::encode(SECRET) + "\n").unwrap();
     std::fs::write(d.join("site.json"), format!(r#"{{"site_id": "{SITE}", "created": "2026-11-19T00:00:00Z"}}"#)).unwrap();
     std::fs::create_dir_all(d.join("programs")).unwrap();
-    let (child, addr) = common::serve(|_| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", &d.join("log-rs").to_string_lossy(), "-public-url", ORIGIN, "-legacy-hosts", "btw.bitwrap.io", "-docs", ""]), false);
+    let (child, addr) = common::serve(|_| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", &d.join("log-rs").to_string_lossy(), "-public-url", ORIGIN, "-docs", ""]), false);
     Server { child, addr, dir }
 }
 

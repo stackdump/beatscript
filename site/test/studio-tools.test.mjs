@@ -145,7 +145,7 @@ test('real wasm: share then open is a round trip on the configured site', { skip
   const from = new URL(raw.url).origin;
   assert.equal(sh.url, `https://beatscript.app${raw.url.slice(from.length)}`);
   assert.equal(sh.social_url, `https://beatscript.app${raw.social_url.slice(from.length)}`);
-  assert.equal(sh.beats_url, undefined, 'no beats.bitwrap.io link');
+  assert.equal(sh.beats_url, undefined, 'no beats_url: links are made on beatscript.app only');
   const o = ok(await s.call('open', { url: sh.url }));
   assert.equal(o.ok, true);
   assert.equal(o.verified, true);
@@ -229,7 +229,7 @@ test('mock: check, fmt, share, open, highlight, station', async () => {
 
 test('share: only a share link\'s origin moves to the site; path, fragment and anything else stay', async () => {
   const frag = 'zAbc123.cGFja2Vk~bm90ZXM';
-  const answer = (over = {}) => ({ ok: true, url: `https://btw.bitwrap.io/#${frag}`, social_url: 'https://btw.bitwrap.io/c/zAbc123.cGFja2Vk', beats_url: `https://beats.bitwrap.io/p#${frag}`, cid: 'zAbc123', chars: 0, ...over });
+  const answer = (over = {}) => ({ ok: true, url: `https://beatscript.app/#${frag}`, social_url: 'https://beatscript.app/c/zAbc123.cGFja2Vk', beats_url: `https://old.example/p#${frag}`, cid: 'zAbc123', chars: 0, ...over });
   const shareWith = async (site, over) => ok(await createToolSurface({ beatscript: { ...mock, share: () => answer(over) }, site }).call('share', { text: GOOD }));
   const sh = await shareWith('https://example.test/studio/?x=1#top');
   assert.equal(sh.url, `https://example.test/#${frag}`);
@@ -238,12 +238,12 @@ test('share: only a share link\'s origin moves to the site; path, fragment and a
   assert.equal(sh.chars, sh.url.length);
   assert.equal((await shareWith('http://localhost:8080')).url, `http://localhost:8080/#${frag}`);
   // not a share link: left as the module gave it
-  const odd = { url: 'https://btw.bitwrap.io/p/zAbc123', social_url: 'not a url' };
+  const odd = { url: 'https://beatscript.app/p/zAbc123', social_url: 'not a url' };
   assert.deepEqual(pickLinks(await shareWith('https://example.test', odd)), odd);
   assert.deepEqual(pickLinks(await shareWith('https://example.test', { url: 'javascript:alert(1)//#x', social_url: 'data:,/c/x' })), { url: 'javascript:alert(1)//#x', social_url: 'data:,/c/x' });
   // a site that is not an http(s) origin moves nothing
-  assert.equal((await shareWith('beatscript.app')).url, `https://btw.bitwrap.io/#${frag}`);
-  assert.equal((await shareWith('javascript:alert(1)')).url, `https://btw.bitwrap.io/#${frag}`);
+  assert.equal((await shareWith('beatscript.app')).url, `https://beatscript.app/#${frag}`);
+  assert.equal((await shareWith('javascript:alert(1)')).url, `https://beatscript.app/#${frag}`);
   // a failed share is passed through
   const no = ok(await createToolSurface({ beatscript: { ...mock, share: () => ({ ok: false, error: 'the program has errors', url: null }) } }).call('share', { text: BAD }));
   assert.deepEqual(no, { ok: false, error: 'the program has errors', url: null });

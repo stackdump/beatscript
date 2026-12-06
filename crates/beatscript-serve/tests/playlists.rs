@@ -62,7 +62,7 @@ fn setup_with(limits: Limits, with_secret: bool) -> T {
 }
 
 fn make_app(dir: &Path, limits: Limits) -> axum::Router {
-    let cfg = Config { data: dir.to_path_buf(), secret_env: None, public_url: "https://beatscript.app".into(), hosts: Config::hosts_from("https://beatscript.app", "", "btw.bitwrap.io"), limits, gate: beatscript_serve::playlists::ItemGate::new(dir.join("programs"), []) };
+    let cfg = Config { data: dir.to_path_buf(), secret_env: None, public_url: "https://beatscript.app".into(), hosts: Config::hosts_from("https://beatscript.app", "", "legacy.example"), limits, gate: beatscript_serve::playlists::ItemGate::new(dir.join("programs"), []) };
     let (pl, _w) = Playlists::open(cfg).unwrap();
     router(pl)
 }
@@ -199,8 +199,8 @@ async fn cross_site_and_content_type() {
     assert_eq!(r.status, 403);
     let r = t.call("POST", "/api/playlists", cookie(A), Some(json!({"name": "x"})), &[("origin", "https://beatscript.app")]).await;
     assert_eq!(r.status, 201);
-    let r = t.call("POST", "/api/playlists", cookie(A), Some(json!({"name": "x"})), &[("origin", "https://btw.bitwrap.io")]).await;
-    assert_eq!(r.status, 201, "a legacy host is the same site");
+    let r = t.call("POST", "/api/playlists", cookie(A), Some(json!({"name": "x"})), &[("origin", "https://legacy.example")]).await;
+    assert_eq!(r.status, 201, "a -legacy-hosts host is the same site");
     // a text/plain body (what a cross-site form could send without a preflight) is refused
     let mut req = Request::builder().method("POST").uri("/api/playlists").header("content-type", "text/plain");
     if let Cred::Cookie(c) = cookie(A) {

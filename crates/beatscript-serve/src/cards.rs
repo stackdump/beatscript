@@ -885,7 +885,7 @@ fn generic_content(site: &str) -> Content {
 /// the rights terms too), its types in that vocabulary, its IRI `https://beatscript.app/p/<cid>`, and its parent by CID
 /// (`forkedFrom`, as the program block says it) and by IRI (`isBasedOn`). BeatScript data lives on beatscript.app only
 /// (2026-11-22): until then a BeatScript 1 program's document named the first context, the djrust: types and an IRI
-/// under beats.bitwrap.io. The CID is the text's, so no CID moved with it; `cid` says which text the document is of.
+/// under the site's old host. The CID is the text's, so no CID moved with it; `cid` says which text the document is of.
 fn ld_document(origin: &str, p: &Prog) -> Value {
     let r = p.report.clone().unwrap();
     // keys in sorted order: encoding/json writes a map sorted
@@ -1942,12 +1942,13 @@ mod tests {
     }
 
     /// The perceptual parity rule of bench/contract.py (PNG_MEAN 0.15, PNG_BIG 0.0005), against Go's own generic card
-    /// (btwsite/testdata/cards/samples/, drawn by the Go card tests under the site name "btw.bitwrap.io").
+    /// (btwsite/testdata/cards/samples/, drawn by the Go card tests under the site's old name, which has as many letters as
+    /// "beatscript.app", drawn here).
     #[test]
     fn generic_card_matches_go_perceptually() {
         for (v, go) in [(Variant::Wide, &include_bytes!("../testdata/cards/default.png")[..]), (Variant::Square, &include_bytes!("../testdata/cards/default.square.png")[..])] {
             let (gw, gh, g) = decode(go);
-            let (rw, rh, r) = decode(&draw::draw_card(&generic_content("btw.bitwrap.io"), v));
+            let (rw, rh, r) = decode(&draw::draw_card(&generic_content("beatscript.app"), v));
             assert_eq!((gw, gh), (rw, rh));
             let n = (gw * gh) as f64;
             let mean = g.iter().zip(&r).map(|(a, b)| f64::from(a.abs_diff(*b))).sum::<f64>() / (3.0 * n);

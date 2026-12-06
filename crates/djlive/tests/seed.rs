@@ -1,5 +1,5 @@
 //! `seed(genre, n[, structure])` (seed.rs, docs/BEATSCRIPT.md "Start from a seed"):
-//! - the track a seed names is beats.bitwrap.io's: the generator's model CID is the one beats' own JavaScript wrote;
+//! - the track a seed names is the original beats composer's: the generator's model CID is the one its JavaScript wrote;
 //! - its BeatScript plays the notes the generator plays: every onset and pitch, bar by bar, for a sample of genres,
 //!   seeds and structures (velocity and length are a part's, so those are near, not exact; measured below);
 //! - expand(p) plays as p does, and the CID of p (unexpanded) is stable;

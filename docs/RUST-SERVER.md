@@ -354,8 +354,8 @@ What is shared, and how:
   on its next request. A cookie cannot be revoked in Go either: it is good until its `e` (7 days).
 - **Nothing secret is logged.** btwserve logs no request headers, cookies, tokens or bodies. Account files are named
   by a hash of the uid. The share-link lookup's path holds the token, so its nginx block turns the access log off.
-- Accepted hosts (Go's `acceptedHosts()`): the `-public-url` host, `-alt-origins`, `-legacy-hosts` (default
-  `btw.bitwrap.io`). btwserve takes the same flags, so a phone paired under v1 (host-bound) keeps working.
+- Accepted hosts (Go's `acceptedHosts()`): the `-public-url` host, `-alt-origins`, `-legacy-hosts` (empty
+  since 2026-12-05: beatscript.app is the only host, so a phone paired under the site's retired host pairs again).
 - Ed25519 is checked with `verify_strict` (it refuses small-order keys and non-canonical signatures). Go's
   `ed25519.Verify` is more lenient. An honest phone's signature passes both.
 - Parity with Go is pinned by tests, not by reading: a cookie minted by Go's `makeCookieValue` checks in Rust byte for
@@ -466,13 +466,11 @@ Where it hooks into beatscript-app (on gir, `~/Workspace/beatscript-app`, d00c7d
 and `http(...)`, which `shareShort()` (`PUT /api/shares`) and `composeProgram()` already use. A `BtwPlaylists`
 interface in `app/src/main/.../btw/` gets a network-flavour implementation over those two functions and an
 offline-flavour stub, in the same way as `BtwPairing`. Local programs are `ProgramStore.kt`, and local lists would
-be a sibling store. The phone's origin can still be `https://btw.bitwrap.io` (phones paired before the move), so the
-nginx block goes on that vhost too.
+be a sibling store. The phone's origin is `https://beatscript.app`, the only host.
 
 #### nginx (pflow.dev; not applied)
 
-Add to the `beatscript.app` server block (`btwsite/deploy/nginx/beatscript.app.conf`) **and** to the `btw.bitwrap.io`
-one that still proxies `/api/` (`btw.bitwrap.io.redirect.conf`), beside `location /api/render/`. Prefix matching
+Add to the `beatscript.app` server block (`site/deploy/nginx/beatscript.app.conf`), beside `location /api/render/`. Prefix matching
 picks the longest prefix, so they win over `location /api/` wherever they are placed:
 
 ```nginx

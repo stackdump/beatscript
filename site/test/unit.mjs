@@ -836,7 +836,7 @@ const memLocalStorage = () => {
   globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
   return mem;
 };
-const CHAL = 'btw.bitwrap.io sign-in\nnonce: abc\nissued: now\nexpires: later';
+const CHAL = 'beatscript.app sign-in\nnonce: abc\nissued: now\nexpires: later';
 
 test('auth: an Ed25519 browser key signs the challenge, is not extractable, and leaves no private key in localStorage', async () => {
   const mem = memLocalStorage();
@@ -871,7 +871,7 @@ test('auth: an Ed25519 browser key signs the challenge, is not extractable, and 
   // the whole flow against a fake API
   const calls = [];
   const api = { challenge: async () => ({ nonce: 'abc', message: CHAL }), login: async (b2) => { calls.push(b2); return { user: { id: `ed25519:${b2.address}` } }; } };
-  const user = await auth.signIn(api, 'ed25519', { hosts: ['btw.bitwrap.io'] });
+  const user = await auth.signIn(api, 'ed25519', { hosts: ['beatscript.app'] });
   assert.equal(calls[0].nonce, 'abc');
   assert.equal(calls[0].type, 'ed25519');
   assert.equal(user.id, `ed25519:${a.address}`);
@@ -932,22 +932,22 @@ test('auth: what localStorage says the key is cannot be anything but 64 hex char
 
 test('auth: only the site\'s own sign-in message is signed (no blind signing)', async () => {
   const auth = await J('auth.js');
-  const ok = (m, nonce = 'abc', hosts = ['btw.bitwrap.io']) => auth.checkChallenge({ nonce, message: m }, { hosts });
+  const ok = (m, nonce = 'abc', hosts = ['beatscript.app']) => auth.checkChallenge({ nonce, message: m }, { hosts });
   assert.equal(ok(CHAL), CHAL);
   assert.equal(ok('127.0.0.1:18097 sign-in\nnonce: n1\nissued: 1\nexpires: 2', 'n1', ['127.0.0.1:18097']), '127.0.0.1:18097 sign-in\nnonce: n1\nissued: 1\nexpires: 2');
   const bad = [
     ['another site', 'evil.example sign-in\nnonce: abc'],
     ['not a sign-in', 'transfer 10 ETH to 0xabc\nnonce: abc'],
-    ['no nonce line', 'btw.bitwrap.io sign-in\nissued: now'],
-    ['someone else\'s nonce', 'btw.bitwrap.io sign-in\nnonce: other'],
-    ['control characters', 'btw.bitwrap.io sign-in\nnonce: abc\u0000'],
-    ['a right-to-left mark', 'btw.bitwrap.io sign-in\nnonce: abc‮'],
-    ['non-ASCII text', 'btw.bitwrap.io sign-in\nnonce: abc\nnote: café'],
-    ['too long', `btw.bitwrap.io sign-in\nnonce: abc\n${'x'.repeat(600)}`],
-    ['a first line that is more', 'btw.bitwrap.io sign-in please\nnonce: abc'],
+    ['no nonce line', 'beatscript.app sign-in\nissued: now'],
+    ['someone else\'s nonce', 'beatscript.app sign-in\nnonce: other'],
+    ['control characters', 'beatscript.app sign-in\nnonce: abc\u0000'],
+    ['a right-to-left mark', 'beatscript.app sign-in\nnonce: abc‮'],
+    ['non-ASCII text', 'beatscript.app sign-in\nnonce: abc\nnote: café'],
+    ['too long', `beatscript.app sign-in\nnonce: abc\n${'x'.repeat(600)}`],
+    ['a first line that is more', 'beatscript.app sign-in please\nnonce: abc'],
   ];
   for (const [why, m] of bad) assert.throws(() => ok(m), (e) => e.code === 'bad_request' && /not signed/.test(e.message), why);
-  for (const ch of [null, {}, { nonce: 'abc' }, { message: CHAL }, { nonce: '', message: CHAL }, { nonce: 5, message: CHAL }, { nonce: 'abc', message: { x: 1 } }]) assert.throws(() => auth.checkChallenge(ch, { hosts: ['btw.bitwrap.io'] }), (e) => e.code === 'bad_request');
+  for (const ch of [null, {}, { nonce: 'abc' }, { message: CHAL }, { nonce: '', message: CHAL }, { nonce: 5, message: CHAL }, { nonce: 'abc', message: { x: 1 } }]) assert.throws(() => auth.checkChallenge(ch, { hosts: ['beatscript.app'] }), (e) => e.code === 'bad_request');
   // a refused challenge reaches neither a wallet nor the key, and nothing is posted
   let signed = 0;
   const mem = memLocalStorage();
@@ -955,7 +955,7 @@ test('auth: only the site\'s own sign-in message is signed (no blind signing)', 
   auth.useKeyStore(fakeKeyStore());
   const posts = [];
   const api = { challenge: async () => ({ nonce: 'abc', message: 'evil.example sign-in\nnonce: abc' }), login: async (b) => { posts.push(b); return { user: {} }; } };
-  for (const kind of ['eth', 'ed25519']) await assert.rejects(() => auth.signIn(api, kind, { hosts: ['btw.bitwrap.io'] }), /not for this site|not signed/);
+  for (const kind of ['eth', 'ed25519']) await assert.rejects(() => auth.signIn(api, kind, { hosts: ['beatscript.app'] }), /not for this site|not signed/);
   assert.equal(signed, 0);
   assert.equal(posts.length, 0);
   assert.equal(mem.size, 0, 'no key was made for a refused challenge');
@@ -1005,7 +1005,7 @@ test('security: a link that would inflate to a bomb is refused before the module
   const { guardLink, packedCandidates, b64uBytes, inflatedLength } = await J('link.js');
   const { MAX_LOAD_TEXT, MAX_LINK_CHARS } = await J('util.js');
   const cid = 'z4EBG9jB3vwMeCJNSp8WJLWDRM7ADEWxi23HyNSij5cHBL94r7v';
-  const link = (bytes, extra = '') => `https://btw.bitwrap.io/#${cid}.${Buffer.from(bytes).toString('base64url')}${extra}`;
+  const link = (bytes, extra = '') => `https://beatscript.app/#${cid}.${Buffer.from(bytes).toString('base64url')}${extra}`;
   // 1 MiB (the module's own limit), 64 and 128 MiB of 'a'
   for (const n of [1 << 20, 64 << 20, 128 << 20]) {
     const z = zlib.deflateRawSync(Buffer.alloc(n, 'a'), { level: 9 });
@@ -1019,7 +1019,7 @@ test('security: a link that would inflate to a bomb is refused before the module
   const bomb = zlib.deflateRawSync(Buffer.alloc(8 << 20, 'a'), { level: 9 });
   const fine = zlib.deflateRawSync(Buffer.from('tempo 120\ndeck A: kick x ~ x ~\n'));
   assert.equal((await guardLink(`${link(fine)}~${Buffer.from(bomb).toString('base64url')}`)).ok, false, 'notes');
-  assert.equal((await guardLink(`https://btw.bitwrap.io/c/${cid}.${Buffer.from(bomb).toString('base64url')}`)).ok, false, 'social form');
+  assert.equal((await guardLink(`https://beatscript.app/c/${cid}.${Buffer.from(bomb).toString('base64url')}`)).ok, false, 'social form');
   assert.equal((await guardLink(`${cid}.${Buffer.from(bomb).toString('base64url')}.${'ab'.repeat(32)}`)).ok, false, 'with a signature');
   // what is fine stays fine: a real link, a bare CID, text just under the cap, a short or garbled run
   assert.deepEqual(await guardLink(link(fine)), { ok: true });
@@ -1096,7 +1096,7 @@ test('security: names and messages from outside are cleaned and cut before they 
   assert.equal(isLoopbackHost('127.0.0.1'), true);
   assert.equal(isLoopbackHost('localhost'), true);
   assert.equal(isLoopbackHost('[::1]'), true);
-  assert.equal(isLoopbackHost('btw.bitwrap.io'), false);
+  assert.equal(isLoopbackHost('beatscript.app'), false);
   assert.equal(isLoopbackHost('127.0.0.1.evil.example'), false);
   assert.equal(isLoopbackHost('evil-localhost'), false);
   assert.equal(CID_RE.test('z4EBG9jB3vwMeCJNSp8WJLWDRM7ADEWxi23HyNSij5cHBL94r7v'), true);
@@ -1740,7 +1740,7 @@ test('program-ld: the editor\'s program block is read from <beatscript-view data
   }
   // a BeatScript 2 block's @id is the program's page; the older page form and a dev server's origin read the same; the CID is bare
   const cid = doc['@id'];
-  for (const id of [`https://beatscript.app/p/${cid}`, `https://beatscript.app/p/${cid}/`, `https://beats.bitwrap.io/p#${cid}`, `http://127.0.0.1:18097/p/${cid}`, `https://btw.bitwrap.io/p/${cid}`]) {
+  for (const id of [`https://beatscript.app/p/${cid}`, `https://beatscript.app/p/${cid}/`, `http://127.0.0.1:18097/p/${cid}`]) {
     assert.equal(parseProgramLd(JSON.stringify({ ...doc, '@id': id })).cid, cid, id);
   }
   for (const id of [`https://beatscript.app/c/${cid}`, `https://beatscript.app/p/${cid}/tree`, `https://beatscript.app/p/${cid}.jsonld`, `https://beatscript.app/p/not-a-cid`, `ftp://x/p/${cid}`, `https://beatscript.app/p/${cid}?x=1`, 7]) {
@@ -2278,11 +2278,11 @@ test('the share dialog says one line on rights and links /authorship', () => {
 
 // ---------------------------------------------------------------------------------------------------------------
 // the name is BeatScript: no page says "btw" where a person reads it (product imperative BeatScript #11). Code is
-// exempt (`#! btw 1`, `.beatscript`, `btw_` tokens, data-beatscript, css/beatscript.css, btw.bitwrap.io): only prose, titles and meta.
+// exempt (`#! btw 1`, `.beatscript`, `btw_` tokens, data-beatscript, css/beatscript.css, btw.example.org): only prose, titles and meta.
 // beatscript-serve's own pages have the same check (crates/beatscript-serve/src/docs.rs).
 // ---------------------------------------------------------------------------------------------------------------
 
-// a following '.' joins only a host or a file name (btw.bitwrap.io, beatscript.css), not a sentence's end
+// a following '.' joins only a host or a file name (btw.example.org, beatscript.css), not a sentence's end
 const STANDALONE_BTW = /(?<![A-Za-z0-9_./:#$`'-])btw(?![A-Za-z0-9_/:`'-]|\.[A-Za-z0-9])/gi;
 
 /** What a person reads on a page: its title, its meta descriptions and its text, without code, scripts or styles. */
@@ -2311,7 +2311,7 @@ test('no page a person reads says "btw": the name is BeatScript', () => {
   assert.deepEqual(hits, []);
   // and the check itself sees what it should, and leaves code alone
   assert.equal([...visibleText('<title>btw</title><p>a <code>#! btw 1</code> line, <a href="css/btw.css">btw.css</a>, BTW.</p>').matchAll(STANDALONE_BTW)].length, 2);
-  assert.equal([...visibleMarkdown('the `btw` CLI, `#! btw 1`, [link](https://btw.bitwrap.io/x)\n```\nbtw jsonld\n```').matchAll(STANDALONE_BTW)].length, 0);
+  assert.equal([...visibleMarkdown('the `btw` CLI, `#! btw 1`, [link](https://btw.example.org/x)\n```\nbtw jsonld\n```').matchAll(STANDALONE_BTW)].length, 0);
 });
 
 test('engine-calls: the FX unit\'s drive is the engine\'s own `fx` action on a deck, on both for the master, and nothing else of the unit is played', () => {
@@ -2472,7 +2472,7 @@ test('link: what a link carries after the * is bounded on its own, and the progr
   const cid = CID_A;
   const b64 = (n) => Buffer.from(zlib.deflateRawSync(Buffer.alloc(n, 'a'), { level: 9 })).toString('base64url');
   const fine = Buffer.from(zlib.deflateRawSync(Buffer.from('tempo 120\ndeck A: kick x ~ x ~\n'))).toString('base64url');
-  const link = (bundle) => `https://beats.bitwrap.io/p#${cid}.${fine}*${bundle}`;
+  const link = (bundle) => `https://beatscript.app/p#${cid}.${fine}*${bundle}`;
   // programs together over what a program is (but within what a bundle may be): fine
   assert.deepEqual(await guardLink(link(b64(MAX_LOAD_TEXT * 2))), { ok: true });
   assert.deepEqual(await guardLink(link(b64(MAX_LINK_BUNDLE))), { ok: true });
@@ -2483,7 +2483,7 @@ test('link: what a link carries after the * is bounded on its own, and the progr
     assert.match(r.error, /programs this link carries are larger than 65,536 bytes/);
   }
   // the program in front of the * keeps its own bound
-  const r = await guardLink(`https://beats.bitwrap.io/p#${cid}.${b64(MAX_LOAD_TEXT + 1)}*${fine}`);
+  const r = await guardLink(`https://beatscript.app/p#${cid}.${b64(MAX_LOAD_TEXT + 1)}*${fine}`);
   assert.equal(r.ok, false);
   assert.match(r.error, /larger than 32,768 bytes, and the page opens programs of at most that/);
 });

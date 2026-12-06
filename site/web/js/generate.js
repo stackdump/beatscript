@@ -28,7 +28,7 @@ export function generateBody(panels) {
   // `loop` is a program made to repeat seamlessly: no intro or outro, each section once, the arrange ending in `loop`
   const len = h('select', { id: 'gen-length', 'aria-label': 'Length' }, ...GEN_LENGTHS.map((v) => h('option', { value: v }, v)));
   len.value = st.length;
-  // how the song ends: `end` after its last section (the default) or `loop`, which starts it again (beats.bitwrap.io's Loop)
+  // how the song ends: `end` after its last section (the default) or `loop`, which starts it again
   const ending = h('select', { id: 'gen-ending', 'aria-label': 'Ending' }, h('option', { value: 'end' }, 'end'), h('option', { value: 'loop' }, 'loop'));
   ending.value = st.ending;
   const structure = h('p', { class: 'note', id: 'gen-structure', 'aria-live': 'polite' });

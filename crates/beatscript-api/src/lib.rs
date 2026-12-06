@@ -1,5 +1,5 @@
 //! beatscript-api: BeatScript as JSON, pure (no I/O, no clock), shared by the `beatscript` CLI and the `djweb` wasm module so they
-//! cannot disagree. See docs/BEATSCRIPT.md and site/DESIGN.md (beats-bitwrap-io, feat/btw-site).
+//! cannot disagree. See docs/BEATSCRIPT.md and site/DESIGN.md.
 //!
 //! Every function takes the program text (or a link) and answers a JSON string:
 //! [`check_json`], [`fmt_json`], [`open_json`], [`share_json`], [`generation_json`], [`nets_json`],

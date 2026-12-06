@@ -213,7 +213,7 @@ def build_cmd(old_cmd):
     app, data, binp, version, port, public = (os.environ[k] for k in ("APP", "DATA", "BIN", "VERSION", "PORT", "PUBLIC"))
     cmd = (f"cd {app} && systemd-run --user --scope --quiet --unit={UNIT[NEW]} -p MemoryHigh=1536M -p MemoryMax=2G ./{binp} "
            f"-addr 127.0.0.1:{port} -data {data} -log-dir {data}/log-rs -web site/web -examples site/examples "
-           f"-docs site/web/docs -docs-src site/docs-src -public-url {public} -legacy-hosts btw.bitwrap.io "
+           f"-docs site/web/docs -docs-src site/docs-src -public-url {public} "
            f"-render-concurrency 2 -render-max-bars 256 -render-max-seconds 600 -render-cache-mb 512 -version {version}")
     url, owners = re.search(r' -android-beta-url (\S+)', old_cmd), re.search(r' -beta-owners (\S+)', old_cmd)
     if url and owners:

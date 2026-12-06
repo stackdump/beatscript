@@ -87,7 +87,7 @@ The engine plays a net's notes on the acid lane so:
   saturation keeps the ladder bounded at full resonance, and a busy line of accents and slides at the voice's own level
   peaks well under full scale (a test).
 
-beats' own engine (beats.bitwrap.io's `wave-engine/synth.js`, the parity oracle djrust's `tonal_voice` copies "as the JS
+beats' own engine (the original beats site's `wave-engine/synth.js`, the parity oracle djrust's `tonal_voice` copies "as the JS
 regexes do") keeps `acid` its plain saw bass: the 303 is in djrust's instrument table, which beats' parity path does not
 read. beatscript.app plays only djrust (the engine in the page and the render behind the stream), so no JavaScript copy
 of the voice is needed or kept.

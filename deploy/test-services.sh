@@ -114,7 +114,7 @@ export PATH=$bin:$PATH
 P=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 
 home=$s/home
-OLDCMD="cd $home/app && systemd-run --user --scope --quiet --unit=btw-rust-run -p MemoryHigh=1536M -p MemoryMax=2G ./site/bin/$OLDV -addr 127.0.0.1:$P -data $home/data -log-dir $home/data/log-rs -web site/web -examples site/examples -docs site/web/docs -docs-src site/docs-src -android-beta-url https://example.invalid/beta -beta-owners owner@example.invalid -public-url https://beatscript.app -legacy-hosts btw.bitwrap.io -render-concurrency 2 -render-max-bars 256 -render-max-seconds 600 -render-cache-mb 512 -version $OLDV"
+OLDCMD="cd $home/app && systemd-run --user --scope --quiet --unit=btw-rust-run -p MemoryHigh=1536M -p MemoryMax=2G ./site/bin/$OLDV -addr 127.0.0.1:$P -data $home/data -log-dir $home/data/log-rs -web site/web -examples site/examples -docs site/web/docs -docs-src site/docs-src -android-beta-url https://example.invalid/beta -beta-owners owner@example.invalid -public-url https://beatscript.app -render-concurrency 2 -render-max-bars 256 -render-max-seconds 600 -render-cache-mb 512 -version $OLDV"
 fresh() { # a host where btw-rust runs $OLDV, as it did before the rename
   cleanup_home
   mkdir -p "$home/app/site/bin" "$home/data" "$home/.env-services" "$home/.fake/win" "$home/.fake/scope"

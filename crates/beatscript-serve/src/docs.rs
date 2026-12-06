@@ -5,8 +5,8 @@
 //!
 //! Where the texts come from, as in Go: `-docs` holds the generated `BEATSCRIPT.md` and `cheatsheet.md` (either may be
 //! absent; the cheat-sheet then comes from `beatscript_api::cheatsheet()`, in-process, where Go asked its beatscript child).
-//! `api.md` and the two assets are embedded in the Go binary; here they are read from `-docs-src` (the Go
-//! package's directory, `internal/btwsite/docs` of a beats-bitwrap-io checkout), so the bytes are the same file.
+//! `api.md` and the two assets were embedded in the retired Go binary; here they are read from `-docs-src`
+//! (`site/docs-src` of this repo).
 //!
 //! The HTML is goldmark's (CommonMark + tables + strikethrough, auto heading ids, hard wraps, raw HTML omitted)
 //! as written by the Go package's own renderers, reproduced over pulldown-cmark's events: `Writer` below.
@@ -683,11 +683,11 @@ impl Docs {
         std::fs::read(self.src_dir.as_ref()?.join(rel)).ok()
     }
 
-    /// api.md with the site's origin filled in (Go: at Mount). The file writes https://beatscript.app (older copies
-    /// https://btw.bitwrap.io); either becomes this server's -public-url.
+    /// api.md with the site's origin filled in (Go: at Mount). The file writes https://beatscript.app, which becomes this
+    /// server's -public-url.
     fn api_md(&self) -> Option<String> {
         let b = self.src("api.md")?;
-        Some(String::from_utf8_lossy(&b).replace("https://btw.bitwrap.io", &self.public).replace("https://beatscript.app", &self.public))
+        Some(String::from_utf8_lossy(&b).replace("https://beatscript.app", &self.public))
     }
 
     /// `-docs`/cheatsheet.md, else the engine's own (`beatscript_api::cheatsheet`, cached ten minutes as Go caches its beatscript's).
@@ -1647,7 +1647,7 @@ mod tests {
     }
 
     /// Every standalone "btw" (any case) in `text`, with what is around it: a word, not part of a name, a path, a host
-    /// or an identifier (`btw.bitwrap.io`, `css/beatscript.css`, `btw_...`, `data-beatscript`, `djapp_btw`, `#! btw 1` all pass).
+    /// or an identifier (`btw.example.org`, `css/beatscript.css`, `btw_...`, `data-beatscript`, `djapp_btw`, `#! btw 1` all pass).
     fn standalone_btw(where_: &str, text: &str) -> Vec<String> {
         let joined = |c: char| c.is_ascii_alphanumeric() || "_./:#$`'-".contains(c);
         let lower = text.to_ascii_lowercase();
@@ -1656,7 +1656,7 @@ mod tests {
             let before = text[..i].chars().next_back();
             let mut rest = text[i + 3..].chars();
             let after = rest.next();
-            // a following '.' joins only a host or a file name (btw.bitwrap.io, beatscript.css), not a sentence's end
+            // a following '.' joins only a host or a file name (btw.example.org, beatscript.css), not a sentence's end
             let after_joins = match after {
                 Some('.') => rest.next().is_some_and(|c| c.is_ascii_alphanumeric()),
                 a => a.is_some_and(joined),
@@ -1778,7 +1778,7 @@ mod tests {
         assert_eq!(hits, Vec::<String>::new(), "say BeatScript where a person reads it (identifiers and code may keep btw)");
         // the check sees what it should, and leaves code and identifiers alone
         assert_eq!(standalone_btw("t", &visible_html("<title>btw</title><p>a <code>#! btw 1</code> line in <a href=\"/css/btw.css\">btw.css</a>, BTW.</p>")).len(), 2);
-        assert!(standalone_btw("t", &visible_md("the `btw` command, [a link](https://btw.bitwrap.io/x), data-btw\n```\nbtw jsonld\n```\n")).is_empty());
+        assert!(standalone_btw("t", &visible_md("the `btw` command, [a link](https://btw.example.org/x), data-btw\n```\nbtw jsonld\n```\n")).is_empty());
     }
 
     /// The language reference answers under its name before the rename, /docs/BTW.md, with the same bytes: the MCP

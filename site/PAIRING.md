@@ -12,7 +12,7 @@ Phone: djandroid `rust/src/btwpair.rs` (the protocol core, `network` feature onl
 ```
 page (signed in)              server                                   phone
 POST /api/pair  ───────────▶  offer {pair id, token} (2 min, single use)
-◀── QR: https://btw.bitwrap.io/pair#<pair id>.<token>
+◀── QR: https://beatscript.app/pair#<pair id>.<token>
                                                          scan ◀────────
                               POST /api/pair/claim  ◀──────────────────  {proto, pair_id, token, key, name, ts, sig}
                               verify sig (Ed25519, key), token, expiry
@@ -88,14 +88,12 @@ flow it belongs to (one router, whichever scanner read it), says what a code is 
 the Play build a network build. One credential flow stays: pairing is the only way a phone gets a site
 credential; an invite never becomes one.
 
-## The host after the move (2026-11-19)
+## The host (beatscript.app only, 2026-12-05)
 
-`host` in both signed texts is the server's public host. The public origin moved from btw.bitwrap.io to
-**beatscript.app**: a new pairing code is `https://beatscript.app/pair#…` and signs `host: beatscript.app`. A phone
-paired before the move keeps its origin (`https://btw.bitwrap.io`) and signs `host: btw.bitwrap.io`; the server
-accepts every host in `-legacy-hosts` (btw.bitwrap.io), and nginx keeps `/api/` on btw.bitwrap.io proxied rather
-than redirected (the phone does not follow redirects), so nobody re-pairs. djandroid still treats only btw.bitwrap.io
-as the official host, so it asks "Connect?" before pairing with a beatscript.app code until it learns the new name.
+`host` in both signed texts is the server's public host: **beatscript.app**. A pairing code is
+`https://beatscript.app/pair#…` and signs `host: beatscript.app`. The site's old host is no longer accepted (the server
+no longer lists it in `-legacy-hosts`, and the app no longer trusts it), so a phone paired under it pairs again with a
+beatscript.app code. `-legacy-hosts` stays as a flag, empty by default.
 
 ## Rules
 

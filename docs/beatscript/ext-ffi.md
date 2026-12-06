@@ -1,6 +1,6 @@
 # The engine side: calling the generator (`gen@v`), pinning, eject and provenance
 
-Roadmaps 6668 (load seeded-pure generated tracks by reference), 6670 (BeatScript's FFI to beats.bitwrap), 6680 (recipe and
+Roadmaps 6668 (load seeded-pure generated tracks by reference), 6670 (BeatScript's FFI to the beats generator), 6680 (recipe and
 expanded CIDs). Built on `spec/gen-reference`. The short reference is BEATSCRIPT.md, "Two halves: structure and engine" and "Call the
 generator: `gen@v`"; this note has the decisions and what is left. It also has `seed@2`, seeds v2: the beats generator's track
 with its genre's swing ("`seed@2`: seeds with their swing").

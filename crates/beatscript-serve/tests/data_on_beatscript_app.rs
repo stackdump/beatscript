@@ -36,7 +36,7 @@ fn nothing_served_names_bitwrap_io_outside_the_allowlist() {
     let s = |p: &Path| p.to_string_lossy().to_string();
     let _server = Server(
         Command::new(env!("CARGO_BIN_EXE_beatscript-serve"))
-            .args(["-addr", &addr, "-data", &s(d), "-log-dir", &s(&d.join("log-rs")), "-public-url", "https://beatscript.app", "-legacy-hosts", "btw.bitwrap.io"])
+            .args(["-addr", &addr, "-data", &s(d), "-log-dir", &s(&d.join("log-rs")), "-public-url", "https://beatscript.app"])
             .args(["-web", &s(&repo.join("site/web")), "-examples", &s(&repo.join("site/examples")), "-docs", &s(&docs), "-docs-src", &s(&repo.join("site/docs-src"))])
             .stdout(Stdio::null())
             .stderr(Stdio::null())

@@ -72,7 +72,7 @@ pub struct GenRequest {
     /// A number or a word.
     pub seed: String,
     /// How the song ends: `` or `end` (the default: after the last section, no line written) or `loop` (a `loop` line:
-    /// it starts again at its end, as beats.bitwrap.io's Loop structure does). Only `seeded@3` (BeatScript 2) writes it.
+    /// it starts again at its end, as the generator's Loop structure does). Only `seeded@3` (BeatScript 2) writes it.
     pub ending: String,
 }
 

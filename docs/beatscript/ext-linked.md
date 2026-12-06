@@ -302,8 +302,8 @@ at random and demands the same document, and an edit a different `@id`.
 * **IRIs in the file, short names allowed in.** An exported file always has full IRIs (unambiguous, readable by any tool, no vocabulary needed to read it);
   a human may write `techno`. Reading is lenient, writing is canonical.
 * **`@id` is the program's page** `https://beatscript.app/p/<CID>`, rather than an unregistered `urn:cid:`; the terms are the BeatScript context's `bs:` ones.
-  Until 2026-11-23 the `@id` was `https://beats.bitwrap.io/p#<CID>` and the terms `djrust:` (`https://beats.bitwrap.io/ns/djrust#`, never published):
-  BeatScript data lives on beatscript.app only.
+  Until 2026-11-23 the `@id` was the site's old host's `/p#<CID>` and the terms `djrust:` (then under the site's old host, never published; `https://beatscript.app/ns/djrust#` since 2026-12-05, in the v1
+  context only): BeatScript data lives on beatscript.app only.
 * **`btw jsonld {text}` claims rights only if the text's header has them**, so a bare program does not come out CC0 by default.
 * **`sections` are the song's sections**, one entry each time the arrangement places one (a section arranged twice is listed twice), in the order of their start
   bars (two stacked ones start on one bar, in the order of the normal form), with the section's own bars and `start`. They are read from F10's placements

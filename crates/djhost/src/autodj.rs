@@ -1,6 +1,6 @@
 //! Auto-DJ (beyond Swift; docs/AUTO-DJ.md): the decks move on by themselves. Every N bars, on a
 //! phrase line, it hands over to the next thing, with the effects automated across the
-//! transition, as beats.bitwrap.io's Auto-DJ does for its one track.
+//! transition.
 //!
 //! Where it comes from: beats' Auto-DJ (`public/lib/macros/runtime.js` `autoDjTick`): on a bar
 //! cadence it fires macros from a curated **Transition** pool (riser, sweep HP / LP, reverb wash,

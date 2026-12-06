@@ -355,7 +355,7 @@ fn a_link_opens_to_the_program_that_made_it_in_every_form() {
         assert!(url.starts_with("https://beatscript.app/#z"), "{url}");
         assert_eq!(n(&sh, "chars") as usize, url.chars().count());
         assert!(s(&sh, "social_url").starts_with("https://beatscript.app/c/z") && !s(&sh, "social_url").contains('#'));
-        assert!(sh.get("beats_url").is_none(), "no beats.bitwrap.io link: BeatScript links are made on beatscript.app only");
+        assert!(sh.get("beats_url").is_none(), "BeatScript links are made on beatscript.app only");
         assert!(!sh.js_stringified().contains("bitwrap.io"), "{name}");
         // the site's two links seal the same part: the CID and the formatted text (comments and `#!` headers kept)
         let frag = url.split_once('#').unwrap().1;
@@ -368,15 +368,18 @@ fn a_link_opens_to_the_program_that_made_it_in_every_form() {
         let engine = djlive::share::encode(&comp, None, false);
         assert!(engine.starts_with("https://beatscript.app/#z"), "{engine}");
         assert_eq!(unpacked(&engine), s(&c, "canonical"), "{name}");
-        // a link made on an older host still opens: only the part after `#` is read
-        let legacy = engine.replacen("https://beatscript.app/#", "https://beats.bitwrap.io/p#", 1);
-        for form in [url.to_string(), s(&sh, "social_url").to_string(), engine.clone(), legacy, format!("#{frag}"), frag.to_string(), format!("  {url}\n")] {
+        // a link on the site's retired hosts is refused (2026-12-05); its fragment alone opens, below
+        for old in ["https://beats.bitwrap.io/p#", "https://btw.bitwrap.io/#"] {
+            let o = parse(&beatscript_api::open_json(&engine.replacen("https://beatscript.app/#", old, 1)));
+            assert!(!b(&o, "ok") && s(&o, "error").contains("no longer opened"), "{name} {old}: {}", o.js_stringified());
+        }
+        for form in [url.to_string(), s(&sh, "social_url").to_string(), engine.clone(), format!("#{frag}"), frag.to_string(), format!("  {url}\n")] {
             let o = parse(&beatscript_api::open_json(&form));
             assert!(b(&o, "ok") && b(&o, "verified"), "{name} {form}: {}", o.js_stringified());
             assert_eq!(s(&o, "cid"), s(&c, "cid"), "{name}");
             assert_eq!(s(&o, "canonical"), s(&c, "canonical"), "{name}");
             // the editor's text: the program as written (formatted), or the canonical text where the link carries only that
-            let want = if form.contains("beats.bitwrap.io") || form == engine { s(&c, "canonical") } else { formatted.as_str() };
+            let want = if form == engine { s(&c, "canonical") } else { formatted.as_str() };
             assert_eq!(s(&o, "text"), want, "{name} {form}");
             assert!(matches!(get(&o, "error"), JsonValue::Null));
             assert_eq!(get(&o, "notes_unverified").as_array().unwrap().len(), 0);
@@ -483,14 +486,15 @@ fn the_cid_is_the_same_with_and_without_the_comments() {
 
 #[test]
 fn a_link_made_before_links_kept_the_comments_still_opens() {
-    // links made by main bc5f1ce2 (before 7ec3fd76): the canonical text only, on btw.bitwrap.io (and two rag-rondo links
-    // made there by `beatscript share`, one with `--notes`)
+    // links made by main bc5f1ce2 (before 7ec3fd76): the canonical text only (and two rag-rondo links made by
+    // `beatscript share`, one with `--notes`). They were made on the site's old host; the fixture keeps their fragments
+    // under https://beatscript.app/#, since a link on that host is no longer opened.
     let fixture = parse(&std::fs::read_to_string(dir("testdata").join("links-before-formatted.json")).unwrap());
     let links = get(&fixture, "links").as_array().unwrap();
     assert!(links.len() >= 10 && links.iter().any(|l| s(l, "program") == "rag-rondo --notes"));
     for l in links {
         let url = s(l, "url");
-        assert!(url.starts_with("https://btw.bitwrap.io/#z"), "{url}");
+        assert!(url.starts_with("https://beatscript.app/#z"), "{url}");
         assert_eq!(unpacked(url), s(l, "canonical"), "an old link packs the canonical text");
         let o = parse(&beatscript_api::open_json(url));
         assert!(b(&o, "ok") && b(&o, "verified"), "{}: {}", s(l, "program"), o.js_stringified());
@@ -540,11 +544,11 @@ fn links_are_made_on_beatscript_app_unless_another_site_is_named() {
     for origin in ["", "  ", "https://beatscript.app", "https://beatscript.app/"] {
         let sh = parse(&beatscript_api::share_json("deck A: kick x ~ x ~\n", None, false, origin));
         assert!(s(&sh, "url").starts_with("https://beatscript.app/#z") && s(&sh, "social_url").starts_with("https://beatscript.app/c/z"), "{origin:?}: {}", sh.js_stringified());
-        assert!(!sh.js_stringified().contains("btw.bitwrap.io"));
+        assert!(!sh.js_stringified().contains("bitwrap.io"));
     }
-    // a named site is kept (a local server, or the legacy host if someone asks for it)
-    let sh = parse(&beatscript_api::share_json("deck A: kick x ~ x ~\n", None, false, "https://btw.bitwrap.io"));
-    assert!(s(&sh, "url").starts_with("https://btw.bitwrap.io/#z"));
+    // a named site is kept (a local server)
+    let sh = parse(&beatscript_api::share_json("deck A: kick x ~ x ~\n", None, false, "http://127.0.0.1:8080"));
+    assert!(s(&sh, "url").starts_with("http://127.0.0.1:8080/#z"));
 }
 
 #[test]

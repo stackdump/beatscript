@@ -699,9 +699,8 @@ fn json_valid(b: &[u8]) -> bool {
 }
 
 /// The Android App Links statement (`/.well-known/assetlinks.json`), the one list of fingerprints in the repo: every key an
-/// `app.beatscript` install can be signed with (the CDN build's release key and the Play-managed keys). Embedded, so every
-/// host this server answers for (beatscript.app, btw.bitwrap.io, beats.bitwrap.io, whichever vhost nginx proxies here)
-/// serves it itself: 200, `application/json`, never a redirect. Play's "Domain ownership not verified" came of a file
+/// `app.beatscript` install can be signed with (the CDN build's release key and the Play-managed keys). Embedded, so whatever
+/// Host it is asked for (beatscript.app, or any vhost nginx proxies here), it serves it itself: 200, `application/json`, never a redirect. Play's "Domain ownership not verified" came of a file
 /// that lived outside the repo with one fingerprint.
 const ASSETLINKS: &[u8] = include_bytes!("public/assetlinks.json");
 
@@ -742,11 +741,12 @@ async fn instruments(State(st): St, req: Request) -> Response<Body> {
 }
 
 // the linked-data contexts (ld/)
-/// The first context (`/context/v1.jsonld`, the djrust: terms), published immutable: served byte for byte, with its ETag,
-/// for the documents made before 2026-11-23 that name it. No document names it now: every program's names the BeatScript
-/// context, whatever the version of its text.
+/// The first context (`/context/v1.jsonld`, the djrust: terms): served byte for byte, with its ETag, for the documents made
+/// before 2026-11-23 that name it. No document names it now: every program's names the BeatScript context, whatever the
+/// version of its text. Its one change since it was published: the `djrust:` namespace moved under beatscript.app
+/// (2026-12-05), so its ETag moved too.
 const CONTEXT_V1: &[u8] = include_bytes!("public/btw-context-v1.jsonld");
-const CONTEXT_V1_ETAG: &str = "\"btw-context-v1\"";
+const CONTEXT_V1_ETAG: &str = "\"context-v1-r2\"";
 /// The BeatScript context (`/context/beatscript-v1.jsonld`): the v1 terms and the program block's in the BeatScript
 /// vocabulary (`https://beatscript.app/schema#`, the one `/schema` defines), named by every program's
 /// documents (its `bw:` is the BeatScript ontology, beatscript.app/ontology/ns#). Immutable too: a change to its terms is a new file and URL. `/context.jsonld` and `/context` answer it.
