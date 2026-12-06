@@ -154,25 +154,33 @@ fn chopped_and_screwed_slows_to_0_8_and_the_beat_follows_the_pitch_down() {
 
 #[test]
 fn a_club_edit_speeds_up_by_whole_semitones() {
-    // a 93.32 BPM vocal (the "Crank That" original) as a house edit: on the 2x grid it is 186.64, so the half grid (93.32) is
-    // nearest 120-128; varispeed snaps to whole semitones toward 120
+    // Garden Rush: the 133.47 BPM D minor vocal as a house edit, two semitones up: 149.8 BPM in E minor
+    let mut v = crank("dm");
+    v.bpm = 133.47;
+    let f = flip(&req(Vocal::Audio(v), "house")).unwrap();
+    assert_eq!(f.speed, "varispeed");
+    assert_eq!(f.shift, 2.0);
+    assert_eq!(f.key, Key::parse("em").unwrap());
+    assert!((f.bpm - 149.81).abs() < 0.01, "{}", f.bpm);
+    assert!(f.text.contains("do key lock deck=A on=false"), "a varispeed flip turns the key lock off");
+    // 136 BPM: two up is past the range, so one up
+    let mut v = crank("am");
+    v.bpm = 136.0;
+    let f = flip(&req(Vocal::Audio(v), "house")).unwrap();
+    assert_eq!(f.shift, 1.0);
+    assert_eq!(f.key, Key::parse("a#m").unwrap());
+    // a 93.32 BPM vocal is too far from house to move like a turntable: it is key-locked into the range (on the double-time
+    // grid, 186.64 stretched to 152: the smaller stretch), and says so
     let mut v = crank("am");
     v.bpm = 93.32;
     let f = flip(&req(Vocal::Audio(v), "house")).unwrap();
-    assert_eq!(f.speed, "varispeed");
-    assert_eq!(f.shift.fract(), 0.0);
-    assert!(f.shift > 0.0);
-    assert_eq!(f.key, Key::parse("am").unwrap().transposed(f.shift as i32));
-    assert!(f.bpm >= 115.0 && f.bpm <= 130.0, "{}", f.bpm);
-    // keylock: the range, the key kept
-    let mut v = crank("am");
-    v.bpm = 93.32;
-    let mut r = req(Vocal::Audio(v), "house");
-    r.speed = "keylock".into();
-    let f = flip(&r).unwrap();
-    assert_eq!(f.bpm, 120.0);
+    assert_eq!(f.speed, "keylock");
+    assert_eq!(f.grid_bpm, 186.64);
+    assert_eq!(f.bpm, 152.0);
     assert_eq!(f.key, Key::parse("am").unwrap());
+    assert!(f.warnings.iter().any(|w| w.contains("too far")));
     assert!(f.text.contains(" keylock"));
+    assert!(!f.text.contains("do key lock deck=A on=false"));
 }
 
 #[test]

@@ -220,6 +220,8 @@ struct Style {
     lo: f64,
     hi: f64,
     speed: Speed,
+    /// For varispeed: the lift a club edit takes, in semitones (house: +2, about 1.12x), when it lands in the range.
+    lift: i32,
     kit: &'static str,
     kick: &'static [&'static str],
     /// The backbeat role (`snare` or `clap`) and its patterns.
@@ -256,6 +258,7 @@ const STYLES: [Style; 8] = [
         lo: 130.0,
         hi: 160.0,
         speed: Speed::Natural,
+        lift: 0,
         kit: "drums-808",
         kick: &["x......x..x.....", "x......x..x...x.", "x.....x...x....."],
         beat_role: "snare",
@@ -276,6 +279,7 @@ const STYLES: [Style; 8] = [
         lo: 55.0,
         hi: 80.0,
         speed: Speed::Ratio(0.8),
+        lift: 0,
         kit: "drums-808",
         kick: &["x.......x.x.....", "x......x..x....."],
         beat_role: "snare",
@@ -292,10 +296,11 @@ const STYLES: [Style; 8] = [
     },
     Style {
         id: "house",
-        about: "house / club edit: four to the floor at 120-128 BPM, the vocal sped up like a club edit (its pitch rises with it, snapped to a semitone, and the beat follows), delay throws and washes",
-        lo: 120.0,
-        hi: 128.0,
+        about: "house / club edit: four to the floor at 118-152 BPM, the vocal sped up about 1.12x like a club edit (two semitones up, and the beat follows), delay throws and washes",
+        lo: 118.0,
+        hi: 152.0,
         speed: Speed::Varispeed,
+        lift: 2,
         kit: "drums-v8",
         kick: &[FOUR],
         beat_role: "clap",
@@ -312,10 +317,11 @@ const STYLES: [Style; 8] = [
     },
     Style {
         id: "jersey",
-        about: "jersey club: the bouncing triplet kick at 135-145 BPM, the vocal sped up (varispeed), chopped with stutters",
+        about: "jersey club: the bouncing triplet kick at 135-145 BPM, the vocal sped up like a club edit (varispeed, its key follows), chopped with stutters",
         lo: 135.0,
         hi: 145.0,
         speed: Speed::Varispeed,
+        lift: 2,
         kit: "drums-v8",
         kick: &["x...x...x..x..x.", "x...x...x..x.x.."],
         beat_role: "clap",
@@ -336,6 +342,7 @@ const STYLES: [Style; 8] = [
         lo: 138.0,
         hi: 146.0,
         speed: Speed::Natural,
+        lift: 0,
         kit: "drums-808",
         kick: &["x......x..x...x.", "x.....x...x....."],
         beat_role: "snare",
@@ -356,6 +363,7 @@ const STYLES: [Style; 8] = [
         lo: 130.0,
         hi: 150.0,
         speed: Speed::Natural,
+        lift: 0,
         kit: "drums-808",
         kick: &["x.....x...x.....", "x.....x.x...x..."],
         beat_role: "snare",
@@ -376,6 +384,7 @@ const STYLES: [Style; 8] = [
         lo: 155.0,
         hi: 165.0,
         speed: Speed::Keylock,
+        lift: 0,
         kit: "drums-808",
         kick: &["x..x..x...x..x..", "x..x..x..x..x..."],
         beat_role: "clap",
@@ -396,6 +405,7 @@ const STYLES: [Style; 8] = [
         lo: 138.0,
         hi: 142.0,
         speed: Speed::Keylock,
+        lift: 0,
         kit: "drums",
         kick: &["x.........x.....", "x.........x...x."],
         beat_role: "snare",
@@ -916,18 +926,25 @@ pub fn flip(req: &FlipRequest) -> Result<Flipped, String> {
             Speed::Natural => (grid_bpm, "natural", false, 0.0),
             Speed::Keylock => (into_range(grid_bpm, st.lo, st.hi), "keylock", true, 0.0),
             Speed::Varispeed => {
-                // to the range, snapped to whole semitones so the beat can sit in the key the vocal is heard in
-                let target = into_range(grid_bpm, st.lo, st.hi);
-                let k = semis(target / grid_bpm).round();
-                let mut r = 2f64.powf(k / 12.0);
-                // a snapped ratio that falls outside the range by a semitone is still the nearest in tune
-                if k.abs() > 5.0 {
-                    warnings.push(format!("moving the vocal from {} to {} BPM like a turntable shifts it {k:+} semitones: it will sound chipmunked or dragged (keylock keeps its pitch)", tempo_text(grid_bpm), tempo_text(grid_bpm * r)));
+                // a club edit: whole semitones (so the beat sits in the key the vocal is heard in), the style's lift first, then
+                // the nearest that lands in the range, from a semitone down to four up; further than that is key-locked
+                let order: Vec<i32> = (0..=6).flat_map(|d| [st.lift - d, st.lift + d]).filter(|k| (-1..=4).contains(k)).collect();
+                match order.iter().map(|k| (*k, grid_bpm * 2f64.powf(*k as f64 / 12.0))).find(|(_, t)| *t >= st.lo - 0.5 && *t <= st.hi + 0.5) {
+                    Some((k, t)) => (t, "varispeed", false, k as f64),
+                    None => {
+                        let t = into_range(grid_bpm, st.lo, st.hi);
+                        warnings.push(format!(
+                            "the vocal at {} BPM is {:+.1} semitones from {}'s {}-{} BPM: too far to move like a turntable (it would sound chipmunked or dragged), so it is key-locked at {} BPM",
+                            tempo_text(grid_bpm),
+                            semis(t / grid_bpm),
+                            st.id,
+                            st.lo,
+                            st.hi,
+                            tempo_text(t)
+                        ));
+                        (t, "keylock", true, 0.0)
+                    }
                 }
-                if k == 0.0 {
-                    r = 1.0;
-                }
-                (grid_bpm * r, "varispeed", false, k)
             }
             Speed::Ratio(r) => {
                 let s = semis(r);
@@ -1202,6 +1219,21 @@ pub fn flip(req: &FlipRequest) -> Result<Flipped, String> {
     text.push_str(&beat_lets);
     if st.drive > 0.0 {
         let _ = writeln!(text, "master: drive {}", st.drive);
+    }
+    if !lyrics {
+        // the booth starts clean: what a set before it left on the decks (a pitch fader, a filter, the vocoder, a key lock) would
+        // move the vocal off the key and tempo this program is written in
+        let _ = writeln!(text, "# start clean: pitch faders at zero, no filter on the vocal, the vocoder off{}", if keylock { "" } else { ", no key lock" });
+        let _ = writeln!(text, "do deck pitch deck=A value=0");
+        let _ = writeln!(text, "do deck pitch deck=B value=0");
+        let _ = writeln!(text, "do inserts on effect=filter on=false target=A");
+        let _ = writeln!(text, "do vocoder set on=false");
+        if !keylock {
+            let _ = writeln!(text, "do key lock deck=A on=false");
+        }
+        let _ = writeln!(text, "do mixer deck=A volume=0.7");
+        let _ = writeln!(text, "do mixer deck=B volume=0.85");
+        let _ = writeln!(text, "do mixer crossfader=0.5");
     }
     for s in &secs {
         let _ = writeln!(text, "section {} {} bars {{", s.name, s.bars);

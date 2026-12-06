@@ -4,6 +4,7 @@
 
 mod export;
 mod files;
+mod flip;
 mod listen;
 mod mix;
 mod phrases;
@@ -48,6 +49,9 @@ usage: beatscript <command> [options]
   station      [--file F | -] [-n N]     a station (radio, docs/beatscript/radio.md): its track N and the segue to N+1, as JSON; or
                                          a station request as JSON (station, n, count, segue, check, retune, locks,
                                          neighbours)
+  flip         --style STYLE (--phrases FILE --key K | --lyrics FILE) [--speed S] [--seed S] [--beat-key K] [--json]
+                                         a vocal flip: the beat in the vocal's key and tempo, arranged around its phrases
+                                         (`beatscript flip --help`; docs/beatscript/flip.md)
   instruments                            the voices, family words, kits and palettes, as JSON
   cheatsheet                             the compact grammar generated from docs/BEATSCRIPT.md (markdown)
   render       [--sr N] [--format s16le|f32le] [--chunk-ms N] [--max-bars N] [--from-bar N] [--file F | -]
@@ -241,6 +245,7 @@ fn run(args: &[String]) -> Result<(), String> {
             out(&beatscript_api::same_as_json(&other_program(a)?, &other_program(b)?))
         }
         "phrases" => out(&phrases::run(rest)?),
+        "flip" => out(&flip::run(rest)?),
         "instruments" => out(&beatscript_api::instruments_json()),
         "cheatsheet" => out(&beatscript_api::cheatsheet()),
         "selftest" => selftest::run(),
