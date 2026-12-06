@@ -2,7 +2,7 @@
 //   node --test site/test/studio-tools.test.mjs
 // The local tools run on the real wasm where it is built (site/web/wasm, never in git: those tests skip without it)
 // and always on the page's JS mock. The capability tools run against fakes of the artifact runtime's namespaces
-// (.agents/artifact-capabilities-0.2.98: sample, mcp, db, user, downloads, room).
+// (.agents/artifact-capabilities-0.2.98: mcp, db, user, downloads, room). The studio calls no model.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,7 +31,6 @@ const mock = makeFacade(mockModule());
 const GOOD = 'tempo 124\nkey am\ndeck A: kick x ~ x ~ | hihat ~ x ~ x\n';
 const BAD = 'tempo fast\ndeck A: kick x ~ x ~\n';
 const STATION = 'station {\n  from gen@2 house seed=sunrise length=long\n}\n';
-const fence = (t) => `Here it is.\n\n\`\`\`btw\n${t}\`\`\`\n`;
 const ok = (r) => {
   assert.ok(!r.isError, r.isError ? r.content[0].text : '');
   assert.equal(r.content[0].type, 'text');
@@ -70,15 +69,8 @@ function fakeDb() {
   return { doc, collection, store };
 }
 
-function fakes({ answers = [], tools = true, uid = 'u_viewer1', mcpFail = null, saveFail = null } = {}) {
-  const log = { sample: [], mcp: [], saves: [], emits: [] };
-  const sample = async (input, opts) => {
-    log.sample.push({ input, opts });
-    const a = answers[log.sample.length - 1];
-    if (a && typeof a === 'object') throw a; // a SampleError
-    return { text: a, truncated: false, modelTierApplied: 'default' };
-  };
-  sample.limits = async () => (tools ? { maxPromptBytes: 262144, tools: { maxCount: 16 } } : { maxPromptBytes: 262144 });
+function fakes({ uid = 'u_viewer1', mcpFail = null, saveFail = null } = {}) {
+  const log = { mcp: [], saves: [], emits: [] };
   const mcp = {
     callTool: async (server, tool, input) => {
       log.mcp.push({ server, tool, input });
@@ -103,7 +95,7 @@ function fakes({ answers = [], tools = true, uid = 'u_viewer1', mcpFail = null, 
     },
   };
   const db = fakeDb();
-  const caps = { sample, mcp, db, user: { id: async () => uid }, downloads, room };
+  const caps = { mcp, db, user: { id: async () => uid }, downloads, room };
   const hear = (msg) => { for (const l of listeners) if (l.topic === 'program') l.handler({ topic: 'program', isMe: false, sameTab: false, kind: 'viewer', guest: false, by: null, peer: 'p2', ...msg }); };
   return { caps, log, db, hear, listeners };
 }
@@ -200,7 +192,7 @@ test('list: every tool once, in order, in the MCP shape', () => {
     assert.ok(JSON.stringify(t.inputSchema).length <= 4096, t.name);
     assert.equal(t.annotations.title, t.title);
     assert.equal(typeof t.annotations.readOnlyHint, 'boolean');
-    assert.ok(['wasm', 'sample', 'mcp', 'db', 'downloads', 'room'].includes(t.via));
+    assert.ok(['wasm', 'mcp', 'db', 'downloads', 'room'].includes(t.via));
     assert.equal(t.available, !t.why, t.name);
   }
   // the mock has no expand or generate: listed, unavailable, with a why
@@ -266,131 +258,12 @@ test('call: bad arguments and unknown tools are errors, never rejections', async
   // a module that throws, and a caps of null
   refused(await createToolSurface({ beatscript: { ...mock, check: () => { throw new Error('wasm trap'); } } }).call('check', { text: GOOD }), /^wasm trap$/);
   const bare = createToolSurface({ beatscript: mock, caps: null });
-  assert.equal(bare.list().find((t) => t.name === 'compose').available, false);
-  refused(await bare.call('compose', { prompt: 'x' }), /needs the sample capability/);
+  assert.equal(bare.list().find((t) => t.name === 'store').available, false);
+  refused(await bare.call('store', { text: GOOD }), /needs the mcp capability/);
   refused(await createToolSurface({}).call('check', { text: GOOD }), /no check$/);
 });
 
 // ---- capability tools against fakes ----
-
-test('compose: a broken answer goes back with its problems, the fixed one comes out checked', async () => {
-  const f = fakes({ answers: [fence(BAD), fence(GOOD)] });
-  const loads = [];
-  const s = createToolSurface({ beatscript: mock, caps: f.caps, onLoad: (t, meta) => loads.push({ t, meta }) });
-  const r = ok(await s.call('compose', { prompt: 'a techno loop', text: 'tempo 120\n' }));
-  assert.equal(r.ok, true);
-  assert.equal(r.rounds, 2);
-  assert.equal(r.cid, mock.check(GOOD).cid);
-  assert.equal(mock.check(r.text).ok, true);
-  assert.deepEqual(loads, [{ t: r.text, meta: { cid: r.cid, via: 'compose' } }]);
-  // the first call is one self-contained instruction
-  const [first, second] = f.log.sample;
-  assert.equal(typeof first.input, 'string');
-  assert.ok(first.input.includes(mock.cheatsheet()));
-  assert.match(first.input, /Voices you may name: wobble-lead, /);
-  assert.match(first.input, /The request: a techno loop/);
-  assert.match(first.input, /```beatscript\ntempo 120\n```/);
-  assert.match(first.input, /one program in a fenced block/);
-  // the page's check, fmt and instruments go along as tools
-  assert.deepEqual(first.opts.tools.map((t) => t.name), ['check', 'fmt', 'instruments']);
-  const checkTool = first.opts.tools[0];
-  assert.deepEqual(Object.keys(await checkTool.execute({ text: GOOD })), ['ok', 'cid', 'errors', 'diagnostics']);
-  await assert.rejects(checkTool.execute({}), /"text" is required/);
-  // the repair round is the exchange so far, ending on check's problems
-  assert.ok(Array.isArray(second.input));
-  assert.deepEqual(second.input.map((t) => t.role), ['user', 'assistant', 'user']);
-  assert.match(second.input[2].content, /check found these problems:[\s\S]*wants a number/);
-});
-
-test('compose: at most two repair rounds, no fence asks again, no tools where the view has none', async () => {
-  const f = fakes({ answers: [fence(BAD), fence(BAD), fence(BAD), fence(GOOD)] });
-  const r = ok(await createToolSurface({ beatscript: mock, caps: f.caps }).call('compose', { prompt: 'x' }));
-  assert.equal(r.ok, false);
-  assert.equal(r.rounds, 3);
-  assert.equal(r.text, BAD);
-  assert.ok(r.diagnostics.some((d) => d.severity === 'error'));
-  assert.equal(f.log.sample.length, 3);
-
-  const g = fakes({ answers: ['I would rather talk about it.', fence(GOOD)], tools: false });
-  const r2 = ok(await createToolSurface({ beatscript: mock, caps: g.caps }).call('compose', { prompt: 'x' }));
-  assert.equal(r2.ok, true);
-  assert.equal(r2.rounds, 2);
-  assert.match(g.log.sample[1].input[2].content, /no fenced program/);
-  assert.equal(g.log.sample[0].opts.tools, undefined);
-
-  const h = fakes({ answers: [{ code: 'not_granted', message: 'declined' }] });
-  refused(await createToolSurface({ beatscript: mock, caps: h.caps }).call('compose', { prompt: 'x' }), /^Claude is not allowed on this page\.$/);
-});
-
-test('compose: the program is found in ```beatscript, ```beatscript, a bare fence, or a reply that is only the program', async () => {
-  const OTHER = 'tempo 128\nkey am\ndeck A: kick x ~ x ~\n';
-  const replies = [
-    `Plan:\n\`\`\`text\nfour on the floor\n\`\`\`\n\n\`\`\`btw\n${GOOD}\`\`\`\n`,
-    `\`\`\`BeatScript\r\n${GOOD}\`\`\``,
-    `\`\`\`\n${GOOD}\`\`\``,
-    GOOD,
-    // a marked block wins over a later block of something else
-    `\`\`\`btw\n${GOOD}\`\`\`\nTo try it:\n\`\`\`sh\nopen it\n\`\`\`\n`,
-    // with tools the answer is every round's text: the last marked block is the program
-    `\`\`\`btw\n${BAD}\`\`\`\n\n\`\`\`btw\n${OTHER}\`\`\``,
-  ];
-  const want = [GOOD, GOOD, GOOD, GOOD, GOOD, OTHER];
-  for (const [i, reply] of replies.entries()) {
-    const f = fakes({ answers: [reply] });
-    const loads = [];
-    const r = ok(await createToolSurface({ beatscript: mock, caps: f.caps, onLoad: (t) => loads.push(t) }).call('compose', { prompt: 'x' }));
-    assert.equal(r.ok, true, `reply ${i}`);
-    assert.equal(r.cid, mock.check(want[i]).cid, `reply ${i}`);
-    assert.equal(r.rounds, 1);
-    assert.deepEqual(loads, [r.text]);
-  }
-  // an unclosed fence (a cut-off answer) is no program: it is asked for again, and nothing reaches the editor
-  const g = fakes({ answers: [`\`\`\`btw\n${GOOD}`, 'still talking', 'and talking'] });
-  const loads = [];
-  const r = ok(await createToolSurface({ beatscript: mock, caps: g.caps, onLoad: (t) => loads.push(t) }).call('compose', { prompt: 'x' }));
-  assert.deepEqual([r.ok, r.text, r.rounds, loads], [false, null, 3, []]);
-  assert.equal(g.log.sample.length, 3);
-});
-
-test('compose: never cached, and the page tools go only where limits() says this view runs them', async () => {
-  const f = fakes({ answers: [fence(GOOD)] });
-  await createToolSurface({ beatscript: mock, caps: f.caps }).call('compose', { prompt: 'x' });
-  assert.equal(f.log.sample[0].opts.cache, false);
-  assert.equal(f.log.sample[0].opts.tools.length, 3);
-  for (const limits of [async () => { throw { code: 'capability_removed' }; }, undefined, async () => ({ maxPromptBytes: 262144 })]) {
-    const g = fakes({ answers: [fence(GOOD)] });
-    g.caps.sample.limits = limits;
-    ok(await createToolSurface({ beatscript: mock, caps: g.caps }).call('compose', { prompt: 'x' }));
-    assert.deepEqual(g.log.sample[0].opts, { cache: false });
-  }
-  const h = fakes({ answers: [fence(GOOD)] });
-  h.caps.sample.limits = async () => ({ maxPromptBytes: 262144, tools: { maxCount: 1 } });
-  await createToolSurface({ beatscript: mock, caps: h.caps }).call('compose', { prompt: 'x' });
-  assert.deepEqual(h.log.sample[0].opts.tools.map((t) => t.name), ['check']);
-});
-
-test('sample tools: small plain results; fmt without its second copy; an oversize answer is a thrown error', async () => {
-  const f = fakes({ answers: [fence(GOOD)] });
-  const s = createToolSurface({ beatscript: mock, caps: f.caps });
-  const [, fmtTool] = s.asSampleTools(['check', 'fmt']);
-  const out = await fmtTool.execute({ text: GOOD });
-  assert.deepEqual(Object.keys(out).sort(), ['cid', 'diagnostics', 'ok', 'text']);
-  const long = `${GOOD}${'# a long comment line to make the program large\n'.repeat(800)}`;
-  await assert.rejects(fmtTool.execute({ text: long }), /over 32 KB/);
-});
-
-test('repair: starts from the text and its problems; a program that checks takes no rounds', async () => {
-  const f = fakes({ answers: [fence(GOOD)] });
-  const s = createToolSurface({ beatscript: mock, caps: f.caps });
-  const r = ok(await s.call('repair', { text: BAD }));
-  assert.equal(r.ok, true);
-  assert.equal(r.rounds, 1);
-  assert.match(f.log.sample[0].input[0].content, /```beatscript\ntempo fast\n/);
-  assert.match(f.log.sample[0].input[1].content, /check found these problems/);
-  const same = ok(await s.call('repair', { text: GOOD }));
-  assert.deepEqual([same.ok, same.rounds, same.text], [true, 0, GOOD]);
-  assert.equal(f.log.sample.length, 1);
-});
 
 test('store, render and queue call the Beatscript connector with the right tool and input', async () => {
   const f = fakes();
@@ -550,7 +423,7 @@ test('jam: send emits a checked program; a received one reaches onJam only if it
 test('an absent capability: listed with available false and a why, and call() is an error', async () => {
   const s = createToolSurface({ beatscript: mock });
   const list = s.list();
-  const why = { compose: 'sample', repair: 'sample', store: 'mcp', render: 'mcp', queue: 'mcp', library_list: 'db', export: 'downloads', jam_send: 'room' };
+  const why = { store: 'mcp', render: 'mcp', queue: 'mcp', library_list: 'db', export: 'downloads', jam_send: 'room' };
   for (const [name, ns] of Object.entries(why)) {
     const t = list.find((x) => x.name === name);
     assert.equal(t.available, false, name);
@@ -574,14 +447,14 @@ test('handle: initialize, ping, tools/list, tools/call, errors and notifications
 
   const { result: { tools } } = await s.handle({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   assert.deepEqual(tools.map((t) => t.name), s.list().filter((t) => t.available).map((t) => t.name));
-  assert.ok(!tools.some((t) => t.name === 'compose' || t.name === 'expand'));
+  assert.ok(!tools.some((t) => t.name === 'expand'));
   assert.deepEqual(Object.keys(tools[0]), ['name', 'title', 'description', 'inputSchema', 'annotations']);
 
   const call = await s.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'check', arguments: { text: GOOD } } });
   assert.equal(call.id, 3);
   assert.equal(call.result.structuredContent.ok, true);
   assert.deepEqual(JSON.parse(call.result.content[0].text), call.result.structuredContent);
-  const unavailable = await s.handle({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'compose', arguments: { prompt: 'x' } } });
+  const unavailable = await s.handle({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'store', arguments: { text: GOOD } } });
   assert.equal(unavailable.result.isError, true);
   assert.equal((await s.handle({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope' } })).error.code, -32602);
   assert.deepEqual((await s.handle({ jsonrpc: '2.0', id: 6, method: 'resources/list' })).error.code, -32601);

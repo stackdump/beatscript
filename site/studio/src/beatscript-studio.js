@@ -15,10 +15,10 @@
 //
 // It runs the same engine as <beatscript-track>, from the same package files: the module is compiled once from the
 // inlined base64 (wasm/beatscript_bg.wasm.b64.js), nothing is fetched from beatscript.app, and sound starts only from a click.
-// The deterministic tools (check, fmt, share, open, generate, ...) run in the page; the ones that need the host (compose,
-// store, library, jam) appear only when their capability resolved. element.tools is the MCP-shaped tool surface over
-// all of them (tool-surface.js); with `bridge`, a parent frame can call it over postMessage. With dictation, a mic beside
-// the compose prompt types what the viewer says; with tts, a speaker on the status line reads the problems aloud.
+// The deterministic tools (check, fmt, share, open, generate, ...) run in the page; the ones that need the host (store,
+// library, jam) appear only when their capability resolved. element.tools is the MCP-shaped tool surface over
+// all of them (tool-surface.js); with `bridge`, a parent frame can call it over postMessage. With tts, a speaker on the
+// status line reads the problems aloud. Nothing in the studio calls a model: an assistant drives it over MCP.
 //
 // The styles are a constructed stylesheet in the shadow root (studio-css.js), so a page whose style-src is 'self' shows
 // them. The editor is the site's own (js/editor.js, unchanged): it builds its layers inside the shadow root and measures
@@ -49,7 +49,7 @@ const CID_ONLY = 'this item is only a CID: it needs its text (the site\'s stored
 const NO_STATION = 'a station needs a module with beatscript_station (not in this build); open /radio on the site';
 /** The most tts reads in one speak() (tts.d.ts: a text of more than 2,000 characters is refused). */
 const SPEAK_MAX = 2000;
-/** The status line for a dictation or tts call that failed, by its error code; any other code is "... failed". */
+/** The status line for a tts call that failed, by its error code; any other code is "... failed". */
 const VOICE_SAYS = {
   busy: 'not read aloud while the microphone is in use',
   rate_limited: 'too many at once: try again shortly',
@@ -139,14 +139,12 @@ export class BeatscriptStudio extends HTMLElement {
     this.set = null;
     this.setAt = 0;
     this.setEl = null;
-    this.askEl = null;
-    this.guessEl = null;
     this.unlisten = [];
     this.voiceOff = new Set();
   }
 
   connectedCallback() {
-    // put back on the page: the tools (closed when it was taken off) are made again, and dictation and tts heard again
+    // put back on the page: the tools (closed when it was taken off) are made again, and tts heard again
     if (this.shadowRoot) { if (this.beatscript) this.makeTools(); this.listen(); return; }
     const root = this.attachShadow({ mode: 'open' });
     const s = studioSheet();
@@ -172,7 +170,6 @@ export class BeatscriptStudio extends HTMLElement {
       tb('generate', 'generate', 'Generate a program from a genre and a seed', () => this.togglePanel('generate')),
       tb('exportBeatscript', '.beatscript', 'Export the program as text', () => this.exportBeatscript()),
       tb('exportWav', 'WAV', 'Render and export a WAV', () => this.exportWav()),
-      tb('compose', 'compose', 'Ask Claude for a program or a change', () => this.togglePanel('compose')),
       tb('store', 'store', 'Store the program through your BeatScript connector', () => this.store()),
       tb('library', 'library', 'Your saved programs', () => this.togglePanel('library')),
       tb('jam', 'jam', 'Send the program to everyone in the room', () => this.jam()),
@@ -342,58 +339,29 @@ export class BeatscriptStudio extends HTMLElement {
     if (this.config.bridge) this.unserve = this.tools.serve(window);
   }
 
-  // ---- dictation and tts -------------------------------------------------------------------------------------------
+  // ---- tts -------------------------------------------------------------------------------------------
 
-  /** The mic (beside the compose prompt) and the speaker (on the status line), made only when their capability resolved. */
+  /** The speaker (on the status line), made only when its capability resolved. */
   voice() {
-    if (this.caps.dictation && !this.btns.dictate) {
-      this.button('dictate', 'dictate', 'Dictate the prompt', () => this.dictate());
-      this.guessEl = h('span', { class: 'guess', part: 'guess' });
-    }
     if (this.caps.tts && !this.btns.speak) this.status.insertBefore(this.button('speak', 'read aloud', 'Read the problems aloud', () => this.speakProblems()), this.checkLabel);
     // taken off the page while loading: it subscribes when it is put back (connectedCallback)
     if (this.isConnected) this.listen();
   }
 
-  /** Subscribe to dictation and tts once, keeping each Unsubscribe for disconnectedCallback. */
+  /** Subscribe to tts once, keeping its Unsubscribe for disconnectedCallback. */
   listen() {
     if (this.unlisten.length) return;
-    const d = this.caps.dictation;
     const t = this.caps.tts;
-    // onState calls back at once only when the state is not idle, so the buttons start idle
-    this.paintVoice('dictate', 'idle');
+    // onState calls back at once only when the state is not idle, so the button starts idle
     this.paintVoice('speak', 'idle');
-    if (d) {
-      this.unlisten.push(
-        d.onPartial(({ text }) => { if (this.guessEl) this.guessEl.textContent = text; }),
-        d.onFinal(({ text }) => this.dictated(text)),
-        d.onState(({ state, reason }) => this.voiceState('dictate', state, reason)),
-      );
-    }
     if (t) this.unlisten.push(t.onState(({ state, reason }) => this.voiceState('speak', state, reason)));
   }
 
-  /** Taken off the page: nothing more is heard, and a dictation or a reading under way stops. */
+  /** Taken off the page: nothing more is heard, and a reading under way stops. */
   unhear() {
     for (const u of this.unlisten.splice(0)) { try { u(); } catch { /* gone */ } }
-    const { dictation: d, tts: t } = this.caps;
-    if (d && d.active()) d.stop().catch(() => {});
+    const { tts: t } = this.caps;
     if (t && t.active()) t.stop().catch(() => {});
-  }
-
-  /** The mic: start() from the click itself, with nothing awaited first; a second click stops, once the last words are in. */
-  async dictate() {
-    const d = this.caps.dictation;
-    if (!d) return;
-    if (d.active()) { await d.stop().catch(() => {}); return; }
-    d.start().catch((e) => this.voiceFailed('dictate', e));
-  }
-
-  /** A settled phrase, appended to the prompt as it comes (it carries its own leading space, trimmed on an empty field). */
-  dictated(text) {
-    const a = this.askEl;
-    if (!a || !text) return;
-    a.value = a.value ? a.value + text : text.trimStart();
   }
 
   /** The speaker: read the problems aloud (the list stays on screen); a second click stops the reading. */
@@ -418,16 +386,15 @@ export class BeatscriptStudio extends HTMLElement {
     return s;
   }
 
-  /** The mic or the speaker drawn from its capability's state: pressed, and a stop, while not idle. */
+  /** The speaker drawn from its capability's state: pressed, and a stop, while not idle. */
   paintVoice(name, state) {
     const b = this.btns[name];
     if (!b) return;
     const on = state !== 'idle';
-    const [idle, busy, stop] = name === 'dictate' ? ['dictate', '■ listening', 'Stop dictating'] : ['read aloud', '■ reading', 'Stop reading'];
+    const [idle, busy, stop] = ['read aloud', '■ reading', 'Stop reading'];
     b.textContent = on ? busy : idle;
     b.setAttribute('aria-pressed', String(on));
     b.setAttribute('aria-label', on ? stop : b.title);
-    if (name === 'dictate' && !on && this.guessEl) this.guessEl.textContent = '';
   }
 
   /** onState: the button follows it; the viewer turning it off (or it not being offered) hides the control for good. */
@@ -441,7 +408,7 @@ export class BeatscriptStudio extends HTMLElement {
     const code = (e && e.code) || 'upstream_error';
     if (code === 'not_granted' || code === 'unavailable') return this.hideVoice(name);
     if (code === 'stopped' || code === 'dismissed') return;
-    this.say(VOICE_SAYS[code] || `${name === 'dictate' ? 'dictation' : 'reading aloud'} failed`);
+    this.say(VOICE_SAYS[code] || 'reading aloud failed');
   }
 
   hideVoice(name) {
@@ -458,7 +425,6 @@ export class BeatscriptStudio extends HTMLElement {
   /** Which buttons show: by the effective config's features, and the capability buttons only when theirs resolved. */
   paintBar() {
     const f = new Set(this.config.features || []);
-    const compose = f.has('compose') && !!this.caps.sample;
     const show = {
       play: true,
       render: this.config.audio === 'render',
@@ -468,13 +434,11 @@ export class BeatscriptStudio extends HTMLElement {
       generate: f.has('editor'),
       exportBeatscript: f.has('download'),
       exportWav: f.has('download'),
-      compose,
       store: !!this.caps.mcp,
       library: !!this.caps.db,
       jam: !!this.caps.room,
       help: true,
-      // the mic is in the compose panel; the speaker reads the problems, which need the engine
-      dictate: compose && !!this.caps.dictation && !this.voiceOff.has('dictate'),
+      // the speaker reads the problems, which need the engine
       speak: !!this.caps.tts && !!this.beatscript && !this.voiceOff.has('speak'),
     };
     for (const [k, b] of Object.entries(this.btns)) b.hidden = !show[k];
@@ -529,12 +493,6 @@ export class BeatscriptStudio extends HTMLElement {
       const seed = h('input', { type: 'text', value: String(1 + Math.floor(Math.random() * 9999)), size: '8', 'aria-label': 'Seed' });
       return [genre, seed, h('button', { type: 'button', class: 'tb', onclick: () => this.generate(genre.value, seed.value) }, 'Generate')];
     }
-    if (what === 'compose') {
-      // one prompt field for the element's life, so dictation's last words land in it even after the panel closes
-      const ask = this.askEl || (this.askEl = h('textarea', { class: 'grow', placeholder: 'what to write, or what to change in this program', 'aria-label': 'Ask' }));
-      const go = h('button', { type: 'button', class: 'tb', onclick: () => this.compose(ask.value, go) }, 'Compose');
-      return [ask, this.btns.dictate, go, this.guessEl].filter(Boolean);
-    }
     if (what === 'library') {
       this.libraryList();
       return [h('button', { type: 'button', class: 'tb', onclick: () => this.librarySave() }, 'Save this program'), h('ul', {})];
@@ -549,7 +507,7 @@ export class BeatscriptStudio extends HTMLElement {
 
   // ---- the text ----------------------------------------------------------------------------------------------------
 
-  /** Put a program in the editor (open, generate, compose, the library, a jam). */
+  /** Put a program in the editor (open, generate, the library, a jam). */
   load(text) {
     this.text = String(text || '');
     this.editor.replaceUndoable(this.text);
@@ -641,21 +599,6 @@ export class BeatscriptStudio extends HTMLElement {
   /** A tool's CallToolResult, or null before the tools are made. */
   tool(name, args) {
     return this.tools ? this.tools.call(name, args || {}) : Promise.resolve(null);
-  }
-
-  async compose(prompt, btn) {
-    if (!String(prompt || '').trim()) return;
-    btn.disabled = true;
-    this.panelSay('Asking Claude…');
-    try {
-      // a program that checks reaches the editor through onLoad
-      const r = await this.tool('compose', { prompt, text: this.text });
-      const out = (r && r.structuredContent) || {};
-      if (r && !r.isError && out.ok) this.panelSay(`Composed in ${out.rounds} round${out.rounds === 1 ? '' : 's'}.`);
-      else this.panelSay(r && r.isError ? resultText(r) : 'Claude\'s program did not check, so the editor is unchanged.', true);
-    } finally {
-      btn.disabled = false;
-    }
   }
 
   async store() {

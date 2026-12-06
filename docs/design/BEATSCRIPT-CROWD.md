@@ -638,7 +638,7 @@ Claude) is unaffected. That is the v1 path (§9); it moves to ops when the debug
 ```text
 #! forked-from: z4EBG9j...
 #! edit: Build a breakdown for the last 8 bars of this section into a bigger drop.
-#! edit-by: gemini-3.8-flash (compose)
+#! edit-by: claude (mcp)
 ```
 
 The header carries **the instruction, never the evidence**: no picks and no rule id (an id would reveal "mellow" or

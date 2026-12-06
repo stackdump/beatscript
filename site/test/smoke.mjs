@@ -2,7 +2,7 @@
 // The browser smoke run of site/test/smoke.md: headless Chrome (a tiny CDP client, no npm) against a server.
 //
 //   node site/test/smoke.mjs                       start the mock server (real wasm if built), run everything
-//   node site/test/smoke.mjs --server http://127.0.0.1:18097   run against a real server instead (compose and
+//   node site/test/smoke.mjs --server http://127.0.0.1:18097   run against a real server instead (the
 //                                                     session steps that need the mock's test routes are skipped)
 //   node site/test/smoke.mjs --only 3,5            run only steps whose number is listed
 //   --mock-wasm                                       the mock server and the page both use the JS mock (?mock=1)
@@ -1096,7 +1096,7 @@ try {
 
   // ---- 10. no console errors anywhere ----------------------------------------------------------------------------------------------------------------
   step = 10;
-  const errors = page.errors().filter((e) => !/wasm=off|switched off by/.test(e.text) && !/Failed to load resource.*\/api\/compose/.test(e.text) && !/Failed to load resource.*\/api\/programs\/z2222/.test(e.text)); // the compose error cases above answer 422/429/503 on purpose, and step 15 asks for a program that is not there
+  const errors = page.errors().filter((e) => !/wasm=off|switched off by/.test(e.text) && !/Failed to load resource.*\/api\/programs\/z2222/.test(e.text)); // step 15 asks for a program that is not there
   check('no console errors or exceptions', errors.length === 0, errors.map((e) => `${e.type}: ${e.text}`).join('\n         '));
 } catch (e) {
   console.error('SMOKE CRASHED at step', step, e);

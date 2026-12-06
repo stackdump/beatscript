@@ -340,13 +340,12 @@ An MCP write tool targets `session` (explicit) or else every live session owned 
 or is anonymous (then only the explicit id, which the page shows in its MCP panel as a capability, works — and the caller must still be authenticated).
 
 ### The server as built (G1) — `internal/site/{server,auth,btwd}`, `cmd/btwsite`
-Run it: `make btwsite-build` → `site/bin/btwsite`; `make btwsite-test` (vet + `go test -race`; `BTWD_BIN=<btwd>` adds the real-binary tests); `make btwsite-run` (fake model unless `BEATSCRIPT_MODEL`/`GEMINI_API_KEY` say otherwise).
+Run it: `make btwsite-build` → `site/bin/btwsite`; `make btwsite-test` (vet + `go test -race`; `BTWD_BIN=<btwd>` adds the real-binary tests); `make btwsite-run`.
 - **Client address — one rule everywhere.** `api.ClientIP(r)` (also `server.ClientIP`): if `RemoteAddr` is a loopback address (nginx on the same host) the address is `X-Real-IP` (nginx: `proxy_set_header X-Real-IP $remote_addr`), else the **last** `X-Forwarded-For` entry,
   else `RemoteAddr`; from any other peer those headers are ignored, so a direct client cannot spoof. IPv6 limiter buckets are the /64 (`api.IPKey`). The server wraps the whole handler in `api.ResolveClientIP`, which rewrites `r.RemoteAddr` to `<ip>:0` and drops the two headers, so
   compose, MCP (`mcpsrv.WithClientIP(api.ClientIP)`), cards, limits and the access log all see the client, never the proxy. **nginx must set `X-Real-IP`**; without it everyone is 127.0.0.1.
-- **Config**: flags, each also `BEATSCRIPT_<NAME>` (dashes → `_`; a flag given on the command line beats the environment). Added to the list above: `-docs site/web/docs`, `-ffmpeg ffmpeg`, `-thinking` (BEATSCRIPT_THINKING), `-compose-enabled` (BEATSCRIPT_COMPOSE_ENABLED=0|1: the kill switch's *initial* position;
-  the data dir's `compose.off` and `POST /api/admin/compose` move it at run time), `-render-cache-mb 512`, `-put-ip-hour 60`, `-check-ip-min 120`, `-store-max-mb 256`. Env only (never flags): `GEMINI_API_KEY`, `BEATSCRIPT_ADMIN_TOKEN`, `BEATSCRIPT_SESSION_SECRET`.
-  The cookie is `Secure` exactly when `-public-url` is https. The subprocess gets a minimal environment (never the server's, which holds the key).
+- **Config**: flags, each also `BEATSCRIPT_<NAME>` (dashes → `_`; a flag given on the command line beats the environment). Added to the list above: `-docs site/web/docs`, `-ffmpeg ffmpeg`, `-render-cache-mb 512`, `-put-ip-hour 60`, `-check-ip-min 120`, `-store-max-mb 256`. Env only (never flags): `BEATSCRIPT_ADMIN_TOKEN`, `BEATSCRIPT_SESSION_SECRET`.
+  The cookie is `Secure` exactly when `-public-url` is https. The subprocess gets a minimal environment (never the server's, which holds the secrets).
 - **Auth**: as specified. Added: login/challenge/token have per-IP limits; a nonce is burned by any login attempt (good or bad); expired/forged cookie → `/api/auth/me` says `{"user":null}` and clears it, but `UserFrom` returns a 401 `*api.Error` for it (compose etc. answer 401);
   a bearer token cannot mint tokens (cookie required); **minting a 6th token drops the user's oldest** (max 5 stays true; `DELETE` revokes all of that user's); `tokens.json` holds SHA-256 hashes only (0600); the cookie secret is `BEATSCRIPT_SESSION_SECRET` or `-data/session.secret` (0600, generated).
   The challenge's first line names the host of `-public-url` (`beatscript.app sign-in`).

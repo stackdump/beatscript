@@ -170,7 +170,7 @@ function applyConfig(el) {
   if (src.set && src.set.length > 1) notes.push(`the player plays the set's first item; <beatscript-studio> plays the whole list`);
   if (src.station) notes.push('the player cannot tune a station: open /radio on the site');
   if (config.audio === 'inline' || config.audio === 'url') notes.push(`audio ${config.audio} is the site's render: the player plays it live`);
-  for (const f of config.features || []) if (['editor', 'mixer', 'knobs', 'compose'].includes(f)) notes.push(`${f} needs <beatscript-studio>`);
+  for (const f of config.features || []) if (['editor', 'mixer', 'knobs'].includes(f)) notes.push(`${f} needs <beatscript-studio>`);
   return notes;
 }
 

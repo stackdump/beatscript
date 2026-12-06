@@ -125,7 +125,7 @@ export class Panels {
       out.push(this.legalLinks());
       return out;
     }
-    out.push(h('p', { class: 'note' }, 'Anyone can read, play, share and open programs. Signing in is for composing with a model and for driving this page from an assistant over MCP. You prove who you are by signing a one-time message; no password and no email.'));
+    out.push(h('p', { class: 'note' }, 'Anyone can read, play, share and open programs. Signing in is for keeping your programs and for driving this page from an assistant over MCP. You prove who you are by signing a one-time message; no password and no email.'));
     const doSign = async (kind) => {
       status.replaceChildren();
       try {

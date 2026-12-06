@@ -48,7 +48,7 @@ test('SCHEMA is the JSON file, key for key and in the same order', () => {
 
 test('defaultsFor gives each kind its audio, features and capabilities, in schema order', () => {
   same(M.defaultsFor('player'), { audio: 'live', features: ['share'], capabilities: ['downloads'] });
-  same(M.defaultsFor('studio'), { audio: 'live', features: ['highlight', 'editor', 'download', 'share', 'compose'], capabilities: ['sample', 'mcp', 'db', 'downloads'] });
+  same(M.defaultsFor('studio'), { audio: 'live', features: ['highlight', 'editor', 'download', 'share'], capabilities: ['mcp', 'db', 'downloads'] });
   same(M.defaultsFor('card'), { audio: 'url', features: ['share'], capabilities: [] });
   same(M.defaultsFor('audio'), { audio: 'inline', features: ['download'], capabilities: [] });
   assert.equal(M.DEFAULT_SITE, 'https://beatscript.app');
@@ -171,8 +171,8 @@ test('fromElement: the config JSON, then the attributes over it', () => {
   same(fromElement(fakeEl({ attrs: { config: '{"theme":"light"}' }, json: '{"theme":"dark"}' })).theme, 'light');
   same(fromElement(fakeEl({ json: '{"compact":true}' })).compact, true);
   // lists, aliases and numbers
-  const r = fromElement(fakeEl({ tag: 'beatscript-studio', attrs: { features: 'mixer, editor  share', caps: 'room,sample', station: 'lofi', n: '4', count: 'many' } }));
-  same(r, { kind: 'studio', source: { station: 'lofi', n: 4, count: 'many' }, features: ['mixer', 'editor', 'share'], capabilities: ['room', 'sample'] });
+  const r = fromElement(fakeEl({ tag: 'beatscript-studio', attrs: { features: 'mixer, editor  share', caps: 'room,tts', station: 'lofi', n: '4', count: 'many' } }));
+  same(r, { kind: 'studio', source: { station: 'lofi', n: 4, count: 'many' }, features: ['mixer', 'editor', 'share'], capabilities: ['room', 'tts'] });
   same(normalize(r).errors.map((e) => e.path), ['/source/count']);
   same(fromElement(fakeEl({ attrs: { capabilities: '' } })).capabilities, []);
   // JSON that does not parse comes back for normalize to report
@@ -216,8 +216,8 @@ test('fromElement: compact="false" is false, a bare compact is true', () => {
 });
 
 test('artifactCapabilities names the connector server it is given', () => {
-  const config = parse({ kind: 'studio', capabilities: ['mcp', 'dictation'] });
-  same(artifactCapabilities(config, { server: 'BeatScript (staging)' }), { mcp: { servers: [{ server: 'BeatScript (staging)', tools: ['share', 'render', 'queue'] }] }, dictation: {} });
+  const config = parse({ kind: 'studio', capabilities: ['mcp', 'tts'] });
+  same(artifactCapabilities(config, { server: 'BeatScript (staging)' }), { mcp: { servers: [{ server: 'BeatScript (staging)', tools: ['share', 'render', 'queue'] }] }, tts: {} });
 });
 
 test('artifactCapabilities opens the room topic the jam sends on to Contributors', () => {
@@ -256,16 +256,16 @@ test('detectHost: a CSP without wasm-unsafe-eval', async () => {
 });
 
 test('detectHost: an artifact, with claude.use', async () => {
-  const sample = Object.freeze({ ask: () => {} });
+  const speaker = Object.freeze({ speak: () => {} });
   const asked = [];
   const win = {
     WebAssembly,
     claude: {
       use(name) {
         asked.push(name);
-        if (name === 'sample') return Promise.resolve(sample);
+        if (name === 'mcp') return Promise.resolve(speaker);
         if (name === 'db') return new Promise(() => {}); // a host that never answers
-        if (name === 'tts') throw new Error('broken');
+        if (name === 'downloads') throw new Error('broken');
         if (name === 'room') return Promise.reject(new Error('no'));
         return Promise.resolve(null);
       },
@@ -275,19 +275,19 @@ test('detectHost: an artifact, with claude.use', async () => {
   const host = await detectHost(win, { timeoutMs: 50 });
   assert.ok(Date.now() - t0 < 2000, 'the timeout gives null');
   assert.equal(host.artifact, true);
-  assert.equal(host.caps.sample, sample);
+  assert.equal(host.caps.mcp, speaker);
   same(Object.keys(host.caps), CAPABILITIES);
-  for (const c of CAPABILITIES.filter((c) => c !== 'sample')) assert.equal(host.caps[c], null, c);
+  for (const c of CAPABILITIES.filter((c) => c !== 'mcp')) assert.equal(host.caps[c], null, c);
   same(asked, CAPABILITIES);
   // only what is wanted, user included when asked for
-  same(Object.keys((await detectHost(win, { timeoutMs: 50, want: ['sample', 'user'] })).caps), ['sample', 'user']);
+  same(Object.keys((await detectHost(win, { timeoutMs: 50, want: ['mcp', 'user'] })).caps), ['mcp', 'user']);
 });
 
 const ALL = { wasm: true, caps: Object.fromEntries([...CAPABILITIES, 'user'].map((c) => [c, {}])) };
 const notesOf = (raw, host) => resolve(parse(raw), host).notes;
 
 test('resolve: a host with everything changes nothing', () => {
-  const config = parse({ kind: 'studio', source: { text: 'tempo 90\n' }, features: ['highlight', 'editor', 'download', 'share', 'compose'] });
+  const config = parse({ kind: 'studio', source: { text: 'tempo 90\n' }, features: ['highlight', 'editor', 'download', 'share'] });
   const r = resolve(config, ALL);
   same(r, { config, notes: [] });
 });
@@ -316,18 +316,15 @@ test('resolve: no wasm', () => {
   same(engineNotes({ kind: 'audio', source: { cid: CID } }), []);
 });
 
-test('resolve: no sample drops compose, and each missing capability gets its note', () => {
-  const r = resolve(parse({ kind: 'studio' }), { wasm: true, caps: { mcp: {}, db: {}, downloads: {}, sample: null } });
+test('resolve: each missing capability gets its note', () => {
+  const r = resolve(parse({ kind: 'studio' }), { wasm: true, caps: { mcp: {}, db: null, downloads: {} } });
   same(r.config.features, ['highlight', 'editor', 'download', 'share']);
-  same(r.config.capabilities, ['mcp', 'db', 'downloads']);
-  same(r.notes, [
-    { what: 'compose', status: 'unsupported', message: 'compose needs Claude: the sample capability in a Claude artifact' },
-    { what: 'sample', status: 'unsupported', message: 'the sample capability is not available here' },
-  ]);
+  same(r.config.capabilities, ['mcp', 'downloads']);
+  same(r.notes, [{ what: 'db', status: 'unsupported', message: 'the db capability is not available here' }]);
   // an ordinary page: every capability dropped, one note each
   const page = resolve(parse({ kind: 'studio' }), { wasm: true, caps: {} });
   same(page.config.capabilities, []);
-  same(page.notes.map((n) => n.what), ['download', 'compose', 'sample', 'mcp', 'db', 'downloads']);
+  same(page.notes.map((n) => n.what), ['download', 'mcp', 'db', 'downloads']);
 });
 
 test('resolve: no downloads keeps download as a plain browser download', () => {
@@ -339,14 +336,13 @@ test('resolve: no downloads keeps download as a plain browser download', () => {
   ]);
 });
 
-test('resolve: a player asked for an editor, a mixer, knobs or compose', () => {
-  const r = resolve(parse({ source: { text: 'tempo 90\n' }, features: ['editor', 'mixer', 'knobs', 'share', 'compose'], capabilities: ['sample'] }), ALL);
+test('resolve: a player asked for an editor, a mixer or knobs', () => {
+  const r = resolve(parse({ source: { text: 'tempo 90\n' }, features: ['editor', 'mixer', 'knobs', 'share'], capabilities: ['tts'] }), ALL);
   same(r.config.features, ['share']);
   same(r.notes, [
     { what: 'editor', status: 'unsupported', message: 'editor needs kind studio' },
     { what: 'mixer', status: 'unsupported', message: 'mixer needs kind studio' },
     { what: 'knobs', status: 'unsupported', message: 'knobs needs kind studio' },
-    { what: 'compose', status: 'unsupported', message: 'compose needs kind studio' },
   ]);
   // on a studio neither the mixer nor the knobs are built yet
   const s = resolve(parse({ kind: 'studio', features: ['mixer', 'knobs', 'share'] }), ALL);

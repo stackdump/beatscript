@@ -38,7 +38,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .bar select.set { background: var(--btn); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font-size: 13px; max-width: 220px; }
 .name { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 80px; }
 
-/* ---- the panel under the toolbar: share, open, generate, compose, library, help ---- */
+/* ---- the panel under the toolbar: share, open, generate, library, help ---- */
 .panel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; background: var(--panel-2); border-bottom: 1px solid var(--line-2); font-size: 13px; }
 .panel input[type=text], .panel select, .panel textarea { background: var(--stage); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; color: var(--ink); min-width: 0; }
 .panel input.grow, .panel textarea.grow { flex: 1 1 200px; }
@@ -48,8 +48,6 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .panel li button { background: none; border: 0; padding: 3px 0; color: var(--link); cursor: pointer; text-align: left; }
 .panel .msg { color: var(--dim); width: 100%; }
 .panel .msg.err { color: var(--red); }
-.panel .guess { width: 100%; color: var(--dim); font-style: italic; }
-.panel .guess:empty { display: none; }
 
 /* ---- the lines under the editor ---- */
 .problems { list-style: none; margin: 0; padding: 0; max-height: 132px; overflow: auto; background: var(--panel-2); border-top: 1px solid var(--line-2); }

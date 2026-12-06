@@ -407,16 +407,3 @@ impl DeviceInfo {
         o
     }
 }
-
-/// `api.ComposeRequest`, as the phone's `POST /api/device/compose` hands it to compose (P7).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ComposeRequest {
-    pub prompt: String,
-    pub genre: String,
-    pub bpm: f64,
-    pub key: String,
-    /// short | medium | long | "<bars>"
-    pub length: String,
-    pub base_cid: String,
-    pub current: String,
-}

@@ -52,7 +52,7 @@
         {"tool": "embed", "args": {"target": "web", "text": "#! name: exposure check\ntempo 120\ndeck A: kick x ~ x ~ | hihat x*8\n"},
          "expect": [["/target", "=", "web"], ["/kind", "=", "player"], ["/works", "=", "works"], ["/engine", "=", true], ["/snippet", "~", "<beatscript-track"], ["/snippet", "~", "integrity=\"sha384-"], ["/snippet", "~", "text=\"#! name: exposure check"]]},
         {"tool": "embed", "args": {"target": "artifact", "config": {"kind": "studio"}, "text": "#! name: exposure check\ntempo 120\ndeck A: kick x ~ x ~ | hihat x*8\n"},
-         "expect": [["/kind", "=", "studio"], ["/capabilities/sample", "has"], ["/capabilities/mcp/servers/0/server", "=", "Beatscript"], ["/html", "~", "@stackdump/beatscript-studio@"], ["/html", "~", "<beatscript-studio"], ["/html", "!~", "autoplay"]]},
+         "expect": [["/kind", "=", "studio"], ["/capabilities/mcp/servers/0/server", "=", "Beatscript"], ["/html", "~", "@stackdump/beatscript-studio@"], ["/html", "~", "<beatscript-studio"], ["/html", "!~", "autoplay"]]},
         {"tool": "embed", "args": {"target": "markdown", "text": "#! name: exposure check\ntempo 120\ndeck A: kick x ~ x ~ | hihat x*8\n"},
          "expect": [["/target", "=", "markdown"], ["/engine", "=", false], ["/works", "=", "degraded"]]},
         {"tool": "embed", "args": {"target": "json", "config": {"kind": "card"}, "text": "#! name: exposure check\ntempo 120\ndeck A: kick x ~ x ~ | hihat x*8\n"},

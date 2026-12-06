@@ -26,6 +26,10 @@
   labels and the fork/compose-from-here wording are gone; stored tracks keep the `composed_by` they were stored with.
 - `/privacy` names no third-party model: the site sends nothing written on it to a language model, and the old Compose request log
   (no longer written) is kept until deleted. The API reference documents `POST /api/generate` in place of Compose.
+- **The embedded studio asks no model either.** `@stackdump/beatscript-studio`'s source drops its compose and repair tools and
+  their panel, and the embed config (`embed-config.js`, its schema, `embed.rs`, `docs/beatscript/embed.md`) drops the `compose`
+  feature and the `sample` and `dictation` capabilities, so a config naming them is now refused. The pinned npm studio package
+  still carries them until it is republished. BeatScript supports MCP use only: the assistant is the client's own.
 
 ### beatscript.app/radio: the genre first, and the playing track written out (2026-12-05)
 - **Genre picker at the top of the player.** `GENRE techno ▾` is the player's first row, with the genre's lock and **next genre**

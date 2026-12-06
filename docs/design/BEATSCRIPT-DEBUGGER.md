@@ -605,7 +605,7 @@ in context.
   ```
   #! forked-from: z4EBG9j…
   #! edit: drop the hats for 2 bars
-  #! edit-by: claude (mcp) | gemini-3.8-flash (compose)
+  #! edit-by: claude (mcp)
   #! edit-window: drop+8 .. +2 bars
   #! edit-footprint: bars 24-25 deck A hihat
   ```

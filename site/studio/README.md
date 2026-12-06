@@ -29,8 +29,8 @@ https://beatscript.app/embed-config.schema.json): JSON in the `config` attribute
 default, or `render`), `features`, `capabilities`, `theme` (`dark`, `light`, `auto`), `compact`, `title`, `site`,
 `width`, `height` and `bridge`.
 
-The studio's defaults are the features `highlight editor share download compose` and the capabilities
-`sample mcp db downloads`. What the host cannot do is dropped, and the line under the editor says so in a sentence.
+The studio's defaults are the features `highlight editor share download` and the capabilities
+`mcp db downloads`. What the host cannot do is dropped, and the line under the editor says so in a sentence.
 
 A `set` source (`[{text, title}, ...]`) is a list in the toolbar, each item by its title, else its `#! name:`; picking
 one puts it in the editor, and when a program plays to its end the next item plays. An item with only a `cid` says it
@@ -47,11 +47,9 @@ needs its text. A `station` source needs a module with the station tool; without
 | open | open a share link (its text is checked against its CID) |
 | generate | the seeded generator: a genre and a seed |
 | .beatscript, WAV | export the program or a render, through the host's `downloads` capability or a download link |
-| compose | with the `sample` capability: ask Claude for a program or a change |
 | store | with the `mcp` capability: store the program through the viewer's BeatScript connector |
 | library | with the `db` capability: your saved programs |
 | jam | with the `room` capability: send the program to everyone with the page open |
-| dictate | with the `dictation` capability: beside the compose prompt, type what you say into it |
 | read aloud | with the `tts` capability: on the status line, read the problems aloud (the list stays on screen) |
 | ? | the cheatsheet |
 

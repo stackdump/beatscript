@@ -10,9 +10,8 @@ node site/test/smoke.mjs                            everything, against the mock
 node site/test/smoke.mjs --only 2,3                 only those steps
 node site/test/smoke.mjs --mock-wasm                page and server on the JS mock of the wasm (?mock=1)
 node site/test/smoke.mjs --server http://127.0.0.1:18199   against a real beatscript-serve (crates/beatscript-serve);
-                                                       the compose error cases (FAIL, LIMIT, NOKEY prompts) and the
-                                                       pushed-event checks are the mock's, the real server gets the
-                                                       MCP JSON-RPC variant of step 7
+                                                       the pushed-event checks are the mock's, the real server
+                                                       gets the MCP JSON-RPC variant of step 7
 node --test site/test/unit.mjs                      the pure-JS unit tests (no browser)
 node site/test/mobile.mjs [--shots DIR]             the phone layout (412 x 915, touch) and that the desktop one is unchanged
 node site/test/mobile-shots.mjs --prefix before     screenshots of the page as a phone shows it, for before/after
@@ -49,11 +48,9 @@ browser. Exit code 1 if any check fails or the page logs a console error.
    address bar; a fresh load of that link shows the program, a verified banner and a Play button and does **not**
    play; the banner's Play starts the stream; a link with a wrong CID is refused loudly and its text not loaded;
    a bare `#<CID>` is fetched and verified. Shots `05-share.png`, `06-open-link.png`.
-6. **Compose, sign-in, MCP** (mock server only). Compose is visible but disabled until signed in, with the reason;
-   sign in with a browser-local Ed25519 key (`btw-ed25519-v1` in localStorage); compose with the fake model puts the
-   program in the editor and starts the stream at once; `FAIL`, `LIMIT` and `NOKEY` prompts show
-   "unrepairable: see attempts" (with the attempts and their diagnostics), "rate limited, try again in 38 s" and "compose
-   is not configured"; the MCP panel shows the session id and a created token once, with the `claude mcp add` line.
+6. **Compose (the seeded generator), sign-in, MCP** (mock server only). Compose needs no sign-in and has no prompt box:
+   a genre, BPM, key, length and a seed put the generated program in the editor; sign in with a browser-local
+   Ed25519 key (`btw-ed25519-v1` in localStorage); the MCP panel shows the session id and a created token once, with the `claude mcp add` line.
    Shots `07` to `11`.
 7. **The MCP bridge.** Mock server: the page opens a session and an event stream; a pushed `eval` (with `play`) sets
    the text (as the server sends it, formatted: the page does not change it, and fmt finds nothing to change) and plays; the page's report carries text, cid, playing, source and marks; a pushed `get` is answered with
@@ -67,7 +64,7 @@ browser. Exit code 1 if any check fails or the page logs a console error.
    times twice gives byte-identical screenshots; bar 0 is at t = 0 (section 2 begins at 13.714 s, no bar of lag);
    `?record=1&cid=<CID>` works too; a new generation flashes the evolve block and says `gen N`
    (`16-evolve-flash-record.png`); `prefers-reduced-motion` is read. Shot `14-record-1920x1080.png`.
-10. **No console errors** on any page (the deliberate 4xx/5xx of the compose error cases excepted).
+10. **No console errors** on any page (the deliberate 4xx/5xx of the error cases excepted).
 11. **Hostile input and secrets** (the SEC-3 review; runs on the mock and on the real server): a mangled link (`#%`) does not
    stop the page from starting and a link that turns mangled later is refused in words with no unhandled rejection; a 33 KB link
    that inflates to ~1 MiB of program (minutes of checking in the page's one thread) and a 64 MiB deflate bomb are refused before

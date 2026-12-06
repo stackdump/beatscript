@@ -234,7 +234,7 @@ and ships with no nginx change.
 5. **P5, shares and cards**: `PUT /api/shares`, `/p/<cid>`, `/c/*`, `/card/*` (tiny-skia + ab_glyph + Go Mono,
    perceptual parity against `btwsite/testdata/cards/golden.json`).
 6. **P6 + P7 together, the hub**: sessions (with the up-next queue and its presence rules), pairing, devices (SSE), then MCP (`rmcp`, `tools/list` byte for byte)
-   and compose + admin (Gemini over reqwest/rustls, limits, spend cap, kill switch). They share the in-memory hub, so
+   and admin (the compose module's store and beta/feedback routes; the model compose it once held is gone). They share the in-memory hub, so
    they move in one release.
 7. **P8, retire Go** (in progress 2026-11-22: beats-bitwrap-io branch `retire-go-server` removes the Go server and
    its deploy steps; on pflow.dev `deploy.sh retire-go` stops `btw-bitwrap` and drops its `~/services` entry, and
