@@ -3,6 +3,18 @@
 
 ## Unreleased
 
+### beatscript.app: a browser test for the newcomer path (2026-12-05)
+- **`site/test/newcomer-browser.mjs`** walks a new visitor's first minute on `/`, at 1440 x 900 and at 412 x 915 (touch), on the
+  mock server: the hero names `Trance 138, radio edit` and `Trance · 138 BPM` with the editor hidden; the top bar has the
+  examples picker, generate, share and the menu, and no compose, mcp or export button (on a phone generate and share are the
+  menu's first group, as fit.js moves them); the hero's Play sounds within 3 s, shows Stop, and the transport says `playing`;
+  Another one plays a generated track within 3 s and the hero's line becomes `Trance · seed N · B BPM`; See the code shows
+  Code | Blocks | Timeline; a reload opens on the code; hide code brings the hero back. Sound is the page's AnalyserNode reading
+  an RMS over 0.003 after the press's pointerdown (as landing-shots.mjs). It prints the press-to-sound times, the time from
+  navigation start to the hero's Play on screen and to a press playing at once, and a one-line summary; `--shots DIR` also saves
+  the path's screens (landing, playing, menu, generate, code view, share, sound settings, a generated track playing). Listed in
+  `site/test/smoke.md`; CI runs no browser tests.
+
 ### beatscript.app: the status says playing, the source behind a gear, drawers that lead with their action, Blocks without the header (2026-12-05)
 - **The drawers lead with their action; the rest is under Details.** Each of share, open, export, mobile and MCP shows its plain
   action first and keeps everything else in a closed **Details** toggle (`Panels.more`, a `<details class="more">` that a

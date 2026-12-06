@@ -18,6 +18,9 @@ node site/test/mobile-shots.mjs --prefix before     screenshots of the page as a
 node site/test/landing-shots.mjs [--only phone]     a new visitor's landing (1440 x 900 and 412 x 915): Play to the first sound,
                                                        Another one, See the code and hide code; every other script here is a
                                                        returning visitor (cdp.mjs sets `codeSeen`; `launch({ newcomer: true })` does not)
+node site/test/newcomer-browser.mjs [--shots DIR]   the newcomer path (1440 x 900 and 412 x 915): the hero and the top bar, Play to the
+                                                       first sound and Another one (each under 3 s, printed with the time to interactive),
+                                                       See the code, a reload remembering it, hide code
 node site/test/background-browser.mjs [--seconds 30] [--mode frozen] [--without-pump]
                                                        a hidden tab keeps time (see DESIGN.md "A phone, and the page in the background")
 BEATSCRIPT_CHROME_ARGS="--disable-audio-output" ...           extra Chrome flags for every launch: a null audio sink when the sound card is busy
