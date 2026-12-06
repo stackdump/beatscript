@@ -598,7 +598,8 @@ export class Panels {
       if (!c.link) {
         // too long for a code: the short link that fits is offered here, not only under Details
         const mk = c.kind === 'short-pending' && shortBox.querySelector('button');
-        qrBox.replaceChildren(h('div', { class: 'note' }, c.message), mk ? h('button', { type: 'button', class: 'tb tb-sm', onclick: () => mk.click() }, 'Make a short link') : null);
+        // (replaceChildren writes a null child as the text "null": only the nodes there are)
+        qrBox.replaceChildren(...[h('div', { class: 'note' }, c.message), mk ? h('button', { type: 'button', class: 'tb tb-sm', onclick: () => mk.click() }, 'Make a short link') : null].filter(Boolean));
         return;
       }
       qrBox.replaceChildren(h('div', { class: 'note' }, 'Drawing the QR code…'));
