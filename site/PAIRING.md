@@ -71,22 +71,25 @@ with the app's own parser and reproduces the claim byte for byte. `TestPairQRSca
 phone does on a beatscript.app site: the claim is accepted once, the same claim again is `410 pair_used`, and a
 code past two minutes is `410 pair_expired`, each telling the person to show a new code.
 
-## A pairing code is not an invite (2026-11-19)
+## What the app's scanner reads (2026-11-19; invites removed 2026-12-06)
 
-The app has two QR codes of its own kinds, and they are different credentials:
+The app reads two kinds of QR code, each sent to its own flow whichever scanner read it (one router,
+beatscript-app `ScannedCodes.route`):
 
 - **A pairing code** (this document): `https://<site>/pair#<id>.<token>`, made by the site's mobile panel. It
   binds the phone's device key to the signed-in account. In the app: Menu › beatscript.app › Scan to connect,
   or the phone's camera (the link opens the app).
-- **An invite** (`bitwrap-invite.v1`, the app's wallet, Menu › Identity › Redeem an invite): a signed JSON
-  credential one member gives another. The site never makes one.
+- **A share link**: `https://<site>/p#<CID>.<text>`, opened on the Code page.
 
-Scanning the site's code from the invite scanner used to answer "That isn't a BeatScript invite code"; that was
-the reported bug. The Play app was also built without the `network` feature, so it had no pairing scanner at all
-and a camera-opened `/pair` link did nothing. beatscript-app `fix/pairing-qr` sends every scanned code to the
-flow it belongs to (one router, whichever scanner read it), says what a code is when it cannot use it, and makes
-the Play build a network build. One credential flow stays: pairing is the only way a phone gets a site
-credential; an invite never becomes one.
+Anything else gets one plain note, "Code not recognized." That includes an old wallet invite code
+(`bitwrap-invite.v1`): the app's invites (Share › Invite code, Menu › Identity › Redeem an invite) were removed on
+2026-12-06, so the pairing page and the mobile panel no longer explain that a pairing code is not one. Pairing is
+the only way a phone gets a site credential.
+
+History: on 2026-11-19 the site's code scanned from the app's invite scanner answered "That isn't a BeatScript
+invite code", and the Play app was built without the `network` feature, so it had no pairing scanner and a
+camera-opened `/pair` link did nothing. beatscript-app `fix/pairing-qr` added the router and made the Play build a
+network build.
 
 ## The host (beatscript.app only, 2026-12-05)
 

@@ -529,7 +529,7 @@ pub(crate) const PAIR_PAGE: &str = "<!doctype html>
 <body><main class=\"pair-page\">
 <h1>This is a pairing code for the BeatScript app</h1>
 <p>Open <b>BeatScript</b> on your Android phone, tap the menu, then <b>beatscript.app</b> and <b>Scan to connect</b>, and scan the code again from there.</p>
-<p>It is not an invite code: scan it with <b>Scan to connect</b>, not from Identity. It works once, for two minutes; if it has run out, press <b>Show a pairing code</b> under <b>mobile</b> on the page again.</p>
+<p>It works once, for two minutes; if it has run out, press <b>Show a pairing code</b> under <b>mobile</b> on the page again.</p>
 <p><a href=\"/\">Back to the site</a></p>
 </main>
 <footer class=\"rights\"><a href=\"/authorship\">Authorship and rights</a> &middot; <a href=\"https://github.com/stackdump/beatscript\">source</a> &middot; Code MIT &middot; programs CC0</footer>
@@ -1361,6 +1361,21 @@ async fn route(State(s): State<HS>, Path(params): Path<HashMap<String, String>>,
     }
 }
 
+
+#[cfg(test)]
+mod pair_page_tests {
+    use super::PAIR_PAGE;
+
+    /// The page a pairing code opens in a browser says how to pair and nothing about invites, which the app no
+    /// longer has (removed 2026-12-06).
+    #[test]
+    fn the_pairing_page_says_how_to_pair_and_nothing_about_invites() {
+        assert!(PAIR_PAGE.contains("<b>Scan to connect</b>"));
+        assert!(PAIR_PAGE.contains("It works once, for two minutes"));
+        let lower = PAIR_PAGE.to_lowercase();
+        assert!(!lower.contains("invite") && !lower.contains("redeem") && !lower.contains("identity"), "{PAIR_PAGE}");
+    }
+}
 
 #[cfg(test)]
 mod booth_tests {

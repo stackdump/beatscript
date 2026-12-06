@@ -326,7 +326,7 @@ export class Panels {
     out.push(show, qrBox);
     out.push(h('h3', {}, 'Your phones'), list);
     out.push(this.more('phone',
-      h('p', { class: 'note' }, 'The code is a pairing code, not an invite: in the app open the menu, then beatscript.app › Scan to connect (or scan it with the phone\'s camera, which opens the app). Then this page, and an assistant over MCP, can send programs to the phone and play them there.'),
+      h('p', { class: 'note' }, 'In the app open the menu, then beatscript.app › Scan to connect (or scan it with the phone\'s camera, which opens the app). Then this page, and an assistant over MCP, can send programs to the phone and play them there.'),
       h('p', { class: 'note' }, 'The code works once and for two minutes. It carries no lasting secret: the phone makes its own key, and only its public half is kept here. Unpair here or on the phone at any time.'),
       booth, fps));
     this.phoneList(list, fps);

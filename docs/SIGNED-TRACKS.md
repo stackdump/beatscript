@@ -141,7 +141,7 @@ SHA-256, then CIDv1 dag-json in base58btc. It is about 1 KB, under the ledger's 
    `eth_signTypedData_v4` with `typed_data_json()`.
 
 **Why EIP-712 rather than a bare canonical-JSON digest.** It is the wallet core's one scheme, already pinned by
-vectors and shared with chart claims, invites and revocations. A browser wallet cannot sign a bare 32-byte digest:
+vectors and shared with chart claims and revocations. A browser wallet cannot sign a bare 32-byte digest:
 `personal_sign` adds a prefix and `eth_sign` is disabled. Steps 1 and 2 are JCS, so the canonical-JSON
 requirement holds. The cost is that the wallet shows two hashes rather than the CID. The page therefore shows the
 claim in plain words before it asks (see "Abuse cases").
