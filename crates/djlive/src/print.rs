@@ -390,6 +390,7 @@ pub fn stmt(s: &Stmt) -> String {
             None => format!("arrange from {}", s.what.text),
         },
         StmtKind::Say(d) => format!("sample {} from say {} {}", d.name.text, quoted(&d.text.text), crate::say::canonical_params(d)),
+        StmtKind::Ace(d) => crate::ace::canonical(d),
         StmtKind::Sample(d) => {
             let else_ = d.otherwise.as_ref().map_or(String::new(), |v| format!(" else {}", v.text));
             match d.kind {

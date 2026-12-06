@@ -73,6 +73,11 @@ pub trait Registry {
     fn engine_name(&self) -> &str {
         "this engine"
     }
+    /// The host is the desktop booth (djapp): it makes and plays the desktop-only parts of the language, generated samples
+    /// (`sample NAME from ace ...`, ace.rs). Every other host checks them and says at the line that they need the booth.
+    fn desktop_booth(&self) -> bool {
+        false
+    }
 }
 
 /// The engine's sound names.

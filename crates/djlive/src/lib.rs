@@ -56,6 +56,7 @@ pub mod set;
 pub mod shape;
 pub mod share;
 pub mod say;
+pub mod ace;
 pub mod sing;
 pub mod station;
 pub mod stored;

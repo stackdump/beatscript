@@ -279,6 +279,31 @@ const A_LANE: &[Action] = &[
         .probe(r#"{"lane":4}"#),
 ];
 
+const A_ACE: &[Action] = &[
+    Action::new("list", "the program's generated samples (what each plays now and why), the worker's jobs (queued / making / ready / failed / held, with their takes), the cache's size and the log", Effect::Read),
+    Action::new("play", "what a BeatScript `row: clip NAME` of a generated sample sends: start the sample's ready take (or its pin) on the loop row at the next bar line, else its `else` sample, else nothing; a newer take swaps in on a bar (or phrase) line once it is ready", Effect::Write)
+        .with(&[
+            Param::new("sample", "string", "the generated sample's name in the program").req(),
+            Param::new("request", "string", "the declaration's request key (sha256 hex of what makes the audio)"),
+            Param::new("take", "integer", "which take plays (from 0)"),
+            Param::new("swap", "string", "bar | phrase: the lines a new take may swap in on"),
+            Param::new("pin", "string", "sha256:<hex> of the kept take's file: played, never made again"),
+            Param::new("else", "string", "the sample that plays while this one is not ready"),
+            Param::new("else_asset", "string", "the `else` file sample's content address"),
+        ]),
+    Action::new("stop", "stop a generated sample's line on the loop row at the next bar line", Effect::Write).with(&[Param::new("sample", "string", "the sample").req()]),
+    Action::new("allow", "let a program that came from elsewhere (a share link) make its generated samples: all of them, or one `sample`", Effect::Write),
+    Action::new("cancel", "cancel a sample's queued or making jobs", Effect::Write).with(&[Param::new("sample", "string", "the sample").req()]),
+    Action::new("retry", "ask again for a sample whose job failed or was cancelled", Effect::Write).with(&[Param::new("sample", "string", "the sample").req()]),
+    Action::new("prune", "forget the cached clips the running program does not ask for", Effect::Write),
+    Action::new("audition", "play one take of a sample on the loop row (at the next bar line) to hear it", Effect::Write)
+        .with(&[Param::new("sample", "string", "the sample").req(), Param::new("take", "integer", "the take (default 0)"), Param::new("round", "integer", "the round (default the newest ready)")]),
+    Action::new("audition_stop", "stop an auditioned take", Effect::Write)
+        .with(&[Param::new("sample", "string", "the sample").req(), Param::new("take", "integer", "the take (default 0)"), Param::new("round", "integer", "the round")]),
+    Action::new("pick", "keep a take: write `pin=\"sha256:...\" take=N` into the program's `sample NAME from ace` line (and evaluate it with eval)", Effect::Write)
+        .with(&[Param::new("sample", "string", "the sample").req(), Param::new("take", "integer", "the take (default 0)"), Param::new("round", "integer", "the round"), Param::new("eval", "boolean", "evaluate the program after")]),
+];
+
 const A_CLIPS: &[Action] = &[
     Action::new("list", "", Effect::Read),
     Action::new("play", "start a clip on the loop row at the next bar line: by `id` (from list) or by `asset`, the audio file it was made from (a BeatScript `row: clip NAME` sends the asset); a clip already playing is left alone", Effect::Write)
@@ -1732,6 +1757,27 @@ pub(super) const NOUNS: &[Noun] = &[
         schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["state","load","play","stop","level","clear"],"description":"default state"},"lane":{"type":"integer","description":"1 to 4"},"asset":{"type":"string","asset":true,"description":"load: the file's or stems set's content address, sha256:<64 hex> (asset-bearing: the program that names it is private, never shared, and a machine without the file refuses it by CID)"},"path":{"type":"string","description":"a WAV file by path, in place of asset"},"stem":{"type":"string","description":"a stems set's layer: drums, bass, other or vocals"},"seconds":{"type":"number","description":"where the region starts (the nearest beat); default the first beat"},"to_s":{"type":"number","description":"where it ends (whole beats before it); default the end"},"bpm":{"type":"number","description":"the file's own tempo (default: the set's, the asset's, the analysis cache, the name, the detector)"},"value":{"type":"number","description":"0 to 1"}}}"#,
         params: &[],
         aliases: &["lanes"],
+        local: false,
+    },
+    Noun {
+        name: "ace",
+        tool: Some("djapp_ace"),
+        summary: "generated samples (desktop booth only): what each plays, the model worker's jobs and takes, audition, keep, cancel",
+        default_action: "list",
+        actions: &A_ACE,
+        doc:
+        "A BeatScript program's generated samples (`sample NAME from ace \"prompt\" ...`, docs/beatscript/ext-ace.md), made \
+         ahead of playback by a music-model worker on this machine and played on the loop row like a file clip. The desktop \
+         booth only: every other host checks such a program and plays nothing for it. list (default): each sample (what it \
+         plays now: its take, its pin, its `else`, or nothing, and why), the jobs (queued, making, ready, failed, held: a \
+         program from a share link waits for allow; a source not ready; a full queue), each job's takes by content address, \
+         the cache and the log. play / stop {sample,...}: what a program's `row: clip` of a generated sample sends. allow \
+         {sample?}, cancel {sample}, retry {sample}, prune. audition / audition_stop {sample,take?,round?}: a take on the \
+         loop row. pick {sample,take?,round?,eval?}: keep a take, written into the program as `pin=` (the file stays on this \
+         machine; sharing never uploads it).",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["list","play","stop","allow","cancel","retry","prune","audition","audition_stop","pick"]},"sample":{"type":"string"},"request":{"type":"string"},"take":{"type":"integer"},"round":{"type":"integer"},"swap":{"type":"string","enum":["bar","phrase"]},"pin":{"type":"string","asset":true},"else":{"type":"string"},"else_asset":{"type":"string","asset":true},"crop":{"type":"array"},"gain":{"type":"number"},"fade":{"type":"string"},"route":{"type":"integer"},"bars":{"type":"array"},"eval":{"type":"boolean"}}}"#,
+        params: &[],
+        aliases: &[],
         local: false,
     },
     Noun {

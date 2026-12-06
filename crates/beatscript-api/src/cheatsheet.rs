@@ -343,6 +343,8 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
             // (the audio row is the booth's, `row: clip NAME`: the browser has no loop row; a placed part and part mute play everywhere)
             // (and so are a spoken sample's `hits` on it, ext-say.md)
             "cparam" | "hits" | "hit" => continue,
+            // (and a generated sample's mode and source, ext-ace.md: `sample` is left out above, and it is the desktop booth's)
+            "ace_mode" | "ace_src" => continue,
             "headed" => lines.retain(|(c, _)| !c.contains("\"row\" \":\" \"clip\"")),
             // (`engine` is what the control deck takes: the booth's lines, and a timed `tempo`)
             "action" | "engine" => {

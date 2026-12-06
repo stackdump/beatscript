@@ -271,7 +271,10 @@ step        = "seed" "=" ( "+" INT | "~" ) ;                 (* seed=+1 counts o
 import      = "import" ( NAME | STRING ) ;                    (* a snippet's name in quotes, or its CID [host] *)
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
             | "loop" STRING "as" NAME [ "else" NAME ]         (* restricted sounds: a local file, an Apple Loop by its hash *)
-            | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) } ;   (* spoken: seed= voice= (ext-say.md) [host] *)
+            | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) }    (* spoken: seed= voice= (ext-say.md) [host] *)
+            | "sample" NAME "from" "ace" ( ace_mode ace_src [ STRING ] | STRING ) { NAME "=" ( STRING | INT | DECIMAL | INT ".." INT | NAME ) } [ "else" NAME ] ;   (* ext-ace.md [booth] *)
+ace_mode    = "remix" | "repaint" | "retake" | "rewrite" | "lego" | "complete" | "extract" ;
+ace_src     = NAME | "section" NAME | "deck" NAME ;
 hits        = hit { hit } ;                                     (* a spoken sample's hits *)
 hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;

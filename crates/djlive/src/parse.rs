@@ -1274,6 +1274,13 @@ impl<'a> Parser<'a> {
                     }
                     return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Say(SayDecl { name, text, params }) });
                 }
+                // `sample hook from ace "happy rave" bars=8`, `sample v2 from ace remix hook "darker" strength=0.6`: a generated
+                // sample (ace.rs). `ace` is no reserved word either: it is the source only before a quoted prompt or a mode
+                if self.word_is("ace") && (matches!(self.peek_n(1), Tok::Str(_)) || matches!(self.peek_n(1), Tok::Word(w) if crate::ace::MODES.contains(&w.as_str()))) {
+                    self.bump();
+                    let decl = self.ace_decl(name)?;
+                    return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Ace(decl) });
+                }
                 let src = match self.peek().clone() {
                     Tok::Str(text) => {
                         let span = self.bump().span;
@@ -1648,6 +1655,47 @@ impl<'a> Parser<'a> {
     }
 
     /// `else VOICE`, when there.
+    /// The rest of `sample NAME from ace ...` after `ace`: `[MODE SOURCE] ["PROMPT"] {name=value} [else NAME]` (ace.rs). A
+    /// source is a sample's name, `section NAME` or `deck A`; a param's value may be quoted (`lyrics="..."`, `pin="sha256:..."`).
+    pub(crate) fn ace_decl(&mut self, name: Word) -> R<AceDecl> {
+        let (mut mode, mut source) = (None, None);
+        if let Tok::Word(w) = self.peek().clone() {
+            let span = self.bump().span;
+            mode = Some(Word { text: w, span });
+            let what = self.word("what to make it from: a sample of this program, `section NAME` or `deck A`")?;
+            source = Some(match what.text.as_str() {
+                "section" if matches!(self.peek(), Tok::Word(_)) => AceSource::Section(self.word("a section's name")?),
+                "deck" if matches!(self.peek(), Tok::Word(_)) => AceSource::Deck(self.word("a deck: A or B")?),
+                _ => AceSource::Sample(what),
+            });
+        }
+        let prompt = match self.peek().clone() {
+            Tok::Str(text) => {
+                let span = self.bump().span;
+                Some(Word { text, span })
+            }
+            _ => None,
+        };
+        let (mut params, mut strings) = (Vec::new(), Vec::new());
+        while matches!(self.peek(), Tok::Word(w) if w != "else") && self.peek_n(1) == &Tok::Eq {
+            if let Tok::Str(text) = self.peek_n(2).clone() {
+                let key = self.word("a parameter name")?;
+                self.bump();
+                let span = self.bump().span;
+                strings.push((key, Word { text, span }));
+            } else {
+                params.push(self.param()?);
+            }
+        }
+        let otherwise = if self.word_is("else") {
+            self.bump();
+            Some(self.word("another sample of this program to play while this one is not ready")?)
+        } else {
+            None
+        };
+        Ok(AceDecl { name, mode, source, prompt, params, strings, otherwise })
+    }
+
     pub(crate) fn sample_else(&mut self) -> R<Option<Word>> {
         if self.word_is("else") {
             self.bump();

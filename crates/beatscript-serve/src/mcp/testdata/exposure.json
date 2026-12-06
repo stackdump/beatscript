@@ -1,6 +1,7 @@
 {
   "about": "project-datum 6679: every shipped feature is reachable and described through MCP. One row per feature: `say` is text its tool's description or input schema must contain (tools/list, one source with the docs), `calls` are real tools/call requests and what their answers must carry. Run by mcp::tools::exposure (cargo test -p beatscript-serve, the real Tools) and by crates/beatscript-serve/deploy/mcp-exposure.py (live, MCP over HTTPS, in every beatscript.app deploy script). expect: [pointer, op, value]: = equal, has present and not null, ~ the value (as JSON text) contains, !~ it does not, ^ it starts with. save: {name: pointer} keeps a value for ${name} in later args. auth: needs a signed-in caller (and for eval, load and queue a tab); stores: stores a program on the site; live, both run only with a token (and a call whose ${name} was not saved is skipped). Every page in docs/beatscript/*.md is a row's `docs` or a `not_features` entry with its reason: a new page fails the test until it has one.",
   "not_features": {
+    "ext-ace.md": "the language (generated samples, desktop booth only): check compiles it and warns at the line that it needs the booth; no MCP tool of beatscript.app makes or plays one",
     "ext-algebra.md": "the language (stack, then, silence): check compiles it; BEATSCRIPT.md and the cheat sheet teach it",
     "ext-answer.md": "the language (call and response): check compiles it",
     "ext-arith.md": "the language (arithmetic): check compiles it",

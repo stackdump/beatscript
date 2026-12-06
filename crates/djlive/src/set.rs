@@ -733,6 +733,7 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
     Some(Compiled {
         rights,
         speech: Vec::new(),
+        ace: Vec::new(),
         cid: crate::compile::program_cid(&text),
         text,
         tempo: first.comp.tempo,

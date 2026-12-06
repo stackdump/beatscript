@@ -470,7 +470,10 @@ step        = "seed" "=" ( "+" INT | "~" ) ;                 (* seed=+1 counts o
 import      = "import" ( NAME | STRING ) ;                    (* a snippet's name in quotes, or its CID [host] *)
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
             | "loop" STRING "as" NAME [ "else" NAME ]         (* restricted sounds: a local file, an Apple Loop by its hash *)
-            | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) } ;   (* spoken: seed= voice= (ext-say.md) [host] *)
+            | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) }    (* spoken: seed= voice= (ext-say.md) [host] *)
+            | "sample" NAME "from" "ace" ( ace_mode ace_src [ STRING ] | STRING ) { NAME "=" ( STRING | INT | DECIMAL | INT ".." INT | NAME ) } [ "else" NAME ] ;   (* ext-ace.md [booth] *)
+ace_mode    = "remix" | "repaint" | "retake" | "rewrite" | "lego" | "complete" | "extract" ;
+ace_src     = NAME | "section" NAME | "deck" NAME ;
 hits        = hit { hit } ;                                     (* a spoken sample's hits *)
 hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
@@ -1666,6 +1669,14 @@ sample's `row: clip` lines with its `sample` line.
   the vocoder, and the new registry verbs **`clips play asset=…`** and **`clips stop asset=…`** (the clip made from that file, started
   and stopped on a bar line). The browser and the offline render have no loop row: the line checks, and `check` warns that it
   is not played there, as for any booth-only call.
+
+**Generated samples, desktop booth only** (docs/beatscript/ext-ace.md): `sample NAME from ace [MODE SOURCE]
+["PROMPT"] {param} [else NAME]` names a clip a music model (ACE-Step, in a worker on the desktop) makes ahead of playback: from a
+prompt (`make`), or `remix`, `repaint`, `retake`, `rewrite`, `lego`, `complete`, `extract` of a sample declared above, a `section`
+or a `deck`. Params: `lyrics=` (`/` breaks a line), `key=`, `bars=`, `seed=`, `takes=`, `take=`, `strength=`, `range=`, `stem=`,
+`every=` with `cap=`, `ask=`, `swap=bar|phrase`, `pin="sha256:..."`. `row: clip NAME` places it like any sample and lowers to `ace
+{action: play, sample, request, take, swap, ...}`; a clip not ready plays its `else` or silence. Every other host checks it and
+warns ``"`ace` needs the desktop booth"`` at the line. A program with one is private (`use restricted`).
 
 **Spoken samples** (docs/beatscript/ext-say.md): `sample NAME from say "TEXT" [seed=N] [voice=V]` names a
 short spoken clip a speech model (Phonon 31M, Apache-2.0, fetched on demand) makes from its text ahead of playback; the canonical

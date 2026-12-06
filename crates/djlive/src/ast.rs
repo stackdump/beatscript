@@ -46,6 +46,10 @@ pub enum StmtKind {
     /// `sample hey from say "hands up" seed=1 voice=easton`: a spoken sample, made from its text by a speech model ahead of
     /// playback (say.rs, docs/beatscript/ext-say.md). A sample like the others to `row: clip`; never a file, never an asset.
     Say(SayDecl),
+    /// `sample hook from ace "happy rave" lyrics="hands up / all night" bars=8 seed=11`: generated audio, made by a music model
+    /// (ACE-Step) on the desktop booth ahead of playback (ace.rs, docs/beatscript/ext-ace.md). Placed with `row: clip` as any
+    /// sample; private, never shared.
+    Ace(AceDecl),
     /// `use restricted`: the program says it is private and may use restricted assets.
     UseRestricted,
     /// `cue tune.drop at bar 32 beat 2`: a named position in a sample (the DJ tier, docs/dj-language.md).
@@ -419,6 +423,32 @@ pub struct SayDecl {
     pub name: Word,
     pub text: Word,
     pub params: Vec<Param>,
+}
+
+/// `sample NAME from ace [MODE SOURCE] ["PROMPT"] {name=value} [else NAME]`: a generated sample (ace.rs). The mode is None for
+/// `make` (from the prompt alone); the params are as written, checked where the program is lowered.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AceDecl {
+    pub name: Word,
+    /// `remix`, `repaint`, `retake`, `rewrite`, `lego`, `complete`, `extract`: None is `make`.
+    pub mode: Option<Word>,
+    pub source: Option<AceSource>,
+    /// The prompt (as written, without its quotes).
+    pub prompt: Option<Word>,
+    /// `bars=8 seed=11 key=em strength=0.6 range=4..8 ...`: numbers, ranges and words.
+    pub params: Vec<Param>,
+    /// `lyrics="..."` and `pin="sha256:..."`: the params whose value is quoted, (name, value).
+    pub strings: Vec<(Word, Word)>,
+    /// `else NAME`: another sample of the program that plays while this one is not ready.
+    pub otherwise: Option<Word>,
+}
+
+/// What a generated sample is made from: a sample of the program, a section of it (rendered by the booth) or what a deck holds.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AceSource {
+    Sample(Word),
+    Section(Word),
+    Deck(Word),
 }
 
 #[derive(Clone, Debug, PartialEq)]
