@@ -1942,13 +1942,13 @@ mod tests {
     }
 
     /// The perceptual parity rule of bench/contract.py (PNG_MEAN 0.15, PNG_BIG 0.0005), against Go's own generic card
-    /// (btwsite/testdata/cards/samples/, drawn by the Go card tests under the site's old name, which has as many letters as
-    /// "beatscript.app", drawn here).
+    /// (btwsite/testdata/cards/samples/, drawn by the Go card tests under the site's old name). The name below is the text
+    /// baked into those golden pixels, so the same text is drawn here: a fixture, not a host anything answers for.
     #[test]
     fn generic_card_matches_go_perceptually() {
         for (v, go) in [(Variant::Wide, &include_bytes!("../testdata/cards/default.png")[..]), (Variant::Square, &include_bytes!("../testdata/cards/default.square.png")[..])] {
             let (gw, gh, g) = decode(go);
-            let (rw, rh, r) = decode(&draw::draw_card(&generic_content("beatscript.app"), v));
+            let (rw, rh, r) = decode(&draw::draw_card(&generic_content("btw.bitwrap.io"), v));
             assert_eq!((gw, gh), (rw, rh));
             let n = (gw * gh) as f64;
             let mean = g.iter().zip(&r).map(|(a, b)| f64::from(a.abs_diff(*b))).sum::<f64>() / (3.0 * n);
