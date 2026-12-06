@@ -15,6 +15,9 @@ import { heroLabel, tempoOf, pickerGenre, anotherRequest, whereNow, genreLabel }
 import { LANDING_TRACK } from './landing-track.js';
 import { generateAndPlay } from './generate.js';
 
+// how long the genre picker waits after a key moved it before it generates: a run of arrow keys is one pick
+const PICK_SETTLE_MS = 400;
+
 export class Hero {
   /** app: the page (app.js). shown: whether this load opens on the hero (landing-model.js heroShows). */
   constructor(app, { shown = false } = {}) {
@@ -24,6 +27,8 @@ export class Hero {
     this.busy = false; // Another one, or a genre pick, under way: from the press until its track plays (or does not)
     this.lastGenre = 'trance';
     this.pickGenre = 'trance'; // the genre of the track under way while busy
+    this._keyed = false; // the picker's last move was a key (its change waits to settle: PICK_SETTLE_MS)
+    this._pickTimer = null;
     this._text = {};
     this.build();
     this.setShown(shown);
@@ -56,11 +61,27 @@ export class Hero {
 
     play.addEventListener('click', () => this.onPlay());
     another.addEventListener('click', () => this.another(genre.value));
-    genre.addEventListener('change', () => {
-      // a track is on its way (the picker says aria-disabled): the pick is not taken, and the picker does not pretend it was
-      if (this.busy) { genre.value = this.pickGenre; return; }
-      this.another(genre.value);
+    // the picker generates on a pick that is made: a mouse or touch pick at once; by keys (a closed <select> changes on every
+    // arrow key on Windows and Linux) once they stop, PICK_SETTLE_MS after the last, or at once on Enter or leaving the picker.
+    // While a track is on its way it is aria-disabled (keeping the focus): its keys and clicks do nothing
+    genre.addEventListener('pointerdown', () => { this._keyed = false; });
+    genre.addEventListener('mousedown', (e) => { if (this.busy) e.preventDefault(); });
+    genre.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab' || e.key === 'Escape' || e.metaKey || e.ctrlKey) return;
+      if (e.key === 'Enter') { if (this._pickTimer) { e.preventDefault(); this.commitPick(); } return; }
+      if (this.busy) { e.preventDefault(); return; }
+      this._keyed = true;
     });
+    genre.addEventListener('change', () => {
+      // a pick that got through while a track is on its way is not taken, and the picker does not pretend it was
+      if (this.busy) { genre.value = this.pickGenre; return; }
+      const keyed = this._keyed;
+      this._keyed = false;
+      clearTimeout(this._pickTimer);
+      this._pickTimer = keyed ? setTimeout(() => this.commitPick(), PICK_SETTLE_MS) : null;
+      if (!keyed) this.another(genre.value);
+    });
+    genre.addEventListener('blur', () => { if (this._pickTimer) this.commitPick(); });
     code.addEventListener('click', () => {
       this.app.showCode();
       // the editor takes the focus when it is the view (Blocks and the Timeline keep theirs)
@@ -176,12 +197,21 @@ export class Hero {
     this.sync();
   }
 
+  /** A pick by keys is made (they stopped, Enter, or the focus left the picker): a track in the picked genre. */
+  commitPick() {
+    clearTimeout(this._pickTimer);
+    this._pickTimer = null;
+    this.another(this.el.genre.value);
+  }
+
   /**
    * Another one: a track from the seeded generator in `genre`, a random seed, the standard length, playing from its first bar.
    * The generate panel's own path (generate.js generateAndPlay), so the two stay in step: its genre follows this track's.
    */
   async another(genre) {
     if (this.busy) return; // one is on its way (aria-disabled): this press is not taken
+    clearTimeout(this._pickTimer); // a pick by keys waiting to settle is this one
+    this._pickTimer = null;
     const app = this.app;
     app.ensureAudio();
     this.busy = true;

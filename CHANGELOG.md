@@ -17,6 +17,10 @@
   while the module or the server was on its way. The hero stays busy until its track plays; meanwhile Another one and the
   genre picker (and the generate drawer's Generate & play and dice) take no second press and say so with `aria-disabled`,
   never `disabled`, which dropped a keyboard user's focus to the page.
+- **The hero's genre picker generates on a pick that is made.** A closed `<select>` fires `change` on every arrow key in
+  Chrome on Windows and Linux, so each key generated (and stopped) a track. A mouse or touch pick still generates at once; a
+  run of keys generates once, 400 ms after the last key, or at once on Enter or when the focus leaves the picker. While its
+  track is on its way the picker keeps the focus (aria-disabled, its keys and clicks do nothing).
 
 ### beatscript.app: a browser test for the newcomer path (2026-12-05)
 - **`site/test/newcomer-browser.mjs`** walks a new visitor's first minute on `/`, at 1440 x 900 and at 412 x 915 (touch), on the
