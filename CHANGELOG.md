@@ -14,6 +14,10 @@
   navigation start to the hero's Play on screen and to a press playing at once, and a one-line summary; `--shots DIR` also saves
   the path's screens (landing, playing, menu, generate, code view, share, sound settings, a generated track playing). Listed in
   `site/test/smoke.md`; CI runs no browser tests.
+- **The generate drawer holds still while a track starts.** `Playing: Techno, seed 42` was cleared when the program changed
+  and written again only once the sound had started, so everything under it (Advanced: the seed's -1/+1, Insert as reference)
+  dropped by a line, under a pointer on its way there; generate-browser.mjs's Insert as reference click missed about one run in
+  three. The line is now written in the same turn as the program.
 
 ### beatscript.app: the status says playing, the source behind a gear, drawers that lead with their action, Blocks without the header (2026-12-05)
 - **The drawers lead with their action; the rest is under Details.** Each of share, open, export, mobile and MCP shows its plain

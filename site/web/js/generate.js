@@ -147,10 +147,15 @@ export function generateBody(panels) {
     st.pinned = false;
     go.disabled = true;
     dice.disabled = true;
-    try {
-      const r = await generateAndPlay(app, r0, { stepping, answer: preview });
-      st.made = { cid: r.cid, ok: !!r.ok, genre: r0.genre, seed: r.seed || r0.seed, generator: r.generator || 'seeded', playing: app.isPlaying() || !!app.pendingPlayer };
+    const noteMade = (r, playing) => {
+      st.made = { cid: r.cid, ok: !!r.ok, genre: r0.genre, seed: r.seed || r0.seed, generator: r.generator || 'seeded', playing };
       showMade();
+    };
+    try {
+      // the line is written in the same turn as the program (setProgram's genFollow has just cleared the old one), not once the
+      // sound has started: a line that came back later pushed Advanced down under a pointer on its way to +1 or Insert
+      const r = await generateAndPlay(app, r0, { stepping, answer: preview, onProgram: (p) => noteMade(p, !!p.ok) });
+      noteMade(r, app.isPlaying() || !!app.pendingPlayer);
     } catch (e) {
       const d = describeError(e);
       status.replaceChildren(h('div', { class: 'err' }, d.title, ...(d.lines.length ? [h('pre', {}, d.lines.join('\n'))] : [])));
