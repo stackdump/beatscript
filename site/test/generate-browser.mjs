@@ -63,8 +63,9 @@ const set = (sel, v) => page.eval(`(()=>{const e=document.querySelector(${JSON.s
 // typed, as a person types: an input event (which keeps the seed for the next press) and then the change
 const typeIn = (sel, v) => page.eval(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); e.value=${JSON.stringify(v)}; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return e.value})()`);
 // on screen: a closed <details> still lays its content out (content-visibility), so its size alone does not say it is hidden
-// Generate & play and the dice are off while a generation plays in (a stream is still starting): a press waits for them
-const press = async (sel) => { await page.waitFor('!document.getElementById("gen-go").disabled && !document.getElementById("gen-random").disabled', 20000).catch(() => {}); await page.click(sel); };
+// Generate & play and the dice take no press while a generation plays in (a stream is still starting: aria-disabled, so they
+// keep the focus): a press waits for them
+const press = async (sel) => { await page.waitFor('["gen-go", "gen-random"].every((id) => { const b = document.getElementById(id); return !b.disabled && b.getAttribute("aria-disabled") !== "true"; })', 20000).catch(() => {}); await page.click(sel); };
 // scroll `sel` into view until it is the element under its own centre (the drawer's lines can still be settling)
 const reach = async (sel) => {
   for (let i = 0; i < 20; i++) {

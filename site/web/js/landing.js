@@ -21,8 +21,9 @@ export class Hero {
     this.app = app;
     this.shown = false;
     this.waiting = false; // Play pressed before the language module was here: it plays once the module is
-    this.busy = false; // Another one, or a genre pick, under way
+    this.busy = false; // Another one, or a genre pick, under way: from the press until its track plays (or does not)
     this.lastGenre = 'trance';
+    this.pickGenre = 'trance'; // the genre of the track under way while busy
     this._text = {};
     this.build();
     this.setShown(shown);
@@ -55,7 +56,11 @@ export class Hero {
 
     play.addEventListener('click', () => this.onPlay());
     another.addEventListener('click', () => this.another(genre.value));
-    genre.addEventListener('change', () => this.another(genre.value));
+    genre.addEventListener('change', () => {
+      // a track is on its way (the picker says aria-disabled): the pick is not taken, and the picker does not pretend it was
+      if (this.busy) { genre.value = this.pickGenre; return; }
+      this.another(genre.value);
+    });
     code.addEventListener('click', () => {
       this.app.showCode();
       // the editor takes the focus when it is the view (Blocks and the Timeline keep theirs)
@@ -121,18 +126,22 @@ export class Hero {
     if (!this.shown) return;
     const app = this.app;
     const playing = app.isPlaying();
-    const going = playing || !!app.pendingPlayer || this.waiting || this.busy;
+    // Stop from the press: a play on its way (the stream's first byte, a store) counts, not only one that sounds
+    const starting = app.isStarting();
+    const going = playing || starting || this.waiting || this.busy;
     const p = app.player;
     const grid = app.driver && app.driver.last && app.driver.last.grid;
     const sounding = p ? p.state === 'playing' || p.state === 'paused' || p.state === 'ended' : !!(grid && grid.playing && (grid.playing.A || grid.playing.B));
-    const busy = this.waiting || this.busy || !!app.pendingPlayer || (playing && !sounding);
+    const busy = this.waiting || this.busy || starting || (playing && !sounding);
     const b = this.el.play;
     b.classList.toggle('on', going);
     b.classList.toggle('busy', busy);
     const label = going ? 'Stop' : 'Play';
     if (b.getAttribute('aria-label') !== label) { b.setAttribute('aria-label', label); b.title = label; }
-    this.el.another.disabled = this.busy;
-    this.el.genre.disabled = this.busy;
+    // while a track of theirs is on its way, Another one and the picker take no press (another): aria-disabled, never
+    // `disabled`, which would drop a keyboard user's focus to the page. A Play on its way does not hold them: the newest wins.
+    const off = String(this.busy);
+    for (const c of [this.el.another, this.el.genre]) if (c.getAttribute('aria-disabled') !== off) c.setAttribute('aria-disabled', off);
   }
 
   /** Where the song is (app.js renderHeader passes its model every frame; null when nothing plays). */
@@ -152,6 +161,8 @@ export class Hero {
   async onPlay() {
     const app = this.app;
     if (this.waiting) { this.waiting = false; this.say(''); this.sync(); return; } // a second press while waiting: never mind
+    // Stop while Another one's track is on its way: it does not play (the stop reaches generateAndPlay and play)
+    if (this.busy) { app.stop(); this.sync(); return; }
     if (!app.beatscript && app.wasmOk !== false && app.wasmReady) {
       this.waiting = true;
       this.say('Loading the sound…');
@@ -170,14 +181,16 @@ export class Hero {
    * The generate panel's own path (generate.js generateAndPlay), so the two stay in step: its genre follows this track's.
    */
   async another(genre) {
-    if (this.busy) return;
+    if (this.busy) return; // one is on its way (aria-disabled): this press is not taken
     const app = this.app;
     app.ensureAudio();
     this.busy = true;
+    this.pickGenre = genre;
     this.say('');
     this.sync();
     try {
-      const r = await generateAndPlay(app, anotherRequest(genre), { onProgram: () => { this.lastGenre = genre; this.busy = false; } });
+      // busy until it plays (or does not): a second press meanwhile would stop this one's stream as it starts
+      const r = await generateAndPlay(app, anotherRequest(genre), { onProgram: () => { this.lastGenre = genre; } });
       if (!r.ok) this.say('That track does not check, so it does not play. Try another one.');
     } catch (e) {
       this.say(describeError(e).title);

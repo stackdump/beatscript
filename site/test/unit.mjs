@@ -2798,8 +2798,19 @@ test('transport: the status is one word (playing, loading, stopped); the detail 
   assert.equal(ts({ wasmOk: false }).word, 'no sound');
   assert.equal(ts({ serverOk: false }).word, 'offline');
   assert.equal(ts({ serverOk: false, engineState: 'ready' }).word, 'stopped', 'the engine plays without the server');
-  // the engine loading behind a stopped page is not a loading the person asked for: stopped, said in the detail
+  // the engine loading behind a stopped page (the first click anywhere loads it) is not a loading the person asked for:
+  // stopped, said in the detail; once Play is pressed it is (starting, below)
   assert.deepEqual([ts({ engineState: 'loading' }).word, ts({ engineState: 'loading' }).detail], ['stopped', 'stopped · the engine is loading']);
+  // starting: Play pressed, nothing sounding yet (the program being stored, a stream's first byte not here): loading from the press
+  assert.deepEqual(ts({ starting: true }), { word: 'loading', long: 'loading', detail: 'starting…', kind: 'idle', busy: true });
+  assert.deepEqual([ts({ starting: true, engineState: 'loading' }).word, ts({ starting: true, engineState: 'loading' }).detail], ['loading', 'starting · the engine is loading']);
+  assert.deepEqual([ts({ starting: true, startingStream: true }).word, ts({ starting: true, startingStream: true }).detail], ['loading', 'stream · rendering…']);
+  assert.equal(ts({ starting: true, serverOk: false }).word, 'loading', 'pressed: loading, whatever the page was before');
+  // what already plays is said while a newer press starts (an edit while a stream plays), and a render's progress is its own
+  assert.equal(ts({ starting: true, stream: { state: 'playing', ahead: 3 } }).word, 'playing');
+  assert.equal(ts({ starting: true, engine: true, sounding: true }).word, 'playing');
+  assert.equal(ts({ starting: true, pending: { state: 'rendering', progress: { fraction: 0.5 } } }).long, 'loading 50%');
+  assert.equal(ts({ starting: false }).word, 'stopped', 'a stop while it started: stopped at once');
   assert.match(ts({ engineState: 'failed', engineError: 'no worklet' }).detail, /engine did not load \(no worklet\), so tracks stream from the server/);
   // playing, on each source: the word is playing, the source and its numbers are the detail
   const st = ts({ stream: { state: 'playing', ahead: 8.27 } });

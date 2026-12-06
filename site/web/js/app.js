@@ -79,6 +79,11 @@ export class App {
     this.clock = null; // ManualClock in record mode
     this.runId = 0; this._lastRun = null;
     this.busy = false;
+    // bumped by every play request and every stop: a play (or a generation, generate.js) still on its way when it moves on is
+    // no longer wanted, and lets go without a sound or an error (play)
+    this.playSeq = 0;
+    this._playRun = null; // the play under way: {seq, done}
+    this._playNext = null; // the press waiting for that one to let go (its seq)
     this.timeScale = 1;
     this.edgesSig = '';
     this._last = {};
@@ -270,8 +275,8 @@ export class App {
    * render is on its way; a queue paused by "Still listening?" goes on with its next item; else play with `trigger`.
    */
   togglePlay(trigger = 'eval') {
-    // a render under way is stopped too (nothing plays yet, but it is on its way)
-    if (this.isPlaying() || this.pendingPlayer) return this.stop();
+    // a play under way is stopped too (nothing plays yet, but a stream or a render is on its way)
+    if (this.isPlaying() || this.isStarting()) return this.stop();
     // "Still listening? Press play to continue": a paused queue goes on with its next item
     if (this.upNext.pausedReason && this.upNext.wants()) return this.upNext.resume();
     return this.play(trigger);
@@ -841,6 +846,12 @@ export class App {
     return !!(this.driver && this.driver.src);
   }
 
+  /** Play was pressed and is still wanted, but its sound is not here yet (a stream's first byte, a render, a store). */
+  isStarting() {
+    const s = this.playSeq;
+    return !!this.pendingPlayer || (!!this._playRun && this._playRun.seq === s) || this._playNext === s;
+  }
+
   canStream(report) {
     return !!(report && report.ok && !report.restricted && !report.uses_assets && !marksPrivate(this.editor.text) && this.serverOk !== false && !this.manual);
   }
@@ -865,7 +876,32 @@ export class App {
       this.toast(this.wasmOk === false ? 'The language module did not load, so nothing can play.' : 'Still loading the language module (about 6 MB). Try again in a moment.', 'warn');
       return;
     }
-    if (this.busy) return;
+    // the newest press wins: a play still on its way (a stream's first byte, a render) lets go quietly, and this one plays once
+    // it has (a second press of the same button is a stop: togglePlay)
+    const seq = ++this.playSeq;
+    if (this._playRun) {
+      this._playNext = seq; // waiting for that one to let go is starting already (isStarting): no `stopped` in between
+      if (this.pendingPlayer) { this.pendingPlayer.stop(); this.pendingPlayer = null; }
+      this.updateTransport();
+      await this._playRun.done;
+      if (this._playNext === seq) this._playNext = null;
+      if (seq !== this.playSeq) return; // a newer press, or a stop, came while that one let go
+    }
+    if (this.busy) return; // a scrub's value is being evaluated (scrubEvaluate): a moment, and the newest value goes next
+    const run = { seq, done: this.runPlay(trigger, seq) };
+    this._playRun = run;
+    this.updateTransport(); // Stop and `loading` from the press, not from the first sound (isStarting)
+    try {
+      await run.done;
+    } finally {
+      if (this._playRun === run) this._playRun = null;
+      this.updateTransport();
+    }
+  }
+
+  /** play's work, for one press: `seq` is the press (playSeq); once it moves on, this one lets go without a sound or an error. */
+  async runPlay(trigger, seq) {
+    const live = () => seq === this.playSeq;
     this.busy = true;
     this._playTrigger = trigger;
     try {
@@ -875,6 +911,7 @@ export class App {
       if (this.resolver && this.resolver.on) {
         this.resolver.want(this.editor.text);
         await this.resolver.settled();
+        if (!live()) return;
       }
       const text = this.editor.text;
       const report = this.runCheckNow();
@@ -887,12 +924,13 @@ export class App {
       }
       const want = this.pickSource(trigger, report);
       if (want === 'engine') await this.playEngine(text, report);
-      else if (want === 'stream') await this.playStream(text, report);
-      else if (want === 'render') await this.playRender(text, report);
+      else if (want === 'stream') await this.playStream(text, report, live);
+      else if (want === 'render') await this.playRender(text, report, live);
       else if (this.engineState === 'loading') this.toast(this.isPrivate(text, report) ? 'The engine is still loading. This program is private (it never goes to the server to stream), so it plays on the engine only: try again in a moment.' : 'The engine is still loading. Try again in a moment, or use stream.', 'warn');
       else this.toast(this.isPrivate(text, report) ? 'This program is private (restricted sounds, assets or #! visibility: private): it stays in this page and is never sent to the server to stream, so it plays on the engine only.' : 'No sound source is available: the engine did not load and the server is not reachable.', 'warn');
     } catch (e) {
-      this.showError(e);
+      // stopped (or replaced by a newer press) while it started: the abort that follows is not an error to show
+      if (live()) this.showError(e);
     } finally {
       this.busy = false;
       this._playTrigger = null;
@@ -944,16 +982,22 @@ export class App {
     this.afterEval(text, report, res);
   }
 
-  async playStream(text, report) {
+  /** `live()`: the press is still wanted (play's runPlay); false once Stop, or a newer press, came while it started. */
+  async playStream(text, report, live = () => true) {
     await this.ensureStored(report, text);
+    if (!live()) return; // stopped while the program was stored
     const player = new StreamPlayer({ context: this.ctx, destination: this.master, url: this.api.renderUrl(report.cid, 'wav', this.ctx && this.ctx.sampleRate), bpm: report.tempo || 120, onChange: () => this.updateTransport() });
     this.pendingPlayer = player;
+    this.updateTransport();
     try {
       await player.start();
+    } catch (e) {
+      if (player.stopped || !live()) return; // Stop (or Esc) while the server was starting the render: its abort is no error
+      throw e;
     } finally {
       if (this.pendingPlayer === player) this.pendingPlayer = null;
     }
-    if (player.stopped) return; // Esc while the render was starting
+    if (player.stopped || !live()) { player.stop(); return; } // Esc while the render was starting
     const res = this.driver.evaluate(text, new VirtualSource(player, 'stream'));
     if (!res.ok) {
       player.stop();
@@ -984,12 +1028,13 @@ export class App {
    * The render source: the program rendered in this browser (faster than real time, in a Worker), then played as one
    * audio file. The same CID plays its cached render; while a new one renders, what was playing goes on.
    */
-  async playRender(text, report) {
+  async playRender(text, report, live = () => true) {
     if (this.player && this.player.kind === 'render' && this.player.cid === report.cid && this.isPlaying() && this.player.state !== 'error') {
       if (this.player.paused) await this.player.resume();
       return; // the same program: its render plays on
     }
     const module = await this.compiledModule();
+    if (!live()) return; // stopped while the module compiled
     const v = Number(this.el.level.value);
     const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, cache: this.renderCache, volume: v * v, onChange: () => this.updateTransport() });
     if (this.pendingPlayer) this.pendingPlayer.stop();
@@ -998,13 +1043,13 @@ export class App {
     try {
       await player.start({ play: false });
     } catch (e) {
-      if (player.stopped) return;
+      if (player.stopped || !live()) return;
       throw e;
     } finally {
       if (this.pendingPlayer === player) this.pendingPlayer = null;
       this.updateTransport();
     }
-    if (player.stopped) return; // Esc while it rendered
+    if (player.stopped || !live()) { player.stop(); return; } // Esc while it rendered
     const res = this.driver.evaluate(text, new RenderSource(player));
     if (!res.ok) {
       player.stop();
@@ -1112,12 +1157,14 @@ export class App {
   }
 
   stop() {
+    // a play still on its way (storing, waiting for the stream's first byte, rendering) is not wanted any more: it lets go
+    // quietly (runPlay), and a generation still on its way does not play (generate.js)
+    this.playSeq++;
     if (this.pendingPlayer) {
       this.pendingPlayer.stop();
       this.pendingPlayer = null;
-      this.updateTransport();
     }
-    if (!this.driver || !this.driver.src) return;
+    if (!this.driver || !this.driver.src) { this.updateTransport(); return; }
     this.driver.stopSound();
     this.player = null;
     this._lastRun = null;
@@ -1433,7 +1480,8 @@ export class App {
   updateTransport() {
     const el = this.el;
     const playing = this.isPlaying();
-    const going = playing || !!this.pendingPlayer;
+    const starting = this.isStarting();
+    const going = playing || starting;
     el['btn-play'].classList.toggle('on', going);
     el['btn-play'].setAttribute('aria-label', going ? 'Stop' : 'Play');
     el['btn-play'].title = going ? 'Stop (Esc)' : 'Evaluate and play (Cmd/Ctrl+Enter)';
@@ -1472,6 +1520,8 @@ export class App {
       render: rp ? { state: rp.state, rendered: rp.rendered } : null,
       stream: p && !rp ? { state: p.state, error: p.error, ahead: ['connecting', 'buffering', 'error'].includes(p.state) ? 0 : p.buffered() } : null,
       engine: playing && !p, sounding: !!(g && g.playing && (g.playing.A || g.playing.B)),
+      // pressed, and its sound is on its way: a stream that has not sent its first byte, or the program being stored first
+      starting, startingStream: !playing && !!this.pendingPlayer && this.pendingPlayer.kind !== 'render',
       engineState: eng, engineError: this.engineError, wasmOk: this.wasmOk, serverOk: this.serverOk,
     });
     // new status words may not fit where the old ones did: the bar fits again (only when they or its controls change)

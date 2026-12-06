@@ -3,6 +3,21 @@
 
 ## Unreleased
 
+### beatscript.app: a press is answered while the server starts the render (2026-12-05)
+- **Play shows Stop and `loading` from the press.** The real server takes a moment to its first byte; the hero and the
+  transport waited for it before showing anything, and a second press then aborted the stream with an error toast ("cannot
+  reach the server (signal is aborted without reason)"). Now a press is a play under way (`App.isStarting`: still wanted, its
+  sound not here yet) from the click: both buttons show Stop and the status says `loading` (`transportStatus`'s `starting`,
+  with `stream · rendering…` or `starting…` as its detail). Stop while it waits stops at once and quietly: every stop bumps
+  `App.playSeq`, and a play that started before it lets go after its store, its stream's start or its render without a sound
+  or an error.
+- **The newest press wins.** Another one (or a genre pick, or Generate & play) pressed while Play's stream is starting stops
+  that one and plays the new track: `play()` no longer drops a press that comes while an earlier one unwinds, it waits for it
+  and then plays, and `generateAndPlay` gives way (`superseded`, nothing put in the editor) when a stop or a newer play came
+  while the module or the server was on its way. The hero stays busy until its track plays; meanwhile Another one and the
+  genre picker (and the generate drawer's Generate & play and dice) take no second press and say so with `aria-disabled`,
+  never `disabled`, which dropped a keyboard user's focus to the page.
+
 ### beatscript.app: a browser test for the newcomer path (2026-12-05)
 - **`site/test/newcomer-browser.mjs`** walks a new visitor's first minute on `/`, at 1440 x 900 and at 412 x 915 (touch), on the
   mock server: the hero names `Trance 138, radio edit` and `Trance · 138 BPM` with the editor hidden; the top bar has the

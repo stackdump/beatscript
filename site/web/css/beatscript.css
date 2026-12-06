@@ -70,8 +70,8 @@ beatscript-view[data-editor] { display: none; }
 .h-name { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 24vw; padding-right: 14px; border-right: 1px solid var(--line-2); }
 .tb { display: inline-flex; align-items: center; gap: 6px; background: var(--btn); border: 1px solid transparent; border-radius: 4px; padding: 6px 10px; line-height: 1; white-space: nowrap; }
 a.tb { text-decoration: none; color: inherit; }
-@media (hover: hover) { .tb:hover:not(:disabled) { background: var(--btn-hover); } } /* a touch has no hover: a tap must not leave a tab looking active */
-.tb:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) { .tb:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--btn-hover); } } /* a touch has no hover: a tap must not leave a tab looking active */
+.tb:disabled, .tb[aria-disabled="true"] { opacity: .45; cursor: default; } /* aria-disabled: off, and keeps the keyboard's focus */
 .tb[aria-pressed="true"], .tb[aria-expanded="true"], a.tb[aria-current="page"] { background: var(--btn-hover); border-color: var(--link); }
 .tb-sm { padding: 4px 8px; font-size: 12px; }
 .tools { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -793,6 +793,7 @@ html.hero-on .hdr, html.hero-on .stage > :not(.hero) { display: none !important;
 .hero-row .tb { min-height: 44px; padding: 0 18px; font-size: 15px; }
 .hero-genre { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
 .hero-genre select { min-height: 44px; padding: 0 10px; background: var(--stage); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-size: 15px; }
+.hero-genre select[aria-disabled="true"] { opacity: .45; cursor: default; }
 .hero-radio { min-height: 44px; padding: 0 20px; font-size: 15px; border-color: var(--link); background: rgba(136,170,255,.1); }
 .hero-code { min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--link); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
 .hero-code:hover { color: var(--ink); }

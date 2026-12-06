@@ -47,6 +47,7 @@ export function sourceNote(pref) {
  *   kind    the icon: live (sounding), idle, error, offline;  busy  the sound is on its way (a spinner)
  * `s`: {record, progName, pending: {state, progress, error} | null (a render on its way), render: {state, rendered} | null (a
  * render that plays), stream: {state, error, ahead} | null (a stream that plays), engine: bool (the engine plays), sounding,
+ * starting (Play is pressed and still wanted, its sound not here yet), startingStream (what is on its way is a stream),
  * engineState, engineError, wasmOk, serverOk}.
  */
 export function transportStatus(s) {
@@ -74,6 +75,8 @@ export function transportStatus(s) {
         return out('playing', `stream · ${Number(st.ahead || 0).toFixed(1)} s ahead`, 'live');
     }
     if (s.engine) return s.sounding ? out('playing', 'engine · live: edits land on the next bar', 'live') : out('loading', 'engine · preparing the song…', 'idle', true);
+    // Play is pressed and nothing sounds yet: loading from the press, not from the first byte of the stream
+    if (s.starting) return out('loading', s.startingStream ? 'stream · rendering…' : s.engineState === 'loading' ? 'starting · the engine is loading' : 'starting…', 'idle', true);
     if (s.wasmOk === undefined) return out('loading', 'loading the language module…', 'idle', true);
     if (s.wasmOk === false) return out('no sound', 'the language module did not load: checking, formatting and sound are off', 'offline');
     if (s.serverOk === false && s.engineState !== 'ready') return out('offline', 'stopped · the server is not reachable', 'offline');

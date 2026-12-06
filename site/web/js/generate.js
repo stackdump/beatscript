@@ -26,16 +26,21 @@ import { headerOf, genreLabel } from './landing-model.js';
  * editor and plays it. `stepping`: a seed step while it plays, an edit (on the engine it lands on the next bar); anything else
  * is a new track, which starts at its first bar (what played stops first, never a reload into the running song). `answer`:
  * the module's answer for `req` when the caller has it already. `onProgram(r)`: called once the program is in the editor,
- * before it plays. Returns the generator's answer (`ok` false: it does not check, so it was not played); throws on a refusal.
+ * at once (in the same turn as setProgram, before the play is awaited). Returns the generator's answer (`ok` false: it does
+ * not check, so it was not played; `superseded`: a stop or a newer play came while the module or the server was on its
+ * way, so it was neither put in the editor nor played); throws on a refusal. A play still starting (a stream's first byte)
+ * gives way to this one: the newest press wins (app.js play).
  */
 export async function generateAndPlay(app, req, { stepping = false, answer = null, onProgram = null } = {}) {
   app.ensureAudio(); // in the press's own turn: the browser lets a gesture start the sound
+  const seq = app.playSeq; // a stop or a play after this press moves it on (app.js)
   if (!app.beatscript && app.wasmOk !== false && app.wasmReady) await app.wasmReady;
   let r = answer && answer.text ? answer : app.beatscript && app.beatscript.generate ? app.beatscript.generate(req) : null;
   if (!r) r = await app.api.generate(req);
   if (!r || (!r.ok && !r.text)) throw new Error((r && r.error) || 'the generator refused the request');
+  if (app.playSeq !== seq) return { ...r, superseded: true };
   const knob = stepping && app.isPlaying();
-  if (!knob && (app.isPlaying() || app.pendingPlayer)) app.stop();
+  if (!knob && (app.isPlaying() || app.isStarting())) app.stop();
   app.setProgram(r.text, { name: r.name || `${req.genre} ${req.seed}`, cid: r.cid });
   if (onProgram) onProgram(r);
   if (r.ok) await app.play(knob ? 'eval' : 'load');
@@ -84,6 +89,10 @@ export function generateBody(panels) {
   const insert = h('button', { type: 'button', class: 'tb', id: 'gen-insert', title: 'Put this gen@2 call at the editor\'s caret' }, 'Insert as reference');
 
   let preview = null; // the generated answer for the current inputs (not yet in the editor)
+  // a Generate & play (or the dice) on its way, until its track plays: the two say so (aria-disabled, never `disabled`, which
+  // would drop a keyboard user's focus to the page) and take no second press
+  let going = false;
+  const setGoing = (on) => { going = on; for (const b of [go, dice]) b.setAttribute('aria-disabled', String(on)); };
 
   // a loop length always loops: the Ending select shows it and is off
   const syncEnding = () => {
@@ -145,8 +154,7 @@ export function generateBody(panels) {
     // this generation takes the seed: the next press rolls a new one unless the seed is typed or stepped again, also while
     // this one is still on its way
     st.pinned = false;
-    go.disabled = true;
-    dice.disabled = true;
+    setGoing(true);
     const noteMade = (r, playing) => {
       st.made = { cid: r.cid, ok: !!r.ok, genre: r0.genre, seed: r.seed || r0.seed, generator: r.generator || 'seeded', playing };
       showMade();
@@ -155,13 +163,12 @@ export function generateBody(panels) {
       // the line is written in the same turn as the program (setProgram's genFollow has just cleared the old one), not once the
       // sound has started: a line that came back later pushed Advanced down under a pointer on its way to +1 or Insert
       const r = await generateAndPlay(app, r0, { stepping, answer: preview, onProgram: (p) => noteMade(p, !!p.ok) });
-      noteMade(r, app.isPlaying() || !!app.pendingPlayer);
+      if (!r.superseded) noteMade(r, app.isPlaying() || !!app.pendingPlayer); // a newer press owns the line
     } catch (e) {
       const d = describeError(e);
       status.replaceChildren(h('div', { class: 'err' }, d.title, ...(d.lines.length ? [h('pre', {}, d.lines.join('\n'))] : [])));
     } finally {
-      go.disabled = false;
-      dice.disabled = false;
+      setGoing(false);
     }
   };
 
@@ -182,12 +189,12 @@ export function generateBody(panels) {
   seed.addEventListener('change', refresh);
   seed.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step(e.key === 'ArrowUp' ? 1 : -1); }
-    else if (e.key === 'Enter') { e.preventDefault(); st.pinned = true; refresh(); generate(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (going) return; st.pinned = true; refresh(); generate(); }
   });
   prev.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
-  dice.addEventListener('click', () => { seed.value = randomSeed(); st.pinned = false; refresh(); generate(); });
-  go.addEventListener('click', () => { seed.value = seedToUse({ seed: seed.value, pinned: st.pinned }); refresh(); generate(); });
+  dice.addEventListener('click', () => { if (going) return; seed.value = randomSeed(); st.pinned = false; refresh(); generate(); });
+  go.addEventListener('click', () => { if (going) return; seed.value = seedToUse({ seed: seed.value, pinned: st.pinned }); refresh(); generate(); });
   section.addEventListener('change', refreshParts);
   part.addEventListener('change', refreshParts);
   insert.addEventListener('click', () => {
