@@ -245,6 +245,21 @@ struct Style {
     drive: f64,
 }
 
+/// The master's level and drive (a style may drive harder), fitted with listen.
+const MASTER_LEVEL: f64 = 0.85;
+const MASTER_DRIVE: f64 = 0.45;
+
+/// The master level a style's beat wants (fitted with listen on its kit: the 808 slides and claps of house, screwed and
+/// half-time peak harder).
+fn master_level(style: &str) -> f64 {
+    match style {
+        "house" => 0.55,
+        "screwed" | "dubstep" => 0.6,
+        "jersey" => 0.75,
+        _ => MASTER_LEVEL,
+    }
+}
+
 const FOUR: &str = "x...x...x...x...";
 const BACKBEAT: &str = "....x.......x...";
 const HALF: &str = "........x.......";
@@ -1139,7 +1154,7 @@ pub fn flip(req: &FlipRequest) -> Result<Flipped, String> {
                 }
                 let mv = next_move(moves_used);
                 moves_used += 1;
-                let mut body = vec![format!("deck A: melody {mel} oct=3 inst=fm-bell vel=20..30"), format!("deck A: sing \"{line}\" on melody bars={bars} voice={voice}")];
+                let mut body = vec![format!("deck A: melody {mel} oct=5 inst=fm-bell vel=8..12"), format!("deck A: sing \"{line}\" on melody bars={bars} voice={voice}")];
                 if built && energy == Energy::Full {
                     body.push("master: filter off".to_string());
                 }
@@ -1217,8 +1232,13 @@ pub fn flip(req: &FlipRequest) -> Result<Flipped, String> {
     let mut beat_lets = String::new();
     beat.lets(&mut beat_lets);
     text.push_str(&beat_lets);
-    if st.drive > 0.0 {
-        let _ = writeln!(text, "master: drive {}", st.drive);
+    // the master: a level and a little drive to round the peaks (BeatScript has no limiter), fitted with listen so the beat
+    // lands near -14 LUFS with its true peak under -1 dBTP
+    let _ = writeln!(text, "master: level {}", master_level(st.id));
+    let _ = writeln!(text, "master: drive {}", st.drive.max(MASTER_DRIVE));
+    if lyrics {
+        // the sung line keeps the low end to the bass
+        let _ = writeln!(text, "deck A: filter hp 150");
     }
     if !lyrics {
         // the booth starts clean: what a set before it left on the decks (a pitch fader, a filter, the vocoder, a key lock) would

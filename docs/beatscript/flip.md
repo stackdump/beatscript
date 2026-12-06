@@ -21,7 +21,8 @@ the style, the speed, the arrangement and the effects so the flip works) and the
 2. **Know its key.** Measure it: the booth shows a sample deck's detected key, and `djctl key` prints it. If you only have a
    guess, check by ear against a pad in that key.
 3. **Flip it.** Call the MCP `flip` tool with the phrases (the text `beatscript phrases` printed), the key and a style. You can also
-   run `beatscript flip --phrases crank.cues --key am --style trap`. It returns the program, its warnings and what it chose: the
+   run `beatscript flip --phrases crank.cues --key am --style trap`, or in one step from the WAV you have,
+   `beatscript flip --wav vocals.wav --name crank --style trap`, which measures the CID, phrases and key itself. It returns the program, its warnings and what it chose: the
    tempo, the speed, the key the vocal is heard in, and each section with its phrase and its end move.
 4. **Check, listen, play.** `check` it. The key-follow warning lives in `check`. The beat side (deck B) can be measured with
    `listen`, but the vocal only plays in the booth: load the program there, since a browser tab has no sample deck.
@@ -204,7 +205,10 @@ It answers `text` (the program), `bpm`, `source_bpm`, `grid_bpm`, `ratio`, `spee
 checks, its CID and its warnings). Nothing is stored.
 
 `beatscript flip --phrases crank.cues --key am --style trap [--speed …] [--seed …] [--beat-key …] [--json]` prints the program
-(warnings on stderr). `--lyrics words.txt --voice choir-aah` takes the CC0 route.
+(warnings on stderr). `--wav vocals.wav --name crank` measures the vocal itself: its CID is the sha256 of the file (an
+`audio` value: one file, as the booth names it), its phrases are what `beatscript phrases` would print, and its key is detected
+(unless `--key` says it). Add `--bpm` and `--offset` when the beat finder misses the grid. The file is read, never sent anywhere.
+`--lyrics words.txt --voice choir-aah` takes the CC0 route.
 
 ### What a flip writes
 
@@ -214,7 +218,9 @@ checks, its CID and its warnings). Nothing is stored.
   `hats`, `hats_roll`, `bassline` (degrees of the key, so it follows `key`) and `chords` (numerals).
 - `section intro` (hats and the pad behind a low-pass sweep), a section per phrase (the cue and the section share a name), `build`
   before the first hook, and `outro` (a sweep down and a tape stop). Then `arrange` in that order.
-- Only lines that already exist: the audio notation (docs/beatscript/audio.md), part lines, `master:` filters, `macro` lines and
+- A master `level` and `drive` fitted with `listen` per style, so the beat lands near -14 LUFS with its peaks rounded (BeatScript
+  has no limiter). On the CC0 route the sung deck is high-passed at 150 Hz, which leaves the low end to the bass.
+- Only lines that already exist: the audio notation (docs/beatscript/audio.md), part lines, `master:` filters, level and drive, `macro` lines and
   `do` calls. Nothing new is lowered.
 
 ### Key-follow in `check`

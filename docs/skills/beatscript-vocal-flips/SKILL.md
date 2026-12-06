@@ -22,6 +22,8 @@ full guide is `flip` with `guide: true`, the MCP resource `beatscript://guides/v
 
 1. **Get the facts.** Ask for what `beatscript phrases vocals.wav --name NAME` printed (the cue lines and the `# let` line), and the
    vocal's key as the booth or `djctl key` measured it. Do not guess the key: a wrong key is the commonest bad flip.
+   With a shell and the WAV, `beatscript flip --wav vocals.wav --name NAME --style trap` measures the CID, phrases and key in one
+   step.
 2. **Read the vocal.**
    - Rap and chant flip easiest. A sung melody needs its key matched exactly, and a varispeed shows every cent of detune.
    - Dense verses want a sparse beat. A sparse hook can carry a full drop.
