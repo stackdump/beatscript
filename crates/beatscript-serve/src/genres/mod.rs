@@ -290,12 +290,41 @@ fn parts(c: &Compiled) -> impl Iterator<Item = &djlive::compile::PartIr> {
 
 const DRUM_ROLES: &[&str] = &["kick", "snare", "hihat", "clap", "drums", "perc", "tom", "ride", "crash", "cymbal", "open-hat", "rim"];
 
+/// The root (as a pitch class) of a chord stacked in thirds, in any voicing: the one note of `tones` (pitch classes) above
+/// which the others are a third, at most a fifth (diminished over a minor third, augmented over a major one) and at most a
+/// seventh (a sixth only as a diminished seventh's, so C E G A is A minor seventh, not C sixth). None for fewer than three
+/// notes, for notes that stack from no note or from more than one (an augmented triad or a diminished seventh is the same
+/// chord on each of its notes), and for a chord that is not built in thirds.
+fn tertian_root(tones: &BTreeSet<i64>) -> Option<i64> {
+    if tones.len() < 3 || tones.len() > 4 {
+        return None;
+    }
+    let stacks = |r: i64| {
+        let rel: Vec<i64> = tones.iter().map(|t| (t - r).rem_euclid(12)).filter(|x| *x != 0).collect();
+        let third: Vec<i64> = rel.iter().copied().filter(|x| matches!(x, 3 | 4)).collect();
+        let fifth: Vec<i64> = rel.iter().copied().filter(|x| matches!(x, 6..=8)).collect();
+        let seventh: Vec<i64> = rel.iter().copied().filter(|x| matches!(x, 9..=11)).collect();
+        if third.len() != 1 || fifth.len() > 1 || seventh.len() > 1 || third.len() + fifth.len() + seventh.len() != rel.len() {
+            return false;
+        }
+        let fifth_ok = matches!((third[0], fifth.first()), (_, None) | (3, Some(6 | 7)) | (4, Some(7 | 8)));
+        let seventh_ok = match seventh.first() {
+            Some(9) => third[0] == 3 && fifth == [6],
+            _ => true,
+        };
+        fifth_ok && seventh_ok
+    };
+    let roots: Vec<i64> = tones.iter().copied().filter(|r| stacks(*r)).collect();
+    (roots.len() == 1).then(|| roots[0])
+}
+
 /// The scale degrees (1-based) the program's harmony moves through, chord by chord: each chord a `harmony` part strikes
-/// (its notes at one step), in the order of the bar, as the degree whose triad the notes are (in any voicing:
-/// `voice-lead` turns chords over, and a chord's lowest note is then its third or its fifth), else the degree of the
-/// lowest note. A bar's first hit counts even when it is one note; a lone note later in the bar is a line moving over
-/// the chord, not a new chord. The same chord struck again in a bar is not counted twice in a row. Without a harmony
-/// part, a `bass` part's first hit of each bar. None without a key or without such a part.
+/// (its notes at one step), in the order of the bar, as the degree whose triad the notes are, else the degree of the
+/// root of a chord stacked in thirds (a seventh chord, or a triad from outside the key such as minor's major V), in any
+/// voicing (`voice-lead` turns chords over, and a chord's lowest note is then its third, fifth or seventh), else the
+/// degree of the lowest note. A bar's first hit counts even when it is one note; a lone note later in the bar is a line
+/// moving over the chord, not a new chord. The same chord struck again in a bar is not counted twice in a row. Without a
+/// harmony part, a `bass` part's first hit of each bar. None without a key or without such a part.
 pub fn degrees(c: &Compiled) -> Option<Vec<u32>> {
     let key = c.key?;
     let iv = key.intervals();
@@ -303,9 +332,11 @@ pub fn degrees(c: &Compiled) -> Option<Vec<u32>> {
     let pc = |note: u8| (i64::from(note) - i64::from(key.tonic)).rem_euclid(12);
     let degree = |at: &[u8]| -> Option<u32> {
         let tones: BTreeSet<i64> = at.iter().map(|x| pc(*x)).collect();
+        let of = |p: i64| iv.iter().position(|x| x.rem_euclid(12) == p);
         let triad = (0..n).find(|d| tones == [0, 2, 4].iter().map(|k| iv[(d + k) % n].rem_euclid(12)).collect::<BTreeSet<i64>>());
-        let low = at.iter().min().map(|x| pc(*x));
-        triad.or_else(|| low.and_then(|l| iv.iter().position(|x| x.rem_euclid(12) == l))).map(|d| d as u32 + 1)
+        let stacked = || tertian_root(&tones).and_then(of);
+        let low = || at.iter().min().map(|x| pc(*x)).and_then(of);
+        triad.or_else(stacked).or_else(low).map(|d| d as u32 + 1)
     };
     let pick = |role: &str, every_chord: bool| -> Vec<u32> {
         let mut out = Vec::new();

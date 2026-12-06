@@ -104,7 +104,7 @@ of a BeatScript 2 program means what it meant before, and plays the same.
   `/context/v1.jsonld`.
 - **The generators.** `gen@1` and `gen@2` print what they always printed, byte for byte (BeatScript 1, so their pins hold);
   `gen@3` is `gen@2`'s program written in BeatScript 2, its version line first; `gen@4` is `gen@3`'s with the acid genre's
-  bass on the 303 (`inst=acid-bass`).
+  bass on the 303 (`inst=acid-bass`); `gen@5`, the default, writes each genre's conventions out (below, "Call the generator: `gen@v`").
 
 ## Two halves: structure and engine
 
@@ -1412,14 +1412,22 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   filter and reverb (so the pass after the wrap sounds as the first), main sections 16 bars and the others 8, and the arrange
   ending in `loop` (`#! length: loop` in the header; BeatScript 2, generator 3 and later). A call has no `length=loop`: the
   loop's sections are the standard song's, so its parts are named by the standard song's calls.
-- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, `gen@3` is `seeded@3` and `gen@4` is `seeded@4` (a generated
+- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@5`, `seeded@5` (a generated
   program's `#! generator:` line). A bare `gen` is `gen@2`, and the canonical text writes the version, so it is in the CID (a
   `#! seeds:` line is a comment, and is not). Every version stays callable: a generator that would print another program for the
   same inputs is a new version, and the old one is kept as it was. `gen@3` is `gen@2`'s program in BeatScript 2 (its version
   line first, "Versions"); `gen@4` is `gen@3`'s program with the acid genre's bass on the 303 (`inst=acid-bass`, where 3 had
   no acid voice to pick and wrote `sub-bass`), every other genre's the same but its `#! generator:` line; `gen@1` and `gen@2`
-  still print BeatScript 1, byte for byte. The tests pin what a sample of calls
-  resolves to.
+  still print BeatScript 1, byte for byte. `gen@5` (the default from 2026-12-05) is a new generator, written to read and sound
+  like the programs assistants write with check and listen: each genre's own drum patterns written out (a house four on the
+  floor and offbeat hats, a dnb two-step, a one drop, a trap half-time), a bass figure that leaves the kick its beat, chords
+  from a bank of the genre's progressions that start at home (a 12-bar blues, ii-V-I in jazz and bossa, no rotated
+  progressions), held pads and comping stabs with `voice-lead=on`, a four-bar hook built as a motif, its sequence and an
+  answer that comes home, a song's sections (intro, verse or groove, build, drop or chorus, breakdown or bridge, outro) with
+  filter sweeps and level ramps between them, and a master level and `master: drive` fitted to each genre with listen
+  (it lands near -14 LUFS with its true peak under -1 dBTP). It never transposes by
+  semitones, writes no `markov` or `def`, and keeps a pentatonic or blues key's hook on that scale's notes. The tests pin
+  what a sample of calls resolves to.
 - **It fits the program**: unless the call says its own `bpm=` or `key=`, it is generated at the program's `tempo` and in its
   `key`, so two seeds crossed with `morph` or `xfer` never clash. `check` says so at the call, with the CID: `gen@2 techno seed=42
   section=drop part=bass -> z4EB... (seeded@2): generated in the program's key am and at its tempo 124`. The fitting is part of

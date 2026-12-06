@@ -3,6 +3,35 @@
 
 ## Unreleased
 
+### The seeded generator's version 5: each genre's conventions, written out (2026-12-05)
+- **`seeded@5` is the default** (`gen@5`, MCP `generate`, `POST /api/generate`, the compose and generate panels). It was written
+  to read and sound like the programs assistants write with check and listen, after measuring where `seeded@4` differed from
+  them. It writes each genre's own patterns out: the drums as plain step patterns with one fill bar in eight, a bass figure
+  that leaves the kick its beat (a house offbeat, a dnb roller, a one drop's skank), chords from a bank of the genre's
+  progressions that starts on the tonic (a 12-bar blues, ii-V-I in jazz and bossa, I-IV vamps in funk), held pads and
+  comping stabs with `voice-lead=on`, a four-bar hook built as a motif, its sequence on the next chord and an answer that
+  comes home, a song's sections (intro, groove or verse, build, drop or chorus, breakdown or bridge, outro) with filter
+  sweeps and level ramps between them, and a master level and `master: drive` fitted to each genre with listen, so a song
+  lands near -14 LUFS with its true peak under -1 dBTP.
+- Its progressions are the genre's conventional ones and sit close to the ontology's (no `check` style note on any of 23 genres
+  x 30 seeds): techno is written in a minor key by default (C minor, i VII: the table's C major turned the ontology's 1 7
+  into a diminished vii°), drum and bass leaves out i iv VII III (and its chords sit an octave higher, out of the snare's
+  low band), and jazz's dorian vamp is a turnaround (i7 viø7 iiø7 V7).
+- `check`'s genre style note reads a seventh chord, or a chord from outside the key (minor's major V), by its root in any
+  voicing (the note the others stack in thirds from: C E G A is A minor seventh), where it read the lowest note: a voice-led
+  `<i7 VII7 VImaj7 VII7>` is 1 7 6 7 again, not 1 2 3 2.
+- What it no longer writes: `markov` leads, `def` grooves, `evolve` blocks with semitone transposes, rotated progressions,
+  euclid patterns for every drum, two-step pad stabs, and a bass on every kick.
+- Measured on 552 programs (23 genres, seeds 1 to 6, every length) against 84 assistant-written programs: `check` warnings 3
+  to 0 a program (the assistants': 0), bass notes on the kick 50% to 30% (26%), fill bars 62% to 30%, bars that change from
+  the bar before 66% to 52% (39%), new material in the second half 20% to 38% (40%), a standard song 112 bars to 88 (72).
+- listen over 138 standard songs (every genre, seeds 1 to 6): warnings a song 2.19 to 0.18 (the assistants': 2.13), no
+  clipping and two true peaks over -1 dBTP in the 138 (seeded@4 clipped in most genres), the loudness median -14.3 LUFS,
+  sections that differ in loudness as the assistants' do (5.6 LU from the quietest to the loudest; theirs 5.4, seeded@4's
+  3.9). No genre warns more than it did under seeded@4; ambient stays quiet (about -17 LUFS).
+- **Every version stays callable**: `gen@1` to `gen@4` print what they always printed, so a stored program, a seed's CID and a
+  radio station built on them do not move.
+
 ### The seeded generator's `loop` length (2026-12-05)
 - **`length=loop`**: a program made to repeat seamlessly. It is the standard song for the same genre and seed (the same material
   and section bodies) with its intro and outro left out, each section once in the blueprint's order so the last flows back into

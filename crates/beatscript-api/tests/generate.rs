@@ -106,9 +106,48 @@ fn a_swung_genre_prints_its_swing_in_every_version() {
 
 #[test]
 fn reads_like_beatscript() {
-    let out = generate(&req("techno", "1234")).unwrap();
+    // seeded@4: euclid lets, a def for the groove, markov leads
+    let out = beatscript_api::generate::generate_version(4, &req("techno", "1234")).unwrap();
     for needle in ["let pulse = e(", "arp(", "voice-lead", "markov(", "def groove(", "section ", "arrange ", " -> ", "every(4, [fill]"] {
         assert!(out.text.contains(needle), "missing {needle:?} in\n{}", out.text);
+    }
+    // seeded@5: the genre's patterns written out, a hook of four bars, no markov, no def
+    for (g, needles) in [
+        ("house", &["let four = x ~ ~ ~ x", "let backbeat = ", "let chords = <i", "let hook1 = ", "let hook = <hook1 hook2 hook3 hook4>", "let roll = <x*2", "len=16", "voice-lead=on", "master: filter hp ", " -> ", "slow(hook1, 2)", "section drop 16 bars"][..]),
+        ("trance", &["let arps = <arp(i, ", "inst=trance-lead", "section breakdown "][..]),
+        ("blues", &["let chords = <I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7>", "let motif = ", "section verse 12 bars"][..]),
+        ("jazz", &["section head 8 bars", "section bridge 8 bars", "section solo 16 bars"][..]),
+    ] {
+        let out = generate(&req(g, "1234")).unwrap();
+        for needle in needles {
+            assert!(out.text.contains(needle), "{g}: missing {needle:?} in\n{}", out.text);
+        }
+        for absent in ["markov(", "def ", "evolve", "macro "] {
+            assert!(!out.text.contains(absent), "{g}: {absent:?} in\n{}", out.text);
+        }
+    }
+}
+
+/// seeded@5's progressions start at home: the first chord of every genre's `chords` is the tonic (i or I, with or without
+/// a seventh), or, in jazz and bossa, a ii-V that reaches it on the third chord. Every genre has a hook, and no line
+/// transposes by semitones (which leaves the key) or thins a pitched part by chance (`degrade` keys its draws on the pitch,
+/// so a `key` line would change the rhythm).
+#[test]
+fn seeded_5_starts_at_home_and_its_hook_answers() {
+    let tonic = |c: &str| matches!(c, "i" | "I" | "i7" | "I7" | "Imaj7" | "i9");
+    for g in genres() {
+        for seed in ["1", "2", "3", "77", "dusk"] {
+            let out = generate(&req(&g, seed)).unwrap();
+            let chords = out.body.lines().find_map(|l| l.strip_prefix("let chords = <")).unwrap_or_else(|| panic!("{g} {seed}: no chords"));
+            let seq: Vec<&str> = chords.trim_end_matches('>').split(' ').collect();
+            let two_five = matches!(g.as_str(), "jazz" | "bossa") && seq[0].starts_with("ii") && seq[1].starts_with('V') && tonic(seq[2]);
+            assert!(tonic(seq[0]) || two_five, "{g} {seed}: starts on {}", seq[0]);
+            assert!(out.body.contains("let hook = <"), "{g} {seed}: no hook");
+            assert!(!out.body.contains("transpose"), "{g} {seed}: a semitone transpose leaves the key");
+            for l in out.body.lines().filter(|l| l.contains("melody ") || l.contains("bass ") || l.contains("harmony ")) {
+                assert!(!l.contains("degrade("), "{g} {seed}: {l}");
+            }
+        }
     }
 }
 
@@ -211,7 +250,15 @@ fn a_section_that_says_its_own_key_moves_as_a_whole() {
 #[test]
 fn the_chords_and_the_arps_say_no_pitch() {
     for g in genres() {
-        let out = generate(&req(&g, "5")).unwrap();
+        let out = beatscript_api::generate::generate_version(4, &req(&g, "5")).unwrap();
+        let v5 = generate(&req(&g, "5")).unwrap();
+        for l in v5.body.lines().filter(|l| l.starts_with("let ")) {
+            // every pitch is a degree, a numeral or an arp of a numeral: no note names, no chord symbols
+            let rhs = l.split_once(" = ").map_or("", |(_, r)| r);
+            assert!(!rhs.contains("chord(") && !rhs.contains("markov("), "{g}: {l}");
+            assert!(!rhs.split(|c: char| !c.is_ascii_alphanumeric() && c != '#').any(|w| w.len() >= 2 && matches!(w.as_bytes()[0], b'a'..=b'g') && w[1..].chars().all(|c| c.is_ascii_digit() || c == '#')), "{g}: a note name in {l}");
+        }
+        assert!(v5.body.contains("harmony ") && v5.body.contains("voice-lead=on"), "{g}");
         for l in out.body.lines().filter(|l| l.starts_with("let chords") || l.starts_with("let arps") || l.starts_with("let lead")) {
             assert!(!l.contains("chord(") && !l.contains("markov(a") && !l.contains("markov(c") && !l.contains("markov(d") && !l.contains("markov(e") && !l.contains("markov(f") && !l.contains("markov(g") && !l.contains("markov(b"), "{g}: {l}");
         }
@@ -292,7 +339,7 @@ fn loop_length_is_a_seamless_loop_for_every_genre() {
             let f = JsonValue::parse(&beatscript_api::fmt_json(&out.text)).unwrap();
             let canon = f.get("canonical").and_then(JsonValue::as_str).unwrap().to_string();
             assert_eq!(canon, format!("{}{}", djlive::version::CANONICAL_HEAD, out.body), "{g} {seed}: not canonical");
-            // ending=loop says the same; generator 4 is the default
+            // ending=loop says the same; generator 5 is the default
             assert_eq!(generate(&GenRequest { ending: "loop".into(), ..r.clone() }).unwrap().text, out.text);
             assert_eq!(generate_version(GENERATOR_VERSION, &r).unwrap().text, out.text);
         }
@@ -310,9 +357,10 @@ fn loop_length_refusals_and_its_parts_call() {
     assert!(generate_version(3, &r).is_ok());
     let g = generate(&r).unwrap();
     let c = cid(&g.text);
-    assert_eq!(gen_call(4, &r, &g, &c), None, "gen@N has no loop length");
-    assert_eq!(loop_parts_call(4, &r, &g).as_deref(), Some("gen@4 techno seed=42"));
-    let parts = beatscript_api::generate::parts_of(&g.text, "gen@4 techno seed=42", true, Some("bass"), None).unwrap();
+    assert_eq!(gen_call(5, &r, &g, &c), None, "gen@N has no loop length");
+    assert_eq!(loop_parts_call(5, &r, &g).as_deref(), Some("gen@5 techno seed=42"));
+    assert_eq!(loop_parts_call(4, &r, &generate_version(4, &r).unwrap()).as_deref(), Some("gen@4 techno seed=42"));
+    let parts = beatscript_api::generate::parts_of(&g.text, "gen@5 techno seed=42", true, Some("bass"), None).unwrap();
     assert!(parts[0].let_text.is_some(), "{:?}", parts[0]);
     let j = JsonValue::parse(&beatscript_api::generate_json(r#"{"genre":"house","seed":5,"length":"loop"}"#)).unwrap();
     assert_eq!(j.get("ok").and_then(JsonValue::as_bool), Some(true));

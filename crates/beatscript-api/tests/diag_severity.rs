@@ -4,7 +4,7 @@
 //! severity info, and its evolving sections say `stop when gen == 5` in 24 bars. It used to check as `warnings: 3` and its
 //! evolve summary claimed a tail of 26 generations (104 bars) and a cycle of 4 the section never reaches.
 
-use beatscript_api::generate::{generate, GenRequest};
+use beatscript_api::generate::{generate_version, GenRequest};
 use djengine::json::JsonValue;
 
 const REPRO_CID: &str = "z4EBG9j1GNdChBUSszyidKRiLZEL5vECeFGppDFeu2eZXEDqUUT";
@@ -21,8 +21,9 @@ fn evolve(r: &JsonValue) -> Vec<String> {
     r.get("evolve").and_then(JsonValue::as_array).unwrap().iter().map(|e| e.as_str().unwrap().to_string()).collect()
 }
 
+/// seeded@4 made the repro (the current generator writes no `evolve`).
 fn repro() -> String {
-    let g = generate(&GenRequest { genre: "trap".into(), bpm: Some(140.0), key: "dm".into(), length: "long".into(), seed: "38953".into(), ending: String::new() }).unwrap();
+    let g = generate_version(4, &GenRequest { genre: "trap".into(), bpm: Some(140.0), key: "dm".into(), length: "long".into(), seed: "38953".into(), ending: String::new() }).unwrap();
     g.text
 }
 

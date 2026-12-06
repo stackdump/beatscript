@@ -12,6 +12,7 @@ pub mod cheatsheet;
 pub mod diff;
 pub mod generate;
 pub mod generate_v1;
+pub mod generate_v5;
 pub mod highlight;
 pub mod known;
 pub mod report;

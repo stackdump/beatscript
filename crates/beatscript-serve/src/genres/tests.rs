@@ -302,9 +302,18 @@ fn degrees_see_through_voice_leading() {
     assert_eq!(one("key am\ndeck B: harmony [a3,c4,f4]"), [6], "VI, first inversion");
     assert_eq!(one("key c\ndeck B: harmony [e3,g3,c4,e4]"), [1], "I, a note doubled");
     assert_eq!(one("key c\ndeck B: harmony [g3,c4,e4]"), [1], "I, second inversion");
-    // notes that are no triad of the key are read by their lowest, as before
+    // a seventh chord, or a triad from outside the key, is read by the note it stacks in thirds from, in any voicing
     assert_eq!(one("key c\ndeck B: harmony [c3,e3,g3,b3]"), [1], "a seventh chord");
+    assert_eq!(one("key am\ndeck B: harmony [c3,e3,g3,a3]"), [1], "i7 with its third lowest: A minor seventh, not C sixth");
+    assert_eq!(one("key am\ndeck B: harmony [b2,d3,f3,g3]"), [7], "VII7 with its third lowest");
+    assert_eq!(one("key am\ndeck B: harmony [e3,f3,a3,c4]"), [6], "VImaj7 with its seventh lowest");
+    assert_eq!(one("key am\ndeck B: harmony [g#3,b3,e4]"), [5], "minor's major V, first inversion");
+    assert_eq!(one("key am\ndeck B: harmony [g#3,b3,d4,e4]"), [5], "V7, first inversion");
+    assert_eq!(one("key cm\ndeck B: harmony [f3,g#3,c4,d4]"), [2], "iiø7 with its third lowest");
+    assert_eq!(one("key cm\ndeck B: harmony [f#3,a3,c4,d4]"), [2], "II7 (a secondary dominant) with its third lowest");
+    // a chord that stacks from no note (or from every note) is read by its lowest, as before
     assert_eq!(one("key c\ndeck B: harmony [d3,g3]"), [2], "two notes");
+    assert_eq!(one("key c\ndeck B: harmony [c3,f3,g3]"), [1], "a suspended chord");
     assert_eq!(one("key c\ndeck B: bass c2 ~ ~ ~"), [1]);
 }
 

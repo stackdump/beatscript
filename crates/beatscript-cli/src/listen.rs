@@ -1665,6 +1665,27 @@ mod tests {
         assert!(driven < dry / 4.0, "drive 1 should take the clipping away (the first hit, before its switch fades in, is clean of it): {dry} -> {driven}");
     }
 
+    /// The seeded generator's version 5 is written to sound like the programs assistants polish with listen: its standard song
+    /// for a spread of genres warns no more than the median of 84 assistant-written programs (2 warnings), and no more than
+    /// version 4's song for the same genre and seed (the gate a new version passes before it is the default). Whole songs,
+    /// about ten seconds each in a release build: run with `cargo test --release`.
+    #[test]
+    #[cfg_attr(debug_assertions, ignore = "renders whole songs: cargo test --release")]
+    fn seeded_5_warns_no_more_than_the_assistants_median_or_seeded_4() {
+        const ASSISTANTS_MEDIAN: usize = 2;
+        let lo = ListenOptions { max_bars: 128, budget_seconds: 240.0, ..ListenOptions::default() };
+        for genre in ["house", "techno", "trance", "dnb", "dubstep", "synthwave", "lofi", "reggae", "jazz", "blues", "metal", "ambient"] {
+            let req = beatscript_api::GenRequest { genre: genre.into(), seed: "1".into(), ..Default::default() };
+            let heard = |v: u32| {
+                let g = beatscript_api::generate::generate_version(v, &req).unwrap_or_else(|e| panic!("seeded@{v} {genre}: {e}"));
+                ids(&listen(&g.text, &lo).unwrap_or_else(|e| panic!("seeded@{v} {genre}: {e:?}")))
+            };
+            let (v4, v5) = (heard(4), heard(5));
+            assert!(v5.len() <= ASSISTANTS_MEDIAN, "seeded@5 {genre} seed 1 warns {v5:?}");
+            assert!(v5.len() <= v4.len(), "seeded@5 {genre} seed 1 warns {v5:?}, more than seeded@4's {v4:?}");
+        }
+    }
+
     /// A switch of the control deck (`~ control off`, docs/beatscript/ext-control.md) changes the render: the section's `mix` that takes
     /// deck B down fires in the first play and is held back in the second, so B is silent in one and heard in the other, and
     /// listen names the held-back call on the section that plays without it.
