@@ -77,7 +77,8 @@ const REACH = `(async () => {
 })()`;
 
 const PALETTE_TABS = ['Settings', 'Blocks', 'Deck', 'Parts', 'Patterns', 'Params', 'Mix', 'Notes'];
-const LONG_STATUS = 'render · rendering 100% · bar 128/128';
+// the longest status the bar shows: a render's progress (its detail, `render · rendering 100% · bar 128/128`, is the title)
+const LONG_STATUS = 'loading 100%';
 
 let failed = 0;
 const findings = [];

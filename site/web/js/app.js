@@ -16,7 +16,7 @@ import { RenderPlayer, RenderSource, RenderCache } from './render-player.js';
 import { headerModel, programName, arrangePlay, arrangeLabel } from './header-model.js';
 import { readProgramView, defineProgramView } from './program-ld.js';
 import { reportedMixer } from './mixer-model.js';
-import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT } from './source-model.js';
+import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT, transportStatus, sourceNote } from './source-model.js';
 import { describeError, diagLine, diagDetails, summary, ApiError, severityKind, isProblem, problemBadge } from './errors.js';
 import { suggestionsFor } from './suggest.js';
 import { h, debounce, fmtTime, shortCid, accountKind, mapCaret, clamp, CID_RE, MAX_LOAD_TEXT, trunc, cleanName, isLoopbackHost, marksPrivate } from './util.js';
@@ -161,7 +161,7 @@ export class App {
   }
 
   dom() {
-    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-engine', 'src-stream', 'src-render', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more', 't-source-sel'];
+    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
     this.el = {};
     for (const id of ids) this.el[id] = $(id);
     this.lights = [...this.el['h-phrase'].children];
@@ -219,8 +219,13 @@ export class App {
       if (name && exampleGroup(name) === 'learn') this.showCode({ remember: false });
       this.loadExample(name);
     });
-    for (const b of el['t-source'].querySelectorAll('button')) b.addEventListener('click', () => this.setSourcePref(b.dataset.src));
-    el['t-source-sel'].addEventListener('change', () => this.setSourcePref(el['t-source-sel'].value));
+    // the sound settings: the gear opens them over the bar; a click elsewhere or Esc closes them
+    // (a choice of one: the chosen button again changes nothing; setSourcePref's toggle is for the hints that offer a source)
+    for (const b of el['t-source'].querySelectorAll('button')) b.addEventListener('click', () => { if (b.dataset.src !== this.sourcePref) this.setSourcePref(b.dataset.src); });
+    el['btn-sound'].addEventListener('click', () => this.setSoundSettings(el['t-set'].hidden));
+    document.addEventListener('pointerdown', (e) => {
+      if (!el['t-set'].hidden && !el['t-set'].contains(e.target) && !el['btn-sound'].contains(e.target)) this.setSoundSettings(false, false);
+    }, { capture: true });
     // the render's own transport: pause, a seek bar, loop (shown while a render plays)
     el['rd-pause'].addEventListener('click', () => {
       const p = this.player;
@@ -300,6 +305,19 @@ export class App {
     } else if (refocus && more.contains(document.activeElement)) b.focus({ preventScroll: true });
   }
 
+  /** Open or close the sound settings (the gear); on open the focus goes to the chosen source, on close (by key) back to the gear. */
+  setSoundSettings(open, refocus = true) {
+    const set = this.el['t-set'];
+    const b = this.el['btn-sound'];
+    set.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+    if (open) {
+      this.updateTransport();
+      const cur = set.querySelector('button[aria-pressed="true"]:not(:disabled)') || set.querySelector('button:not(:disabled)');
+      if (cur) cur.focus({ preventScroll: true });
+    } else if (refocus && set.contains(document.activeElement)) b.focus({ preventScroll: true });
+  }
+
   /** Fit the transport to its width again (its status words changed): on the next frame, or now. */
   fitTransport(now = false) {
     if (!this.fit) return;
@@ -317,7 +335,8 @@ export class App {
     } else if (e.key === 'Escape') {
       // in Blocks, Escape on a focused piece steps back out of it (blocks.js), and nothing else
       if (this.blocks && this.blocks.shown && this.blocks.focus != null && e.target === this.blocks.canvas) return;
-      if (this.el['btn-menu'].getAttribute('aria-expanded') === 'true') this.setMenu(false);
+      if (!this.el['t-set'].hidden) this.setSoundSettings(false);
+      else if (this.el['btn-menu'].getAttribute('aria-expanded') === 'true') this.setMenu(false);
       else if (!this.el.drawer.hidden || this.pop) this.closePanel();
       else this.stop();
     } else if (mod && e.key === '.') {
@@ -1422,13 +1441,12 @@ export class App {
     el['btn-mark'].hidden = !playing || this.record || !(this.driver && this.driver.evalCid);
     const eng = this.engineSrc ? 'ready' : this.engineState;
     const pending = this.pendingPlayer && this.pendingPlayer.kind === 'render' ? this.pendingPlayer : null;
-    const kind = pending ? 'render' : playing ? this.driver.kind : this.sourcePref === 'auto' ? (this.engineSrc ? 'engine' : 'stream') : this.sourcePref;
+    // the sound settings (behind the gear): the person's choice is the pressed one, auto by default; what plays is said below it
     const be = el['src-engine'];
     const bs = el['src-stream'];
     const br = el['src-render'];
-    be.setAttribute('aria-pressed', String(kind === 'engine'));
-    bs.setAttribute('aria-pressed', String(kind === 'stream'));
-    br.setAttribute('aria-pressed', String(kind === 'render'));
+    for (const b of [el['src-auto'], be, bs, br]) b.setAttribute('aria-pressed', String(b.dataset.src === this.sourcePref));
+    this.setText(el['t-src-note'], sourceNote(this.sourcePref));
     br.disabled = !this.canRender(null);
     br.title = br.disabled ? 'Rendering here needs the language module' : 'Render the whole track in this browser first, then play it as one audio file: no live engine, no stutter';
     const rp = playing && this.player && this.player.kind === 'render' ? this.player : null;
@@ -1444,54 +1462,28 @@ export class App {
     be.title = eng === 'failed' ? `The engine did not load: ${this.engineError}` : eng === 'ready' ? 'Live engine in this page: edits land on the next bar' : 'The engine loads when you first press play';
     bs.disabled = this.serverOk === false;
     bs.title = this.serverOk === false ? 'The server is not reachable' : "The server's render, streamed";
-    // the same choice as one dropdown, for a bar with no room for the three buttons (fit.js)
-    const sel = el['t-source-sel'];
-    for (const o of sel.options) o.disabled = el[`src-${o.value}`].disabled;
-    sel.value = kind;
-    // status words: the long form for a wide bar, the short one (an icon and a word) for a phone's
-    let status = '';
-    let short = '';
-    let kindIcon = 'idle';
-    let busy = false;
-    if (this.record) { status = this.progName || ''; short = status; }
-    else if (pending && pending.state === 'rendering') {
-      const pr = pending.progress;
-      status = `render · rendering ${Math.floor(100 * (pr.fraction || 0))}% · bar ${pr.bars || 0}/${pr.totalBars || 0}`;
-      short = `${Math.floor(100 * (pr.fraction || 0))}%`;
-      busy = true;
-    } else if (pending && pending.state === 'error') { status = `render error: ${pending.error && pending.error.message}`; short = 'error'; kindIcon = 'error'; }
-    else if (rp) {
-      const st = rp.state;
-      const r = rp.rendered || {};
-      if (st === 'paused') { status = 'render · paused'; short = 'paused'; }
-      else if (st === 'ended') { status = 'render · ended'; short = 'ended'; }
-      else { status = `render · rendered audio${r.cached ? ' (cached)' : r.ms ? ` in ${(r.ms / 1000).toFixed(1)} s` : ''}`; short = 'rendered'; kindIcon = 'stream'; }
-    } else if (playing && this.player) {
-      const st = this.player.state;
-      if (st === 'connecting') { status = 'stream · rendering…'; short = 'rendering'; busy = true; }
-      else if (st === 'buffering') { status = 'stream · buffering…'; short = 'buffering'; busy = true; }
-      else if (st === 'error') { status = `stream error: ${this.player.error && this.player.error.message}`; short = 'error'; kindIcon = 'error'; }
-      else { status = `stream · ${this.player.buffered().toFixed(1)} s ahead`; short = 'stream'; kindIcon = 'stream'; }
-    } else if (playing) {
-      const g = this.driver.last && this.driver.last.grid;
-      const sounding = !!(g && g.playing && (g.playing.A || g.playing.B));
-      status = sounding ? 'engine · live: edits land on the next bar' : 'engine · preparing the song…';
-      short = sounding ? 'live' : 'preparing';
-      kindIcon = sounding ? 'live' : 'idle';
-      busy = !sounding;
-    }
-    else if (this.engineState === 'loading') { status = 'engine loading…'; short = 'loading'; busy = true; }
-    else if (this.engineState === 'failed') { status = 'engine unavailable: using stream'; short = this.serverOk === false ? 'offline' : 'stream'; kindIcon = this.serverOk === false ? 'offline' : 'stream'; }
-    else if (this.wasmOk === undefined) { status = 'loading the module…'; short = 'loading'; busy = true; }
-    else if (this.wasmOk === false) { status = 'module not loaded'; short = 'offline'; kindIcon = 'offline'; }
-    else { status = 'stopped'; short = this.serverOk === false ? 'offline' : 'stopped'; kindIcon = this.serverOk === false ? 'offline' : 'idle'; }
+    // the status: one word (playing, loading, stopped), the long form only adding a render's progress; what the sound is doing in
+    // detail (`stream · 8.3 s ahead`) is the status's title and the sound settings' line (source-model.js transportStatus)
+    const g = playing && this.driver.last && this.driver.last.grid;
+    const p = playing ? this.player : null;
+    const s = transportStatus({
+      record: this.record, progName: this.progName,
+      pending: pending ? { state: pending.state, progress: pending.progress, error: pending.error } : null,
+      render: rp ? { state: rp.state, rendered: rp.rendered } : null,
+      stream: p && !rp ? { state: p.state, error: p.error, ahead: ['connecting', 'buffering', 'error'].includes(p.state) ? 0 : p.buffered() } : null,
+      engine: playing && !p, sounding: !!(g && g.playing && (g.playing.A || g.playing.B)),
+      engineState: eng, engineError: this.engineError, wasmOk: this.wasmOk, serverOk: this.serverOk,
+    });
     // new status words may not fit where the old ones did: the bar fits again (only when they or its controls change)
-    const fitKey = `${status}|${el['rd-ctl'].hidden}|${el['btn-mark'].hidden}`;
+    const fitKey = `${s.long}|${el['rd-ctl'].hidden}|${el['btn-mark'].hidden}`;
     if (fitKey !== this._fitKey) { this._fitKey = fitKey; this.fitTransport(); }
-    this.setText(el['st-long'], status);
-    this.setText(el['st-short'], short);
-    el['t-status'].dataset.kind = kindIcon;
-    el['t-status'].classList.toggle('busy', busy);
+    this.setText(el['st-long'], s.long);
+    this.setText(el['st-short'], s.word);
+    const tip = s.detail || s.word;
+    if (el['t-status'].title !== tip) el['t-status'].title = tip;
+    this.setText(el['t-detail'], s.detail ? `Now: ${s.detail}` : '');
+    el['t-status'].dataset.kind = s.kind;
+    el['t-status'].classList.toggle('busy', s.busy);
     const bpm = (this.driver && this.driver.last && this.driver.last.grid && this.driver.last.grid.bpm) || (this.report && this.report.tempo);
     this.setText(el['t-bpm'], bpm ? `${Math.round(bpm * 10) / 10} bpm` : '');
     if (this.bg) this.bg.sync();

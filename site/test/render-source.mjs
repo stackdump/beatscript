@@ -3,7 +3,8 @@
 //
 //   BEATSCRIPT_WASM=<dir> node site/test/render-source.mjs     (needs beatscript.js + beatscript_bg.wasm: site/web/wasm by default; skips without)
 //
-// The source switch: render beside engine and stream, remembered per browser (localStorage), back to auto. Play renders
+// The source switch, behind the transport's gear: render beside auto, engine and stream, remembered per browser (localStorage),
+// back to auto. Play renders
 // first (a Worker), showing progress as a percentage and bars, then plays the WAV on an <audio> element (blob:) with a
 // seek bar, pause and loop; the follow view and header follow the audio's currentTime (a forward seek counts on, a seek
 // back restarts the run at bar 0 and catches up); Stop is silent at once (the <audio> is paused there and then), while it
@@ -44,7 +45,10 @@ const b = await launch({ width: 1280, height: 800 });
 await b.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__violations = []; document.addEventListener('securitypolicyviolation', (e) => window.__violations.push({ directive: e.violatedDirective, blocked: e.blockedURI }));` });
 const ready = () => b.eval('(async()=>{ for (let i=0;i<300 && !(window.__btw);i++) await new Promise(r=>setTimeout(r,50)); await window.__btw.ready; return true })()', true);
 const pressed = (id) => b.eval(`document.getElementById(${JSON.stringify(id)}).getAttribute('aria-pressed')`);
-const status = () => b.eval(`document.getElementById('st-long').textContent`);
+// what the sound is doing: the status's title (its word is playing, loading or stopped; source-model.js transportStatus)
+const status = () => b.eval(`document.getElementById('t-status').title`);
+// the source buttons are in the sound settings, behind the gear: open them first (a click elsewhere closes them)
+const openSettings = async () => { if (await b.eval(`document.getElementById('t-set').hidden`)) await b.click('#btn-sound'); };
 const pos = () => b.eval(`(() => { const a = __app, p = a.player, l = a.driver && a.driver.last; return { t: p ? p.mediaTime() : null, bar: l && l.status ? l.status.bar : null, sec: document.getElementById('h-sec-txt').textContent, epoch: p ? p.epoch : null, kind: a.driver ? a.driver.kind : null, state: p ? p.state : null }; })()`);
 const setProgram = (text) => b.eval(`__app.setProgram(${JSON.stringify(text)}, { name: 'render test', quiet: true, keepHash: true }), true`);
 
@@ -56,9 +60,10 @@ try {
   await b.goto(`${base}/`);
   await ready();
   check((await b.eval('__app.wasmOk')) === true, 'the page loads under the strict CSP with the real module');
-  check((await pressed('src-render')) === 'false' && (await b.eval(`document.getElementById('src-render').disabled`)) === false, 'a render button beside engine and stream, enabled, not chosen');
+  check((await pressed('src-render')) === 'false' && (await pressed('src-auto')) === 'true' && (await b.eval(`document.getElementById('src-render').disabled`)) === false, 'a render button beside auto, engine and stream, enabled, not chosen (auto is)');
 
   // ---- the switch, remembered
+  await openSettings();
   await b.click('#src-render');
   check((await pressed('src-render')) === 'true' && (await b.eval(`localStorage.getItem('beatscript-source')`)) === 'render', 'render chosen, and remembered in localStorage');
 
@@ -79,7 +84,7 @@ try {
   check(r && r.via === 'worker', `rendered in a Worker (${r && r.via})`);
   check(r && r.playback === 'audio', `played on an <audio> element from a blob: WAV, which the site's CSP allows (${r && r.playback})`);
   check(r && Math.abs(r.seconds - 32) < 0.01, `one pass: 16 bars at 120 is 32 s (${r && r.seconds})`);
-  check(/render · rendered audio/.test(await status()), `the status says so (${await status()})`);
+  check(/render · rendered audio/.test(await status()) && (await b.eval(`document.getElementById('st-long').textContent`)) === 'playing', `the status says playing, its title the render (${await status()})`);
   check((await b.eval(`document.getElementById('rd-ctl').hidden`)) === false, 'the seek bar, pause and loop are shown');
   check((await b.eval(`__app.player.transport.el.paused`)) === false, 'the <audio> plays');
 
@@ -161,8 +166,11 @@ try {
   await b.goto(`${base}/`);
   await ready();
   check((await pressed('src-render')) === 'true', 'after a reload the page remembers render');
+  await openSettings();
   await b.click('#src-render');
-  check((await b.eval(`localStorage.getItem('beatscript-source')`)) === 'auto' && (await pressed('src-render')) === 'false', 'clicking it again goes back to auto, remembered');
+  check((await pressed('src-render')) === 'true', 'clicking the chosen source again keeps it (the buttons are a choice of one)');
+  await b.click('#src-auto');
+  check((await b.eval(`localStorage.getItem('beatscript-source')`)) === 'auto' && (await pressed('src-render')) === 'false' && (await pressed('src-auto')) === 'true', 'auto goes back to auto, remembered');
 
   const v = await b.eval('window.__violations');
   check(Array.isArray(v) && v.length === 0, `no CSP violation (${JSON.stringify(v)})`);

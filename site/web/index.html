@@ -110,20 +110,28 @@
     </button>
     <button type="button" class="tb tb-sm t-mark" id="btn-mark" hidden aria-label="Mark this" title="Mark this (M): keep this spot, the program and the bar, to change later. Menu › marks opens it in the editor."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.2 2.3 8.6A3.4 3.4 0 0 1 8 4a3.4 3.4 0 0 1 5.7 4.6z"/></svg></button>
     <span class="t-hint" id="t-hint"><kbd id="k-mod">⌘</kbd><kbd>↵</kbd> eval <kbd>Esc</kbd> stop</span>
-    <div class="seg" id="t-source" role="group" aria-label="Sound source">
-      <button type="button" aria-pressed="false" data-src="engine" id="src-engine" title="Live engine in this page: edits land on the next bar">engine</button>
-      <button type="button" aria-pressed="false" data-src="stream" id="src-stream" title="The server's render, streamed">stream</button>
-      <button type="button" aria-pressed="false" data-src="render" id="src-render" title="Render the whole track in this browser first, then play it as one audio file">render</button>
-    </div>
-    <label class="t-source-pick" id="t-source-pick"><span class="sr">Sound source</span>
-      <select id="t-source-sel" aria-label="Sound source"><option value="engine">engine</option><option value="stream">stream</option><option value="render">render</option></select>
-    </label>
     <span class="rd-ctl" id="rd-ctl" hidden>
       <button type="button" class="tb tb-sm rd-pause" id="rd-pause" aria-label="Pause" title="Pause the render"><svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10"/><rect x="9" y="3" width="3" height="10"/></svg><svg class="ic-resume" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg></button>
       <input type="range" class="rd-seek" id="rd-seek" min="0" max="1" step="0.01" value="0" aria-label="Position in the render">
       <label class="rd-loop" title="Loop the render"><input type="checkbox" id="rd-loop"> loop</label>
     </span>
+    <!-- the status is one word (playing, loading, stopped); what the sound is doing in detail is its title and the settings' line -->
     <span class="t-status" id="t-status" role="status"><i class="st-ic" aria-hidden="true"></i><span class="st-long" id="st-long"></span><span class="st-short" id="st-short"></span></span>
+    <!-- the sound settings (a gear): where the sound comes from, auto by default (app.js sourcePref), and what it is doing -->
+    <span class="t-set-wrap" id="t-set-wrap">
+      <button type="button" class="tb tb-sm t-gear" id="btn-sound" aria-expanded="false" aria-controls="t-set" aria-label="Sound settings" title="Sound settings: where the sound comes from"><svg viewBox="0 0 16 16" aria-hidden="true"><mask id="gear-hole"><rect width="16" height="16" fill="#fff"/><circle cx="8" cy="8" r="2.1" fill="#000"/></mask><g mask="url(#gear-hole)"><circle cx="8" cy="8" r="4.9"/><rect x="6.8" y="0.9" width="2.4" height="14.2" rx="0.6"/><rect x="6.8" y="0.9" width="2.4" height="14.2" rx="0.6" transform="rotate(45 8 8)"/><rect x="6.8" y="0.9" width="2.4" height="14.2" rx="0.6" transform="rotate(90 8 8)"/><rect x="6.8" y="0.9" width="2.4" height="14.2" rx="0.6" transform="rotate(135 8 8)"/></g></svg></button>
+      <span class="t-set" id="t-set" role="group" aria-labelledby="t-set-h" hidden>
+        <span class="t-set-h" id="t-set-h">Sound source</span>
+        <span class="seg" id="t-source" role="group" aria-labelledby="t-set-h">
+          <button type="button" aria-pressed="true" data-src="auto" id="src-auto" title="Auto: a track starts on the server's stream (it starts sooner), an edit plays on the engine in this page (it lands on the next bar)">auto</button>
+          <button type="button" aria-pressed="false" data-src="engine" id="src-engine" title="Live engine in this page: edits land on the next bar">engine</button>
+          <button type="button" aria-pressed="false" data-src="stream" id="src-stream" title="The server's render, streamed">stream</button>
+          <button type="button" aria-pressed="false" data-src="render" id="src-render" title="Render the whole track in this browser first, then play it as one audio file">render</button>
+        </span>
+        <span class="t-set-note" id="t-src-note"></span>
+        <span class="t-detail" id="t-detail"></span>
+      </span>
+    </span>
     <button type="button" class="t-prob" id="t-prob" aria-expanded="false" aria-controls="pr-list" aria-label="Problems" title="Problems"><span class="pr-dot" id="t-prob-dot"></span><span class="t-prob-n" id="t-prob-n"></span></button>
     <span class="spacer"></span>
     <span class="t-bpm" id="t-bpm" title="tempo"></span>

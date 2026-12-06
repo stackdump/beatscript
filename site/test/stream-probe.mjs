@@ -17,7 +17,7 @@ while (Date.now() - t0 < Number(secs) * 1000) {
   const s = await page.eval(`(()=>{ const a = window.__btw.app, p = a.player; const ctx = a.ctx;
     return JSON.stringify({ t: +((performance.now())/1000).toFixed(1), ctx: ctx && ctx.state, ct: ctx && +ctx.currentTime.toFixed(2), playing: a.isPlaying(), src: a.driver && a.driver.src && a.driver.src.kind,
       st: p ? p.state : null, ahead: p ? +p.buffered().toFixed(1) : null, rec: p ? +p.received.toFixed(1) : null, under: p ? p.underruns : null, stall: p ? +p.stall.toFixed(3) : null, done: p ? p.done : null,
-      status: (document.getElementById('st-long')||{}).textContent, log: window.__log.splice(0), lt: window.__lt.splice(0).filter(x=>x[1]>150) }); })()`);
+      status: (document.getElementById('t-status')||{}).title, log: window.__log.splice(0), lt: window.__lt.splice(0).filter(x=>x[1]>150) }); })()`);
   const o = JSON.parse(s);
   const key = `${o.st}|${o.under}|${o.playing}|${o.status}`;
   if (key !== last || o.log.length || o.lt.length) { console.log(s); last = key; }

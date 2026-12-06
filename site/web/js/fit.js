@@ -7,8 +7,9 @@
 //     are unchanged. generate stays longest (fmt is the code editor's own, in its corner). The examples picker keeps its width
 //     (160 to 280 px) until every bar tool is in the menu, and only then may shrink.
 //   - the transport collapses in steps as its width runs out: the footer links move to the ⌃ sheet, then the keyboard hint
-//     goes and the volume slider is at its 80 px floor, then the sound source is one dropdown, then the status uses its short
-//     words, then the tempo and the time go. Each step is taken only when the bar (or its status) still does not fit.
+//     goes and the volume slider is at its 80 px floor, then the status drops a render's progress (its word stays), then the
+//     tempo and the time go. Each step is taken only when the bar (or its status) still does not fit. (The sound source is
+//     behind the gear, so it takes no room in the bar.)
 // Both are measured: a ResizeObserver asks for a fit on the next frame, and fitting puts everything back first and then
 // takes steps until it fits.
 
@@ -36,7 +37,7 @@ export function countToDrop(order, widths, over, gap, menuW = 0) {
 }
 
 /** The transport's collapse steps, in order; each is a class on #transport (they add up). */
-export const BAR_STEPS = ['fit-legal', 'fit-hint', 'fit-source', 'fit-status', 'fit-meta'];
+export const BAR_STEPS = ['fit-legal', 'fit-hint', 'fit-status', 'fit-meta'];
 
 const over = (e) => e.scrollWidth > e.clientWidth + 1;
 

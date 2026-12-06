@@ -4,6 +4,18 @@
 ## Unreleased
 
 ### beatscript.app: the status says playing, the source behind a gear, drawers that lead with their action (2026-12-05)
+- **The status says playing; the source is behind a gear.** The transport's status is one word for anyone: `playing`,
+  `loading` (with a render's progress where the bar has room: `loading 42%`), `stopped`, and `paused`, `ended`, `error`,
+  `offline`, `no sound` where they apply; a dot beside it is green while it sounds. What the sound is doing in detail (`stream ·
+  8.3 s ahead`, `render · rendering 42% · bar 7/16`, `engine · live: edits land on the next bar`) is the status's title and the
+  last line of the sound settings. The engine / stream / render buttons left the bar for those settings: a gear beside the
+  status opens them over the bar, with **auto** first and chosen by default (the remembered `sourcePref`), a line on what the
+  choice does, and what plays now; a click elsewhere or Esc closes them. The buttons are a choice of one (the chosen one again
+  changes nothing; auto goes back). The render's pause, seek and loop stay in the bar while a render plays. On a phone the gear
+  sits beside the caret (the caret's sheet holds the level), the settings span the screen with 44 px buttons, and the bar's gaps
+  are 6 px with no spacer, so it stays one row at 412 with the heart and a problem count. The dropdown copy of the choice
+  (`#t-source-sel`) and its collapse step (`fit-source`) are gone. `js/source-model.js` `transportStatus` and `sourceNote` (pure,
+  unit-tested) decide the words.
 - **The code view's header fits a phone.** At 412 px wide **hide code** ran off the right edge (the layout probe's P1 on
   `span#h-sec` at 360 and 412). On a phone it is its glyph (✕, `aria-label` "Hide code", the title unchanged); the header's empty
   state takes no gap and the view switch sits right; at 360 the gaps are 6 px, the switch's buttons a little narrower and the

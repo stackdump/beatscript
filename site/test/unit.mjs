@@ -2787,6 +2787,53 @@ test('source switch: render as a choice, remembered per browser; the stutter hin
   assert.equal(sourceModel.STUTTER_HINT, 'Audio stuttering? Try render.');
 });
 
+test('transport: the status is one word (playing, loading, stopped); the detail is its title and the sound settings line', () => {
+  const ts = (o) => sourceModel.transportStatus({ wasmOk: true, serverOk: true, engineState: 'idle', ...o });
+  // stopped, and while the page starts
+  assert.deepEqual(ts({}), { word: 'stopped', long: 'stopped', detail: 'stopped', kind: 'idle', busy: false });
+  assert.equal(ts({ wasmOk: undefined }).word, 'loading');
+  assert.equal(ts({ wasmOk: undefined }).busy, true);
+  assert.equal(ts({ wasmOk: false }).word, 'no sound');
+  assert.equal(ts({ serverOk: false }).word, 'offline');
+  assert.equal(ts({ serverOk: false, engineState: 'ready' }).word, 'stopped', 'the engine plays without the server');
+  // the engine loading behind a stopped page is not a loading the person asked for: stopped, said in the detail
+  assert.deepEqual([ts({ engineState: 'loading' }).word, ts({ engineState: 'loading' }).detail], ['stopped', 'stopped · the engine is loading']);
+  assert.match(ts({ engineState: 'failed', engineError: 'no worklet' }).detail, /engine did not load \(no worklet\), so tracks stream from the server/);
+  // playing, on each source: the word is playing, the source and its numbers are the detail
+  const st = ts({ stream: { state: 'playing', ahead: 8.27 } });
+  assert.deepEqual([st.word, st.detail, st.kind], ['playing', 'stream · 8.3 s ahead', 'live']);
+  assert.deepEqual([ts({ stream: { state: 'connecting' } }).word, ts({ stream: { state: 'connecting' } }).busy], ['loading', true]);
+  assert.equal(ts({ stream: { state: 'buffering' } }).detail, 'stream · buffering…');
+  assert.deepEqual([ts({ stream: { state: 'error', error: { message: 'gone' } } }).word, ts({ stream: { state: 'error', error: { message: 'gone' } } }).detail], ['error', 'stream error: gone']);
+  assert.deepEqual([ts({ engine: true, sounding: true }).word, ts({ engine: true, sounding: true }).detail], ['playing', 'engine · live: edits land on the next bar']);
+  assert.deepEqual([ts({ engine: true, sounding: false }).word, ts({ engine: true, sounding: false }).busy], ['loading', true]);
+  // a render: its progress is the long form only, the word stays loading; paused and ended are said
+  const rr = ts({ pending: { state: 'rendering', progress: { fraction: 0.425, bars: 7, totalBars: 16 } } });
+  assert.deepEqual([rr.word, rr.long, rr.detail, rr.busy], ['loading', 'loading 42%', 'render · rendering 42% · bar 7/16', true]);
+  assert.equal(ts({ render: { state: 'playing', rendered: { ms: 2140 } } }).detail, 'render · rendered audio in 2.1 s');
+  assert.equal(ts({ render: { state: 'playing', rendered: { cached: true } } }).word, 'playing');
+  assert.equal(ts({ render: { state: 'paused' } }).word, 'paused');
+  assert.equal(ts({ render: { state: 'ended' } }).word, 'ended');
+  assert.equal(ts({ record: true, progName: 'demo' }).word, 'demo', 'record mode shows the name');
+  // every word fits a phone's bar (mobile.mjs holds it to ten characters)
+  for (const o of [{}, { wasmOk: false }, { serverOk: false }, { stream: { state: 'playing', ahead: 1 } }, { render: { state: 'paused' } }]) assert.ok(ts(o).word.length <= 10, ts(o).word);
+  // the settings' line on the choice, auto first
+  assert.match(sourceModel.sourceNote('auto'), /^Auto: a track starts on the stream/);
+  assert.match(sourceModel.sourceNote('bogus'), /^Auto:/);
+  for (const k of ['engine', 'stream', 'render']) assert.match(sourceModel.sourceNote(k), new RegExp(`^${k[0].toUpperCase()}${k.slice(1)}:`));
+});
+
+test('transport: the source is behind a gear (auto, engine, stream, render), not in the bar', () => {
+  const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+  const bar = html.slice(html.indexOf('<footer class="transport"'), html.indexOf('</footer>'));
+  assert.match(bar, /<button[^>]*id="btn-sound"[^>]*aria-controls="t-set"[^>]*aria-label="Sound settings"/);
+  const set = bar.slice(bar.indexOf('id="t-set"'));
+  assert.match(bar, /<span class="t-set" id="t-set"[^>]*hidden>/, 'closed until the gear opens it');
+  assert.deepEqual([...set.matchAll(/data-src="([a-z]+)"/g)].map((m) => m[1]), ['auto', 'engine', 'stream', 'render']);
+  assert.ok(!/t-source-sel|t-source-pick/.test(html), 'no dropdown copy of the choice');
+  assert.ok(bar.indexOf('id="t-status"') < bar.indexOf('id="btn-sound"'), 'the gear sits after the status');
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // <beatscript-player> (embed.js): a classic script, run here in a vm with just enough of a DOM
 // ---------------------------------------------------------------------------------------------------------------
@@ -4289,7 +4336,7 @@ test('fit: the bar\'s tools that do not fit go to the menu, share before generat
   assert.equal(countToDrop(order, widths, 78, 8), 1);
   assert.equal(countToDrop(order, widths, 79, 8), 2);
   assert.equal(countToDrop(order, widths, 10000, 8, 78), order.length, 'never more than there are');
-  assert.deepEqual(BAR_STEPS, ['fit-legal', 'fit-hint', 'fit-source', 'fit-status', 'fit-meta']);
+  assert.deepEqual(BAR_STEPS, ['fit-legal', 'fit-hint', 'fit-status', 'fit-meta'], 'the sound source is behind the gear: no step for it');
 });
 
 test('toolbar: the bar is the examples, generate, share and the menu; the menu holds the rest in groups; no compose', () => {
