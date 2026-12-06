@@ -11,6 +11,15 @@ export const LEARN = Object.freeze(['first-beat', 'arrange-in-eight-lines', 'aci
 /** The groups' labels, as the picker shows them. */
 export const GROUP_LABELS = Object.freeze({ tracks: 'Tracks', learn: 'Learn the language' });
 
+/**
+ * What the picker shows for an example: its title (else its name) with a capital first letter, as the landing and the Android
+ * picker say it (`Trance 138, radio edit`, `The Assyrian, 122`). The index (site/examples/index.json) keeps its titles as they are.
+ */
+export function exampleLabel(ex) {
+  const s = String((ex && (ex.title || ex.name)) || '');
+  return s ? s[0].toUpperCase() + s.slice(1) : '';
+}
+
 /** 'tracks' | 'learn': the group an example's name is in (a name neither list has is a lesson). */
 export function exampleGroup(name) {
   return TRACKS.includes(String(name)) ? 'tracks' : 'learn';

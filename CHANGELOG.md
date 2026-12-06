@@ -3,7 +3,7 @@
 
 ## Unreleased
 
-### beatscript.app: a press is answered while the server starts the render (2026-12-05)
+### beatscript.app: a press is answered while the server starts the render, a quieter phone bar, examples named with a capital (2026-12-05)
 - **Play shows Stop and `loading` from the press.** The real server takes a moment to its first byte; the hero and the
   transport waited for it before showing anything, and a second press then aborted the stream with an error toast ("cannot
   reach the server (signal is aborted without reason)"). Now a press is a play under way (`App.isStarting`: still wanted, its
@@ -31,6 +31,10 @@
   and no notes; with notes only (the generator's, the check's) it is a faint ⓘ in place of the dot; with problems the dot and
   `1 problem` / `N problems` as before. It still opens the list, and from the landing's player it opens the code view with the
   list. A wide page is unchanged (its strip above the bar). `mobile.mjs` checks all three.
+- **The examples picker names each example with a capital first letter**, as the landing and the Android picker do: `Trance
+  138, radio edit` (it showed the index's `trance 138, radio edit` under a hero that said it capitalised), `The Assyrian, 122`.
+  `examples-model.js exampleLabel`, unit-tested in `landing-unit.mjs`; `site/examples/index.json` keeps its titles, and the
+  picker's empty choice stays the lower-case toolbar label `examples`.
 - **`site/test/newcomer-slow-browser.mjs`** (listed in `site/test/smoke.md`) runs those presses as a new visitor at 1440 x 900
   against a mock that holds each render's first byte 1.5 s (`mock-server.mjs --render-delay <ms>` or `MOCK_RENDER_DELAY_MS`,
   0 by default, so nothing else changes): the hero's Play shows Stop and `loading` within 200 ms and before any sound; a second

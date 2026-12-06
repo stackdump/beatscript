@@ -199,6 +199,21 @@ test('examples: the picker has Tracks, then Learn the language, each in its orde
   }
 });
 
+test('examples: the picker names each example with a capital first letter, as the landing does; the index is left as it is', () => {
+  assert.equal(E.exampleLabel({ name: 'trance-138-radio-edit', title: 'trance 138, radio edit' }), 'Trance 138, radio edit');
+  assert.equal(E.exampleLabel({ name: 'assyrian-122', title: 'the Assyrian, 122' }), 'The Assyrian, 122');
+  assert.equal(E.exampleLabel({ name: 'hand-dubstep-140-v2', title: 'hand-dubstep 140, v2' }), 'Hand-dubstep 140, v2');
+  assert.equal(E.exampleLabel({ name: 'first-beat' }), 'First-beat', 'no title: the name');
+  assert.equal(E.exampleLabel({ name: 'x', title: 'Already Capital' }), 'Already Capital');
+  for (const v of [{}, null, undefined, { title: '' }]) assert.equal(E.exampleLabel(v), '');
+  // the curated track: the picker's label is the landing's title (landing-track.js)
+  const index = JSON.parse(fs.readFileSync(path.join(examplesDir, 'index.json'), 'utf8'));
+  const radio = index.find((e) => e.name === 'trance-138-radio-edit');
+  assert.equal(radio.title, 'trance 138, radio edit', 'index.json keeps its lower-case title');
+  assert.equal(E.exampleLabel(radio), 'Trance 138, radio edit');
+  for (const e of index) assert.match(E.exampleLabel(e), /^[^a-z]/, e.name);
+});
+
 test('examples: an example neither list names is a lesson, after the named ones; empty groups and nameless entries are left out', () => {
   const g = E.groupExamples([{ name: 'new-one' }, { name: 'vocals' }, { name: 'trance-138' }, { name: 'another-new' }, { name: 'first-beat' }, { title: 'no name' }, null]);
   assert.deepEqual(g.map((x) => [x.id, x.items.map((e) => e.name)]), [['tracks', ['trance-138']], ['learn', ['first-beat', 'vocals', 'new-one', 'another-new']]]);

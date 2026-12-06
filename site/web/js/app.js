@@ -39,7 +39,7 @@ import { STARTER } from './starter.js';
 import { Hero } from './landing.js';
 import { heroShows } from './landing-model.js';
 import { LANDING_TRACK } from './landing-track.js';
-import { groupExamples, exampleGroup } from './examples-model.js';
+import { groupExamples, exampleGroup, exampleLabel } from './examples-model.js';
 import { storedText } from './provenance-model.js';
 import { Library, lineAtBeat, sectionLine } from './library.js';
 import { barBeat, markLabel, markBeat, programMeta, parseBarHash, shortCid as libCid } from './library-model.js';
@@ -434,10 +434,10 @@ export class App {
       this.examples = (await this.api.examples()) || [];
       if (!Array.isArray(this.examples)) this.examples = this.examples.examples || [];
     } catch { this.examples = []; }
-    // two groups: Tracks to listen to, then Learn the language (examples-model.js)
+    // two groups: Tracks to listen to, then Learn the language; each named with a capital, as the landing names it (examples-model.js)
     const sel = this.el.examples;
     for (const g of groupExamples(this.examples)) {
-      sel.append(h('optgroup', { label: g.label }, ...g.items.map((ex) => h('option', { value: ex.name, title: ex.description || '' }, ex.title || ex.name))));
+      sel.append(h('optgroup', { label: g.label }, ...g.items.map((ex) => h('option', { value: ex.name, title: ex.description || '' }, exampleLabel(ex)))));
     }
     // the curated track is in the editor before the list came: the picker names it
     if (this.editor && this.editor.text === LANDING_TRACK.text && this.examples.some((e) => e.name === LANDING_TRACK.name)) sel.value = LANDING_TRACK.name;
