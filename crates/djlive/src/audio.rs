@@ -201,6 +201,8 @@ struct Source {
     bpm: Option<f64>,
     offset: f64,
     keylock: bool,
+    /// Its `key`, as written.
+    key: Option<String>,
 }
 
 /// One audio line, placed on the song.
@@ -253,12 +255,13 @@ pub fn lower(lw: &mut Lowered, parsed: &Parsed, src: &str, diags: &mut Vec<Diagn
     let mut others: BTreeMap<String, SampleKind> = BTreeMap::new();
     let mut cues: BTreeMap<(String, String), (CueAt, Span)> = BTreeMap::new();
     let mut tempo: Option<f64> = None;
+    let mut song_key: Option<String> = None;
     let mut any_audio = false;
     for st in &parsed.program.stmts {
         match &st.kind {
             StmtKind::Sample(d) if d.kind.on_deck() => {
                 any_audio = true;
-                sources.insert(d.name.text.clone(), Source { kind: d.kind, cid: d.src.text.clone(), bpm: d.meta.bpm.as_ref().map(|b| b.value), offset: d.meta.offset.as_ref().map_or(0.0, |o| o.value), keylock: d.meta.keylock });
+                sources.insert(d.name.text.clone(), Source { kind: d.kind, cid: d.src.text.clone(), bpm: d.meta.bpm.as_ref().map(|b| b.value), offset: d.meta.offset.as_ref().map_or(0.0, |o| o.value), keylock: d.meta.keylock, key: d.meta.key.as_ref().map(|k| k.text.clone()) });
             }
             StmtKind::Sample(d) => {
                 others.insert(d.name.text.clone(), d.kind);
@@ -267,12 +270,13 @@ pub fn lower(lw: &mut Lowered, parsed: &Parsed, src: &str, diags: &mut Vec<Diagn
                 cues.entry((c.source.text.clone(), c.name.text.clone())).or_insert((c.at.clone(), c.name.span));
             }
             StmtKind::Setting(Setting::Tempo(t)) => tempo = Some(t.value),
+            StmtKind::Setting(Setting::Key(k)) => song_key = Some(k.text.clone()),
             _ => {}
         }
     }
     for imp in &parsed.imports {
         for d in imp.samples.iter().filter(|d| d.kind.on_deck()) {
-            sources.entry(d.name.text.clone()).or_insert(Source { kind: d.kind, cid: d.src.text.clone(), bpm: d.meta.bpm.as_ref().map(|b| b.value), offset: d.meta.offset.as_ref().map_or(0.0, |o| o.value), keylock: d.meta.keylock });
+            sources.entry(d.name.text.clone()).or_insert(Source { kind: d.kind, cid: d.src.text.clone(), bpm: d.meta.bpm.as_ref().map(|b| b.value), offset: d.meta.offset.as_ref().map_or(0.0, |o| o.value), keylock: d.meta.keylock, key: d.meta.key.as_ref().map(|k| k.text.clone()) });
         }
     }
     for st in &parsed.program.stmts {
@@ -423,6 +427,26 @@ pub fn lower(lw: &mut Lowered, parsed: &Parsed, src: &str, diags: &mut Vec<Diagn
     if ok.iter().any(|g| !g) {
         return;
     }
+    // ---- the key a recording is heard in against the key in force where it plays (docs/beatscript/flip.md, "Key-follow")
+    let mut said: Vec<(String, String)> = Vec::new();
+    for p in &placed {
+        let fl = line_of(lw, p);
+        let Body::Audio(a) = &fl.line.body else { continue };
+        let s = &sources[&a.name.text];
+        let here = p.seg.and_then(|si| lw.segments[si].key.as_ref().map(|k| k.text.clone())).or_else(|| song_key.clone());
+        let (Some(src), Some(here)) = (s.key.as_deref(), here) else { continue };
+        // a recording played at another tempo without keylock is heard transposed, like a turntable
+        let shift = match (s.bpm, tempo) {
+            (Some(b), Some(t)) if !s.keylock && (b - t).abs() > 1e-9 => (12.0 * (t / b).log2()).round() as i32,
+            _ => 0,
+        };
+        if let Some(msg) = key_rub(&a.name.text, src, shift, &here) {
+            if !said.contains(&(a.name.text.clone(), here.clone())) {
+                said.push((a.name.text.clone(), here.clone()));
+                diags.push(msg.with_span(a.name.span));
+            }
+        }
+    }
     // ---- the calls
     let secs_of = |name: &str, cue: Option<&Word>| -> f64 {
         let s = &sources[name];
@@ -542,5 +566,49 @@ pub fn lower(lw: &mut Lowered, parsed: &Parsed, src: &str, diags: &mut Vec<Diagn
             None => lw.globals.push(fl),
             Some(s) => lw.segments[s].lines.push(fl),
         }
+    }
+}
+
+/// A warning (its span still to be set) when a recording in `src` (moved `shift` semitones by a change of speed) plays where
+/// the key is `here` and the two do not share their notes: anything but the same key or its relative major / minor. A
+/// fifth apart ("adjacent" on the Camelot wheel) mixes for two records, but a vocal held over a bass line and a pad in the
+/// neighbouring key rubs on the one note they do not share (an A minor rap over a D minor acid line: B against Bb).
+fn key_rub(name: &str, src: &str, shift: i32, here: &str) -> Option<KeyRub> {
+    use djengine::key::{compat, Compat, Key, NAMES};
+    let parse = |t: &str| Key::parse(&t.replace(':', " "));
+    let (rec, k) = (parse(src)?.transposed(shift), parse(here)?);
+    let c = compat(rec, k);
+    if matches!(c, Compat::Same | Compat::Relative) {
+        return None;
+    }
+    let pcs = |k: Key| -> [u8; 7] {
+        let steps: [u8; 7] = if k.minor { [0, 2, 3, 5, 7, 8, 10] } else { [0, 2, 4, 5, 7, 9, 11] };
+        steps.map(|x| (k.root + x) % 12)
+    };
+    let (a, b) = (pcs(rec), pcs(k));
+    let only = |x: &[u8; 7], y: &[u8; 7]| x.iter().filter(|p| !y.contains(p)).map(|p| NAMES[*p as usize]).collect::<Vec<_>>().join(" ");
+    let word = |k: Key| format!("{}{}", NAMES[k.root as usize].to_ascii_lowercase(), if k.minor { "m" } else { "" });
+    let heard = if shift != 0 { format!(" heard {shift:+} semitones at this tempo, in {} ({})", rec.name(), rec.camelot()) } else { format!(" in {} ({})", rec.name(), rec.camelot()) };
+    Some(KeyRub {
+        message: format!(
+            "`{name}` is{heard} and the key here is {} ({}): {} on the wheel, so its {} rub against the key's {}",
+            k.name(),
+            k.camelot(),
+            c.name(),
+            only(&a, &b),
+            only(&b, &a)
+        ),
+        help: format!("key {} (or {}) where it plays, so the bass and the pads follow it", word(rec), word(rec.relative())),
+    })
+}
+
+struct KeyRub {
+    message: String,
+    help: String,
+}
+
+impl KeyRub {
+    fn with_span(self, span: Span) -> Diagnostic {
+        Diagnostic::warning(span, self.message).help(self.help)
     }
 }

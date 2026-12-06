@@ -691,7 +691,7 @@ fn ident(s: &str) -> String {
 /// Section names the flip uses for itself, and words a section may not be named (numerals read as chords).
 fn reserved(name: &str) -> bool {
     matches!(name, "intro" | "build" | "outro" | "vox")
-        || name.chars().all(|c| matches!(c, 'i' | 'v'))
+        || djlive::parse::reserved(name).is_some()
         || name.starts_with("kick") || name.starts_with("hats") || name.starts_with("mel_") || matches!(name, "backbeat" | "bassline" | "chords")
 }
 
@@ -1004,7 +1004,10 @@ pub fn flip(req: &FlipRequest) -> Result<Flipped, String> {
     let mut moves_used = 0usize;
     match &req.vocal {
         Vocal::Audio(a) => {
-            vname = if a.name.trim().is_empty() { "vox".to_string() } else { ident(&a.name) };
+            vname = match ident(&a.name) {
+                n if a.name.trim().is_empty() || reserved(&n) => "vox".to_string(),
+                n => n,
+            };
             private = a.license.trim().is_empty() || a.license.contains("restricted");
             // the phrases: as given, or 8-bar runs of the recording
             let mut phrases = a.phrases.clone();
@@ -1024,7 +1027,8 @@ pub fn flip(req: &FlipRequest) -> Result<Flipped, String> {
                     skipped += 1;
                     continue;
                 }
-                let cue = ident(&p.name);
+                // the cue and the section share one name, unique in the program
+                let cue = unique(ident(&p.name));
                 cue_lines.push(format!("cue {vname}.{cue} at {}s", secs_text(p.at)));
                 let energy = energy_of(&p.label, &p.name);
                 if energy == Energy::Full && !built {
@@ -1046,7 +1050,7 @@ pub fn flip(req: &FlipRequest) -> Result<Flipped, String> {
                     body.push("master: filter off".to_string());
                 }
                 body.push(format!("at bar {}: macro {mv} on A{}", bars - 1, if mv == "tape_stop" || mv == "spin_back" { " over 1 bars" } else { "" }));
-                secs.push(Sec { name: unique(cue.clone()), bars, energy, body, phrase: Some(cue), end_move: Some(mv.to_string()) });
+                secs.push(Sec { name: cue.clone(), bars, energy, body, phrase: Some(cue), end_move: Some(mv.to_string()) });
                 total += bars;
             }
             if skipped > 0 {

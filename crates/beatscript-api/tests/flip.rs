@@ -209,3 +209,15 @@ fn bad_requests_say_what_to_write() {
     assert!(f.warnings.iter().any(|w| w.contains("key is not known")));
     assert!(flip(&req(Vocal::Lyrics(LyricVocal::default()), "trap")).is_err());
 }
+
+#[test]
+fn phrase_names_that_read_as_notes_or_words_are_renamed() {
+    let mut v = crank("am");
+    v.name = "a".into(); // reads as a note: the value is `vox`
+    v.phrases = ["a", "dm", "intro", "hook", "hook", "i", "kick"].iter().enumerate().map(|(i, n)| Phrase { name: n.to_string(), at: i as f64 * 10.0, bars: 4, label: "active".into() }).collect();
+    let f = flip(&req(Vocal::Audio(v), "trap")).unwrap();
+    assert!(errors(&f.text).is_empty(), "{:?}\n{}", errors(&f.text), f.text);
+    assert!(f.text.contains("let vox = stems"));
+    let names: Vec<&str> = f.sections.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["intro", "a_v", "dm_v", "intro_v", "build", "hook", "hook_2", "i", "kick_v", "outro"]);
+}
