@@ -526,11 +526,25 @@ html.record .sc-handle, html.record .sc-flash, html.record .sc-pop { display: no
 /* the footer beatscript-serve's own pages end with (the pairing page links this sheet): one link to /authorship */
 footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.85rem;opacity:.8}
 
-/* ✦generate (js/generate.js): the seed and its -1/+1 and random buttons on one line, the buttons their own width */
+/* ✦generate (js/generate.js): Genre and Length, then the dice beside one big Generate & play, one line on what plays; the
+   rest under Advanced, a closed <details>: the seed and its -1/+1 on one line (the buttons their own width), BPM, key, ending */
+.drawer .gen-act { align-items: stretch; }
+.drawer .gen-act > .gen-dice { flex: none; width: 52px; min-height: 44px; justify-content: center; padding: 0; font-size: 20px; }
+.drawer .gen-act > .gen-go { flex: 1; justify-content: center; min-height: 44px; font-size: 15px; font-weight: 600; }
+.drawer .gen-now { margin: 0; font-size: 14px; color: var(--ink); }
+.drawer .gen-adv { border-top: 1px solid var(--line-2); padding-top: 8px; }
+.drawer .gen-adv > summary { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; list-style: none; color: var(--dim); font-size: 13px; }
+.drawer .gen-adv > summary::-webkit-details-marker { display: none; }
+.drawer .gen-adv > summary::before { content: '▸'; width: 1em; color: var(--link); }
+.drawer .gen-adv[open] > summary::before { content: '▾'; }
+.drawer .gen-adv > summary:hover { color: var(--ink); }
+.drawer .gen-adv-body { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
 .drawer .gen-seed { align-items: flex-end; }
 .drawer .gen-seed > .tb { flex: 0 0 auto; min-width: 44px; justify-content: center; }
-.drawer .gen h3 { margin: 20px 0 6px; font-size: 13px; color: var(--ink); }
-.drawer #gen-call { overflow-wrap: anywhere; }
+.drawer .gen-panel { display: flex; flex-direction: column; gap: 12px; }
+.drawer .gen-panel h3 { margin: 8px 0 0; font-size: 13px; color: var(--ink); }
+.drawer #gen-call, .drawer #gen-made { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .drawer .gen-adv > summary { min-height: 44px; } }
 
 /* ---- Blocks (js/blocks.js): the program as pieces on a canvas; the code editor is hidden while it is shown ---- */
 /* the view switch is one segmented control: Code, Blocks and Timeline the same width (the widest label's), height, padding and font */

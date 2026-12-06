@@ -1,5 +1,6 @@
 // The ✦generate panel's pure parts (no DOM): the request the seeded generator takes, the `gen@2` call that names one
-// part of what it prints, stepping a seed to its neighbour, and reading a generated program's structure and roles.
+// part of what it prints, the seed a press uses (seedToUse) and stepping a seed to its neighbour, the genre kept in step with
+// the program playing (followGenre), and reading a generated program's structure and roles.
 // Tested in site/test/generate-unit.mjs.
 
 import { LENGTHS } from './station-model.js';
@@ -44,6 +45,27 @@ export function randomSeed(rand = Math.random) {
   return String(Math.floor(rand() * 100000));
 }
 
+/**
+ * The seed Generate & play uses: a fresh random one on every press, unless the seed was typed or stepped since the last
+ * generation (`pinned`: the panel's Advanced seed box, its -1/+1, [ ] and Up/Down), then that one.
+ */
+export function seedToUse({ seed, pinned } = {}, rand = Math.random) {
+  const s = String(seed == null ? '' : seed).trim();
+  return pinned && s ? s : randomSeed(rand);
+}
+
+/**
+ * The panel's genre, in step with the program playing (the landing's genre picker, a generated track's `#! genre:`): when the
+ * program's genre is one the generator has and is not the one the panel last took from it (`fromProgram`), the panel takes it;
+ * a genre picked in the panel stays until the program's genre changes. -> {genre, fromProgram}.
+ */
+export function followGenre({ genre, fromProgram = '' } = {}, programGenre, genres) {
+  const g = String(programGenre || '').trim().toLowerCase();
+  if (!Array.isArray(genres) || !genres.includes(g)) return { genre, fromProgram: '' };
+  if (g === fromProgram) return { genre, fromProgram };
+  return { genre: g, fromProgram: g };
+}
+
 /** The seed as a `gen@2` call can write it: a whole number or a NAME; any other word is written as its number (the same track). */
 export function callSeed(seed) {
   const s = String(seed == null ? '' : seed).trim() || '1';
@@ -52,12 +74,19 @@ export function callSeed(seed) {
   return String(seedValue(s));
 }
 
-/** The request beatscript_generate / POST /api/generate take. */
-export function genRequest({ genre, seed, length, ending }) {
+/**
+ * The request beatscript_generate / POST /api/generate take. `bpm` and `key` (the panel's Advanced; empty: the genre's) are sent
+ * only when given, so a request without them, and its program, are the ones every earlier request made.
+ */
+export function genRequest({ genre, seed, length, ending, bpm, key }) {
   const r = { genre: genre || 'techno', seed: String(seed == null ? '' : seed).trim() || '1', length: GEN_LENGTHS.includes(length) ? length : 'standard' };
   // `end` (the default) is left out so the request, and the program, are the ones every earlier request made; a loop length
   // always loops, so it says no ending
   if (ending === 'loop' && r.length !== 'loop') r.ending = 'loop';
+  const b = typeof bpm === 'string' ? (bpm.trim() ? Number(bpm) : NaN) : Number(bpm);
+  if (bpm != null && Number.isFinite(b) && b > 0) r.bpm = b;
+  const k = String(key == null ? '' : key).trim();
+  if (k) r.key = k;
   return r;
 }
 
@@ -121,20 +150,31 @@ export function rolesIn(text, section) {
   return ROLES.filter((r) => found.has(r));
 }
 
-/** The panel's remembered inputs (localStorage `beatscript.gen`), each checked: a bad value takes the default. */
+/** The genre the panel opens on with nothing remembered and no genre in the program: the landing's (landing-model.js pickerGenre). */
+export const DEFAULT_GENRE = 'trance';
+
+/**
+ * The panel's remembered inputs (localStorage `beatscript.gen`), each checked: a bad value takes the default. The seed is not
+ * remembered: each visit starts on a random one (and Generate & play rolls a new one each press: seedToUse). BPM and key are
+ * the page's only (empty: the genre's). `pinned`: the seed was typed or stepped since the last generation.
+ */
 export function loadGenState(store, genres) {
   let v = {};
   try { v = JSON.parse((store && store.getItem('beatscript.gen')) || '{}') || {}; } catch { v = {}; }
   return {
-    genre: genres.includes(v.genre) ? v.genre : 'techno',
-    seed: typeof v.seed === 'string' && v.seed.trim() && v.seed.length <= 64 ? v.seed.trim() : randomSeed(),
+    genre: genres.includes(v.genre) ? v.genre : genres.includes(DEFAULT_GENRE) ? DEFAULT_GENRE : genres[0],
+    seed: randomSeed(),
+    pinned: false,
     length: GEN_LENGTHS.includes(v.length) ? v.length : 'standard',
     ending: v.ending === 'loop' ? 'loop' : 'end',
+    bpm: '',
+    key: '',
     section: typeof v.section === 'string' ? v.section : '',
     part: ROLES.includes(v.part) ? v.part : '',
+    fromProgram: '',
   };
 }
 
 export function saveGenState(store, st) {
-  try { if (store) store.setItem('beatscript.gen', JSON.stringify({ genre: st.genre, seed: st.seed, length: st.length, ending: st.ending, section: st.section, part: st.part })); } catch { /* private mode */ }
+  try { if (store) store.setItem('beatscript.gen', JSON.stringify({ genre: st.genre, length: st.length, ending: st.ending, section: st.section, part: st.part })); } catch { /* private mode */ }
 }

@@ -10,6 +10,17 @@
   hidden at 0 and says `1 problem`, `3 problems` otherwise (a generated track showed a red `3`); the strip adds `· 3 notes`.
   `js/errors.js` `severityKind`, `countKinds` and `problemBadge` (pure, unit-tested) decide it, and the play's jump to the first
   error and a report settled while an import is fetched (`js/closure.js`) count the same way.
+- **One generate drawer, Generate & play in front.** In view: Genre, Length, a dice and one big **Generate & play**, which writes
+  a whole track into the editor and plays it, with a fresh random seed on every press unless the seed was typed or stepped since
+  the last one (`seedToUse`); the dice rolls a new seed and plays it too. Then one line says what plays: `Playing: Techno, seed 42`.
+  The rest is under **Advanced**, a closed `<details>` that stays as it was left: the seed with -1/+1 (and [ ], or Up/Down in the
+  seed box), BPM and key (empty: the genre's, sent only when given, so a request without them is the one every earlier request
+  made), the ending, the structure, the CID and Insert as reference. The seed is no longer remembered between visits (each visit
+  starts on a random one); genre, length and ending still are, and the genre with nothing remembered is the landing's, trance.
+  The drawer's genre follows the program playing, so a track the landing's genre picker or Another one makes is the drawer's
+  genre too (`followGenre`: a genre picked in the drawer stays until the program's genre changes), and both generate through one
+  helper, `generate.js` `generateAndPlay`. Fixed on the way: a generation still on its way no longer clears a seed typed after its
+  press.
 
 ### beatscript.app: a player first for a new visitor (2026-12-05)
 - **The landing.** A visitor on `/` with nothing to open (no `#link`, `?cid=`, `?example=` or share target, not record or stage

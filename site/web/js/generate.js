@@ -1,39 +1,83 @@
-// The ✦generate panel: the seeded generator (no model, no sign-in) on its own toolbar button. Genre, seed, length ->
-// a whole program, the same every time. Generate writes it into the editor and plays it on the current source; the
-// seed's -1/+1 (and [ ], or Up/Down in the seed box) step to the neighbouring seed while it plays, like turning a knob. "Insert as
-// reference" puts the `gen@2 ...` call for one section's part at the caret instead.
+// The ✦generate panel: the seeded generator (no model, no sign-in). In view: Genre, Length, a dice and one big Generate & play.
+// Generate & play writes a whole track into the editor and plays it, with a fresh random seed on every press unless the seed
+// was typed or stepped under Advanced since the last one (then that seed); the dice rolls a new seed and plays it too. Then
+// one line says what plays: `Playing: Trance, seed 4821`.
 //
-// The pure parts (the request, the call, stepping, the structure and the roles of a generated program) are in
-// generate-model.js; this file is the DOM. The panel's state lives on the Panels object and in localStorage, so closing
-// and reopening keeps the genre and seed.
+// Advanced (a closed <details>) has the rest: the seed with -1/+1 (and [ ], or Up/Down in the seed box), which step to the
+// neighbouring seed while it plays, like turning a knob; BPM and key (empty: the genre's); the ending; the structure; the CID;
+// and "Insert as reference", which puts the `gen@2 ...` call for one section's part at the caret instead.
+//
+// The genre follows the program playing (the landing's genre picker, a generated track's `#! genre:`), so the panel and the
+// landing (landing.js) are in step, and both generate through generateAndPlay below.
+//
+// The pure parts (the request, the call, the seed policy, stepping, the structure and the roles of a generated program) are in
+// generate-model.js; this file is the DOM. The panel's state lives on the Panels object, and its genre, length and ending in
+// localStorage, so closing and reopening keeps them.
 
 import { h, shortCid } from './util.js';
 import { describeError } from './errors.js';
 import { SEEDED_GENRES } from './station-model.js';
-import { GEN_LENGTHS, genRequest, genCall, stepSeed, randomSeed, structureOf, rolesIn, loadGenState, saveGenState } from './generate-model.js';
+import { GEN_LENGTHS, genRequest, genCall, stepSeed, randomSeed, seedToUse, followGenre, structureOf, rolesIn, loadGenState, saveGenState } from './generate-model.js';
+import { headerOf, genreLabel } from './landing-model.js';
+
+/**
+ * The seeded generator, into the editor, playing: the one path for this panel and the landing's Another one and genre picker.
+ * Generates `req` in the language module (else POST /api/generate, on a module that predates it), puts the program in the
+ * editor and plays it. `stepping`: a seed step while it plays, an edit (on the engine it lands on the next bar); anything else
+ * is a new track, which starts at its first bar (what played stops first, never a reload into the running song). `answer`:
+ * the module's answer for `req` when the caller has it already. `onProgram(r)`: called once the program is in the editor,
+ * before it plays. Returns the generator's answer (`ok` false: it does not check, so it was not played); throws on a refusal.
+ */
+export async function generateAndPlay(app, req, { stepping = false, answer = null, onProgram = null } = {}) {
+  app.ensureAudio(); // in the press's own turn: the browser lets a gesture start the sound
+  if (!app.beatscript && app.wasmOk !== false && app.wasmReady) await app.wasmReady;
+  let r = answer && answer.text ? answer : app.beatscript && app.beatscript.generate ? app.beatscript.generate(req) : null;
+  if (!r) r = await app.api.generate(req);
+  if (!r || (!r.ok && !r.text)) throw new Error((r && r.error) || 'the generator refused the request');
+  const knob = stepping && app.isPlaying();
+  if (!knob && (app.isPlaying() || app.pendingPlayer)) app.stop();
+  app.setProgram(r.text, { name: r.name || `${req.genre} ${req.seed}`, cid: r.cid });
+  if (onProgram) onProgram(r);
+  if (r.ok) await app.play(knob ? 'eval' : 'load');
+  return r;
+}
+
+/** The genre of the program in the editor (its `#! genre:` line), '' for none. */
+function programGenre(app) {
+  return (headerOf(app.editor ? app.editor.text : '').genre || '').toLowerCase();
+}
 
 /** The panel's body. `panels` keeps the state across renders (panels.gen). */
 export function generateBody(panels) {
   const app = panels.app;
   const st = panels.gen || (panels.gen = loadGenState(safeStore(), SEEDED_GENRES));
   const save = () => saveGenState(safeStore(), st);
+  Object.assign(st, followGenre(st, programGenre(app), SEEDED_GENRES));
 
-  const genre = h('select', { id: 'gen-genre', 'aria-label': 'Genre' }, ...SEEDED_GENRES.map((g) => h('option', { value: g }, g)));
+  // ---- in view: genre, length, the dice and Generate & play --------------------------------------------------------------
+  const genre = h('select', { id: 'gen-genre', 'aria-label': 'Genre' }, ...SEEDED_GENRES.map((g) => h('option', { value: g }, genreLabel(g))));
   genre.value = st.genre;
+  // `loop` is a program made to repeat: no intro or outro, each section once, the arrange ending in `loop`
+  const len = h('select', { id: 'gen-length', 'aria-label': 'Length', title: 'loop: a track made to repeat, with no intro or outro' }, ...GEN_LENGTHS.map((v) => h('option', { value: v }, v)));
+  len.value = st.length;
+  const dice = h('button', { type: 'button', class: 'tb gen-dice', id: 'gen-random', title: 'Roll the dice: a new track, played at once', 'aria-label': 'Roll the dice: a new track' }, '🎲');
+  const go = h('button', { type: 'button', class: 'tb primary gen-go', id: 'gen-go', title: 'Write a new track into the editor and play it' }, 'Generate & play');
+  const status = h('div', { role: 'status', id: 'gen-status', class: 'gen-status' });
+
+  // ---- Advanced: the seed, BPM, key, ending, the structure, the CID and Insert as reference --------------------------------
   const seed = h('input', { type: 'text', id: 'gen-seed', inputmode: 'numeric', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Seed', 'aria-describedby': 'gen-seed-help', placeholder: 'a number or a word' });
   seed.value = st.seed;
   const prev = h('button', { type: 'button', class: 'tb', id: 'gen-prev', title: 'The previous seed ([, or Down in the seed box)', 'aria-label': 'Previous seed' }, '−1');
   const next = h('button', { type: 'button', class: 'tb', id: 'gen-next', title: 'The next seed (], or Up in the seed box)', 'aria-label': 'Next seed' }, '+1');
-  const dice = h('button', { type: 'button', class: 'tb', id: 'gen-random', title: 'A random seed', 'aria-label': 'Random seed' }, '🎲');
-  // `loop` is a program made to repeat seamlessly: no intro or outro, each section once, the arrange ending in `loop`
-  const len = h('select', { id: 'gen-length', 'aria-label': 'Length' }, ...GEN_LENGTHS.map((v) => h('option', { value: v }, v)));
-  len.value = st.length;
+  const bpm = h('input', { type: 'number', id: 'gen-bpm', min: '40', max: '300', step: '1', inputmode: 'numeric', placeholder: 'the genre\'s', 'aria-label': 'BPM' });
+  bpm.value = st.bpm;
+  const key = h('input', { type: 'text', id: 'gen-key', autocomplete: 'off', spellcheck: 'false', placeholder: 'the genre\'s, e.g. am', 'aria-label': 'Key' });
+  key.value = st.key;
   // how the song ends: `end` after its last section (the default) or `loop`, which starts it again
   const ending = h('select', { id: 'gen-ending', 'aria-label': 'Ending' }, h('option', { value: 'end' }, 'end'), h('option', { value: 'loop' }, 'loop'));
   ending.value = st.ending;
   const structure = h('p', { class: 'note', id: 'gen-structure', 'aria-live': 'polite' });
-  const go = h('button', { type: 'button', class: 'tb primary', id: 'gen-go', title: 'Write the program into the editor and play it (Enter)' }, 'Generate');
-  const status = h('div', { role: 'status', id: 'gen-status' });
+  const made = h('p', { class: 'note', id: 'gen-made' });
   const section = h('select', { id: 'gen-section', 'aria-label': 'Section' });
   const part = h('select', { id: 'gen-part', 'aria-label': 'Part' });
   const call = h('code', { id: 'gen-call' });
@@ -50,11 +94,11 @@ export function generateBody(panels) {
   };
   syncEnding();
 
-  const req = () => genRequest({ genre: genre.value, seed: seed.value, length: len.value, ending: ending.value });
+  const req = () => genRequest({ genre: genre.value, seed: seed.value, length: len.value, ending: ending.value, bpm: bpm.value, key: key.value });
 
   /** Generate for the current inputs without touching the editor: the structure line and the section and part lists. */
   const refresh = () => {
-    st.genre = genre.value; st.seed = seed.value.trim() || '1'; st.length = len.value;
+    st.genre = genre.value; st.seed = seed.value.trim() || '1'; st.length = len.value; st.bpm = bpm.value; st.key = key.value;
     if (len.value !== 'loop') st.ending = ending.value;
     syncEnding();
     save();
@@ -87,31 +131,38 @@ export function generateBody(panels) {
     insert.disabled = !section.value || !part.value;
   };
 
+  /** What the last generation made: one line in view, its CID under Advanced (kept on st, shown again while it is the program). */
+  const showMade = () => {
+    const m = st.made;
+    const ours = !!m && app.cid === m.cid;
+    status.replaceChildren(...(ours ? [m.ok ? h('p', { class: 'gen-now' }, `${m.playing ? 'Playing' : 'Generated'}: ${genreLabel(m.genre)}, seed ${m.seed}`) : h('div', { class: 'err' }, 'That track does not check, so it does not play. Roll the dice for another one.')] : []));
+    made.replaceChildren(...(ours ? ['CID ', h('code', { id: 'gen-cid', title: m.cid || '' }, shortCid(m.cid || '', 8, 8)), ` · ${m.generator} · seed ${m.seed} · CC0-1.0 · share stores it`] : []));
+  };
+
   /** Write the program for the current inputs into the editor and play it. `stepping`: a seed step while it plays. */
   const generate = async ({ stepping = false } = {}) => {
     const r0 = req();
-    app.ensureAudio();
+    // this generation takes the seed: the next press rolls a new one unless the seed is typed or stepped again, also while
+    // this one is still on its way
+    st.pinned = false;
     go.disabled = true;
+    dice.disabled = true;
     try {
-      let r = preview && preview.text ? preview : app.beatscript && app.beatscript.generate ? app.beatscript.generate(r0) : null;
-      if (!r) r = await app.api.generate(r0);
-      if (!r.ok && !r.text) throw new Error(r.error || 'the generator refused the request');
-      app.setProgram(r.text, { name: r.name || `${r0.genre} ${r0.seed}`, cid: r.cid });
-      status.replaceChildren(h('div', { class: r.ok ? 'okbox' : 'err' },
-        h('div', {}, h('b', {}, r.ok ? 'Generated. ' : 'Generated, but it does not check. '), `${r.generator || 'seeded'} · ${r0.genre} · seed ${r.seed}`),
-        h('div', { class: 'note' }, 'CID ', h('code', { id: 'gen-cid', title: r.cid || '' }, shortCid(r.cid || '', 8, 8)), ' · CC0-1.0 · share stores it')));
-      // a step while it plays is an edit (on the engine it lands on the next bar); the button is a load, like opening a program
-      if (r.ok) await app.play(stepping && app.isPlaying() ? 'eval' : 'load');
+      const r = await generateAndPlay(app, r0, { stepping, answer: preview });
+      st.made = { cid: r.cid, ok: !!r.ok, genre: r0.genre, seed: r.seed || r0.seed, generator: r.generator || 'seeded', playing: app.isPlaying() || !!app.pendingPlayer };
+      showMade();
     } catch (e) {
       const d = describeError(e);
       status.replaceChildren(h('div', { class: 'err' }, d.title, ...(d.lines.length ? [h('pre', {}, d.lines.join('\n'))] : [])));
     } finally {
       go.disabled = false;
+      dice.disabled = false;
     }
   };
 
   const step = (d) => {
     seed.value = stepSeed(seed.value, d);
+    st.pinned = true;
     refresh();
     // the knob: while something plays, the neighbouring seed takes over at once
     if (app.isPlaying()) generate({ stepping: true });
@@ -120,15 +171,18 @@ export function generateBody(panels) {
   genre.addEventListener('change', refresh);
   len.addEventListener('change', refresh);
   ending.addEventListener('change', refresh);
+  bpm.addEventListener('change', refresh);
+  key.addEventListener('change', refresh);
+  seed.addEventListener('input', () => { st.pinned = true; });
   seed.addEventListener('change', refresh);
   seed.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step(e.key === 'ArrowUp' ? 1 : -1); }
-    else if (e.key === 'Enter') { e.preventDefault(); refresh(); generate(); }
+    else if (e.key === 'Enter') { e.preventDefault(); st.pinned = true; refresh(); generate(); }
   });
   prev.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
-  dice.addEventListener('click', () => { seed.value = randomSeed(); refresh(); if (app.isPlaying()) generate({ stepping: true }); });
-  go.addEventListener('click', () => { refresh(); generate(); });
+  dice.addEventListener('click', () => { seed.value = randomSeed(); st.pinned = false; refresh(); generate(); });
+  go.addEventListener('click', () => { seed.value = seedToUse({ seed: seed.value, pinned: st.pinned }); refresh(); generate(); });
   section.addEventListener('change', refreshParts);
   part.addEventListener('change', refreshParts);
   insert.addEventListener('click', () => {
@@ -140,28 +194,49 @@ export function generateBody(panels) {
     app.toast(`Inserted ${text}`, 'ok');
   });
 
-  const body = h('div', { class: 'gen', id: 'gen' },
-    h('p', { class: 'note' }, 'The seeded generator writes a whole track from a seed, with the genre\'s rhythms, chords and song structure. No model and no sign-in: the same genre, seed and length always give the same program and CID. Length loop writes a program made to repeat seamlessly: no intro or outro, and the arrange ends in loop.'),
+  const adv = h('details', { class: 'gen-adv', id: 'gen-adv' },
+    h('summary', {}, 'Advanced'),
+    h('div', { class: 'gen-adv-body' },
+      h('p', { class: 'note' }, 'Every track comes from a seed: the same genre, seed and length always make the same track and the same CID, so a seed is a way back to one. No model and no sign-in. Length loop makes a track that repeats, with no intro or outro.'),
+      h('fieldset', { class: 'plain' },
+        h('div', { class: 'row gen-seed' }, h('label', {}, 'Seed', seed), prev, next),
+        h('p', { class: 'note', id: 'gen-seed-help' }, 'Step the seed while it plays: −1 / +1, the [ and ] keys, or Up / Down in the seed box.'),
+        h('div', { class: 'row' }, h('label', {}, 'BPM', bpm), h('label', {}, 'Key', key), h('label', {}, 'Ending', ending)),
+        structure,
+        made),
+      h('h3', {}, 'Insert as reference'),
+      h('p', { class: 'note' }, 'One part of one section, as a call your program keeps: it is generated in your program\'s key and tempo, and pinned by its CID.'),
+      h('fieldset', { class: 'plain' },
+        h('div', { class: 'row' }, h('label', {}, 'Section', section), h('label', {}, 'Part', part)),
+        h('p', { class: 'note' }, call),
+        insert)));
+  // open or closed as it was left (a newcomer's panel opens with it closed)
+  adv.open = !!st.advOpen;
+  adv.addEventListener('toggle', () => { st.advOpen = adv.open; });
+
+  const body = h('div', { class: 'gen-panel', id: 'gen' }, // (not `gen`: that is the editor's own marker, markers.js)
+    h('p', { class: 'note' }, 'A new track in the genre you pick, played at once.'),
     h('fieldset', { class: 'plain' },
-      h('div', { class: 'row' }, h('label', {}, 'Genre', genre), h('label', {}, 'Length', len), h('label', {}, 'Ending', ending)),
-      h('div', { class: 'row gen-seed' }, h('label', {}, 'Seed', seed), prev, next, dice),
-      h('p', { class: 'note', id: 'gen-seed-help' }, 'Step the seed while it plays: −1 / +1, the [ and ] keys, or Up / Down in the seed box.'),
-      structure,
-      go),
+      h('div', { class: 'row' }, h('label', {}, 'Genre', genre), h('label', {}, 'Length', len)),
+      h('div', { class: 'row gen-act' }, dice, go)),
     status,
-    h('h3', {}, 'Insert as reference'),
-    h('p', { class: 'note' }, 'One part of one section, as a call your program keeps: it is generated in your program\'s key and tempo, and pinned by its CID.'),
-    h('fieldset', { class: 'plain' },
-      h('div', { class: 'row' }, h('label', {}, 'Section', section), h('label', {}, 'Part', part)),
-      h('p', { class: 'note' }, call),
-      insert));
+    adv);
   // [ and ] step the seed from anywhere in the panel but a text box
   body.addEventListener('keydown', (e) => {
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === '[' || e.key === ']') { e.preventDefault(); step(e.key === ']' ? 1 : -1); }
   });
+  // the program changed while the panel is open (the landing's genre picker, Another one, an example): the genre follows it,
+  // and the line about the last generation goes when that is no longer the program
+  panels.genFollow = () => {
+    const f = followGenre(st, programGenre(app), SEEDED_GENRES);
+    st.fromProgram = f.fromProgram;
+    if (f.genre !== genre.value) { genre.value = f.genre; refresh(); }
+    showMade();
+  };
   refresh();
+  showMade();
   return [body];
 }
 

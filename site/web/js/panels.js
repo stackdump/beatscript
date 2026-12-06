@@ -28,6 +28,8 @@ export class Panels {
       // the library changed (a mark, a removal, a sync): the list follows, without taking the focus
       if (this.current === 'marks' && (type === 'library' || type === 'user')) this.quietRender();
       if (this.current === 'marks' && type === 'library-status') this.libraryStatus();
+      // a new program under the generate panel (the landing's genre picker, Another one): its genre follows (generate.js)
+      if (this.current === 'generate' && type === 'program' && this.genFollow) this.genFollow();
     });
   }
 

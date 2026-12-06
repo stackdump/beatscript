@@ -13,6 +13,7 @@ import { describeError } from './errors.js';
 import { SEEDED_GENRES } from './station-model.js';
 import { heroLabel, tempoOf, pickerGenre, anotherRequest, whereNow, genreLabel } from './landing-model.js';
 import { LANDING_TRACK } from './landing-track.js';
+import { generateAndPlay } from './generate.js';
 
 export class Hero {
   /** app: the page (app.js). shown: whether this load opens on the hero (landing-model.js heroShows). */
@@ -164,7 +165,10 @@ export class Hero {
     this.sync();
   }
 
-  /** Another one: a track from the seeded generator in `genre`, a random seed, the standard length, playing from its first bar. */
+  /**
+   * Another one: a track from the seeded generator in `genre`, a random seed, the standard length, playing from its first bar.
+   * The generate panel's own path (generate.js generateAndPlay), so the two stay in step: its genre follows this track's.
+   */
   async another(genre) {
     if (this.busy) return;
     const app = this.app;
@@ -173,18 +177,8 @@ export class Hero {
     this.say('');
     this.sync();
     try {
-      if (!app.beatscript && app.wasmOk !== false && app.wasmReady) await app.wasmReady;
-      const req = anotherRequest(genre);
-      let r = app.beatscript && app.beatscript.generate ? app.beatscript.generate(req) : null;
-      if (!r) r = await app.api.generate(req);
-      if (!r || (!r.ok && !r.text)) throw new Error((r && r.error) || 'the generator refused the request');
-      // a new track starts at its first bar: what played stops first (never a reload into the running song)
-      if (app.isPlaying() || app.pendingPlayer) app.stop();
-      this.lastGenre = genre;
-      app.setProgram(r.text, { name: r.name || `${req.genre} ${req.seed}`, cid: r.cid });
-      this.busy = false;
-      if (r.ok) await app.play('load');
-      else this.say('That track does not check, so it does not play. Try another one.');
+      const r = await generateAndPlay(app, anotherRequest(genre), { onProgram: () => { this.lastGenre = genre; this.busy = false; } });
+      if (!r.ok) this.say('That track does not check, so it does not play. Try another one.');
     } catch (e) {
       this.say(describeError(e).title);
     } finally {
