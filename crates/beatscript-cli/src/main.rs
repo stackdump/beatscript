@@ -348,6 +348,9 @@ fn main() {
     if args.first().map(String::as_str) == Some("export") {
         std::process::exit(export::main(args[1..].to_vec()));
     }
+    if args.first().map(String::as_str) == Some("speech") {
+        std::process::exit(render::speech::main(&args[1..]));
+    }
     if args.first().map(String::as_str) == Some("listen") {
         std::process::exit(listen::main(args[1..].to_vec()));
     }

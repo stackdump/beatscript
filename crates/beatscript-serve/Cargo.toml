@@ -7,7 +7,14 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = []
+# spoken samples in the render this links (beatscript-cli src/speech.rs): the speech runtime, off by default
+# (scripts/check-public-build.sh); the reference renderer of canonical clips is a server built with it (docs/beatscript/ext-say.md)
+speech = ["dep:beatscript-speech"]
+
 [dependencies]
+beatscript-speech = { workspace = true, optional = true }
 # with the Wheel (its `wheel` feature): the render this links (beatscript-cli src/render.rs, src/browser.rs) plays `wheel` lines
 beatscript-api = { path = "../beatscript-api", features = ["wheel"] }
 # private pushes to a paired phone: sealed for its key, relayed in memory (hub/private.rs)

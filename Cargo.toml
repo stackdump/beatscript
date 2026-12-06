@@ -12,6 +12,7 @@ members = [
   "crates/beatscript-round",
   "crates/beatscript-blocks",
   "crates/djhost",
+  "crates/beatscript-speech",
 ]
 
 [workspace.package]
@@ -37,6 +38,7 @@ windwheel = { git = "https://github.com/stackdump/windwheel-bitwrap-io", rev = "
 djengine = { path = "crates/djengine" }
 djhost = { path = "crates/djhost" }
 djlive = { path = "crates/djlive" }
+beatscript-speech = { path = "crates/beatscript-speech" }
 
 # The parity suites compose ~550 projects; unoptimised that takes over a minute.
 [profile.test]

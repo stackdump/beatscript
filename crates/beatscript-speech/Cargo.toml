@@ -1,0 +1,16 @@
+[package]
+name = "beatscript-speech"
+description = "Spoken samples for BeatScript (`sample NAME from say \"...\"`): Phonon 31M text to speech, pinned, deterministic per machine, cached by a hash of what makes each clip. Never in a default build or the wasm."
+version.workspace = true
+edition.workspace = true
+rust-version = "1.85"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+djlive.workspace = true
+# Phonon's runtime, vendored with the one-line determinism patch (vendor/PATCH.md). `hf`: the model's tokenizer.json.
+ptts = { path = "vendor/ptts-0.8.1", default-features = false, features = ["hf"] }
+# ptts's tensor library, here only to fix its thread count (vendor/PATCH.md).
+xn = "=0.2.15"
+sha2 = "0.10"

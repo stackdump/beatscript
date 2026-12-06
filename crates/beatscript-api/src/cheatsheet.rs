@@ -341,7 +341,8 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
             // (the DJ tier's `cue` and `STEM` are the booth's, as its `[booth]` alternatives of `action` are: the closing note names them)
             "MOVE" | "SPEC" | "import" | "sample" | "license" | "use" | "use_source" | "cue" | "STEM" => continue,
             // (the audio row is the booth's, `row: clip NAME`: the browser has no loop row; a placed part and part mute play everywhere)
-            "cparam" => continue,
+            // (and so are a spoken sample's `hits` on it, ext-say.md)
+            "cparam" | "hits" | "hit" => continue,
             "headed" => lines.retain(|(c, _)| !c.contains("\"row\" \":\" \"clip\"")),
             // (`engine` is what the control deck takes: the booth's lines, and a timed `tempo`)
             "action" | "engine" => {

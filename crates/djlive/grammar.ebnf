@@ -27,14 +27,14 @@ tempo       = arith [ "->" arith "over" dur [ shape ] ] ;     (* tempo 126   tem
 (* == Lines: when, where, what == *)
 headed      = "deck" deck ":" parts [ guard ]
             | "at" pos [ "for" dur ] ":" "deck" deck ":" parts [ guard ]   (* a placed part, in a section *)
-            | [ timing ":" ] "row" ":" "clip" NAME { cparam } [ cguard ]   (* an audio placement on the loop row *)
+            | [ timing ":" ] "row" ":" "clip" NAME [ hits ] { cparam } [ cguard ]   (* an audio placement on the loop row *)
             | [ timing ":" ] [ target ":" ] control [ cguard ]
             | [ timing ":" ] "control" ":" ( engine | do | duck | mix ) [ cguard ]   (* the control deck *)
             | [ timing ":" ] ( invoke | duck | mix ) [ cguard ] ;   (* a def's call, a duck and a mix name their decks themselves *)
 timing      = when [ "for" dur ] | "for" dur ;
 cparam      = "crop" "=" arith ".." arith                     (* source beats: crop=32..64 *)
             | "gain" "=" arith
-            | "fade" "=" ( "off" | "beat" | "bar" | time )
+            | "fade" "=" ( "off" | "beat" | "bar" | DECIMAL "ms" )
             | "route" "=" "vocoder" [ ":" INT ] ;             (* the vocoder's modulator; vocoder:2 .. 4 *)
 when        = "every" dur [ "from" ( arith | pos ) ]          (* every 16 bars   every 2 beats   every 4 bars from 8 *)
             | "on" "phrase"                                   (* every 8 bars: a phrase *)
@@ -270,7 +270,10 @@ station_line = "from" gen | "next" step | "forms" NAME { NAME } ;   (* the first
 step        = "seed" "=" ( "+" INT | "~" ) ;                 (* seed=+1 counts on; seed=~ draws from a hash of the track before's CID *)
 import      = "import" ( NAME | STRING ) ;                    (* a snippet's name in quotes, or its CID [host] *)
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
-            | "loop" STRING "as" NAME [ "else" NAME ] ;       (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "loop" STRING "as" NAME [ "else" NAME ]         (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) } ;   (* spoken: seed= voice= (ext-say.md) [host] *)
+hits        = hit { hit } ;                                     (* a spoken sample's hits *)
+hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
 cue         = "cue" NAME "." NAME "at" pos ;                   (* cue tune.drop at bar 32 beat 2: a named place in a sample [booth] *)
 use         = "use" "restricted"                                (* the program is private: it may use restricted assets *)
