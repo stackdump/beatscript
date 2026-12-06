@@ -159,7 +159,7 @@ test('playlist: rows are now playing, then the queue, then the station; each say
   const rows = P.playlistRows({
     now: { key: 's:7', kind: 'track', n: 7, cid: CID('n'), title: 'radio #7', seconds: 240 },
     queue: [{ id: 'q1', cid: a }, { id: 'q2', cid: b, title: 'Beta', minutes: 2 }],
-    station: [{ n: 8, cid: s1, form: 'fugue' }, { n: 9, cid: s2, form: 'seeded' }],
+    station: [{ n: 8, cid: s1, form: 'fugue', name: 'techno · Solar Colimit' }, { n: 9, cid: s2, form: 'seeded' }],
     stationInfo: { name: 'techno radio', genre: 'techno', tempo: 128 },
     meta, renders: r, mode: 'auto', bridging: 'q:q1',
   });
@@ -170,12 +170,49 @@ test('playlist: rows are now playing, then the queue, then the station; each say
   assert.ok(rows[1].bridging);
   assert.equal(rows[2].seconds, 120);
   assert.equal(rows[2].source, 'live');
-  assert.equal(rows[3].title, 'techno radio #8 · fugue');
+  assert.equal(rows[3].title, 'Techno · Solar Colimit', 'the genre and the generator\'s name, no form');
+  assert.equal(rows[3].form, 'fugue', 'the form, for the details');
   assert.deepEqual([rows[3].genre, rows[3].bpm], ['techno', 128]);
-  assert.equal(rows[4].title, 'techno radio #9');
+  assert.equal(rows[4].title, 'Techno · track 9', 'an answer without a name: the genre and the position');
+  assert.equal(rows[4].form, '', 'the generator\'s own arrangement says no form');
   assert.equal(rows[4].render.state, 'failed');
   assert.ok(rows[1].movable && rows[1].removable && !rows[3].movable);
   assert.deepEqual(P.totalTime(rows), { seconds: 240 + 200 + 120, unknown: 2 });
+});
+
+test('playlist: a station track is titled by its genre and the generator\'s name for its seed, never by its form', () => {
+  const info = { name: 'techno radio', genre: 'techno' };
+  assert.equal(P.trackTitle(info, { n: 7, form: 'fugue', name: 'techno · Solar Colimit' }), 'Techno · Solar Colimit');
+  assert.equal(P.trackTitle(info, { n: 7, form: 'rondo' }), 'Techno · track 7');
+  assert.equal(P.trackTitle({ genre: 'dnb' }, { n: 0, name: 'dnb · Velvet Orbit' }), 'Drum and bass · Velvet Orbit');
+  assert.equal(P.trackTitle({ genre: 'lofi' }, { n: 2, name: 'LOFI ·  Quiet\u200b  Harbour ' }), 'Lo-fi · Quiet Harbour', 'cleaned as a title');
+  assert.equal(P.trackTitle({}, { n: 3, name: 'Solar Colimit' }), 'Solar Colimit', 'no genre known');
+  assert.equal(P.trackTitle({}, { n: 3 }), 'track 3');
+  for (const form of ['passacaglia', 'canon', 'rondo', 'fugue', 'theme-and-variations', 'cross']) {
+    assert.doesNotMatch(P.trackTitle(info, { n: 4, form, name: 'techno · Solar Colimit' }), new RegExp(form));
+    assert.equal(P.trackForm({ form }), form);
+  }
+  assert.equal(P.trackForm({ form: 'seeded' }), '');
+  assert.equal(P.trackForm({}), '');
+  assert.equal(P.segueTitle(info, { from: 7, to: 8, form: 'cross' }, { n: 8, name: 'techno · Iron Tide' }), 'Techno · segue into Iron Tide');
+  assert.equal(P.segueTitle(info, { from: 7, to: 8 }), 'Techno · segue into track 8');
+  assert.equal(P.trackName('techno', 'techno · Solar Colimit'), 'Solar Colimit');
+  assert.equal(P.trackName('techno', ''), '');
+  assert.equal(P.trackName('a+b', 'a+b · X'), 'X', 'a genre is matched as text, not as a pattern');
+  // the player package's <beatscript-radio> keeps its own title
+  assert.equal(P.stationTitle(info, { n: 7, form: 'fugue' }), 'techno radio #7 · fugue');
+});
+
+test('radio: a program that does not play is explained by its error, never by a note (the editor\'s rule, errors.js severityKind)', async () => {
+  const src = fs.readFileSync(path.join(here, '..', 'web', 'js', 'station.js'), 'utf8');
+  assert.doesNotMatch(src, /severity\s*[!=]==?\s*'/, 'a severity compared by its spelling');
+  const finds = src.match(/diagnostics\) \|\| \[\]\)\.find\([^\n]*/g) || [];
+  assert.ok(finds.length >= 2, 'the next item that does not play, and the peek\'s edit that does not apply');
+  for (const f of finds) assert.match(f, /severityKind\(x\.severity\) === 'error'/, f);
+  const E = await J('errors.js');
+  const diags = [{ severity: 'info', message: 'a note' }, { severity: 'hint', message: 'a hint' }, { severity: 'warning', message: 'a warning' }, { severity: 'error', message: 'the error' }];
+  assert.equal(diags.find((x) => E.severityKind(x.severity) === 'error').message, 'the error');
+  assert.equal(diags.find((x) => x.severity !== 'warning').message, 'a note', 'the old rule named the note');
 });
 
 test('playlist: a render is started for the next row only, only while someone listens, one at a time, never in live mode', () => {

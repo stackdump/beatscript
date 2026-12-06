@@ -903,6 +903,11 @@ try {
     check('/radio answers the default station: its text and CID on the page', (await R('r.state.cid')) === (await q('#r-cid')) && (await q('#r-text')) === (await R('r.state.text')) && /station \{/.test(await q('#r-text')));
     check('the playlist shows the station ahead: track 0 first, then 1, 2, ... (seed-derived), with their render status', (await R('r.rows.length')) >= 3 && (await R('r.rows[0].key')) === 's:0' && (await R('r.rows[1].key')) === 's:1' && (await page.eval('document.querySelectorAll("#pl-rows li .c-r").length')) >= 3, JSON.stringify(await R('r.rows.map((x) => x.key)')));
     check('the playlist header names the station\'s family (genre, seed, step, forms)', /seed .* step .*seeded/.test(await q('#pl-family')), await q('#pl-family'));
+    check('a station row is titled by its genre and a name, with no form in it', (await R('r.rows.filter((x) => x.kind === "station").every((x) => /^[A-Z][^·]* · \\S/.test(x.title) && !/passacaglia|rondo|fugue|canon|cross|#/.test(x.title))')) === true, JSON.stringify(await R('r.rows.map((x) => x.title)')));
+    check('the playlist\'s details start closed: no render or from column, no add box', (await page.eval('!document.getElementById("pl-more").open && getComputedStyle(document.querySelector("#pl-rows li .c-r")).display === "none" && !document.getElementById("pl-add-in").checkVisibility()')) === true);
+    await tap('#pl-more > summary');
+    await page.waitFor('document.querySelector(".plist").classList.contains("more")', 3000).catch(() => {});
+    check('details opens them', (await page.eval('document.getElementById("pl-more").open && getComputedStyle(document.querySelector("#pl-rows li .c-r")).display !== "none" && document.getElementById("pl-add-in").checkVisibility()')) === true);
     await tap('#p-next');
     await page.waitFor('window.__radio.state.n === 1 && window.__radio.state.now && window.__radio.state.now.n === 1 && !window.__radio.waiting');
     check('next moves to position 1, and the URL says so', /[?&]n=1(&|$)/.test(await page.eval('location.search')) && (await page.eval('document.getElementById("r-n").value')) === '1');
@@ -954,7 +959,7 @@ try {
     await settled();
     await tap('#p-play');
     await page.waitFor('window.__radio.playing && window.__radio.item && window.__radio.item.kind === "track"', 15000);
-    check('play: track 0 sounds, and the transport and the readout say so', /#0/.test(await q('#p-title')) && (await page.eval('document.getElementById("p-play").getAttribute("aria-pressed")')) === 'true', await q('#p-title'));
+    check('play: track 0 sounds, and the transport and the readout say so', (await R('r.item && r.item.n')) === 0 && /^Techno · /.test(await q('#p-title')) && (await page.eval('document.getElementById("p-play").getAttribute("aria-pressed")')) === 'true', await q('#p-title'));
     let segued = true;
     try { await page.waitFor('window.__radio.item && window.__radio.item.kind === "segue"', 20000); } catch { segued = false; }
     check('when track 0 ends, the segue plays', segued, await q('#p-title'));

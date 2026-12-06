@@ -42,7 +42,8 @@ try {
   await fetch(`${base}/__render_state/${s2}`, { method: 'POST', body: JSON.stringify({ state: 'ready' }) });
   await page.click('#p-play');
   await page.waitFor('window.__radio.playing && window.__radio.item && window.__radio.item.kind === "track"', 30000);
-  // five rows added from the playlist (the page's own POST …/queue), one at a time as a person would
+  // five rows added from the playlist (the page's own POST …/queue), one at a time as a person would, from its details
+  await page.eval(`document.getElementById('pl-more').open = true`);
   for (const name of QUEUE) {
     await page.eval(`document.getElementById('pl-add-in').value = ${JSON.stringify(name)}`);
     await page.click('#pl-add button');

@@ -204,6 +204,16 @@ canvas.vis { display: block; width: 160px; height: 56px; image-rendering: pixela
 .foot-btns .pbtn, .add .pbtn { min-height: 28px; font-size: 11px; }
 .pl-total { margin-left: auto; font: 11px var(--mono); color: var(--pl-dim); white-space: nowrap; }
 .plist .msg { font: 12px var(--mono); color: var(--dim); margin-top: 6px; min-height: 1.2em; }
+/* the playlist's details, closed at first: the render and from columns, each row's form, the station's seed, step and forms,
+   and the add box show only while it is open (.plist.more) */
+.pl-more > summary { list-style: none; min-height: 28px; font-size: 11px; }
+.pl-more > summary::-webkit-details-marker { display: none; }
+.pl-more > summary::before { content: "▸"; }
+.pl-more[open] > summary::before { content: "▾"; }
+.pl-more[open] { flex: 1 1 100%; }
+.pl-more[open] > .add { margin-top: 6px; }
+.plist:not(.more) .c-r, .plist:not(.more) .c-s, .plist:not(.more) .more-only { display: none; }
+.plist:not(.more) .plist-head, .plist:not(.more) .rows li { grid-template-columns: 2.4em minmax(0, 1fr) 6.5em 2.8em 3.6em; }
 .plist .msg.err { color: var(--err); }
 
 /* ---- peek: the playing program ---------------------------------------------------------------------------------------------- */
@@ -257,4 +267,6 @@ details.fold .pos { margin: 0 0 10px; }
   .foot-btns .pbtn, .add .pbtn { min-height: 40px; min-width: 40px; }
   .add input { min-height: 40px; }
   .pl-total { margin-left: 0; }
+  .pl-more > summary { min-height: 40px; }
+  .plist:not(.more) .plist-head, .plist:not(.more) .rows li { grid-template-columns: 1.8em minmax(0, 1fr) 3.2em; }
 }

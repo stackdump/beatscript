@@ -222,7 +222,7 @@ The answer has this shape (the numbers and CIDs here stand in for real ones):
              "start_cid": "z..."},
  "n": 7,
  "tracks": [{"n": 7, "seed": 3141, "theme": 2718, "form": "fugue", "phrase": "@tempest_such_stuff",
-             "text": "...", "cid": "z...", "parent": "z...",
+             "text": "...", "cid": "z...", "parent": "z...", "station": "z...", "name": "techno · Solar Colimit",
              "check": {"ok": true, "expanded_cid": "z...", "bars": 168, "seconds": 315.0, "errors": []}}],
  "segues": [{"from": 7, "to": 8, "text": "...", "cid": "z...", "check": {"ok": true, "...": "..."}}],
  "neighbours": [{"knob": "tempo", "value": 130, "text": "...", "cid": "z...", "track": {"n": 7, "cid": "z...", "...": "..."}}],
@@ -234,10 +234,12 @@ The answer has this shape (the numbers and CIDs here stand in for real ones):
 - **`station`**: its canonical `text` and `cid`, the knobs as they are after any retune (`genre`, `generator`, `seed`, `step`,
   `forms`, `tempo`, `key`, `length`), and `start_cid`, the CID of `arrange from <the from call>`, where the walk starts.
 - **`tracks`**, one for each position from `n`: `n`, `seed` (s_N), `theme` (the chapter's t), `form`, `phrase`, the track's
-  `text` and `cid`, `parent` (the CID of track n-1, absent at 0) and, with `check`, its `check`.
+  `text` and `cid`, `parent` (the CID of track n-1, absent at 0), `station` (the CID of the station it is of), `name` (the
+  name the seeded generator gives its seed in the station's genre, the `name` `generate` answers for
+  `gen@2 <genre> seed=<seed>`) and, with `check`, its `check`.
 - **`segues`**, with `segue`: the segue after each track, `from`, `to`, `text`, `cid` and, with `check`, its `check`.
 - **`neighbours`**, with `neighbours`: one notch along each unlocked knob, each with its `knob`, `value`, `text`, `cid` and its
-  `track` at `n`.
+  `track` at `n` (with its `name`).
 - **`retuned`** names the knobs the request set, **`locks`** the knobs held.
 - **`diagnostics`**: the station program's errors and warnings, each with its `severity`, `message`, `line` and `col`.
 - An error answer is `{"ok": false, "error": "...", "diagnostics": [...]}`.
@@ -260,8 +262,12 @@ shuffled. The genre has no notch (its neighbourhoods are later work); the other 
 While it plays the page is a player: a transport (previous, play/pause, next, stop), a readout (the title, elapsed and total
 time, the section and bar, the tempo and key), a level meter and the decks' roles lit as they fire. Under it, a playlist: the
 tab's "up next" queue first (MCP's `queue` tool and the playlist itself write it: add by CID, share link or example name,
-remove, reorder; double-click or Enter plays a row), then the station's next tracks, N+1, N+2, ... Each row says its render
-status (none, queued, rendering, ready with the Opus link, failed) and whether it plays from the render or live in the tab
+remove, reorder; double-click or Enter plays a row), then the station's next tracks, N+1, N+2, ... A station track is titled
+by its genre and the name the generator gives its seed, `Techno · Solar Colimit` (the answer's `name`; `Techno · track 7`
+from an answer without one), and a segue by the track it leads into, `Techno · segue into Iron Tide`. The playlist's
+**details**, closed when the page opens, show the rest: each row's form (`· fugue`), the station's seed, step and forms, the
+box that adds to the queue, and two columns. One is the row's render status (none, queued, rendering, ready with the Opus
+link, failed). The other is whether it plays from the render or live in the tab
 ("Play from": auto, the default, plays a row from its render when the render is ready; render waits for it; live never). The
 statuses are asked for sparingly (once when a row shows, again only while it renders, never more than two at once or 30 a
 minute, nothing while the tab is hidden), and the page starts one render only, the next row's, only while someone is listening.

@@ -86,7 +86,10 @@
   <ol class="rows" id="pl-rows" role="listbox" aria-label="Playlist: up next, then the station" aria-describedby="pl-help" tabindex="0"></ol>
   <p class="sr" id="pl-help">Arrow keys choose a row, Enter plays it, Delete removes a queued row, Alt with an arrow moves it.</p>
   <div class="plist-foot">
-    <form class="add" id="pl-add"><input type="text" id="pl-add-in" placeholder="add a CID, a share link or an example" autocomplete="off" spellcheck="false" aria-label="Add to the queue: a CID, a share link or an example name"><button type="submit" class="pbtn">+ add</button></form>
+    <details class="pl-more" id="pl-more">
+      <summary class="pbtn" title="Show each row's render and where it plays from, the forms, and a box to add a track by CID, share link or example name">details</summary>
+      <form class="add" id="pl-add"><input type="text" id="pl-add-in" placeholder="add a CID, a share link or an example" autocomplete="off" spellcheck="false" aria-label="Add to the queue: a CID, a share link or an example name"><button type="submit" class="pbtn">+ add</button></form>
+    </details>
     <span class="foot-btns"><button type="button" class="pbtn" id="pl-up" aria-label="Move the chosen row up">▲</button><button type="button" class="pbtn" id="pl-down" aria-label="Move the chosen row down">▼</button><button type="button" class="pbtn" id="pl-rm" aria-label="Remove the chosen row">− rem</button><button type="button" class="pbtn" id="pl-clear">clear queue</button></span>
     <span class="pl-total" id="pl-total"></span>
   </div>

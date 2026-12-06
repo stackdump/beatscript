@@ -233,6 +233,34 @@ fn the_last_position_of_a_hashed_walk_answers_with_its_segue_and_neighbours() {
     assert_eq!(nb.get("track").unwrap().get("seed").and_then(JsonValue::as_f64), a.get("tracks").unwrap().as_array().unwrap()[0].get("seed").and_then(JsonValue::as_f64));
 }
 
+/// Each track of the answer is named as the seeded generator names its seed in the station's genre (`techno · Solar Colimit`,
+/// what `generate` answers as `name`): the radio page titles a track by it, and a word seed (track 0 keeps the station's own
+/// spelling) is named as the generator names the word. A neighbour's track is named the same way.
+#[test]
+fn each_track_is_named_as_the_generator_names_its_seed() {
+    let gen_name = |genre: &str, seed: &str| beatscript_api::generate::generate(&beatscript_api::generate::GenRequest { genre: genre.into(), seed: seed.into(), ..Default::default() }).unwrap().name;
+    for (station, genre) in [(RADIO.to_string(), "techno"), ("station {\n  from gen@2 lofi seed=sunrise\n}\n".to_string(), "lofi")] {
+        let a = ask(&req(&station, ", \"n\": 0, \"count\": 3, \"neighbours\": true"));
+        let tracks = a.get("tracks").unwrap().as_array().unwrap();
+        let mut names = std::collections::BTreeSet::new();
+        for (i, t) in tracks.iter().enumerate() {
+            let name = t.get("name").and_then(JsonValue::as_str).unwrap_or_else(|| panic!("track {i} has no name: {}", t.js_stringified()));
+            let seed = t.get("seed").and_then(JsonValue::as_f64).unwrap() as u32;
+            assert_eq!(name, gen_name(genre, &seed.to_string()), "track {i}");
+            assert_eq!(name, beatscript_api::station::track_name(genre, seed));
+            assert!(name.starts_with(&format!("{genre} · ")), "{name}");
+            names.insert(name.to_string());
+        }
+        assert_eq!(names.len(), tracks.len(), "each track its own name: {names:?}");
+        let nb = &a.get("neighbours").unwrap().as_array().unwrap()[0];
+        let nt = nb.get("track").unwrap();
+        assert_eq!(nt.get("name").and_then(JsonValue::as_str).map(str::to_string), Some(beatscript_api::station::track_name(genre, nt.get("seed").and_then(JsonValue::as_f64).unwrap() as u32)));
+    }
+    // track 0 of a word seed: the generator's name for the word
+    let a = ask(&req("station {\n  from gen@2 lofi seed=sunrise\n}\n", ""));
+    assert_eq!(s(&a, &["tracks", "0", "name"]), gen_name("lofi", "sunrise"));
+}
+
 #[test]
 fn a_bad_request_says_what_is_wrong() {
     for (r, says) in [

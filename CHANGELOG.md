@@ -28,6 +28,17 @@
   title pointing to it (the cheat sheet's markdown, the compact grammar a model reads, is unchanged); in the index's JSON-LD,
   llms.txt and the sitemap; the menu's **start here** link now lands on it. A test holds the page to the curated track's own
   tempo line and the editor's own labels, and to plain words. The Android app's Start here says the same with its controls.
+- **Radio tracks have names; the plumbing is under details.** A station track on `/radio` is titled by its genre and the
+  name the generator gives its seed, `Techno · Solar Colimit` (it was `techno radio #7 · fugue`), and a segue by the track
+  it leads into, `Techno · segue into Iron Tide`. The station answer (`POST /api/station`, the wasm's `beatscript_station`,
+  the MCP `station` tool) gives each track that `name` (`beatscript_api::station::track_name`, the generator's own
+  `generate_track_name`, the name `generate` answers for the same seed); a page whose module predates it says
+  `Techno · track 7`. The render and from columns, each row's form, the station's seed, step and forms, and the box that
+  adds a CID, a share link or an example to the queue are behind the playlist's **details**, closed when the page opens. A
+  program that does not play, or a peek edit that does not apply, now names its error, never a note (the editor's rule,
+  `errors.js` `severityKind`: only errors and warnings are problems). `genreLabel` moved to `station-model.js` (the landing
+  re-exports it). `playlist-model.js` `trackTitle`, `segueTitle`, `trackForm` are unit-tested; the player package's
+  `<beatscript-radio>` keeps its own titles.
 - **The drawers lead with their action; the rest is under Details.** Each of share, open, export, mobile and MCP shows its plain
   action first and keeps everything else in a closed **Details** toggle (`Panels.more`, a `<details class="more">` that a
   re-render under an open panel keeps as it was left). **Share this track**: Copy link (focused, and the link is still copied

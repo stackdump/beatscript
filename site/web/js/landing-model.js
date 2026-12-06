@@ -5,6 +5,10 @@
 
 import { cleanName } from './util.js';
 import { genRequest, randomSeed } from './generate-model.js';
+import { genreLabel } from './station-model.js';
+
+// (a genre as a person reads it is the station model's: the radio's track titles say it too)
+export { genreLabel };
 
 /** The page's own paths (the server serves index.html at `/`; `/p` is a shared link's page, which opens in the code view). */
 const HOME_PATHS = ['/', '/index.html'];
@@ -44,15 +48,6 @@ export function headerOf(text) {
   return out;
 }
 
-/** Genres whose names are not a word to capitalise. */
-const GENRE_WORDS = Object.freeze({ dnb: 'Drum and bass', edm: 'EDM', lofi: 'Lo-fi', bossa: 'Bossa nova' });
-
-/** A genre as a person reads it: `trance` -> `Trance`, `dnb` -> `Drum and bass`; '' for none. */
-export function genreLabel(genre) {
-  const g = cleanName(genre, 40).toLowerCase();
-  if (!g) return '';
-  return GENRE_WORDS[g] || g[0].toUpperCase() + g.slice(1);
-}
 
 /** A program's tempo: the check's (report.tempo) when there is one, else the text's first `tempo N` line; null if neither. */
 export function tempoOf(text, report) {

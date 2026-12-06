@@ -13,11 +13,21 @@
 //
 // Pure: no DOM, no clock, no network. A CID is whatever `cidOf(text)` the caller passes (the module's check, or the mock's).
 
-import { CID_RE, MAX_LOAD_TEXT } from './util.js';
+import { CID_RE, MAX_LOAD_TEXT, cleanName } from './util.js';
 
 export const VERSION = 'stations/1';
 /** The seeded generator's genres (beatscript-api::generate::genres, beats' catalogue): the genre knob's values. */
 export const SEEDED_GENRES = ['techno', 'house', 'jazz', 'ambient', 'dnb', 'edm', 'speedcore', 'dubstep', 'country', 'blues', 'synthwave', 'trance', 'lofi', 'reggae', 'funk', 'bossa', 'trap', 'garage', 'metal'];
+/** Genres whose names are not a word to capitalise. */
+const GENRE_WORDS = Object.freeze({ dnb: 'Drum and bass', edm: 'EDM', lofi: 'Lo-fi', bossa: 'Bossa nova' });
+
+/** A genre as a person reads it: `trance` -> `Trance`, `dnb` -> `Drum and bass`; '' for none. (The landing and the
+ * generator say a genre this way, and the radio's track titles: `Techno · Solar Colimit`.) */
+export function genreLabel(genre) {
+  const g = cleanName(genre, 40).toLowerCase();
+  if (!g) return '';
+  return GENRE_WORDS[g] || g[0].toUpperCase() + g.slice(1);
+}
 /** The knobs, in the order the page shows them. */
 export const KNOBS = ['genre', 'seed', 'step', 'forms', 'tempo', 'key', 'length'];
 /** `seeded` is the generator's own arrangement; the other six are the seed-taking forms. */

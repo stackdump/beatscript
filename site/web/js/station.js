@@ -10,14 +10,15 @@
 // - What plays next is resolved while the current item plays (handoff-model.js): fetched, compiled into a run of its own,
 //   or found rendered. A next item that is not ready at the boundary is bridged: a small loop at the outgoing tempo and key,
 //   hot-reloaded so it lands on the next bar, until the next item comes in on a bar line. Never dead air.
-// - Each row shows its render status (playlist-model.js RenderTracker: asked sparingly) and whether it plays from the
-//   render or the live engine ("Play from": auto, render, live). The page starts a render only for the next row, only in
-//   auto or render mode, and only while someone is listening.
+// - A station track is titled by its genre and the name the generator gives its seed ("Techno · Solar Colimit").
+// - Each row's render status (playlist-model.js RenderTracker: asked sparingly), whether it plays from the render or the
+//   live engine ("Play from": auto, render, live), its form and the add box are in the playlist's details, closed at
+//   first. The page starts a render only for the next row, only in auto or render mode, and only while someone listens.
 // - Peek: the playing program's text in a drawer; an edit applies on the next bar (a hot reload), the row says "edited",
 //   and "back to station" puts the track back. Closing it never stops playback.
 
 import { h, shortCid, isLoopbackHost } from './util.js';
-import { describeError, diagLine } from './errors.js';
+import { describeError, diagLine, severityKind } from './errors.js';
 import { makeApi, RENDER_VERSION } from './api.js';
 import { prefGet, prefSet } from './prefs.js';
 import { loadBeatscript } from './wasm.js';
@@ -29,7 +30,7 @@ import { SessionLink } from './session.js';
 import { renderPlan, statusAt } from './render-model.js';
 import {
   RenderTracker, playlistRows, playSource, renderLabel, fmtTime, nameOf, genreOf, tempoOf, keyOf, totalTime, renderToStart,
-  moveItem, removeItem, parseAdd, PLAYBACK_MODES,
+  moveItem, removeItem, parseAdd, PLAYBACK_MODES, trackTitle, segueTitle, trackForm,
 } from './playlist-model.js';
 import { Handoff } from './handoff-model.js';
 import {
@@ -343,12 +344,13 @@ class Radio {
 
   stationDesc(t) {
     const k = this.state.knobs || {};
-    return this.desc({ key: `s:${t.n}`, kind: 'track', n: t.n, cid: t.cid, text: t.text, title: `${this.stationName()} #${t.n}${t.form && t.form !== 'seeded' ? ` · ${t.form}` : ''}`, genre: k.genre, tempo: k.tempo, keyName: k.key });
+    return this.desc({ key: `s:${t.n}`, kind: 'track', n: t.n, cid: t.cid, text: t.text, title: trackTitle({ genre: k.genre }, t), form: trackForm(t), genre: k.genre, tempo: k.tempo, keyName: k.key });
   }
 
   segueDesc(s) {
     const k = this.state.knobs || {};
-    return this.desc({ key: `g:${s.from}`, kind: 'segue', n: s.from, cid: s.cid, text: s.text, title: `segue ${s.from} → ${s.to}${s.form ? ` · ${s.form}` : ''}`, genre: k.genre, tempo: k.tempo, keyName: k.key });
+    const into = [this.state.now, this.state.next, ...this.ahead].find((t) => t && t.n === s.to);
+    return this.desc({ key: `g:${s.from}`, kind: 'segue', n: s.from, cid: s.cid, text: s.text, title: segueTitle({ genre: k.genre }, s, into), form: s.form || '', genre: k.genre, tempo: k.tempo, keyName: k.key });
   }
 
   queueDesc(it, { pick = false } = {}) {
@@ -377,7 +379,8 @@ class Radio {
       const res = run.eval(text);
       if (!res || !res.ok) {
         run.free();
-        const e = ((res && res.diagnostics) || []).find((x) => x.severity !== 'warning');
+        // the reason is an error: a warning or a note (info, hint, style) never stops a program
+        const e = ((res && res.diagnostics) || []).find((x) => severityKind(x.severity) === 'error');
         throw new Error(`${d.title || 'the next item'} does not play here${e ? `: ${diagLine(e)}` : ''}`);
       }
       return { source: 'live', run, res, report, text };
@@ -932,7 +935,7 @@ class Radio {
     const text = $('peek-text').value;
     const res = this.driver.evaluate(text, this.src);
     if (!res || !res.ok) {
-      const d = ((res && res.diagnostics) || []).find((x) => x.severity !== 'warning');
+      const d = ((res && res.diagnostics) || []).find((x) => severityKind(x.severity) === 'error');
       return this.peekMsg(d ? diagLine(d) : 'it does not check', 'err');
     }
     this.edited = { original: c.desc.text, text, cid: res.cid || null, key: c.desc.key };
@@ -1029,6 +1032,10 @@ class Radio {
       this.handoff.refresh();
       this.render();
     });
+    // the playlist's details: each row's render and where it plays from, its form, the station's seed, step and forms, and
+    // the add box (closed at first, every visit: a listener sees titles; the rest is a click away)
+    const more = $('pl-more');
+    more.addEventListener('toggle', () => more.closest('.plist').classList.toggle('more', more.open));
     $('pl-like').addEventListener('click', () => this.moreLikeThis());
     $('pl-scan').addEventListener('click', () => this.scan());
     $('pl-add').addEventListener('submit', (e) => {
@@ -1317,7 +1324,7 @@ class Radio {
     if (cur) {
       const m = this.meta.get(cur.cid) || {};
       now = { key: cur.key, kind: cur.kind, n: cur.n, cid: this.edited ? this.edited.cid : cur.cid, id: cur.id,
-        title: `${this.handoff.bridging ? '…bridging · ' : ''}${cur.title || m.title || ''}${this.edited ? ' · edited' : ''}`,
+        title: `${this.handoff.bridging ? '…bridging · ' : ''}${cur.title || m.title || ''}${this.edited ? ' · edited' : ''}`, form: cur.form || '',
         genre: cur.genre || m.genre, bpm: cur.tempo || m.bpm, seconds: m.seconds, source: this.playingFrom === 'render' ? 'render' : 'live', url: c.prepared.url };
     }
     const nextKey = this.handoff.bridging && this.handoff.next ? this.handoff.next.desc.key : null;
@@ -1341,7 +1348,10 @@ class Radio {
     cid.title = s.cid || '';
     $('r-link').href = this.href();
     const k = s.knobs || {};
-    $('pl-family').textContent = s.knobs ? `${this.stationName()} · ${k.genre} · seed ${fmtValue('seed', k.seed)} · step ${k.step} · ${(k.forms || []).join(' ')}${k.tempo ? ` · ${k.tempo} bpm` : ''}${k.key ? ` · ${k.key}` : ''}` : '';
+    // the station's name, genre, tempo and key; its seed, step and forms in the playlist's details
+    $('pl-family').replaceChildren(...(s.knobs ? [`${this.stationName()} · ${k.genre}`,
+      h('span', { class: 'more-only' }, ` · seed ${fmtValue('seed', k.seed)} · step ${k.step} · ${(k.forms || []).join(' ')}`),
+      `${k.tempo ? ` · ${k.tempo} bpm` : ''}${k.key ? ` · ${k.key}` : ''}`] : []));
     this.renderNow();
     this.renderList();
     if (!$('peek').hidden && this.peekFor !== (this.handoff.current && this.handoff.current.desc.key)) this.fillPeek();
@@ -1361,7 +1371,7 @@ class Radio {
     play.setAttribute('aria-label', playing ? 'Pause' : this.handoff.paused ? 'Play on' : 'Play');
     $('p-state-ic').className = `lcd-state ${playing ? (this.handoff.bridging ? 'st-bridge' : 'st-play') : this.handoff.paused ? 'st-pause' : 'st-stop'}`;
     $('p-led').classList.toggle('on', playing);
-    const title = d ? `${this.handoff.bridging ? `bridging to ${this.handoff.next ? this.handoff.next.desc.title : 'what is next'} · ` : ''}${d.title || ''}${this.edited ? ' (edited)' : ''}` : this.waiting ? 'Tuning in…' : s0(this.state) ? `${this.stationName()} #${this.state.n} · press play` : 'Tuning in…';
+    const title = d ? `${this.handoff.bridging ? `bridging to ${this.handoff.next ? this.handoff.next.desc.title : 'what is next'} · ` : ''}${d.title || ''}${this.edited ? ' (edited)' : ''}` : this.waiting ? 'Tuning in…' : s0(this.state) ? `${trackTitle({ genre: (this.state.knobs || {}).genre }, this.state.now)} · press play` : 'Tuning in…';
     const tEl = $('p-title');
     if (tEl.textContent !== title) {
       tEl.textContent = title;
@@ -1454,7 +1464,8 @@ class Radio {
         draggable: r.kind === 'queue' ? 'true' : null, title: r.cid || '',
       },
       h('span', { class: 'c-n' }, `${i + 1}.`),
-      h('span', { class: 'c-t' }, h('span', { class: 'tag' }, r.current ? '▶' : r.kind === 'queue' ? 'Q' : r.viaSegue ? '⤳' : ''), r.title || ''),
+      h('span', { class: 'c-t' }, h('span', { class: 'tag' }, r.current ? '▶' : r.kind === 'queue' ? 'Q' : r.viaSegue ? '⤳' : ''), r.title || '',
+        r.form ? h('span', { class: 'more-only t-form' }, ` · ${r.form}`) : null),
       h('span', { class: 'c-g' }, r.genre || ''),
       h('span', { class: 'c-b' }, r.bpm ? String(Math.round(r.bpm)) : ''),
       h('span', { class: 'c-d' }, fmtTime(r.seconds)),
