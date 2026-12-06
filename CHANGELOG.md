@@ -21,6 +21,10 @@
   Chrome on Windows and Linux, so each key generated (and stopped) a track. A mouse or touch pick still generates at once; a
   run of keys generates once, 400 ms after the last key, or at once on Enter or when the focus leaves the picker. While its
   track is on its way the picker keeps the focus (aria-disabled, its keys and clicks do nothing).
+- **The focus goes to what shows.** See the code with Blocks or the Timeline as the saved view left the focus on the hidden
+  player; it now goes to that view's tab (the editor for Code, as before). The page's skip link says **Skip to the player** and
+  goes to the hero's Play while the hero is on, and **Skip to the editor** otherwise; it focuses its target without following
+  its `#fragment`, which the page read as a program link (a `Refused` banner, and the hero hidden).
 
 ### beatscript.app: a browser test for the newcomer path (2026-12-05)
 - **`site/test/newcomer-browser.mjs`** walks a new visitor's first minute on `/`, at 1440 x 900 and at 412 x 915 (touch), on the

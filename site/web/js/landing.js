@@ -84,10 +84,18 @@ export class Hero {
     genre.addEventListener('blur', () => { if (this._pickTimer) this.commitPick(); });
     code.addEventListener('click', () => {
       this.app.showCode();
-      // the editor takes the focus when it is the view (Blocks and the Timeline keep theirs)
-      const b = this.app.blocks;
-      if (!b || b.view === 'code') this.app.editor.ta.focus({ preventScroll: true });
+      this.focusView();
     });
+    // the page's skip link goes to what shows: the player's Play while the hero is on, else the code view. Its #fragment is
+    // not followed: the page reads a fragment as a program link (app.js openHash)
+    this.skip = document.querySelector('a.skip');
+    if (this.skip) {
+      this.skip.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (this.shown) this.el.play.focus({ preventScroll: true });
+        else this.focusView();
+      });
+    }
     // radio is another page: no drawer is left open behind it (as the top bar's radio link)
     radio.addEventListener('click', () => this.app.closePanel());
     if (this.hideBtn) {
@@ -105,11 +113,26 @@ export class Hero {
     this.root.hidden = !this.shown;
     if (this.hideBtn) this.hideBtn.hidden = this.shown;
     this.el.code.setAttribute('aria-expanded', String(!this.shown));
+    if (this.skip) {
+      this.skip.textContent = this.shown ? 'Skip to the player' : 'Skip to the editor';
+      this.skip.setAttribute('href', this.shown ? '#hero-play' : '#ed');
+    }
     if (this.shown) {
       this._text = {};
       this.syncName();
       this.sync();
     }
+  }
+
+  /**
+   * The focus on the code view's active view: the editor for Code; for Blocks and the Timeline their pressed tab in the
+   * Code | Blocks | Timeline switch, so the focus is never left on the hidden player.
+   */
+  focusView() {
+    const b = this.app.blocks;
+    const view = b ? b.view : 'code';
+    const el = view === 'code' ? this.app.editor.ta : document.getElementById(`view-${view}`);
+    if (el) el.focus({ preventScroll: true });
   }
 
   /** Write `s` into `el` when it changed (sync runs with the transport, often). */
