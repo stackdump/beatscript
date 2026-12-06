@@ -145,7 +145,7 @@
     },
     {
       "id": "vocal-flips",
-      "docs": ["flip.md"],
+      "docs": ["flip.md", "audio.md"],
       "say": [["flip", "docs/flip.md"], ["flip", "beatscript://guides/vocal-flips"], ["flip", "The user provides the vocal"], ["flip", "Camelot"], ["flip", "keylock"], ["flip", "varispeed"], ["flip", "vocoder only as an occasional colour"], ["flip", "CC0"]],
       "calls": [
         {"tool": "flip", "args": {"lyrics": ["lamps in the harbor glowing slow", "hold me close"], "style": "house", "voice": "choir-aah"},
