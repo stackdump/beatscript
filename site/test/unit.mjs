@@ -3385,6 +3385,7 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
     blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],
     blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'], blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],
     codeSeen: ['beatscript.codeSeen', 'btw.codeSeen'],
+    storeNoted: ['beatscript.storeNoted', 'btw.storeNoted'],
   });
   // only the old key (a browser that used the page before the deploy): read, copied to the new key, the old one left
   for (const [name, [key, legacy]] of Object.entries(prefs.PREFS)) {
@@ -4604,6 +4605,37 @@ test('blocks-mobile: the sheet dismisses on a swipe down, its camera fits the wi
   assert.equal(m.backLabel([]), 'all blocks');
   const g = m.groupTemplates([{ group: 'Blocks', id: 1, text: 'a', statement: true }, { group: 'Deck', id: 2, text: 'b' }, { group: 'Blocks', id: 3, text: 'c' }]);
   assert.deepEqual(g.map((x) => [x.group, x.items.length]), [['Blocks', 2], ['Deck', 1]]);
+});
+
+test('store toast: the first program the server keeps says so in one line with a learn more link, once per visitor', async () => {
+  const { App } = await J('app.js');
+  const mem = new Map();
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) } });
+  try {
+    const toasts = [];
+    const page = () => ({ stored: new Set(), examples: [{ cid: 'zExample' }], storeClosure: async () => {}, api: { putProgram: async () => {} }, storedText: () => 'tempo 120\n', toast: (...a) => toasts.push(a) });
+    const a = page();
+    await App.prototype.ensureStored.call(a, { cid: 'zExample' }, '');
+    assert.equal(toasts.length, 0, 'an example is the server\'s own: nothing to say');
+    await App.prototype.ensureStored.call(a, { cid: 'z1' }, '');
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0][0], 'Saved publicly (CC0) so the link works.');
+    assert.equal(toasts[0][1], 'info');
+    assert.deepEqual(toasts[0][3], { href: '/authorship', label: 'learn more' });
+    assert.equal(mem.get('beatscript.storeNoted'), '1');
+    await App.prototype.ensureStored.call(a, { cid: 'z2' }, '');
+    assert.equal(toasts.length, 1, 'once');
+    await App.prototype.ensureStored.call(page(), { cid: 'z3' }, '');
+    assert.equal(toasts.length, 1, 'once per visitor: another page load says nothing');
+    mem.clear();
+    await App.prototype.ensureStored.call(page(), { cid: 'z4' }, '');
+    assert.equal(toasts.length, 2, 'a visitor who has not been told is told');
+  } finally {
+    if (prev) Object.defineProperty(globalThis, 'localStorage', prev); else delete globalThis.localStorage;
+  }
+  // the long explanation is the authorship page's, not the toast's
+  assert.doesNotMatch(fs.readFileSync(path.join(web, 'js', 'app.js'), 'utf8'), /The server keeps the programs it streams/);
 });
 
 test('top-bar modes: generate and radio are one group with one active tab (compose is generate\'s Advanced)', async () => {

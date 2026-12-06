@@ -622,11 +622,12 @@ try {
     await page.eval(`__app.setProgram(${JSON.stringify(pub)}, { name: 'mine' })`);
     const rs2 = JSON.parse(await page.eval('JSON.stringify(__app.reportState())'));
     check('a public program is reported as before', rs2.withheld === false && rs2.text === pub && !!rs2.cid, JSON.stringify(rs2).slice(0, 200));
-    // streaming a public program the server does not have says that the server keeps it, once
-    await page.eval('window.__reqs.length = 0; document.getElementById("toasts").replaceChildren(); 0');
+    // streaming a public program the server does not have says that the server keeps it, once per visitor (as a visitor who
+    // has not been told yet: the preference cleared), in one line with a link to what that means
+    await page.eval('window.__reqs.length = 0; document.getElementById("toasts").replaceChildren(); localStorage.removeItem("beatscript.storeNoted"); __app._toldStored = false; 0');
     await page.eval('__app.play("eval").then(() => 0)', true);
     await page.waitFor('document.getElementById("btn-play").classList.contains("on")', 8000);
-    check('streaming a program the server does not have stores it and says so (public, CC0, found by its CID)', (await reqs()).some((r) => /^PUT \/api\/programs\/z/.test(r)) && /stored publicly as CC0-1\.0/.test(await q('#toasts')), await q('#toasts'));
+    check('streaming a program the server does not have stores it and says so (public, CC0), with a learn more link to /authorship', (await reqs()).some((r) => /^PUT \/api\/programs\/z/.test(r)) && /^Saved publicly \(CC0\) so the link works\. learn more$/.test((await q('#toasts')) || '') && (await page.eval('(()=>{const a=document.querySelector("#toasts .toast a"); return a ? a.getAttribute("href") : null})()')) === '/authorship', await q('#toasts'));
     await page.eval('__app.stop(); __app.setSourcePref("stream"); 0');
 
     // the key and the account

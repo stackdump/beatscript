@@ -27,6 +27,9 @@ export const PREFS = Object.freeze({
   // '1' once the code view was chosen over the landing's player (landing.js: See the code; hide code removes it): new with the
   // landing, so its old key was never written
   codeSeen: ['beatscript.codeSeen', 'btw.codeSeen'],
+  // '1' once the page said that the server keeps a program it streams (app.js ensureStored: once per visitor): new with that
+  // short toast, so its old key was never written
+  storeNoted: ['beatscript.storeNoted', 'btw.storeNoted'],
 });
 
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };

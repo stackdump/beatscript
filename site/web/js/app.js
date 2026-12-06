@@ -1063,10 +1063,13 @@ export class App {
     await this.storeClosure(report);
     await this.api.putProgram(report.cid, this.storedText(report, text));
     this.stored.add(report.cid);
-    // streaming is the server rendering the program, so the server keeps it: say so once (an example is the server's own)
-    if (!this._toldStored && !this.examples.some((e) => e.cid === report.cid)) {
+    // streaming is the server rendering the program, so the server keeps it: say so once per visitor (the `storeNoted`
+    // preference; an example is the server's own), in one line, with what that means a link away (/authorship: public, CC0,
+    // found by its CID, its `# from:` lines and no other comment; a program marked #! visibility: private is never sent)
+    if (!this._toldStored && prefGet('storeNoted') !== '1' && !this.examples.some((e) => e.cid === report.cid)) {
       this._toldStored = true;
-      this.toast('The server keeps the programs it streams: this one is now stored publicly as CC0-1.0, found by its CID, with its `# from:` lines (what it vendored) and no other comment. (A program marked #! visibility: private is never sent.)', 'info');
+      prefSet('storeNoted', '1');
+      this.toast('Saved publicly (CC0) so the link works.', 'info', null, { href: '/authorship', label: 'learn more' });
     }
   }
 
@@ -1670,11 +1673,13 @@ export class App {
 
   // ---- words on the page ---------------------------------------------------------------------------------------------------------
 
-  toast(msg, kind = 'info', detail) {
+  /** A toast: `msg`, then `detail`'s lines (a pre), or a `link` ({href, label}: opens in a new tab, and the toast stays longer). */
+  toast(msg, kind = 'info', detail, link) {
     if (this.record) return;
-    const t = h('div', { class: `toast ${kind}` }, trunc(msg), ...(detail && detail.length ? [h('pre', {}, trunc(detail.slice(0, 60).join('\n'), 4000))] : []));
+    const more = link && link.href ? [' ', h('a', { class: 'link', href: link.href, target: '_blank', rel: 'noopener' }, link.label || 'learn more')] : [];
+    const t = h('div', { class: `toast ${kind}` }, trunc(msg), ...more, ...(detail && detail.length ? [h('pre', {}, trunc(detail.slice(0, 60).join('\n'), 4000))] : []));
     this.el.toasts.append(t);
-    setTimeout(() => t.remove(), kind === 'error' ? 9000 : 5000);
+    setTimeout(() => t.remove(), kind === 'error' || more.length ? 9000 : 5000);
   }
 
   showError(e) {

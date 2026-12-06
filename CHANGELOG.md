@@ -29,6 +29,11 @@
   always there). The compose button and panel are gone: its genre, BPM, key, length and seed are the generate drawer's (BPM and
   key under Advanced), so the mode tabs are generate and radio (`js/modes-model.js`). The browser tests reach a tool in the
   menu as a person does: `cdp.mjs` `click` opens the menu first.
+- **The store notice is one line.** The first program the server keeps for streaming says `Saved publicly (CC0) so the link
+  works.` with a **learn more** link to `/authorship` (a new tab; the toast stays 9 s), in place of a paragraph about CIDs,
+  `# from:` lines and private programs. It is said once per visitor, not once per page load (the `storeNoted` preference,
+  `beatscript.storeNoted`); an example is still the server's own and says nothing. A toast takes a link now (`app.toast`'s
+  fourth argument).
 
 ### beatscript.app: a player first for a new visitor (2026-12-05)
 - **The landing.** A visitor on `/` with nothing to open (no `#link`, `?cid=`, `?example=` or share target, not record or stage
