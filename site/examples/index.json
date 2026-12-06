@@ -1,18 +1,5 @@
 [
   {
-    "name": "trance-138-radio-edit",
-    "title": "trance 138, radio edit",
-    "description": "The trance-138 example arranged to open on its drop: kick, clap, sub bass, arp, pad and the lead from the first bar, then the breakdown, the drop again and the outro. The track a new visitor hears first.",
-    "bpm": 138,
-    "bars": 72,
-    "license": "CC0-1.0",
-    "tags": [
-      "trance",
-      "song",
-      "landing"
-    ]
-  },
-  {
     "name": "arrange-in-eight-lines",
     "title": "arrange in eight lines",
     "description": "One 4-bar section played eight times while the arrange rewrites its patterns: `~` changes a part from here on, `@` for the next section only. The smallest arrange that moves, with three comments that teach it.",
@@ -84,6 +71,19 @@
       "lets",
       "defs",
       "sections"
+    ]
+  },
+  {
+    "name": "trance-138-radio-edit",
+    "title": "trance 138, radio edit",
+    "description": "The trance-138 example arranged to open on its drop: kick, clap, sub bass, arp, pad and the lead from the first bar, then the breakdown, the drop again and the outro. The track a new visitor hears first.",
+    "bpm": 138,
+    "bars": 72,
+    "license": "CC0-1.0",
+    "tags": [
+      "trance",
+      "song",
+      "landing"
     ]
   },
   {

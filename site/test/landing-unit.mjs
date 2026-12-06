@@ -34,10 +34,13 @@ test('landing: the track in the page is site/examples/trance-138-radio-edit.beat
   const file = fs.readFileSync(path.join(examplesDir, 'trance-138-radio-edit.beatscript'));
   assert.equal(LANDING_TRACK.name, 'trance-138-radio-edit');
   assert.ok(Buffer.from(LANDING_TRACK.text, 'utf8').equals(file), 'landing-track.js and the example file differ: change the two together');
-  // its title is the examples index's, and the index lists it first
+  // its title is the examples index's; the index keeps arrange-in-eight-lines first (deploy/live-checks.sh pins /api/examples'
+  // first entry: the teaching example an assistant reads first), the picker's order is examples-model.js's
   const index = JSON.parse(fs.readFileSync(path.join(examplesDir, 'index.json'), 'utf8'));
-  assert.equal(index[0].name, LANDING_TRACK.name);
-  assert.equal(index[0].title, LANDING_TRACK.title);
+  const entry = index.find((e) => e.name === LANDING_TRACK.name);
+  assert.ok(entry, 'the examples index lists the curated track');
+  assert.equal(entry.title, LANDING_TRACK.title);
+  assert.equal(index[0].name, 'arrange-in-eight-lines');
   // BeatScript 2, opening on the drop (the engine cannot seek: the hook-first arrange is how it starts there)
   assert.match(LANDING_TRACK.text, /^#! beatscript 2\n/);
   assert.match(LANDING_TRACK.text, /^arrange drop breakdown drop outro$/m);
