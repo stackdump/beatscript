@@ -207,7 +207,7 @@ impl Mcp {
                 let pv = if VALID_PROTOCOL_VERSIONS.contains(&asked) { asked } else { LATEST_PROTOCOL_VERSION };
                 let r = gojson::obj([
                     ("protocolVersion", json!(pv)),
-                    ("capabilities", json!({"tools": {}})),
+                    ("capabilities", json!({"tools": {}, "resources": {}})),
                     ("serverInfo", json!({"name": "beatscript", "version": "0.1.0"})),
                     ("instructions", json!(self.tools.instructions())),
                 ]);
@@ -215,7 +215,17 @@ impl Mcp {
             }
             "ping" => Some(result_response(&id, json!({}))),
             "logging/setLevel" => unsupported("logging"),
-            "resources/list" | "resources/templates/list" | "resources/read" => unsupported("resources"),
+            // one resource: the vocal-flip guide (docs/beatscript/flip.md), the same text the `flip` tool answers with guide true
+            "resources/list" => Some(result_response(
+                &id,
+                json!({"resources": [{"uri": tools::FLIP_RESOURCE, "name": "vocal-flips", "title": "Vocal flips: a beat made around a vocal", "description": "How to flip a vocal well with the flip tool: choosing the vocal, the style, key lock or varispeed, the Camelot wheel, the arrangement and phrase-end effects, hygiene, licensing, worked examples.", "mimeType": "text/markdown"}]}),
+            )),
+            "resources/templates/list" => Some(result_response(&id, json!({"resourceTemplates": []}))),
+            "resources/read" => match field(&params, "uri").and_then(|v| v.as_str()) {
+                Some(u) if u == tools::FLIP_RESOURCE => Some(result_response(&id, json!({"contents": [{"uri": tools::FLIP_RESOURCE, "mimeType": "text/markdown", "text": tools::FLIP_GUIDE}]}))),
+                Some(u) => Some(error_response(&id, INVALID_PARAMS, &format!("resource {u} not found: the one resource is {}", tools::FLIP_RESOURCE))),
+                None => Some(error_response(&id, INVALID_PARAMS, "resources/read needs a uri")),
+            },
             "prompts/list" | "prompts/get" => unsupported("prompts"),
             "tasks/get" | "tasks/list" | "tasks/result" | "tasks/cancel" => unsupported("tasks"),
             "completion/complete" => unsupported("completions"),

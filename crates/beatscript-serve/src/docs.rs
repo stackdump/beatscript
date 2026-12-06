@@ -89,6 +89,12 @@ const MARKS_MD: &str = include_str!("../../../docs/beatscript/marks.md");
 const MARKS_PATH: &str = "/docs/marks";
 const MARKS_TITLE: &str = "Drafts and marks";
 const MARKS_BLURB: &str = "Build a few drafts, listen for a while, and press the heart (Mark this) where you want to change something: the mark opens the editor at that bar. The web editor and the Android app share them through your account; a private program's never leave its device.";
+/// Vocal flips: a beat made around a vocal (docs/beatscript/flip.md, beatscript_api::flip, the MCP `flip` tool and its resource):
+/// `/docs/flip` and its markdown, listed in the docs index, its JSON-LD, llms.txt and the sitemap. Built in, like the polish page.
+const FLIP_MD: &str = include_str!("../../../docs/beatscript/flip.md");
+const FLIP_PATH: &str = "/docs/flip";
+const FLIP_TITLE: &str = "Vocal flips";
+const FLIP_BLURB: &str = "A beat made around a vocal you provide: the beat in its key and tempo (or sped up, or screwed), arranged around its phrases with delay throws, stutters, washes and tape stops. Choosing the vocal and the style, the Camelot wheel, key lock or varispeed, hygiene, licensing, and the CC0 route on the formant voice.";
 const POLISH_BLURB: &str = "The listen loop: check, listen, change one line, listen again with compare. What listen measures (bands, clashes, true peak, loudness range, width), the delivery targets, the order of fixes and the BeatScript lines that make each one.";
 /// Start here: a person's first five minutes (docs/beatscript/start-here.md): press Play, change the tempo, hear it, then where
 /// to go next. The docs index's first card, ahead of the cheat sheet, whose page links it in one line at its top
@@ -773,6 +779,7 @@ impl Docs {
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{FOUND_PATH}"), "name": FOUND_TITLE, "description": FOUND_BLURB, "url": format!("{p}{FOUND_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{FOUND_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{FORMS_PATH}"), "name": FORMS_TITLE, "description": FORMS_BLURB, "url": format!("{p}{FORMS_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{FORMS_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{RADIO_PATH}"), "name": RADIO_TITLE, "description": RADIO_BLURB, "url": format!("{p}{RADIO_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{RADIO_PATH}.md"), "encodingFormat": "text/markdown"}}));
+        parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{FLIP_PATH}"), "name": FLIP_TITLE, "description": FLIP_BLURB, "url": format!("{p}{FLIP_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{FLIP_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{POLISH_PATH}"), "name": POLISH_TITLE, "description": POLISH_BLURB, "url": format!("{p}{POLISH_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{POLISH_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{AUDIO_PATH}"), "name": AUDIO_TITLE, "description": AUDIO_BLURB, "url": format!("{p}{AUDIO_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{AUDIO_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{MARKS_PATH}"), "name": MARKS_TITLE, "description": MARKS_BLURB, "url": format!("{p}{MARKS_PATH}"), "about": [format!("{p}/ontology/ns#Draft"), format!("{p}/ontology/ns#Mark")], "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{MARKS_PATH}.md"), "encodingFormat": "text/markdown"}}));
@@ -799,6 +806,7 @@ impl Docs {
         b.push_str("<li><a href=\"/themes\">Theme library</a>: melodies, basses and figures composed and published before 1929, CC0, as BeatScript bars in a stated key, to borrow and morph</li>\n");
         b.push_str("<li><a href=\"/docs/found-phrases\">Found phrases</a>: borrowing public-domain text for its shape: a line chosen for its meter, matched to the groove, buried and spotlit. The technique behind the phrasebook and the phrase templates</li>\n");
         b.push_str("<li><a href=\"/docs/radio\">Radio: stations</a>: endless, deterministic stations, each one small program: position N is always the same track, and a knob turned moves you to a neighbouring station at the same position</li>\n");
+        b.push_str("<li><a href=\"/docs/flip\">Vocal flips</a>: a beat made around a vocal you provide, in its key and tempo (or sped up, or screwed), arranged around its phrases with phrase-end throws, stutters, washes and tape stops; the CC0 route on the formant voice</li>\n");
         b.push_str("<li><a href=\"/docs/polish\">Polish a mix</a>: the listen loop: check, listen, change one line, listen again with compare; what listen measures, the delivery targets, the order of fixes and the lines that make them</li>\n");
         b.push_str("<li><a href=\"/docs/audio\">Audio on a deck</a>: stems and recordings as notation: an audio value by content address, cue points that travel with the program, and a deck that plays it in a section with the stems it names</li>\n");
         b.push_str("<li><a href=\"/docs/marks\">Drafts and marks</a>: what you built and the spots you marked while listening, shared by the web editor and the Android app through your account; a mark opens the editor at its bar</li>\n");
@@ -869,6 +877,13 @@ impl Docs {
                 let r = render_markdown(MARKS_MD);
                 let nav = self.installed();
                 let html = shell(MARKS_TITLE, MARKS_BLURB, &format!("{}{MARKS_PATH}", self.public), "/docs/marks.md", "marks", &nav, &r.toc, &r.body);
+                Some(Answer::Body(HTML, Bytes::from(html), None, true))
+            }
+            "/docs/flip.md" => body(MD, Some(FLIP_MD.to_string())),
+            "/docs/flip" => {
+                let r = render_markdown(FLIP_MD);
+                let nav = self.installed();
+                let html = shell(FLIP_TITLE, FLIP_BLURB, &format!("{}{FLIP_PATH}", self.public), "/docs/flip.md", "flip", &nav, &r.toc, &r.body);
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
             "/docs/polish.md" => body(MD, Some(POLISH_MD.to_string())),
@@ -991,7 +1006,7 @@ impl Docs {
         matches!(
             path,
             "/llms.txt" | "/llms-full.txt" | "/docs/BEATSCRIPT.md" | "/docs/BTW.md" | "/docs/cheatsheet.md" | "/docs/api.md" | "/docs/assets/docs.css" | "/docs/assets/docs.js" | "/docs/" | "/docs/cheatsheet" | "/docs/language" | "/docs/api" | "/docs/arrange.md" | "/docs/arrange" | "/schema" | "/schema.jsonld" | "/schema.md" | "/docs/open-data" | "/docs/open-data.md" | "/grammar" | "/grammar.ebnf" | "/grammar.css" | "/lineage.css" | "/mcp.css" | "/authorship" | "/authorship.md" | "/phrasebook" | "/docs/found-phrases" | "/docs/found-phrases.md" | "/docs/forms" | "/docs/forms.md" | "/themes"
-                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/polish" | "/docs/polish.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md" | "/docs/audio" | "/docs/audio.md"
+                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/polish" | "/docs/polish.md" | "/docs/flip" | "/docs/flip.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md" | "/docs/audio" | "/docs/audio.md"
         )
     }
 
@@ -1022,6 +1037,7 @@ impl Docs {
         b.push_str(&format!("- [Found phrases]({p}{FOUND_PATH}.md): the technique for sung lines: borrow public-domain text for its shape, pick a line for its meter (trochees chant on the kick, iambs lilt on the offbeat, anapests and dactyls want a triplet feel, shanties call and respond), keep the vocal low, cycle it buried and spotlit, cross it onto the drums with xfer, fix pronunciation with phoneme escapes ([page]({p}{FOUND_PATH}))\n"));
         b.push_str(&format!("- [Forms]({p}{FORMS_PATH}.md): arrange shapes from classical music: quodlibet (themes take turns and cross-morph), passacaglia (a fixed ground under cumulative variations), canon (a theme chasing its own copy), rondo (a refrain returning mutated), fugue (a subject re-entering transposed), theme and variations (one source, a transform a section); each a template built from public-domain themes, `arrange from template(quodlibet, @psalm42_deep_calleth)` ([page]({p}{FORMS_PATH}))\n"));
         b.push_str(&format!("- [Radio: stations]({p}{RADIO_PATH}.md): a station is one small program (`station {{ from gen@2 techno seed=42; next seed=~; forms seeded passacaglia }}`) naming an endless, deterministic run of tracks: position N is always the same track (the same CID), the walk steps the seed (`seed=+N` counts on, `seed=~` draws from the CID of the track before), the forms take turns, and the segue from N to N+1 is the cross form of their seeds; a listener turns knobs (genre, seed, step, forms, tempo, key, length) and keeps N; the MCP `station` tool and POST {p}/api/station answer it ([page]({p}{RADIO_PATH}))\n"));
+        b.push_str(&format!("- [Vocal flips]({p}{FLIP_PATH}.md): a beat made around a vocal the user provides (their stems by content address, private; or typed lyrics on the formant voice, CC0) with the MCP `flip` tool or `beatscript flip`: the beat in the vocal's key and tempo, a half- or double-time grid, a club edit's lift or a 0.8x screw with the key shift computed, the phrases from `beatscript phrases`, phrase-end delay throws, stutters, washes and tape stops; how to choose the vocal and the style, the Camelot wheel (an adjacent key still rubs under a vocal), key lock or varispeed, hygiene and licensing ([page]({p}{FLIP_PATH}))\n"));
         b.push_str(&format!("- [Polish a mix]({p}{POLISH_PATH}.md): the loop for polishing a mix with the MCP `listen` tool: check, listen, change one line, listen again with `compare` (the previous version's CID or text: deltas, and the warnings fixed and introduced); what it measures per part and on the master (bands, centroid, width, correlation, crest; true peak, PLR, short-term max, loudness range), clashes between parts, delivery `targets` (streaming -14 LUFS / -1 dBTP, apple, broadcast, club), the order of fixes (not heard, clipping, clashes, balance, loudness, width) and the lines that make each one (`level`, `vel=`, `mix {{ B eq low -6 }}`, `duck B under A.kick 6db`, `filter hp`, `drive`), and what the language cannot do yet ([page]({p}{POLISH_PATH}))\n"));
         b.push_str(&format!("- [Audio on a deck]({p}{AUDIO_PATH}.md): stems and recordings as notation: `let eden = stems \"sha256:…\" bpm 133.47 key dm` (an audio value, by content address only, private unless licensed), `cue eden.verse at 86.077s` (cue points that travel with the program), `deck A: eden vocals @verse` in a section (the deck plays it from the section's first bar with the stems it names, rests where nothing names it), lowered to the booth's deck calls ([page]({p}{AUDIO_PATH}))\n"));
         b.push_str(&format!("- [Drafts and marks]({p}{MARKS_PATH}.md): the listening prototyper's library: drafts (the programs you built, one per title, newest first) and marks (the heart, Mark this: a program CID with the bar and beat that sounded, when, the source and from where), kept by your account for the web editor and the Android app (`POST {p}/api/marks/sync`, offline first, Creative Commons programs only: a private program's stay on its device); a mark opens `{p}/?cid=<cid>#bar=<bar>`; the MCP `marks` tool reads them ([page]({p}{MARKS_PATH}))\n"));
@@ -1691,6 +1707,38 @@ mod tests {
         // the page names every line it tells you to write, and what the language lacks
         for said in ["duck B under A.kick 6db", "mix { B eq low -6 }", "filter hp 150", "master: drive", "vel=", "no pan or width control", "a limiter and a compressor", "docs/ROADMAP.md"] {
             assert!(POLISH_MD.contains(said), "the page does not say {said}");
+        }
+    }
+
+    /// One doc (docs/beatscript/flip.md), many views: the page and its markdown, the docs index and its JSON-LD, llms.txt and the
+    /// sitemap; the `flip` tool's description and the MCP resource name it, and the guide is the page's text.
+    #[test]
+    fn the_flip_page_is_one_doc_in_many_views() {
+        let d = Docs::new(None, None, "https://beatscript.app");
+        let ex = Examples { list: Vec::new(), text: HashMap::new() };
+        let Some(Answer::Body(ct, b, _, _)) = d.answer(FLIP_PATH, &ex) else { panic!("{FLIP_PATH} is not served") };
+        assert!(ct.starts_with("text/html"));
+        let html = String::from_utf8_lossy(&b);
+        assert!(inline_styles(&html).is_empty(), "{:?}", inline_styles(&html));
+        assert!(html.contains("<link rel=\"canonical\" href=\"https://beatscript.app/docs/flip\">"));
+        assert!(d.is_route("/docs/flip") && d.is_route("/docs/flip.md"));
+        assert_eq!(d.respond(&Method::GET, &HeaderMap::new(), "/docs/flip.md", &ex).expect("the markdown is a route").status(), 200);
+        assert!(beatscript_serve::opendata::sitemap("https://beatscript.app", &[]).contains("<loc>https://beatscript.app/docs/flip</loc>"));
+        let l = d.llms_txt(&ex);
+        assert!(l.contains("https://beatscript.app/docs/flip.md") && l.contains("https://beatscript.app/docs/flip)"), "llms.txt lacks the flip page");
+        let index = String::from_utf8_lossy(&d.render_index()).to_string();
+        assert!(index.contains("<a href=\"/docs/flip\">Vocal flips</a>"));
+        assert!(index.contains("\"@id\":\"https://beatscript.app/docs/flip\""), "the index's JSON-LD");
+        let tools = crate::mcp::tools::tool_list("https://beatscript.app", 16384, 60, 30, (50, 20, 30, 8, 30));
+        let t = tools.iter().find(|t| t["name"] == "flip").expect("the flip tool");
+        let desc = t["description"].as_str().unwrap_or("");
+        assert!(desc.contains("https://beatscript.app/docs/flip.md") && desc.contains(crate::mcp::tools::FLIP_RESOURCE));
+        assert_eq!(crate::mcp::tools::FLIP_GUIDE, FLIP_MD);
+        assert!(crate::mcp::text::INSTRUCTIONS.contains("%[1]s/docs/flip.md"), "the authoring loop names the page");
+        // the guide covers what it promises (Matt's brief: choosing vocals and styles, the wheel, key lock or varispeed, the
+        // effects, hygiene, licensing, worked examples from the booth programs)
+        for said in ["Choosing the vocal", "Camelot", "Key lock or varispeed", "delay throw", "tape_stop", "spin_back", "occasional colour", "Start clean", "stays private", "formant voice", "Crank Trap", "Crank That (Chopped and Screwed)", "Garden Rush"] {
+            assert!(FLIP_MD.contains(said), "the page does not say {said}");
         }
     }
 

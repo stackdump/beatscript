@@ -33,7 +33,7 @@ mod listen;
 mod artifact;
 #[path = "embed.rs"] pub(crate) mod embed;
 
-pub const TOOL_NAMES: [&str; 25] = ["artifact", "embed", "check", "fmt", "expand", "generate", "eval", "load", "get", "share", "open", "render", "record", "list_examples", "instruments", "macros", "stop", "devices", "queue", "listen", "lineage", "genre_template", "push_private", "station", "marks"];
+pub const TOOL_NAMES: [&str; 26] = ["artifact", "embed", "check", "fmt", "expand", "generate", "flip", "eval", "load", "get", "share", "open", "render", "record", "list_examples", "instruments", "macros", "stop", "devices", "queue", "listen", "lineage", "genre_template", "push_private", "station", "marks"];
 
 /// The tools that need a signed-in caller.
 /// The account a `/mcp` bearer token acts as: an OAuth access token bound to `/mcp` (oauth.rs), or a pasted `btw_`
@@ -97,6 +97,11 @@ pub struct Tools {
 pub const HARVEST_TOOLS: [&str; 9] = ["check", "eval", "load", "listen", "render", "share", "queue", "genre_template", "generate"];
 
 type R = Result<Value, Fail>;
+
+/// The vocal-flip guide (docs/beatscript/flip.md): the `flip` tool's `guide` answer and the MCP resource [`FLIP_RESOURCE`].
+pub const FLIP_GUIDE: &str = include_str!("../../../../docs/beatscript/flip.md");
+/// The guide's resource URI (resources/list, resources/read).
+pub const FLIP_RESOURCE: &str = "beatscript://guides/vocal-flips";
 
 fn bad(msg: impl Into<String>) -> Fail {
     Fail::new(400, "bad_request", msg)
@@ -528,6 +533,42 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                     ("eject", sprop(text::EXPAND_EJECT, &[("maxLength", json!(16)), ("pattern", json!("^[0-9]+:[0-9]+$"))])),
                 ],
                 &["text"],
+            ),
+            tool(
+                "flip",
+                "Flip a vocal into a track (no model)",
+                fill(text::FLIP_DESC, &[p]),
+                [true, false, true, false],
+                vec![
+                    ("style", json!({"type": "string", "enum": beatscript_api::flip::styles().iter().map(|(id, _)| *id).collect::<Vec<_>>(), "description": format!("The style (default trap): {}.", beatscript_api::flip::styles().iter().map(|(_, about)| *about).collect::<Vec<_>>().join("; "))})),
+                    ("phrases", sprop("What `beatscript phrases vocals.wav --name NAME` printed for the vocal stem: its `# let NAME = stems \"sha256:...\" bpm B offset Ss` line and its `cue NAME.LABEL at bar N   # 8 bars, ...` lines (commented-out cues are skipped).", &[("maxLength", json!(16384))])),
+                    ("vocal", json!({"type": "object", "additionalProperties": false, "description": "The vocal's facts by hand, instead of (or over) phrases.", "properties": {
+                        "name": {"type": "string", "maxLength": 32, "description": "The audio value's name (default vox)."},
+                        "cid": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "The content address of the user's stems set (its manifest) or file."},
+                        "stems": {"type": "boolean", "description": "A stems set (the program plays its vocals stem; default true) or one file (false)."},
+                        "bpm": {"type": "number", "minimum": 20, "maximum": 400, "description": "The vocal's own tempo, the grid its phrases are counted on."},
+                        "key": {"type": "string", "maxLength": 16, "description": "Its key as measured (am, f#m, 8A)."},
+                        "offset": {"type": "number", "minimum": 0, "description": "Where its bar 0 starts, seconds."},
+                        "license": {"type": "string", "maxLength": 16, "description": "Its reuse licence (cc0, cc-by); none: restricted-private, and the program is private."},
+                        "seconds": {"type": "number", "minimum": 0, "description": "How long it is (used only with no phrases: it is cut into 8-bar runs)."},
+                        "phrases": {"type": "array", "maxItems": 64, "items": {"type": "object", "additionalProperties": false, "required": ["name", "at"], "properties": {
+                            "name": {"type": "string", "maxLength": 32},
+                            "at": {"type": "number", "minimum": 0, "description": "Seconds into the recording."},
+                            "bars": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Bars of the vocal's grid (default 8)."},
+                            "label": {"type": "string", "enum": ["hook", "chorus", "verse", "active", "quiet", "silent"], "description": "What it is (default active): hook and chorus get the full beat, quiet a breakdown, silent is left out."}
+                        }}}
+                    }})),
+                    ("key", sprop("The vocal's key as measured (am, f#m, 8A): the beat follows it.", &[("maxLength", json!(16))])),
+                    ("beat_key", sprop("Write the beat in this key instead of the vocal's; a key that does not share the vocal's notes is written as asked, with a warning naming the notes that rub.", &[("maxLength", json!(16))])),
+                    ("speed", sprop("natural, keylock, varispeed, or a ratio (0.8, 1.15); default the style's own.", &[("maxLength", json!(16))])),
+                    ("seed", json!({"type": ["string", "integer"], "description": "A number or a word (default 1): another progression, hat roll, bass figure and rotation of end moves."})),
+                    ("name", sprop("The program's #! name (default made from the style and the vocal).", &[("maxLength", json!(80))])),
+                    ("lyrics", json!({"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 200}, "description": "The CC0 route: one phrase a line, sung by the formant voice."})),
+                    ("voice", json!({"type": "string", "enum": ["robot", "robot-choir", "android", "choir-aah", "choir-ooh", "soprano", "bass-choir", "talkbox"], "description": "With lyrics: the formant preset (default the style's)."})),
+                    ("bpm", json!({"type": "number", "minimum": 40, "maximum": 300, "description": "With lyrics: the tempo (default the middle of the style's range)."})),
+                    ("guide", json!({"type": "boolean", "description": "Answer the vocal-flip guide (markdown) instead of a program."})),
+                ],
+                &[],
             ),
             tool(
                 "generate",
@@ -991,6 +1032,7 @@ impl Tools {
             "fmt" => self.fmt_tool(c, a).map(Text::Json),
             "expand" => self.expand_tool(c, a).map(Text::Json),
             "generate" => self.generate_tool(c, a).map(Text::Json),
+            "flip" => self.flip_tool(c, a).map(Text::Json),
             "eval" => self.eval(c, a).map(Text::Json),
             "load" => self.load(c, a).map(Text::Json),
             "share" => self.share_tool(c, a).map(Text::Json),
@@ -1261,6 +1303,84 @@ impl Tools {
         let text = self.program(&a, "text")?;
         self.limit_cpu(c)?;
         Ok(self.eng.fmt(&c.ip, &text)?)
+    }
+
+    /// A vocal flip (beatscript_api::flip, docs/beatscript/flip.md): the program and what it chose, checked; nothing stored.
+    fn flip_tool(&self, c: &Caller, a: Args) -> R {
+        use beatscript_api::flip::{flip, parse_phrases, AudioVocal, FlipRequest, LyricVocal, Phrase, Vocal};
+        a.only(&["style", "phrases", "vocal", "key", "beat_key", "speed", "seed", "name", "lyrics", "voice", "bpm", "guide"])?;
+        if a.boolean("guide")? {
+            return Ok(json!({"guide": FLIP_GUIDE, "url": format!("{}/docs/flip", self.public), "resource": FLIP_RESOURCE}));
+        }
+        let seed = match a.present("seed") {
+            None => String::new(),
+            Some(Value::String(s)) if s.len() <= 64 => s.clone(),
+            Some(Value::Number(n)) if n.as_u64().is_some() => n.to_string(),
+            Some(_) => return Err(bad("argument \"seed\" must be a whole number or a word (at most 64 characters)")),
+        };
+        let vocal = if let Some(l) = a.present("lyrics") {
+            if a.present("phrases").is_some() || a.present("vocal").is_some() {
+                return Err(bad("give lyrics (the CC0 route) or a recording (phrases or vocal), not both"));
+            }
+            let lines: Vec<String> = l.as_array().ok_or_else(|| bad("argument \"lyrics\" is a list of lines"))?.iter().map(|x| x.as_str().map(str::to_string).ok_or_else(|| bad("each lyric line is a string"))).collect::<Result<_, _>>()?;
+            Vocal::Lyrics(LyricVocal { lines, voice: a.str("voice", 16)?.unwrap_or_default() })
+        } else {
+            let mut v = match a.str("phrases", 16384)? {
+                Some(t) => parse_phrases(&t).map_err(|e| bad(e))?,
+                None => AudioVocal { stems: true, ..AudioVocal::default() },
+            };
+            if let Some(o) = a.present("vocal") {
+                let o = o.as_object().ok_or_else(|| bad("argument \"vocal\" is an object"))?;
+                let s = |k: &str| o.get(k).and_then(Value::as_str).map(str::to_string);
+                let n = |k: &str| o.get(k).and_then(Value::as_f64);
+                if let Some(x) = s("name") { v.name = x; }
+                if let Some(x) = s("cid") { v.cid = x; }
+                if let Some(x) = o.get("stems").and_then(Value::as_bool) { v.stems = x; }
+                if let Some(x) = n("bpm") { v.bpm = x; }
+                if let Some(x) = s("key") { v.key = x; }
+                if let Some(x) = n("offset") { v.offset = x; }
+                if let Some(x) = s("license") { v.license = x; }
+                if let Some(x) = n("seconds") { v.seconds = x; }
+                if let Some(ps) = o.get("phrases").and_then(Value::as_array) {
+                    v.phrases = ps
+                        .iter()
+                        .map(|p| Phrase {
+                            name: p.get("name").and_then(Value::as_str).unwrap_or("phrase").to_string(),
+                            at: p.get("at").and_then(Value::as_f64).unwrap_or(0.0),
+                            bars: p.get("bars").and_then(Value::as_u64).unwrap_or(8).clamp(1, 64) as u32,
+                            label: p.get("label").and_then(Value::as_str).unwrap_or("active").to_string(),
+                        })
+                        .collect();
+                }
+            }
+            if let Some(k) = a.str("key", 16)? {
+                v.key = k;
+            }
+            if v.cid.is_empty() {
+                return Err(bad("the vocal needs its content address: phrases (its `# let` line) or vocal.cid; or give lyrics for the CC0 route"));
+            }
+            if v.phrases.is_empty() && v.seconds <= 0.0 {
+                return Err(bad("give the vocal's phrases (phrases, or vocal.phrases), or vocal.seconds to cut it into 8-bar runs"));
+            }
+            Vocal::Audio(v)
+        };
+        let req = FlipRequest {
+            vocal,
+            style: a.str("style", 32)?.unwrap_or_default(),
+            seed,
+            speed: a.str("speed", 16)?.unwrap_or_default(),
+            key: a.str("beat_key", 16)?.unwrap_or_default(),
+            name: a.str("name", 80)?.unwrap_or_default(),
+            bpm: a.num("bpm", 40.0, 300.0)?,
+        };
+        self.limit_cpu(c)?;
+        let f = flip(&req).map_err(|e| bad(e))?;
+        let mut v: Value = serde_json::from_str(&f.json().js_stringified()).map_err(|e| bad(format!("flip: {e}")))?;
+        let report: Value = serde_json::from_str(&beatscript_api::check_json(&f.text)).unwrap_or(Value::Null);
+        let warnings: Vec<Value> = report["diagnostics"].as_array().map(|d| d.iter().filter(|x| x["severity"] != "error").filter_map(|x| x["message"].as_str().map(|m| json!(m))).collect()).unwrap_or_default();
+        v["check"] = json!({"ok": report["ok"], "cid": report["cid"], "warnings": warnings});
+        v["guide"] = json!(format!("{}/docs/flip.md", self.public));
+        Ok(v)
     }
 
     /// The seeded generator (beatscript_api::generate): no model, no sign-in. The program is stored like a share's (public,
@@ -2533,7 +2653,7 @@ fn store_generated(app: &AppState, eng: &Engine, public: &str, ip: &str, g: &bea
 /// that call writes; with `part`, that part alone, and its let as `let`) and `expanded_cid` (with_references).
 pub fn generate_and_store(app: &AppState, eng: &Engine, public: &str, ip: &str, ask: &GenAsk) -> R {
     let req = &ask.req;
-    let g = beatscript_api::generate::generate_version(ask.version, req).map_err(bad)?;
+    let g = beatscript_api::generate::generate_version(ask.version, req).map_err(|e| bad(e))?;
     let rep = eng.check(ip, &g.text)?;
     let gen = format!("{}@{}", beatscript_api::generate::GENERATOR, ask.version);
     let mut out = json!({
