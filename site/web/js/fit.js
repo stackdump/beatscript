@@ -91,7 +91,7 @@ export class Fit {
     if (!top.clientWidth) return; // not shown (record mode)
     // everything back in the bar, in its order
     for (const t of this.order) tools.appendChild(t);
-    top.classList.remove('has-more', 'tight');
+    top.classList.remove('tight');
     const shown = this.order.filter((t) => !t.hidden && t.getClientRects().length);
     const gap = parseFloat(getComputedStyle(tools).columnGap) || 8;
     let excess = top.scrollWidth - top.clientWidth;
@@ -104,7 +104,6 @@ export class Fit {
       const out = new Set(order.slice(0, k));
       // the menu's first group lists them in the bar's order
       for (const t of this.order) if (out.has(t.id)) this.moved.appendChild(t);
-      top.classList.toggle('has-more', k > 0);
     };
     moveOut(n);
     // the estimate is checked: one more at a time until it fits, and the picker may shrink only when all are in the menu

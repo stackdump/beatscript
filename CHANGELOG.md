@@ -25,6 +25,7 @@
   player; it now goes to that view's tab (the editor for Code, as before). The page's skip link says **Skip to the player** and
   goes to the hero's Play while the hero is on, and **Skip to the editor** otherwise; it focuses its target without following
   its `#fragment`, which the page read as a program link (a `Refused` banner, and the hero hidden).
+- fit.js no longer toggles the top bar's `has-more` class, whose rule went with the always-shown menu button (`tight` stays).
 
 ### beatscript.app: a browser test for the newcomer path (2026-12-05)
 - **`site/test/newcomer-browser.mjs`** walks a new visitor's first minute on `/`, at 1440 x 900 and at 412 x 915 (touch), on the

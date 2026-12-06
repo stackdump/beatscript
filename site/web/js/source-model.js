@@ -14,7 +14,7 @@ export function storedSource(v) {
  *   engine   the engine is loaded           stream  the program may go to the server (canStream)
  *   render   the page can render it here (the module is loaded, the program needs no asset files)
  *   pref     the person's choice: 'engine' | 'stream' | 'render' | anything else (auto)
- *   trigger  'eval' (an edit, Cmd+Enter) or 'load' (open, compose)
+ *   trigger  'eval' (an edit, Cmd+Enter) or 'load' (open, generate, the landing's Play)
  *   loops    the program loops (its check's `loops`)
  *
  * Auto plays a loaded program on the stream (it starts sooner than a compile) and an edit on the engine (it lands on the
