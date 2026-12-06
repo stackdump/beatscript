@@ -157,12 +157,12 @@ fn a_json_object_merges_and_quotes_group() {
             .len(),
         2
     );
-    let b = tool_of(r#"load_share A "?cid=x&z=y""#)
+    let b = tool_of(r#"load_share A "https://beats.bitwrap.io/?cid=x&z=y""#)
         .unwrap()
         .2;
     assert_eq!(
         b.get("link").unwrap().as_str(),
-        Some("?cid=x&z=y")
+        Some("https://beats.bitwrap.io/?cid=x&z=y")
     );
     let c = tool_of(r#"inspired inspiredBy="Daft Punk" name='A B' parts={"kick":{"notes":[[0]]}}"#)
         .unwrap()

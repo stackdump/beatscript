@@ -184,7 +184,7 @@ fn a_tool_call_becomes_one_control_request() {
 #[test]
 fn load_share_is_one_control_request() {
     let seen = Calls::default();
-    let link = "?g=house&s=7";
+    let link = "https://beats.bitwrap.io/?g=house&s=7";
     let r = ask(
         &seen,
         &format!(

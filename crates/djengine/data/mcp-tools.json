@@ -138,7 +138,7 @@
   },
   {
    "name": "dj_load_share",
-   "description": "Load a beats share (a genre + seed envelope) onto a deck as a live Petri-net track, exactly as the share describes it: a composed share (genre + seed + traits, overrides, overlays) is composed here; a raw-nets share plays its nets as given (arranged if it has a structure; to write your own notes use dj_compose). Takes a few seconds; returns the deck when loaded, with `share` = {kind net|rawNets, cid}. Does not start playback — follow with dj_perform play. A short ?cid= link without &z= can't be loaded (its payload is on a server): pass the full link or the payload.",
+   "description": "Load a beats (beats.bitwrap.io) share onto a deck as a live Petri-net track, exactly as the share describes it: a composed share (genre + seed + traits, overrides, overlays) is composed here; a raw-nets share plays its nets as given (arranged if it has a structure; to write your own notes use dj_compose). Takes a few seconds; returns the deck when loaded, with `share` = {kind net|rawNets, cid}. Does not start playback — follow with dj_perform play. A short ?cid= link without &z= can't be loaded (its payload is on a server): pass the full link or the payload.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -148,7 +148,7 @@
      },
      "link": {
       "type": "string",
-      "description": "The share's query (?cid=…&z=…; the CID is verified), a legacy ?p= / ?g= link, or the envelope payload as JSON text (e.g. {\"genre\":\"techno\",\"seed\":42})"
+      "description": "A full share URL (https://beats.bitwrap.io/?cid=…&z=…, or just its ?query; the CID is verified), a legacy ?p= / ?g= link, or the envelope payload as JSON text (e.g. {\"genre\":\"techno\",\"seed\":42})"
      }
     },
     "required": [
