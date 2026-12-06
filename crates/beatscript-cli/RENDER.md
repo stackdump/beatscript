@@ -49,6 +49,15 @@ nothing on stdout. No disk, no network.
   move with why). The whole program's control timeline is built before the first chunk, so `--from-bar` and `--max-bars`
   hear exactly what the full render does up to there. Not followed: a tempo curve (the render runs at the program's first
   tempo). How close the render is to the page, program by program: site/PARITY.md.
+- **Spoken samples** (`sample NAME from say "..."`, docs/beatscript/ext-say.md; branch `feat/phonon-speech`): only in a build
+  with the `speech` feature (`cargo build --release -p beatscript-cli --features speech`), which links the speech runtime
+  (crates/beatscript-speech). Before the first chunk every clip comes from the clip cache (`$BEATSCRIPT_SPEECH_CACHE`) or is
+  made with the model in `$BEATSCRIPT_PHONON_DIR` (`scripts/fetch-phonon.sh`; no network during a render: a missing model is
+  the `error` event with `code` `speech`), put at `--sr`, and laid out from the `speech` calls on two engine input strips:
+  `speech` (heard, trim +6 dB, full fader) and `speech-vox` (muted; the vocoder's modulator for `route=vocoder`), fed a fixed
+  lead ahead of the engine so a clip's first sample lands on its hit's frame. A build without the feature renders the rest and
+  says `not in this render: N spoken samples` in the notes. Deterministic as far as the clips are: the same clip cache gives the
+  same audio; without a shared cache, another CPU makes another take (ext-say.md, "Determinism").
 - **Sound**: the engine djapp plays on (`EngineConfig::extended`), deterministic (composes inline, no
   background threads), at `--sr`.
 

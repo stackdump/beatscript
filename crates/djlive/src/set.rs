@@ -732,6 +732,7 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
     let warnings = diags.clone();
     Some(Compiled {
         rights,
+        speech: Vec::new(),
         cid: crate::compile::program_cid(&text),
         text,
         tempo: first.comp.tempo,

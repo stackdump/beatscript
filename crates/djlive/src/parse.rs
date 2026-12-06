@@ -1257,6 +1257,23 @@ impl<'a> Parser<'a> {
                 self.bump();
                 let name = self.sample_name()?;
                 self.expect_word("from")?;
+                // `sample hey from say "hands up" voice=easton`: a spoken sample (say.rs). `say` is no reserved word: it is the
+                // source only right after `from` and before a quoted text
+                if self.word_is("say") && matches!(self.peek_n(1), Tok::Str(_)) {
+                    self.bump();
+                    let text = match self.peek().clone() {
+                        Tok::Str(text) => {
+                            let span = self.bump().span;
+                            Word { text, span }
+                        }
+                        _ => unreachable!("just checked"),
+                    };
+                    let mut params = Vec::new();
+                    while matches!(self.peek(), Tok::Word(_)) && self.peek_n(1) == &Tok::Eq {
+                        params.push(self.param()?);
+                    }
+                    return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Say(SayDecl { name, text, params }) });
+                }
                 let src = match self.peek().clone() {
                     Tok::Str(text) => {
                         let span = self.bump().span;
@@ -2027,6 +2044,8 @@ impl<'a> Parser<'a> {
         self.bump();
         let head = s.to(self.prev_span());
         let name = self.word("the name of a `sample` or `loop` of this program")?;
+        // `row: clip hey x ~ ~ ~ x ~ x ~`: a step pattern (a spoken sample's; compile.rs says so of any other)
+        let pattern = if self.starts_atom() { Some(self.seq()?) } else { None };
         let mut params = Vec::new();
         while matches!(self.peek(), Tok::Word(w) if w != "when") && self.peek_n(1) == &Tok::Eq {
             // `fade=10ms`: a number with its unit is the word the registry's `fade` takes
@@ -2043,7 +2062,7 @@ impl<'a> Parser<'a> {
             }
             params.push(self.param()?);
         }
-        Ok(ClipCall { head, name, params })
+        Ok(ClipCall { head, name, pattern, params })
     }
 
     /// Is the next thing the control deck's head, `control:`? `control` is no reserved word: it is the head only before a

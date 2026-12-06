@@ -226,14 +226,14 @@ tempo       = arith [ "->" arith "over" dur [ shape ] ] ;     (* tempo 126   tem
 (* == Lines: when, where, what == *)
 headed      = "deck" deck ":" parts [ guard ]
             | "at" pos [ "for" dur ] ":" "deck" deck ":" parts [ guard ]   (* a placed part, in a section *)
-            | [ timing ":" ] "row" ":" "clip" NAME { cparam } [ cguard ]   (* an audio placement on the loop row *)
+            | [ timing ":" ] "row" ":" "clip" NAME [ hits ] { cparam } [ cguard ]   (* an audio placement on the loop row *)
             | [ timing ":" ] [ target ":" ] control [ cguard ]
             | [ timing ":" ] "control" ":" ( engine | do | duck | mix ) [ cguard ]   (* the control deck *)
             | [ timing ":" ] ( invoke | duck | mix ) [ cguard ] ;   (* a def's call, a duck and a mix name their decks themselves *)
 timing      = when [ "for" dur ] | "for" dur ;
 cparam      = "crop" "=" arith ".." arith                     (* source beats: crop=32..64 *)
             | "gain" "=" arith
-            | "fade" "=" ( "off" | "beat" | "bar" | time )
+            | "fade" "=" ( "off" | "beat" | "bar" | DECIMAL "ms" )
             | "route" "=" "vocoder" [ ":" INT ] ;             (* the vocoder's modulator; vocoder:2 .. 4 *)
 when        = "every" dur [ "from" ( arith | pos ) ]          (* every 16 bars   every 2 beats   every 4 bars from 8 *)
             | "on" "phrase"                                   (* every 8 bars: a phrase *)
@@ -469,7 +469,10 @@ station_line = "from" gen | "next" step | "forms" NAME { NAME } ;   (* the first
 step        = "seed" "=" ( "+" INT | "~" ) ;                 (* seed=+1 counts on; seed=~ draws from a hash of the track before's CID *)
 import      = "import" ( NAME | STRING ) ;                    (* a snippet's name in quotes, or its CID [host] *)
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
-            | "loop" STRING "as" NAME [ "else" NAME ] ;       (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "loop" STRING "as" NAME [ "else" NAME ]         (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) } ;   (* spoken: seed= voice= (ext-say.md) [host] *)
+hits        = hit { hit } ;                                     (* a spoken sample's hits *)
+hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
 cue         = "cue" NAME "." NAME "at" pos ;                   (* cue tune.drop at bar 32 beat 2: a named place in a sample [booth] *)
 use         = "use" "restricted"                                (* the program is private: it may use restricted assets *)
@@ -1663,6 +1666,14 @@ sample's `row: clip` lines with its `sample` line.
   the vocoder, and the new registry verbs **`clips play asset=…`** and **`clips stop asset=…`** (the clip made from that file, started
   and stopped on a bar line). The browser and the offline render have no loop row: the line checks, and `check` warns that it
   is not played there, as for any booth-only call.
+
+**Spoken samples** (`feat/phonon-speech`, docs/beatscript/ext-say.md): `sample NAME from say "TEXT" [seed=N] [voice=V]` names a
+short spoken clip a speech model (Phonon 31M, Apache-2.0, fetched on demand) makes from its text ahead of playback; the canonical
+form writes both params (`seed=1 voice=easton` by default). `row: clip NAME` places it like a file, with the same params, and may
+add a step pattern after the name (`row: clip hey x ~ x x crop=0..1`): each hit starts the clip again. `crop=` counts beats of
+the clip at the program's tempo; `route=vocoder` makes it the vocoder's modulator (not heard dry). It lowers to `speech
+{action: play, sample, text, voice, seed, crop?, gain?, fade?, bars?, route?}` and `speech {action: stop, sample}`. A spoken sample
+is no asset. The offline render plays it when built with the `speech` feature; the browser and the booth do not yet.
 
 ### Part mute: `deck A: mute|unmute|solo ROLE`
 

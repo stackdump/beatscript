@@ -1,0 +1,14 @@
+--- a/src/synth.rs (ptts 0.8.1 as published on crates.io, sha256 4e8958e0e00e45fd0bd134be96cf7630dc684c4d622ee37926db94b2fa24b730)
++++ b/src/synth.rs (vendored here)
+@@ -1719,7 +1719,10 @@
+     fn build_cpu(self) -> Result<Synth> {
+         macro_rules! cpu {
+             ($q:ty) => {
+-                Ok(Synth(Box::new(self.load::<$q>(xn::CPU, false)?)))
++                // beatscript-speech: decode each frame inline, as the Metal path does, so the output
++                // does not depend on how many frames the decoder thread found queued (bit-identical PCM
++                // for one text, voice and seed on one machine; vendor/PATCH.md).
++                Ok(Synth(Box::new(self.load::<$q>(xn::CPU, true)?)))
+             };
+         }
+         match self.quant {

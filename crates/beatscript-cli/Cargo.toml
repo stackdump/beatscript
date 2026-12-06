@@ -18,3 +18,10 @@ beatscriptls = { path = "../beatscriptls" }
 djengine.workspace = true
 djhost.workspace = true
 djlive.workspace = true
+# `sample NAME from say "..."` (src/speech.rs): the speech model's runtime, only with the `speech` feature, never by default
+# (scripts/check-public-build.sh). The model itself is a directory fetched on demand (scripts/fetch-phonon.sh).
+beatscript-speech = { workspace = true, optional = true }
+
+[features]
+default = []
+speech = ["dep:beatscript-speech"]

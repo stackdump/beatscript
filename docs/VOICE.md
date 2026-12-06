@@ -366,6 +366,13 @@ in the lyrics pipeline must allow that, with no voice cloning and no likeness ri
 | **Our formant voice** (this doc) | MIT, our code, no data | **Yes**: no recordings, no speakers, no likeness. Its output can be CC0 |
 | Piper and its voices | Not verified here. The newer piper1 is GPL-3.0, and each voice's dataset has its own licence | **Assume no** until checked voice by voice |
 
+### Spoken, not sung: Phonon 31M (branch `feat/phonon-speech`)
+
+Spoken samples (`sample NAME from say "hands up" voice=easton`, docs/beatscript/ext-say.md) are a separate path from the sung
+voice: a speech model (Phonon 31M by Gradium, Apache-2.0 weights and voices, fetched on demand, never bundled) makes a short
+clip from text ahead of playback, cached by a hash of everything that makes it, and the program places the clip with `row: clip`
+like a file. It has no phoneme input and no word timing, so it does not sing; `sing` keeps the formant voice.
+
 ### Not built: Kokoro as an optional extra
 
 The vocoder (formant voice as carrier, a rendered "speech" line as modulator) could sharpen the

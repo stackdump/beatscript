@@ -43,6 +43,9 @@ pub enum StmtKind {
     /// `sample harp from "..." license restricted-private else bright-pluck`, `loop "name" as NAME`: a local file or an
     /// Apple Loop the program names by its hash (assets.rs).
     Sample(SampleDecl),
+    /// `sample hey from say "hands up" seed=1 voice=easton`: a spoken sample, made from its text by a speech model ahead of
+    /// playback (say.rs, docs/beatscript/ext-say.md). A sample like the others to `row: clip`; never a file, never an asset.
+    Say(SayDecl),
     /// `use restricted`: the program says it is private and may use restricted assets.
     UseRestricted,
     /// `cue tune.drop at bar 32 beat 2`: a named position in a sample (the DJ tier, docs/dj-language.md).
@@ -407,6 +410,15 @@ pub struct SampleDecl {
     pub license: Option<Word>,
     /// `else VOICE`: an original stand-in voice.
     pub otherwise: Option<Word>,
+}
+
+/// `sample NAME from say "TEXT" [seed=N] [voice=V]`: the sample's name, the text (as written, without its quotes) and the
+/// params as written, checked where the program is lowered (say.rs).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SayDecl {
+    pub name: Word,
+    pub text: Word,
+    pub params: Vec<Param>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -806,5 +818,7 @@ pub struct ClipCall {
     /// `row: clip`, from `row` to `clip`.
     pub head: Span,
     pub name: Word,
+    /// `row: clip hey x ~ ~ ~ x ~ x ~`: a step pattern, a bar a cycle; each hit starts the clip again (a spoken sample's, say.rs).
+    pub pattern: Option<Seq>,
     pub params: Vec<Param>,
 }
