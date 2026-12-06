@@ -456,7 +456,8 @@ lfactor     = NUMBER | ldeck | "(" levelexpr ")" ;
 
 (* == Sets, samples, imports == *)
 set         = "set" "{" { NEWLINE } { ( set_play | set_mix | set_next ) NEWLINE { NEWLINE } } "}" ;   (* programs of programs: an item a line *)
-set_play    = "play" ( NAME | STRING | gen ) [ "until" until_when ] ;   (* a saved program, its CID in the canonical text, or a generator call [host] *)
+set_play    = "play" ( NAME | STRING | gen | set_file ) [ "until" until_when ] ;   (* a saved program, its CID in the canonical text, a generator call, or a local file [host] *)
+set_file    = "file" CID STRING { "by" STRING | "length" TIME } ;   (* a listener's own audio file by the CID of its bytes (CIDv1 raw sha2-256), its title, artist and length: played by the app's Player, skipped elsewhere [host] *)
 set_next    = "next" step [ "until" until_when ] ;            (* the track before it, a generator call, with its seed stepped [host] *)
 until_when  = TIME | "bar" INT | NAME | "after" NAME ;        (* a time, a bar of the track, a section's start or end *)
 set_mix     = "mix" INT ( "bar" | "bars" ) "with" TRANSITION [ "," "tempo" NUMBER "->" NUMBER ] ;
@@ -2653,6 +2654,13 @@ end
   no seed to step. The canonical text keeps `next seed=~` as written (it is structural: in the text, so in the CID); `check`
   reports the call each `next` resolved to and its CID (`set.tracks[i].call`, `.cid`), in a note at it: `next: gen@2 techno
   seed=43 -> z4EB... (seeded@2)`.
+- **`play file CID "TITLE" [by "ARTIST"] [length TIME]`** is a listener's own audio file (docs/beatscript-app PLAYER.md):
+  the CID of its bytes (CIDv1, raw, sha2-256, base58btc, so always `zb2rh…`), its title, and optionally its artist and length
+  (the canonical text prints them in that order, the length rounded to the second in `until`'s spelling). The file is never
+  stored or sent: a set holds only the line. The BeatScript app's Player plays it from the phone (matched by CID, else by
+  title, artist and length); everywhere else (the engine, the page, render) it is **skipped, with a warning**, and the set
+  plays its programs. A `mix` beside a file and a `next` after one are errors (a file has no parts to fade and no seed to
+  step), and a set of files only does not compile here. It is in the CID like any line.
 - **`mix N bars with TRANSITION [, tempo A -> B]`** sits between two tracks (a `play` or a `next`) and overlaps the last N
   bars of the outgoing track with the first N of the incoming one. Without a `mix` the next track starts where the last ends (a
   cut). `cut` is a mix of no bars (it takes no overlap: N is ignored and `check` says so).

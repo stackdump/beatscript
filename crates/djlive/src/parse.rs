@@ -1397,6 +1397,11 @@ impl<'a> Parser<'a> {
                     break;
                 }
                 Tok::Eof => return Err(Diagnostic::error(start, "the `{` of this `set` is never closed")),
+                Tok::Word(w) if w == "play" && matches!(self.toks.get(self.at + 1).map(|t| &t.tok), Some(Tok::Word(f)) if f == "file") => {
+                    let istart = self.bump().span;
+                    self.bump();
+                    items.push(SetItem::File(self.set_file(istart)?));
+                }
                 Tok::Word(w) if w == "play" => {
                     let istart = self.bump().span;
                     let what = match self.peek().clone() {
@@ -1452,6 +1457,47 @@ impl<'a> Parser<'a> {
             }
         }
         Ok(SetBlock { items })
+    }
+
+    /// `play file <cid> "Title" [by "Artist"] [length TIME] [until WHEN]` in a set (the `play file` is read).
+    fn set_file(&mut self, istart: Span) -> R<FileItem> {
+        let help = "play file zb2rh… \"Blue in Green\" by \"Miles Davis\" length 337s";
+        let cid = self.word("the file's CID (zb2rh…: CIDv1, raw, sha2-256 of its bytes)")?;
+        if !is_file_cid(&cid.text) {
+            return Err(Diagnostic::error(cid.span, "not a file CID: a file is named by the CID of its bytes (CIDv1, raw, sha2-256, base58btc: zb2rh…)").found(cid.text.clone()).help(help));
+        }
+        let title = match self.peek().clone() {
+            Tok::Str(t) => {
+                self.bump();
+                t
+            }
+            _ => return Err(self.expected(&["a title in quotes"], &format!("`play file` takes the file's title in quotes after its CID, found {}", self.found())).help(help)),
+        };
+        let (mut artist, mut seconds, mut until) = (None, None, None);
+        loop {
+            if self.word_is("by") {
+                self.bump();
+                match self.peek().clone() {
+                    Tok::Str(a) => {
+                        self.bump();
+                        artist = Some(a);
+                    }
+                    _ => return Err(self.expected(&["the artist in quotes"], &format!("`by` takes the artist in quotes, found {}", self.found())).help(help)),
+                }
+            } else if self.word_is("length") {
+                let at = self.bump().span;
+                match self.until_when(at)? {
+                    (UntilWhen::Seconds(s), _) => seconds = Some(s.round()),
+                    (_, sp) => return Err(Diagnostic::error(sp, "`length` takes a time: 337s, 5m37s").help(help)),
+                }
+            } else if self.word_is("until") {
+                let us = self.bump().span;
+                until = Some(self.until_when(us)?);
+            } else {
+                break;
+            }
+        }
+        Ok(FileItem { cid, title, artist, seconds, until, span: istart.to(self.prev_span()) })
     }
 
     /// `seed=+N` or `seed=~`: the step from a track to the next (`next` in a set or a station).

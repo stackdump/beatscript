@@ -368,7 +368,27 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
     let mut plays: Vec<TrackItem> = Vec::new();
     let mut mixes: Vec<Option<&MixItem>> = Vec::new();
     let mut pending_mix: Option<&MixItem> = None;
+    // a file the item before was (a `mix` beside one, a `next` after one, are refused)
+    let mut after_file: Option<Span> = None;
     for it in &block.items {
+        if let (SetItem::Mix(m), Some(_)) = (it, after_file) {
+            diags.push(Diagnostic::error(m.span, "a `mix` cannot sit next to a file: a file has no parts to fade or swap").help("put a `play` of a program on each side of the mix"));
+        }
+        if let (SetItem::Next(n), Some(_)) = (it, after_file) {
+            diags.push(Diagnostic::error(n.span, "`next` after a file: a file has no seed to step").help("play gen@2 techno seed=42\nnext seed=+1"));
+        }
+        if let SetItem::File(f) = it {
+            if let Some(m) = pending_mix.take() {
+                diags.push(Diagnostic::error(m.span, "a `mix` cannot sit next to a file: a file has no parts to fade or swap").help("put a `play` of a program on each side of the mix"));
+            }
+            // the BeatScript app's Player plays it from the phone; here (the engine, the page, render) it is skipped
+            diags.push(Diagnostic::warning(f.span, format!("a file plays only in the BeatScript app's Player: \"{}\" is skipped here", f.title)));
+            after_file = Some(f.span);
+            continue;
+        }
+        if !matches!(it, SetItem::Mix(_)) {
+            after_file = None;
+        }
         match it {
             SetItem::Play(p) => {
                 if !plays.is_empty() {
@@ -397,12 +417,15 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
                 }
                 pending_mix = Some(m);
             }
+            SetItem::File(_) => {}
         }
     }
     if let Some(m) = pending_mix {
         diags.push(Diagnostic::error(m.span, "a `mix` goes between two `play`s, not after the last"));
     }
-    if plays.is_empty() {
+    if plays.is_empty() && block.items.iter().any(|i| matches!(i, SetItem::File(_))) {
+        diags.push(Diagnostic::error(set_span, "a set of files only: it plays in the BeatScript app's Player, and holds no program to play here"));
+    } else if plays.is_empty() {
         diags.push(Diagnostic::error(set_span, "an empty `set`: `play` a program").help("set { play my-track }"));
     }
     if plays.iter().filter(|p| matches!(p.what, TrackWhat::Stored)).count() != parsed.plays.len() {

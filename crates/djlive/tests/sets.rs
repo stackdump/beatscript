@@ -456,3 +456,43 @@ fn any_reformatting_of_a_set_keeps_its_cid_and_any_real_change_moves_it() {
         assert_ne!(changed(&variant), base.cid, "{variant}");
     }
 }
+
+// A local file in a set (docs/BEATSCRIPT.md "Sets", `play file`): the BeatScript app's Player plays it, a host skips it.
+const BLUE: &str = "zb2rhZfjRh2FHHB2RkHVEvL2vJnCTcu7kwRqgVsf9gpkLgteo";
+
+#[test]
+fn a_file_line_is_canonical_and_in_the_cid() {
+    let s = store(&[("alpha", ALPHA), ("beta", BETA)]);
+    let text = format!("set {{\n  play alpha\n  play file {BLUE} \"Blue in Green\" length 5m37s by \"Miles Davis\"\n  play beta\n}}\n");
+    let c = ok(&text, &s);
+    let (ca, cb) = (&s.items[0].1, &s.items[1].1);
+    assert_eq!(c.text, format!("set {{\n  play {ca}\n  play file {BLUE} \"Blue in Green\" by \"Miles Davis\" length 337s\n  play {cb}\n}}\n"));
+    // the canonical text reads back to itself, and a reformatting keeps the CID
+    assert_eq!(ok(&c.text, &s).cid, c.cid);
+    // the file is in the CID: another title, another file or no file is another set
+    assert_ne!(ok(&text.replace("Blue in Green", "So What"), &s).cid, c.cid);
+    assert_ne!(ok(&format!("set {{\n  play alpha\n  play beta\n}}\n"), &s).cid, c.cid);
+    // here it is skipped, and said
+    let w = warnings(&text, &s);
+    assert!(w.iter().any(|m| m.contains("only in the BeatScript app's Player") && m.contains("Blue in Green")), "{w:?}");
+    // quotes in a title survive the round trip
+    let q = ok(&format!("set {{ play alpha\n play file {BLUE} \"say \\\"hi\\\"\" }}"), &s);
+    assert!(q.text.contains("\"say \\\"hi\\\"\""), "{}", q.text);
+}
+
+#[test]
+fn a_file_refuses_a_mix_beside_it_a_next_after_it_and_a_bad_cid() {
+    let s = store(&[("alpha", ALPHA), ("beta", BETA)]);
+    let e = errors(&format!("set {{\n  play alpha\n  mix 4 bars with crossfade\n  play file {BLUE} \"T\"\n  play beta\n}}"), &s);
+    assert!(e.iter().any(|m| m.contains("next to a file")), "{e:?}");
+    let e = errors(&format!("set {{\n  play alpha\n  play file {BLUE} \"T\"\n  mix 4 bars with crossfade\n  play beta\n}}"), &s);
+    assert!(e.iter().any(|m| m.contains("next to a file")), "{e:?}");
+    let e = errors(&format!("set {{\n  play gen@2 techno seed=42\n  play file {BLUE} \"T\"\n  next seed=+1\n}}"), &s);
+    assert!(e.iter().any(|m| m.contains("after a file")), "{e:?}");
+    let e = errors("set {\n  play alpha\n  play file zQmNotARawCid \"T\"\n}", &s);
+    assert!(e.iter().any(|m| m.contains("not a file CID")), "{e:?}");
+    let e = errors(&format!("set {{\n  play alpha\n  play file {BLUE}\n}}"), &s);
+    assert!(e.iter().any(|m| m.contains("title in quotes")), "{e:?}");
+    let e = errors(&format!("set {{\n  play file {BLUE} \"T\"\n}}"), &s);
+    assert!(e.iter().any(|m| m.contains("files only")), "{e:?}");
+}

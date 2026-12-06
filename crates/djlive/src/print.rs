@@ -422,6 +422,20 @@ fn set_item(it: &SetItem) -> String {
             }
             s
         }
+        SetItem::File(f) => {
+            // the canonical order: CID, title, artist, length, cut
+            let mut s = format!("play file {} {}", f.cid.text, quoted(&f.title));
+            if let Some(a) = &f.artist {
+                s.push_str(&format!(" by {}", quoted(a)));
+            }
+            if let Some(secs) = f.seconds.filter(|s| *s > 0.0) {
+                s.push_str(&format!(" length {}", until_word(&UntilWhen::Seconds(secs))));
+            }
+            if let Some((u, _)) = &f.until {
+                s.push_str(&format!(" until {}", until_word(u)));
+            }
+            s
+        }
         SetItem::Mix(m) => {
             let mut s = format!("mix {} bars with {}", m.bars, m.with.text);
             if let Some((a, b)) = m.tempo {

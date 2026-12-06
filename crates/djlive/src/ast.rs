@@ -301,6 +301,28 @@ pub enum SetItem {
     Mix(MixItem),
     /// `next seed=+1`: the track before it with its seed stepped (station.rs).
     Next(NextItem),
+    /// `play file <cid> "Title" by "Artist" length 337s`: a listener's own audio file, by the CID of its bytes (CIDv1, raw,
+    /// sha2-256). Never stored or sent: the BeatScript app's Player plays it from the phone; a host with no Player skips it.
+    File(FileItem),
+}
+
+/// A local audio file in a set (docs/BEATSCRIPT.md "Sets", "A file in a set").
+#[derive(Clone, Debug, PartialEq)]
+pub struct FileItem {
+    pub cid: Word,
+    pub title: String,
+    pub artist: Option<String>,
+    /// Its duration as the file says, in whole seconds.
+    pub seconds: Option<f64>,
+    pub until: Option<(UntilWhen, Span)>,
+    pub span: Span,
+}
+
+/// Whether `s` reads as a file CID: CIDv1, codec raw, sha2-256, in base58btc. Every such CID is `zb2rh` and 44 more
+/// base58 digits (the four prefix bytes fix its first five characters and its length).
+pub fn is_file_cid(s: &str) -> bool {
+    const B58: &str = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    s.len() == 49 && s.starts_with("zb2rh") && s.chars().all(|c| B58.contains(c))
 }
 
 /// `next seed=+N [until WHEN]` in a set: the next track is the track before it (a generator call) with its seed stepped.
