@@ -778,12 +778,12 @@
 <https://beatscript.app/ontology/concept/grammar-cparam> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The cparam production of BeatScript's grammar (source beats: crop=32..64; the vocoder's modulator; vocoder:2 .. 4)."@en ;
 	skos:prefLabel "cparam"@en ;
-	ns:ebnf "\"crop\" \"=\" arith \"..\" arith | \"gain\" \"=\" arith | \"fade\" \"=\" ( \"off\" | \"beat\" | \"bar\" | time ) | \"route\" \"=\" \"vocoder\" [ \":\" INT ]" ;
+	ns:ebnf "\"crop\" \"=\" arith \"..\" arith | \"gain\" \"=\" arith | \"fade\" \"=\" ( \"off\" | \"beat\" | \"bar\" | DECIMAL \"ms\" ) | \"route\" \"=\" \"vocoder\" [ \":\" INT ]" ;
 	ns:grammarSection "Lines: when, where, what"@en ;
 	ns:status "stable" ;
-	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-bar> , <https://beatscript.app/ontology/concept/keyword-beat> , <https://beatscript.app/ontology/concept/keyword-crop> , <https://beatscript.app/ontology/concept/keyword-fade> , <https://beatscript.app/ontology/concept/keyword-gain> , <https://beatscript.app/ontology/concept/keyword-off> , <https://beatscript.app/ontology/concept/keyword-route> , <https://beatscript.app/ontology/concept/keyword-symbol-colon> , <https://beatscript.app/ontology/concept/keyword-symbol-equals> , <https://beatscript.app/ontology/concept/keyword-symbol-range> , <https://beatscript.app/ontology/concept/keyword-vocoder> ;
-	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-arith> , <https://beatscript.app/ontology/concept/grammar-time> ;
-	ns:usesToken <https://beatscript.app/ontology/concept/token-int> ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-bar> , <https://beatscript.app/ontology/concept/keyword-beat> , <https://beatscript.app/ontology/concept/keyword-crop> , <https://beatscript.app/ontology/concept/keyword-fade> , <https://beatscript.app/ontology/concept/keyword-gain> , <https://beatscript.app/ontology/concept/keyword-ms> , <https://beatscript.app/ontology/concept/keyword-off> , <https://beatscript.app/ontology/concept/keyword-route> , <https://beatscript.app/ontology/concept/keyword-symbol-colon> , <https://beatscript.app/ontology/concept/keyword-symbol-equals> , <https://beatscript.app/ontology/concept/keyword-symbol-range> , <https://beatscript.app/ontology/concept/keyword-vocoder> ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-arith> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-decimal> , <https://beatscript.app/ontology/concept/token-int> ;
 	ns:writtenAs "cparam" .
 <https://beatscript.app/ontology/concept/grammar-cprimary> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The cprimary production of BeatScript's grammar."@en ;
@@ -1050,13 +1050,30 @@
 <https://beatscript.app/ontology/concept/grammar-headed> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The headed production of BeatScript's grammar (a placed part, in a section; an audio placement on the loop row; the control deck; a def's call, a duck and a mix name their decks themselves)."@en ;
 	skos:prefLabel "headed"@en ;
-	ns:ebnf "\"deck\" deck \":\" parts [ guard ] | \"at\" pos [ \"for\" dur ] \":\" \"deck\" deck \":\" parts [ guard ] | [ timing \":\" ] \"row\" \":\" \"clip\" NAME { cparam } [ cguard ] | [ timing \":\" ] [ target \":\" ] control [ cguard ] | [ timing \":\" ] \"control\" \":\" ( engine | do | duck | mix ) [ cguard ] | [ timing \":\" ] ( invoke | duck | mix ) [ cguard ]" ;
+	ns:ebnf "\"deck\" deck \":\" parts [ guard ] | \"at\" pos [ \"for\" dur ] \":\" \"deck\" deck \":\" parts [ guard ] | [ timing \":\" ] \"row\" \":\" \"clip\" NAME [ hits ] { cparam } [ cguard ] | [ timing \":\" ] [ target \":\" ] control [ cguard ] | [ timing \":\" ] \"control\" \":\" ( engine | do | duck | mix ) [ cguard ] | [ timing \":\" ] ( invoke | duck | mix ) [ cguard ]" ;
 	ns:grammarSection "Lines: when, where, what"@en ;
 	ns:status "stable" ;
 	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-at> , <https://beatscript.app/ontology/concept/keyword-clip> , <https://beatscript.app/ontology/concept/keyword-control> , <https://beatscript.app/ontology/concept/keyword-deck> , <https://beatscript.app/ontology/concept/keyword-for> , <https://beatscript.app/ontology/concept/keyword-row> , <https://beatscript.app/ontology/concept/keyword-symbol-colon> ;
-	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-cguard> , <https://beatscript.app/ontology/concept/grammar-control> , <https://beatscript.app/ontology/concept/grammar-cparam> , <https://beatscript.app/ontology/concept/grammar-deck> , <https://beatscript.app/ontology/concept/grammar-do> , <https://beatscript.app/ontology/concept/grammar-duck> , <https://beatscript.app/ontology/concept/grammar-dur> , <https://beatscript.app/ontology/concept/grammar-engine> , <https://beatscript.app/ontology/concept/grammar-guard> , <https://beatscript.app/ontology/concept/grammar-invoke> , <https://beatscript.app/ontology/concept/grammar-mix> , <https://beatscript.app/ontology/concept/grammar-parts> , <https://beatscript.app/ontology/concept/grammar-pos> , <https://beatscript.app/ontology/concept/grammar-target> , <https://beatscript.app/ontology/concept/grammar-timing> ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-cguard> , <https://beatscript.app/ontology/concept/grammar-control> , <https://beatscript.app/ontology/concept/grammar-cparam> , <https://beatscript.app/ontology/concept/grammar-deck> , <https://beatscript.app/ontology/concept/grammar-do> , <https://beatscript.app/ontology/concept/grammar-duck> , <https://beatscript.app/ontology/concept/grammar-dur> , <https://beatscript.app/ontology/concept/grammar-engine> , <https://beatscript.app/ontology/concept/grammar-guard> , <https://beatscript.app/ontology/concept/grammar-hits> , <https://beatscript.app/ontology/concept/grammar-invoke> , <https://beatscript.app/ontology/concept/grammar-mix> , <https://beatscript.app/ontology/concept/grammar-parts> , <https://beatscript.app/ontology/concept/grammar-pos> , <https://beatscript.app/ontology/concept/grammar-target> , <https://beatscript.app/ontology/concept/grammar-timing> ;
 	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
 	ns:writtenAs "headed" .
+<https://beatscript.app/ontology/concept/grammar-hit> a skos:Concept , ns:GrammarProduction ;
+	skos:definition "The hit production of BeatScript's grammar."@en ;
+	skos:prefLabel "hit"@en ;
+	ns:ebnf "\"x\" | \"~\" | \"[\" hits \"]\" | \"<\" hits \">\"" ;
+	ns:grammarSection "Radio: stations"@en ;
+	ns:status "stable" ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-symbol-close-bracket> , <https://beatscript.app/ontology/concept/keyword-symbol-gt> , <https://beatscript.app/ontology/concept/keyword-symbol-lt> , <https://beatscript.app/ontology/concept/keyword-symbol-open-bracket> , <https://beatscript.app/ontology/concept/keyword-symbol-tilde> , <https://beatscript.app/ontology/concept/keyword-x> ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-hits> ;
+	ns:writtenAs "hit" .
+<https://beatscript.app/ontology/concept/grammar-hits> a skos:Concept , ns:GrammarProduction ;
+	skos:definition "The hits production of BeatScript's grammar (a spoken sample's hits)."@en ;
+	skos:prefLabel "hits"@en ;
+	ns:ebnf "hit { hit }" ;
+	ns:grammarSection "Radio: stations"@en ;
+	ns:status "stable" ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-hit> ;
+	ns:writtenAs "hits" .
 <https://beatscript.app/ontology/concept/grammar-import> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The import production of BeatScript's grammar (a snippet's name in quotes, or its CID)."@en ;
 	skos:prefLabel "import"@en ;
@@ -1525,14 +1542,15 @@
 	ns:usesToken <https://beatscript.app/ontology/concept/token-int> ;
 	ns:writtenAs "rule" .
 <https://beatscript.app/ontology/concept/grammar-sample> a skos:Concept , ns:GrammarProduction ;
-	skos:definition "The sample production of BeatScript's grammar (restricted sounds: a local file, an Apple Loop by its hash)."@en ;
+	skos:definition "The sample production of BeatScript's grammar (restricted sounds: a local file, an Apple Loop by its hash; spoken: seed= voice= (ext-say.md))."@en ;
 	skos:prefLabel "sample"@en ;
-	ns:ebnf "\"sample\" NAME \"from\" STRING [ \"license\" license ] [ \"else\" NAME ] | \"loop\" STRING \"as\" NAME [ \"else\" NAME ]" ;
+	ns:ebnf "\"sample\" NAME \"from\" STRING [ \"license\" license ] [ \"else\" NAME ] | \"loop\" STRING \"as\" NAME [ \"else\" NAME ] | \"sample\" NAME \"from\" \"say\" STRING { NAME \"=\" ( INT | NAME ) }" ;
 	ns:grammarSection "Radio: stations"@en ;
+	ns:hostOnly true ;
 	ns:status "stable" ;
-	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-as> , <https://beatscript.app/ontology/concept/keyword-else> , <https://beatscript.app/ontology/concept/keyword-from> , <https://beatscript.app/ontology/concept/keyword-license> , <https://beatscript.app/ontology/concept/keyword-loop> , <https://beatscript.app/ontology/concept/keyword-sample> ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-as> , <https://beatscript.app/ontology/concept/keyword-else> , <https://beatscript.app/ontology/concept/keyword-from> , <https://beatscript.app/ontology/concept/keyword-license> , <https://beatscript.app/ontology/concept/keyword-loop> , <https://beatscript.app/ontology/concept/keyword-sample> , <https://beatscript.app/ontology/concept/keyword-say> , <https://beatscript.app/ontology/concept/keyword-symbol-equals> ;
 	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-license> ;
-	ns:usesToken <https://beatscript.app/ontology/concept/token-name> , <https://beatscript.app/ontology/concept/token-string> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-int> , <https://beatscript.app/ontology/concept/token-name> , <https://beatscript.app/ontology/concept/token-string> ;
 	ns:writtenAs "sample" .
 <https://beatscript.app/ontology/concept/grammar-section> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The section production of BeatScript's grammar (1 to 256 bars; a `key` may open the body; section intro from seed(techno, 42)[1..8] section hook from <cid>.drop)."@en ;
@@ -2519,7 +2537,7 @@
 	ns:keywordText "move" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-ms> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword ms of BeatScript, written in: clock, time."@en ;
+	skos:definition "The keyword ms of BeatScript, written in: clock, cparam, time."@en ;
 	skos:prefLabel "ms"@en ;
 	ns:keywordText "ms" ;
 	ns:status "stable" .
@@ -2738,6 +2756,11 @@
 	skos:prefLabel "saw"@en ;
 	ns:keywordText "saw" ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-say> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword say of BeatScript, written in: sample."@en ;
+	skos:prefLabel "say"@en ;
+	ns:keywordText "say" ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-section> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword section of BeatScript, written in: gen_param, section."@en ;
 	skos:prefLabel "section"@en ;
@@ -2884,7 +2907,7 @@
 	ns:keywordText "}" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-close-bracket> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword ] of BeatScript, written in: arg, atom, choose, doval, dterm, notes, seed."@en ;
+	skos:definition "The keyword ] of BeatScript, written in: arg, atom, choose, doval, dterm, hit, notes, seed."@en ;
 	skos:prefLabel "]"@en ;
 	ns:keywordText "]" ;
 	ns:status "stable" .
@@ -2914,7 +2937,7 @@
 	ns:keywordText "==" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-equals> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword = of BeatScript, written in: arg, binding, cparam, do, gen, gen_param, let, param, step."@en ;
+	skos:definition "The keyword = of BeatScript, written in: arg, binding, cparam, do, gen, gen_param, let, param, sample, step."@en ;
 	skos:prefLabel "="@en ;
 	ns:keywordText "=" ;
 	ns:status "stable" .
@@ -2924,7 +2947,7 @@
 	ns:keywordText ">=" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-gt> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword > of BeatScript, written in: assert, atom, bound, cmp, dterm, notes, op."@en ;
+	skos:definition "The keyword > of BeatScript, written in: assert, atom, bound, cmp, dterm, hit, notes, op."@en ;
 	skos:prefLabel ">"@en ;
 	ns:keywordText ">" ;
 	ns:status "stable" .
@@ -2934,7 +2957,7 @@
 	ns:keywordText "<=" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-lt> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword < of BeatScript, written in: assert, atom, cmp, dterm, notes, op."@en ;
+	skos:definition "The keyword < of BeatScript, written in: assert, atom, cmp, dterm, hit, notes, op."@en ;
 	skos:prefLabel "<"@en ;
 	ns:keywordText "<" ;
 	ns:status "stable" .
@@ -2954,7 +2977,7 @@
 	ns:keywordText "{" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-open-bracket> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword [ of BeatScript, written in: arg, atom, choose, doval, dterm, notes, seed."@en ;
+	skos:definition "The keyword [ of BeatScript, written in: arg, atom, choose, doval, dterm, hit, notes, seed."@en ;
 	skos:prefLabel "["@en ;
 	ns:keywordText "[" ;
 	ns:status "stable" .
@@ -2999,7 +3022,7 @@
 	ns:keywordText "*" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-tilde> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword ~ of BeatScript, written in: atom, dterm, mutation, step, term."@en ;
+	skos:definition "The keyword ~ of BeatScript, written in: atom, dterm, hit, mutation, step, term."@en ;
 	skos:prefLabel "~"@en ;
 	ns:keywordText "~" ;
 	ns:status "stable" .
@@ -3114,7 +3137,7 @@
 	ns:keywordText "with" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-x> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword x of BeatScript, written in: atom, dterm."@en ;
+	skos:definition "The keyword x of BeatScript, written in: atom, dterm, hit."@en ;
 	skos:prefLabel "x"@en ;
 	ns:keywordText "x" ;
 	ns:status "stable" .
@@ -4329,7 +4352,7 @@
 	ns:status "stable" ;
 	ns:writtenAs "CID" .
 <https://beatscript.app/ontology/concept/token-decimal> a skos:Concept , ns:TokenClass ;
-	skos:definition "The lexer's DECIMAL token, used in: TIME, clock, db, time."@en ;
+	skos:definition "The lexer's DECIMAL token, used in: TIME, clock, cparam, db, time."@en ;
 	skos:prefLabel "DECIMAL"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "DECIMAL" .
@@ -4354,7 +4377,7 @@
 	ns:status "stable" ;
 	ns:writtenAs "GLOB" .
 <https://beatscript.app/ontology/concept/token-int> a skos:Concept , ns:TokenClass ;
-	skos:definition "The lexer's INT token, used in: SPEC, arg, arr_end, assert, atom, binding, block_end, bound, choose, cparam, dleaf, dterm, end, engine, evolve, gen, input, launch, mutation, op, part, repeat, rule, section, seed, set_mix, shape, sing, step, term, until_when."@en ;
+	skos:definition "The lexer's INT token, used in: SPEC, arg, arr_end, assert, atom, binding, block_end, bound, choose, cparam, dleaf, dterm, end, engine, evolve, gen, input, launch, mutation, op, part, repeat, rule, sample, section, seed, set_mix, shape, sing, step, term, until_when."@en ;
 	skos:prefLabel "INT"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "INT" .
@@ -7696,6 +7719,16 @@
 	ns:inVoiceFamily <https://beatscript.app/ontology/concept/voice-family-choir> ;
 	ns:status "stable" ;
 	ns:writtenAs "inst=voice-choir-ooh" .
+<https://beatscript.app/ontology/instrument/voice-klatt-robot> a ns:BeatScriptVoice ;
+	skos:definition "The BeatScript voice voice-klatt-robot, written inst=voice-klatt-robot."@en ;
+	skos:prefLabel "voice-klatt-robot"@en ;
+	ns:status "stable" ;
+	ns:writtenAs "inst=voice-klatt-robot" .
+<https://beatscript.app/ontology/instrument/voice-klatt> a ns:BeatScriptVoice ;
+	skos:definition "The BeatScript voice voice-klatt, written inst=voice-klatt."@en ;
+	skos:prefLabel "voice-klatt"@en ;
+	ns:status "stable" ;
+	ns:writtenAs "inst=voice-klatt" .
 <https://beatscript.app/ontology/instrument/voice-robot-choir> a ns:BeatScriptVoice ;
 	skos:definition "The BeatScript voice voice-robot-choir, written inst=voice-robot-choir."@en ;
 	skos:prefLabel "voice-robot-choir"@en ;
