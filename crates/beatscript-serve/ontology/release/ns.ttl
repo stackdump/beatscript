@@ -503,6 +503,23 @@
 	skos:definition "A very quiet drum hit between the main ones, felt more than heard."@en ;
 	skos:prefLabel "ghost note"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/ghost-note> .
+<https://beatscript.app/ontology/concept/grammar-ace-mode> a skos:Concept , ns:GrammarProduction ;
+	skos:definition "The ace_mode production of BeatScript's grammar."@en ;
+	skos:prefLabel "ace_mode"@en ;
+	ns:ebnf "\"remix\" | \"repaint\" | \"retake\" | \"rewrite\" | \"lego\" | \"complete\" | \"extract\"" ;
+	ns:grammarSection "Radio: stations"@en ;
+	ns:status "stable" ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-complete> , <https://beatscript.app/ontology/concept/keyword-extract> , <https://beatscript.app/ontology/concept/keyword-lego> , <https://beatscript.app/ontology/concept/keyword-remix> , <https://beatscript.app/ontology/concept/keyword-repaint> , <https://beatscript.app/ontology/concept/keyword-retake> , <https://beatscript.app/ontology/concept/keyword-rewrite> ;
+	ns:writtenAs "ace_mode" .
+<https://beatscript.app/ontology/concept/grammar-ace-src> a skos:Concept , ns:GrammarProduction ;
+	skos:definition "The ace_src production of BeatScript's grammar."@en ;
+	skos:prefLabel "ace_src"@en ;
+	ns:ebnf "NAME | \"section\" NAME | \"deck\" NAME" ;
+	ns:grammarSection "Radio: stations"@en ;
+	ns:status "stable" ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-deck> , <https://beatscript.app/ontology/concept/keyword-section> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
+	ns:writtenAs "ace_src" .
 <https://beatscript.app/ontology/concept/grammar-action> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The action production of BeatScript's grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth])."@en ;
 	skos:prefLabel "action"@en ;
@@ -1542,15 +1559,15 @@
 	ns:usesToken <https://beatscript.app/ontology/concept/token-int> ;
 	ns:writtenAs "rule" .
 <https://beatscript.app/ontology/concept/grammar-sample> a skos:Concept , ns:GrammarProduction ;
-	skos:definition "The sample production of BeatScript's grammar (restricted sounds: a local file, an Apple Loop by its hash; spoken: seed= voice= (ext-say.md))."@en ;
+	skos:definition "The sample production of BeatScript's grammar (restricted sounds: a local file, an Apple Loop by its hash; spoken: seed= voice= (ext-say.md); ext-ace.md [booth])."@en ;
 	skos:prefLabel "sample"@en ;
-	ns:ebnf "\"sample\" NAME \"from\" STRING [ \"license\" license ] [ \"else\" NAME ] | \"loop\" STRING \"as\" NAME [ \"else\" NAME ] | \"sample\" NAME \"from\" \"say\" STRING { NAME \"=\" ( INT | NAME ) }" ;
+	ns:ebnf "\"sample\" NAME \"from\" STRING [ \"license\" license ] [ \"else\" NAME ] | \"loop\" STRING \"as\" NAME [ \"else\" NAME ] | \"sample\" NAME \"from\" \"say\" STRING { NAME \"=\" ( INT | NAME ) } | \"sample\" NAME \"from\" \"ace\" ( ace_mode ace_src [ STRING ] | STRING ) { NAME \"=\" ( STRING | INT | DECIMAL | INT \"..\" INT | NAME ) } [ \"else\" NAME ]" ;
 	ns:grammarSection "Radio: stations"@en ;
 	ns:hostOnly true ;
 	ns:status "stable" ;
-	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-as> , <https://beatscript.app/ontology/concept/keyword-else> , <https://beatscript.app/ontology/concept/keyword-from> , <https://beatscript.app/ontology/concept/keyword-license> , <https://beatscript.app/ontology/concept/keyword-loop> , <https://beatscript.app/ontology/concept/keyword-sample> , <https://beatscript.app/ontology/concept/keyword-say> , <https://beatscript.app/ontology/concept/keyword-symbol-equals> ;
-	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-license> ;
-	ns:usesToken <https://beatscript.app/ontology/concept/token-int> , <https://beatscript.app/ontology/concept/token-name> , <https://beatscript.app/ontology/concept/token-string> ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-ace> , <https://beatscript.app/ontology/concept/keyword-as> , <https://beatscript.app/ontology/concept/keyword-else> , <https://beatscript.app/ontology/concept/keyword-from> , <https://beatscript.app/ontology/concept/keyword-license> , <https://beatscript.app/ontology/concept/keyword-loop> , <https://beatscript.app/ontology/concept/keyword-sample> , <https://beatscript.app/ontology/concept/keyword-say> , <https://beatscript.app/ontology/concept/keyword-symbol-equals> , <https://beatscript.app/ontology/concept/keyword-symbol-range> ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-ace-mode> , <https://beatscript.app/ontology/concept/grammar-ace-src> , <https://beatscript.app/ontology/concept/grammar-license> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-decimal> , <https://beatscript.app/ontology/concept/token-int> , <https://beatscript.app/ontology/concept/token-name> , <https://beatscript.app/ontology/concept/token-string> ;
 	ns:writtenAs "sample" .
 <https://beatscript.app/ontology/concept/grammar-section> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The section production of BeatScript's grammar (1 to 256 bars; a `key` may open the body; section intro from seed(techno, 42)[1..8] section hook from <cid>.drop)."@en ;
@@ -1976,6 +1993,11 @@
 	skos:prefLabel "accent"@en ;
 	ns:keywordText "accent" ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-ace> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword ace of BeatScript, written in: sample."@en ;
+	skos:prefLabel "ace"@en ;
+	ns:keywordText "ace" ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-add> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword add of BeatScript, written in: engine."@en ;
 	skos:prefLabel "add"@en ;
@@ -2116,6 +2138,11 @@
 	skos:prefLabel "clip"@en ;
 	ns:keywordText "clip" ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-complete> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword complete of BeatScript, written in: ace_mode."@en ;
+	skos:prefLabel "complete"@en ;
+	ns:keywordText "complete" ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-control> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword control of BeatScript, written in: headed, switch."@en ;
 	skos:prefLabel "control"@en ;
@@ -2167,7 +2194,7 @@
 	ns:keywordText "decay" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-deck> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword deck of BeatScript, written in: headed, rule, target."@en ;
+	skos:definition "The keyword deck of BeatScript, written in: ace_src, headed, rule, target."@en ;
 	skos:prefLabel "deck"@en ;
 	ns:keywordText "deck" ;
 	ns:status "stable" .
@@ -2270,6 +2297,11 @@
 	skos:definition "The keyword extended of BeatScript, written in: structure."@en ;
 	skos:prefLabel "extended"@en ;
 	ns:keywordText "extended" ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-extract> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword extract of BeatScript, written in: ace_mode."@en ;
+	skos:prefLabel "extract"@en ;
+	ns:keywordText "extract" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-fade> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword fade of BeatScript, written in: cparam."@en ;
@@ -2420,6 +2452,11 @@
 	skos:definition "The keyword launch of BeatScript, written in: launch."@en ;
 	skos:prefLabel "launch"@en ;
 	ns:keywordText "launch" ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-lego> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword lego of BeatScript, written in: ace_mode."@en ;
+	skos:prefLabel "lego"@en ;
+	ns:keywordText "lego" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-len> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword len of BeatScript, written in: pname."@en ;
@@ -2681,6 +2718,16 @@
 	skos:prefLabel "release="@en ;
 	ns:keywordText "release=" ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-remix> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword remix of BeatScript, written in: ace_mode."@en ;
+	skos:prefLabel "remix"@en ;
+	ns:keywordText "remix" ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-repaint> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword repaint of BeatScript, written in: ace_mode."@en ;
+	skos:prefLabel "repaint"@en ;
+	ns:keywordText "repaint" ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-repeat> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword repeat of BeatScript, written in: repeat."@en ;
 	skos:prefLabel "repeat"@en ;
@@ -2706,6 +2753,11 @@
 	skos:prefLabel "restricted"@en ;
 	ns:keywordText "restricted" ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-retake> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword retake of BeatScript, written in: ace_mode."@en ;
+	skos:prefLabel "retake"@en ;
+	ns:keywordText "retake" ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-reverb> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword reverb of BeatScript, written in: action."@en ;
 	skos:prefLabel "reverb"@en ;
@@ -2715,6 +2767,11 @@
 	skos:definition "The keyword reverse of BeatScript, written in: op."@en ;
 	skos:prefLabel "reverse"@en ;
 	ns:keywordText "reverse" ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-rewrite> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword rewrite of BeatScript, written in: ace_mode."@en ;
+	skos:prefLabel "rewrite"@en ;
+	ns:keywordText "rewrite" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-rhythm> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword rhythm of BeatScript, written in: type."@en ;
@@ -2762,7 +2819,7 @@
 	ns:keywordText "say" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-section> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword section of BeatScript, written in: gen_param, section."@en ;
+	skos:definition "The keyword section of BeatScript, written in: ace_src, gen_param, section."@en ;
 	skos:prefLabel "section"@en ;
 	ns:keywordText "section" ;
 	ns:status "stable" .
@@ -3007,7 +3064,7 @@
 	ns:keywordText "?" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-range> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword .. of BeatScript, written in: cparam, pvalue, seed."@en ;
+	skos:definition "The keyword .. of BeatScript, written in: cparam, pvalue, sample, seed."@en ;
 	skos:prefLabel ".."@en ;
 	ns:keywordText ".." ;
 	ns:status "stable" .
@@ -3406,6 +3463,14 @@
 	skos:definition "A ring transition that carries a MIDI binding. Firing it plays the note; a transition without a binding passes the token silently."@en ;
 	skos:prefLabel "note transition"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/note-transition> .
+<https://beatscript.app/ontology/concept/noun-ace> a skos:Concept , ns:ControlNoun ;
+	skos:definition "The control noun ace: do ace <verb>."@en ;
+	skos:prefLabel "ace"@en ;
+	ns:acceptsVerb <https://beatscript.app/ontology/concept/verb-allow> , <https://beatscript.app/ontology/concept/verb-audition-stop> , <https://beatscript.app/ontology/concept/verb-audition> , <https://beatscript.app/ontology/concept/verb-cancel> , <https://beatscript.app/ontology/concept/verb-list> , <https://beatscript.app/ontology/concept/verb-pick> , <https://beatscript.app/ontology/concept/verb-play> , <https://beatscript.app/ontology/concept/verb-prune> , <https://beatscript.app/ontology/concept/verb-retry> , <https://beatscript.app/ontology/concept/verb-stop> ;
+	ns:controlParameter "bars" , "crop" , "else" , "else_asset" , "eval" , "fade" , "gain" , "pin" , "request" , "round" , "route" , "sample" , "swap" , "take" ;
+	ns:defaultVerb <https://beatscript.app/ontology/concept/verb-list> ;
+	ns:status "stable" ;
+	ns:writtenAs "do ace" .
 <https://beatscript.app/ontology/concept/noun-analysis> a skos:Concept , ns:ControlNoun ;
 	skos:definition "The control noun analysis: do analysis <verb>."@en ;
 	skos:prefLabel "analysis"@en ;
@@ -4361,7 +4426,7 @@
 	ns:status "stable" ;
 	ns:writtenAs "CID" .
 <https://beatscript.app/ontology/concept/token-decimal> a skos:Concept , ns:TokenClass ;
-	skos:definition "The lexer's DECIMAL token, used in: TIME, clock, cparam, db, time."@en ;
+	skos:definition "The lexer's DECIMAL token, used in: TIME, clock, cparam, db, sample, time."@en ;
 	skos:prefLabel "DECIMAL"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "DECIMAL" .
@@ -4401,7 +4466,7 @@
 	ns:status "stable" ;
 	ns:writtenAs "MACRO" .
 <https://beatscript.app/ontology/concept/token-name> a skos:Concept , ns:TokenClass ;
-	skos:definition "The lexer's NAME token, used in: SPEC, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire."@en ;
+	skos:definition "The lexer's NAME token, used in: SPEC, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire."@en ;
 	skos:prefLabel "NAME"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "NAME" .
@@ -4953,6 +5018,11 @@
 	skos:prefLabel "align"@en ;
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-history> ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/verb-allow> a skos:Concept , ns:ControlVerb ;
+	skos:definition "The control verb allow, accepted by: ace."@en ;
+	skos:prefLabel "allow"@en ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-arm> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb arm, accepted by: capture, moves."@en ;
 	skos:prefLabel "arm"@en ;
@@ -4968,10 +5038,15 @@
 	skos:prefLabel "assign"@en ;
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-mashup> ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/verb-audition-stop> a skos:Concept , ns:ControlVerb ;
+	skos:definition "The control verb audition_stop, accepted by: ace."@en ;
+	skos:prefLabel "audition_stop"@en ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-audition> a skos:Concept , ns:ControlVerb ;
-	skos:definition "The control verb audition, accepted by: browse, kits, td3."@en ;
+	skos:definition "The control verb audition, accepted by: ace, browse, kits, td3."@en ;
 	skos:prefLabel "audition"@en ;
-	ns:actsOn <https://beatscript.app/ontology/concept/noun-browse> , <https://beatscript.app/ontology/concept/noun-kits> , <https://beatscript.app/ontology/concept/noun-td3> ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> , <https://beatscript.app/ontology/concept/noun-browse> , <https://beatscript.app/ontology/concept/noun-kits> , <https://beatscript.app/ontology/concept/noun-td3> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-auto-gain> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb auto_gain, accepted by: deck."@en ;
@@ -5049,9 +5124,9 @@
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-moves> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-cancel> a skos:Concept , ns:ControlVerb ;
-	skos:definition "The control verb cancel, accepted by: autodj, batch, moves, pads, record."@en ;
+	skos:definition "The control verb cancel, accepted by: ace, autodj, batch, moves, pads, record."@en ;
 	skos:prefLabel "cancel"@en ;
-	ns:actsOn <https://beatscript.app/ontology/concept/noun-autodj> , <https://beatscript.app/ontology/concept/noun-batch> , <https://beatscript.app/ontology/concept/noun-moves> , <https://beatscript.app/ontology/concept/noun-pads> , <https://beatscript.app/ontology/concept/noun-record> ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> , <https://beatscript.app/ontology/concept/noun-autodj> , <https://beatscript.app/ontology/concept/noun-batch> , <https://beatscript.app/ontology/concept/noun-moves> , <https://beatscript.app/ontology/concept/noun-pads> , <https://beatscript.app/ontology/concept/noun-record> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-catalogue> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb catalogue, accepted by: effects."@en ;
@@ -5524,9 +5599,9 @@
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-log> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-list> a skos:Concept , ns:ControlVerb ;
-	skos:definition "The control verb list, accepted by: bindings, browse, btw, clips, controllers, kits, loops, mashup, record, setlist, track, vocal, vocoder, windows."@en ;
+	skos:definition "The control verb list, accepted by: ace, bindings, browse, btw, clips, controllers, kits, loops, mashup, record, setlist, track, vocal, vocoder, windows."@en ;
 	skos:prefLabel "list"@en ;
-	ns:actsOn <https://beatscript.app/ontology/concept/noun-bindings> , <https://beatscript.app/ontology/concept/noun-browse> , <https://beatscript.app/ontology/concept/noun-btw> , <https://beatscript.app/ontology/concept/noun-clips> , <https://beatscript.app/ontology/concept/noun-controllers> , <https://beatscript.app/ontology/concept/noun-kits> , <https://beatscript.app/ontology/concept/noun-loops> , <https://beatscript.app/ontology/concept/noun-mashup> , <https://beatscript.app/ontology/concept/noun-record> , <https://beatscript.app/ontology/concept/noun-setlist> , <https://beatscript.app/ontology/concept/noun-track> , <https://beatscript.app/ontology/concept/noun-vocal> , <https://beatscript.app/ontology/concept/noun-vocoder> , <https://beatscript.app/ontology/concept/noun-windows> ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> , <https://beatscript.app/ontology/concept/noun-bindings> , <https://beatscript.app/ontology/concept/noun-browse> , <https://beatscript.app/ontology/concept/noun-btw> , <https://beatscript.app/ontology/concept/noun-clips> , <https://beatscript.app/ontology/concept/noun-controllers> , <https://beatscript.app/ontology/concept/noun-kits> , <https://beatscript.app/ontology/concept/noun-loops> , <https://beatscript.app/ontology/concept/noun-mashup> , <https://beatscript.app/ontology/concept/noun-record> , <https://beatscript.app/ontology/concept/noun-setlist> , <https://beatscript.app/ontology/concept/noun-track> , <https://beatscript.app/ontology/concept/noun-vocal> , <https://beatscript.app/ontology/concept/noun-vocoder> , <https://beatscript.app/ontology/concept/noun-windows> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-live> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb live, accepted by: history."@en ;
@@ -5759,9 +5834,9 @@
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-freeze> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-pick> a skos:Concept , ns:ControlVerb ;
-	skos:definition "The control verb pick, accepted by: loopsets."@en ;
+	skos:definition "The control verb pick, accepted by: ace, loopsets."@en ;
 	skos:prefLabel "pick"@en ;
-	ns:actsOn <https://beatscript.app/ontology/concept/noun-loopsets> ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> , <https://beatscript.app/ontology/concept/noun-loopsets> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-pitch-range> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb pitch_range, accepted by: deck."@en ;
@@ -5774,9 +5849,9 @@
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-deck> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-play> a skos:Concept , ns:ControlVerb ;
-	skos:definition "The control verb play, accepted by: clips, deck, heos, lane, log, loops, mashup, queue, vocal, vox, wheel."@en ;
+	skos:definition "The control verb play, accepted by: ace, clips, deck, heos, lane, log, loops, mashup, queue, vocal, vox, wheel."@en ;
 	skos:prefLabel "play"@en ;
-	ns:actsOn <https://beatscript.app/ontology/concept/noun-clips> , <https://beatscript.app/ontology/concept/noun-deck> , <https://beatscript.app/ontology/concept/noun-heos> , <https://beatscript.app/ontology/concept/noun-lane> , <https://beatscript.app/ontology/concept/noun-log> , <https://beatscript.app/ontology/concept/noun-loops> , <https://beatscript.app/ontology/concept/noun-mashup> , <https://beatscript.app/ontology/concept/noun-queue> , <https://beatscript.app/ontology/concept/noun-vocal> , <https://beatscript.app/ontology/concept/noun-vox> , <https://beatscript.app/ontology/concept/noun-wheel> ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> , <https://beatscript.app/ontology/concept/noun-clips> , <https://beatscript.app/ontology/concept/noun-deck> , <https://beatscript.app/ontology/concept/noun-heos> , <https://beatscript.app/ontology/concept/noun-lane> , <https://beatscript.app/ontology/concept/noun-log> , <https://beatscript.app/ontology/concept/noun-loops> , <https://beatscript.app/ontology/concept/noun-mashup> , <https://beatscript.app/ontology/concept/noun-queue> , <https://beatscript.app/ontology/concept/noun-vocal> , <https://beatscript.app/ontology/concept/noun-vox> , <https://beatscript.app/ontology/concept/noun-wheel> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-pluck> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb pluck, accepted by: wheel."@en ;
@@ -5837,6 +5912,11 @@
 	skos:definition "The control verb program, accepted by: record."@en ;
 	skos:prefLabel "program"@en ;
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-record> ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/verb-prune> a skos:Concept , ns:ControlVerb ;
+	skos:definition "The control verb prune, accepted by: ace."@en ;
+	skos:prefLabel "prune"@en ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-quant> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb quant, accepted by: keys."@en ;
@@ -5919,9 +5999,9 @@
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-clips> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-retry> a skos:Concept , ns:ControlVerb ;
-	skos:definition "The control verb retry, accepted by: analysis."@en ;
+	skos:definition "The control verb retry, accepted by: ace, analysis."@en ;
 	skos:prefLabel "retry"@en ;
-	ns:actsOn <https://beatscript.app/ontology/concept/noun-analysis> ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> , <https://beatscript.app/ontology/concept/noun-analysis> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-retune> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb retune, accepted by: clips."@en ;
@@ -6129,9 +6209,9 @@
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-loops> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-stop> a skos:Concept , ns:ControlVerb ;
-	skos:definition "The control verb stop, accepted by: browse, btw, clips, deck, heos, lane, log, loops, queue, record, transport."@en ;
+	skos:definition "The control verb stop, accepted by: ace, browse, btw, clips, deck, heos, lane, log, loops, queue, record, transport."@en ;
 	skos:prefLabel "stop"@en ;
-	ns:actsOn <https://beatscript.app/ontology/concept/noun-browse> , <https://beatscript.app/ontology/concept/noun-btw> , <https://beatscript.app/ontology/concept/noun-clips> , <https://beatscript.app/ontology/concept/noun-deck> , <https://beatscript.app/ontology/concept/noun-heos> , <https://beatscript.app/ontology/concept/noun-lane> , <https://beatscript.app/ontology/concept/noun-log> , <https://beatscript.app/ontology/concept/noun-loops> , <https://beatscript.app/ontology/concept/noun-queue> , <https://beatscript.app/ontology/concept/noun-record> , <https://beatscript.app/ontology/concept/noun-transport> ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-ace> , <https://beatscript.app/ontology/concept/noun-browse> , <https://beatscript.app/ontology/concept/noun-btw> , <https://beatscript.app/ontology/concept/noun-clips> , <https://beatscript.app/ontology/concept/noun-deck> , <https://beatscript.app/ontology/concept/noun-heos> , <https://beatscript.app/ontology/concept/noun-lane> , <https://beatscript.app/ontology/concept/noun-log> , <https://beatscript.app/ontology/concept/noun-loops> , <https://beatscript.app/ontology/concept/noun-queue> , <https://beatscript.app/ontology/concept/noun-record> , <https://beatscript.app/ontology/concept/noun-transport> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-stream-server-stop> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb stream_server_stop, accepted by: heos."@en ;

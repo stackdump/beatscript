@@ -714,6 +714,34 @@
 		<skos:prefLabel xml:lang="en">ghost note</skos:prefLabel>
 		<prov:wasDerivedFrom rdf:resource="https://ontology.bitwrap.io/concept/ghost-note"/>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-ace-mode">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
+		<skos:definition xml:lang="en">The ace_mode production of BeatScript&apos;s grammar.</skos:definition>
+		<skos:prefLabel xml:lang="en">ace_mode</skos:prefLabel>
+		<ns:ebnf>&quot;remix&quot; | &quot;repaint&quot; | &quot;retake&quot; | &quot;rewrite&quot; | &quot;lego&quot; | &quot;complete&quot; | &quot;extract&quot;</ns:ebnf>
+		<ns:grammarSection xml:lang="en">Radio: stations</ns:grammarSection>
+		<ns:status>stable</ns:status>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-complete"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-extract"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-lego"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-remix"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-repaint"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-retake"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-rewrite"/>
+		<ns:writtenAs>ace_mode</ns:writtenAs>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-ace-src">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
+		<skos:definition xml:lang="en">The ace_src production of BeatScript&apos;s grammar.</skos:definition>
+		<skos:prefLabel xml:lang="en">ace_src</skos:prefLabel>
+		<ns:ebnf>NAME | &quot;section&quot; NAME | &quot;deck&quot; NAME</ns:ebnf>
+		<ns:grammarSection xml:lang="en">Radio: stations</ns:grammarSection>
+		<ns:status>stable</ns:status>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-deck"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-section"/>
+		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-name"/>
+		<ns:writtenAs>ace_src</ns:writtenAs>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-action">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
 		<skos:definition xml:lang="en">The action production of BeatScript&apos;s grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]).</skos:definition>
@@ -2423,12 +2451,13 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-sample">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
-		<skos:definition xml:lang="en">The sample production of BeatScript&apos;s grammar (restricted sounds: a local file, an Apple Loop by its hash; spoken: seed= voice= (ext-say.md)).</skos:definition>
+		<skos:definition xml:lang="en">The sample production of BeatScript&apos;s grammar (restricted sounds: a local file, an Apple Loop by its hash; spoken: seed= voice= (ext-say.md); ext-ace.md [booth]).</skos:definition>
 		<skos:prefLabel xml:lang="en">sample</skos:prefLabel>
-		<ns:ebnf>&quot;sample&quot; NAME &quot;from&quot; STRING [ &quot;license&quot; license ] [ &quot;else&quot; NAME ] | &quot;loop&quot; STRING &quot;as&quot; NAME [ &quot;else&quot; NAME ] | &quot;sample&quot; NAME &quot;from&quot; &quot;say&quot; STRING { NAME &quot;=&quot; ( INT | NAME ) }</ns:ebnf>
+		<ns:ebnf>&quot;sample&quot; NAME &quot;from&quot; STRING [ &quot;license&quot; license ] [ &quot;else&quot; NAME ] | &quot;loop&quot; STRING &quot;as&quot; NAME [ &quot;else&quot; NAME ] | &quot;sample&quot; NAME &quot;from&quot; &quot;say&quot; STRING { NAME &quot;=&quot; ( INT | NAME ) } | &quot;sample&quot; NAME &quot;from&quot; &quot;ace&quot; ( ace_mode ace_src [ STRING ] | STRING ) { NAME &quot;=&quot; ( STRING | INT | DECIMAL | INT &quot;..&quot; INT | NAME ) } [ &quot;else&quot; NAME ]</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Radio: stations</ns:grammarSection>
 		<ns:hostOnly rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</ns:hostOnly>
 		<ns:status>stable</ns:status>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-ace"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-as"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-else"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-from"/>
@@ -2437,7 +2466,11 @@
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-sample"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-say"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-equals"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-range"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-ace-mode"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-ace-src"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-license"/>
+		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-decimal"/>
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-int"/>
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-name"/>
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-string"/>
@@ -3118,6 +3151,13 @@
 		<ns:keywordText>accent</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-ace">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword ace of BeatScript, written in: sample.</skos:definition>
+		<skos:prefLabel xml:lang="en">ace</skos:prefLabel>
+		<ns:keywordText>ace</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-add">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
 		<skos:definition xml:lang="en">The keyword add of BeatScript, written in: engine.</skos:definition>
@@ -3314,6 +3354,13 @@
 		<ns:keywordText>clip</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-complete">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword complete of BeatScript, written in: ace_mode.</skos:definition>
+		<skos:prefLabel xml:lang="en">complete</skos:prefLabel>
+		<ns:keywordText>complete</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-control">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
 		<skos:definition xml:lang="en">The keyword control of BeatScript, written in: headed, switch.</skos:definition>
@@ -3386,7 +3433,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-deck">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword deck of BeatScript, written in: headed, rule, target.</skos:definition>
+		<skos:definition xml:lang="en">The keyword deck of BeatScript, written in: ace_src, headed, rule, target.</skos:definition>
 		<skos:prefLabel xml:lang="en">deck</skos:prefLabel>
 		<ns:keywordText>deck</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -3529,6 +3576,13 @@
 		<skos:definition xml:lang="en">The keyword extended of BeatScript, written in: structure.</skos:definition>
 		<skos:prefLabel xml:lang="en">extended</skos:prefLabel>
 		<ns:keywordText>extended</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-extract">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword extract of BeatScript, written in: ace_mode.</skos:definition>
+		<skos:prefLabel xml:lang="en">extract</skos:prefLabel>
+		<ns:keywordText>extract</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-fade">
@@ -3739,6 +3793,13 @@
 		<skos:definition xml:lang="en">The keyword launch of BeatScript, written in: launch.</skos:definition>
 		<skos:prefLabel xml:lang="en">launch</skos:prefLabel>
 		<ns:keywordText>launch</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-lego">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword lego of BeatScript, written in: ace_mode.</skos:definition>
+		<skos:prefLabel xml:lang="en">lego</skos:prefLabel>
+		<ns:keywordText>lego</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-len">
@@ -4105,6 +4166,20 @@
 		<ns:keywordText>release=</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-remix">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword remix of BeatScript, written in: ace_mode.</skos:definition>
+		<skos:prefLabel xml:lang="en">remix</skos:prefLabel>
+		<ns:keywordText>remix</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-repaint">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword repaint of BeatScript, written in: ace_mode.</skos:definition>
+		<skos:prefLabel xml:lang="en">repaint</skos:prefLabel>
+		<ns:keywordText>repaint</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-repeat">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
 		<skos:definition xml:lang="en">The keyword repeat of BeatScript, written in: repeat.</skos:definition>
@@ -4140,6 +4215,13 @@
 		<ns:keywordText>restricted</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-retake">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword retake of BeatScript, written in: ace_mode.</skos:definition>
+		<skos:prefLabel xml:lang="en">retake</skos:prefLabel>
+		<ns:keywordText>retake</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-reverb">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
 		<skos:definition xml:lang="en">The keyword reverb of BeatScript, written in: action.</skos:definition>
@@ -4152,6 +4234,13 @@
 		<skos:definition xml:lang="en">The keyword reverse of BeatScript, written in: op.</skos:definition>
 		<skos:prefLabel xml:lang="en">reverse</skos:prefLabel>
 		<ns:keywordText>reverse</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-rewrite">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword rewrite of BeatScript, written in: ace_mode.</skos:definition>
+		<skos:prefLabel xml:lang="en">rewrite</skos:prefLabel>
+		<ns:keywordText>rewrite</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-rhythm">
@@ -4219,7 +4308,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-section">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword section of BeatScript, written in: gen_param, section.</skos:definition>
+		<skos:definition xml:lang="en">The keyword section of BeatScript, written in: ace_src, gen_param, section.</skos:definition>
 		<skos:prefLabel xml:lang="en">section</skos:prefLabel>
 		<ns:keywordText>section</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -4562,7 +4651,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-symbol-range">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword .. of BeatScript, written in: cparam, pvalue, seed.</skos:definition>
+		<skos:definition xml:lang="en">The keyword .. of BeatScript, written in: cparam, pvalue, sample, seed.</skos:definition>
 		<skos:prefLabel xml:lang="en">..</skos:prefLabel>
 		<ns:keywordText>..</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -5113,6 +5202,38 @@
 		<skos:definition xml:lang="en">A ring transition that carries a MIDI binding. Firing it plays the note; a transition without a binding passes the token silently.</skos:definition>
 		<skos:prefLabel xml:lang="en">note transition</skos:prefLabel>
 		<prov:wasDerivedFrom rdf:resource="https://ontology.bitwrap.io/concept/note-transition"/>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/noun-ace">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlNoun"/>
+		<skos:definition xml:lang="en">The control noun ace: do ace &lt;verb&gt;.</skos:definition>
+		<skos:prefLabel xml:lang="en">ace</skos:prefLabel>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-allow"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-audition-stop"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-audition"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-cancel"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-list"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-pick"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-play"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-prune"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-retry"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-stop"/>
+		<ns:controlParameter>bars</ns:controlParameter>
+		<ns:controlParameter>crop</ns:controlParameter>
+		<ns:controlParameter>else</ns:controlParameter>
+		<ns:controlParameter>else_asset</ns:controlParameter>
+		<ns:controlParameter>eval</ns:controlParameter>
+		<ns:controlParameter>fade</ns:controlParameter>
+		<ns:controlParameter>gain</ns:controlParameter>
+		<ns:controlParameter>pin</ns:controlParameter>
+		<ns:controlParameter>request</ns:controlParameter>
+		<ns:controlParameter>round</ns:controlParameter>
+		<ns:controlParameter>route</ns:controlParameter>
+		<ns:controlParameter>sample</ns:controlParameter>
+		<ns:controlParameter>swap</ns:controlParameter>
+		<ns:controlParameter>take</ns:controlParameter>
+		<ns:defaultVerb rdf:resource="https://beatscript.app/ontology/concept/verb-list"/>
+		<ns:status>stable</ns:status>
+		<ns:writtenAs>do ace</ns:writtenAs>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/noun-analysis">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlNoun"/>
@@ -7353,7 +7474,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-decimal">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
-		<skos:definition xml:lang="en">The lexer&apos;s DECIMAL token, used in: TIME, clock, cparam, db, time.</skos:definition>
+		<skos:definition xml:lang="en">The lexer&apos;s DECIMAL token, used in: TIME, clock, cparam, db, sample, time.</skos:definition>
 		<skos:prefLabel xml:lang="en">DECIMAL</skos:prefLabel>
 		<ns:status>stable</ns:status>
 		<ns:writtenAs>DECIMAL</ns:writtenAs>
@@ -7409,7 +7530,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-name">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
-		<skos:definition xml:lang="en">The lexer&apos;s NAME token, used in: SPEC, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire.</skos:definition>
+		<skos:definition xml:lang="en">The lexer&apos;s NAME token, used in: SPEC, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire.</skos:definition>
 		<skos:prefLabel xml:lang="en">NAME</skos:prefLabel>
 		<ns:status>stable</ns:status>
 		<ns:writtenAs>NAME</ns:writtenAs>
@@ -8200,6 +8321,13 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-history"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-allow">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb allow, accepted by: ace.</skos:definition>
+		<skos:prefLabel xml:lang="en">allow</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-arm">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
 		<skos:definition xml:lang="en">The control verb arm, accepted by: capture, moves.</skos:definition>
@@ -8222,10 +8350,18 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-mashup"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-audition-stop">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb audition_stop, accepted by: ace.</skos:definition>
+		<skos:prefLabel xml:lang="en">audition_stop</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-audition">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb audition, accepted by: browse, kits, td3.</skos:definition>
+		<skos:definition xml:lang="en">The control verb audition, accepted by: ace, browse, kits, td3.</skos:definition>
 		<skos:prefLabel xml:lang="en">audition</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-browse"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-kits"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-td3"/>
@@ -8339,8 +8475,9 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-cancel">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb cancel, accepted by: autodj, batch, moves, pads, record.</skos:definition>
+		<skos:definition xml:lang="en">The control verb cancel, accepted by: ace, autodj, batch, moves, pads, record.</skos:definition>
 		<skos:prefLabel xml:lang="en">cancel</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-autodj"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-batch"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-moves"/>
@@ -9049,8 +9186,9 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-list">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb list, accepted by: bindings, browse, btw, clips, controllers, kits, loops, mashup, record, setlist, track, vocal, vocoder, windows.</skos:definition>
+		<skos:definition xml:lang="en">The control verb list, accepted by: ace, bindings, browse, btw, clips, controllers, kits, loops, mashup, record, setlist, track, vocal, vocoder, windows.</skos:definition>
 		<skos:prefLabel xml:lang="en">list</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-bindings"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-browse"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-btw"/>
@@ -9439,8 +9577,9 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-pick">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb pick, accepted by: loopsets.</skos:definition>
+		<skos:definition xml:lang="en">The control verb pick, accepted by: ace, loopsets.</skos:definition>
 		<skos:prefLabel xml:lang="en">pick</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-loopsets"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
@@ -9460,8 +9599,9 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-play">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb play, accepted by: clips, deck, heos, lane, log, loops, mashup, queue, vocal, vox, wheel.</skos:definition>
+		<skos:definition xml:lang="en">The control verb play, accepted by: ace, clips, deck, heos, lane, log, loops, mashup, queue, vocal, vox, wheel.</skos:definition>
 		<skos:prefLabel xml:lang="en">play</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-clips"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-heos"/>
@@ -9560,6 +9700,13 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<skos:definition xml:lang="en">The control verb program, accepted by: record.</skos:definition>
 		<skos:prefLabel xml:lang="en">program</skos:prefLabel>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-record"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-prune">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb prune, accepted by: ace.</skos:definition>
+		<skos:prefLabel xml:lang="en">prune</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-quant">
@@ -9684,8 +9831,9 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-retry">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb retry, accepted by: analysis.</skos:definition>
+		<skos:definition xml:lang="en">The control verb retry, accepted by: ace, analysis.</skos:definition>
 		<skos:prefLabel xml:lang="en">retry</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-analysis"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
@@ -10047,8 +10195,9 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-stop">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb stop, accepted by: browse, btw, clips, deck, heos, lane, log, loops, queue, record, transport.</skos:definition>
+		<skos:definition xml:lang="en">The control verb stop, accepted by: ace, browse, btw, clips, deck, heos, lane, log, loops, queue, record, transport.</skos:definition>
 		<skos:prefLabel xml:lang="en">stop</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-ace"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-browse"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-btw"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-clips"/>
