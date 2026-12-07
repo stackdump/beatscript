@@ -136,15 +136,19 @@ fn the_page_tunes_a_station_as_the_server_does() {
 
 /// The program of the report: MCP generate (trap, seed 54877, dm, 140) prints its arps as Roman numerals, `arp(i, up, 16)`,
 /// which the editor of a page built before 425458c (6596, numerals in chord() and arp()) refused as "`i` is not a chord".
+/// seeded@4 printed it (the current generator writes its arps otherwise), so the request names that version; what the current
+/// generator prints for the same request is held to the same check.
 #[test]
 fn the_reported_trap_program_and_its_numeral_arps_check_everywhere() {
     native_hook();
     let req = beatscript_api::GenRequest { genre: "trap".into(), seed: "54877".into(), key: "dm".into(), bpm: Some(140.0), ..Default::default() };
-    let g = beatscript_api::generate(&req).unwrap();
+    let g = beatscript_api::generate::generate_version(4, &req).unwrap();
     let arps = g.text.lines().find(|l| l.starts_with("let arps = ")).expect("a let of arps");
     assert!(arps.contains("arp(i, ") && arps.contains("arp(VII, "), "{arps}");
     let mut ls = djweb::BeatscriptLs::new();
-    same_everywhere("trap seed=54877 key=dm bpm=140", &g.text, &mut ls, true);
+    same_everywhere("seeded@4 trap seed=54877 key=dm bpm=140", &g.text, &mut ls, true);
+    let now = beatscript_api::generate(&req).unwrap();
+    same_everywhere("trap seed=54877 key=dm bpm=140, the current generator", &now.text, &mut ls, true);
     // and the numerals one by one, in a program of their own, as the editor's check reads them
     for numeral in ["i", "VII", "VI", "iv", "bVII", "V7"] {
         let text = format!("tempo 140\nkey dm\ndeck B: arp arp({numeral}, up, 16) inst=bright-pluck\n");
