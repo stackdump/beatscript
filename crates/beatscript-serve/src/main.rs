@@ -362,6 +362,16 @@ impl djlive::env::Snippets for StoreSnippets {
             None => Err(djlive::env::not_here(query)),
         }
     }
+
+    /// The name a stored program was saved under (an album's track title).
+    fn label(&self, cid: &str) -> Option<String> {
+        store::record(&self.0.store, cid).map(|r| r.0).filter(|n| !n.is_empty())
+    }
+
+    /// The store's record of a program's licence and whether it is public (an album's tracks, djlive::album).
+    fn license(&self, cid: &str) -> Option<(String, bool)> {
+        store::record(&self.0.store, cid).and_then(|r| Some((r.1?, r.2)))
+    }
 }
 
 impl App {

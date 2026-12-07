@@ -77,6 +77,8 @@ pub struct SetReport {
     pub mixes: Vec<SetMix>,
     pub total_bars: u32,
     pub seconds: f64,
+    /// An album's head, notes and the provenance of its tracks (album.rs); None for a `set`.
+    pub album: Option<crate::album::AlbumReport>,
 }
 
 impl SetReport {
@@ -124,6 +126,9 @@ impl SetReport {
         o.set("mixes", JsonValue::Array(mixes));
         o.set("total_bars", JsonValue::int(i64::from(self.total_bars)));
         o.set("minutes", JsonValue::Number((self.seconds / 60.0 * 10.0).round() / 10.0));
+        if let Some(a) = &self.album {
+            o.set("album", a.to_json());
+        }
         JsonValue::Object(o)
     }
 }
@@ -364,11 +369,31 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
         }
     }
     let (block, set_span) = block?;
+    // an album plays on without a track this host does not have (the reader marked it): the track and a mix beside it are
+    // left out of the timeline, and the album still pins it
+    let mut kept: Vec<&SetItem> = Vec::new();
+    for (i, it) in block.items.iter().enumerate() {
+        let gone = |k: Option<usize>| matches!(k.and_then(|k| block.items.get(k)), Some(SetItem::Play(p)) if p.missing);
+        match it {
+            SetItem::Play(p) if p.missing => {}
+            SetItem::Mix(m) if gone(i.checked_sub(1)) || gone(Some(i + 1)) => {
+                diags.push(Diagnostic::warning(m.span, "this mix is left out: a track beside it is not here"));
+            }
+            _ => kept.push(it),
+        }
+    }
+    if let Some(h) = &block.album {
+        let n = block.items.iter().filter(|i| !matches!(i, SetItem::Mix(_))).count();
+        if n > 0 && kept.iter().all(|i| matches!(i, SetItem::Mix(_))) {
+            diags.push(Diagnostic::error(h.span, format!("none of the album's {n} track{} is here: it has nothing to play here", if n == 1 { "" } else { "s" })).help("open it where its programs are saved, or from a link that carries them"));
+            return None;
+        }
+    }
     // the shape: play, (mix,) play ...
     let mut plays: Vec<TrackItem> = Vec::new();
     let mut mixes: Vec<Option<&MixItem>> = Vec::new();
     let mut pending_mix: Option<&MixItem> = None;
-    for it in &block.items {
+    for it in kept.iter().copied() {
         match it {
             SetItem::Play(p) => {
                 if !plays.is_empty() {
@@ -403,7 +428,11 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
         diags.push(Diagnostic::error(m.span, "a `mix` goes between two `play`s, not after the last"));
     }
     if plays.is_empty() {
-        diags.push(Diagnostic::error(set_span, "an empty `set`: `play` a program").help("set { play my-track }"));
+        if block.album.is_some() {
+            diags.push(Diagnostic::error(set_span, "an empty album: `play` a program").help("album \"Night Bus\" {\n  play my-track\n}"));
+        } else {
+            diags.push(Diagnostic::error(set_span, "an empty `set`: `play` a program").help("set { play my-track }"));
+        }
     }
     if plays.iter().filter(|p| matches!(p.what, TrackWhat::Stored)).count() != parsed.plays.len() {
         // a play that did not resolve is already an error
@@ -412,6 +441,8 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
     // the tracks a generator call or a `next` makes (station.rs steps the seed), with the stored ones in their places
     let mut resolved: Vec<crate::parse::Played> = Vec::new();
     let mut generated: Vec<bool> = Vec::new();
+    // each track's generator call (None: a saved program), and the generator that printed it
+    let mut calls: Vec<Option<(String, String)>> = Vec::new();
     {
         let mut stored = parsed.plays.iter();
         let mut prev: Option<String> = None;
@@ -421,6 +452,7 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
                     if let Some(pl) = stored.next() {
                         resolved.push(pl.clone());
                         generated.push(false);
+                        calls.push(None);
                     }
                     prev = None;
                     continue;
@@ -447,6 +479,7 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
                     }
                     resolved.push(crate::parse::Played { cid: r.cid.clone(), text: r.text.clone(), span: p.span });
                     generated.push(true);
+                    calls.push(Some((call.clone(), r.generator.clone())));
                 }
                 Err(mut d) => {
                     d.span = p.span;
@@ -597,6 +630,76 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
             nested: tl.comp.set.is_some(),
             span: pspan,
         });
+    }
+    // an album: its head, and each track's provenance (album.rs), the missing ones in their places
+    if let Some(h) = &block.album {
+        let mut a = crate::album::AlbumReport::new(h, src);
+        let mut present = 0usize;
+        for (k, it) in block.items.iter().filter(|i| !matches!(i, SetItem::Mix(_))).enumerate() {
+            let (note, missing, pin) = match it {
+                SetItem::Play(p) => (p.note.clone(), p.missing, p.what.text.clone()),
+                SetItem::Next(x) => (x.note.clone(), false, String::new()),
+                SetItem::Mix(_) => unreachable!(),
+            };
+            if missing {
+                a.tracks.push(crate::album::AlbumTrack {
+                    n: k + 1,
+                    cid: pin,
+                    title: None,
+                    note,
+                    here: false,
+                    start: None,
+                    bars: None,
+                    made_by: "unknown",
+                    call: None,
+                    generator: None,
+                    license: None,
+                    license_how: "unknown",
+                    private_record: false,
+                    restricted: false,
+                    sources: Vec::new(),
+                    claims: Vec::new(),
+                });
+                continue;
+            }
+            let i = present;
+            present += 1;
+            let (tl, cid, text) = (&tls[i], &resolved[i].cid, &resolved[i].text);
+            let claims = crate::album::claims_of(text);
+            let claim = |k: &str| claims.iter().find(|(c, _)| c == k).map(|(_, v)| v.clone());
+            let record = env.snippets.and_then(|s| s.license(cid));
+            // the seeded generator's output is CC0 (its call is the whole recipe, and the generator is this code's), so a
+            // generated track's licence is derived, unless a record says otherwise
+            let (license, license_how) = match (&record, claim("license")) {
+                (Some((l, _)), _) => (Some(l.clone()), "record"),
+                (None, _) if generated[i] => (Some("CC0-1.0".to_string()), "derived"),
+                (None, Some(l)) => (Some(l), "claim"),
+                (None, None) => (None, "unknown"),
+            };
+            let (call, generator) = calls[i].clone().map_or((None, None), |(c, g)| (Some(c), Some(g)));
+            a.tracks.push(crate::album::AlbumTrack {
+                n: k + 1,
+                cid: cid.clone(),
+                title: env.snippets.and_then(|s| s.label(cid)).or_else(|| claim("name")),
+                note,
+                here: true,
+                start: Some(report.tracks[i].start),
+                bars: Some(report.tracks[i].bars),
+                made_by: if generated[i] { "generator" } else { "unknown" },
+                call,
+                generator,
+                license,
+                license_how,
+                private_record: record.is_some_and(|(_, public)| !public),
+                restricted: tl.comp.rights.private_required,
+                sources: crate::album::sources_of(&tl.comp, text),
+                claims,
+            });
+        }
+        if let Some(msg) = a.private_note() {
+            diags.push(Diagnostic::info(h.span, msg));
+        }
+        report.album = Some(a);
     }
     // the mixes, bar by bar
     for (j, m) in mixes.iter().enumerate() {
@@ -788,6 +891,10 @@ pub struct Inline<'a> {
 impl crate::env::Snippets for Inline<'_> {
     fn label(&self, cid: &str) -> Option<String> {
         self.store.and_then(|s| s.label(cid))
+    }
+
+    fn license(&self, cid: &str) -> Option<(String, bool)> {
+        self.store.and_then(|s| s.license(cid))
     }
 
     fn resolve(&self, query: &str) -> Result<(String, String), String> {

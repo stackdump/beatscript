@@ -215,7 +215,7 @@ line end ends a statement (except before `|`).
 program     = { line } ;
 line        = [ statement ] NEWLINE ;                         (* a comment is "#" to the end of the line; it is not a token *)
 statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop
-            | evolve | wire | assert | sample | cue | use | set | station ;
+            | evolve | wire | assert | sample | cue | use | set | album | station ;
 
 (* == Settings == *)
 setting     = "tempo" tempo
@@ -456,8 +456,9 @@ lfactor     = NUMBER | ldeck | "(" levelexpr ")" ;
 
 (* == Sets, samples, imports == *)
 set         = "set" "{" { NEWLINE } { ( set_play | set_mix | set_next ) NEWLINE { NEWLINE } } "}" ;   (* programs of programs: an item a line *)
-set_play    = "play" ( NAME | STRING | gen ) [ "until" until_when ] ;   (* a saved program, its CID in the canonical text, or a generator call [host] *)
-set_next    = "next" step [ "until" until_when ] ;            (* the track before it, a generator call, with its seed stepped [host] *)
+set_play    = "play" ( NAME | STRING | gen ) [ "until" until_when ] [ STRING ] ;   (* a program or a call; a note [host] *)
+set_next    = "next" step [ "until" until_when ] [ STRING ] ;   (* the call before, seed stepped [host] *)
+album       = "album" STRING [ "by" STRING ] "{" { NEWLINE } [ "note" STRING NEWLINE { NEWLINE } ] { ( set_play | set_mix | set_next ) NEWLINE { NEWLINE } } "}" ;   (* a set with a head: title, artist, notes [host] *)
 until_when  = TIME | "bar" INT | NAME | "after" NAME ;        (* a time, a bar of the track, a section's start or end *)
 set_mix     = "mix" INT ( "bar" | "bars" ) "with" TRANSITION [ "," "tempo" NUMBER "->" NUMBER ] ;
 TIME        = DECIMAL UNIT { DECIMAL UNIT } ;                 (* units glued: 20m  90s  1h  3m30s *)
@@ -2752,6 +2753,16 @@ meeting settled:
   `window` of upstream, the sub-bar ones (`every 2 beats`, `at bar 1 beat 3`) by the same window, an `lfo` stops where its
   section ends on the set's clock (or where the track ends, for a line outside a section), and a `duck` with no `for` is put back
   when its track ends.
+
+## Albums
+
+**Albums:** `album "TITLE" by "ARTIST" { note "..."  play <cid> "a note"  ... }` is a set with a head: it plays its tracks in
+order as a set does (no gap; a `mix` where one is written), and its title, artist and notes are canonical, so an edited note
+is a new version with its own CID. A track's note is a string at the end of its `play` or `next` line (a set's tracks may
+carry one too). `check` gives an `album` object: each track's exact version (CID), its note, where it plays, its licence and
+sources, and how each fact is known (`derived`, `record`, `claim`, `unknown`). A track this host does not have is played on
+without, with a warning, and still pinned. An album is public only when every track is a public Creative Commons program;
+otherwise `check` says it is private, by track number, and the store refuses it: https://beatscript.app/docs/album.md
 
 ## Radio: stations
 

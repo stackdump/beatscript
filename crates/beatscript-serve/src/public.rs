@@ -415,6 +415,7 @@ pub fn shape_check(v: &Value) -> Value {
     }
     timeline(&mut m, v);
     station(&mut m, v);
+    album(&mut m, v);
     references(&mut m, v);
     Value::Object(m)
 }
@@ -432,6 +433,14 @@ pub fn timeline(m: &mut Map<String, Value>, v: &Value) {
 pub fn station(m: &mut Map<String, Value>, v: &Value) {
     if let Some(s) = v.get("station").filter(|s| s.is_object()) {
         m.insert("station".into(), s.clone());
+    }
+}
+
+/// An album's report (djlive::album: its head, its tracks with their provenance, its licences, whether it may be shared), as
+/// beatscript-api wrote it; absent for any other program. The MCP check's shape keeps it too.
+pub fn album(m: &mut Map<String, Value>, v: &Value) {
+    if let Some(a) = v.get("album").filter(|a| a.is_object()) {
+        m.insert("album".into(), a.clone());
     }
 }
 

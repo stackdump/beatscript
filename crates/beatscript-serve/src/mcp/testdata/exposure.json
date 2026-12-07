@@ -363,6 +363,15 @@
       "calls": [
         {"tool": "marks", "auth": true, "args": {"limit": 5}, "expect": [["/marks", "has"], ["/drafts", "has"], ["/docs", "~", "/docs/marks.md"]]}
       ]
+    },
+    {
+      "id": "album",
+      "datum": null,
+      "docs": ["album.md"],
+      "say": [["check", "album {title, artist, note, tracks"], ["check", "marked derived, record, claim or unknown"], ["check", "https://beatscript.app/docs/album.md"], ["check", "share refuses it"]],
+      "calls": [
+        {"tool": "check", "args": {"text": "#! beatscript 2\nalbum \"Seeds\" by \"BeatScript examples\" {\n  note \"two seeds\"\n  play gen@2 techno seed=42 \"the first\"\n  next seed=+1\n}\n"}, "expect": [["/ok", "=", true], ["/album/title", "=", "Seeds"], ["/album/artist", "=", "BeatScript examples"], ["/album/tracks/0/note", "=", "the first"], ["/album/tracks/0/made/by", "=", "generator"], ["/album/tracks/1/made/call", "~", "seed=43"], ["/album/tracks/0/license/how", "=", "derived"], ["/album/public", "=", true]]}
+      ]
     }
   ]
 }
