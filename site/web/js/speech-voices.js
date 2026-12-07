@@ -133,12 +133,14 @@ export class SpeechVoices {
             const starts = [];
             for (;;) {
                 const h = this.nextHit(pl);
-                if (h === null || h >= t1) break;
+                if (h === null) break;
+                // the hit's frame, rounded: one that rounds to this quantum's end is the next quantum's first frame
+                const f = Math.round((h - t0) / tpf);
+                if (f >= n) break;
                 pl.hit++;
                 if (!pl.bars.length) pl.done = true;
                 if (h < t0 - LATE_TICKS) continue;
-                const f = Math.round((h - t0) / tpf);
-                starts.push(f);
+                starts.push(f); // a late first hit (f < 0) starts -f frames into the clip
             }
             let si = 0;
             const len = pl.c1 - pl.c0;

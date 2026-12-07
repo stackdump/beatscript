@@ -1667,13 +1667,14 @@ sample's `row: clip` lines with its `sample` line.
   and stopped on a bar line). The browser and the offline render have no loop row: the line checks, and `check` warns that it
   is not played there, as for any booth-only call.
 
-**Spoken samples** (`feat/phonon-speech`, docs/beatscript/ext-say.md): `sample NAME from say "TEXT" [seed=N] [voice=V]` names a
+**Spoken samples** (docs/beatscript/ext-say.md): `sample NAME from say "TEXT" [seed=N] [voice=V]` names a
 short spoken clip a speech model (Phonon 31M, Apache-2.0, fetched on demand) makes from its text ahead of playback; the canonical
 form writes both params (`seed=1 voice=easton` by default). `row: clip NAME` places it like a file, with the same params, and may
 add a step pattern after the name (`row: clip hey x ~ x x crop=0..1`): each hit starts the clip again. `crop=` counts beats of
 the clip at the program's tempo; `route=vocoder` makes it the vocoder's modulator (not heard dry). It lowers to `speech
 {action: play, sample, text, voice, seed, crop?, gain?, fade?, bars?, route?}` and `speech {action: stop, sample}`. A spoken sample
-is no asset. The offline render plays it when built with the `speech` feature; the browser and the booth do not yet.
+is no asset. The browser plays it dry (the voice model loads only for a program that speaks, once, and every browser makes the
+same clip); the offline render plays it when built with the `speech` feature, the vocoder route too; the booth does not yet.
 
 ### Part mute: `deck A: mute|unmute|solo ROLE`
 

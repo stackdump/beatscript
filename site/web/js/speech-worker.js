@@ -233,7 +233,8 @@ async function make(clips, rate, post) {
     return { clips: res, info, transfer };
 }
 
-self.onmessage = async (e) => {
+// in a Worker only (the tests import this module for recipe and resample)
+if (typeof self !== 'undefined') self.onmessage = async (e) => {
     const msg = e.data || {};
     const id = msg.id;
     try {

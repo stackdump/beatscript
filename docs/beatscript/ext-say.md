@@ -2,8 +2,9 @@
 
 *Module `crates/djlive/src/say.rs` (the language: voices, defaults, checks), `crates/djlive/src/compile.rs` (`speech_effect`);
 the host's half in `crates/beatscript-speech` (the model, the cache) and `crates/beatscript-cli/src/speech.rs` (the offline
-render). Example: `examples/beatscript/say-phonon-140.beatscript`. Tests: `crates/djlive/tests/ext_say.rs`, the unit tests in
-`say.rs`, `beatscript-speech` and `beatscript-cli` (`speech`). Status: on branch `feat/phonon-speech`, not merged.*
+render), the page's half in `site/web/js/speech.js`, `speech-worker.js` and `speech-voices.js`. Example:
+`examples/beatscript/say-phonon-140.beatscript`. Tests: `crates/djlive/tests/ext_say.rs`, the unit tests in `say.rs`,
+`beatscript-speech` and `beatscript-cli` (`speech`), `site/test/speech-unit.mjs`.*
 
 ```text
 sample hands from say "hands up" voice=easton
@@ -88,9 +89,29 @@ lists the program's spoken samples, checked, so a host can make every clip befor
   (its recipe, the PCM's SHA-256, the CPU that made it). The key is the SHA-256 of the recipe: runtime and patch, model
   revision and weights hash, quantization, voice file hash, language, temperature 0.3, seed, decode mode, threads, rate,
   text (`beatscript speech key "hands up" voice=easton` prints both). A cached clip whose PCM is not its sidecar's is remade.
-- **Hosts**: the offline render (`beatscript render`, built with `--features speech`) plays spoken clips: two engine input
-  strips, `speech` (heard) and `speech-vox` (muted; the vocoder taps it), fed from timelines laid out before the first block.
-  The browser and the booth do not yet (`check` warns, as for any call a host does not play); see "Not done".
+- **Hosts**: the browser (below) plays spoken clips dry. The offline render (`beatscript render`, built with
+  `--features speech`) plays them too, with the vocoder route: two engine input strips, `speech` (heard) and `speech-vox`
+  (muted; the vocoder taps it), fed from timelines laid out before the first block. The booth does not yet; see "Not done".
+
+## In the browser
+
+- **Only a program that speaks pays for it.** The page looks for `from say "` in the text; a program without it loads no
+  module, starts no worker, fetches nothing and waits for nothing.
+- **Made before the program starts, off both threads.** `js/speech.js` asks the language for the clips
+  (`beatscript_speech`), then `js/speech-worker.js` (a Worker) makes the missing ones and hands them to the engine's worklet,
+  where `js/speech-voices.js` plays each `speech` call on the leading deck's grid: one hit at the line's start, or a hit on
+  every hit of its pattern, cropped, with its gain and fade (the offline render's layout, on a live clock).
+- **The model loads once.** The runtime (5.1 MB), the model (64.5 MB) and the voices (256 KB each) come from this site, at
+  `/speech/` (`scripts/fetch-speech-web.sh` puts them there at their pins; `beatscript-serve` streams them, immutable), each
+  checked against its SHA-256, and are kept in the browser (Cache API), as is every clip. The banner shows the download and
+  the clips being spoken, with "Play without them".
+- **Asked first on a small or metered device**: with data saver on, a 2G/3G link, or under 4 GB of device memory, the page
+  asks before the 64.5 MB download; "Play without them" plays the program at once, and the page does not ask again until it
+  is reloaded.
+- **Never in the way**: a model that cannot load (offline, a blocked file, out of memory) leaves the program playing
+  without its spoken samples, and the page says why, once.
+- **Not in the browser**: `route=vocoder` (its engine has no input strip to feed): the clip is skipped there, with a note,
+  and `check` warns at the line. Streaming and the in-page render are off for a program that speaks (the engine plays it).
 
 ## Determinism
 
@@ -106,11 +127,15 @@ Measured on 2026-12-06 with 6 phrases in 3 voices (18 clips), seed 7:
   first 344 samples and then wanders: same words, another performance). The WASM runtime (`ptts-wasm` 0.8.1, simd128) is
   deterministic run to run but agrees with neither (one clip is even a different length).
 
-**So the clip a program means is the reference renderer's**: the server (x86_64 Linux, this crate, one thread) makes the
-canonical clip of each key, and the cache is shared by key, with the PCM's SHA-256 to tell a canonical clip from a local
-draft. A local render with no canonical clip at hand makes a draft of the same words. A browser fetches the canonical clip
-rather than synthesizing (WASM synthesis works, about 0.6 to 1.0x real time, but is a third take). A relaxed-SIMD or GPU
-build would add more takes, one per hardware: do not use one for the reference.
+**The WebAssembly build is the same everywhere** (measured 2026-12-07): phonon-tts 0.8.1's single-threaded module without
+Relaxed SIMD, on the CPU, gave bit-identical PCM for 9 clips (3 voices, 3 phrases, seed 1) in Node 25 and headless Chromium
+147 (V8), Playwright WebKit 26.4 (JavaScriptCore) and Firefox 161 (SpiderMonkey) on x86_64, and Node 23 on arm64 (Apple M4
+Pro). WebAssembly fixes its float arithmetic; nothing in that build reads the CPU's own SIMD width or a thread's timing.
+
+**So the clip a program means on the web is the WebAssembly build's**, and every browser makes the same one: the page
+synthesizes, and the clip's key (`speech-worker.js` `recipe`) names that runtime. No server makes clips. The native render's
+clips are drafts of the same words (another take per CPU architecture). The Relaxed-SIMD, threaded and WebGPU builds would
+add takes, one per hardware: the page never loads them.
 
 ## Cost
 
@@ -120,13 +145,17 @@ then come from the cache. A clip is about 1.4 to 2.2 s, 135 to 210 KB as float W
 
 ## Not done
 
-- The booth (djapp) and the browser do not play `speech` calls yet. The booth: the same two input strips and a feed from the
-  host's clip cache. The browser: fetch the canonical clip by key from the server and play it from an AudioWorklet on the
-  same timeline (its engine has input strips through the WASM build).
-- The server does not yet keep or serve canonical clips: an endpoint that makes (x86_64, one thread) and serves
-  `<key>.wav` + `<key>.json`, and a render that prefers them. (`beatscript-serve` has a `speech` feature, off by default, so the
-  render it links can play spoken samples; nothing calls it yet.)
+- The booth (djapp) does not play `speech` calls yet: the same two input strips and a feed from the host's clip cache.
+- The server's render (`/api/render`, the MCP `render`) leaves spoken samples out and says so in its notes (`beatscript-serve`
+  builds without the `speech` feature). To give it the canonical take it would run the same WebAssembly build.
+- The vocoder route in the browser (an engine input strip fed from the worklet).
 - `beatscript export` (stems) leaves spoken clips out.
 - Android: assessed only. ptts builds for Android (the upstream repo has an Android TTS engine); its CPU is ARM, so a phone
   makes a draft take; it should fetch canonical clips like the browser.
-- Rendered clips are the model's output from Apache-2.0 weights; whether they may be CC0 like the program is Matt's call.
+
+## Rights
+
+The program text keeps its own licence (CC0 by default). A spoken clip is the output of Phonon 31M (Apache-2.0) speaking in
+one of Gradium's published voices (Apache-2.0); the page says so the first time a program speaks, and the clips are not
+marked CC0. No voice is cloned: the page's runtime has no encoder, and only the 37 published voices can be named. The
+third-party notices are served beside the files (`/speech/NOTICE.md`, the runtime's `THIRD_PARTY_LICENSES.md`).
