@@ -2197,7 +2197,7 @@ section answer 4 bars {
   bar), and an edited melody under it is another control, so it sings again. `for N bars` is refused. A `when` guard
   after it is decided while the program plays.
 - **The voice:** a formant preset (`robot`, `robot-choir`, `android`, `choir-aah`, `choir-ooh`, `soprano`,
-  `bass-choir`, `talkbox`) or a neural name (`alto`, `tenor`, `baritone`, `bass`). **No neural engine is built yet**
+  `bass-choir`, `talkbox`, `klatt`, `klatt-robot`) or a neural name (`alto`, `tenor`, `baritone`, `bass`). **No neural engine is built yet**
   (`djhost::vocals::NEURAL_ENGINE_BUILT` is `false`): a neural voice is valid, `check` warns "the neural voice is not
   installed: falling back to the formant voice", the line plays on `robot`, and the canonical text keeps `voice=alto`.
 
@@ -2860,7 +2860,7 @@ voice; `acid-bass` and `acid` are a voice of their own, `acid-lead` is the gener
 | `route=td3` | `td3` | a tonal part also fills the TD-3 editor's sixteen steps (note, octave shift, accent, slide, rest) once its net lands; `do td3 write confirm=true` sends it (a dry run unless confirmed) |
 
 A `sing` line (see "Sung lyrics") takes `voice=` from the same host: the formant presets (`robot`, `robot-choir`,
-`android`, `choir-aah`, `choir-ooh`, `soprano`, `bass-choir`, `talkbox`) and the neural names (`alto`, `tenor`,
+`android`, `choir-aah`, `choir-ooh`, `soprano`, `bass-choir`, `talkbox`, `klatt`, `klatt-robot`) and the neural names (`alto`, `tenor`,
 `baritone`, `bass`); the neural engine is not built, so a neural name plays on `robot` and `check` says so.
 
 `master: resonance 0.7` / `deck A: resonance 0.2 -> 0.8 over 4 bars` set the filter insert's resonance

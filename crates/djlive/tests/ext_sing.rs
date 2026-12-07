@@ -398,7 +398,7 @@ fn with_the_neural_voice_installed_the_line_names_it_and_says_nothing() {
 
 #[test]
 fn a_formant_voice_is_never_a_fallback() {
-    for v in ["robot", "robot-choir", "android", "choir-aah", "choir-ooh", "soprano", "bass-choir", "talkbox", "voice-robot"] {
+    for v in ["robot", "robot-choir", "android", "choir-aah", "choir-ooh", "soprano", "bass-choir", "talkbox", "klatt", "klatt-robot", "voice-robot", "voice-klatt"] {
         let src = format!("{SONG}deck B: sing \"robots on the\" on melody voice={v}\n");
         assert!(warnings_with(&src, &absent()).is_empty(), "{v}");
         let c = compile_with(&src, &absent());

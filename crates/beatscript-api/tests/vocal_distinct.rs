@@ -378,7 +378,7 @@ fn the_voices_play_at_about_the_same_level() {
     // the same vowel on the same note through the page's engine, A-weighted: no preset more than 10 dB under the loudest. It was
     // 19 dB for voice-soprano (the loudness probe heard it at 8 kHz, where its upper formants do not exist), 18 and 21 dB for
     // voice-android and voice-talkbox (their parallel formants sum quiet).
-    let all = ["robot", "robot-choir", "android", "choir-aah", "choir-ooh", "soprano", "bass-choir", "talkbox"];
+    let all = ["robot", "robot-choir", "android", "choir-aah", "choir-ooh", "soprano", "bass-choir", "talkbox", "klatt", "klatt-robot"];
     let l: Vec<(&str, f64)> = all.iter().map(|v| (*v, ring(v).0)).collect();
     let top = l.iter().map(|x| x.1).fold(f64::MIN, f64::max);
     for (v, x) in &l {
