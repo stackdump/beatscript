@@ -12,6 +12,7 @@
     "ext-perform.md": "the language (the performed tier): check compiles it",
     "ext-ports.md": "the language (typed ports, wire): check compiles it",
     "ext-render.md": "the offline render's control lines: render's own description says what it plays",
+    "ext-say.md": "the language (sample NAME from say): check compiles it; the clips are made by the page in the browser, not by a tool",
     "ext-scale.md": "the language (scale degrees, Roman numerals): check compiles it",
     "ext-shape.md": "the language (shapes, lfo): check compiles it",
     "ext-sing.md": "the language (sing): check compiles it; the lexicon and found-phrases rows cover what MCP adds",
