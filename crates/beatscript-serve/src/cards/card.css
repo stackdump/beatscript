@@ -7,3 +7,13 @@ p{margin:4px 0;color:#8d9bb5}
 a.open{display:inline-block;margin-top:10px;color:#5eead4;text-decoration:none;font-weight:600}
 a.open:hover{text-decoration:underline}
 footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.85rem;opacity:.8}
+section.album{margin:18px 0}
+section.album canvas{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:12px;border:1px solid #1d2a42;background:#070b12}
+section.album h2{font-size:1.4rem;margin:14px 0 2px}
+section.album ol{padding-left:1.4em}
+section.album li{margin:10px 0}
+section.album li a{color:#e6ecf5;font-weight:600;text-decoration:none}
+section.album li a:hover{text-decoration:underline}
+section.album .facts{display:block;font-size:.8rem;color:#6b7a94}
+section.album .facts b{font-weight:500;color:#8d9bb5}
+section.album .private{color:#f5b971}

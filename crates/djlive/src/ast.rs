@@ -296,10 +296,24 @@ pub struct SectionBlock {
     pub quiet: Vec<String>,
 }
 
-/// `set { ... }`: tracks and the mixes between them, in order.
+/// `set { ... }`: tracks and the mixes between them, in order. `album "Title" by "Artist" { ... }` is the same block with
+/// its head (set.rs, docs/beatscript/album.md): a set that says what it is called, by whom, and why.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SetBlock {
     pub items: Vec<SetItem>,
+    /// `album "Title" [by "Artist"]` and its `note "..."` line: None for a `set`.
+    pub album: Option<AlbumHead>,
+}
+
+/// The head of an album: canonical, so in the CID (an edit to a note is a new version of the album, dated and pinned).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AlbumHead {
+    pub title: String,
+    pub artist: Option<String>,
+    /// The album's note: its `note "..."` line, the first line of the block.
+    pub note: Option<String>,
+    /// `album "Title" by "Artist"`, for a diagnostic about the album as a whole.
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -315,6 +329,8 @@ pub enum SetItem {
 pub struct NextItem {
     pub step: SeedStep,
     pub until: Option<(UntilWhen, Span)>,
+    /// The track's note: a string at the end of the line (`next seed=+1 "the same, one seed on"`).
+    pub note: Option<String>,
     pub span: Span,
 }
 
@@ -346,6 +362,11 @@ pub enum StationItem {
 pub struct PlayItem {
     pub what: Word,
     pub until: Option<(UntilWhen, Span)>,
+    /// The track's note: a string at the end of the line (`play z4EB... "where it started"`). Canonical.
+    pub note: Option<String>,
+    /// Never written: set by the reader in an album when the track is a CID this host has no text for. The album plays
+    /// on without it (a warning says so); its CID still pins it.
+    pub missing: bool,
     pub span: Span,
 }
 

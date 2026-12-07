@@ -166,6 +166,12 @@ pub fn admit(text: &str, license: &str, visibility: &str) -> Result<Admitted, Re
         let why = first.map(|m| format!(": {m}; PUT the programs it draws on first")).unwrap_or_default();
         return Err(Refusal::new(422, "bad_request", format!("the program has {} error(s){why}", rep["errors"].as_i64().unwrap_or(0))));
     }
+    // an album is stored only when every track is a public Creative Commons program this site keeps (djlive::album): its
+    // reasons name tracks by number, never by title
+    if rep["album"]["public"] == false {
+        let why: Vec<&str> = rep["album"]["private"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+        return Err(Refusal::new(422, "private_album", format!("an album is stored only when every track is a public Creative Commons program on this site, and this one is not: {} (share those programs first, or keep the album on your own devices)", why.join("; "))));
+    }
     let (Some(cid), Some(canonical)) = (rep["cid"].as_str(), rep["canonical"].as_str()) else {
         return Err(Refusal::new(502, "checker_error", "the checker failed; try again"));
     };

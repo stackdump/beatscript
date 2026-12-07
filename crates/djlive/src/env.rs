@@ -133,6 +133,12 @@ pub trait Snippets {
     fn label(&self, _cid: &str) -> Option<String> {
         None
     }
+    /// The licence the host has on record for a program (its SPDX id: `CC0-1.0`, `CC-BY-4.0`, `all-rights-reserved`), and
+    /// whether that record says it is public: what an album says of each track (set.rs). None: not known here, which an
+    /// album reports as unknown (never as CC0).
+    fn license(&self, _cid: &str) -> Option<(String, bool)> {
+        None
+    }
 }
 
 /// What a host says when a program draws on a program by CID (an `import`, a borrowed part) and has no text for it. The same words
@@ -272,11 +278,17 @@ impl Voices for StaticVoices {
 #[derive(Clone, Debug, Default)]
 pub struct StaticSnippets {
     pub items: Vec<(String, String, String)>,
+    /// What the host has on record of a program's licence: (CID, SPDX id, public). Empty: nothing on record.
+    pub licenses: Vec<(String, String, bool)>,
 }
 
 impl Snippets for StaticSnippets {
     fn label(&self, cid: &str) -> Option<String> {
         self.items.iter().find(|(_, c, _)| c == cid).map(|(n, _, _)| n.clone())
+    }
+
+    fn license(&self, cid: &str) -> Option<(String, bool)> {
+        self.licenses.iter().find(|(c, _, _)| c == cid).map(|(_, l, p)| (l.clone(), *p))
     }
 
     fn resolve(&self, query: &str) -> Result<(String, String), String> {

@@ -415,6 +415,11 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
     if let Some(s) = &c.station {
         fields.push(("station", s.to_json()));
     }
+    // an album (djlive::album): its head, its tracks with their provenance, its licences and whether it may be shared; said
+    // only for an album, so no other report changes
+    if let Some(a) = c.set.as_ref().and_then(|s| s.album.as_ref()) {
+        fields.push(("album", a.to_json()));
+    }
     // what the recipe makes (crate::resolution): `expanded_cid` always (the CID itself for a program with no references), and
     // `refs` and `resolution` when it has references
     fields.extend(crate::resolution::fields(text, &c.cid, expand));

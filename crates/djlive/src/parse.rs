@@ -41,18 +41,18 @@ pub const SUGAR: [(&str, &str); 14] = [
 /// section as they did before the extensions, and the places where the language reads them as syntax are told apart by
 /// position (`reserved`, `prepass`; docs/BEATSCRIPT.md "Decisions"). A feature that adds a word adds it here, and to
 /// [`EXT_RESERVED`] only if it starts a construct that a name could not be told from.
-pub const EXT_WORDS: [&str; 65] = [
+pub const EXT_WORDS: [&str; 68] = [
     "stack", "then", "silence", "wire", "assert", "sing", "duck", "under", "mix", "choose", "maybe", "weights", "deg", "lfo", "sine", "tri", "square", "saw", "exp", "log", "step", "beat", "beats", "in", "out", "ends", "period",
     "length", "knob", "pad", "fader", "held", "min", "max", "and", "or", "not", "voice-lead", "voice", "genre", "tags", "replay", "test", "eq", "attack", "release", "center", "depth", "phase", "tempo", "s-curve", "linear", "emit", "chords", "drums", "rhythm", "pattern", "set", "until", "drive",
-    "never", "beside", "during", "station", "forms",
+    "never", "beside", "during", "station", "forms", "album", "by", "note",
 ];
 /// The words of the extensions that stay reserved: each starts a construct (`stack(`, `choose [`, `lfo sine`, `wire a.out`,
 /// `assert ...`, `sing "..."`, `emit ...`, an operator of a guard) that a name in its place could not be told from.
 pub const EXT_RESERVED: [&str; 17] = ["stack", "then", "silence", "wire", "assert", "sing", "under", "choose", "maybe", "deg", "lfo", "and", "or", "not", "voice-lead", "s-curve", "emit"];
 /// Every word that can start a statement: what a typo at the start of a line is compared with.
-pub const STATEMENT_WORDS: [&str; 29] = [
+pub const STATEMENT_WORDS: [&str; 30] = [
     "tempo", "swing", "key", "let", "def", "repeat", "section", "arrange", "end", "loop", "sample", "use", "set", "wire", "assert", "evolve", "import", "deck", "master", "every", "on", "at", "after", "before", "do", "launch",
-    "control", "station", "macro",
+    "control", "station", "macro", "album",
 ];
 pub const KEY_VERBS: [&str; 6] = ["status", "detect", "set", "lock", "tempo", "compat"];
 /// What the control deck takes, after `control:` (docs/beatscript/ext-control.md): the engine calls that take no target.
@@ -265,19 +265,31 @@ fn parse_depth(src: &str, env: &Env, depth: usize) -> Parsed {
     let mut plays = Vec::new();
     for st in &mut stmts {
         let StmtKind::Set(block) = &mut st.kind else { continue };
-        for it in &mut block.items {
+        let album = block.album.is_some();
+        for (n, it) in block.items.iter_mut().filter(|i| !matches!(i, SetItem::Mix(_))).enumerate() {
             let SetItem::Play(pl) = it else { continue };
             // (a generator call is a track the set's check resolves: the call is its own pin)
             if crate::gen::is_call_word(&pl.what.text) {
                 continue;
             }
+            // an album pinned by CID plays on without a track this host has no text for: the CID is the pin, so the album is the
+            // same album here and where the track is (check says so; a name that matches nothing is still an error, as in a set)
+            let missing = |pl: &mut PlayItem, diagnostics: &mut Vec<Diagnostic>| {
+                pl.missing = true;
+                diagnostics.push(
+                    Diagnostic::warning(pl.what.span, format!("track {} ({}) is not here: the album plays on without it", n + 1, djengine::rights::short_cid(&pl.what.text)))
+                        .help("open the album where that program is saved, or from a link that carries it"),
+                );
+            };
             match &env.snippets {
+                None if album && crate::album::is_full_cid(&pl.what.text) => missing(pl, &mut diagnostics),
                 None => diagnostics.push(Diagnostic::error(pl.what.span, "there are no saved programs here to play").help("a set plays programs from the app's store (`btw save` first)")),
                 Some(snips) => match snips.resolve(&pl.what.text) {
                     Ok((cid, text)) => {
                         pl.what.text = cid.clone();
                         plays.push(Played { cid, text, span: pl.span });
                     }
+                    Err(_) if album && crate::album::is_full_cid(&pl.what.text) => missing(pl, &mut diagnostics),
                     Err(e) => diagnostics.push(Diagnostic::error(pl.what.span, e).help("`btw list` shows the saved programs; `play` takes a name, a CID or the end of one")),
                 },
             }
@@ -418,6 +430,10 @@ pub(crate) fn is_syntax_here(w: &str, toks: &[Token], i: usize, out: &[Token], i
         "mix" => next == Some(&Tok::LBrace) || (matches!(next, Some(Tok::Num { .. })) && matches!(prev, None | Some(Tok::Newline | Tok::LBrace))),
         // `set {` at the start of a statement, and an `until` on a set's `play` line
         "set" => next == Some(&Tok::LBrace) && matches!(prev, None | Some(Tok::Newline)),
+        // `album "Title" by "Artist" {` and the album's `note "..."` line (an album is a set with a head)
+        "album" => matches!(next, Some(Tok::Str(_))) && matches!(prev, None | Some(Tok::Newline)),
+        "by" => matches!(prev, Some(Tok::Str(_))) && line_starts_with(out, "album"),
+        "note" => matches!(next, Some(Tok::Str(_))) && matches!(prev, None | Some(Tok::Newline | Tok::LBrace)),
         // `station {` at the start of a statement, and its `forms` line (station.rs)
         "station" => next == Some(&Tok::LBrace) && matches!(prev, None | Some(Tok::Newline)),
         "forms" => matches!(prev, None | Some(Tok::Newline | Tok::LBrace)) && matches!(next, Some(Tok::Word(_))),
@@ -1302,7 +1318,34 @@ impl<'a> Parser<'a> {
             }
             "set" if matches!(self.peek_n(1), Tok::LBrace) => {
                 self.bump();
-                let block = self.set_block(start)?;
+                let block = self.set_block(start, None)?;
+                return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Set(block) });
+            }
+            // `album "Title" [by "Artist"] { ... }`: a set with a head (set.rs, docs/beatscript/album.md); `album` alone names
+            // nothing, so a let, a def or a section called `album` is read as it always was
+            "album" if matches!(self.peek_n(1), Tok::Str(_)) => {
+                self.bump();
+                let Tok::Str(title) = self.peek().clone() else { unreachable!() };
+                let tspan = self.bump().span;
+                if title.trim().is_empty() {
+                    return Err(Diagnostic::error(tspan, "an album's title is empty").help("album \"Night Bus\" by \"Someone\" {"));
+                }
+                let mut artist = None;
+                if self.word_is("by") {
+                    self.bump();
+                    match self.peek().clone() {
+                        Tok::Str(a) if !a.trim().is_empty() => {
+                            self.bump();
+                            artist = Some(a);
+                        }
+                        _ => return Err(self.expected(&["the artist, in quotes"], &format!("`by` names the artist in quotes, found {}", self.found())).help("album \"Night Bus\" by \"Someone\" {")),
+                    }
+                }
+                let head = AlbumHead { title, artist, note: None, span: start.to(self.prev_span()) };
+                if self.peek() != &Tok::LBrace {
+                    return Err(self.expected(&["`{`", "`by`"], &format!("an album's tracks are in `{{ }}`, found {}", self.found())).help("album \"Night Bus\" by \"Someone\" {\n  play my-track\n}"));
+                }
+                let block = self.set_block(start, Some(head))?;
                 return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Set(block) });
             }
             "station" if matches!(self.peek_n(1), Tok::LBrace) => {
@@ -1407,10 +1450,21 @@ impl<'a> Parser<'a> {
         Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Launch(LaunchStmt { scene, pad, pad_span: pad_at.to(close), quantum }) })
     }
 
-    /// `{ play X [until W]  mix N bars with T [, tempo A -> B] ... }` (the `set` is read).
-    fn set_block(&mut self, start: Span) -> R<SetBlock> {
+    /// A string at the end of a track's line: its note (an album's, or a set's).
+    fn track_note(&mut self) -> Option<String> {
+        if let Tok::Str(n) = self.peek().clone() {
+            self.bump();
+            return Some(n);
+        }
+        None
+    }
+
+    /// `{ play X [until W] ["note"]  mix N bars with T [, tempo A -> B] ... }` (the `set` is read), or an album's block (its
+    /// head is read, and its first line may be its `note "..."`).
+    fn set_block(&mut self, start: Span, mut album: Option<AlbumHead>) -> R<SetBlock> {
+        let what = if album.is_some() { "album" } else { "set" };
         self.expect(Tok::LBrace, "`{`")?;
-        let mut items = Vec::new();
+        let mut items: Vec<SetItem> = Vec::new();
         loop {
             while self.peek() == &Tok::Newline {
                 self.at += 1;
@@ -1420,7 +1474,17 @@ impl<'a> Parser<'a> {
                     self.bump();
                     break;
                 }
-                Tok::Eof => return Err(Diagnostic::error(start, "the `{` of this `set` is never closed")),
+                Tok::Eof => return Err(Diagnostic::error(start, format!("the `{{` of this `{what}` is never closed"))),
+                Tok::Word(w) if w == "note" && matches!(self.peek_n(1), Tok::Str(_)) => {
+                    let nspan = self.bump().span;
+                    let Some(text) = self.track_note() else { unreachable!() };
+                    match album.as_mut() {
+                        None => return Err(Diagnostic::error(nspan, "a `note` line is an album's note: a set's tracks take a note at the end of their line").help("play my-track \"why it is here\"")),
+                        Some(_) if !items.is_empty() => return Err(Diagnostic::error(nspan, "the album's `note` is the first line of the album").help("album \"Night Bus\" {\n  note \"what it is\"\n  play my-track\n}")),
+                        Some(h) if h.note.is_some() => return Err(Diagnostic::error(nspan, "an album has one `note`: join the two")),
+                        Some(h) => h.note = Some(text),
+                    }
+                }
                 Tok::Word(w) if w == "play" => {
                     let istart = self.bump().span;
                     let what = match self.peek().clone() {
@@ -1435,7 +1499,8 @@ impl<'a> Parser<'a> {
                         let us = self.bump().span;
                         until = Some(self.until_when(us)?);
                     }
-                    items.push(SetItem::Play(PlayItem { what, until, span: istart.to(self.prev_span()) }));
+                    let note = self.track_note();
+                    items.push(SetItem::Play(PlayItem { what, until, note, missing: false, span: istart.to(self.prev_span()) }));
                 }
                 Tok::Word(w) if w == "mix" => {
                     let istart = self.bump().span;
@@ -1464,18 +1529,19 @@ impl<'a> Parser<'a> {
                         let us = self.bump().span;
                         until = Some(self.until_when(us)?);
                     }
-                    items.push(SetItem::Next(NextItem { step, until, span: istart.to(self.prev_span()) }));
+                    let note = self.track_note();
+                    items.push(SetItem::Next(NextItem { step, until, note, span: istart.to(self.prev_span()) }));
                 }
                 other => {
                     let _ = other;
-                    return Err(self.expected(&["`play`", "`mix`", "`next`", "`}`"], &format!("a set holds `play`, `mix` and `next` lines, found {}", self.found())));
+                    return Err(self.expected(&["`play`", "`mix`", "`next`", "`}`"], &format!("{} holds `play`, `mix` and `next` lines, found {}", if album.is_some() { "an album" } else { "a set" }, self.found())));
                 }
             }
             if !matches!(self.peek(), Tok::Newline | Tok::RBrace | Tok::Eof) {
                 return Err(self.expected(&["the end of the line"], &format!("expected the end of the line, found {}", self.found())));
             }
         }
-        Ok(SetBlock { items })
+        Ok(SetBlock { items, album })
     }
 
     /// `seed=+N` or `seed=~`: the step from a track to the next (`next` in a set or a station).
