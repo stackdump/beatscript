@@ -962,7 +962,7 @@ const A_VOICE: &[Action] = &[
             Param::new("genre", "string", "default trance"),
             Param::new("seed", "integer", "default 1"),
             Param::new("style", "string", "choir | robot | auto (default: the preset's kind, else auto)"),
-            Param::new("preset", "string", "a voice preset (robot, robot-choir, android, choir-aah, choir-ooh, soprano, bass-choir, talkbox)"),
+            Param::new("preset", "string", "a voice preset (robot, robot-choir, android, choir-aah, choir-ooh, soprano, bass-choir, talkbox, klatt, klatt-robot)"),
             Param::new("structure", "string", "a song structure (default a loop)"),
         ])
         .probe(r#"{"genre":"trance","style":"choir"}"#),
@@ -985,7 +985,7 @@ const A_VOCAL: &[Action] = &[
             Param::new("key", "string", "Bb minor, F# major, Am, 8A (default the form's, A minor)"),
             Param::new("bpm", "number", "the tempo (default the master's)"),
             Param::new("bars", "integer", "1 to 32 (default 2): sixteen syllables a bar at most"),
-            Param::new("preset", "string", "a voice preset (default robot): robot, robot-choir, android, choir-aah, choir-ooh, soprano, bass-choir, talkbox"),
+            Param::new("preset", "string", "a voice preset (default robot): robot, robot-choir, android, choir-aah, choir-ooh, soprano, bass-choir, talkbox, klatt, klatt-robot"),
             Param::new("seed", "integer", "another seed, another tune (the rhythm stays)"),
             Param::new("name", "string", "default the first words"),
             Param::new("license", "string", "CC0-1.0 (default), CC-BY-4.0, all-rights-reserved"),

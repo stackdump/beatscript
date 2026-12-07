@@ -227,7 +227,8 @@ pub struct StaticVoices {
 impl Default for StaticVoices {
     fn default() -> Self {
         StaticVoices {
-            formant: ["robot", "robot-choir", "android", "choir-aah", "choir-ooh", "soprano", "bass-choir", "talkbox"].map(str::to_string).to_vec(),
+            // The engine's factory voices, in its order: a preset added to djrust is a voice here without an edit.
+            formant: djengine::fx::formant::PRESETS.iter().map(|p| p.name.to_string()).collect(),
             neural: ["alto", "tenor", "baritone", "bass"].map(str::to_string).to_vec(),
             installed: false,
             default: None,
