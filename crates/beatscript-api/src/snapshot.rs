@@ -105,6 +105,13 @@ pub fn browser_plays(noun: &str, p: &JsonValue) -> Result<(), String> {
             (Some("set"), Some(p), _) => Err(format!("the FX unit's `{p}` (the browser plays its drive)")),
             (a, _, _) => Err(format!("`fx {}` (the browser plays the FX unit's drive: `deck A: drive 0.6`)", a.unwrap_or("?"))),
         },
+        // a spoken sample: played dry from the clip the page makes before playback (site/web/js/speech.js, speech-voices.js)
+        "speech" => match s("action") {
+            _ if has("route") => Err("a spoken sample routed to the vocoder (the browser plays spoken samples dry)".into()),
+            Some("play" | "stop") => Ok(()),
+            a => Err(format!("`speech {}`", a.unwrap_or("?"))),
+        },
+        "vocoder" if s("modulator") == Some("input:speech-vox") => Err("the vocoder fed by a spoken sample (the browser plays spoken samples dry)".into()),
         "vocoder" => match s("action").unwrap_or("set") {
             "set" | "on" | "swap" | "add" | "remove" => Ok(()),
             a => Err(format!("`vocoder {a}` (the browser sets, swaps, adds and removes vocoders)")),

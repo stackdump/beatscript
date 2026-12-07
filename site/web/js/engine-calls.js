@@ -39,6 +39,9 @@
  *             rest played by the worklet's voice, all in the order the program gave them. It plays after the decks into
  *             the master, through the master as the browser plays it (engine.js gives it the decks' `master:` filter,
  *             crush, reverb and level, set alike); status and presets ask, and play nothing
+ *   speech    {action: play | stop, sample, text, voice, seed, crop?, gain?, fade?, bars?}  a spoken sample
+ *             (docs/beatscript/ext-say.md): a {type:'speech'} op; the worklet's speech-voices.js plays the clip js/speech.js
+ *             made before playback, dry, on the leading deck's grid (one hit, or a hit on every hit of its pattern)
  *   (and `sound` commands, which are not calls: kit:NAME -> setKit, anything else -> setRoleVoice)
  *   A `sing` line is not a call here: on this host it is a part of its deck's net (djlive sing.rs, "In the nets"),
  *   so it is sung through the deck like any part and stops with the net.
@@ -47,7 +50,8 @@
  *   vocal (a `sing` line that is timed or performed, `do vocal ...`), vocoder status / list / select / cycle_* / preset_*,
  *   a phrase_sync that steps a seed (do=seed, the default: a program's deck plays its own nets, not a seed; the booth's
  *   offline render does not play it either), a move on a deck other than A or B, moves status, loopsets, queue, autodj, td3,
- *   `deck load|sync`, mixer pfl / aux / headphone_*, and any other noun
+ *   `deck load|sync`, mixer pfl / aux / headphone_*, a spoken sample routed to a vocoder (`speech` with route, and the
+ *   vocoder set with modulator input:speech-vox: no input strip here), and any other noun
  *   effects other than fire / release (the Effects window is the booth's)
  * The server's render (`beatscript render`: the stream, `listen`, the stems) reads every call through a port of this file
  * (crates/beatscript-cli/src/browser.rs, held to it op for op by tests/browser_calls.rs) on the same djrust engine, so it plays
@@ -192,8 +196,17 @@ export function mapCall(noun, params) {
         }
         break;
     }
+    case 'speech': {
+        // a spoken sample (docs/beatscript/ext-say.md): played dry by speech-voices.js in the worklet, from the clip js/speech.js
+        // made before playback. Routed to a vocoder it is not (the browser's engine has no input strip to feed)
+        if (p.route !== undefined) skipped.push('speech route=vocoder');
+        else if (p.action === 'play' || p.action === 'stop') ops.push({ type: 'speech', params: p });
+        else skipped.push(`speech ${p.action || '?'}`);
+        break;
+    }
     case 'vocoder': {
         const action = p.action || 'set';
+        if (p.modulator === 'input:speech-vox') { skipped.push('vocoder modulator=input:speech-vox'); break; }
         const rest = {};
         for (const [k, v] of Object.entries(p)) if (k !== 'action') rest[k] = v;
         if (action === 'set' || action === 'on') {

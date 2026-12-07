@@ -805,6 +805,58 @@ async fn healthz(State(app): State<AppState>) -> Response<Body> {
     Response::builder().header(header::CACHE_CONTROL, "no-store").header(header::CONTENT_TYPE, "application/json; charset=utf-8").body(Body::from(body)).unwrap()
 }
 
+/// Whether `path` (below /speech/) is plain path segments: letters, digits, `-`, `_` and `.`, never `.` or `..` alone.
+fn speech_path_ok(path: &str) -> bool {
+    !path.is_empty()
+        && path.len() <= 200
+        && path.split('/').all(|s| !s.is_empty() && s != "." && s != ".." && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)))
+}
+
+/// `GET /speech/<path>`: the spoken samples' runtime, model and voices for the page (site/web/js/speech-worker.js), from
+/// `<web>/speech/`, where scripts/fetch-speech-web.sh puts each file at its pinned revision (the worker checks every file's
+/// SHA-256 again). Streamed, because the model is 64.5 MB and the static site reads a file whole; immutable, because every
+/// path names its version or revision. Nothing here is fetched unless a program speaks.
+async fn handle_speech(State(app): State<AppState>, axum::extract::Path(path): axum::extract::Path<String>) -> Response<Body> {
+    use tokio::io::AsyncReadExt;
+    let none = || Response::builder().status(StatusCode::NOT_FOUND).header(header::CACHE_CONTROL, "no-store").body(Body::from("not found\n")).unwrap();
+    let Some(web) = app.cfg.web.as_ref() else { return none() };
+    if !speech_path_ok(&path) {
+        return none();
+    }
+    let full = web.join("speech").join(&path);
+    let Ok(file) = tokio::fs::File::open(&full).await else { return none() };
+    let Ok(meta) = file.metadata().await else { return none() };
+    if !meta.is_file() {
+        return none();
+    }
+    let ctype = match full.extension().and_then(|e| e.to_str()) {
+        Some("js") => "text/javascript; charset=utf-8",
+        Some("wasm") => "application/wasm",
+        Some("json") => "application/json",
+        Some("md" | "txt") => "text/plain; charset=utf-8",
+        None if path.ends_with("LICENSE") => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    };
+    let stream = futures_util::stream::unfold(Some(file), |f| async move {
+        let mut f = f?;
+        let mut buf = vec![0u8; 256 * 1024];
+        match f.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<Bytes, std::io::Error>(Bytes::from(buf)), Some(f)))
+            }
+            Err(e) => Some((Err(e), None)),
+        }
+    });
+    Response::builder()
+        .header(header::CONTENT_TYPE, ctype)
+        .header(header::CONTENT_LENGTH, meta.len())
+        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        .body(Body::from_stream(stream))
+        .unwrap()
+}
+
 /// Everything that is not a render route: the docs, the examples, a Go route (to `-fallback`), else the static site.
 async fn dispatch(State(app): State<AppState>, req: Request) -> Response<Body> {
     let path = req.uri().path().to_string();
@@ -1078,6 +1130,7 @@ async fn main() {
         .route("/healthz", get(healthz).fallback(dispatch))
         .route("/api/render/{cid}", get(handle_render).fallback(dispatch))
         .route("/api/render/{cid}/status", get(handle_status).fallback(dispatch))
+        .route("/speech/{*path}", get(handle_speech).fallback(dispatch))
         .fallback(dispatch)
         .with_state(app.clone())
         .merge(beatscript_serve::playlists::router(playlists))

@@ -104,6 +104,7 @@ export function makeFacade(mod, wasmUrl = null) {
   const expand = f('beatscript_expand');
   const generate = f('beatscript_generate');
   const station = f('beatscript_station');
+  const speech = f('beatscript_speech');
   const highlight = f('beatscript_highlight');
   const Run = f('BeatscriptRun');
   const Ls = f('BeatscriptLs');
@@ -127,6 +128,8 @@ export function makeFacade(mod, wasmUrl = null) {
     generate: generate ? (req) => j(generate(JSON.stringify(req || {}))) : null,
     /** A radio station's answer (station-model.js: {station, n, count, segue, ...} -> {ok, station, tracks, segues, ...}); null when the module does not have it (the page asks POST /api/station). */
     station: station ? (req) => j(station(JSON.stringify(req || {}))) : null,
+    /** A program's spoken samples, as JSON text ({ok, clips:[{name,text,voice,voice_id,voice_sha256,seed}]}); null when the module predates them. */
+    speech: speech ? (text) => speech(text) : null,
     /** [[start16, end16, class], ...] */
     highlight(text) {
       if (text === lastText) return lastSpans;

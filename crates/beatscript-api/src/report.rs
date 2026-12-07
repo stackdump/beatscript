@@ -426,6 +426,34 @@ pub fn check_json(text: &str) -> String {
     check_report(text).js_stringified()
 }
 
+/// `speech(text)`: the program's spoken samples (`sample NAME from say "..."`, docs/beatscript/ext-say.md), what a host makes
+/// before playback: `{"ok": true, "clips": [{"name","text","voice","voice_id","voice_sha256","seed"}]}` (empty when it has none),
+/// or `{"ok": false, "clips": []}` when the program does not check. The page asks only when the text says `from say`.
+pub fn speech_json(text: &str) -> String {
+    let env = web_env().env();
+    let chk = check_with(text, &env);
+    let clips: Vec<JsonValue> = chk
+        .compiled
+        .as_ref()
+        .map(|c| {
+            c.speech
+                .iter()
+                .map(|s| {
+                    obj([
+                        ("name", JsonValue::str(s.name.clone())),
+                        ("text", JsonValue::str(s.text.clone())),
+                        ("voice", JsonValue::str(s.voice.name)),
+                        ("voice_id", JsonValue::str(s.voice.id)),
+                        ("voice_sha256", JsonValue::str(s.voice.sha256)),
+                        ("seed", JsonValue::Number(s.seed as f64)),
+                    ])
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    obj([("ok", JsonValue::Bool(chk.compiled.is_some())), ("clips", JsonValue::Array(clips))]).js_stringified()
+}
+
 /// [`check_report_with`] as a JSON string: `expand` adds each reference's `expansion`.
 pub fn check_json_with(text: &str, expand: bool) -> String {
     check_report_with(text, expand).js_stringified()
