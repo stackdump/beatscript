@@ -4,7 +4,7 @@
 `crates/djlive/src/compile.rs` (`ace_samples`, `ace_effect`). Tests: `crates/djlive/tests/ext_ace.rs`, the unit tests in
 `ace.rs`. The host's half is the desktop booth's (djapp, private repo `djrust-vevr-se`, `crates/djapp/src/ace/`): the job
 client, the clip cache, the scheduler and the panel. The model runs in a separate worker (ACE-Step 1.5, `djtools-vevr-se`);
-neither the language nor djapp loads it. Status: branch `feat/ace` (on `feat/phonon-speech`), not merged.*
+neither the language nor djapp loads it. Status: part of `main`.*
 
 ```text
 #! beatscript 2
