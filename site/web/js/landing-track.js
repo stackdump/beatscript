@@ -13,7 +13,7 @@ export const LANDING_TRACK = Object.freeze({
 #! visibility: public
 # trance 138, radio edit: the trance-138 example arranged to open on its drop, so the first bar
 # already has the whole track in it (kick, clap, sub bass, arp, pad and the lead). Then the
-# breakdown, the drop again and the outro. The track a new visitor hears first on beatscript.app.
+# breakdown, the drop again and the outro. The track a new visitor hears first on the site.
 tempo 138
 key am
 
