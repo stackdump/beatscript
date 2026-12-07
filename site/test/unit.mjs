@@ -28,6 +28,7 @@ const { parseMixer, reportedMixer } = await J('mixer-model.js');
 const { makeFacade } = await J('wasm.js');
 const { SHARE_RIGHTS, AUTHORSHIP_PATH } = await J('rights.js');
 const { mapCall, MoveScheduler } = await J('engine-calls.js');
+const { SpeechVoices } = await J('speech-voices.js');
 const mockMod = (await J('wasm-mock.js')).mockModule();
 
 // the real wasm when it is built, else the mock. BEATSCRIPT_REQUIRE_WASM=1 (a build host's run) makes a missing module a
@@ -1318,7 +1319,7 @@ test('engine worklet centres the crossfader when it builds the Dj (deck B is aud
   const posted = [];
   class AudioWorkletProcessor { constructor() { this.port = { postMessage: (m) => posted.push(m), onmessage: null }; } }
   const registerProcessor = (_n, c) => { Proc = c; };
-  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'MoveScheduler', src)(glue, AudioWorkletProcessor, registerProcessor, 48000, MoveScheduler);
+  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'MoveScheduler', 'SpeechVoices', src)(glue, AudioWorkletProcessor, registerProcessor, 48000, MoveScheduler, SpeechVoices);
   assert.ok(Proc, 'the worklet registers its processor');
   const p = new Proc();
   p.up(new Uint8Array(0));
@@ -3331,7 +3332,9 @@ test('rename: djweb exports only the new names, and each had an old one the faca
     const now = Object.keys(LEGACY).find((k) => LEGACY[k] === old);
     assert.ok(now && names.includes(now), `${old} is ${now}, which djweb exports`);
   }
-  for (const n of names) assert.ok(LEGACY[n], `${n} has its old name in LEGACY`);
+  // an export added after the rename has no old name (the legacy shim's tab predates it)
+  const AFTER_RENAME = ['beatscript_speech'];
+  for (const n of names) assert.ok(LEGACY[n] || AFTER_RENAME.includes(n), `${n} has its old name in LEGACY`);
 });
 
 test('wasm facade: every feature the page looks for is found in the module djweb builds; a required one missing is an error at load', () => {
@@ -3346,8 +3349,9 @@ test('wasm facade: every feature the page looks for is found in the module djweb
   for (const k of ['know', 'generate', 'ls']) assert.equal(typeof facade2[k], 'function', `${k} is on`);
   assert.equal(typeof facade2.station, 'function');
   // the module of the release before, under its old names: the same features
-  const old = Object.fromEntries(names.map((n) => [LEGACY[n], stub[n]]));
-  assert.deepEqual(featuresOf(old).found, f.found);
+  // (less spoken samples, added after the rename: an old module has no beatscript_speech, and the page plays without them)
+  const old = Object.fromEntries(names.filter((n) => LEGACY[n]).map((n) => [LEGACY[n], stub[n]]));
+  assert.deepEqual(featuresOf(old).found, f.found.filter((k) => k !== 'speech'));
   assert.equal(exportOf(old, 'beatscript_check'), stub.beatscript_check);
   // a module without a required export is refused, by name, never a page that quietly cannot check
   assert.throws(() => makeFacade({ ...stub, beatscript_check: undefined }), /lacks check \(beatscript_check\)/);
@@ -3920,7 +3924,7 @@ test('engine worklet: a move op arms the MoveScheduler, which acts through the D
   let Proc;
   const glue = { initSync() {}, Dj, engine_version: () => 'test' };
   class AudioWorkletProcessor { constructor() { this.port = { postMessage: () => {}, onmessage: null }; } }
-  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', 'MoveScheduler', src)(glue, AudioWorkletProcessor, (_n, c) => { Proc = c; }, 48000, 0, MoveScheduler);
+  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', 'MoveScheduler', 'SpeechVoices', src)(glue, AudioWorkletProcessor, (_n, c) => { Proc = c; }, 48000, 0, MoveScheduler, SpeechVoices);
   const p = new Proc();
   p.up(new Uint8Array(0));
   calls.length = 0;
