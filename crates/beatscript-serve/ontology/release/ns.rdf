@@ -5499,7 +5499,9 @@
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-auto-gain"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-clear-cue"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-copy"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-cue-label"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-cue"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-cues"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-demo"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-file"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-focus"/>
@@ -5545,6 +5547,7 @@
 		<ns:controlParameter>hit</ns:controlParameter>
 		<ns:controlParameter>id</ns:controlParameter>
 		<ns:controlParameter>index</ns:controlParameter>
+		<ns:controlParameter>label</ns:controlParameter>
 		<ns:controlParameter>on</ns:controlParameter>
 		<ns:controlParameter>op</ns:controlParameter>
 		<ns:controlParameter>palette</ns:controlParameter>
@@ -5850,6 +5853,29 @@
 		<ns:status>stable</ns:status>
 		<ns:sugarWord>pd705</ns:sugarWord>
 		<ns:writtenAs>do kits</ns:writtenAs>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/noun-lane">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlNoun"/>
+		<skos:altLabel xml:lang="en">lanes</skos:altLabel>
+		<skos:definition xml:lang="en">The control noun lane: do lane &lt;verb&gt;.</skos:definition>
+		<skos:prefLabel xml:lang="en">lane</skos:prefLabel>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-clear"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-level"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-load"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-play"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-state"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-stop"/>
+		<ns:controlParameter>asset</ns:controlParameter>
+		<ns:controlParameter>bpm</ns:controlParameter>
+		<ns:controlParameter>lane</ns:controlParameter>
+		<ns:controlParameter>path</ns:controlParameter>
+		<ns:controlParameter>seconds</ns:controlParameter>
+		<ns:controlParameter>stem</ns:controlParameter>
+		<ns:controlParameter>to_s</ns:controlParameter>
+		<ns:controlParameter>value</ns:controlParameter>
+		<ns:defaultVerb rdf:resource="https://beatscript.app/ontology/concept/verb-state"/>
+		<ns:status>stable</ns:status>
+		<ns:writtenAs>do lane</ns:writtenAs>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/noun-log">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlNoun"/>
@@ -8352,8 +8378,9 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-clear">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb clear, accepted by: log, pads, queue, route.</skos:definition>
+		<skos:definition xml:lang="en">The control verb clear, accepted by: lane, log, pads, queue, route.</skos:definition>
 		<skos:prefLabel xml:lang="en">clear</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-lane"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-log"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-pads"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-queue"/>
@@ -8430,10 +8457,24 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-clips"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-cue-label">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb cue_label, accepted by: deck.</skos:definition>
+		<skos:prefLabel xml:lang="en">cue_label</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-cue">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
 		<skos:definition xml:lang="en">The control verb cue, accepted by: deck.</skos:definition>
 		<skos:prefLabel xml:lang="en">cue</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-cues">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb cues, accepted by: deck.</skos:definition>
+		<skos:prefLabel xml:lang="en">cues</skos:prefLabel>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
@@ -8941,8 +8982,9 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-level">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb level, accepted by: wheel.</skos:definition>
+		<skos:definition xml:lang="en">The control verb level, accepted by: lane, wheel.</skos:definition>
 		<skos:prefLabel xml:lang="en">level</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-lane"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-wheel"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
@@ -9041,12 +9083,13 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-load">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb load, accepted by: browse, btw, controllers, deck, log, loopsets, mashup, setlist, track, vocal, voice, wheel.</skos:definition>
+		<skos:definition xml:lang="en">The control verb load, accepted by: browse, btw, controllers, deck, lane, log, loopsets, mashup, setlist, track, vocal, voice, wheel.</skos:definition>
 		<skos:prefLabel xml:lang="en">load</skos:prefLabel>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-browse"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-btw"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-controllers"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-lane"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-log"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-loopsets"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-mashup"/>
@@ -9417,11 +9460,12 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-play">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb play, accepted by: clips, deck, heos, log, loops, mashup, queue, vocal, vox, wheel.</skos:definition>
+		<skos:definition xml:lang="en">The control verb play, accepted by: clips, deck, heos, lane, log, loops, mashup, queue, vocal, vox, wheel.</skos:definition>
 		<skos:prefLabel xml:lang="en">play</skos:prefLabel>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-clips"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-heos"/>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-lane"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-log"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-loops"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-mashup"/>
@@ -9923,9 +9967,10 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-state">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb state, accepted by: deck, transport.</skos:definition>
+		<skos:definition xml:lang="en">The control verb state, accepted by: deck, lane, transport.</skos:definition>
 		<skos:prefLabel xml:lang="en">state</skos:prefLabel>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-lane"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-transport"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
@@ -10002,13 +10047,14 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-stop">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb stop, accepted by: browse, btw, clips, deck, heos, log, loops, queue, record, transport.</skos:definition>
+		<skos:definition xml:lang="en">The control verb stop, accepted by: browse, btw, clips, deck, heos, lane, log, loops, queue, record, transport.</skos:definition>
 		<skos:prefLabel xml:lang="en">stop</skos:prefLabel>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-browse"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-btw"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-clips"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-heos"/>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-lane"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-log"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-loops"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-queue"/>

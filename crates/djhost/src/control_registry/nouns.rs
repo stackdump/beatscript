@@ -32,6 +32,9 @@ const A_DECK: &[Action] = &[
     Action::new("loop", "loop in / out / halve / double / exit / beats, on a sample deck's grid or a net deck's steps", Effect::Write),
     Action::new("jump", "beat jump: the deck `beats` beats along its music, in its place in the beat", Effect::Write)
         .with(&[Param::new("beats", "number", "how far; negative is back (a net deck: whole steps, a quarter beat each, landing on its next bar line while it plays)").req()]),
+    Action::new("cues", "the deck's hot cues as kept for its audio by content address (they follow the audio to any deck, as a file or a stems set), and as BeatScript lines that set them again: `control: do deck hot_cue deck=A slot=N seconds=S` for each, `control: do deck cue_label deck=A slot=N+1 label=\"..\"` for a named one (docs/DECK-LOADS.md)", Effect::Read),
+    Action::new("cue_label", "name a hot cue of the deck's audio (slot 1 to 8, the pad; label empty clears it). A BeatScript line writes it as `control: do deck cue_label deck=A slot=4 label=\"Drop 1\"`", Effect::Write)
+        .with(&[Param::new("slot", "integer", "the pad, 1 to 8").req(), Param::new("label", "string", "the cue's name; empty clears it")]),
     Action::new("seek", "seek in a sample deck (seconds; from_seconds is where the playhead was, for the record)", Effect::Write),
     Action::new("scratch", "a scratch: the platter turned by `seconds` net (`beats` the same travel in beats), over `strokes` direction changes and `duration` seconds, from `position` (beats). A record of a jog gesture (djrust's activity tail writes it), replayed as its net travel", Effect::Write),
     Action::new("role", "switch a role", Effect::Write),
@@ -247,6 +250,33 @@ const A_LOG: &[Action] = &[
     Action::new("stop", "stop replaying", Effect::Write),
     Action::new("clear", "clear the log", Effect::Live).probe(r#"{}"#),
     Action::new("open", "open the log window", Effect::Write),
+];
+
+const A_LANE: &[Action] = &[
+    Action::new("state", "the four lanes: what each holds (asset, stem, region, tempo and its source, beats), level, playing", Effect::Read),
+    Action::new("load", "put a region of an audio file, or of one stem of a stems set, on lane N (the loop row), read once and cut on its beat grid: from the beat nearest `seconds` for the whole beats before `to_s`. A BeatScript tail writes it as `control: do lane load lane=1 asset=\"sha256:..\" stem=vocals seconds=32 bpm=133.47`", Effect::Write)
+        .with(&[
+            Param::new("lane", "integer", "1 to 4").req(),
+            Param::new("asset", "string", "the file's or stems set's content address, sha256:<64 hex>"),
+            Param::new("path", "string", "a WAV file by path, in place of asset"),
+            Param::new("stem", "string", "a stems set's layer: drums, bass, other or vocals"),
+            Param::new("seconds", "number", "where the region starts (the nearest beat); default the first beat"),
+            Param::new("to_s", "number", "where it ends (whole beats before it); default the end"),
+            Param::new("bpm", "number", "the file's own tempo (default: the set's, the asset's, the analysis cache, the name, the detector)"),
+        ])
+        .probe(r#"{"lane":1,"asset":"sha256:0000000000000000000000000000000000000000000000000000000000000000"}"#),
+    Action::new("play", "start lane N on the row's next line, at the master's tempo in phase (seconds=S cuts the region again from there first). A BeatScript tail writes it as `control: do lane play lane=1`", Effect::Write)
+        .with(&[Param::new("lane", "integer", "1 to 4").req(), Param::new("seconds", "number", "start the region here (the nearest beat)")])
+        .probe(r#"{"lane":4}"#),
+    Action::new("stop", "stop lane N on the row's next line. A BeatScript tail writes it as `control: do lane stop lane=1`", Effect::Write)
+        .with(&[Param::new("lane", "integer", "1 to 4").req()])
+        .probe(r#"{"lane":4}"#),
+    Action::new("level", "lane N's level, 0 to 1. A BeatScript tail writes it as `control: do lane level lane=1 value=0.8`", Effect::Write)
+        .with(&[Param::new("lane", "integer", "1 to 4").req(), Param::new("value", "number", "0 to 1").req()])
+        .probe(r#"{"lane":4,"value":1}"#),
+    Action::new("clear", "take lane N off the row. A BeatScript tail writes it as `control: do lane clear lane=1`", Effect::Write)
+        .with(&[Param::new("lane", "integer", "1 to 4").req()])
+        .probe(r#"{"lane":4}"#),
 ];
 
 const A_CLIPS: &[Action] = &[
@@ -1261,7 +1291,7 @@ pub(super) const NOUNS: &[Noun] = &[
          at its tempo and place in the song; start=top: the net from its start, as a recorded \
          load), mute_part (role, on?, solo?: one part of the net, by role, muted or let sound; solo=true \
          sounds only that role: a BeatScript `deck B: mute bass`, and a timeline lane's M and S). Returns the deck's state after.",
-        schema: r#"{"type":"object","properties":{"deck":{"type":"string","enum":["A","B"]},"action":{"type":"string"},"on":{"type":"boolean"},"genre":{"type":"string"},"seed":{"type":"number"},"structure":{"type":"string","description":"loop (endless) or minimal|standard|extended|ab|drop|build|jam"},"spec":{"type":"string"},"path":{"type":"string"},"asset":{"type":"string","asset":true,"description":"file, library_load: an audio file or loop by its content address, sha256:<64 hex> of its bytes (asset-bearing: the program that names it is private, never shared, and a machine without the file refuses it by CID)"},"delta":{"type":"integer"},"bpm":{"type":"number"},"value":{"type":"number"},"ratio":{"type":"number"},"align":{"type":"string","enum":["beat","bar"]},"index":{"type":"integer"},"slot":{"type":"integer"},"op":{"type":"string"},"beats":{"type":"number"},"seconds":{"type":"number"},"from_seconds":{"type":"number","description":"seek: where the playhead was (the record; the seek goes to `seconds`)"},"strokes":{"type":"integer","description":"scratch: direction changes of the platter"},"duration":{"type":"number","description":"scratch, nudge: how long the gesture lasted, in seconds (the record)"},"position":{"type":"number","description":"scratch: the deck's beat when the platter began to turn"},"role":{"type":"string"},"solo":{"type":"boolean","description":"mute_part: only this role sounds"},"id":{"type":"string"},"bars":{"type":"integer"},"palette":{"type":["string","null"],"description":"sound palette id (studio, synth, synthwave, jazz, …); null = the default"},"step":{"type":"integer","description":"sound: move ±n palettes"},"from":{"type":"string","enum":["A","B"]},"to":{"type":"string","enum":["A","B"]},"start":{"type":"string","enum":["bar","top"]}},"required":["action"]}"#,
+        schema: r#"{"type":"object","properties":{"deck":{"type":"string","enum":["A","B"]},"action":{"type":"string"},"on":{"type":"boolean"},"genre":{"type":"string"},"seed":{"type":"number"},"structure":{"type":"string","description":"loop (endless) or minimal|standard|extended|ab|drop|build|jam"},"spec":{"type":"string"},"path":{"type":"string"},"asset":{"type":"string","asset":true,"description":"file, library_load: an audio file or loop by its content address, sha256:<64 hex> of its bytes (asset-bearing: the program that names it is private, never shared, and a machine without the file refuses it by CID)"},"delta":{"type":"integer"},"bpm":{"type":"number"},"value":{"type":"number"},"ratio":{"type":"number"},"align":{"type":"string","enum":["beat","bar"]},"index":{"type":"integer"},"slot":{"type":"integer"},"label":{"type":"string","description":"cue_label: the hot cue's name (empty clears it)"},"op":{"type":"string"},"beats":{"type":"number"},"seconds":{"type":"number"},"from_seconds":{"type":"number","description":"seek: where the playhead was (the record; the seek goes to `seconds`)"},"strokes":{"type":"integer","description":"scratch: direction changes of the platter"},"duration":{"type":"number","description":"scratch, nudge: how long the gesture lasted, in seconds (the record)"},"position":{"type":"number","description":"scratch: the deck's beat when the platter began to turn"},"role":{"type":"string"},"solo":{"type":"boolean","description":"mute_part: only this role sounds"},"id":{"type":"string"},"bars":{"type":"integer"},"palette":{"type":["string","null"],"description":"sound palette id (studio, synth, synthwave, jazz, …); null = the default"},"step":{"type":"integer","description":"sound: move ±n palettes"},"from":{"type":"string","enum":["A","B"]},"to":{"type":"string","enum":["A","B"]},"start":{"type":"string","enum":["bar","top"]}},"required":["action"]}"#,
         params: &[],
         aliases: &[],
         local: false,
@@ -1684,6 +1714,24 @@ pub(super) const NOUNS: &[Noun] = &[
         schema: r#"{"type":"object","properties":{"path":{"type":"string","description":"where to write it (default /tmp/djapp-<pid>.png)"}}}"#,
         params: &[],
         aliases: &[],
+        local: false,
+    },
+    Noun {
+        name: "lane",
+        tool: Some("djapp_lane"),
+        summary: "sample lanes: up to four file or stem regions on the loop row, in time with the master, beside the decks",
+        default_action: "state",
+        actions: &A_LANE,
+        doc:
+        "Sample lanes (docs/DECK-LOADS.md): more audio than the two decks, in time with the master. \
+         load {lane, asset|path, stem?, seconds?, to_s?, bpm?} reads a WAV (a file, or one stem of a \
+         stems set) once, finds its tempo as a deck load does, cuts a region on its beat grid and puts \
+         it on the loop row; play / stop start and stop it on the row's next line; level {value} is \
+         its gain; clear takes it off; state lists the four. The vocoder takes one as its modulator: \
+         `vocoder modulator=lane:N`.",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["state","load","play","stop","level","clear"],"description":"default state"},"lane":{"type":"integer","description":"1 to 4"},"asset":{"type":"string","asset":true,"description":"load: the file's or stems set's content address, sha256:<64 hex> (asset-bearing: the program that names it is private, never shared, and a machine without the file refuses it by CID)"},"path":{"type":"string","description":"a WAV file by path, in place of asset"},"stem":{"type":"string","description":"a stems set's layer: drums, bass, other or vocals"},"seconds":{"type":"number","description":"where the region starts (the nearest beat); default the first beat"},"to_s":{"type":"number","description":"where it ends (whole beats before it); default the end"},"bpm":{"type":"number","description":"the file's own tempo (default: the set's, the asset's, the analysis cache, the name, the detector)"},"value":{"type":"number","description":"0 to 1"}}}"#,
+        params: &[],
+        aliases: &["lanes"],
         local: false,
     },
     Noun {

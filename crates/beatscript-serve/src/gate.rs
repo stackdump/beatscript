@@ -419,7 +419,7 @@ mod tests {
     #[test]
     fn a_do_line_that_names_an_asset_is_refused() {
         let h = "sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881";
-        for line in [format!("do deck file deck=A asset=\"{h}\""), format!("do loops library_load asset=\"{h}\""), format!("loops library_load asset=\"{h}\"")] {
+        for line in [format!("do deck file deck=A asset=\"{h}\""), format!("do loops library_load asset=\"{h}\""), format!("loops library_load asset=\"{h}\""), format!("do lane load lane=1 asset=\"{h}\"")] {
             let text = format!("tempo 120\ndeck A: kick x ~ x ~\n{line}\n");
             for t in [text.clone(), format!("use restricted\n{text}")] {
                 let r = admit(&t, "", "").unwrap_err();

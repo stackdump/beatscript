@@ -4942,7 +4942,9 @@
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-auto-gain> .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-clear-cue> .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-copy> .
+<https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-cue-label> .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-cue> .
+<https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-cues> .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-demo> .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-file> .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-focus> .
@@ -4988,6 +4990,7 @@
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#controlParameter> "hit" .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#controlParameter> "id" .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#controlParameter> "index" .
+<https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#controlParameter> "label" .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#controlParameter> "on" .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#controlParameter> "op" .
 <https://beatscript.app/ontology/concept/noun-deck> <https://beatscript.app/ontology/ns#controlParameter> "palette" .
@@ -5282,6 +5285,28 @@
 <https://beatscript.app/ontology/concept/noun-kits> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/noun-kits> <https://beatscript.app/ontology/ns#sugarWord> "pd705" .
 <https://beatscript.app/ontology/concept/noun-kits> <https://beatscript.app/ontology/ns#writtenAs> "do kits" .
+<https://beatscript.app/ontology/concept/noun-lane> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/noun-lane> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlNoun> .
+<https://beatscript.app/ontology/concept/noun-lane> <http://www.w3.org/2004/02/skos/core#altLabel> "lanes"@en .
+<https://beatscript.app/ontology/concept/noun-lane> <http://www.w3.org/2004/02/skos/core#definition> "The control noun lane: do lane <verb>."@en .
+<https://beatscript.app/ontology/concept/noun-lane> <http://www.w3.org/2004/02/skos/core#prefLabel> "lane"@en .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-clear> .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-level> .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-load> .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-play> .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-state> .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#acceptsVerb> <https://beatscript.app/ontology/concept/verb-stop> .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#controlParameter> "asset" .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#controlParameter> "bpm" .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#controlParameter> "lane" .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#controlParameter> "path" .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#controlParameter> "seconds" .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#controlParameter> "stem" .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#controlParameter> "to_s" .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#controlParameter> "value" .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#defaultVerb> <https://beatscript.app/ontology/concept/verb-state> .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/noun-lane> <https://beatscript.app/ontology/ns#writtenAs> "do lane" .
 <https://beatscript.app/ontology/concept/noun-log> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/noun-log> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlNoun> .
 <https://beatscript.app/ontology/concept/noun-log> <http://www.w3.org/2004/02/skos/core#definition> "The control noun log: do log <verb>."@en .
@@ -7507,8 +7532,9 @@
 <https://beatscript.app/ontology/concept/verb-clear-cue> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-clear> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-clear> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
-<https://beatscript.app/ontology/concept/verb-clear> <http://www.w3.org/2004/02/skos/core#definition> "The control verb clear, accepted by: log, pads, queue, route."@en .
+<https://beatscript.app/ontology/concept/verb-clear> <http://www.w3.org/2004/02/skos/core#definition> "The control verb clear, accepted by: lane, log, pads, queue, route."@en .
 <https://beatscript.app/ontology/concept/verb-clear> <http://www.w3.org/2004/02/skos/core#prefLabel> "clear"@en .
+<https://beatscript.app/ontology/concept/verb-clear> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-lane> .
 <https://beatscript.app/ontology/concept/verb-clear> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-log> .
 <https://beatscript.app/ontology/concept/verb-clear> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-pads> .
 <https://beatscript.app/ontology/concept/verb-clear> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-queue> .
@@ -7574,12 +7600,24 @@
 <https://beatscript.app/ontology/concept/verb-crop> <http://www.w3.org/2004/02/skos/core#prefLabel> "crop"@en .
 <https://beatscript.app/ontology/concept/verb-crop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-clips> .
 <https://beatscript.app/ontology/concept/verb-crop> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/verb-cue-label> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/verb-cue-label> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
+<https://beatscript.app/ontology/concept/verb-cue-label> <http://www.w3.org/2004/02/skos/core#definition> "The control verb cue_label, accepted by: deck."@en .
+<https://beatscript.app/ontology/concept/verb-cue-label> <http://www.w3.org/2004/02/skos/core#prefLabel> "cue_label"@en .
+<https://beatscript.app/ontology/concept/verb-cue-label> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
+<https://beatscript.app/ontology/concept/verb-cue-label> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-cue> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-cue> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
 <https://beatscript.app/ontology/concept/verb-cue> <http://www.w3.org/2004/02/skos/core#definition> "The control verb cue, accepted by: deck."@en .
 <https://beatscript.app/ontology/concept/verb-cue> <http://www.w3.org/2004/02/skos/core#prefLabel> "cue"@en .
 <https://beatscript.app/ontology/concept/verb-cue> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
 <https://beatscript.app/ontology/concept/verb-cue> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/verb-cues> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/verb-cues> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
+<https://beatscript.app/ontology/concept/verb-cues> <http://www.w3.org/2004/02/skos/core#definition> "The control verb cues, accepted by: deck."@en .
+<https://beatscript.app/ontology/concept/verb-cues> <http://www.w3.org/2004/02/skos/core#prefLabel> "cues"@en .
+<https://beatscript.app/ontology/concept/verb-cues> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
+<https://beatscript.app/ontology/concept/verb-cues> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-cutoff-cc> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-cutoff-cc> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
 <https://beatscript.app/ontology/concept/verb-cutoff-cc> <http://www.w3.org/2004/02/skos/core#definition> "The control verb cutoff_cc, accepted by: td3."@en .
@@ -8017,8 +8055,9 @@
 <https://beatscript.app/ontology/concept/verb-length> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-level> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-level> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
-<https://beatscript.app/ontology/concept/verb-level> <http://www.w3.org/2004/02/skos/core#definition> "The control verb level, accepted by: wheel."@en .
+<https://beatscript.app/ontology/concept/verb-level> <http://www.w3.org/2004/02/skos/core#definition> "The control verb level, accepted by: lane, wheel."@en .
 <https://beatscript.app/ontology/concept/verb-level> <http://www.w3.org/2004/02/skos/core#prefLabel> "level"@en .
+<https://beatscript.app/ontology/concept/verb-level> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-lane> .
 <https://beatscript.app/ontology/concept/verb-level> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-wheel> .
 <https://beatscript.app/ontology/concept/verb-level> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-library-delete> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
@@ -8105,12 +8144,13 @@
 <https://beatscript.app/ontology/concept/verb-load-pair> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-load> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-load> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
-<https://beatscript.app/ontology/concept/verb-load> <http://www.w3.org/2004/02/skos/core#definition> "The control verb load, accepted by: browse, btw, controllers, deck, log, loopsets, mashup, setlist, track, vocal, voice, wheel."@en .
+<https://beatscript.app/ontology/concept/verb-load> <http://www.w3.org/2004/02/skos/core#definition> "The control verb load, accepted by: browse, btw, controllers, deck, lane, log, loopsets, mashup, setlist, track, vocal, voice, wheel."@en .
 <https://beatscript.app/ontology/concept/verb-load> <http://www.w3.org/2004/02/skos/core#prefLabel> "load"@en .
 <https://beatscript.app/ontology/concept/verb-load> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-browse> .
 <https://beatscript.app/ontology/concept/verb-load> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-btw> .
 <https://beatscript.app/ontology/concept/verb-load> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-controllers> .
 <https://beatscript.app/ontology/concept/verb-load> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
+<https://beatscript.app/ontology/concept/verb-load> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-lane> .
 <https://beatscript.app/ontology/concept/verb-load> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-log> .
 <https://beatscript.app/ontology/concept/verb-load> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-loopsets> .
 <https://beatscript.app/ontology/concept/verb-load> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-mashup> .
@@ -8434,11 +8474,12 @@
 <https://beatscript.app/ontology/concept/verb-pitch> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-play> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-play> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
-<https://beatscript.app/ontology/concept/verb-play> <http://www.w3.org/2004/02/skos/core#definition> "The control verb play, accepted by: clips, deck, heos, log, loops, mashup, queue, vocal, vox, wheel."@en .
+<https://beatscript.app/ontology/concept/verb-play> <http://www.w3.org/2004/02/skos/core#definition> "The control verb play, accepted by: clips, deck, heos, lane, log, loops, mashup, queue, vocal, vox, wheel."@en .
 <https://beatscript.app/ontology/concept/verb-play> <http://www.w3.org/2004/02/skos/core#prefLabel> "play"@en .
 <https://beatscript.app/ontology/concept/verb-play> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-clips> .
 <https://beatscript.app/ontology/concept/verb-play> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
 <https://beatscript.app/ontology/concept/verb-play> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-heos> .
+<https://beatscript.app/ontology/concept/verb-play> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-lane> .
 <https://beatscript.app/ontology/concept/verb-play> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-log> .
 <https://beatscript.app/ontology/concept/verb-play> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-loops> .
 <https://beatscript.app/ontology/concept/verb-play> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-mashup> .
@@ -8875,9 +8916,10 @@
 <https://beatscript.app/ontology/concept/verb-start> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-state> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-state> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
-<https://beatscript.app/ontology/concept/verb-state> <http://www.w3.org/2004/02/skos/core#definition> "The control verb state, accepted by: deck, transport."@en .
+<https://beatscript.app/ontology/concept/verb-state> <http://www.w3.org/2004/02/skos/core#definition> "The control verb state, accepted by: deck, lane, transport."@en .
 <https://beatscript.app/ontology/concept/verb-state> <http://www.w3.org/2004/02/skos/core#prefLabel> "state"@en .
 <https://beatscript.app/ontology/concept/verb-state> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
+<https://beatscript.app/ontology/concept/verb-state> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-lane> .
 <https://beatscript.app/ontology/concept/verb-state> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-transport> .
 <https://beatscript.app/ontology/concept/verb-state> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-status> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
@@ -8948,13 +8990,14 @@
 <https://beatscript.app/ontology/concept/verb-stop-all> <https://beatscript.app/ontology/ns#status> "stable" .
 <https://beatscript.app/ontology/concept/verb-stop> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/verb-stop> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#ControlVerb> .
-<https://beatscript.app/ontology/concept/verb-stop> <http://www.w3.org/2004/02/skos/core#definition> "The control verb stop, accepted by: browse, btw, clips, deck, heos, log, loops, queue, record, transport."@en .
+<https://beatscript.app/ontology/concept/verb-stop> <http://www.w3.org/2004/02/skos/core#definition> "The control verb stop, accepted by: browse, btw, clips, deck, heos, lane, log, loops, queue, record, transport."@en .
 <https://beatscript.app/ontology/concept/verb-stop> <http://www.w3.org/2004/02/skos/core#prefLabel> "stop"@en .
 <https://beatscript.app/ontology/concept/verb-stop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-browse> .
 <https://beatscript.app/ontology/concept/verb-stop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-btw> .
 <https://beatscript.app/ontology/concept/verb-stop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-clips> .
 <https://beatscript.app/ontology/concept/verb-stop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-deck> .
 <https://beatscript.app/ontology/concept/verb-stop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-heos> .
+<https://beatscript.app/ontology/concept/verb-stop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-lane> .
 <https://beatscript.app/ontology/concept/verb-stop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-log> .
 <https://beatscript.app/ontology/concept/verb-stop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-loops> .
 <https://beatscript.app/ontology/concept/verb-stop> <https://beatscript.app/ontology/ns#actsOn> <https://beatscript.app/ontology/concept/noun-queue> .
