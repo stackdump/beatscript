@@ -492,9 +492,9 @@ use_source  = stored                                            (* <cid>.drop: a
 <!-- /grammar.ebnf -->
 
 `NAME` is a lower-case word (letters, digits, `_`, and `-` between letters), `WORD` any word. `INT` is a whole number
-(arithmetic that comes to one is fine: `repeat 2 + 1`); `NUMBER` also takes a fraction and the `k` / `%` marks, and
+(or arithmetic that comes to one: `repeat 2 + 1`); `NUMBER` also takes a fraction and the `k` / `%` marks, and
 `DECIMAL` is a number with no mark, before a glued unit (`UNIT`: `6db`, `5ms`, `2s`, `3m30s`, `1h30m`; `hz` after a
-filter's cutoff, `filter lp 300hz`, is the number and nothing else; the hours of `1h` are read only after a set's
+filter's cutoff, `filter lp 300hz`, adds nothing; the hours of `1h` are read only after a set's
 `until`). `NOTE`, `PITCH` (a note with its octave), `KEY`, `CHORD` and `ROMAN` are pitch words read as one token
 (`f#2`, `c4`, `d:dorian`, `am7`, `ii°`); `SDEG` a written degree in `deg( )` (`b3`, `#4`); `PARAM` a def's or a
 repeat's `$name`; `SUGAR` a control noun said without `do`; `STRING` a double-quoted string; `TOKEN` any token; `GLOB` a
@@ -570,7 +570,7 @@ bass c2~3 e2            elongate: c2 ~ ~, the step takes three slots
 hihat x*8?              a bare ? is ?0.5
 ```
 
-- `*n` plays its term `n` times in its slot (`n` is 1 to 64, and may be `(arithmetic)`). `<a b>*2` is `a b` inside one
+- `*n` plays its term `n` times in its slot (`n` is 1 to 64, or `(arithmetic)`). `<a b>*2` is `a b` inside one
   bar (the alternation advances twice).
 - A pattern with an alternation is as many bars long as it needs (the least common multiple of the deck's
   alternations, at most 64 bars); the net is that long and loops. A cycle of its own (`hihat/12`) or chance lengthens
@@ -609,7 +609,7 @@ hihat x*8?              a bare ? is ?0.5
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
 
-A **range** `a..b` is *any value from a to b*, only ever for a parameter of a part. A **ramp** `a -> b` is
+A **range** `a..b` is *any value from a to b*, only for a parameter of a part. A **ramp** `a -> b` is
 *moving from a to b*, only for a control change, with `over N bars` (or beats).
 
 ### Settings
@@ -887,7 +887,7 @@ wheel pause
 ```
 
 A wheel line takes a time head like any other (`at bar 16: wheel play`). The browser engine on beatscript.app plays the
-wheel too, the same instrument as the booth: the wheel goes into the master after the decks, so `master:` filter, reverb
+wheel too, the same instrument as the booth: it goes into the master after the decks, so `master:` filter, reverb
 and level reach it.
 
 ## Functions and structure
@@ -915,11 +915,11 @@ section drop 16 bars {                             # lines in it count from its 
 arrange intro build drop breakdown drop2 outro
 ```
 
-- **`let name = ...`** at the top. One token (`8`, `c2`, `am`) is a value put in place of every later use of
+- **`let name = ...`** at the top. One token (`8`, `c2`, `am`) is a value that replaces every later use of
   the name (so `at bar late:` and `bass root` work, and the canonical text shows the value). More tokens are a
   pattern, used as `bass kicks`, in `<a b>` alternations, in `[a, b]` stacks and as the pattern a transform
-  takes. **Arithmetic** that is the whole value is a number: `let n = 2 * 4` is 8 (an earlier scalar may be used in
-  it: `let m = n + 1`); `let r = 3*2` is the number 6, the degree 3 twice is `let r = [3 3]`. A section expression
+  takes. **Arithmetic** that is the whole value is a number: `let n = 2 * 4` is 8 (it may use an earlier
+  scalar: `let m = n + 1`); `let r = 3*2` is the number 6, the degree 3 twice is `let r = [3 3]`. A section expression
   names a composition (`let verse = stack(groove, wash)`). A name cannot be a
   word of the language, a note, a chord, a key or a Roman numeral (`let kick`, `let a` and `let vi` are errors).
 - **`def name(a, b) { ... }`** is a macro: its body is lines, and `$a` is where an argument goes. A call
@@ -929,7 +929,7 @@ arrange intro build drop breakdown drop2 outro
   may declare a **boundary** (`def walker(oct) in: chords, key out: bass { ... }`) and be glued to others with `wire`:
   typed ports, below.
 - **`repeat N { ... }`** with `N` written out (1 to 64). `repeat 8 every 2 bars { ... }` shifts copy `i` by
-  `i * 2` bars; `$i` and `$n` are the index and the count, and are put in place before an expression is read
+  `i * 2` bars; `$i` and `$n` are the index and the count, substituted before an expression is read
   (`at bar $i * 2 + 1`). Written out, a program is at most 4096 lines ("Bounds on the text"). A def's body may have a
   `repeat` of its own: its `$i` and `$n` are the repeat's.
 - **`when` guards** end a line (`drop(A, 8) when $i != 0`, `deck A: kick x ~ x ~ when $i % 4 == 3`): the line is kept
@@ -937,11 +937,11 @@ arrange intro build drop breakdown drop2 outro
   def's `$params` ("Guards", above).
 - **`section name N bars { ... }`** and **`arrange a b c`**: the song is the sections in that order (a section
   may be named twice; without `arrange`, in the order written). A section is 1 to 256 bars, and its body is
-  statements, one to a line (`{` ends the line it is on; a block of a `def` or `repeat` may be on one line, a section's
+  statements, one to a line (`{` ends its line; a `def` or `repeat` block may be on one line, a section's
   may not). Lines outside every section apply to the whole
   song, a section's own part of the same role wins, and a deck a section does not use is stopped there. After the last
   section the last nets play on. `section` and `arrange` belong at the top, not inside another block. `arrange` also takes `stack(...)`,
-  `then(...)` and `silence` ("Composition: stack and then"). A section may open with a `key` of its own and may set a
+  `then(...)` and `silence` ("Composition: stack and then"). A section may open with its own `key` and may set a
   `tempo`.
 - **`import "name"`** or `import zQm...` brings the **lets and defs** of a saved program, with the ports of its defs
   and its `wire` lines (not its sections, its composition lets or its assertions). The canonical text

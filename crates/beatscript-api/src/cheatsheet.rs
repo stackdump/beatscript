@@ -73,7 +73,7 @@ Generated from docs/BEATSCRIPT.md. BeatScript writes a whole track as text: patt
 const TAIL: &str = "## On beatscript.app
 
 - Everything above checks here; `import` and `<cid>` need the program (a link carries it). `sample` checks (a local file needs `use restricted`), but a program with either is not public: never stored or rendered: only its inline link.
-- `loop`, the booth's lines (`move`, `swap pairs`, `load`, `sync`, `queue`, `crossfader`, `play`, `stop`, `mute`) and the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal`) check. The browser engine plays `wheel` and `move` (every move but a `phrase_sync` that steps a seed); it does not play `swap pairs`, `load`, `sync`, `queue`, `macro` (`render` and `listen` do) or the other sugar nouns: the page lists each as \"not played here\". The grammar above leaves them and the DJ tier out (`solo drums`, `loop 4 beats`, `jump -8 beats`, `cue`: `needs: booth`).
+- `loop`, the booth's lines (`move`, `swap pairs`, `load`, `sync`, `queue`, `crossfader`, `play`, `stop`, `mute`) and the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal`) check. The browser engine plays `wheel` and `move` (every move but a seed-stepping `phrase_sync`); it does not play `swap pairs`, `load`, `sync`, `queue`, `macro` (`render` and `listen` do) or the other sugar nouns: the page lists each as \"not played here\". The grammar above omits them and the DJ tier (`solo drums`, `loop 4 beats`, `jump -8 beats`, `cue`: `needs: booth`).
 - `inst=` and `kit=` take what `/api/instruments` lists.
 - ✦generate (key G): seeded, no model; `[` `]` step the seed; length `loop` repeats (no intro).
 ";
@@ -170,6 +170,21 @@ const SYNONYM_ROWS: &[&str] = &["| `on phrase:` |", "| `on next bar:` |", "| `en
 
 /// Example lines of BEATSCRIPT.md's code blocks that need the desktop (the vocal engine, a TD-3 on a cable): the sheet does not carry them.
 const DESKTOP_LINES: &[&str] = &["vocal create ", "do td3 "];
+
+/// Pointers inside BEATSCRIPT.md to sections and paragraphs the sheet does not carry: here they lead nowhere, so the sheet drops them.
+const DANGLING_REFS: &[&str] = &[
+    " (\"Versions\")",
+    " (\"How long a program can be\")",
+    " (\"Euclidean rhythms and polymeter\")",
+    ", \"Seeded chance\"",
+    " (\"Bounds on the text\")",
+    " (\"Guards\", above)",
+    " (\"Composition: stack and then\")",
+    " (\"Name a source\")",
+    ": see **The steps** below the table",
+    " (below)",
+    ", below",
+];
 
 fn booth_only(line: &str) -> bool {
     let t = line.trim().trim_start_matches('|').trim().trim_matches('"');
@@ -363,7 +378,7 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
         }
         for (i, (code, comment)) in lines.iter().enumerate() {
             let code = code.replace("| import | end", "| end").replace("| sample | cue | use | set", "| set").replace("| sample | use | set", "| set");
-            let line = if i == 0 { format!("{name} = {code}") } else { format!("    {code}") };
+            let line = if i == 0 { format!("{name} = {code}") } else { format!(" {code}") };
             out.push_str(&squeeze(&line));
             if let Some(c) = comment.as_ref().filter(|c| c.len() <= LONG) {
                 out.push_str("  ");
@@ -424,6 +439,9 @@ pub fn build(md: &str) -> (String, Vec<String>) {
             }
             out.push('\n');
         }
+    }
+    for r in DANGLING_REFS {
+        out = out.replace(r, "");
     }
     out.push('\n');
     out.push_str(TAIL);
