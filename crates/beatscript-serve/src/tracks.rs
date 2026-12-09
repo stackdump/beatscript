@@ -273,7 +273,8 @@ pub fn sniff(mime: &str, b: &[u8]) -> bool {
     }
 }
 
-/// Whether `bytes` begin as any audio file this module knows does (the route-sweep test's detector, and a guard).
+/// Whether `bytes` begin as any audio file this module knows does (the route-sweep test's detector).
+#[cfg(test)]
 pub fn looks_like_audio(b: &[u8]) -> bool {
     MIMES.iter().any(|m| sniff(m, b))
 }
@@ -466,6 +467,7 @@ impl Tracks {
     }
 
     /// Put in another effective-licence function (tests; and the place the stored-lineage function is wired in).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn set_licence_of(&self, f: LicenceOf) {
         *self.licence_of.write().unwrap() = f;
     }
