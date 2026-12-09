@@ -2242,8 +2242,11 @@ impl Tools {
                 None => {
                     // held in memory for the queue, never written: gated all the same (a link carries no rights,
                     // so it is taken as CC0-1.0, as a stored one would be)
-                    queue_gate(rep["canonical"].as_str().unwrap_or(""), &Value::Null)?;
-                    it.text = beatscript_serve::autoformat::autoformat(rep["canonical"].as_str().unwrap_or(""), self.max_prog);
+                    // the text the link carried (verified: the same CID), its `#!` header lines and comments kept, as `load`
+                    // sends it, else its canonical text: the gate reads the headers too (`#! visibility:`)
+                    let t = rep["text"].as_str().filter(|t| !t.trim().is_empty()).or(rep["canonical"].as_str()).unwrap_or("");
+                    queue_gate(t, &Value::Null)?;
+                    it.text = beatscript_serve::autoformat::autoformat(t, self.max_prog);
                 }
             }
         }
@@ -2477,6 +2480,30 @@ mod tests {
         answer(&t, "load", json!({"cid": bare_cid}));
         let ev = hub.0.lock().unwrap().pop().unwrap();
         assert_eq!((ev.text.as_str(), ev.name.as_str()), (bare, "Plain"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A share link queued (a program not stored here) is queued as the link carried it: its `#! name:` line and comments
+    /// kept, the same CID; only the CID is of the canonical text.
+    #[test]
+    fn a_queued_link_keeps_its_headers_and_comments() {
+        let dir = std::env::temp_dir().join(format!("btw-tools-queue-link-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let app = crate::test_app(&dir);
+        let mut t = Tools::new(&app);
+        t.set_hub(Arc::new(Keeps::default()));
+        let named = "#! beatscript 2\n#! name: Queued Link\n# a note kept with the program\ntempo 128\n\ndeck A: kick e(4, 16)  # four on the floor\n";
+        let sh: Value = serde_json::from_str(&beatscript_api::share_json(named, None, false, "")).unwrap();
+        let (url, cid) = (sh["url"].as_str().unwrap().to_string(), sh["cid"].as_str().unwrap().to_string());
+        assert!(t.stored(&cid).is_none(), "the link's program is not stored: the queue holds its text");
+        let c = Caller { uid: Some("u-test".into()), ip: "127.0.0.1".into(), key: "u:u-test".into() };
+        let Value::Object(m) = json!({"items": [{"url": url}]}) else { panic!("args") };
+        let items = t.queue_items(&c, &Args(m)).unwrap_or_else(|e| panic!("queue add: {}", e.err.message));
+        let it = &items[0];
+        assert_eq!(it.cid, cid);
+        assert!(it.text.contains("#! name: Queued Link") && it.text.contains("# a note kept") && it.text.contains("# four on the floor"), "{}", it.text);
+        let check = |t: &str| serde_json::from_str::<Value>(&beatscript_api::check_json(t)).unwrap()["cid"].as_str().unwrap().to_string();
+        assert_eq!(check(&it.text), cid, "the text queued is the program the CID names");
         std::fs::remove_dir_all(&dir).ok();
     }
 
