@@ -233,7 +233,8 @@ impl SessionState {
     }
 }
 
-/// `api.QueueItem`. `text` is a link item's verified canonical text: never written in a listing.
+/// `api.QueueItem`. `text` is a link item's verified text, as the link carried it (its `#!` header lines and comments; the CID is
+/// of its canonical form): never written in a listing.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct QueueItem {
     pub id: String,

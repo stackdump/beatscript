@@ -825,9 +825,12 @@ fn a_queued_link_item_is_formatted_text_with_the_cid_of_the_link() {
     let r = s.call("POST", &format!("/api/session/{id}/queue/next"), &[("Content-Type", "application/json".into())], body.as_bytes());
     assert_eq!(r.status, 200, "{}", r.body);
     let item = &r.json()["item"];
-    assert_eq!(item["text"], LOOSE_CANONICAL, "{}", r.body);
+    // the program as the link carried it, formatted: its `#!` header lines and comments kept (as `load` sends a link)
+    assert_eq!(item["text"], LOOSE_FORMATTED, "{}", r.body);
     assert_eq!(item["cid"], cid_of(LOOSE));
-    // it is the canonical text, which is what the formatter leaves as it is
+    // the same program: only the CID is of the canonical text
+    assert_eq!(cid_of(item["text"].as_str().unwrap()), cid_of(LOOSE));
+    // formatted already, which the formatter leaves as it is
     assert_eq!(beatscript_serve::autoformat::autoformat(item["text"].as_str().unwrap(), 16384), item["text"].as_str().unwrap());
 }
 
