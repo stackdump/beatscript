@@ -38,6 +38,7 @@
 //! ([`Node::renamed_to`], [`Node::renamed_from`]). An example written in BeatScript 2 is also known by its legacy CID, so a
 //! program forked from an example before the rename still has its parent.
 
+pub mod licence;
 pub mod origins;
 pub mod page;
 pub mod routes;
@@ -415,6 +416,19 @@ impl Lineage {
             facts: Mutex::new(HashMap::new()),
             diffs: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// An example's lineage (its own header lines), when `cid` is one of the examples.
+    pub fn example_origins(&self, cid: &str) -> Option<Origins> {
+        self.examples.get(cid).map(|e| entry_origins(&Value::Null, Some(e.text.as_str()), cid))
+    }
+
+    /// The effective licence state of program `cid` (an example or a stored program), worked out from the lineage this
+    /// server stored (licence.rs): its state, the node that set it, why, and the licence ids on its licensed ancestors. None
+    /// when it is neither. What a publish gate asks.
+    pub fn effective_licence(&self, cid: &str) -> Option<licence::Effective> {
+        let look = |c: &str| licence::find_in(&self.dir, c, self.example_origins(c));
+        licence::of_program(cid, &look)
     }
 
     /// Read the store files the index has not seen, when it is older than [`RESCAN`] (or `force`).

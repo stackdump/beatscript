@@ -8,7 +8,13 @@
 //! - its licence is a Creative Commons id ([`cc_license`]: CC0-1.0, the default, or CC-BY…-x.y);
 //! - its visibility is public, and its text does not say otherwise (`#! visibility:`);
 //! - it names no sample or loop asset (a `sample` / `loop` line, or a `do` param the registry marks asset-bearing: `do deck
-//!   file asset=`, `do loops library_load asset=`) and does not `use restricted`.
+//!   file asset=`, `do loops library_load asset=`) and does not `use restricted`;
+//! - it may be distributed (Matt's licence policy of Dec 9, `lineage::licence`): its effective licence state, the worst of its
+//!   ancestors' (cc0 < licensed < nfd = unknown), is cc0 or licensed, and it does not say `#! distribution: none`. [`admit`]
+//!   refuses what the text alone settles (the line, an audio parent recorded nfd or unknown, or with no `license=`);
+//!   [`write_program`] then walks the programs it grew from in the store it writes to (one this server does not have is
+//!   unknown) and refuses as `not_for_distribution` too, an io::Error of kind PermissionDenied carrying the [`Refusal`]
+//!   ([`refusal_in`]). Sharing on beatscript.app is storing it publicly, so this is the share-time check, and the only one.
 //!
 //! An [`Admitted`] can only be made here, and [`write_program`] (the only code that writes `programs/<cid>.json`)
 //! takes one, so a write path that skips the gate does not compile. It also carries what the text as sent says it
@@ -61,6 +67,16 @@ impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.message)
     }
+}
+
+impl std::error::Error for Refusal {}
+
+/// What a refused share is called: the program's effective licence is nfd or unknown, or it says `#! distribution: none`.
+pub const NOT_FOR_DISTRIBUTION: &str = "not_for_distribution";
+
+/// The [`Refusal`] an io::Error from [`write_program`] carries, when the write was refused (not failed).
+pub fn refusal_in(e: &std::io::Error) -> Option<&Refusal> {
+    e.get_ref().and_then(|i| i.downcast_ref::<Refusal>())
 }
 
 /// A program the gate let through. Its fields are private: only [`admit`] makes one.
@@ -191,8 +207,13 @@ pub fn admit(text: &str, license: &str, visibility: &str) -> Result<Admitted, Re
     if declares_not_public(canonical) {
         return Err(Refusal::new(422, "restricted", "a program that says it is not public (`#! visibility:`) is not stored on this site"));
     }
+    // the licence (share time, from what the text says: the store's half is write_program's)
+    let origins = crate::lineage::origins::Origins::of_text(text);
+    if let Some(why) = crate::lineage::licence::share_refusal(&crate::lineage::licence::of_text(&origins)) {
+        return Err(Refusal::new(422, NOT_FOR_DISTRIBUTION, why));
+    }
     let formatted = formatted_of(text, canonical, cid);
-    let lineage = Some(crate::lineage::origins::Origins::of_text(text)).filter(|o| !o.is_empty()).map(|o| o.to_meta());
+    let lineage = Some(origins).filter(|o| !o.is_empty()).map(|o| o.to_meta());
     Ok(Admitted { cid: cid.to_string(), canonical: canonical.to_string(), license: lic, based_on: djlive::refs::from_lines(text), formatted, lineage })
 }
 
@@ -273,6 +294,10 @@ pub fn audit_dir(dir: &Path) -> Vec<(String, String)> {
 /// stored it or it was already there and has no twin yet ([`write_twin`]): the map from old CIDs to new stays complete. A twin
 /// that cannot be stored is said on stderr and does not fail the program's own write.
 pub fn write_program(dir: &Path, a: &Admitted, meta: Value, encode: impl Fn(&Value) -> String) -> std::io::Result<Option<usize>> {
+    // the licence at share time: the programs it grew from, as this store has them (lineage::licence)
+    if let Err(r) = share_check(dir, a, &meta) {
+        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, r));
+    }
     let out = write_file(dir, a, meta, &encode)?;
     if djlive::version::of_canonical(&a.canonical) == djlive::version::Version::V1 {
         let x_meta = stored_meta(dir, &a.cid).unwrap_or(Value::Null);
@@ -281,6 +306,22 @@ pub fn write_program(dir: &Path, a: &Admitted, meta: Value, encode: impl Fn(&Val
         }
     }
     Ok(out)
+}
+
+/// The store's half of the licence check: the effective state of `a` over the programs its lineage (and the meta's
+/// `forked_from`, which can only add an ancestor) names, looked up in `dir` and the examples. A program already stored is not
+/// asked again (first write wins: the write does nothing).
+pub fn share_check(dir: &Path, a: &Admitted, meta: &Value) -> Result<(), Refusal> {
+    if dir.join(format!("{}.json", a.cid)).exists() {
+        return Ok(());
+    }
+    let origins = a.lineage.as_ref().map(crate::lineage::origins::Origins::of_meta).unwrap_or_default();
+    let ff = meta["forked_from"].as_str().filter(|f| *f != a.cid).unwrap_or("");
+    let e = crate::lineage::licence::effective(&origins, ff, &crate::lineage::licence::store_lookup(dir));
+    match crate::lineage::licence::share_refusal(&e) {
+        Some(why) => Err(Refusal::new(422, NOT_FOR_DISTRIBUTION, why)),
+        None => Ok(()),
+    }
 }
 
 /// What a twin's derivation is called, in its `meta.derivation` and in the lineage.

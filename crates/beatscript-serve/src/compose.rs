@@ -298,7 +298,10 @@ pub fn put(app: &crate::App, eng: &Engine, owner: &str, text: &str, meta: Value)
             Some((t, m)) => Ok((with_expansion(json!({"cid": cid, "text": t, "meta": go_meta(&m)}), x.as_ref()), rep)),
             None => Err(fail(500, "internal", "the program could not be stored")),
         },
-        Err(_) => Err(fail(500, "internal", "the program could not be stored")),
+        Err(e) => match beatscript_serve::gate::refusal_in(&e) {
+            Some(r) => Err(fail(r.status, r.code, r.message.clone())),
+            None => Err(fail(500, "internal", "the program could not be stored")),
+        },
     }
 }
 

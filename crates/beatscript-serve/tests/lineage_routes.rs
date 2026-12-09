@@ -101,7 +101,7 @@ async fn a_cross_shows_its_roots_and_stems() {
     let other = store("#! beatscript 2\ntempo 120\nkey am\ndeck A: kick x ~ ~ ~ | bass a1 ~ ~ ~\n");
     let stem = format!("sha256:{}", "b".repeat(64));
     let leaf = store(&format!(
-        "#! beatscript 2\n#! name: night market\n#! root: ace prompt=\"dusty breakbeat\" seed=7\n#! from: {stem} kind=split stem=drums\n#! from: {root} kind=cut contributes=parts\n#! from: {other} kind=graft\n#! variety: night\ntempo 126\nkey am\ndeck A: kick x ~ x ~ | bass a1 ~ c2 ~\n"
+        "#! beatscript 2\n#! name: night market\n#! root: ace prompt=\"dusty breakbeat\" seed=7\n#! from: {stem} kind=split stem=drums license=cc0\n#! from: {root} kind=cut contributes=parts\n#! from: {other} kind=graft\n#! variety: night\ntempo 126\nkey am\ndeck A: kick x ~ x ~ | bass a1 ~ c2 ~\n"
     ));
     let app = router(Arc::new(Lineage::new(d.path(), Vec::new())), ORIGIN);
     let (st, _, body) = get(&app, &format!("/p/{leaf}/tree.jsonld"), None).await;

@@ -83,9 +83,6 @@ fn every_program_in_the_repo_keeps_its_cids() {
 /// net's and song net's, every envelope), and checks as it did. Only the canonical text makes a CID, and it has none of them.
 #[test]
 fn lineage_header_lines_never_move_a_cid() {
-    let path = root().join("crates/beatscript-api/tests/cid-pins.json");
-    let want = JsonValue::parse(&std::fs::read_to_string(&path).expect("tests/cid-pins.json")).unwrap();
-    let want = want.as_object().expect("an object").clone();
     let a = "z4EBG9j9np3XWihrjc8J6Pm3UaJtbMRqxCyT5QtXK87KVFexdQh";
     let (take, stem) = (format!("sha256:{}", "a".repeat(64)), format!("sha256:{}", "b".repeat(64)));
     let lines = format!(
@@ -93,6 +90,36 @@ fn lineage_header_lines_never_move_a_cid() {
          #! from: {stem} kind=split contributes=stems stem=drums of={take} verdict=keep\n#! from: {a} kind=cut contributes=parts,tempo,key\n\
          #! variety: night\n#! verdict: star\n"
     );
+    header_lines_keep_every_pin(&lines);
+}
+
+/// The licence states (Matt's policy of Dec 9: `license=` on a `from:` line, a state or an SPDX id, and `#! distribution: none`)
+/// are header lines too: every pinned program, with a parent in each state, an SPDX id and the distribution line written into
+/// its header block, has exactly its pin, and checks as it did (a licence note is never an error).
+#[test]
+fn licence_states_never_move_a_cid() {
+    let a = "z4EBG9j9np3XWihrjc8J6Pm3UaJtbMRqxCyT5QtXK87KVFexdQh";
+    let sha = |c: char| format!("sha256:{}", c.to_string().repeat(64));
+    let lines = format!(
+        "#! root: ace prompt=\"warm rhodes\" mode=make seed=3\n#! from: {} kind=take license=cc0\n#! from: {} kind=split stem=drums of={} license=CC-BY-4.0\n\
+         #! from: {} kind=take license=licensed\n#! from: {} kind=take license=nfd\n#! from: {} kind=take license=unknown\n#! from: {} kind=take\n\
+         #! from: {a} kind=fork license=CC0-1.0\n#! distribution: none\n",
+        sha('a'),
+        sha('b'),
+        sha('a'),
+        sha('c'),
+        sha('d'),
+        sha('e'),
+        sha('f')
+    );
+    header_lines_keep_every_pin(&lines);
+}
+
+/// Every pinned program with `lines` written into its header block keeps its pin (see the two tests above).
+fn header_lines_keep_every_pin(lines: &str) {
+    let path = root().join("crates/beatscript-api/tests/cid-pins.json");
+    let want = JsonValue::parse(&std::fs::read_to_string(&path).expect("tests/cid-pins.json")).unwrap();
+    let want = want.as_object().expect("an object").clone();
     let mut checked = 0;
     let mut moved = Vec::new();
     for p in programs() {

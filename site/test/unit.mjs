@@ -3748,6 +3748,20 @@ test('provenance: a stored program carries its lineage header lines in its heade
   assert.equal(provenanceStoredText('tempo 124\n', [], '#! variety: night\ntempo 124\n'), '#! variety: night\ntempo 124\n');
   assert.equal(provenanceStoredText(canonical, [], '#! name: x\ntempo 124\n'), canonical, 'no lineage: the canonical text alone');
   assert.deepEqual(lineageLines(undefined), []);
+  // the licence: a parent's license= rides on its from: line, and `#! distribution: none` is sent, so the server can refuse it
+  const lic = `#! beatscript 2\n#! from: ${stem} kind=take license=CC-BY-4.0\n#! distribution: none\ntempo 124\n`;
+  assert.deepEqual(lineageLines(lic), [`#! from: ${stem} kind=take license=CC-BY-4.0`, '#! distribution: none']);
+});
+
+test('util: a program not for distribution plays in the page', async () => {
+  const { notForDistribution } = await J('util.js');
+  assert.equal(notForDistribution('#! beatscript 2\n#! distribution: none\ntempo 120\n'), true);
+  assert.equal(notForDistribution('#!distribution:none\n'), true);
+  assert.equal(notForDistribution('#! beatscript 2\ntempo 120\n', { license: { state: 'cc0', may_share: true } }), false);
+  assert.equal(notForDistribution('tempo 120\n', { license: { state: 'unknown', may_share: false } }), true);
+  assert.equal(notForDistribution('tempo 120\n', { license: { state: 'licensed', may_share: true } }), false);
+  assert.equal(notForDistribution('tempo 120\n', {}), false);
+  assert.equal(notForDistribution(undefined, undefined), false);
 });
 
 test('provenance: a stored program is its canonical text and its pinned `# from:` lines, no other comment (refs::pinned)', () => {

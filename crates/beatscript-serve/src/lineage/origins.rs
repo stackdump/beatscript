@@ -51,11 +51,18 @@ pub struct ParentRef {
     /// The take a split stem came from.
     pub of: String,
     pub verdict: String,
+    /// Its licence record as the line gave it (`license=`: a state or an SPDX id), "" for none.
+    pub license: String,
 }
 
 impl ParentRef {
     pub fn is_audio(&self) -> bool {
         self.id.starts_with("sha256:")
+    }
+
+    /// The licence record, when the line gave one that reads.
+    pub fn license_record(&self) -> Option<djlive::tree::LicenseRecord> {
+        Some(self.license.as_str()).filter(|l| !l.is_empty()).and_then(|l| djlive::tree::LicenseRecord::parse(l).ok())
     }
 }
 
@@ -66,6 +73,8 @@ pub struct Origins {
     pub parents: Vec<ParentRef>,
     pub variety: String,
     pub verdict: String,
+    /// `#! distribution: none`.
+    pub no_distribution: bool,
 }
 
 fn s(v: &Value, k: &str) -> String {
@@ -84,7 +93,7 @@ fn strs(v: &Value, k: &str, allowed: &[&str]) -> Vec<String> {
 
 impl Origins {
     pub fn is_empty(&self) -> bool {
-        self.roots.is_empty() && self.parents.is_empty() && self.variety.is_empty() && self.verdict.is_empty()
+        self.roots.is_empty() && self.parents.is_empty() && self.variety.is_empty() && self.verdict.is_empty() && !self.no_distribution
     }
 
     /// The lineage of a text's header lines (djlive::tree::read: the well-formed lines only).
@@ -133,6 +142,7 @@ impl Origins {
             }
             let of = s(p, "of");
             let verdict = s(p, "verdict");
+            let license = s(p, "license");
             o.parents.push(ParentRef {
                 id,
                 kind,
@@ -140,6 +150,7 @@ impl Origins {
                 stems: strs(p, "stems", &djlive::ace::STEMS),
                 of: if djlive::tree::is_sha256(&of) { of } else { String::new() },
                 verdict: if djlive::tree::VERDICTS.contains(&verdict.as_str()) { verdict } else { String::new() },
+                license: if djlive::tree::LicenseRecord::parse(&license).is_ok() { license } else { String::new() },
             });
         }
         let variety = s(v, "variety");
@@ -150,6 +161,7 @@ impl Origins {
         if djlive::tree::VERDICTS.contains(&verdict.as_str()) {
             o.verdict = verdict;
         }
+        o.no_distribution = s(v, "distribution") == "none";
         o
     }
 
@@ -186,6 +198,9 @@ impl Origins {
                 if !p.verdict.is_empty() {
                     m["verdict"] = json!(p.verdict);
                 }
+                if !p.license.is_empty() {
+                    m["license"] = json!(p.license);
+                }
                 m
             })
             .collect();
@@ -195,6 +210,9 @@ impl Origins {
         }
         if !self.verdict.is_empty() {
             m["verdict"] = json!(self.verdict);
+        }
+        if self.no_distribution {
+            m["distribution"] = json!("none");
         }
         m
     }
