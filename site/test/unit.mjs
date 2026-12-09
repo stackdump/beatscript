@@ -3727,7 +3727,28 @@ test('docs.js and docs.css read the old data-btw blocks beside data-beatscript o
   assert.ok(css.includes('.code[data-beatscript] .lang, .code[data-btw] .lang'));
 });
 
-const { provenanceLine, provenanceLines, storedText: provenanceStoredText } = await J('provenance-model.js');
+const { provenanceLine, provenanceLines, lineageLines, storedText: provenanceStoredText } = await J('provenance-model.js');
+
+test('provenance: a stored program carries its lineage header lines in its header block, and no other header line', () => {
+  const a = 'z4EBG9j9np3XWihrjc8J6Pm3UaJtbMRqxCyT5QtXK87KVFexdQh';
+  const stem = `sha256:${'b'.repeat(64)}`;
+  const text = `#! beatscript 2\n#! name: my secret plan\n#!   root:   ace prompt="dusty breakbeat" seed=7\n#! from: ${stem} kind=split stem=drums\n#! station: ${a} track 2\n#! from: next(${a}) seed=+1\n#! from: ${a} kind=cut contributes=parts\n#! variety: night\n#! verdict: star\n#! genre: techno\ntempo 124\n#! root: ${a}\n`;
+  assert.deepEqual(lineageLines(text), [
+    '#! root: ace prompt="dusty breakbeat" seed=7',
+    `#! from: ${stem} kind=split stem=drums`,
+    `#! from: ${a} kind=cut contributes=parts`,
+    '#! variety: night',
+    '#! verdict: star',
+  ], 'the header block only: not a station line, not the root line below the program');
+  const canonical = '#! beatscript 2\ntempo 124\n';
+  const sent = provenanceStoredText(canonical, [], text);
+  assert.equal(sent, `#! beatscript 2\n${lineageLines(text).join('\n')}\ntempo 124\n`, 'after the version line, which stays first');
+  assert.ok(!sent.includes('secret') && !sent.includes('techno') && !sent.includes('station'), 'no other header line leaves the page');
+  // a BeatScript 1 canonical text has no version line: the lines open it
+  assert.equal(provenanceStoredText('tempo 124\n', [], '#! variety: night\ntempo 124\n'), '#! variety: night\ntempo 124\n');
+  assert.equal(provenanceStoredText(canonical, [], '#! name: x\ntempo 124\n'), canonical, 'no lineage: the canonical text alone');
+  assert.deepEqual(lineageLines(undefined), []);
+});
 
 test('provenance: a stored program is its canonical text and its pinned `# from:` lines, no other comment (refs::pinned)', () => {
   const pin = 'z4EBG9jBATRr9XWGL7beKXF7dm5Je1rPzaSymt6pvg12kd1nqHf';

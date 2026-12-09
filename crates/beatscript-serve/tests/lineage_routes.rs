@@ -85,3 +85,38 @@ async fn tree_compare_and_api() {
     let (s, _, _) = get(&app, "/p/not-a-cid/tree", None).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
 }
+
+/// A program stored with lineage header lines (through the gate, as every write path stores): its tree, page and JSON-LD show
+/// its ACE-prompt root, its stem, the cross and its variety in the lineage terms; its BeatScript root's tree shows it
+/// grown from it.
+#[tokio::test]
+async fn a_cross_shows_its_roots_and_stems() {
+    let d = tempfile::tempdir().unwrap();
+    let store = |text: &str| {
+        let a = beatscript_serve::gate::admit(text, "", "").unwrap();
+        beatscript_serve::gate::write_program(d.path(), &a, json!({}), |v| v.to_string()).unwrap();
+        a.cid().to_string()
+    };
+    let root = store("#! beatscript 2\ntempo 124\nkey am\ndeck A: kick x ~ x ~ | bass a1 ~ c2 ~\n");
+    let other = store("#! beatscript 2\ntempo 120\nkey am\ndeck A: kick x ~ ~ ~ | bass a1 ~ ~ ~\n");
+    let stem = format!("sha256:{}", "b".repeat(64));
+    let leaf = store(&format!(
+        "#! beatscript 2\n#! name: night market\n#! root: ace prompt=\"dusty breakbeat\" seed=7\n#! from: {stem} kind=split stem=drums\n#! from: {root} kind=cut contributes=parts\n#! from: {other} kind=graft\n#! variety: night\ntempo 126\nkey am\ndeck A: kick x ~ x ~ | bass a1 ~ c2 ~\n"
+    ));
+    let app = router(Arc::new(Lineage::new(d.path(), Vec::new())), ORIGIN);
+    let (st, _, body) = get(&app, &format!("/p/{leaf}/tree.jsonld"), None).await;
+    assert_eq!(st, StatusCode::OK);
+    let doc: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(doc["crosses"], json!([leaf]));
+    assert_eq!(doc["stems"], json!([stem]));
+    assert!(doc["roots"][0].as_str().unwrap().starts_with("sha256:"));
+    let me = &doc["programs"][0];
+    assert!(me["@type"].as_array().unwrap().contains(&json!("ns:Cross")));
+    assert_eq!(me["prov:wasDerivedFrom"].as_array().unwrap().len(), 3);
+    assert_eq!(me["variety"], "night");
+    let (_, _, html) = get(&app, &format!("/p/{leaf}/tree"), Some("text/html")).await;
+    assert!(html.contains("ACE prompt") && html.contains("dusty breakbeat") && html.contains("a cross of 3"), "{html}");
+    let (_, _, body) = get(&app, &format!("/p/{root}/tree.jsonld"), None).await;
+    let doc: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(doc["grown"], json!([leaf]));
+}

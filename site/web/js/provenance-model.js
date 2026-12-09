@@ -2,8 +2,9 @@
 // its canonical text (what the CID is of) with its provenance lines after it, and no other comment. A provenance line says
 // where written-out notes came from and the CID that pins them (docs/beatscript/ext-ffi.md, "Saved"): eject's `# from: <call> -> <cid>`,
 // or expand's `# from <cid>.<section>` over a section it borrowed. The server keeps them as meta.based_on; comments are not in
-// the CID, so the CID stays the canonical text's. Doc comments, `#!` header lines and every other comment stay on the device (a BeatScript 2
-// text's version line is not a comment: it is the canonical text's first line, in the CID, so it is sent first).
+// the CID, so the CID stays the canonical text's. Its lineage header lines are sent too (`lineageLines`, below). Doc comments, the other
+// `#!` header lines and every other comment stay on the device (a BeatScript 2 text's version line is not a comment: it is the
+// canonical text's first line, in the CID, so it is sent first).
 //
 // The rule is djlive refs::pinned's (the server applies it again to what it is sent), read from the comments `fmt` answers
 // (`comments`: each comment's text, its `#` marks stripped and trimmed).
@@ -48,10 +49,40 @@ export function provenanceLines(comments) {
   return out;
 }
 
-/** The text to store: the canonical text, then a `# from: <call> -> <cid>` line for each provenance line (none: the canonical text). */
-export function storedText(canonical, comments) {
+// The lineage header lines (docs/BEATSCRIPT.md, "Lineage"; djlive tree.rs): `#! root:`, `#! from:`, `#! variety:`, `#! verdict:` in the
+// text's header block (its leading `#!` lines), which say where the program grew from. They are provenance too, the tree the
+// server shows, and are sent with it; a station's own `#! from: next(<cid>) <step>` line is not one, and no other header line
+// (a name, a genre, a note) is sent.
+const LINEAGE_KEYS = ['root', 'from', 'variety', 'verdict'];
+
+/** The lineage header lines of a text's header block, as `#! key: value` lines, in order, each once. */
+export function lineageLines(text) {
+  const out = [];
+  if (typeof text !== 'string') return out;
+  for (const raw of text.replace(/^\uFEFF/, '').split('\n')) {
+    const t = raw.replace(/\r$/, '').trimEnd();
+    if (!t.startsWith('#!')) break;
+    const m = /^#!\s*([A-Za-z-]+)\s*:\s*(.*)$/.exec(t);
+    if (!m || !LINEAGE_KEYS.includes(m[1])) continue;
+    const value = m[2].trim();
+    if (!value || (m[1] === 'from' && value.startsWith('next('))) continue;
+    const line = `#! ${m[1]}: ${value}`;
+    if (!out.includes(line)) out.push(line);
+  }
+  return out;
+}
+
+/** The text to store: the canonical text with the text's lineage header lines in its header block (after the version line,
+ *  which stays first), then a `# from: <call> -> <cid>` line for each provenance line (none of either: the canonical text). */
+export function storedText(canonical, comments, text) {
   const lines = provenanceLines(comments);
-  if (!lines.length) return canonical;
-  const head = canonical.endsWith('\n') ? canonical : `${canonical}\n`;
+  const lineage = lineageLines(text);
+  if (!lines.length && !lineage.length) return canonical;
+  let head = canonical.endsWith('\n') ? canonical : `${canonical}\n`;
+  if (lineage.length) {
+    const block = lineage.map((l) => `${l}\n`).join('');
+    const first = head.indexOf('\n');
+    head = /^#!\s*(beatscript|btw)\b/.test(head) ? head.slice(0, first + 1) + block + head.slice(first + 1) : block + head;
+  }
   return head + lines.map((l) => `# from: ${l}\n`).join('');
 }

@@ -1164,7 +1164,8 @@ export class App {
   /**
    * What the page sends to store the program `text` (whose CID and canonical text `report` gives): the canonical text with
    * the text's provenance lines after it (`# from: <call> -> <cid>`: provenance-model.js), which the server keeps as
-   * meta.based_on, and no other comment (doc comments, `#!` lines and the rest stay here). The same CID; the canonical text
+   * meta.based_on, and its lineage header lines (`#! root:`, `#! from:`, `#! variety:`, `#! verdict:`) in its header block, which it
+   * keeps as meta.lineage; no other comment (doc comments, the other `#!` lines and the rest stay here). The same CID; the canonical text
    * alone when the text does not read or is not that program.
    */
   storedText(report, text) {
@@ -1173,7 +1174,7 @@ export class App {
     try { f = this.beatscript.fmt(text); } catch { return report.canonical; }
     // fmt upgrades a BeatScript 1 text (its cid is then the BeatScript 2 one, from_cid the text's own): the comments are the same
     if (!f || !f.ok || (f.cid !== report.cid && f.from_cid !== report.cid)) return report.canonical;
-    return storedText(report.canonical, f.comments);
+    return storedText(report.canonical, f.comments, text);
   }
 
   async ensureStored(report, text) {
@@ -1183,7 +1184,7 @@ export class App {
     this.stored.add(report.cid);
     // streaming is the server rendering the program, so the server keeps it: say so once per visitor (the `storeNoted`
     // preference; an example is the server's own), in one line, with what that means a link away (/authorship: public, CC0,
-    // found by its CID, its `# from:` lines and no other comment; a program marked #! visibility: private is never sent)
+    // found by its CID, its `# from:` and lineage lines and no other comment; a program marked #! visibility: private is never sent)
     if (!this._toldStored && prefGet('storeNoted') !== '1' && !this.examples.some((e) => e.cid === report.cid)) {
       this._toldStored = true;
       prefSet('storeNoted', '1');

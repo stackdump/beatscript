@@ -21,6 +21,13 @@
 //! expansion, or its recipes, among its programs. An expansion's sources are its recipe's, which counts them already: they are
 //! not counted again for curation.
 //!
+//! **Lineage header lines** (djlive::tree; docs/BEATSCRIPT.md, "Lineage"): a program's `#! root:`, `#! from:`, `#! variety:` and
+//! `#! verdict:` lines, which the gate keeps in `meta.lineage` (they are never in the CID). A `from:` parent is a parent edge of its
+//! kind: the first `kind=fork` program is its `forked_from` when the meta names none; every other program parent is an edge
+//! [`Tree::grown`] reads from the parent's side; audio parents (takes and split stems, `sha256:`) and ACE-prompt roots are
+//! [`Material`] nodes; a program with two or more parents is a cross; the programs that name one root are in one tree
+//! ([`Tree::kin`]), and grouped by `variety`. The JSON-LD speaks the lineage terms ([`origins`]).
+//!
 //! The store is append-only (first write wins), so the index grows by reading only the files it has not seen, at most
 //! every [`RESCAN`], and a pair's diff, once computed, is kept.
 //!
@@ -31,6 +38,7 @@
 //! ([`Node::renamed_to`], [`Node::renamed_from`]). An example written in BeatScript 2 is also known by its legacy CID, so a
 //! program forked from an example before the rename still has its parent.
 
+pub mod origins;
 pub mod page;
 pub mod routes;
 
@@ -42,6 +50,8 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Map, Value};
 
 pub use routes::router;
+
+use origins::{Material, Origins};
 
 /// How old the index may be before it reads the store directory again.
 pub const RESCAN: Duration = Duration::from_secs(30);
@@ -91,6 +101,8 @@ struct Entry {
     expands_to: String,
     /// A stored expansion's recipe (`expanded_from`): its bases are what the recipe wrote out into it.
     expanded_from: String,
+    /// Its lineage header lines (`meta.lineage`, else its kept formatted text's).
+    origins: Origins,
 }
 
 /// How often public programs draw on a CID or a call: the curation signal (roadmap 6670): what is imported, called and vendored
@@ -136,6 +148,12 @@ pub struct Node {
     pub expanded_from_cut: bool,
     /// A stored expansion's sources: each reference its recipe wrote out into it, and the CID it is pinned to.
     pub based_on: Vec<(String, Option<String>)>,
+    /// Its lineage header lines, cut to what may be shown: a program root or parent that is not public is left out.
+    pub origins: Origins,
+    /// A `from:` program parent is not shown (not public, or not stored here).
+    pub parents_hidden: bool,
+    /// Programs that grew from it by an edge that is not its `forked_from` (a cut, a graft, a second fork) and may be shown.
+    pub grown_count: usize,
 }
 
 impl Node {
@@ -164,15 +182,28 @@ pub struct Change {
     pub report: Value,
 }
 
-/// One edge of a tree: `to` was forked from `from` (or, [`Edge::renamed`], is `from` renamed).
+/// One edge of a tree: `to` was forked from `from` (or, [`Edge::renamed`], is `from` renamed; or grew from it by the lineage
+/// edge [`Edge::kind`] says).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Edge {
     pub from: String,
     pub to: String,
     /// `to` is the BeatScript 2 twin of `from`: the change is [`RENAMED_LABEL`], not a diff.
     pub renamed: bool,
-    /// None: not computed yet (more than [`MAX_NEW_DIFFS`] new edges in one look), or the pair did not compile.
+    /// None: not computed yet (more than [`MAX_NEW_DIFFS`] new edges in one look), the pair did not compile, or `from` is audio.
     pub change: Option<Change>,
+    /// How `to` grew from `from` (djlive::tree::KINDS): `fork` for a `forked_from` edge, else its `from:` line's kind.
+    pub kind: String,
+    /// What `from` gives `to` (its `from:` line's `contributes=`), the stems it names and the curator's verdict on it.
+    pub contributes: Vec<String>,
+    pub stems: Vec<String>,
+    pub verdict: String,
+}
+
+impl Edge {
+    fn plain(from: String, to: String, renamed: bool, change: Option<Change>) -> Edge {
+        Edge { from, to, renamed, change, kind: "fork".into(), contributes: Vec::new(), stems: Vec::new(), verdict: String::new() }
+    }
 }
 
 /// The family tree of one program.
@@ -188,6 +219,15 @@ pub struct Tree {
     pub edges: Vec<Edge>,
     /// The root's stored expansion, or the recipes it is the expansion of, that may be shown.
     pub expansions: Vec<Node>,
+    /// The root's `from:` program parents other than its `forked_from` (a cross has two or more parents), that may be shown.
+    pub parents: Vec<Node>,
+    /// The programs its `root:` lines name, that may be shown.
+    pub roots: Vec<Node>,
+    /// The programs that grew from the root by a lineage edge other than a `forked_from` (a cut, a graft: the crosses it went
+    /// into), and the programs that name it as their root.
+    pub grown: Vec<Node>,
+    /// The other programs in the root's trees: those whose `root:` lines name a root it names.
+    pub kin: Vec<Node>,
     /// The parent the rights name is not shown (not public, not stored here, or the chain is longer than the cap).
     pub ancestors_cut: bool,
     /// More forks or siblings than the caps.
@@ -205,6 +245,24 @@ struct Index {
     referenced: HashMap<String, (BTreeSet<String>, BTreeSet<String>)>,
     /// A stored expansion's CID -> the recipes that expand to it (from either side's meta).
     recipes: HashMap<String, BTreeSet<String>>,
+    /// A program parent's CID -> the public files whose `from:` lines name it, other than as their `forked_from`.
+    grown: HashMap<String, BTreeSet<String>>,
+    /// A root's id (a CID or an ACE prompt's `sha256:`) -> the public files whose `root:` lines name it.
+    rooted: HashMap<String, BTreeSet<String>>,
+}
+
+impl Index {
+    /// The lineage edges of one public program into the index.
+    fn add_origins(&mut self, cid: &str, forked_from: &str, o: &Origins) {
+        for p in &o.parents {
+            if is_cid(&p.id) && p.id != forked_from {
+                self.grown.entry(p.id.clone()).or_default().insert(cid.to_string());
+            }
+        }
+        for r in &o.roots {
+            self.rooted.entry(r.id.clone()).or_default().insert(cid.to_string());
+        }
+    }
 }
 
 pub struct Lineage {
@@ -284,18 +342,36 @@ fn read_file(path: &Path, cid: &str) -> Option<Entry> {
     let notes: Vec<String> = m.get("based_on").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(|l| format!("from: {l}")).collect()).unwrap_or_default();
     let bases = djlive::refs::based_on(text, &notes).into_iter().map(|b| (b.call, b.cid, b.how)).collect();
     let cid_or_none = |k: &str| Some(s(k)).filter(|c| is_cid(c) && c != cid).unwrap_or_default();
+    let origins = entry_origins(m, v.get("formatted").and_then(Value::as_str), cid);
+    // a `#! from: <cid> kind=fork` line is the program's fork parent when the meta names none
+    let forked = if is_cid(&forked) { forked } else { origins.parents.iter().find(|p| p.kind == "fork" && is_cid(&p.id)).map(|p| p.id.clone()).unwrap_or_default() };
     Some(Entry {
         name: s("name"),
         license: s("license"),
         author: s("author"),
-        forked_from: if is_cid(&forked) { forked } else { String::new() },
+        forked_from: forked,
         credits,
         created: s("created"),
         renamed,
         bases,
         expands_to: cid_or_none("expands_to"),
         expanded_from: cid_or_none("expanded_from"),
+        origins,
     })
+}
+
+/// A stored file's lineage: its `meta.lineage` (the gate's), else the header lines of the formatted text it keeps. A program is
+/// never its own root or parent.
+fn entry_origins(meta: &Value, formatted: Option<&str>, cid: &str) -> Origins {
+    let mut o = Origins::of_meta(&meta["lineage"]);
+    if o.is_empty() {
+        if let Some(f) = formatted {
+            o = Origins::of_text(f);
+        }
+    }
+    o.roots.retain(|r| r.id != cid);
+    o.parents.retain(|p| p.id != cid);
+    o
 }
 
 impl Lineage {
@@ -321,6 +397,9 @@ impl Lineage {
         // written, so its own `# from:` lines say what it vendored)
         let mut ix = Index::default();
         for (cid, e) in &examples {
+            let o = entry_origins(&Value::Null, Some(e.text.as_str()), cid);
+            let fork = o.parents.iter().find(|p| p.kind == "fork" && is_cid(&p.id)).map(|p| p.id.clone()).unwrap_or_default();
+            ix.add_origins(cid, &fork, &o);
             let notes: Vec<String> = djlive::refs::from_lines(&e.text).into_iter().map(|l| format!("from: {l}")).collect();
             for b in djlive::refs::based_on(&e.text, &notes) {
                 for k in std::iter::once(b.call).chain(b.cid) {
@@ -363,6 +442,11 @@ impl Lineage {
                 }
                 if !en.expanded_from.is_empty() {
                     ix.recipes.entry(cid.to_string()).or_default().insert(en.expanded_from.clone());
+                }
+                // a twin's lineage is its old program's: counted once, as the old CID
+                if !en.renamed {
+                    let (f, o) = (en.forked_from.clone(), en.origins.clone());
+                    ix.add_origins(cid, &f, &o);
                 }
                 // an expansion's sources are its recipe's, counted through the recipe; and a twin is not another program drawing on
                 // what the old one draws on: the same music counts once, as the old CID
@@ -415,7 +499,9 @@ impl Lineage {
             return None;
         }
         let (ent, example) = if let Some(ex) = self.examples.get(cid) {
-            (Entry { name: ex.name.clone(), license: ex.license.clone(), ..Entry::default() }, true)
+            let origins = entry_origins(&Value::Null, Some(ex.text.as_str()), cid);
+            let forked_from = origins.parents.iter().find(|p| p.kind == "fork" && is_cid(&p.id)).map(|p| p.id.clone()).unwrap_or_default();
+            (Entry { name: ex.name.clone(), license: ex.license.clone(), forked_from, origins, ..Entry::default() }, true)
         } else {
             let known = self.index.lock().unwrap().files.get(cid).cloned();
             let ent = match known {
@@ -445,6 +531,16 @@ impl Lineage {
         let (expanded_from, expanded_from_cut) = self.recipes_of(cid);
         // (a source that resolves to this very program is its call alone: a program is never based on itself)
         let based_on = if ent.expanded_from.is_empty() { Vec::new() } else { ent.bases.iter().map(|(c, r, _)| (c.clone(), r.clone().filter(|r| r != cid))).collect() };
+        // its lineage, cut to what may be shown: a program root or parent that is not public is not named
+        let mut origins = ent.origins.clone();
+        let before = origins.parents.len();
+        origins.parents.retain(|p| p.is_audio() || p.id == ent.forked_from || self.visible(&p.id));
+        let parents_hidden = origins.parents.len() < before;
+        origins.roots.retain(|r| r.ace.is_some() || self.visible(&r.id));
+        if parent_hidden {
+            origins.parents.retain(|p| p.id != ent.forked_from);
+        }
+        let grown_count = self.grown_of(cid).len();
         Some(Node {
             cid: cid.to_string(),
             name: ent.name,
@@ -466,7 +562,22 @@ impl Lineage {
             expanded_from,
             expanded_from_cut,
             based_on,
+            origins,
+            parents_hidden,
+            grown_count,
         })
+    }
+
+    /// The programs that grew from `cid` by a lineage edge other than their `forked_from`, that may be shown (sorted).
+    fn grown_of(&self, cid: &str) -> Vec<String> {
+        let kids: Vec<String> = self.index.lock().unwrap().grown.get(cid).map(|s| s.iter().cloned().collect()).unwrap_or_default();
+        kids.into_iter().filter(|k| self.shown(k)).collect()
+    }
+
+    /// The programs whose `root:` lines name `id` (a CID or an ACE prompt's `sha256:`), that may be shown (sorted).
+    fn rooted_in(&self, id: &str) -> Vec<String> {
+        let kids: Vec<String> = self.index.lock().unwrap().rooted.get(id).map(|s| s.iter().cloned().collect()).unwrap_or_default();
+        kids.into_iter().filter(|k| self.shown(k)).collect()
     }
 
     /// The recipes that expand to `cid` and may be shown (sorted), at most [`MAX_SIBLINGS`], and whether there are more.
@@ -647,6 +758,52 @@ impl Lineage {
                 }
             }
         }
+        // the lineage: the root's other program parents and the program roots it names, what grew from it (or names it as its
+        // root), and the rest of the trees it is in
+        let mut parents = Vec::new();
+        let mut roots = Vec::new();
+        for p in root.origins.parents.iter().filter(|p| !p.is_audio() && p.id != root.forked_from) {
+            if seen.insert(p.id.clone()) {
+                if let Some(n) = self.node(&p.id) {
+                    parents.push(n);
+                }
+            }
+        }
+        for r in root.origins.roots.iter().filter(|r| r.ace.is_none()) {
+            if seen.insert(r.id.clone()) {
+                if let Some(n) = self.node(&r.id) {
+                    roots.push(n);
+                }
+            }
+        }
+        let mut grown = Vec::new();
+        let mut down: Vec<String> = self.grown_of(cid);
+        down.extend(self.rooted_in(cid));
+        for k in down {
+            if grown.len() >= MAX_FORKS {
+                truncated = true;
+                break;
+            }
+            if seen.insert(k.clone()) {
+                if let Some(n) = self.node(&k) {
+                    grown.push(n);
+                }
+            }
+        }
+        let mut kin = Vec::new();
+        'kin: for r in &root.origins.roots {
+            for k in self.rooted_in(&r.id) {
+                if kin.len() >= MAX_SIBLINGS {
+                    truncated = true;
+                    break 'kin;
+                }
+                if seen.insert(k.clone()) {
+                    if let Some(n) = self.node(&k) {
+                        kin.push(n);
+                    }
+                }
+            }
+        }
         // the edges, each with its change: the chain up, the root's own, the siblings', the forks'
         let mut pairs: Vec<(String, String)> = Vec::new();
         let mut child = cid.to_string();
@@ -668,7 +825,7 @@ impl Lineage {
             .into_iter()
             .map(|(from, to)| {
                 if renamed.contains(&to) {
-                    return Edge { from, to, renamed: true, change: Some(Change::renamed()) };
+                    return Edge::plain(from, to, true, Some(Change::renamed()));
                 }
                 let change = match self.change(&from, &to, false) {
                     Some(c) => c,
@@ -678,9 +835,45 @@ impl Lineage {
                     }
                     None => None,
                 };
-                Edge { from, to, renamed: false, change }
+                Edge::plain(from, to, false, change)
             })
-            .collect();
+            .collect::<Vec<Edge>>();
+        // the lineage edges: into every program shown, from each of its `from:` parents that is in the tree (a program shown, or
+        // audio); a `forked_from` edge already there takes its line's kind and what it says
+        let mut edges = edges;
+        let shown_ids: HashSet<String> = std::iter::once(&root).chain(&ancestors).chain(&siblings).chain(&forks).chain(&parents).chain(&roots).chain(&grown).chain(&kin).map(|n| n.cid.clone()).collect();
+        for n in std::iter::once(&root).chain(&ancestors).chain(&siblings).chain(&forks).chain(&parents).chain(&grown).chain(&kin) {
+            for p in &n.origins.parents {
+                if !(p.is_audio() || shown_ids.contains(&p.id)) {
+                    continue;
+                }
+                let fill = |e: &mut Edge| {
+                    e.kind = p.kind.clone();
+                    e.contributes = p.contributes.clone();
+                    e.stems = p.stems.clone();
+                    e.verdict = p.verdict.clone();
+                };
+                if let Some(e) = edges.iter_mut().find(|e| e.from == p.id && e.to == n.cid) {
+                    fill(e);
+                    continue;
+                }
+                let change = if p.is_audio() {
+                    None
+                } else {
+                    match self.change(&p.id, &n.cid, false) {
+                        Some(c) => c,
+                        None if budget > 0 => {
+                            budget -= 1;
+                            self.change(&p.id, &n.cid, true).flatten()
+                        }
+                        None => None,
+                    }
+                };
+                let mut e = Edge::plain(p.id.clone(), n.cid.clone(), false, change);
+                fill(&mut e);
+                edges.push(e);
+            }
+        }
         // across the other way: the root's expansion, stored beside it, or the recipes it was written out from
         let mut expansions = Vec::new();
         for x in root.expands_to.iter().chain(root.expanded_from.iter()) {
@@ -691,7 +884,7 @@ impl Lineage {
             }
         }
         truncated |= root.expanded_from_cut;
-        Some(Tree { root, ancestors, siblings, forks, edges, expansions, ancestors_cut, truncated })
+        Some(Tree { root, ancestors, siblings, forks, edges, expansions, parents, roots, grown, kin, ancestors_cut, truncated })
     }
 
     /// `a` against `b`: both nodes and the change from a to b. None when either may not be shown.
@@ -731,8 +924,45 @@ fn license_iri(id: &str) -> Option<&'static str> {
 }
 
 impl Node {
+    /// Its parents, each once: its `forked_from` (kind fork, or [`gate::RENAMED`](crate::gate::RENAMED) for a twin) and its
+    /// `from:` lines' (their kind).
+    pub fn parents(&self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
+        if !self.forked_from.is_empty() {
+            let kind = if self.renamed { crate::gate::RENAMED.to_string() } else { self.origins.parents.iter().find(|p| p.id == self.forked_from).map_or("fork".to_string(), |p| p.kind.clone()) };
+            out.push((self.forked_from.clone(), kind));
+        }
+        for p in &self.origins.parents {
+            if !out.iter().any(|(id, _)| *id == p.id) {
+                out.push((p.id.clone(), p.kind.clone()));
+            }
+        }
+        out
+    }
+
+    /// A root (`ns:Root`): it grew from nothing here and names no other root. (A program in a tree is a leaf, `ns:Leaf`.)
+    pub fn is_root(&self) -> bool {
+        self.forked_from.is_empty() && !self.parent_hidden && !self.parents_hidden && self.origins.parents.is_empty() && self.origins.roots.is_empty()
+    }
+
+    /// A cross (`ns:Cross`): two or more parents.
+    pub fn is_cross(&self) -> bool {
+        self.parents().len() >= 2
+    }
+
+    /// The tree its variety is named in: its first root, else `fallback` (the oldest program of the tree it is shown in), else
+    /// itself.
+    fn tree_id<'a>(&'a self, fallback: &'a str) -> &'a str {
+        self.origins.roots.first().map(|r| r.id.as_str()).unwrap_or(if fallback.is_empty() { &self.cid } else { fallback })
+    }
+
     /// The node as a `Program` (the `<beatscript-view>` block's terms, without the text), with its page and tree.
     pub fn json_ld(&self, origin: &str) -> Value {
+        self.json_ld_in(origin, "")
+    }
+
+    /// [`Node::json_ld`], its variety named in the tree `fallback` when it names no root.
+    pub fn json_ld_in(&self, origin: &str, fallback: &str) -> Value {
         let mut m = Map::new();
         m.insert("@id".into(), json!(self.cid));
         m.insert("@type".into(), json!(["Program", "MusicComposition"]));
@@ -805,7 +1035,85 @@ impl Node {
                 .collect();
             m.insert("isBasedOn".into(), Value::Array(items));
         }
+        self.lineage_ld(origin, fallback, &mut m);
         Value::Object(m)
+    }
+
+    /// Its lineage in the lineage terms: `ns:Root` or `ns:Leaf` (and `ns:Cross`), `ns:inTree`, `prov:wasDerivedFrom` and
+    /// the kind's own edge property for each parent, the qualified edges, `ns:inVariety`, `ns:verdict`.
+    fn lineage_ld(&self, origin: &str, fallback: &str, m: &mut Map<String, Value>) {
+        let mut types = vec!["Program", "MusicComposition", "ns:LineageNode", if self.is_root() { "ns:Root" } else { "ns:Leaf" }];
+        if self.is_cross() {
+            types.push("ns:Cross");
+        }
+        m.insert("@type".into(), json!(types));
+        if self.is_root() {
+            m.insert("ns:originKind".into(), origins::concept("origin", "beatscript"));
+            m.insert("ns:originId".into(), json!(self.cid));
+            m.insert("ns:inTree".into(), json!([{"@id": self.cid}]));
+        } else if !self.origins.roots.is_empty() {
+            m.insert("ns:inTree".into(), Value::Array(self.origins.roots.iter().map(|r| json!({"@id": r.id})).collect()));
+        }
+        let parents = self.parents();
+        if !parents.is_empty() {
+            m.insert("prov:wasDerivedFrom".into(), Value::Array(parents.iter().map(|(id, _)| json!({"@id": id})).collect()));
+        }
+        let mut by_prop: Vec<(&'static str, Vec<Value>)> = Vec::new();
+        let mut edges = Vec::new();
+        for (id, kind) in parents.iter().filter(|(_, k)| k != crate::gate::RENAMED) {
+            let prop = origins::edge_property(kind);
+            match by_prop.iter_mut().find(|(p, _)| *p == prop) {
+                Some((_, v)) => v.push(json!({"@id": id})),
+                None => by_prop.push((prop, vec![json!({"@id": id})])),
+            }
+            let mut e = Map::new();
+            e.insert("@type".into(), json!([origins::edge_class(kind), "ns:LineageEdge", "prov:Derivation"]));
+            e.insert("ns:fromNode".into(), json!({"@id": id}));
+            e.insert("ns:madeWith".into(), json!({"@id": "concept:maker-beatscript"}));
+            if let Some(p) = self.origins.parents.iter().find(|p| p.id == *id) {
+                if !p.contributes.is_empty() {
+                    e.insert("ns:contributes".into(), Value::Array(p.contributes.iter().map(|c| origins::concept("contribution", c)).collect()));
+                }
+                let mut params = Map::new();
+                params.insert("kind".into(), json!(p.kind));
+                if !p.stems.is_empty() {
+                    params.insert("stems".into(), json!(p.stems));
+                }
+                if !p.of.is_empty() {
+                    params.insert("of".into(), json!(p.of));
+                }
+                e.insert("ns:parameters".into(), json!(Value::Object(params).to_string()));
+            }
+            if is_cid(id) {
+                e.insert("@id".into(), json!(compare_url(origin, id, &self.cid)));
+            }
+            edges.push(Value::Object(e));
+        }
+        for (prop, ids) in by_prop {
+            m.insert(prop.into(), Value::Array(ids));
+        }
+        if !edges.is_empty() {
+            m.insert("ns:hasEdge".into(), Value::Array(edges));
+        }
+        if !self.origins.variety.is_empty() {
+            m.insert("variety".into(), json!(self.origins.variety));
+            m.insert("ns:inVariety".into(), json!({"@id": origins::variety_iri(&tree_iri(origin, self.tree_id(fallback)), &self.origins.variety)}));
+        }
+        if !self.origins.verdict.is_empty() {
+            m.insert("ns:verdict".into(), origins::concept("verdict", &self.origins.verdict));
+        }
+        if self.grown_count > 0 {
+            m.insert("grownCount".into(), json!(self.grown_count));
+        }
+    }
+}
+
+/// A tree's IRI: a program root's tree page, or (an ACE-prompt root has no page) `{origin}/tree/sha256:…`.
+pub fn tree_iri(origin: &str, id: &str) -> String {
+    if is_cid(id) {
+        tree_url(origin, id)
+    } else {
+        format!("{origin}/tree/{id}")
     }
 }
 
@@ -829,10 +1137,26 @@ impl Change {
 impl Edge {
     pub fn json_ld(&self, origin: &str) -> Value {
         let mut m = Map::new();
-        m.insert("@type".into(), json!("Derivation"));
+        let class = if self.renamed { "Derivation" } else { origins::edge_class(&self.kind) };
+        m.insert("@type".into(), if self.renamed { json!(["Derivation", "prov:Derivation"]) } else { json!(["Derivation", "prov:Derivation", "ns:LineageEdge", class]) });
         m.insert("from".into(), json!(self.from));
         m.insert("to".into(), json!(self.to));
-        m.insert("compare".into(), json!(compare_url(origin, &self.from, &self.to)));
+        if is_cid(&self.from) {
+            m.insert("@id".into(), json!(compare_url(origin, &self.from, &self.to)));
+            m.insert("compare".into(), json!(compare_url(origin, &self.from, &self.to)));
+        }
+        if !self.renamed {
+            m.insert("kind".into(), json!(self.kind));
+        }
+        if !self.contributes.is_empty() {
+            m.insert("contributes".into(), json!(self.contributes));
+        }
+        if !self.stems.is_empty() {
+            m.insert("stems".into(), json!(self.stems));
+        }
+        if !self.verdict.is_empty() {
+            m.insert("verdict".into(), json!(self.verdict));
+        }
         if self.renamed {
             m.insert("derivation".into(), json!(crate::gate::RENAMED));
             m.insert("isBasedOn".into(), json!({"@id": self.from, "derivation": crate::gate::RENAMED}));
@@ -858,13 +1182,20 @@ impl Tree {
     pub fn json_ld(&self, origin: &str) -> Value {
         let ids = |v: &[Node]| v.iter().map(|n| json!(n.cid)).collect::<Vec<_>>();
         let direct: Vec<Value> = self.forks.iter().filter(|n| n.forked_from == self.root.cid).map(|n| json!(n.cid)).collect();
-        let mut programs = vec![self.root.json_ld(origin)];
-        programs.extend(self.ancestors.iter().rev().map(|n| n.json_ld(origin)));
-        programs.extend(self.siblings.iter().map(|n| n.json_ld(origin)));
-        programs.extend(self.forks.iter().map(|n| n.json_ld(origin)));
-        programs.extend(self.expansions.iter().map(|n| n.json_ld(origin)));
+        // a variety with no root line is named in the oldest program of this tree
+        let oldest = self.ancestors.last().map_or(self.root.cid.as_str(), |a| a.cid.as_str());
+        let ld = |n: &Node| n.json_ld_in(origin, oldest);
+        let mut programs = vec![ld(&self.root)];
+        programs.extend(self.ancestors.iter().rev().map(ld));
+        programs.extend(self.siblings.iter().map(ld));
+        programs.extend(self.forks.iter().map(ld));
+        programs.extend(self.expansions.iter().map(ld));
+        programs.extend(self.parents.iter().map(ld));
+        programs.extend(self.roots.iter().map(ld));
+        programs.extend(self.grown.iter().map(ld));
+        programs.extend(self.kin.iter().map(ld));
         let mut m = Map::new();
-        m.insert("@context".into(), json!([SCHEMA, "https://schema.org"]));
+        m.insert("@context".into(), json!([SCHEMA, "https://schema.org", origins::context()]));
         m.insert("@type".into(), json!("Lineage"));
         m.insert("@id".into(), json!(tree_url(origin, &self.root.cid)));
         m.insert("program".into(), json!(self.root.cid));
@@ -876,6 +1207,23 @@ impl Tree {
         m.insert("forks".into(), Value::Array(direct));
         m.insert("programs".into(), Value::Array(programs));
         m.insert("derivations".into(), Value::Array(self.edges.iter().map(|e| e.json_ld(origin)).collect()));
+        // the lineage: where the root's trees start, its parents (programs and audio), what grew from it, the rest of its trees,
+        // the crosses and varieties among all of them, and the material (ACE-prompt roots, takes, split stems) they name
+        let all: Vec<&Node> = self.all();
+        let mut roots: Vec<Value> = Vec::new();
+        if self.root.is_root() {
+            roots.push(json!(self.root.cid));
+        }
+        roots.extend(self.root.origins.roots.iter().map(|r| json!(r.id)));
+        m.insert("roots".into(), Value::Array(roots));
+        m.insert("parents".into(), Value::Array(self.root.parents().into_iter().map(|(id, _)| json!(id)).collect()));
+        m.insert("grown".into(), Value::Array(ids(&self.grown)));
+        m.insert("kin".into(), Value::Array(ids(&self.kin)));
+        let material = self.material();
+        m.insert("stems".into(), Value::Array(material.iter().filter(|x| x.class != "ns:Root").map(|x| json!(x.id)).collect()));
+        m.insert("crosses".into(), Value::Array(all.iter().filter(|n| n.is_cross()).map(|n| json!(n.cid)).collect()));
+        m.insert("varieties".into(), Value::Array(self.varieties(origin, oldest)));
+        m.insert("material".into(), Value::Array(material.iter().map(Material::json_ld).collect()));
         if self.ancestors_cut {
             m.insert("ancestorsCut".into(), json!(true));
         }
@@ -885,9 +1233,113 @@ impl Tree {
         Value::Object(m)
     }
 
-    /// The edge into `cid`, when the tree has one.
+    /// The edge into `cid`, when the tree has one (its `forked_from` edge first).
     pub fn edge_to(&self, cid: &str) -> Option<&Edge> {
-        self.edges.iter().find(|e| e.to == cid)
+        self.edges.iter().find(|e| e.to == cid && e.kind == "fork").or_else(|| self.edges.iter().find(|e| e.to == cid))
+    }
+
+    /// Every edge into `cid`.
+    pub fn edges_to<'a>(&'a self, cid: &'a str) -> impl Iterator<Item = &'a Edge> + 'a {
+        self.edges.iter().filter(move |e| e.to == cid)
+    }
+
+    /// Every program the tree shows, each once: the root, its ancestors, siblings, forks, expansions, parents, roots, what grew
+    /// from it and its kin.
+    pub fn all(&self) -> Vec<&Node> {
+        let mut seen = HashSet::new();
+        std::iter::once(&self.root)
+            .chain(&self.ancestors)
+            .chain(&self.siblings)
+            .chain(&self.forks)
+            .chain(&self.expansions)
+            .chain(&self.parents)
+            .chain(&self.roots)
+            .chain(&self.grown)
+            .chain(&self.kin)
+            .filter(|n| seen.insert(n.cid.clone()))
+            .collect()
+    }
+
+    /// The material the tree's programs name: their ACE-prompt roots (`ns:Root`), and the audio they grew from: a take
+    /// (`ns:Take`, `ns:takeOf` the program's ACE root), a split stem (`ns:SplitStem`, `ns:splitOf` the take `of=` names, which is a
+    /// take too), other audio (`ns:LineageStem`). Each once, in the order first named, its stems and verdicts gathered.
+    pub fn material(&self) -> Vec<Material> {
+        let mut out: Vec<Material> = Vec::new();
+        fn add(out: &mut Vec<Material>, x: Material) {
+            match out.iter_mut().find(|m| m.id == x.id) {
+                Some(m) => {
+                    // a more precise class wins (a take or split stem over a plain stem), and what it grew from once known
+                    if m.class == "ns:LineageStem" {
+                        m.class = x.class;
+                    }
+                    if m.grew_from.is_none() {
+                        m.grew_from = x.grew_from;
+                    }
+                    if m.in_tree.is_empty() {
+                        m.in_tree = x.in_tree;
+                    }
+                    for s in x.stems {
+                        if !m.stems.contains(&s) {
+                            m.stems.push(s);
+                        }
+                    }
+                    for v in x.verdicts {
+                        if !m.verdicts.contains(&v) {
+                            m.verdicts.push(v);
+                        }
+                    }
+                }
+                None => out.push(x),
+            }
+        }
+        for n in self.all() {
+            for r in n.origins.roots.iter().filter(|r| r.ace.is_some()) {
+                add(&mut out, Material { id: r.id.clone(), class: "ns:Root", grew_from: None, ace: r.ace.clone(), stems: Vec::new(), verdicts: Vec::new(), in_tree: r.id.clone() });
+            }
+            let ace = n.origins.ace_root().map(|r| r.id.clone()).unwrap_or_default();
+            let take_of = |id: &str| Material { id: id.to_string(), class: "ns:Take", grew_from: (!ace.is_empty()).then(|| ("ns:takeOf", ace.clone())), ace: None, stems: Vec::new(), verdicts: Vec::new(), in_tree: ace.clone() };
+            for p in n.origins.parents.iter().filter(|p| p.is_audio()) {
+                let verdicts: Vec<String> = (!p.verdict.is_empty()).then(|| p.verdict.clone()).into_iter().collect();
+                let x = match p.kind.as_str() {
+                    "take" => Material { stems: p.stems.clone(), verdicts, ..take_of(&p.id) },
+                    "split" => {
+                        if !p.of.is_empty() {
+                            add(&mut out, take_of(&p.of));
+                        }
+                        Material { id: p.id.clone(), class: "ns:SplitStem", grew_from: (!p.of.is_empty()).then(|| ("ns:splitOf", p.of.clone())), ace: None, stems: p.stems.clone(), verdicts, in_tree: ace.clone() }
+                    }
+                    _ => Material { id: p.id.clone(), class: "ns:LineageStem", grew_from: None, ace: None, stems: p.stems.clone(), verdicts, in_tree: ace.clone() },
+                };
+                add(&mut out, x);
+            }
+        }
+        out
+    }
+
+    /// The varieties among the tree's programs (`ns:Variety`): each name in its tree once, with its members and the fork it grows
+    /// from (`ns:fromFork`: the fork edge into its first member whose parent is not in it).
+    fn varieties(&self, origin: &str, oldest: &str) -> Vec<Value> {
+        let mut out: Vec<(String, String, Vec<String>)> = Vec::new();
+        for n in self.all() {
+            if n.origins.variety.is_empty() {
+                continue;
+            }
+            let iri = origins::variety_iri(&tree_iri(origin, n.tree_id(oldest)), &n.origins.variety);
+            match out.iter_mut().find(|(i, _, _)| *i == iri) {
+                Some((_, _, members)) => members.push(n.cid.clone()),
+                None => out.push((iri, n.origins.variety.clone(), vec![n.cid.clone()])),
+            }
+        }
+        out.into_iter()
+            .map(|(iri, name, members)| {
+                let mut v = json!({"@id": iri, "@type": "ns:Variety", "name": name, "members": members});
+                let fork = self.edges.iter().find(|e| e.kind == "fork" && !e.renamed && members.contains(&e.to) && !members.contains(&e.from) && is_cid(&e.from));
+                if let Some(e) = fork {
+                    v["ns:fromFork"] = json!({"@id": compare_url(origin, &e.from, &e.to)});
+                }
+                v
+            })
+            .collect()
     }
 }
 

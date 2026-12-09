@@ -77,3 +77,72 @@ fn every_program_in_the_repo_keeps_its_cids() {
     }
     assert!(moved.is_empty(), "programs whose CIDs moved:\n{}", moved.join("\n"));
 }
+
+/// Lineage header lines (`#! root:`, `#! from:`, `#! variety:`, `#! verdict:`; djlive::tree) are comments to the language: every
+/// pinned program, with a full set of them written into its header block, has exactly the pin it has without them (its CID, every
+/// net's and song net's, every envelope), and checks as it did. Only the canonical text makes a CID, and it has none of them.
+#[test]
+fn lineage_header_lines_never_move_a_cid() {
+    let path = root().join("crates/beatscript-api/tests/cid-pins.json");
+    let want = JsonValue::parse(&std::fs::read_to_string(&path).expect("tests/cid-pins.json")).unwrap();
+    let want = want.as_object().expect("an object").clone();
+    let a = "z4EBG9j9np3XWihrjc8J6Pm3UaJtbMRqxCyT5QtXK87KVFexdQh";
+    let (take, stem) = (format!("sha256:{}", "a".repeat(64)), format!("sha256:{}", "b".repeat(64)));
+    let lines = format!(
+        "#! root: ace prompt=\"dusty breakbeat, warm rhodes\" model=ace-step-v1-3.5b mode=make seed=7\n#! root: {a}\n\
+         #! from: {stem} kind=split contributes=stems stem=drums of={take} verdict=keep\n#! from: {a} kind=cut contributes=parts,tempo,key\n\
+         #! variety: night\n#! verdict: star\n"
+    );
+    let mut checked = 0;
+    let mut moved = Vec::new();
+    for p in programs() {
+        let rel = p.strip_prefix(root()).unwrap().to_string_lossy().replace('\\', "/");
+        let Some(pinned) = want.get(&rel) else { continue };
+        let text = std::fs::read_to_string(&p).unwrap();
+        // after the version line, which stays first, and before every other line (so inside the header block)
+        let with = match text.split_once('\n') {
+            Some((first, rest)) if first.trim_start().starts_with("#! beatscript") || first.trim_start().starts_with("#! btw") => format!("{first}\n{lines}{rest}"),
+            _ => format!("{lines}{text}"),
+        };
+        let got = pin(&with);
+        if pinned.get("ok") == Some(&JsonValue::Bool(true)) {
+            if &got != pinned {
+                moved.push(format!("{rel}: pinned {} with lineage {}", pinned.js_stringified(), got.js_stringified()));
+            }
+        } else {
+            // a program that does not check has no CID: its pin's envelope is its diagnostics, whose lines move with six more
+            // header lines above them; it must still not check, have no CID and no nets, and have the same errors, the same messages
+            // in the same order (each `lines.lines().count()` lines lower)
+            let same = |k: &str| got.get(k) == pinned.get(k);
+            let errs = |t: &str| -> Vec<String> {
+                let r = JsonValue::parse(&beatscript_api::nets_json(t, true)).unwrap();
+                let ds = r.get("diagnostics").and_then(|d| d.as_array()).cloned().unwrap_or_default();
+                ds.iter().filter(|d| d.get("severity").and_then(|s| s.as_str()) == Some("error")).map(|d| d.get("message").map(|m| m.js_stringified()).unwrap_or_default()).collect()
+            };
+            if !(same("ok") && same("cid") && same("nets") && same("song_nets")) || errs(&with) != errs(&text) || errs(&text).is_empty() {
+                moved.push(format!("{rel}: pinned {} with lineage {} (errors {:?} -> {:?})", pinned.js_stringified(), got.js_stringified(), errs(&text), errs(&with)));
+            }
+        }
+        checked += 1;
+    }
+    assert!(checked >= 40, "checked only {checked} programs");
+    assert!(moved.is_empty(), "lineage header lines moved a pin:\n{}", moved.join("\n"));
+}
+
+/// The worked example of docs/BEATSCRIPT.md "Lineage" (examples/beatscript/lineage-cross.beatscript): it checks, the report's
+/// `tree` reads its two roots and two parents as a cross, and its CID is the one the same text has with no lineage line.
+#[test]
+fn the_lineage_example_is_a_cross_with_the_cid_of_its_music() {
+    let text = std::fs::read_to_string(root().join("examples/beatscript/lineage-cross.beatscript")).unwrap();
+    let bare: String = text.lines().filter(|l| !["#! root:", "#! from:", "#! variety:", "#! verdict:"].iter().any(|k| l.starts_with(k))).map(|l| format!("{l}\n")).collect();
+    assert_ne!(bare, text);
+    assert_eq!(pin(&text), pin(&bare));
+    let r = JsonValue::parse(&beatscript_api::check_json(&text)).unwrap();
+    assert_eq!(r.get("ok"), Some(&JsonValue::Bool(true)), "{}", r.js_stringified());
+    let tree = r.get("tree").expect("a tree for a program with lineage lines");
+    assert_eq!(tree.get("cross"), Some(&JsonValue::Bool(true)));
+    assert_eq!(tree.get("roots").and_then(|v| v.as_array()).map(|a| a.len()), Some(2));
+    assert_eq!(tree.get("from").and_then(|v| v.as_array()).map(|a| a.len()), Some(2));
+    assert_eq!(tree.get("variety").and_then(|v| v.as_str()), Some("night"));
+    assert!(JsonValue::parse(&beatscript_api::check_json(&bare)).unwrap().get("tree").is_none(), "no lineage, no tree");
+}

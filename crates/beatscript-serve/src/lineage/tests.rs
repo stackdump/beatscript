@@ -160,7 +160,7 @@ fn the_document_names_every_node_and_edge() {
     let f = family();
     let t = f.l.tree(&f.root).unwrap();
     let d = t.json_ld("https://beatscript.app");
-    assert_eq!(d["@context"], json!([SCHEMA, "https://schema.org"]));
+    assert_eq!(d["@context"], json!([SCHEMA, "https://schema.org", {"ns": "https://beatscript.app/ontology/ns#", "concept": "https://beatscript.app/ontology/concept/", "prov": "http://www.w3.org/ns/prov#"}]));
     assert_eq!(d["@type"], "Lineage");
     assert_eq!(d["@id"], json!(format!("https://beatscript.app/p/{}/tree", f.root)));
     assert_eq!(d["forkCount"], 2);
@@ -168,11 +168,19 @@ fn the_document_names_every_node_and_edge() {
     assert_eq!(d["forks"].as_array().unwrap().len(), 2);
     assert_eq!(d["programs"].as_array().unwrap().len(), 4);
     assert_eq!(d["programs"][0]["name"], "night bus");
-    assert_eq!(d["programs"][0]["@type"], json!(["Program", "MusicComposition"]));
+    // a program forked from nothing is a root of the lineage terms; its forks are leaves, each `ns:forkOf` its parent
+    assert_eq!(d["programs"][0]["@type"], json!(["Program", "MusicComposition", "ns:LineageNode", "ns:Root"]));
+    assert_eq!(d["roots"], json!([f.root]));
+    let fork = d["programs"].as_array().unwrap().iter().find(|p| p["@id"] == json!(f.fast)).unwrap();
+    assert_eq!(fork["@type"], json!(["Program", "MusicComposition", "ns:LineageNode", "ns:Leaf"]));
+    assert_eq!(fork["prov:wasDerivedFrom"], json!([{"@id": f.root}]));
+    assert_eq!(fork["ns:forkOf"], json!([{"@id": f.root}]));
+    assert_eq!(fork["ns:hasEdge"][0]["@type"], json!(["ns:ForkEdge", "ns:LineageEdge", "prov:Derivation"]));
     let ders = d["derivations"].as_array().unwrap();
     assert_eq!(ders.len(), 3);
     for e in ders {
-        assert_eq!(e["@type"], "Derivation");
+        assert_eq!(e["@type"], json!(["Derivation", "prov:Derivation", "ns:LineageEdge", "ns:ForkEdge"]));
+        assert_eq!(e["kind"], "fork");
         assert!(e["change"].is_array(), "{e}");
         assert!(e["compare"].as_str().unwrap().contains("/compare/"));
     }
@@ -473,4 +481,156 @@ fn a_recipe_expands_to_its_stored_expansion_and_it_is_based_on_each_source() {
     assert_eq!(n.json_ld("https://beatscript.app")["expandedFromTruncated"], json!(true));
     let t = lm.tree(&target).unwrap();
     assert!(t.truncated && t.expansions.len() == MAX_SIBLINGS);
+}
+
+// ---------- lineage header lines: roots, stems, crosses, varieties ----------
+
+const TAKE: &str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const STEM: &str = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const PROMPT: &str = "ace prompt=\"dusty breakbeat, warm rhodes\" model=ace-step-v1-3.5b mode=make seed=7";
+
+/// Store `text` the way every write path does: through the gate (which keeps its lineage lines in `meta.lineage`).
+fn store(dir: &Path, text: &str, meta: Value) -> String {
+    let a = crate::gate::admit(text, "", "").unwrap_or_else(|r| panic!("{text}: {r}"));
+    crate::gate::write_program(dir, &a, meta, |v| v.to_string()).unwrap();
+    a.cid().to_string()
+}
+
+struct Cross {
+    _d: tempfile::TempDir,
+    l: Lineage,
+    bs_root: String,
+    other: String,
+    leaf: String,
+    secret: String,
+    leaf2: String,
+}
+
+/// Two roots (an ACE prompt, and the BeatScript program `bs_root`) and a leaf that crosses them, grafting a part from `other`
+/// too; and a second leaf in the same variety that forks the first and names a private program as a parent.
+fn cross() -> Cross {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    // (in BeatScript 2, so the store writes no twins beside them)
+    let bs_root = store(p, &format!("#! beatscript 2\n{ROOT}"), json!({"name": "first beat"}));
+    let other = store(p, &format!("#! beatscript 2\n{UP}"), json!({"name": "other tree"}));
+    let secret = put(p, SECRET, json!({"visibility": "private"}));
+    let leaf_text = format!(
+        "#! beatscript 2\n#! name: night market\n#! root: {PROMPT}\n#! root: {bs_root}\n#! from: {STEM} kind=split contributes=stems stem=drums of={TAKE} verdict=keep\n\
+         #! from: {bs_root} kind=cut contributes=parts,tempo,key\n#! from: {other} kind=graft contributes=parts\n#! variety: night\n#! verdict: star\n{FAST}"
+    );
+    let leaf = store(p, &leaf_text, json!({"name": "night market"}));
+    let leaf2_text = format!("#! beatscript 2\n#! root: {PROMPT}\n#! root: {bs_root}\n#! from: {leaf} kind=fork\n#! from: {secret} kind=cut\n#! variety: night\n{FAST2}");
+    let leaf2 = store(p, &leaf2_text, json!({"name": "night market 2"}));
+    let l = Lineage::new(p, Vec::new());
+    Cross { _d: d, l, bs_root, other, leaf, secret, leaf2 }
+}
+
+#[test]
+fn the_gate_keeps_the_lineage_the_text_says_and_no_other() {
+    let c = cross();
+    let f: Value = serde_json::from_slice(&std::fs::read(c._d.path().join(format!("{}.json", c.leaf))).unwrap()).unwrap();
+    let l = &f["meta"]["lineage"];
+    assert_eq!(l["roots"][0]["origin"], "aceprompt");
+    assert_eq!(l["roots"][0]["prompt"], "dusty breakbeat, warm rhodes");
+    assert_eq!(l["roots"][1], json!({"origin": "beatscript", "id": c.bs_root}));
+    assert_eq!(l["from"].as_array().unwrap().len(), 3);
+    assert_eq!((l["variety"].as_str(), l["verdict"].as_str(), l["cross"].as_bool()), (Some("night"), Some("star"), Some(true)));
+    // the CID is the canonical text's, which has no header lines: the same program with none has it
+    let (bare, _) = canon(&format!("#! beatscript 2\n{FAST}"));
+    assert_eq!(bare, c.leaf);
+    // a caller's own lineage is never kept: a text with none stores none
+    let d = tempfile::tempdir().unwrap();
+    let a = crate::gate::admit(ROOT, "", "").unwrap();
+    crate::gate::write_program(d.path(), &a, json!({"lineage": {"roots": [{"origin": "beatscript", "id": c.other}]}}), |v| v.to_string()).unwrap();
+    let f: Value = serde_json::from_slice(&std::fs::read(d.path().join(format!("{}.json", a.cid()))).unwrap()).unwrap();
+    assert!(f["meta"].get("lineage").is_none(), "{f}");
+    // and a malformed lineage line is the checker's error: the gate refuses the text
+    assert!(crate::gate::admit(&format!("#! from: {} kind=spork\n{ROOT}", c.other), "", "").is_err());
+}
+
+#[test]
+fn a_leaf_shows_its_roots_stems_and_cross() {
+    let c = cross();
+    let t = c.l.tree(&c.leaf).expect("a tree");
+    assert!(t.root.is_cross() && !t.root.is_root());
+    assert_eq!(t.root.parents().len(), 3);
+    let parents: Vec<&str> = t.parents.iter().map(|n| n.cid.as_str()).collect();
+    assert!(parents.contains(&c.bs_root.as_str()) && parents.contains(&c.other.as_str()), "{parents:?}");
+    // the material: the ACE-prompt root, the take (of that root) and the split stem (of the take)
+    let m = t.material();
+    let ace = m.iter().find(|x| x.class == "ns:Root").expect("the ACE root");
+    assert!(ace.id.starts_with("sha256:") && ace.ace.as_ref().unwrap().prompt == "dusty breakbeat, warm rhodes");
+    let take = m.iter().find(|x| x.id == TAKE).unwrap();
+    assert_eq!((take.class, take.grew_from.clone()), ("ns:Take", Some(("ns:takeOf", ace.id.clone()))));
+    let stem = m.iter().find(|x| x.id == STEM).unwrap();
+    assert_eq!((stem.class, stem.grew_from.clone(), stem.stems.clone(), stem.verdicts.clone()), ("ns:SplitStem", Some(("ns:splitOf", TAKE.to_string())), vec!["drums".to_string()], vec!["keep".to_string()]));
+    // the leaf fork of it, in the same variety
+    assert_eq!(t.forks.iter().map(|n| n.cid.as_str()).collect::<Vec<_>>(), [c.leaf2.as_str()]);
+
+    let d = t.json_ld("https://beatscript.app");
+    assert_eq!(d["@context"][2]["ns"], "https://beatscript.app/ontology/ns#");
+    let me = &d["programs"][0];
+    assert_eq!(me["@type"], json!(["Program", "MusicComposition", "ns:LineageNode", "ns:Leaf", "ns:Cross"]));
+    let ids = |v: &Value| v.as_array().unwrap().iter().map(|x| x["@id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(ids(&me["prov:wasDerivedFrom"]), [STEM.to_string(), c.bs_root.clone(), c.other.clone()]);
+    assert_eq!(ids(&me["ns:cutOf"]), [STEM.to_string(), c.bs_root.clone()]);
+    assert_eq!(ids(&me["ns:graftOf"]), [c.other.clone()]);
+    assert_eq!(ids(&me["ns:inTree"]), [ace.id.clone(), c.bs_root.clone()]);
+    assert_eq!(me["ns:verdict"], json!({"@id": "concept:verdict-star"}));
+    assert_eq!(me["ns:hasEdge"][1]["@type"], json!(["ns:CutEdge", "ns:LineageEdge", "prov:Derivation"]));
+    assert_eq!(me["ns:hasEdge"][1]["ns:contributes"], json!([{"@id": "concept:contribution-parts"}, {"@id": "concept:contribution-tempo"}, {"@id": "concept:contribution-key"}]));
+    // a variety is named within the tree of the program's first root: here the ACE prompt's, which has no page of its own
+    assert_eq!(me["ns:inVariety"]["@id"], json!(format!("https://beatscript.app/tree/{}#variety-night", ace.id)));
+    assert_eq!(d["roots"], json!([ace.id, c.bs_root]));
+    assert_eq!(d["stems"], json!([TAKE, STEM]));
+    // (the second leaf names two parents, but one is private: shown, it has one, and is no cross)
+    assert_eq!(d["crosses"], json!([c.leaf]));
+    let v = &d["varieties"];
+    assert_eq!(v.as_array().unwrap().len(), 1, "{v}");
+    assert_eq!(v[0]["members"], json!([c.leaf, c.leaf2]));
+    // the material as the ontology has it
+    let ace_ld = d["material"].as_array().unwrap().iter().find(|x| x["@id"] == json!(ace.id)).unwrap().clone();
+    assert_eq!(ace_ld["ns:originKind"], json!({"@id": "concept:origin-aceprompt"}));
+    assert_eq!(ace_ld["ns:rootedIn"]["ns:promptText"], "dusty breakbeat, warm rhodes");
+    assert_eq!(ace_ld["ns:rootedIn"]["ns:promptSha256"], json!(ace.id.trim_start_matches("sha256:")));
+    // the edges into the leaf say their kinds
+    let kinds: Vec<&str> = t.edges_to(&c.leaf).map(|e| e.kind.as_str()).collect();
+    assert_eq!(kinds, ["split", "cut", "graft"]);
+    let html = page::tree_page("https://beatscript.app", &t, &d);
+    for w in ["Roots", "dusty breakbeat, warm rhodes", "Grew from (a cross of 3)", "split stem", "cut from", "grafted from", "Varieties", "night", "★ starred"] {
+        assert!(html.contains(w), "no {w:?} in the page");
+    }
+}
+
+#[test]
+fn a_beatscript_root_shows_what_grew_from_it() {
+    let c = cross();
+    let t = c.l.tree(&c.bs_root).unwrap();
+    assert!(t.root.is_root());
+    let grown: Vec<&str> = t.grown.iter().map(|n| n.cid.as_str()).collect();
+    assert_eq!(grown, [c.leaf.as_str(), c.leaf2.as_str()]);
+    let d = t.json_ld("https://beatscript.app");
+    assert_eq!(d["programs"][0]["@type"], json!(["Program", "MusicComposition", "ns:LineageNode", "ns:Root"]));
+    assert_eq!(d["programs"][0]["ns:originKind"], json!({"@id": "concept:origin-beatscript"}));
+    assert_eq!(d["roots"], json!([c.bs_root]));
+    assert_eq!(d["grown"], json!([c.leaf, c.leaf2]));
+    assert_eq!(t.root.grown_count, 1, "the leaf names it as a parent; the second leaf only as its root");
+    let html = page::tree_page("https://beatscript.app", &t, &d);
+    assert!(html.contains("Grown from it") && html.contains("night market"), "{html}");
+}
+
+#[test]
+fn a_private_parent_is_never_named() {
+    let c = cross();
+    let t = c.l.tree(&c.leaf2).unwrap();
+    assert!(t.root.parents_hidden);
+    assert!(t.root.origins.parents.iter().all(|p| p.id != c.secret));
+    let doc = serde_json::to_string(&t.json_ld("https://beatscript.app")).unwrap();
+    assert!(!doc.contains(&c.secret), "{doc}");
+    // its fork parent (from its `from:` line) is its forked_from: the leaf is its ancestor
+    assert_eq!(t.root.forked_from, c.leaf);
+    assert_eq!(t.ancestors.iter().map(|n| n.cid.as_str()).collect::<Vec<_>>(), [c.leaf.as_str()]);
+    let html = page::tree_page("https://beatscript.app", &t, &t.json_ld("https://beatscript.app"));
+    assert!(!html.contains(&c.secret));
 }

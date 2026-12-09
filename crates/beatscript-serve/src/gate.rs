@@ -71,6 +71,7 @@ pub struct Admitted {
     license: String,
     based_on: Vec<String>,
     formatted: Option<String>,
+    lineage: Option<Value>,
 }
 
 /// The longest formatted text a file keeps beside its canonical text (twice the site's default program limit: formatting a
@@ -98,6 +99,13 @@ impl Admitted {
     /// it says more than the canonical text does; checked to be the same program. What [`write_program`] keeps as `formatted`.
     pub fn formatted(&self) -> Option<&str> {
         self.formatted.as_deref()
+    }
+
+    /// What the text as sent says of where it came from: its lineage header lines (`#! root:`, `#! from:`, `#! variety:`,
+    /// `#! verdict:`, djlive::tree), which the check has validated, as [`write_program`] keeps them in `meta.lineage`. None for a
+    /// text with none (a canonical text has none). Never a caller's: like `based_on`, it is only ever read from the text.
+    pub fn lineage(&self) -> Option<&Value> {
+        self.lineage.as_ref()
     }
 
     /// The same program, with `lines` as what it is based on: the store's own provenance for a program it writes itself (a stored
@@ -184,7 +192,8 @@ pub fn admit(text: &str, license: &str, visibility: &str) -> Result<Admitted, Re
         return Err(Refusal::new(422, "restricted", "a program that says it is not public (`#! visibility:`) is not stored on this site"));
     }
     let formatted = formatted_of(text, canonical, cid);
-    Ok(Admitted { cid: cid.to_string(), canonical: canonical.to_string(), license: lic, based_on: djlive::refs::from_lines(text), formatted })
+    let lineage = Some(crate::lineage::origins::Origins::of_text(text)).filter(|o| !o.is_empty()).map(|o| o.to_meta());
+    Ok(Admitted { cid: cid.to_string(), canonical: canonical.to_string(), license: lic, based_on: djlive::refs::from_lines(text), formatted, lineage })
 }
 
 /// `text` formatted, when that is not just `canonical` and is the program `cid` (its own check says so), says nothing about
@@ -305,6 +314,8 @@ pub fn write_twin(dir: &Path, x_cid: &str, x_canonical: &str, x_meta: &Value, re
     // the twin is the same program: what the old one vendored (its stored `based_on`, which the gate wrote from the text
     // as sent) is the twin's too, as the rest of its meta is (the canonical text it is admitted from has no `# from:` lines)
     y.based_on = x_meta["based_on"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    // and so is its lineage (the header lines the old one was sent with)
+    y.lineage = Some(crate::lineage::origins::Origins::of_meta(&x_meta["lineage"])).filter(|o| !o.is_empty()).map(|o| o.to_meta());
     let n = write_file(dir, &y, twin_meta(x_meta, x_cid, renamed_at), &encode).map_err(|e| Refusal::new(500, "internal", e.to_string()))?;
     Ok((y.cid, n))
 }
@@ -349,6 +360,17 @@ fn write_file(dir: &Path, a: &Admitted, meta: Value, encode: &impl Fn(&Value) ->
         }
     } else {
         meta.insert("based_on".into(), json!(a.based_on));
+    }
+    // the lineage is the text's own (as based_on is): a caller's `lineage` is replaced, or dropped when the text has none
+    match &a.lineage {
+        Some(l) => {
+            meta.insert("lineage".into(), l.clone());
+        }
+        None => {
+            if meta.contains_key("lineage") {
+                meta = meta.into_iter().filter(|(k, _)| k != "lineage").collect();
+            }
+        }
     }
     let mut m = serde_json::Map::new();
     m.insert("cid".into(), json!(a.cid));

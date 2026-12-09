@@ -526,6 +526,10 @@ their own (F14):
 #! beatscript 2                               the version line ("Versions"): BeatScript 2; none, or #! btw 1, is BeatScript 1
 #! genre: techno                              one genre of the BeatScript ontology: a name, genre:techno, bw:Techno or an IRI
 #! tags: acid, four on floor, drop            terms of it, by local name, label or IRI
+#! root: ace prompt="..." seed=7             the tree it grows in: an ACE prompt or a program's CID ("Lineage")
+#! from: z4EBG9... kind=cut contributes=parts  a parent: a CID or sha256:..., how it grew, what the parent gives
+#! variety: night                              the line of leaves from one fork it is in
+#! verdict: star                               the curator's verdict: keep, drop or star
 ```
 
 The productions were read against the parser (where a long note and the parser disagreed, the parser won), and the
@@ -3237,6 +3241,97 @@ Beside each object `<object cid>.beatscript` the store writes `<object cid>.json
 take of a program's performed inputs, "Performed inputs") is a third kind of object, `<cid>.perf.json`, with a CID of
 its own: it names its program by the program CID, so changing a program's tags or licence does not detach it. `perform
 {do: list}` lists them and `btw replay {id}` plays one back.
+
+## Lineage
+
+A program can say where it came from: the tree it grows in, the parents it grew from and how, the line of leaves it is in, and
+what its curator thought of it. Four `#!` header lines say it, in the tree vocabulary of the BeatScript ontology
+(https://beatscript.app/ontology/ns#, its lineage terms). Like every header line but the version line they are comments to
+the language: kept in the text that is stored and sent, **never in the CID** (only the canonical form makes it).
+
+```text
+#! root: ace prompt="TEXT" [model=WORD] [mode=MODE] [seed=N]     the tree grows from an ACE prompt (mode: make, the default)
+#! root: CID                                                     the tree grows from a BeatScript program
+#! from: CID|sha256:HEX kind=KIND [contributes=C,..] [stem=S,..] [of=sha256:HEX] [verdict=V]
+                                                                 one parent; two or more from: lines make a cross
+#! variety: NAME                                                 the line of leaves from one fork it is in
+#! verdict: keep|drop|star                                       the curator's verdict on this program
+KIND = fork | take | split | cut | graft     C = stems | parts | tempo | key | prompt     V = keep | drop | star
+```
+
+| word | what it is | in a header | ontology |
+|---|---|---|---|
+| root | the mother a tree grows from: an ACE prompt or a BeatScript program | `#! root:` | `ns:Root`, `ns:inTree`, `ns:originKind` |
+| stem | ACE takes and the audio stems split from them: they support and yield leaves | `from: sha256:… kind=take` / `kind=split` | `ns:Take`, `ns:SplitStem` (`ns:LineageStem`) |
+| leaf | a finished track: a program that grew from something | any program with a `root:` or `from:` line | `ns:Leaf` |
+| fork | a branch from any node (what `forked_from` always meant) | `kind=fork` (or the rights line `#! forked-from:`) | `ns:forkOf`, `ns:ForkEdge` |
+| variety | a line of leaves from one fork | `#! variety:` | `ns:Variety`, `ns:inVariety`, `ns:fromFork` |
+| cross | a node with two or more parents: a cut sampling stems from two trees | two or more `from:` lines | `ns:Cross` |
+| graft | one tree's material attached onto another | `kind=graft` | `ns:graftOf`, `ns:GraftEdge` |
+| keep, drop, star | the curator's verdicts | `#! verdict:`, `verdict=` | `ns:verdict`, `concept:verdict-*` |
+
+- **`root:`** names the tree: a program's CID, or an ACE prompt in one line (`prompt="…"` quoted, `\"` and `\\` inside it;
+  `model=` one word; `mode=` `make` (the default, `text2music` in ACE-Step's words), `remix`, `repaint`, `retake`, `rewrite`, `lego`,
+  `complete` or `extract`; `seed=` a whole number). An ACE-prompt root is known by `sha256:` and the SHA-256 of
+  `{"mode":…,"model":…,"prompt":…,"seed":…}` (the ontology's `ns:promptSha256`; a field not given is `null`), so every program grown
+  from one prompt is in one tree. A program in two trees (a cross of two roots) names both. A program with no `root:` and no
+  parents is a root itself.
+- **`from:`** names one parent: a program by CID or audio by `sha256:` and 64 lower-case hex digits. `kind=` is how the program
+  grew from it: `fork`, `cut` or `graft` (any parent), or `take` or `split` (audio only), which say what the audio is, an ACE
+  take of the program's ACE-prompt root, or a stem split from one (`of=` names the take): the program is cut from it
+  (`ns:cutOf`), and the take `ns:takeOf` the root, the stem `ns:splitOf` the take. `contributes=` says what the parent gives,
+  `stem=` which stems of audio it is (ACE-Step's names: `drums`, `bass`, `vocals`, …), `verdict=` the curator's verdict on that
+  material. A fork is of a program; the first `kind=fork` program is the program's fork parent when its rights name none.
+- **`variety:`** is one name, at most 64 characters; **`verdict:`** is `keep`, `drop` or `star`.
+- **`check`** reads them and says what is wrong at its line and column, as an **error**: a key a line does not take (with the
+  ones it does), a CID or sha256 that is not well formed, a kind, contribution, stem, mode or verdict not in its list (with the
+  nearest), an unquoted or unclosed prompt, a kind that does not fit its parent (a `take` of a program, a `fork` of audio, a
+  `stem=` of a program, `of=` without `kind=split`), `kind=cross` (a cross is two `from:` lines), a parent, root, variety or
+  verdict said twice, more than 32 `root:` and `from:` lines. A program the host does not have is an **unknown origin**: a
+  **warning** (the lineage is kept as written, and the tree shows it once it is stored). A lineage line below the header block
+  is not read (a warning), and a key one letter off (`#! verdit:`) a warning. `check` reports what it read as `tree` (roots, from,
+  variety, verdict, `cross`). A station's own `#! from: next(<cid>) <step>` line is not a lineage line.
+- **Stored**: beatscript.app keeps the lines a program was sent with in its `meta.lineage` (from the text only, never a caller's
+  field; the store is first write wins, so the first text stored with a CID says its lineage). Its family tree
+  (`/p/<CID>/tree`, `/p/<CID>/tree.jsonld`, the MCP `lineage` tool) shows its roots (an ACE prompt with its words, model, mode and
+  seed), the parents it grew from with each edge's kind and what it gives, the stems (takes and split stems), what grew from it
+  (the crosses and grafts it went into, the programs rooted in it), the rest of its trees and the varieties among them. The
+  JSON-LD says it in the ontology's terms: each program an `ns:Root` or `ns:Leaf` (and `ns:Cross`), `prov:wasDerivedFrom` and
+  `ns:forkOf` / `ns:cutOf` / `ns:graftOf` for each parent, `ns:hasEdge` with `ns:contributes`, `ns:inTree`, `ns:inVariety` and
+  `ns:verdict`; the material as `ns:Root` (with its `ns:AcePrompt`), `ns:Take` and `ns:SplitStem`. A private program is never
+  shown, and a parent or root that is not public is left out.
+
+**A worked tree.** Two roots: an ACE prompt that ACE-Step made a take of, whose drums were split out, and the BeatScript program
+`first-beat`. A leaf crosses them: its drums cut from the split stem, its parts, tempo and key from `first-beat`.
+
+```text
+root: ace prompt "dusty breakbeat, warm rhodes" (seed 7)        root: first-beat (z…)
+  └─ take sha256:aaaa…                                            │
+       └─ split stem: drums sha256:bbbb…                          │
+            └──────────── night market (a cross, variety night, starred) ┘
+```
+
+```text
+#! beatscript 2
+#! name: night market
+#! root: ace prompt="dusty breakbeat, warm rhodes" model=ace-step-v1-3.5b mode=make seed=7
+#! root: z4EBG9jCXhR8sXzrqXeyyqFsnSwiLFrxQ54eKDSRYLUcomN1pVB
+#! from: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb kind=split contributes=stems stem=drums of=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa verdict=keep
+#! from: z4EBG9jCXhR8sXzrqXeyyqFsnSwiLFrxQ54eKDSRYLUcomN1pVB kind=cut contributes=parts,tempo,key
+#! variety: night
+#! verdict: star
+tempo 124
+key am
+deck A: kick x ~ ~ x ~ ~ x ~ ~ x ~ ~ x ~ x ~ | snare ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ | hihat x x ~ x x x ~ x x x ~ x x x ~ x vel=50..80
+deck B: bass a2 ~ ~ a2 ~ ~ a2 ~ ~ ~ c3 ~ e2 ~ ~ ~ inst=sub-bass | harmony chord(am) inst=warm-pad
+end at bar 8
+```
+
+The leaf writes the stem's groove out as BeatScript; one that played the stem's audio itself would name it with `sample` and
+stay private, on the machine that has it. Its CID is the same with or without the seven header lines
+(`examples/beatscript/lineage-cross.beatscript`; `crates/beatscript-api/tests/cid_pins.rs` proves it of every program in the
+repo). Its tree, `/p/<its CID>/tree`, shows both roots, the take and the stem, the cross and the variety; `first-beat`'s tree shows
+the leaf under "Grown from it".
 
 ## Share links
 

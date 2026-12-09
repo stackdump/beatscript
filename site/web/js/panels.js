@@ -644,7 +644,7 @@ export class Panels {
           const cur = this.lastShare;
           // what the program imports is kept first: the server checks it against what it keeps
           await app.storeClosure(app.report);
-          // the canonical text and the text's `# from:` lines (same CID), which the server keeps; no other comment is sent
+          // the canonical text and the text's `# from:` and lineage lines (same CID), which the server keeps; no other comment is sent
           paintShort(await app.api.putShare(cur.cid, { text: app.storedText({ cid: cur.cid, canonical: cur.canonical }, text) }));
         } catch (e) {
           mk.disabled = false;
@@ -652,7 +652,7 @@ export class Panels {
           app.showError(e);
         }
       } }, 'Make short link');
-      shortBox.replaceChildren(h('div', { class: 'note' }, 'A CID-only short link keeps the program on this server (public, CC0-1.0) instead of carrying it in the link, with its # from: lines (what it vendored) and no other comment.'), mk);
+      shortBox.replaceChildren(h('div', { class: 'note' }, 'A CID-only short link keeps the program on this server (public, CC0-1.0) instead of carrying it in the link, with its # from: lines (what it vendored) and its lineage lines (#! root:, #! from:, #! variety:, #! verdict:) and no other comment.'), mk);
     };
     paintShort();
     paintQR();
