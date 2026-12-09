@@ -70,8 +70,6 @@ fn node_html(origin: &str, n: &Node, via: &[&Edge], leaf: &str) -> String {
             o.push_str(&format!("<ul class=\"facts\">{}</ul>", facts.join("")));
         }
     }
-    let state = n.licence.as_ref().map_or("unknown", |l| l.state.as_str());
-    o.push_str(&format!("<div class=\"how\">own licence: {}</div>", esc(state)));
     for e in via {
         if n.private {
             continue;
@@ -149,7 +147,7 @@ pub fn track(origin: &str, r: &Record) -> String {
     o.push_str(&format!("<h1>{}</h1>\n<p class=\"sub\">{} &middot; published {}</p>\n", esc(&b.title), esc(if b.author.is_empty() { "Likstatik" } else { &b.author }), esc(&crate::feedback::rfc3339(r.published_at)[..10])));
     o.push_str(&format!("<audio controls preload=\"none\" src=\"{audio}\"></audio>\n<p class=\"sub\"><a href=\"{audio}\">the audio</a> ({}, sha256 {})</p>\n", esc(&b.audio.mime), esc(&r.sha256)));
     let set_by = b.lineage.nodes.iter().find(|n| n.id == r.effective.set_by).map_or_else(|| r.effective.set_by.clone(), node_title);
-    o.push_str(&format!("<h2>Licence</h2>\n<div class=\"lic\"><b>{}</b><div class=\"how\">why: {} (set by {})</div><div class=\"how\">The licence follows the tree: a track is the most restrictive of its own licence and every ancestor's.</div></div>\n",
+    o.push_str(&format!("<h2>Licence</h2>\n<div class=\"lic\"><b>{}</b><div class=\"how\">why: {} (set by {})</div><div class=\"how\">The licence follows the tree: a track is the most restrictive of its own licence and every ancestor's, worked out by this site from the lineage it stores when the track was published.</div></div>\n",
         esc(&licence_words(&r.effective.state, &r.effective.licences)), esc(&r.effective.why), esc(&set_by)));
     if let Some(c) = &b.collection {
         o.push_str(&format!("<p class=\"sub\">in the collection <a href=\"/c/{0}\">{0}</a></p>\n", esc(&c.name)));

@@ -1,4 +1,5 @@
-//! The publish path's checks: the licence worked out again from the lineage, the one key, the audio step.
+//! The publish path's checks: the licence from the server's own stored lineage (never the bundle), cc0 only, the one key,
+//! the audio step.
 
 use super::*;
 use ed25519_dalek::{Signer, SigningKey};
@@ -8,6 +9,10 @@ pub(crate) mod fixture {
     use super::*;
 
     pub const PROGRAM: &str = "tempo 128\nkey am\ndeck A: kick x ~ x ~\n";
+    /// A leaf crossed with a third-party sample (its stored lineage makes it nfd).
+    pub const PROGRAM_NFD: &str = "tempo 128\nkey am\ndeck A: kick x ~ x x\n";
+    /// A leaf built on licensed third-party audio.
+    pub const PROGRAM_LICENSED: &str = "tempo 128\nkey am\ndeck A: kick x x ~ x\n";
 
     pub fn publisher() -> SigningKey {
         SigningKey::from_bytes(&[7u8; 32])
@@ -43,12 +48,8 @@ pub(crate) mod fixture {
         hex::encode(Sha256::digest(b))
     }
 
-    fn lic(state: &str, why: &str) -> Option<Licence> {
-        Some(Licence { state: state.into(), why: why.into(), ..Default::default() })
-    }
-
-    fn node(id: &str, layer: &str, kind: &str, state: &str, why: &str) -> Node {
-        Node { id: id.into(), layer: layer.into(), kind: kind.into(), label: kind.into(), private: false, variety: None, licence: lic(state, why), details: Default::default() }
+    fn node(id: &str, layer: &str, kind: &str) -> Node {
+        Node { id: id.into(), layer: layer.into(), kind: kind.into(), label: kind.into(), private: false, variety: None, details: Default::default() }
     }
 
     fn edge(from: &str, to: &str, kind: &str, mw: Value) -> Edge {
@@ -59,13 +60,31 @@ pub(crate) mod fixture {
         djlive::compile::program_cid(PROGRAM)
     }
 
+    /// Stands in for the server's stored lineage: what its effective-licence function says of each stored program. A
+    /// program it does not hold is `unknown`, as the server's own is.
+    pub fn stored_lineage() -> LicenceOf {
+        let (clean, nfd, licensed) = (leaf_cid(), djlive::compile::program_cid(PROGRAM_NFD), djlive::compile::program_cid(PROGRAM_LICENSED));
+        Arc::new(move |cid: &str| {
+            let e = |state: &str, set_by: String, why: &str, ids: &[&str]| EffectiveRec { state: state.into(), set_by, why: why.into(), licences: ids.iter().map(|s| s.to_string()).collect() };
+            if cid == clean {
+                e("cc0", format!("cid:{cid}"), "every ancestor is a clean generation", &[])
+            } else if cid == nfd {
+                e("nfd", format!("sha256:{}", "d".repeat(64)), "a sample from a commercial record, no licence held", &[])
+            } else if cid == licensed {
+                e("licensed", format!("sha256:{}", "e".repeat(64)), "a sample pack bought with a licence", &["CC-BY-4.0"])
+            } else {
+                e("unknown", format!("cid:{cid}"), "this site does not hold the program", &[])
+            }
+        })
+    }
+
     /// Pipeline B's shape: an ACE prompt root, a take, its split stems, a BeatScript cut (the leaf). All clean: cc0.
     pub fn clean_tree(audio: &[u8], now: i64) -> Bundle {
         let ace = format!("ace:{}", "a".repeat(64));
         let take = format!("sha256:{}", "b".repeat(64));
         let stems = format!("sha256:{}", "c".repeat(64));
         let leaf = format!("cid:{}", leaf_cid());
-        let mut root = node(&ace, "root", "ace-prompt", "cc0", "a prompt alone, no third-party audio");
+        let mut root = node(&ace, "root", "ace-prompt");
         root.details.insert("prompt".into(), json!("dusty breakbeat, warm rhodes"));
         root.details.insert("model".into(), json!("ace-step-v1-3.5b"));
         root.details.insert("seed".into(), json!(1004));
@@ -76,13 +95,12 @@ pub(crate) mod fixture {
             title: "night market".into(),
             leaf: leaf.clone(),
             audio: Audio { sha256: sha(audio), bytes: audio.len() as u64, mime: "audio/wav".into(), seconds: Some(0.1) },
-            licence: Licence { state: "cc0".into(), why: "a clean generation".into(), id: Some("CC0-1.0".into()), ..Default::default() },
             lineage: Lineage {
                 nodes: vec![
                     root,
-                    node(&take, "stem", "take", "cc0", "an ACE take from a prompt alone"),
-                    node(&stems, "stem", "split", "cc0", "split of our own take"),
-                    node(&leaf, "leaf", "cut", "cc0", "the root crossed with its own stems"),
+                    node(&take, "stem", "take"),
+                    node(&stems, "stem", "split"),
+                    node(&leaf, "leaf", "cut"),
                 ],
                 edges: vec![
                     edge(&ace, &take, "take", json!({"tool": "ace-step", "model": "ace-step-v1-3.5b", "seed": 1004})),
@@ -92,20 +110,36 @@ pub(crate) mod fixture {
             },
             notes: vec![Note { node: leaf, verdict: "star".into(), reason: "the drop lands".into() }],
             collection: Some(Collection { name: "night-sets".into(), title: Some("Night sets".into()), note: Some("first light".into()) }),
-            programs: vec![],
             tree: "night-market-850ab0e0".into(),
             author: "Likstatik".into(),
         }
     }
 
-    /// The same, crossed with a third-party sample: nfd.
-    pub fn nfd(audio: &[u8], now: i64) -> Bundle {
+    /// The same tree, but its leaf is another program (one the stored lineage gives `leaf_state` for).
+    pub fn with_leaf(audio: &[u8], now: i64, program: &str) -> Bundle {
         let mut b = clean_tree(audio, now);
-        let sample = format!("sha256:{}", "d".repeat(64));
-        b.lineage.nodes.push(node(&sample, "stem", "sample", "nfd", "a sample from a commercial record, no licence held"));
-        let leaf = b.leaf.clone();
-        b.lineage.edges.push(edge(&sample, &leaf, "graft", json!({"tool": "booth"})));
+        let old = b.leaf.clone();
+        let new = format!("cid:{}", djlive::compile::program_cid(program));
+        for n in &mut b.lineage.nodes {
+            if n.id == old {
+                n.id = new.clone();
+            }
+        }
+        for e in &mut b.lineage.edges {
+            if e.to == old {
+                e.to = new.clone();
+            }
+        }
+        for n in &mut b.notes {
+            n.node = new.clone();
+        }
+        b.leaf = new;
         b
+    }
+
+    /// A leaf whose stored lineage is nfd (crossed with a third-party sample).
+    pub fn nfd(audio: &[u8], now: i64) -> Bundle {
+        with_leaf(audio, now, PROGRAM_NFD)
     }
 
     pub fn envelope(k: &SigningKey, b: &Bundle) -> Vec<u8> {
@@ -127,70 +161,91 @@ use fixture::*;
 const MAX: u64 = 1 << 30;
 const NOW: i64 = 1_800_000_000;
 
-fn code(r: Result<Effective, Refusal>) -> &'static str {
+fn code<T>(r: Result<T, Refusal>) -> &'static str {
     r.err().map_or("ok", |e| e.code)
 }
 
-#[test]
-fn a_clean_tree_is_cc0_worked_out_from_its_lineage() {
-    let a = wav(100);
-    let e = check_bundle(&clean_tree(&a, NOW), MAX).unwrap();
-    assert_eq!((e.state.as_str(), e.ancestors), ("cc0", 3));
+fn rec(state: &str, ids: &[&str]) -> EffectiveRec {
+    EffectiveRec { state: state.into(), set_by: "cid:x".into(), why: "w".into(), licences: ids.iter().map(|s| s.to_string()).collect() }
 }
 
 #[test]
-fn an_nfd_ancestor_is_refused_and_named() {
-    let a = wav(100);
-    let mut b = nfd(&a, NOW);
-    let err = check_bundle(&b, MAX).unwrap_err();
-    assert_eq!((err.status, err.code), (422, "licence_refused"));
-    assert!(err.message.contains("nfd") && err.message.contains(&format!("sha256:{}", "d".repeat(64))), "{}", err.message);
-    // the client lying about it changes nothing: the lineage decides
-    b.licence.state = "cc0".into();
-    assert_eq!(code(check_bundle(&b, MAX)), "licence_refused");
-    b.licence.state = "nfd".into();
-    assert_eq!(code(check_bundle(&b, MAX)), "licence_refused");
+fn publishing_is_cc0_only_one_switch() {
+    assert_eq!(PUBLISHABLE, &["cc0"], "Matt, Dec 9: cc0 only for now");
+    assert_eq!(code(licence_gate(&rec("cc0", &[]), PUBLISHABLE)), "ok");
+    for s in ["licensed", "nfd", "unknown"] {
+        let e = licence_gate(&rec(s, &["CC-BY-4.0"]), PUBLISHABLE).unwrap_err();
+        assert_eq!((e.status, e.code), (422, "licence_refused"), "{s}");
+        assert!(e.message.contains(s), "{}", e.message);
+    }
+    assert!(licence_gate(&rec("licensed", &["CC-BY-4.0"]), PUBLISHABLE).unwrap_err().message.contains("cc0-only"));
+    assert_eq!(code(licence_gate(&rec("public", &[]), PUBLISHABLE)), "licence_refused", "a state that is not one of the four");
+    // the switch: with licensed allowed, a licensed leaf passes only with its licence recorded; nfd and unknown never
+    let later: &[&str] = &["cc0", "licensed"];
+    assert_eq!(code(licence_gate(&rec("licensed", &["CC-BY-4.0"]), later)), "ok");
+    assert_eq!(code(licence_gate(&rec("licensed", &[]), later)), "licence_unrecorded");
+    assert_eq!(code(licence_gate(&rec("nfd", &[]), later)), "licence_refused");
+    assert_eq!(code(licence_gate(&rec("unknown", &[]), later)), "licence_refused");
 }
 
 #[test]
-fn unknown_is_refused_a_missing_licence_or_a_missing_parent() {
+fn until_the_stored_lineage_function_lands_nothing_is_published() {
+    assert_eq!(stored_licence(&leaf_cid()).state, "unknown");
+    let d = tempfile::tempdir().unwrap();
+    let t = tracks_plain(d.path());
     let a = wav(100);
+    let e = t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW).unwrap_err();
+    assert_eq!(e.code, "licence_refused");
+    assert!(files_under(d.path()).is_empty());
+}
+
+#[test]
+fn the_bundle_carries_no_licence_claim() {
+    // a client's claim is never read: a bundle that carries one is refused outright, at the top and on a node
+    let a = wav(100);
+    let mut v = serde_json::to_value(clean_tree(&a, NOW)).unwrap();
+    v["licence"] = json!({"state": "cc0", "why": "trust me"});
+    assert!(serde_json::from_value::<Bundle>(v).is_err());
+    let mut v = serde_json::to_value(clean_tree(&a, NOW)).unwrap();
+    v["lineage"]["nodes"][0]["licence"] = json!({"state": "cc0"});
+    assert!(serde_json::from_value::<Bundle>(v).is_err());
+}
+
+#[test]
+fn the_server_decides_from_its_stored_lineage_whatever_the_bundle_shows() {
+    let d = tempfile::tempdir().unwrap();
+    let t = tracks(d.path(), Some(&publisher()));
+    let a = wav(100);
+    // nfd in the stored lineage: refused and named, though the bundle's own tree looks clean
+    let e = t.publish(&envelope(&publisher(), &nfd(&a, NOW)), NOW).unwrap_err();
+    assert_eq!((e.status, e.code), (422, "licence_refused"));
+    assert!(e.message.contains("nfd") && e.message.contains(&"d".repeat(64)), "{}", e.message);
+    // licensed: refused while publishing is cc0-only
+    let e = t.publish(&envelope(&publisher(), &with_leaf(&a, NOW, PROGRAM_LICENSED)), NOW).unwrap_err();
+    assert!(e.code == "licence_refused" && e.message.contains("cc0-only"), "{}", e.message);
+    // a leaf this site does not hold: unknown, refused
+    let e = t.publish(&envelope(&publisher(), &with_leaf(&a, NOW, "tempo 99\ndeck A: kick x\n")), NOW).unwrap_err();
+    assert!(e.code == "licence_refused" && e.message.contains("unknown"), "{}", e.message);
+    // and the bundle's tree hiding the sample changes nothing (it never showed it): nothing was written
+    assert!(files_under(d.path()).is_empty(), "{:?}", files_under(d.path()));
+    // the leaf must be a program
     let mut b = clean_tree(&a, NOW);
-    b.lineage.nodes[1].licence = None; // the take records no licence: unknown
-    assert_eq!(code(check_bundle(&b, MAX)), "licence_refused");
-    let mut b = clean_tree(&a, NOW);
-    b.lineage.nodes[1].licence.as_mut().unwrap().state = "unknown".into();
-    assert_eq!(code(check_bundle(&b, MAX)), "licence_refused");
-    // an edge from a parent the bundle does not describe
+    b.leaf = format!("sha256:{}", "c".repeat(64));
+    assert_eq!(code(check_bundle(&b, MAX)), "bad_lineage");
+}
+
+#[test]
+fn a_clean_tree_has_the_right_shape() {
+    let a = wav(100);
+    assert_eq!(check_bundle(&clean_tree(&a, NOW), MAX).unwrap(), 3);
+    // an edge from a node the lineage does not describe
     let mut b = clean_tree(&a, NOW);
     b.lineage.edges.push(Edge { from: format!("sha256:{}", "e".repeat(64)), to: b.leaf.clone(), kind: "graft".into(), made_with: Default::default(), contributes: vec![] });
-    assert_eq!(code(check_bundle(&b, MAX)), "licence_refused");
-    // a state that is not one of the four
-    let mut b = clean_tree(&a, NOW);
-    b.lineage.nodes[0].licence.as_mut().unwrap().state = "public".into();
-    assert_eq!(code(check_bundle(&b, MAX)), "bad_licence");
+    assert_eq!(code(check_bundle(&b, MAX)), "bad_lineage");
 }
 
 #[test]
-fn licensed_needs_the_licence_recorded_and_the_claim_must_agree() {
-    let a = wav(100);
-    let mut b = clean_tree(&a, NOW);
-    b.lineage.nodes[1].licence.as_mut().unwrap().state = "licensed".into();
-    // the bundle still claims cc0
-    assert_eq!(code(check_bundle(&b, MAX)), "licence_unrecorded");
-    b.lineage.nodes[1].licence.as_mut().unwrap().id = Some("CC-BY-4.0 (sample pack, receipt 2026-12-01)".into());
-    assert_eq!(code(check_bundle(&b, MAX)), "licence_mismatch");
-    b.licence.state = "licensed".into();
-    b.licence.id = None;
-    assert_eq!(code(check_bundle(&b, MAX)), "licence_unrecorded");
-    b.licence.id = Some("CC-BY-4.0".into());
-    let e = check_bundle(&b, MAX).unwrap();
-    assert_eq!(e.state, "licensed");
-    assert_eq!(e.licences, vec!["CC-BY-4.0 (sample pack, receipt 2026-12-01)".to_string()]);
-}
-
-#[test]
-fn private_ancestors_carry_nothing_but_their_licence() {
+fn private_ancestors_carry_nothing() {
     let a = wav(100);
     let mut b = clean_tree(&a, NOW);
     // make the take private: opaque id, no label, nothing about how it was made
@@ -214,21 +269,17 @@ fn private_ancestors_carry_nothing_but_their_licence() {
     // a private id on a node not marked private, or the reverse
     b.lineage.nodes[1].private = false;
     assert_eq!(code(check_bundle(&b, MAX)), "bad_lineage");
-    // its licence still counts
-    b.lineage.nodes[1].private = true;
-    b.lineage.nodes[1].licence.as_mut().unwrap().state = "nfd".into();
-    assert_eq!(code(check_bundle(&b, MAX)), "licence_refused");
 }
 
 #[test]
 fn the_lineage_is_exactly_the_leafs_ancestry() {
     let a = wav(100);
     let mut b = clean_tree(&a, NOW);
-    b.lineage.nodes.push(Node { id: format!("sha256:{}", "f".repeat(64)), layer: "stem".into(), kind: "take".into(), label: "a sibling".into(), private: false, variety: None, licence: None, details: Default::default() });
+    b.lineage.nodes.push(Node { id: format!("sha256:{}", "f".repeat(64)), layer: "stem".into(), kind: "take".into(), label: "a sibling".into(), private: false, variety: None, details: Default::default() });
     assert_eq!(code(check_bundle(&b, MAX)), "bad_lineage");
     let mut b = clean_tree(&a, NOW);
-    b.leaf = format!("sha256:{}", "9".repeat(64));
-    assert_eq!(code(check_bundle(&b, MAX)), "bad_lineage");
+    b.leaf = format!("cid:{}", djlive::compile::program_cid(PROGRAM_NFD));
+    assert_eq!(code(check_bundle(&b, MAX)), "bad_lineage", "a leaf that is not among the nodes");
     let mut b = clean_tree(&a, NOW);
     b.notes[0].node = format!("ace:{}", "0".repeat(64));
     assert_eq!(code(check_bundle(&b, MAX)), "bad_note");
@@ -260,8 +311,16 @@ fn only_the_publishers_key_opens_an_envelope() {
     assert_eq!(open_envelope(&pk, &tampered).unwrap_err().code, "bad_signature");
 }
 
+/// The store with the publisher's key (or none) and the stand-in stored lineage.
 fn tracks(dir: &Path, key: Option<&SigningKey>) -> Tracks {
-    Tracks::new(dir.to_path_buf(), key.map(|k| k.verifying_key()), 1 << 20, 1 << 22, "https://beatscript.test").unwrap()
+    let t = Tracks::new(dir.to_path_buf(), key.map(|k| k.verifying_key()), 1 << 20, 1 << 22, "https://beatscript.test").unwrap();
+    t.set_licence_of(stored_lineage());
+    t
+}
+
+/// The store as production builds it today: the pending licence function.
+fn tracks_plain(dir: &Path) -> Tracks {
+    Tracks::new(dir.to_path_buf(), Some(publisher().verifying_key()), 1 << 20, 1 << 22, "https://beatscript.test").unwrap()
 }
 
 fn files_under(dir: &Path) -> Vec<PathBuf> {
@@ -277,10 +336,6 @@ fn files_under(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn no_program(_: &str, _: &str) -> Result<bool, String> {
-    Ok(false)
-}
-
 #[tokio::test]
 async fn end_to_end_on_the_store_nfd_refused_clean_published() {
     let d = tempfile::tempdir().unwrap();
@@ -288,19 +343,19 @@ async fn end_to_end_on_the_store_nfd_refused_clean_published() {
     let a = wav(4000);
     let sha = sha(&a);
     // nfd: refused, and nothing is written
-    let e = t.publish(&envelope(&publisher(), &nfd(&a, NOW)), NOW, &no_program).unwrap_err();
+    let e = t.publish(&envelope(&publisher(), &nfd(&a, NOW)), NOW).unwrap_err();
     assert_eq!(e.code, "licence_refused");
     assert!(files_under(d.path()).is_empty(), "{:?}", files_under(d.path()));
     // audio with no accepted bundle: refused before a byte is read
     let h: HeaderMap = audio_headers(&publisher(), &sha, NOW).into_iter().map(|(k, v)| (k.parse().unwrap(), v.parse().unwrap())).collect();
     assert_eq!(t.audio_gate(&sha, &h, NOW).unwrap_err().code, "no_bundle");
     // a stale signature
-    assert_eq!(t.publish(&envelope(&publisher(), &clean_tree(&a, NOW - 3600)), NOW, &no_program).unwrap_err().code, "stale_signature");
+    assert_eq!(t.publish(&envelope(&publisher(), &clean_tree(&a, NOW - 3600)), NOW).unwrap_err().code, "stale_signature");
     // the clean bundle
-    let (s, v) = t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW, &no_program).unwrap();
+    let (s, v) = t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW).unwrap();
     assert_eq!((s, v["needs_audio"].as_bool(), v["licence"].as_str()), (201, Some(true), Some("cc0")));
     // the same bundle again: unchanged
-    assert_eq!(t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW, &no_program).unwrap().0, 200);
+    assert_eq!(t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW).unwrap().0, 200);
     // the intruder's audio headers, even for a sha256 an accepted bundle names
     let hi: HeaderMap = audio_headers(&intruder(), &sha, NOW).into_iter().map(|(k, v)| (k.parse().unwrap(), v.parse().unwrap())).collect();
     assert_eq!(t.audio_gate(&sha, &hi, NOW).unwrap_err().code, "not_publisher");
@@ -352,7 +407,7 @@ async fn a_private_step_is_shown_as_one() {
     }
     let n = &mut b.lineage.nodes[1];
     (n.id, n.private, n.label) = (new, true, String::new());
-    t.publish(&envelope(&publisher(), &b), NOW, &no_program).unwrap();
+    t.publish(&envelope(&publisher(), &b), NOW).unwrap();
     let html = page::track("https://beatscript.test", &t.record(&sha(&a)).unwrap());
     assert!(html.contains("private step"));
     assert!(!html.contains(&"b".repeat(64)), "the private node's real id is nowhere");
@@ -363,7 +418,7 @@ fn publishing_is_off_without_a_key() {
     let d = tempfile::tempdir().unwrap();
     let t = tracks(d.path(), None);
     let a = wav(100);
-    assert_eq!(t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW, &no_program).unwrap_err().status, 404);
+    assert_eq!(t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW).unwrap_err().status, 404);
 }
 
 #[test]
