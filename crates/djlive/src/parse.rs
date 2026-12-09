@@ -2509,6 +2509,10 @@ impl<'a> Parser<'a> {
         while self.starts_atom() {
             terms.push(self.term()?);
         }
+        // a mark set apart from its step by a space (`a1! ^`, `! a1`, `~ ?0.3`) is no term and no end: said at the mark
+        if let Some(d) = self.stray_mark(terms.last()) {
+            return Err(d);
+        }
         let span = if terms.is_empty() { Span::new(start.start, start.start) } else { start.to(self.prev_span()) };
         Ok(Seq { span, terms })
     }
@@ -2534,6 +2538,57 @@ impl<'a> Parser<'a> {
         }
         let term = self.chance_suffix(Term { span: start.to(self.prev_span()), atom, fast, accent, slide, marks })?;
         self.size_suffix(term)
+    }
+
+    /// A step's mark (`!` an accent, `^` a slide, `?0.3` a chance) standing apart from the step before it, here where a
+    /// pattern's terms stop: the error says so at the mark, and how to write it glued. `prev` is the term before it, if any.
+    /// (`!=` is a comparison, not a mark; a mark glued to what is before it is the term's own business.)
+    pub(crate) fn stray_mark(&self, prev: Option<&Term>) -> Option<Diagnostic> {
+        let mark = self.span();
+        match self.peek() {
+            Tok::Bang if self.peek_n(1) == &Tok::Eq && self.span_n(1).start == mark.end => return None,
+            Tok::Bang | Tok::Caret | Tok::Question => {}
+            _ => return None,
+        }
+        if self.at > 0 && mark.start == self.prev_span().end {
+            return None;
+        }
+        // the mark and what is glued to it: `?0.3`, `?30%`, `!^`
+        let mut end = mark;
+        let mut k = 1;
+        while self.span_n(k).start == end.end && matches!(self.peek_n(k), Tok::Bang | Tok::Caret | Tok::Question | Tok::Num { .. } | Tok::Percent) {
+            end = self.span_n(k);
+            k += 1;
+        }
+        let span = mark.to(end);
+        let written = span.text(self.src);
+        let what = match self.peek() {
+            Tok::Bang => "an accent",
+            Tok::Caret => "a slide",
+            _ => "a chance",
+        };
+        let d = match prev {
+            Some(t) if !matches!(t.atom, Atom::Rest) => {
+                let step = t.span.text(self.src);
+                Diagnostic::error(span, format!("`{written}` must touch the step before it: write `{step}{written}`"))
+                    .help(format!("{what} is glued to its step, with no space between: `{step}{written}`; apart from it, it marks nothing"))
+            }
+            _ => {
+                // nothing before it but a rest or the start of the pattern: the step after it, if there is one, is the example
+                let next = match self.peek_n(k) {
+                    Tok::Word(_) | Tok::Num { .. } if self.span_n(k).start > end.end => self.span_n(k).text(self.src),
+                    _ => "c2",
+                };
+                let msg = if prev.is_some() {
+                    format!("`{written}` must touch the step before it, and the term before it is a rest (`~`): write it after a step, as `{next}{written}`")
+                } else {
+                    format!("`{written}` must touch the step before it, and no step comes before it: write it after a step, as `{next}{written}`")
+                };
+                Diagnostic::error(span, msg)
+                    .help(format!("{what} is glued to the step it marks, with no space between: `{next}{written}`"))
+            }
+        };
+        Some(d)
     }
 
     /// The marks glued to a step, each at most once and in any order: `!` an accent, `^` a slide, `.` a ghost,

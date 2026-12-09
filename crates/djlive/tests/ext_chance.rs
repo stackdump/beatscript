@@ -341,7 +341,7 @@ fn maybe_errors_say_what_to_write() {
 #[test]
 fn a_chance_is_glued_to_its_term_and_is_a_number_from_zero_to_one() {
     for (src, want) in [
-        ("deck A: kick x ?0.3\n", "glued to its term"),
+        ("deck A: kick x ?0.3\n", "`?0.3` must touch the step before it: write `x?0.3`"),
         ("deck A: kick x? 0.3\n", "glued to its `?`"),
         ("deck A: kick x?*\n", "expected the chance after `?`"),
         ("deck A: kick x?hit\n", "expected the chance after `?`"),

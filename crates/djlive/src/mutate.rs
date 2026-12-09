@@ -1410,7 +1410,8 @@ fn glob_match(pat: &str, s: &str) -> bool {
 
 const TONAL: [&str; 4] = ["bass", "melody", "harmony", "arp"];
 
-fn check_block(b: &ArrangeBlock, pats: &BTreeMap<String, Seq>, drums: &BTreeSet<String>, octaves: &BTreeMap<String, Vec<i32>>, other_names: &BTreeSet<String>) -> Checked {
+/// `unread`: the `let`s whose pattern does not read; their error is said at them, so a mutation naming one says nothing more.
+fn check_block(b: &ArrangeBlock, pats: &BTreeMap<String, Seq>, drums: &BTreeSet<String>, octaves: &BTreeMap<String, Vec<i32>>, other_names: &BTreeSet<String>, unread: &BTreeSet<String>) -> Checked {
     let mut c = Checked { diags: Vec::new(), bad_ops: Vec::new(), skip: BTreeSet::new(), resolved: BTreeMap::new() };
     let names: Vec<String> = pats.keys().cloned().collect();
     let mut mi = 0;
@@ -1426,6 +1427,8 @@ fn check_block(b: &ArrangeBlock, pats: &BTreeMap<String, Seq>, drums: &BTreeSet<
                 h
             } else if pats.contains_key(&t.name.text) {
                 vec![t.name.text.clone()]
+            } else if unread.contains(&t.name.text) {
+                Vec::new()
             } else {
                 let mut d = Diagnostic::error(t.name.span, format!("`{}` is not a `let` pattern: a mutation rewrites a pattern named with `let`", t.name.text));
                 d = if other_names.contains(&t.name.text) {
@@ -2010,22 +2013,30 @@ fn readers_of(stmts: &[Stmt], out: &mut BTreeMap<String, Readers>) {
     }
 }
 
-/// The program's `let` patterns (a value longer than one token), read.
-fn pattern_lets(program: &Program, src: &str) -> BTreeMap<String, (Seq, Span)> {
+/// The program's `let` patterns (a value longer than one token), read; and those that do not read, each with the error
+/// that says why (the one the lowering would give it: expand.rs reads a `let` of more than one token as this does).
+fn pattern_lets(program: &Program, src: &str) -> (BTreeMap<String, (Seq, Span)>, Vec<(String, Diagnostic)>) {
     let mut out = BTreeMap::new();
+    let mut unread = Vec::new();
     for st in &program.stmts {
         if let StmtKind::Let(l) = &st.kind {
             if l.value.len() > 1 && !crate::parse::is_unit_value(&l.value) {
-                if let Ok(seq) = crate::parse::parse_seq_tokens(l.value.clone(), src) {
-                    // an operator works on the pattern's steps, so on its sugar written out (sugar.rs): `c2~3 e2` is four
-                    // steps here as it is when it plays (what is wrong with the sugar is said where the pattern is played)
-                    let seq = if crate::sugar::has_sugar(&seq) { crate::sugar::seq(&seq).0 } else { seq };
-                    out.insert(l.name.text.clone(), (seq, l.name.span));
+                match crate::parse::parse_seq_tokens(l.value.clone(), src) {
+                    Ok(seq) => {
+                        // an operator works on the pattern's steps, so on its sugar written out (sugar.rs): `c2~3 e2` is four
+                        // steps here as it is when it plays (what is wrong with the sugar is said where the pattern is played)
+                        let seq = if crate::sugar::has_sugar(&seq) { crate::sugar::seq(&seq).0 } else { seq };
+                        out.insert(l.name.text.clone(), (seq, l.name.span));
+                    }
+                    Err(d) => {
+                        let help = d.help.clone().unwrap_or_else(|| format!("`let {} = ...` takes a pattern (or a single value)", l.name.text));
+                        unread.push((l.name.text.clone(), Diagnostic { help: Some(help), ..d }));
+                    }
                 }
             }
         }
     }
-    out
+    (out, unread)
 }
 
 fn program_key(program: &Program) -> Key {
@@ -2093,8 +2104,13 @@ pub fn apply(parsed: &mut Parsed, src: &str, cid: &str, diags: &mut Vec<Diagnost
     }
     let StmtKind::ArrangeBlock(block) = program.stmts[at].kind.clone() else { unreachable!() };
     let block_span = program.stmts[at].span;
-    let lets = pattern_lets(program, src);
+    let (lets, unread) = pattern_lets(program, src);
     let pats: BTreeMap<String, Seq> = lets.iter().map(|(k, (s, _))| (k.clone(), s.clone())).collect();
+    // a pattern that does not read is the error, said at it (the earliest one): a mutation of it does not say again that
+    // it is no pattern
+    let unread_names: BTreeSet<String> = unread.iter().map(|(n, _)| n.clone()).collect();
+    let mut errors = !unread.is_empty();
+    diags.extend(unread.into_iter().map(|(_, d)| d));
     let key = program_key(program);
     // a drum pattern: read only by drum parts, or with no pitch in it (a chord is a pitch: `has_pitch`)
     let mut readers: BTreeMap<String, Readers> = BTreeMap::new();
@@ -2128,8 +2144,8 @@ pub fn apply(parsed: &mut Parsed, src: &str, cid: &str, diags: &mut Vec<Diagnost
             _ => {}
         }
     }
-    let checked = check_block(&block, &pats, &drums, &octaves, &other_names);
-    let mut errors = checked.diags.iter().any(Diagnostic::is_error);
+    let checked = check_block(&block, &pats, &drums, &octaves, &other_names, &unread_names);
+    errors |= checked.diags.iter().any(Diagnostic::is_error);
     diags.extend(checked.diags.iter().cloned());
     // the control deck's lines each section holds (through its repeats and the defs it calls), and those outside every section,
     // for the switches (`~ control off`)
@@ -2623,9 +2639,10 @@ pub fn generations(src: &str, env: &crate::env::Env) -> Option<GenTable> {
 pub fn fix(src: &str) -> Option<String> {
     let parsed = crate::parse::parse(src);
     let block = parsed.program.stmts.iter().find_map(|s| if let StmtKind::ArrangeBlock(b) = &s.kind { Some(b.clone()) } else { None })?;
-    let lets = pattern_lets(&parsed.program, src);
+    let (lets, unread) = pattern_lets(&parsed.program, src);
     let pats: BTreeMap<String, Seq> = lets.into_iter().map(|(k, (s, _))| (k, s)).collect();
-    let checked = check_block(&block, &pats, &BTreeSet::new(), &BTreeMap::new(), &BTreeSet::new());
+    let unread: BTreeSet<String> = unread.into_iter().map(|(n, _)| n).collect();
+    let checked = check_block(&block, &pats, &BTreeSet::new(), &BTreeMap::new(), &BTreeSet::new(), &unread);
     if checked.bad_ops.is_empty() {
         return None;
     }
