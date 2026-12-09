@@ -7,33 +7,48 @@ Matt's decisions (2026-12-09):
 - Only Matt seeds tracks and collections on beatscript.app, from his Likstatik pipeline. Everyone else gets usage:
   they listen, play, read provenance and fork BeatScript roots into their own programs, as today.
 - No public audio upload, anywhere: text goes in, audio stays put.
-- Only a leaf whose effective licence is `cc0` or `licensed` can be published. `nfd` and `unknown` are refused at
-  the Mac (`bin/track share`, djtools) and again here.
+- Licence states `cc0 < licensed < nfd = unknown`; the worst ancestor wins; an ancestor beatscript.app cannot find is
+  `unknown` (nfd for sharing). Licences are checked **at share time only, on this server, from its own stored lineage,
+  never from a client's claim**.
+- **Publishing is cc0-only for now**: `licensed`, `nfd` and `unknown` are all refused. It is one switch
+  (`tracks::PUBLISHABLE`), so `licensed` can be allowed later. The Mac (`bin/track share`, djtools) refuses the same
+  states first, as a courtesy; the server's refusal is the one that counts.
 
 ## The write path (one key)
 
 Both steps verify an Ed25519 signature by the one public key in `-publisher-key` (64 hex digits) and refuse every
 other key, however well it signs (`403 not_publisher`). With no key the routes answer 404.
 
+0. The leaf is a BeatScript program (a Likstatik leaf always is: `cid:<CID>`, with its `#! root:` / `#! from:` lineage
+   lines). It and its program ancestors are stored first through the site's ordinary share path
+   (`PUT /api/programs/<cid>`, the same storage gate as anyone's share), so the server's lineage index holds them.
 1. `POST /api/publish` with `{"v":1,"key":"<hex>","sig":"<hex>","bundle":"<base64>"}`. `sig` signs
    `beatscript-publish-v1\n` followed by the bundle's exact bytes. The bundle (JSON, `deny_unknown_fields`) holds
-   the title, the leaf's node id, the audio (`sha256`, `bytes`, `mime`), the effective licence the Mac worked out,
-   the lineage (every node from the leaf back to its roots, and the edges between them with how each step was made),
-   the notes Matt chose to publish, an optional collection and the BeatScript text of public cc0 nodes.
-   `signed_at` must be within 10 minutes of the server's clock.
+   the title, the leaf (`cid:<CID>`), the audio (`sha256`, `bytes`, `mime`), the lineage the page shows (every node
+   from the leaf back to its roots, and the edges between them with how each step was made), the notes Matt chose to
+   publish and an optional collection. **It carries no licence**: a `licence` field anywhere is refused as an unknown
+   field. `signed_at` must be within 10 minutes of the server's clock.
 2. `PUT /api/publish/audio/<sha256>` with the audio as the body and `X-Publish-Key`, `X-Publish-Time` and
    `X-Publish-Sig` over `beatscript-publish-audio-v1\n<sha256>\n<time>`. Accepted only for a sha256 that an accepted
    bundle names, at exactly the length it states, when the bytes hash to it and begin as its audio type does. No
    byte is read before the signature and the bundle check pass. Stored at `<data>/tracks/audio/<sha256>`.
 
-The server works the licence out again from the lineage (`check_bundle`): the worst of the leaf's own and every
-ancestor's own licence, `cc0 < licensed < unknown = nfd`. A node with no licence is `unknown`; an edge from a node
-the bundle does not describe is `unknown`; a `licensed` node must record its licence (`licence.id`). If the bundle's
-claim disagrees with what the lineage gives, it is refused (`licence_mismatch`). The lineage must be exactly the
-leaf's ancestry (no extra nodes).
+### The licence gate
 
-Private ancestors travel as `private:<hex>` with no label, no details, no variety and nothing on the edge into them:
-anything more is refused (`private_leak`). Their licence still counts. The page shows them as "private step".
+At step 1 the server asks its own effective-licence function for the leaf's CID (`Tracks::effective`, which calls
+`tracks::stored_licence`): the worst of the leaf's own licence and every ancestor's in the lineage it stores, where a
+parent it cannot find is `unknown`, and ACE input audio is an ordinary `#! from:` parent whose `license=` says its
+state. Only a state in `PUBLISHABLE` (today `["cc0"]`) passes (`licence_gate`); anything else is
+`422 licence_refused`, naming the state, the node that set it and why. Nothing is written on a refusal.
+
+**Pending:** the function that works the licence out from stored lineage lands on main with feat/licence-states (val run
+b9ce4810). Until this branch is rebased onto it, `stored_licence` answers `unknown` for every program, so **the
+server publishes nothing** (it fails closed; a test pins that). After the rebase it is a one-line call into that
+function; there is no second implementation here.
+
+The bundle's lineage decides nothing about the licence: it is what the page shows. It must be exactly the leaf's
+ancestry (no extra nodes). Private ancestors travel as `private:<hex>` with no label, no details, no variety and
+nothing on the edge into them: anything more is refused (`private_leak`). The page shows them as "private step".
 
 ## Read (anyone)
 
@@ -57,11 +72,14 @@ anything more is refused (`private_leak`). Their licence still counts. The page 
 
 ## Tests
 
-`cargo test -p beatscript-serve --bin beatscript-serve tracks::`
+`cargo test -p beatscript-serve --bin beatscript-serve tracks::` (on the Mac or in CI: this test binary needs more
+memory than gir has).
 
-- `tracks::tests`: the licence re-check (nfd and unknown refused and named; a lying claim changes nothing; licensed
-  needs its licence recorded), private-step leaks, exact ancestry, the one key (another key, a forged key field, a
-  changed byte), stale signatures, the audio step (wrong bytes, not audio, wrong length), the RFC 8032 test vector.
+- `tracks::tests`: cc0-only and the one switch (licensed, nfd, unknown refused; with licensed allowed it still needs its
+  licence recorded); the stored lineage decides (an nfd, a licensed and an unheld leaf refused, nothing written);
+  a bundle carrying a licence claim is refused; until the stored-lineage function lands nothing is published;
+  private-step leaks, exact ancestry, the one key (another key, a forged key field, a changed byte), stale signatures,
+  the audio step (wrong bytes, not audio, wrong length), the RFC 8032 test vector.
 - `tracks::sweep`: every path literal in the server's source, its parameters filled in, gets POST, PUT and PATCH with
   audio bodies (WAV, Ogg, octets, multipart, and with an intruder's signed headers) through the router `main`
   serves. No file under the data directory may then hold the audio. The publisher's two signed steps then store it,

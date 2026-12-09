@@ -5,11 +5,13 @@
 //! `-publisher-key`, and refuse every other key):
 //!
 //! 1. `POST /api/publish`: `{"v":1,"key":<hex>,"sig":<hex>,"bundle":<base64>}`. `sig` signs `beatscript-publish-v1\n`
-//!    followed by the bundle's exact bytes (so anyone with the key can check the stored bundle later). The server
-//!    re-derives the leaf's effective licence from the lineage in the bundle ([`check_bundle`]): the worst of the leaf's
-//!    and every ancestor's own licence, `cc0 < licensed < unknown = nfd`. Only `cc0` and `licensed` (with the licence
-//!    recorded on every licensed node) are accepted; a missing parent or licence is `unknown`, and refused. No audio byte is
-//!    accepted before this step has accepted a bundle that names the audio's sha256.
+//!    followed by the bundle's exact bytes (so anyone with the key can check the stored bundle later). The leaf is a
+//!    BeatScript program (`cid:<CID>`) already stored on this site through the ordinary share path. **The licence is never
+//!    taken from the bundle** (it has no licence field: `deny_unknown_fields` refuses one): the server works the leaf's
+//!    effective licence out from its own stored lineage ([`LicenceOf`]), the worst of the leaf's and every ancestor's,
+//!    `cc0 < licensed < nfd = unknown`, where an ancestor this site cannot find is `unknown`. Publishing is **cc0-only** for
+//!    now ([`PUBLISHABLE`], one switch): `licensed`, `nfd` and `unknown` are refused. No audio byte is accepted before this
+//!    step has accepted a bundle that names the audio's sha256.
 //! 2. `PUT /api/publish/audio/<sha256>`: the audio, `X-Publish-Key`, `X-Publish-Time` (unix seconds, within
 //!    [`SKEW`] of the server's clock) and `X-Publish-Sig` over `beatscript-publish-audio-v1\n<sha256>\n<time>`. Accepted
 //!    only for a sha256 an accepted bundle names, at exactly the size it states, when the bytes hash to it and begin as
@@ -20,8 +22,9 @@
 //! collection; a name that is a CID stays the program card it always was: cards.rs asks [`Tracks::collection_page`]
 //! only for names that are not CIDs), `/api/tracks` (the list).
 //!
-//! Private ancestors are sent as `private:<hex>` with no label, no details and nothing about how they were made; the
-//! page shows them as "private step". Their licence still counts.
+//! The bundle's lineage is what the page shows (how each step was made, Matt's notes); it decides nothing about the
+//! licence. Private ancestors are sent as `private:<hex>` with no label, no details and nothing about how they were made;
+//! the page shows them as "private step".
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -59,6 +62,9 @@ const MAX_PROGRAMS: usize = 64;
 const MAX_PROGRAM_TEXT: usize = 64 * 1024;
 
 pub const STATES: [&str; 4] = ["cc0", "licensed", "unknown", "nfd"];
+/// The effective licences a track may be published under: **the one switch**. cc0 only for now (Matt, Dec 9); adding
+/// `"licensed"` here later lets a licensed leaf through (its licence ids are then shown on the page).
+pub const PUBLISHABLE: &[&str] = &["cc0"];
 pub const EDGE_KINDS: [&str; 6] = ["root", "fork", "take", "split", "cut", "graft"];
 pub const VERDICTS: [&str; 3] = ["keep", "star", "drop"];
 /// The audio types a track may be, and how their bytes begin.
@@ -66,14 +72,6 @@ pub const MIMES: [&str; 5] = ["audio/ogg", "audio/wav", "audio/flac", "audio/mpe
 /// The facts about how a public node was made that a page shows (anything else in `details` is kept but not shown).
 pub const DETAIL_KEYS: [&str; 16] =
     ["prompt", "brief", "model", "mode", "seed", "tool", "template", "strength", "stem", "stems", "split", "bpm", "key", "round", "takes", "lyrics"];
-
-pub fn rank(state: &str) -> u8 {
-    match state {
-        "cc0" => 0,
-        "licensed" => 1,
-        _ => 2,
-    }
-}
 
 // ---------- the bundle ----------
 
@@ -96,16 +94,12 @@ pub struct Bundle {
     /// the node the audio is a recording of (a leaf)
     pub leaf: String,
     pub audio: Audio,
-    /// the effective licence the client worked out; the server works it out again and they must agree
-    pub licence: Licence,
+    /// what the page shows of how the leaf was made; never consulted for the licence
     pub lineage: Lineage,
     #[serde(default)]
     pub notes: Vec<Note>,
     #[serde(default)]
     pub collection: Option<Collection>,
-    /// BeatScript programs of public cc0 nodes, stored as any shared program is (so /p/<CID> can replay and fork them)
-    #[serde(default)]
-    pub programs: Vec<ProgramText>,
     #[serde(default)]
     pub tree: String,
     #[serde(default)]
@@ -120,21 +114,6 @@ pub struct Audio {
     pub mime: String,
     #[serde(default)]
     pub seconds: Option<f64>,
-}
-
-#[derive(Deserialize, Serialize, Clone, Debug, Default)]
-#[serde(deny_unknown_fields)]
-pub struct Licence {
-    pub state: String,
-    #[serde(default)]
-    pub why: String,
-    /// for `licensed`: the licence held (an SPDX id, a URL, a contract reference); for `cc0`: optional (`CC0-1.0`)
-    #[serde(default)]
-    pub id: Option<String>,
-    #[serde(default)]
-    pub set_by: Option<String>,
-    #[serde(default)]
-    pub inputs: Vec<String>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -158,9 +137,6 @@ pub struct Node {
     pub private: bool,
     #[serde(default)]
     pub variety: Option<String>,
-    /// the node's own licence; none is `unknown`
-    #[serde(default)]
-    pub licence: Option<Licence>,
     /// how it was made, as facts (ACE prompt, model, seed, Qwen brief ...): see [`DETAIL_KEYS`]
     #[serde(default)]
     pub details: serde_json::Map<String, Value>,
@@ -197,22 +173,54 @@ pub struct Collection {
     pub note: Option<String>,
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
-pub struct ProgramText {
-    pub cid: String,
-    pub text: String,
-}
-
-/// What the server found when it re-checked a bundle.
-#[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct Effective {
+/// A program's effective licence as this server's own stored lineage gives it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct EffectiveRec {
+    /// cc0, licensed, nfd or unknown
     pub state: String,
+    /// the node (the program itself or an ancestor) whose own licence set it
     pub set_by: String,
     pub why: String,
-    /// every licence id recorded on the leaf's licensed ancestors
+    /// every licence id recorded on the program's licensed ancestors
     pub licences: Vec<String>,
-    pub ancestors: usize,
+}
+
+/// The server's effective-licence function over its stored lineage, by program CID. Production uses
+/// [`stored_licence`]; tests put in their own.
+pub type LicenceOf = Arc<dyn Fn(&str) -> EffectiveRec + Send + Sync>;
+
+/// The effective licence of a stored program, from this server's own lineage index.
+///
+/// PENDING: the function that works this out (licence states on `#! from:` lines, `license=`, the worst ancestor) is
+/// landing on main in branch feat/licence-states (val run b9ce4810). Until this branch is rebased onto it and calls it
+/// here, every program is `unknown`: publishing refuses everything (fails closed). There is no second implementation.
+pub fn stored_licence(cid: &str) -> EffectiveRec {
+    EffectiveRec {
+        state: "unknown".into(),
+        set_by: format!("cid:{cid}"),
+        why: "this server cannot work out licences yet (feat/licence-states has not landed): nothing is published".into(),
+        licences: vec![],
+    }
+}
+
+/// The share-time licence gate: only an effective licence in `publishable` passes ([`PUBLISHABLE`] in the server).
+pub fn licence_gate(e: &EffectiveRec, publishable: &[&str]) -> Result<(), Refusal> {
+    if !STATES.contains(&e.state.as_str()) {
+        return Err(refuse(422, "licence_refused", format!("the leaf's effective licence {:?} is not one of {}", e.state, STATES.join(", "))));
+    }
+    if publishable.contains(&e.state.as_str()) {
+        if e.state == "licensed" && e.licences.iter().all(|l| l.trim().is_empty()) {
+            return Err(refuse(422, "licence_unrecorded", format!("the leaf is licensed but no licence is recorded (set by {})", e.set_by)));
+        }
+        return Ok(());
+    }
+    let words = match e.state.as_str() {
+        "nfd" => "not for distribution",
+        "unknown" => "unknown (an ancestor this site cannot find, or one with no licence; treated as not for distribution)",
+        "licensed" => "licensed (third-party, licence recorded): publishing is cc0-only for now",
+        _ => "not publishable",
+    };
+    Err(refuse(422, "licence_refused", format!("the leaf's effective licence is {}: {words}; set by {} ({}); only {} may be published", e.state, e.set_by, e.why, publishable.join(", "))))
 }
 
 #[derive(Debug, PartialEq)]
@@ -302,9 +310,9 @@ pub fn open_envelope(key: &VerifyingKey, env: &Envelope) -> Result<(Vec<u8>, Bun
     Ok((raw, b))
 }
 
-/// Everything the server checks of a signed bundle before it keeps anything, and the leaf's effective licence worked
-/// out again from the lineage itself.
-pub fn check_bundle(b: &Bundle, max_file: u64) -> Result<Effective, Refusal> {
+/// Everything the server checks of a signed bundle's shape before it keeps anything. The licence is not among them: it
+/// comes from the server's stored lineage ([`LicenceOf`]), never from the bundle. Ok(number of ancestors shown).
+pub fn check_bundle(b: &Bundle, max_file: u64) -> Result<usize, Refusal> {
     if b.v != 1 {
         return Err(refuse(400, "bad_version", "bundle v must be 1"));
     }
@@ -321,9 +329,12 @@ pub fn check_bundle(b: &Bundle, max_file: u64) -> Result<Effective, Refusal> {
     if a.bytes == 0 || a.bytes > max_file {
         return Err(refuse(413, "bad_audio", format!("audio.bytes must be 1..{max_file}")));
     }
+    if !b.leaf.strip_prefix("cid:").is_some_and(crate::store::is_cid) {
+        return Err(refuse(400, "bad_lineage", "the leaf is a BeatScript program, cid:<CID>, stored on this site"));
+    }
     let l = &b.lineage;
-    if l.nodes.len() > MAX_NODES || l.edges.len() > MAX_EDGES || b.notes.len() > MAX_NOTES || b.programs.len() > MAX_PROGRAMS {
-        return Err(refuse(413, "too_large", "too many nodes, edges, notes or programs"));
+    if l.nodes.len() > MAX_NODES || l.edges.len() > MAX_EDGES || b.notes.len() > MAX_NOTES {
+        return Err(refuse(413, "too_large", "too many nodes, edges or notes"));
     }
     let mut nodes: HashMap<&str, &Node> = HashMap::new();
     for n in &l.nodes {
@@ -343,10 +354,8 @@ pub fn check_bundle(b: &Bundle, max_file: u64) -> Result<Effective, Refusal> {
         if !clean(&n.label, 200) || !clean(&n.layer, 16) || !clean(&n.kind, 32) || n.variety.as_deref().is_some_and(|v| !clean(v, 64)) {
             return Err(refuse(400, "bad_lineage", format!("node {}: a field is too long or has controls", n.id)));
         }
-        if let Some(lic) = &n.licence {
-            if !STATES.contains(&lic.state.as_str()) {
-                return Err(refuse(400, "bad_licence", format!("node {}: licence state {:?} is not one of {}", n.id, lic.state, STATES.join(", "))));
-            }
+        if serde_json::to_string(&n.details).map_or(true, |s| s.len() > 16384) {
+            return Err(refuse(413, "too_large", format!("node {}: details too large", n.id)));
         }
     }
     let Some(leaf) = nodes.get(b.leaf.as_str()) else { return Err(refuse(400, "bad_lineage", "the leaf is not among the nodes")) };
@@ -359,9 +368,8 @@ pub fn check_bundle(b: &Bundle, max_file: u64) -> Result<Effective, Refusal> {
             return Err(refuse(400, "bad_lineage", format!("edge kind {:?}: one of {}", e.kind, EDGE_KINDS.join(", "))));
         }
         for end in [&e.from, &e.to] {
-            // a parent the bundle does not describe has an unknown licence: refused, never assumed
             if !nodes.contains_key(end.as_str()) {
-                return Err(refuse(422, "licence_refused", format!("edge names {end}, which the lineage does not describe: its licence is unknown")));
+                return Err(refuse(400, "bad_lineage", format!("edge names {end}, which the lineage does not describe")));
             }
         }
         if nodes[e.to.as_str()].private && (!e.made_with.is_empty() || !e.contributes.is_empty()) {
@@ -372,56 +380,20 @@ pub fn check_bundle(b: &Bundle, max_file: u64) -> Result<Effective, Refusal> {
         }
         parents.entry(e.to.as_str()).or_default().push(e);
     }
-    // the leaf and every ancestor, nearest first
+    // the leaf and every ancestor, nearest first: the lineage is exactly that
     let mut seen: HashSet<&str> = HashSet::new();
-    let mut order: Vec<&str> = Vec::new();
     let mut q: VecDeque<&str> = VecDeque::from([b.leaf.as_str()]);
     while let Some(n) = q.pop_front() {
         if !seen.insert(n) {
             continue;
         }
-        order.push(n);
         for e in parents.get(n).map(Vec::as_slice).unwrap_or(&[]) {
             q.push_back(e.from.as_str());
         }
     }
-    if order.len() != nodes.len() {
+    if seen.len() != nodes.len() {
         let extra: Vec<&str> = nodes.keys().filter(|n| !seen.contains(**n)).copied().collect();
         return Err(refuse(400, "bad_lineage", format!("nodes that are not the leaf's ancestors: {}", extra.join(", "))));
-    }
-    let mut eff: Option<(&str, &str)> = None; // (state, node)
-    let mut licences = Vec::new();
-    for n in &order {
-        let own = nodes[n].licence.as_ref().map_or("unknown", |l| l.state.as_str());
-        if own == "licensed" {
-            match nodes[n].licence.as_ref().and_then(|l| l.id.as_deref()).map(str::trim).filter(|s| !s.is_empty()) {
-                Some(id) if clean(id, 300) => {
-                    if !licences.iter().any(|x: &String| x == id) {
-                        licences.push(id.to_string());
-                    }
-                }
-                _ => return Err(refuse(422, "licence_unrecorded", format!("{n} is licensed but its licence is not recorded"))),
-            }
-        }
-        let worse = match eff {
-            None => true,
-            Some((s, _)) => rank(own) > rank(s) || (rank(own) == rank(s) && own == "nfd" && s == "unknown"),
-        };
-        if worse {
-            eff = Some((own, n));
-        }
-    }
-    let (state, set_by) = eff.unwrap_or(("unknown", b.leaf.as_str()));
-    let why = nodes.get(set_by).and_then(|n| n.licence.as_ref()).map_or_else(|| "no licence recorded".to_string(), |l| l.why.clone());
-    if rank(state) >= 2 {
-        let words = if state == "nfd" { "not for distribution" } else { "unknown (treated as not for distribution)" };
-        return Err(refuse(422, "licence_refused", format!("the leaf's effective licence is {state}: {words}, set by {set_by} ({why}); only cc0 or licensed may be published")));
-    }
-    if b.licence.state != state {
-        return Err(refuse(422, "licence_mismatch", format!("the bundle says {} but its lineage gives {state} (set by {set_by})", b.licence.state)));
-    }
-    if state == "licensed" && b.licence.id.as_deref().is_none_or(|s| s.trim().is_empty()) {
-        return Err(refuse(422, "licence_unrecorded", "a licensed track names the licence it is published under (licence.id)"));
     }
     for n in &b.notes {
         if !seen.contains(n.node.as_str()) || nodes[n.node.as_str()].private {
@@ -439,39 +411,7 @@ pub fn check_bundle(b: &Bundle, max_file: u64) -> Result<Effective, Refusal> {
             return Err(refuse(400, "bad_collection", "collection title (200) or note (2000) too long"));
         }
     }
-    // a program is stored for a public node whose own effective licence is cc0 (the store keeps only CC0 programs)
-    for p in &b.programs {
-        let id = format!("cid:{}", p.cid);
-        let Some(n) = nodes.get(id.as_str()) else { return Err(refuse(400, "bad_program", format!("program {} is not a node of this lineage", p.cid))) };
-        if n.private {
-            return Err(refuse(400, "private_leak", format!("program {} is a private node", p.cid)));
-        }
-        if p.text.len() > MAX_PROGRAM_TEXT {
-            return Err(refuse(413, "too_large", format!("program {} is over {MAX_PROGRAM_TEXT} bytes", p.cid)));
-        }
-        let ne = node_effective(&nodes, &parents, &id);
-        if ne != "cc0" {
-            return Err(refuse(422, "licence_refused", format!("program {} is {ne}, not cc0: only CC0 programs are stored", p.cid)));
-        }
-    }
-    Ok(Effective { state: state.to_string(), set_by: set_by.to_string(), why, licences, ancestors: order.len() - 1 })
-}
-
-fn node_effective(nodes: &HashMap<&str, &Node>, parents: &HashMap<&str, Vec<&Edge>>, id: &str) -> &'static str {
-    let mut seen = HashSet::new();
-    let mut q = VecDeque::from([id.to_string()]);
-    let mut worst = 0u8;
-    while let Some(n) = q.pop_front() {
-        if !seen.insert(n.clone()) {
-            continue;
-        }
-        let own = nodes.get(n.as_str()).and_then(|x| x.licence.as_ref()).map_or("unknown", |l| l.state.as_str());
-        worst = worst.max(rank(own));
-        for e in parents.get(n.as_str()).map(Vec::as_slice).unwrap_or(&[]) {
-            q.push_back(e.from.clone());
-        }
-    }
-    ["cc0", "licensed", "nfd"][worst as usize]
+    Ok(seen.len() - 1)
 }
 
 // ---------- the store ----------
@@ -485,14 +425,6 @@ pub struct Record {
     pub effective: EffectiveRec,
     pub published_at: i64,
     pub updated_at: i64,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct EffectiveRec {
-    pub state: String,
-    pub set_by: String,
-    pub why: String,
-    pub licences: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -510,19 +442,40 @@ pub struct Tracks {
     max_file: u64,
     max_total: u64,
     origin: String,
+    /// the server's effective-licence function over its stored lineage ([`stored_licence`] in production)
+    licence_of: std::sync::RwLock<LicenceOf>,
     write: Mutex<()>,
     /// one upload at a time per sha256
     uploading: Mutex<HashSet<String>>,
 }
-
-pub type StoreProgram<'a> = &'a (dyn Fn(&str, &str) -> Result<bool, String> + Sync);
 
 impl Tracks {
     pub fn new(dir: PathBuf, key: Option<VerifyingKey>, max_file: u64, max_total: u64, origin: &str) -> std::io::Result<Tracks> {
         for d in ["t", "audio", "c", "tmp"] {
             std::fs::create_dir_all(dir.join(d))?;
         }
-        Ok(Tracks { dir, key, max_file, max_total, origin: origin.trim_end_matches('/').to_string(), write: Mutex::new(()), uploading: Mutex::new(HashSet::new()) })
+        let licence_of: LicenceOf = Arc::new(stored_licence);
+        Ok(Tracks {
+            dir,
+            key,
+            max_file,
+            max_total,
+            origin: origin.trim_end_matches('/').to_string(),
+            licence_of: std::sync::RwLock::new(licence_of),
+            write: Mutex::new(()),
+            uploading: Mutex::new(HashSet::new()),
+        })
+    }
+
+    /// Put in another effective-licence function (tests; and the place the stored-lineage function is wired in).
+    pub fn set_licence_of(&self, f: LicenceOf) {
+        *self.licence_of.write().unwrap() = f;
+    }
+
+    /// The leaf's effective licence, worked out by this server from its own stored lineage.
+    pub fn effective(&self, leaf_cid: &str) -> EffectiveRec {
+        let f = self.licence_of.read().unwrap().clone();
+        f(leaf_cid)
     }
 
     fn rec_path(&self, sha: &str) -> PathBuf {
@@ -578,14 +531,18 @@ impl Tracks {
     }
 
     /// Step 1: a signed bundle. Ok((status, answer)).
-    pub fn publish(&self, body: &[u8], now: i64, store_program: StoreProgram) -> Result<(u16, Value), Refusal> {
+    pub fn publish(&self, body: &[u8], now: i64) -> Result<(u16, Value), Refusal> {
         let Some(key) = self.key.as_ref() else { return Err(refuse(404, "not_found", "publishing is off on this server")) };
         let env: Envelope = serde_json::from_slice(body).map_err(|e| refuse(400, "bad_envelope", format!("envelope: {e}")))?;
         let (_raw, b) = open_envelope(key, &env)?;
         if (now - b.signed_at).abs() > SKEW {
             return Err(refuse(401, "stale_signature", format!("signed_at is more than {SKEW} s from the server's clock")));
         }
-        let eff = check_bundle(&b, self.max_file)?;
+        check_bundle(&b, self.max_file)?;
+        // share time: the licence from this server's own stored lineage, never from the bundle
+        let leaf_cid = b.leaf.strip_prefix("cid:").unwrap_or(&b.leaf);
+        let eff = self.effective(leaf_cid);
+        licence_gate(&eff, PUBLISHABLE)?;
         let sha = b.audio.sha256.clone();
         let _w = self.write.lock().unwrap();
         let old = self.record(&sha);
@@ -603,18 +560,11 @@ impl Tracks {
         if !self.has_audio(&sha) && self.audio_bytes_used() + b.audio.bytes > self.max_total {
             return Err(refuse(507, "tracks_full", "the tracks store is full"));
         }
-        // every program through the storage gate first: if one is refused, nothing of the bundle is kept
-        for p in &b.programs {
-            crate::store::admit_as(&p.cid, &p.text, "CC0-1.0", "public").map_err(|e| refuse(422, "bad_program", format!("program {}: {e}", p.cid)))?;
-        }
-        for p in &b.programs {
-            store_program(&p.cid, &p.text).map_err(|e| refuse(422, "bad_program", format!("program {}: {e}", p.cid)))?;
-        }
         let rec = Record {
             sha256: sha.clone(),
             envelope: env,
             bundle: b.clone(),
-            effective: EffectiveRec { state: eff.state.clone(), set_by: eff.set_by.clone(), why: eff.why.clone(), licences: eff.licences.clone() },
+            effective: eff,
             published_at: old.as_ref().map_or(now, |o| o.published_at),
             updated_at: now,
         };
@@ -792,13 +742,8 @@ pub fn routes(app: &AppState) -> Router {
     let max_total = (cfg.flag_num("tracks-max-mb", 10240).max(1) as u64) << 20;
     let t = Arc::new(Tracks::new(dir, key, max_file, max_total, &cfg.public_url).expect("tracks dir"));
     let _ = app.tracks.set(t.clone());
-    let a = app.clone();
-    let publish = any(move |st: St, req: Request| {
-        let a = a.clone();
-        async move { publish(st, a, req).await }
-    });
     Router::new()
-        .route("/api/publish", publish)
+        .route("/api/publish", any(publish))
         .route("/api/publish/audio/{sha}", any(put_audio))
         .route("/api/tracks", get(list))
         .route("/t/{name}", get(track))
@@ -820,7 +765,7 @@ fn reply(status: u16, v: Value) -> Response<Body> {
         .unwrap()
 }
 
-async fn publish(State(t): St, app: AppState, req: Request) -> Response<Body> {
+async fn publish(State(t): St, req: Request) -> Response<Body> {
     if req.method() != Method::POST {
         return ApiError::new(405, "method_not_allowed", "POST a signed bundle").response();
     }
@@ -828,18 +773,8 @@ async fn publish(State(t): St, app: AppState, req: Request) -> Response<Body> {
         Ok(b) => b,
         Err(_) => return ApiError::new(413, "too_large", format!("a bundle is at most {MAX_BUNDLE} bytes")).response(),
     };
-    let r = tokio::task::spawn_blocking(move || {
-        let store = |cid: &str, text: &str| -> Result<bool, String> {
-            let mut meta = serde_json::Map::new();
-            meta.insert("license".into(), json!("CC0-1.0"));
-            meta.insert("visibility".into(), json!("public"));
-            meta.insert("created".into(), json!(crate::store::rfc3339_now()));
-            meta.insert("source".into(), json!("publish"));
-            app.store.put_new(cid, text, Value::Object(meta), crate::go_json).map(|n| n.is_some()).map_err(|e| e.to_string())
-        };
-        t.publish(&body, now(), &store)
-    })
-    .await;
+    // the licence function may read the programs store: off the async threads
+    let r = tokio::task::spawn_blocking(move || t.publish(&body, now())).await;
     match r {
         Ok(Ok((s, v))) => reply(s, v),
         Ok(Err(e)) => ApiError::from(e).response(),

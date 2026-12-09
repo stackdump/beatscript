@@ -136,6 +136,8 @@ async fn no_route_keeps_audio_unless_the_publisher_signed_it() {
     let app = crate::test_app_with(dir.path(), &["-publisher-key", &pk]);
     let (playlists, _) = crate::open_playlists(&app);
     let r = crate::app_router(&app, playlists);
+    // the server's effective-licence function over its stored lineage: the stand-in (clean leaf cc0, the nfd leaf nfd)
+    app.tracks.get().unwrap().set_licence_of(stored_lineage());
 
     let audio = marked_wav();
     let sha = sha(&audio);
@@ -186,7 +188,7 @@ async fn no_route_keeps_audio_unless_the_publisher_signed_it() {
     ph.push(("content-type".into(), "audio/wav".into()));
     let (s, _) = send(&r, "PUT", &format!("/api/publish/audio/{sha}"), &ph, audio.clone()).await;
     assert_eq!(s, 409);
-    // an nfd bundle signed by the publisher: refused at the server too
+    // an nfd leaf, signed by the publisher: refused at the server too (its stored lineage, not the bundle, says nfd)
     let (s, b) = send(&r, "POST", "/api/publish", &h(&[("content-type", "application/json")]), envelope(&publisher(), &nfd(&audio, now))).await;
     assert_eq!(s, 422, "{}", String::from_utf8_lossy(&b));
     assert!(String::from_utf8_lossy(&b).contains("licence_refused"));
