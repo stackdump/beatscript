@@ -458,9 +458,10 @@ mod tests {
         let es = scan(d.path());
         let sm = sitemap("https://beatscript.app", &es);
         assert!(sm.contains(&format!("<loc>https://beatscript.app/p/{a}</loc><lastmod>2026-11-20T10:00:00Z</lastmod>")));
-        assert_eq!(sm.matches("<url>").count(), 18 + 2);
+        assert_eq!(sm.matches("<url>").count(), 19 + 2);
         assert!(sm.contains("<url><loc>https://beatscript.app/docs/start-here</loc></url>"));
         assert!(sm.contains("<url><loc>https://beatscript.app/docs/audio</loc></url>"));
+        assert!(sm.contains("<url><loc>https://beatscript.app/docs/stems-and-ace</loc></url>"));
         assert!(sm.contains("<url><loc>https://beatscript.app/docs/polish</loc></url>"));
         assert!(sm.contains("<url><loc>https://beatscript.app/docs/flip</loc></url>"));
         assert!(sm.contains("<url><loc>https://beatscript.app/docs/marks</loc></url>"));
