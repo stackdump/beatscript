@@ -961,7 +961,22 @@ fn capability_warnings(c: &Compiler, diags: &mut Vec<Diagnostic>) {
 }
 
 fn check_mode(src: &str, env: &Env, enforce: bool) -> Check {
-    check_mode_in(src, env, enforce, None)
+    let mut chk = check_mode_in(src, env, enforce, None);
+    // the lineage header lines (tree.rs): comments to the language and never in the CID, but a malformed one is an error at its
+    // line and column, and an origin the host does not have a warning. Checked once, here, on the text as written (a program
+    // with references is checked again on its expansion, which must not say them twice).
+    let (lineage, mut ds) = crate::tree::check(src);
+    ds.extend(crate::tree::not_here(src, &lineage, env.snippets));
+    if !ds.is_empty() {
+        if ds.iter().any(Diagnostic::is_error) {
+            chk.compiled = None;
+        } else if let Some(c) = chk.compiled.as_mut() {
+            c.warnings.extend(ds.iter().cloned());
+        }
+        chk.diagnostics.extend(ds);
+        chk.diagnostics.sort_by_key(|d| (d.span.start, d.severity != crate::diag::Severity::Error));
+    }
+    chk
 }
 
 /// [`check_mode`], or a scene of its program: the same program with every `launch` left out and the song replaced by the scene

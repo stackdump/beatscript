@@ -67,7 +67,95 @@ fn meta_line(n: &Node) -> String {
         1 => "1 fork".into(),
         k => format!("{k} forks"),
     });
+    // its lineage: a cross, its variety, the curator's verdict
+    if n.is_cross() {
+        parts.push(format!("cross of {}", n.parents().len()));
+    }
+    if !n.origins.variety.is_empty() {
+        parts.push(format!("variety {}", n.origins.variety));
+    }
+    if !n.origins.verdict.is_empty() {
+        parts.push(verdict_word(&n.origins.verdict).to_string());
+    }
     esc(&parts.join(" · "))
+}
+
+fn verdict_word(v: &str) -> &'static str {
+    match v {
+        "star" => "★ starred",
+        "keep" => "kept",
+        "drop" => "dropped",
+        _ => "",
+    }
+}
+
+/// What a lineage edge says: its kind, what the parent gives, the stems, the verdict.
+fn edge_words(e: &Edge) -> String {
+    let mut w = match e.kind.as_str() {
+        "fork" => "forked".to_string(),
+        "cut" => "cut from".to_string(),
+        "graft" => "grafted from".to_string(),
+        "take" => "cut from a take".to_string(),
+        "split" => "cut from a split stem".to_string(),
+        k => k.to_string(),
+    };
+    if !e.contributes.is_empty() {
+        w.push_str(&format!(" · gives {}", e.contributes.join(", ")));
+    }
+    if !e.stems.is_empty() {
+        w.push_str(&format!(" · stems {}", e.stems.join(", ")));
+    }
+    if !e.verdict.is_empty() {
+        w.push_str(&format!(" · {}", verdict_word(&e.verdict)));
+    }
+    w
+}
+
+/// A lineage edge (not a plain fork), with the musical change when there is one.
+fn lineage_edge_html(origin: &str, e: &Edge) -> String {
+    let cmp = if super::is_cid(&e.from) { format!(" <a href=\"{}\">compare</a>", esc(&compare_url(origin, &e.from, &e.to))) } else { String::new() };
+    let lines = match &e.change {
+        Some(c) if c.same => " <span class=\"same\">the same song</span>".to_string(),
+        Some(c) => lines_html(c),
+        None => String::new(),
+    };
+    format!("<div class=\"edge\">{}{cmp}{lines}</div>\n", esc(&edge_words(e)))
+}
+
+/// A material node (an ACE-prompt root, a take, a split stem): what it is, and its id.
+fn material_html(m: &super::Material) -> String {
+    let what = match (&m.ace, m.class) {
+        (Some(a), _) => {
+            let mut d = vec![format!("“{}”", a.prompt)];
+            if !a.model.is_empty() {
+                d.push(a.model.clone());
+            }
+            d.push(format!("mode {}", a.mode));
+            if !a.seed.is_null() {
+                d.push(format!("seed {}", a.seed.as_u64().map_or_else(|| a.seed.as_str().unwrap_or("").to_string(), |n| n.to_string())));
+            }
+            format!("ACE prompt {}", d.join(" · "))
+        }
+        (None, "ns:Take") => "ACE take".to_string(),
+        (None, "ns:SplitStem") => "split stem".to_string(),
+        _ => "stem".to_string(),
+    };
+    let mut meta = Vec::new();
+    if !m.stems.is_empty() {
+        meta.push(m.stems.join(", "));
+    }
+    if let Some((p, from)) = &m.grew_from {
+        meta.push(format!("{} {}", if *p == "ns:takeOf" { "take of" } else { "split from" }, super::short_cid(from)));
+    }
+    for v in &m.verdicts {
+        meta.push(verdict_word(v).to_string());
+    }
+    format!(
+        "<div class=\"node material\"><span class=\"n\">{}</span> <span class=\"m\">{}</span><br><span class=\"m\"><code>{}</code></span></div>\n",
+        esc(&what),
+        esc(&meta.join(" · ")),
+        esc(&super::short_cid(&m.id))
+    )
 }
 
 fn fmt_num(x: f64) -> String {
@@ -184,11 +272,90 @@ pub fn tree_page(origin: &str, t: &Tree, ld: &Value) -> String {
             s.push_str(&node_html(origin, n, false));
         }
     }
+    s.push_str(&lineage_html(origin, t));
     if t.truncated {
         s.push_str("<p class=\"none\">This tree is large; only part of it is shown.</p>\n");
     }
     s.push_str(&format!("<p class=\"sub\">Also as <a href=\"{}.jsonld\">JSON-LD</a>.</p>\n", esc(&tree_url(origin, &r.cid))));
     s.push_str(FOOT);
+    s
+}
+
+/// The lineage sections: the roots the program grows from, its parents (programs and stems), what grew from it, the rest of its
+/// trees and their varieties. Nothing for a program with no lineage lines and nothing grown from it.
+fn lineage_html(origin: &str, t: &Tree) -> String {
+    let r = &t.root;
+    let material = t.material();
+    let mut s = String::new();
+    let ace: Vec<&super::Material> = material.iter().filter(|m| m.class == "ns:Root").collect();
+    if !ace.is_empty() || !t.roots.is_empty() || (r.is_root() && (!t.grown.is_empty() || r.fork_count > 0)) {
+        s.push_str("<h2>Roots</h2>\n<p class=\"sub\">Where its trees start: an ACE prompt or a BeatScript program.</p>\n");
+        if r.is_root() {
+            s.push_str("<p class=\"none\">A root: this program is the mother of its tree.</p>\n");
+        }
+        for m in &ace {
+            s.push_str(&material_html(m));
+        }
+        for n in &t.roots {
+            s.push_str(&node_html(origin, n, false));
+        }
+    }
+    let ins: Vec<&Edge> = t.edges_to(&r.cid).filter(|e| !e.renamed && !(e.from == r.forked_from && e.kind == "fork" && e.contributes.is_empty())).collect();
+    if !ins.is_empty() {
+        let title = if r.is_cross() { format!("Grew from (a cross of {})", r.parents().len()) } else { "Grew from".to_string() };
+        s.push_str(&format!("<h2>{}</h2>\n", esc(&title)));
+        for e in ins {
+            s.push_str(&lineage_edge_html(origin, e));
+            match t.all().into_iter().find(|n| n.cid == e.from) {
+                Some(n) => s.push_str(&node_html(origin, n, false)),
+                None => {
+                    if let Some(m) = material.iter().find(|m| m.id == e.from) {
+                        s.push_str(&material_html(m));
+                    }
+                }
+            }
+        }
+    }
+    let stems: Vec<&super::Material> = material.iter().filter(|m| m.class != "ns:Root").collect();
+    if !stems.is_empty() {
+        s.push_str("<h2>Stems</h2>\n<p class=\"sub\">ACE takes and the stems split from them, which leaves are cut from.</p>\n");
+        for m in stems {
+            s.push_str(&material_html(m));
+        }
+    }
+    if !t.grown.is_empty() {
+        s.push_str("<h2>Grown from it</h2>\n<p class=\"sub\">Programs cut, grafted or crossed from this one, or rooted in it.</p>\n");
+        for n in &t.grown {
+            if let Some(e) = t.edges_to(&n.cid).find(|e| e.from == r.cid) {
+                s.push_str(&lineage_edge_html(origin, e));
+            }
+            s.push_str(&node_html(origin, n, false));
+        }
+    }
+    if !t.kin.is_empty() {
+        s.push_str("<h2>In the same tree</h2>\n");
+        for n in &t.kin {
+            s.push_str(&node_html(origin, n, false));
+        }
+    }
+    let mut varieties: Vec<(String, Vec<&Node>)> = Vec::new();
+    for n in t.all() {
+        if n.origins.variety.is_empty() {
+            continue;
+        }
+        match varieties.iter_mut().find(|(v, _)| *v == n.origins.variety) {
+            Some((_, m)) => m.push(n),
+            None => varieties.push((n.origins.variety.clone(), vec![n])),
+        }
+    }
+    if !varieties.is_empty() {
+        s.push_str("<h2>Varieties</h2>\n<p class=\"sub\">Lines of leaves from one fork.</p>\n<ul>\n");
+        for (v, members) in varieties {
+            let links: Vec<String> = members.iter().map(|n| format!("<a href=\"{}\">{}</a>", esc(&format!("{origin}/p/{}", n.cid)), esc(&n.label()))).collect();
+            s.push_str(&format!("<li><b>{}</b>: {}</li>\n", esc(&v), links.join(", ")));
+        }
+        s.push_str("</ul>\n");
+    }
     s
 }
 

@@ -61,6 +61,7 @@ const PLAN: &[(&str, &[Keep])] = &[
     ("### Sung lyrics", &[Keep::Para("**Found phrases:**")]),
     // (the four trims above made room for this and for the grammar's `station` productions under the 30 KB cap)
     ("## Radio: stations", &[Keep::Para("**Radio:**")]),
+    // (no "## Lineage": the sheet is at its 32 KB cap, and its four header lines are in the grammar's header-lines block above)
     ("## Sounds", &[Keep::Table]),
 ];
 

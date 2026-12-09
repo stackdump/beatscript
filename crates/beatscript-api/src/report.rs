@@ -410,6 +410,14 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
     if !c.plays.is_empty() {
         fields.push(("uses", strs(c.plays.iter().map(|(cid, _)| cid.clone()))));
     }
+    // the lineage header lines (djlive::tree: `#! root:`, `#! from:`, `#! variety:`, `#! verdict:`): where the program grew from;
+    // said only of a program that has some, so no other report changes (and never in the CID)
+    {
+        let tree = djlive::tree::read(text);
+        if !tree.is_empty() {
+            fields.push(("tree", tree.to_json()));
+        }
+    }
     // a station (radio, djlive::station): its knobs, where its walk starts, the first chapter's tracks and the first segue;
     // said only for a station program, so no other report changes
     if let Some(s) = &c.station {
