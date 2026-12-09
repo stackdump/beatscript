@@ -3,7 +3,9 @@
 //! - [`Catalog`]: every stored program that is public and CC0, newest first, from the programs store (`<cid>.json`,
 //!   checked against its CID as every read of the store is). A private program, a non-CC0 one, one whose text says it is
 //!   not public (`#! visibility:`) or one that does not hash to its name never appears: not in the sitemap, the feeds
-//!   or a dump.
+//!   or a dump. Nor does one whose **effective licence** is not cc0 (`lineage::licence`, worked out from the lineage the store
+//!   keeps: an ancestor that is licensed, nfd, unknown or not stored here): publishing is cc0-only, and
+//!   `lineage::licence::PUBLISH_ALLOWS_LICENSED` is the one switch that would let licensed through.
 //! - [`sitemap`], [`json_feed`], [`atom_feed`]: the discovery documents, shaped as the original beats site's `/feed.rss` items
 //!   were (title, link, guid = CID, date, an enclosure per format) and its snapshot manifest is.
 //! - [`build_dump`]: a content-addressed archive of all of them (`programs/<cid>.beatscript`, `programs/<cid>.jsonld`, and
@@ -49,7 +51,8 @@ fn text_not_public(text: &str) -> bool {
     })
 }
 
-/// The program in one store file, when it may be published: public, CC0, and its text's CID is its name.
+/// The program in one store file, when it may be published: public, CC0, its text's CID is its name, and its effective licence
+/// (its own and every ancestor's, from the store beside it) may be published ([`crate::lineage::licence::publishable`]).
 pub fn read_entry(path: &Path) -> Option<Entry> {
     let cid = path.file_name()?.to_str()?.strip_suffix(".json")?;
     if !is_cid(cid) {
@@ -66,6 +69,12 @@ pub fn read_entry(path: &Path) -> Option<Entry> {
     let vis = s("visibility");
     let lic = s("license");
     if !(vis.is_empty() || vis.eq_ignore_ascii_case("public")) || !(lic.is_empty() || lic == "CC0-1.0") || text_not_public(text) {
+        return None;
+    }
+    // the publish gate: cc0 only (the program and everything it grew from), from the store's own lineage
+    let dir = path.parent()?;
+    let eff = crate::lineage::licence::of_program(cid, &crate::lineage::licence::store_lookup(dir))?;
+    if !crate::lineage::licence::publishable(eff.state) {
         return None;
     }
     let created = match s("created") {
@@ -439,6 +448,30 @@ mod tests {
         let alone = put(d.path(), "tempo 121\ndeck A: kick x ~ x ~\n", json!({"created": "2026-11-19T10:00:00Z"}));
         let got: Vec<String> = scan(d.path()).into_iter().map(|e| e.cid).collect();
         assert_eq!(got, [twin, alone], "the old one is not listed beside its twin; a BeatScript 1 program with no twin still is");
+    }
+
+    /// Publishing is cc0-only (Dec 9): a CC0 program is listed only when everything it grew from is cc0 too, by the lineage the
+    /// store keeps. Licensed is refused as well as nfd and unknown.
+    #[test]
+    fn only_programs_whose_effective_licence_is_cc0_are_published() {
+        assert!(!crate::lineage::licence::PUBLISH_ALLOWS_LICENSED, "the one switch is off");
+        let d = tempfile::tempdir().unwrap();
+        let take = |lic: &str| json!({"roots": [], "from": [{"id": format!("sha256:{}", "a".repeat(64)), "kind": "take", "contributes": [], "license": lic}]});
+        let clean = put(d.path(), "tempo 120\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "created": "2026-11-20T10:00:00Z", "lineage": take("cc0")}));
+        let spdx_cc0 = put(d.path(), "tempo 121\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "created": "2026-11-19T10:00:00Z", "lineage": take("CC0-1.0")}));
+        put(d.path(), "tempo 122\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "lineage": take("CC-BY-4.0")}));
+        put(d.path(), "tempo 123\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "lineage": take("licensed")}));
+        put(d.path(), "tempo 124\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "lineage": take("nfd")}));
+        put(d.path(), "tempo 125\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "lineage": {"from": [{"id": format!("sha256:{}", "b".repeat(64)), "kind": "take"}]}}));
+        put(d.path(), "tempo 126\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "lineage": {"distribution": "none"}}));
+        // inherited: a fork of a CC BY program, and a fork of one this store does not have
+        let by = put(d.path(), "tempo 127\ndeck A: kick x ~ x ~\n", json!({"license": "CC-BY-4.0"}));
+        put(d.path(), "tempo 128\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "forked_from": by}));
+        put(d.path(), "tempo 129\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "forked_from": "z4EBG9jCXhR8sXzrqXeyyqFsnSwiLFrxQ54eKDSRYLUcomN1pVB"}));
+        // and a fork of the clean one is clean
+        let child = put(d.path(), "tempo 130\ndeck A: kick x ~ x ~\n", json!({"license": "CC0-1.0", "created": "2026-11-18T10:00:00Z", "lineage": {"from": [{"id": clean, "kind": "fork"}]}}));
+        let got: Vec<String> = scan(d.path()).into_iter().map(|e| e.cid).collect();
+        assert_eq!(got, [clean, spdx_cc0, child]);
     }
 
     #[test]

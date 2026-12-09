@@ -416,6 +416,18 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
         let tree = djlive::tree::read(text);
         if !tree.is_empty() {
             fields.push(("tree", tree.to_json()));
+            // what the text alone says of its licence (Matt's Dec 9 policy: cc0 < licensed < nfd = unknown, the worst ancestor
+            // wins): `{state, set_by?, may_share, distribution_none}`. A program parent's state is the server's to say, from the
+            // lineage it stored, and the server decides at share time; this is for the page and the person, never a claim it trusts
+            let (state, by) = tree.text_license();
+            let mut l = djengine::json::JsonObject::new();
+            l.set("state", JsonValue::str(state.id()));
+            if let Some(b) = by {
+                l.set("set_by", JsonValue::str(b));
+            }
+            l.set("may_share", JsonValue::Bool(state.may_share()));
+            l.set("distribution_none", JsonValue::Bool(tree.no_distribution));
+            fields.push(("license", JsonValue::Object(l)));
         }
     }
     // a station (radio, djlive::station): its knobs, where its walk starts, the first chapter's tracks and the first segue;

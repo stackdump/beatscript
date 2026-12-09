@@ -3,6 +3,21 @@
 
 ## Unreleased
 
+### Licence states on lineage; sharing refuses nfd and unknown, publishing is cc0-only (2026-12-09)
+- **`license=`** on a `#! from:` lineage line records a parent's licence: `cc0`, `licensed`, `nfd` (not for distribution),
+  `unknown`, or the SPDX id it is licensed under (`CC-BY-4.0`; `CC0-1.0` is cc0). ACE input audio is recorded the same way. An
+  audio parent with no `license=` is unknown. **`#! distribution: none`** says a program is not for distribution. The states rank
+  cc0 < licensed < nfd = unknown, and the worst ancestor wins. `check` reports the text's view as `license`; an unknown ancestor
+  is an info note and nfd without the line a warning, never an error (private work plays as it did).
+- **Share time, on the server**: the storage gate works out a program's effective licence from the lineage beatscript.app itself
+  stored (a program parent it does not have is unknown) and refuses nfd, unknown and `#! distribution: none` with
+  `422 not_for_distribution` and a message that names why. The page keeps such a program in the page (engine only).
+- **Publishing is cc0-only**: the sitemap, feeds and dump list a program only when its effective licence is cc0, licensed
+  included in what is held back; one switch (`lineage::licence::PUBLISH_ALLOWS_LICENSED`) would change that.
+  `Lineage::effective_licence(cid)` gives the state, the node that set it, why, and the licence ids of licensed ancestors.
+- Header lines only: no CID, pin or golden moves (`cid_pins.rs` writes every state, an SPDX id and the distribution line into
+  every pinned program).
+
 ### A mark set apart from its step is said at the mark (2026-12-08)
 - **`a1! ^`, `a1 !`, `a1 ?0.3`** (a step's slide, accent or chance with a space before it, at the start of a pattern or after a
   rest too) is now an error at the mark that says how to glue it: "`^` must touch the step before it: write `a1!^`". Before, it

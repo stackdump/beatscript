@@ -1,0 +1,9 @@
+# Code owners. GitHub asks these owners to review a pull request that touches the paths
+# below. On its own this does not block anything: a direct push to main still lands. It
+# only enforces review if a branch ruleset or protection turns on "Require review from
+# Code Owners", and that would make every change to main go through a PR.
+#
+# The language's grammar: a change to it changes what BeatScript is, so it goes through a
+# pull request that Matt reviews. (docs/BEATSCRIPT.md quotes it and the cheatsheet is
+# built from it, so those follow.)
+/crates/djlive/grammar.ebnf @stackdump

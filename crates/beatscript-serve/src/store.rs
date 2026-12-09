@@ -437,7 +437,13 @@ impl Store {
             l.insert(cid.clone(), Program { cid: cid.clone(), text: plan.canonical });
             return Ok(Outcome { cid, stored: true, created: true, bytes: 0, license, why: None });
         }
-        let n = beatscript_serve::gate::write_program(&self.dir, &a, Value::Object(meta), go_json)?;
+        let n = match beatscript_serve::gate::write_program(&self.dir, &a, Value::Object(meta), go_json) {
+            Ok(n) => n,
+            Err(e) => match beatscript_serve::gate::refusal_in(&e) {
+                Some(r) => return Ok(Outcome::skipped(&cid, format!("the storage gate refused it: {}", r.message))),
+                None => return Err(e),
+            },
+        };
         let license = if n.is_some() { license } else { self.stored_expansion(&cid).map_or(license, |o| o.license) };
         Ok(Outcome { cid, stored: true, created: n.is_some(), bytes: n.unwrap_or(0), license, why: None })
     }
@@ -447,7 +453,8 @@ impl Store {
 /// io::Error (PermissionDenied) when it is refused or is not the CID the caller named.
 pub fn admit_as(cid: &str, text: &str, license: &str, visibility: &str) -> std::io::Result<beatscript_serve::gate::Admitted> {
     let denied = |m: String| std::io::Error::new(std::io::ErrorKind::PermissionDenied, m);
-    let a = beatscript_serve::gate::admit(text, license, visibility).map_err(|r| denied(r.message))?;
+    // the refusal itself rides in the error (gate::refusal_in), so a caller answers its status and code, not a 500
+    let a = beatscript_serve::gate::admit(text, license, visibility).map_err(|r| std::io::Error::new(std::io::ErrorKind::PermissionDenied, r))?;
     if a.cid() != cid {
         return Err(denied(format!("that text is program {}, not {cid}", a.cid())));
     }

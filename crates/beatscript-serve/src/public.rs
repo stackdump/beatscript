@@ -1077,7 +1077,11 @@ async fn put_program(State(st): St, req: Request) -> Response<Body> {
             Some((_, m)) => reply(200, false, m, x),
             None => ApiError::internal("the stored program cannot be read back".into()).response(),
         },
-        Err(e) => ApiError::internal(e.to_string()).response(),
+        // refused at share time (the licence of what it grew from, gate::write_program), not failed
+        Err(e) => match beatscript_serve::gate::refusal_in(&e) {
+            Some(r) => ApiError::new(r.status, r.code, r.message.clone()).response(),
+            None => ApiError::internal(e.to_string()).response(),
+        },
     }
 }
 

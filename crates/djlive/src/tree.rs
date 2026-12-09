@@ -8,6 +8,8 @@
 //! #! from: z4EBG9j9np3XWihrjc8J6Pm3UaJtbMRqxCyT5QtXK87KVFexdQh kind=cut contributes=parts,tempo,key verdict=keep
 //! #! variety: night
 //! #! verdict: star
+//! #! from: sha256:<64 hex> kind=take license=CC-BY-4.0
+//! #! distribution: none
 //! ```
 //!
 //! - **root**: the tree it grows in (`ns:inTree`): an ACE prompt (`ace prompt="…" [model=] [mode=] [seed=]`) or a BeatScript program
@@ -18,6 +20,17 @@
 //!   the curator's verdict on that material.
 //! - **variety**: the line of leaves from one fork this program belongs to (`ns:inVariety`).
 //! - **verdict**: the curator's verdict on this program: keep, drop or star (`ns:verdict`).
+//! - **license=** (on a `from:` line): the parent's licence record, Matt's Dec 9 policy: `cc0`, `licensed`, `nfd` (not for
+//!   distribution), `unknown`, or an SPDX id when it is licensed (`CC-BY-4.0`; `CC0-1.0` is cc0). How ACE input audio and any
+//!   other audio says what it is. An audio parent with none is **unknown**: nothing else records it.
+//! - **distribution**: `#! distribution: none`, what a program whose effective licence is nfd (or unknown) carries: it is not
+//!   for distribution, and beatscript.app does not share it.
+//!
+//! Licence states rank cc0 < licensed < nfd = unknown, and a program is held to the worst of its ancestors' ([`LicenseState`]).
+//! The checker only says what the text says ([`Lineage::text_license`]) and notes it: an unknown ancestor is an info note, a
+//! program grown from nfd material without `#! distribution: none` a warning, never an error (private work is the person's own).
+//! Whether a program may be shared is decided on the server, at share time, from the lineage it has stored (beatscript-serve
+//! `lineage::licence`), never from a client's claim.
 //!
 //! They are header lines: comments to the language, kept in stored and sent text, **never in the CID** (only the canonical text
 //! makes the CID, and it has none of them). [`check`] validates them with errors at the line and column; an origin the host does
@@ -28,7 +41,7 @@ use crate::diag::{Diagnostic, Span};
 use djengine::json::{JsonObject, JsonValue};
 
 /// The lineage header keys.
-pub const KEYS: [&str; 4] = ["root", "from", "variety", "verdict"];
+pub const KEYS: [&str; 5] = ["root", "from", "variety", "verdict", "distribution"];
 /// How a program grew from a parent (`kind=`): the edge classes `ns:ForkEdge`, `ns:TakeEdge`, `ns:SplitEdge`, `ns:CutEdge`,
 /// `ns:GraftEdge`.
 pub const KINDS: [&str; 5] = ["fork", "take", "split", "cut", "graft"];
@@ -37,7 +50,126 @@ pub const CONTRIBUTES: [&str; 5] = ["stems", "parts", "tempo", "key", "prompt"];
 /// The curator's verdicts: `concept:verdict-<it>`.
 pub const VERDICTS: [&str; 3] = ["keep", "drop", "star"];
 /// The params of a `#! from:` line.
-pub const FROM_PARAMS: [&str; 5] = ["kind", "contributes", "stem", "of", "verdict"];
+pub const FROM_PARAMS: [&str; 6] = ["kind", "contributes", "stem", "of", "verdict", "license"];
+/// The licence states (`license=`), in rank order: `concept:lineage-license-<it>`.
+pub const LICENSE_STATES: [&str; 4] = ["cc0", "licensed", "nfd", "unknown"];
+/// What `#! distribution:` may say: only `none` (not for distribution).
+pub const DISTRIBUTIONS: [&str; 1] = ["none"];
+
+/// A lineage node's licence state (the ontology's `ns:LicenseState`, `concept:lineage-license-states`): ranked cc0 < licensed <
+/// nfd = unknown (`ns:licenseRank` 0, 1, 2, 2). A node is held to the worst state among itself and its ancestors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LicenseState {
+    /// Every ancestor is CC0, public domain or a clean generation: it may be shared under CC0 1.0.
+    Cc0,
+    /// Third-party material used under a licence that is held and recorded (an SPDX id).
+    Licensed,
+    /// Not for distribution: third-party material with no licence, for live or private use only.
+    Nfd,
+    /// No record of where the material came from: treated as nfd.
+    Unknown,
+}
+
+impl LicenseState {
+    pub const ALL: [LicenseState; 4] = [LicenseState::Cc0, LicenseState::Licensed, LicenseState::Nfd, LicenseState::Unknown];
+
+    /// `cc0`, `licensed`, `nfd`, `unknown`.
+    pub fn id(self) -> &'static str {
+        match self {
+            LicenseState::Cc0 => "cc0",
+            LicenseState::Licensed => "licensed",
+            LicenseState::Nfd => "nfd",
+            LicenseState::Unknown => "unknown",
+        }
+    }
+
+    /// For people: "cc0", "licensed", "nfd (not for distribution)", "unknown".
+    pub fn label(self) -> &'static str {
+        match self {
+            LicenseState::Nfd => "nfd (not for distribution)",
+            s => s.id(),
+        }
+    }
+
+    /// `ns:licenseRank`: 0, 1, 2, 2.
+    pub fn rank(self) -> u8 {
+        match self {
+            LicenseState::Cc0 => 0,
+            LicenseState::Licensed => 1,
+            LicenseState::Nfd | LicenseState::Unknown => 2,
+        }
+    }
+
+    /// One of [`LICENSE_STATES`], exactly.
+    pub fn parse(s: &str) -> Option<LicenseState> {
+        LicenseState::ALL.into_iter().find(|x| x.id() == s)
+    }
+
+    /// The worse of the two: the higher rank, and between nfd and unknown, nfd (the ontology: "if nfd and unknown both occur, the
+    /// node is nfd").
+    pub fn worse(self, other: LicenseState) -> LicenseState {
+        match self.rank().cmp(&other.rank()) {
+            std::cmp::Ordering::Less => other,
+            std::cmp::Ordering::Greater => self,
+            std::cmp::Ordering::Equal if other == LicenseState::Nfd => other,
+            std::cmp::Ordering::Equal => self,
+        }
+    }
+
+    /// Whether a program in this state may be shared at all: cc0 or licensed (nfd and unknown may not).
+    pub fn may_share(self) -> bool {
+        self.rank() < 2
+    }
+}
+
+/// A parent's licence record (`license=`): its state, and the SPDX id it is licensed under when one is given.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LicenseRecord {
+    pub state: LicenseState,
+    pub spdx: Option<String>,
+}
+
+/// An SPDX licence id: a letter, then letters, digits, `.` and `-`, an optional trailing `+` (`CC-BY-4.0`, `MIT`, `Apache-2.0`,
+/// `LicenseRef-label-1`), at most 64 characters. One id, not an expression.
+pub fn is_spdx_id(s: &str) -> bool {
+    let core = s.strip_suffix('+').unwrap_or(s);
+    !core.is_empty()
+        && s.len() <= 64
+        && core.as_bytes()[0].is_ascii_alphabetic()
+        && core.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+}
+
+impl LicenseRecord {
+    /// `license=`'s value: one of [`LICENSE_STATES`] (any case), or an SPDX id: `CC0-1.0` is cc0, SPDX's `NOASSERTION` unknown and
+    /// `NONE` nfd (no licence is held), any other id licensed under it. Err: what is wrong with it.
+    pub fn parse(v: &str) -> Result<LicenseRecord, String> {
+        let low = v.to_ascii_lowercase();
+        if let Some(s) = LicenseState::parse(&low) {
+            return Ok(LicenseRecord { state: s, spdx: None });
+        }
+        if !is_spdx_id(v) {
+            return Err(format!("`{v}` is not a licence state or an SPDX id"));
+        }
+        let state = match v.to_ascii_uppercase().as_str() {
+            "CC0-1.0" => LicenseState::Cc0,
+            "NOASSERTION" => LicenseState::Unknown,
+            "NONE" => LicenseState::Nfd,
+            _ => {
+                // a state misspelt by one letter (`ccO`, `nfdd`) is that, not an SPDX id nobody has
+                if let Some(n) = LICENSE_STATES.iter().find(|w| crate::parse::edit_distance(&low, w) == 1) {
+                    return Err(format!("`{v}` is not a licence state: did you mean `{n}`?"));
+                }
+                LicenseState::Licensed
+            }
+        };
+        Ok(LicenseRecord { state, spdx: Some(v.to_string()) })
+    }
+
+    /// The value as `license=` keeps it: the SPDX id when one was given, else the state.
+    pub fn value(&self) -> String {
+        self.spdx.clone().unwrap_or_else(|| self.state.id().to_string())
+    }
+}
 /// The params of a `#! root: ace` line.
 pub const ROOT_PARAMS: [&str; 4] = ["prompt", "model", "mode", "seed"];
 /// The longest variety name.
@@ -124,6 +256,8 @@ pub struct Parent {
     pub of: Option<String>,
     /// The curator's verdict on this material (of [`VERDICTS`]).
     pub verdict: Option<String>,
+    /// Its licence record (`license=`), when the line gives one.
+    pub license: Option<LicenseRecord>,
     /// The line, in the text.
     pub span: Span,
 }
@@ -142,11 +276,41 @@ pub struct Lineage {
     pub parents: Vec<Parent>,
     pub variety: Option<String>,
     pub verdict: Option<String>,
+    /// `#! distribution: none`: the program says it is not for distribution.
+    pub no_distribution: bool,
 }
 
 impl Lineage {
     pub fn is_empty(&self) -> bool {
-        self.roots.is_empty() && self.parents.is_empty() && self.variety.is_none() && self.verdict.is_none()
+        self.roots.is_empty() && self.parents.is_empty() && self.variety.is_none() && self.verdict.is_none() && !self.no_distribution
+    }
+
+    /// What the text alone says of the program's licence: the worst of its parents' records (an audio parent with no `license=` is
+    /// unknown: nothing else records audio) and its own `#! distribution: none` (nfd), with the id of the parent that set it
+    /// (`"distribution"` for the line; None for cc0). A program parent with no `license=` is left to the host, which knows what it
+    /// stored for it; an ACE-prompt root is the person's own words (cc0). The server never takes this for its verdict: it works
+    /// the state out from the lineage it has stored.
+    pub fn text_license(&self) -> (LicenseState, Option<String>) {
+        let mut state = LicenseState::Cc0;
+        let mut by = None;
+        let mut take = |s: LicenseState, who: &str| {
+            let w = state.worse(s);
+            if w != state {
+                state = w;
+                by = Some(who.to_string());
+            }
+        };
+        for p in &self.parents {
+            match (&p.license, p.is_audio()) {
+                (Some(r), _) => take(r.state, &p.id),
+                (None, true) => take(LicenseState::Unknown, &p.id),
+                (None, false) => {}
+            }
+        }
+        if self.no_distribution {
+            take(LicenseState::Nfd, "distribution");
+        }
+        (state, by)
     }
 
     /// Two or more parents: a cross (`ns:Cross`).
@@ -203,6 +367,9 @@ impl Lineage {
                 if let Some(v) = &p.verdict {
                     o.set("verdict", JsonValue::str(v.clone()));
                 }
+                if let Some(l) = &p.license {
+                    o.set("license", JsonValue::str(l.value()));
+                }
                 JsonValue::Object(o)
             })
             .collect();
@@ -214,6 +381,9 @@ impl Lineage {
         }
         if let Some(v) = &self.verdict {
             o.set("verdict", JsonValue::str(v.clone()));
+        }
+        if self.no_distribution {
+            o.set("distribution", JsonValue::str("none"));
         }
         o.set("cross", JsonValue::Bool(self.is_cross()));
         JsonValue::Object(o)
@@ -459,7 +629,7 @@ fn read_from(value: &str, vspan: Span, line: Span, diags: &mut Vec<Diagnostic>) 
         diags.push(bad_ref(head.span, &head.text, "a parent"));
         ok = false;
     }
-    let mut p = Parent { id: head.text.clone(), kind: String::new(), contributes: Vec::new(), stems: Vec::new(), of: None, verdict: None, span: line };
+    let mut p = Parent { id: head.text.clone(), kind: String::new(), contributes: Vec::new(), stems: Vec::new(), of: None, verdict: None, license: None, span: line };
     let mut seen: Vec<&str> = Vec::new();
     let (mut kind_span, mut stem_span, mut of_span) = (None, None, None);
     for t in &toks[1..] {
@@ -540,6 +710,18 @@ fn read_from(value: &str, vspan: Span, line: Span, diags: &mut Vec<Diagnostic>) 
                     ok = false;
                 }
             },
+            "license" => match LicenseRecord::parse(&val) {
+                Ok(r) => p.license = Some(r),
+                Err(why) => {
+                    diags.push(
+                        Diagnostic::error(vs, why)
+                            .expected(&["cc0", "licensed", "nfd", "unknown", "an SPDX id"])
+                            .found(format!("`{val}`"))
+                            .help("license=cc0, licensed, nfd (not for distribution) or unknown; or the SPDX id it is licensed under, such as license=CC-BY-4.0"),
+                    );
+                    ok = false;
+                }
+            },
             _ => unreachable!(),
         }
     }
@@ -585,6 +767,7 @@ pub fn check(src: &str) -> (Lineage, Vec<Diagnostic>) {
     let mut ids: Vec<String> = Vec::new();
     let mut seen_variety = false;
     let mut seen_verdict = false;
+    let mut seen_distribution = false;
     let mut edges = 0usize;
     for h in crate::linked::header_lines(src) {
         match h.key.as_str() {
@@ -641,6 +824,23 @@ pub fn check(src: &str) -> (Lineage, Vec<Diagnostic>) {
                 match VERDICTS.iter().find(|v| **v == h.value) {
                     Some(v) => out.verdict = Some((*v).to_string()),
                     None => diags.push(not_one_of(if h.value.is_empty() { h.line } else { h.value_span }, "a verdict", &h.value, &VERDICTS)),
+                }
+            }
+            "distribution" => {
+                if seen_distribution {
+                    diags.push(Diagnostic::error(h.line, "a program says its distribution once").help("keep one `#! distribution: none` line"));
+                    continue;
+                }
+                seen_distribution = true;
+                if h.value == "none" {
+                    out.no_distribution = true;
+                } else {
+                    diags.push(
+                        Diagnostic::error(if h.value.is_empty() { h.line } else { h.value_span }, "`#! distribution:` says `none`: the program is not for distribution")
+                            .expected(&DISTRIBUTIONS)
+                            .found(format!("`{}`", h.value))
+                            .help("`#! distribution: none`; a program that may be shared says nothing"),
+                    );
                 }
             }
             other => {
@@ -725,7 +925,47 @@ pub fn not_here(src: &str, lineage: &Lineage, snippets: Option<&dyn crate::env::
         let at = line_of(&id, key).map(|sp| Span::new(sp.start, sp.start + id.len())).unwrap_or(Span::new(0, 0));
         out.push(
             Diagnostic::warning(at, format!("`{}` is an unknown origin: no program with that CID is here", short(&id)))
-                .help("the lineage is kept as written; the tree shows the program once it is stored (share it first)"),
+                .help("the lineage is kept as written; the tree shows the program once it is stored (share it first). Until it is, its licence is unknown, which counts as not for distribution when this program is shared"),
+        );
+    }
+    out
+}
+
+/// The licence notes on a text's lineage (Matt's Dec 9 policy), never an error: private work is the person's own.
+///
+/// - an **info** note for each parent whose licence is unknown: audio with no `license=` (nothing else records it), or a parent
+///   that says `license=unknown`. Unknown counts as nfd when the program is shared;
+/// - a **warning** when the text grows from nfd material (`license=nfd`, or an SPDX `NONE`) and does not carry
+///   `#! distribution: none`, which such a program must.
+pub fn license_notes(src: &str, lineage: &Lineage) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let heads = crate::linked::header_lines(src);
+    let at = |id: &str| {
+        heads
+            .iter()
+            .find(|h| h.key == "from" && h.value.split_whitespace().next() == Some(id))
+            .map(|h| Span::new(h.value_span.start, h.value_span.start + id.len()))
+            .unwrap_or(Span::new(0, 0))
+    };
+    for p in &lineage.parents {
+        let unknown = match &p.license {
+            Some(r) => r.state == LicenseState::Unknown,
+            None => p.is_audio(),
+        };
+        if unknown {
+            let why = if p.license.is_some() { "says its licence is unknown" } else { "has no licence record (`license=`)" };
+            out.push(
+                Diagnostic::info(at(&p.id), format!("`{}` {why}: its licence is unknown, which counts as not for distribution (nfd) when the program is shared", short(&p.id)))
+                    .help("fine for private work. To share the program, record the parent's licence: license=cc0, licensed (or its SPDX id, such as license=CC-BY-4.0) or nfd; an nfd program carries `#! distribution: none`"),
+            );
+        }
+    }
+    let (state, by) = lineage.text_license();
+    if state == LicenseState::Nfd && !lineage.no_distribution {
+        let who = by.unwrap_or_default();
+        out.push(
+            Diagnostic::warning(at(&who), format!("this program grows from material that is not for distribution (`{}`): it must carry `#! distribution: none`", short(&who)))
+                .help("add `#! distribution: none` to its header lines: it still plays here, and beatscript.app will not share it"),
         );
     }
     out
@@ -855,6 +1095,100 @@ mod tests {
         assert!(l.is_empty());
         assert_eq!(d.len(), 1);
         assert!(!d[0].is_error() && d[0].message.contains("not read"));
+    }
+
+    fn notes(src: &str) -> Vec<Diagnostic> {
+        license_notes(src, &read(src))
+    }
+
+    #[test]
+    fn license_takes_the_four_states_and_spdx_ids() {
+        for (v, st, spdx) in [
+            ("cc0", LicenseState::Cc0, None),
+            ("licensed", LicenseState::Licensed, None),
+            ("nfd", LicenseState::Nfd, None),
+            ("unknown", LicenseState::Unknown, None),
+            ("NFD", LicenseState::Nfd, None),
+            ("CC-BY-4.0", LicenseState::Licensed, Some("CC-BY-4.0")),
+            ("Apache-2.0", LicenseState::Licensed, Some("Apache-2.0")),
+            ("LicenseRef-studio-deal-7", LicenseState::Licensed, Some("LicenseRef-studio-deal-7")),
+            ("GPL-2.0+", LicenseState::Licensed, Some("GPL-2.0+")),
+            ("CC0-1.0", LicenseState::Cc0, Some("CC0-1.0")),
+            ("NOASSERTION", LicenseState::Unknown, Some("NOASSERTION")),
+            ("NONE", LicenseState::Nfd, Some("NONE")),
+        ] {
+            let l = read(&format!("#! from: {} kind=take license={v}\n", sha('a')));
+            assert_eq!(l.parents.len(), 1, "{v}");
+            let r = l.parents[0].license.clone().unwrap();
+            assert_eq!((r.state, r.spdx.as_deref()), (st, spdx), "{v}");
+            // the record is kept as written (an SPDX id) or as the state
+            let j = l.to_json().js_stringified();
+            assert!(j.contains(&format!("\"license\":\"{}\"", r.value())), "{j}");
+        }
+        // on a program parent too: what the text says of it (the server's own record decides)
+        assert!(errs(&format!("#! from: {A} kind=fork license=CC-BY-4.0\n")).is_empty());
+        let src = format!("#! from: {} kind=take license=cc-zero\n", sha('a'));
+        assert!(errs(&src).is_empty(), "shaped like an SPDX id, so it is licensed under it");
+        assert_eq!(read(&src).parents[0].license.as_ref().map(|r| r.state), Some(LicenseState::Licensed));
+        for bad in ["\"MIT OR Apache-2.0\"", "4.0", "c c0", "ccO", "nfdd", "unknwn", "CC_BY"] {
+            let src = format!("#! from: {} kind=take license={bad}\n", sha('a'));
+            assert_eq!(check(&src).1.iter().filter(|d| d.is_error()).count() >= 1, true, "{bad}");
+        }
+        let e = errs(&format!("#! from: {} kind=take license=ccO\n", sha('a')));
+        assert!(e[0].contains("did you mean `cc0`"), "{e:?}");
+    }
+
+    #[test]
+    fn distribution_none_is_the_one_value() {
+        let l = read("#! distribution: none\n");
+        assert!(l.no_distribution && !l.is_empty());
+        assert!(l.to_json().js_stringified().contains("\"distribution\":\"none\""));
+        assert_eq!(errs("#! distribution: public\n"), ["17..23 `#! distribution:` says `none`: the program is not for distribution"]);
+        assert_eq!(errs("#! distribution: none\n#! distribution: none\n").len(), 1);
+        assert_eq!(read("#! distribution: public\n").no_distribution, false);
+        // misspelt, it is a warning that says nothing is read
+        let d = check("#! distributon: none\n").1;
+        assert!(d.len() == 1 && !d[0].is_error() && d[0].message.contains("distributon"), "{d:?}");
+    }
+
+    #[test]
+    fn the_worst_ancestor_wins_in_the_text() {
+        use LicenseState::*;
+        assert_eq!(Cc0.worse(Licensed), Licensed);
+        assert_eq!(Licensed.worse(Cc0), Licensed);
+        assert_eq!(Nfd.worse(Unknown), Nfd);
+        assert_eq!(Unknown.worse(Nfd), Nfd);
+        assert_eq!(Unknown.worse(Licensed), Unknown);
+        assert!(Cc0.may_share() && Licensed.may_share() && !Nfd.may_share() && !Unknown.may_share());
+        let st = |src: &str| read(src).text_license();
+        assert_eq!(st("tempo 120\n"), (Cc0, None), "nothing said: cc0");
+        assert_eq!(st(&format!("#! from: {A} kind=fork\n")), (Cc0, None), "a program parent is the host's to say");
+        assert_eq!(st(&format!("#! from: {} kind=take\n", sha('a'))), (Unknown, Some(sha('a'))), "audio with no record is unknown");
+        assert_eq!(st(&format!("#! from: {} kind=take license=cc0\n#! from: {} kind=take license=CC-BY-4.0\n", sha('a'), sha('b'))), (Licensed, Some(sha('b'))));
+        let cross = format!("#! from: {} kind=take license=unknown\n#! from: {} kind=take license=nfd\n#! from: {A} kind=cut license=cc0\n", sha('a'), sha('b'));
+        assert_eq!(st(&cross), (Nfd, Some(sha('b'))), "nfd and unknown both: nfd");
+        assert_eq!(st("#! distribution: none\n"), (Nfd, Some("distribution".into())));
+        assert_eq!(st(&format!("#! root: ace prompt=\"x\"\n#! from: {} kind=take license=cc0\n", sha('a'))), (Cc0, None), "an ACE prompt is the person's own words");
+    }
+
+    #[test]
+    fn licence_notes_are_never_errors() {
+        // audio with no record: an info note at its id
+        let src = format!("#! from: {} kind=take\n", sha('a'));
+        let n = notes(&src);
+        assert_eq!(n.len(), 1, "{n:?}");
+        assert_eq!(n[0].severity, crate::diag::Severity::Info);
+        assert!(n[0].message.contains("unknown") && n[0].message.contains("not for distribution"), "{}", n[0].message);
+        assert_eq!((n[0].span.start, n[0].span.end), (9, 9 + 71));
+        // nfd without the line: a warning; with it, nothing
+        let src = format!("#! from: {} kind=take license=nfd\n", sha('b'));
+        let n = notes(&src);
+        assert!(n.len() == 1 && n[0].severity == crate::diag::Severity::Warning && n[0].message.contains("#! distribution: none"), "{n:?}");
+        assert!(notes(&format!("#! distribution: none\n{src}")).is_empty());
+        // unknown declared: an info note, even with the line (it still says the parent is unknown)
+        assert_eq!(notes(&format!("#! from: {} kind=take license=unknown\n", sha('c')))[0].severity, crate::diag::Severity::Info);
+        // cc0, licensed, a program parent: nothing
+        assert!(notes(&format!("#! from: {} kind=take license=cc0\n#! from: {} kind=split license=CC-BY-4.0\n#! from: {A} kind=fork\n", sha('a'), sha('b'))).is_empty());
     }
 
     #[test]

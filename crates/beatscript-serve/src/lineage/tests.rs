@@ -516,12 +516,15 @@ fn cross() -> Cross {
     let other = store(p, &format!("#! beatscript 2\n{UP}"), json!({"name": "other tree"}));
     let secret = put(p, SECRET, json!({"visibility": "private"}));
     let leaf_text = format!(
-        "#! beatscript 2\n#! name: night market\n#! root: {PROMPT}\n#! root: {bs_root}\n#! from: {STEM} kind=split contributes=stems stem=drums of={TAKE} verdict=keep\n\
+        "#! beatscript 2\n#! name: night market\n#! root: {PROMPT}\n#! root: {bs_root}\n#! from: {STEM} kind=split contributes=stems stem=drums of={TAKE} verdict=keep license=cc0\n\
          #! from: {bs_root} kind=cut contributes=parts,tempo,key\n#! from: {other} kind=graft contributes=parts\n#! variety: night\n#! verdict: star\n{FAST}"
     );
     let leaf = store(p, &leaf_text, json!({"name": "night market"}));
     let leaf2_text = format!("#! beatscript 2\n#! root: {PROMPT}\n#! root: {bs_root}\n#! from: {leaf} kind=fork\n#! from: {secret} kind=cut\n#! variety: night\n{FAST2}");
-    let leaf2 = store(p, &leaf2_text, json!({"name": "night market 2"}));
+    // (a program grown from a private one is not shared any more: its licence is unknown, Dec 9. One stored before that is
+    // written here as data, as it would be in the store, with the lineage its text says)
+    assert_eq!(crate::gate::write_program(p, &crate::gate::admit(&leaf2_text, "", "").unwrap(), json!({}), |v| v.to_string()).map_err(|e| crate::gate::refusal_in(&e).map(|r| r.code)).unwrap_err(), Some(crate::gate::NOT_FOR_DISTRIBUTION));
+    let leaf2 = put(p, &leaf2_text, json!({"name": "night market 2", "lineage": crate::lineage::origins::Origins::of_text(&leaf2_text).to_meta()}));
     let l = Lineage::new(p, Vec::new());
     Cross { _d: d, l, bs_root, other, leaf, secret, leaf2 }
 }
@@ -535,6 +538,8 @@ fn the_gate_keeps_the_lineage_the_text_says_and_no_other() {
     assert_eq!(l["roots"][0]["prompt"], "dusty breakbeat, warm rhodes");
     assert_eq!(l["roots"][1], json!({"origin": "beatscript", "id": c.bs_root}));
     assert_eq!(l["from"].as_array().unwrap().len(), 3);
+    // an audio parent's licence record is kept as the text says it (the server's walk reads it back: lineage::licence)
+    assert_eq!(l["from"][0]["license"], "cc0");
     assert_eq!((l["variety"].as_str(), l["verdict"].as_str(), l["cross"].as_bool()), (Some("night"), Some("star"), Some(true)));
     // the CID is the canonical text's, which has no header lines: the same program with none has it
     let (bare, _) = canon(&format!("#! beatscript 2\n{FAST}"));

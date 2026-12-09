@@ -2,12 +2,13 @@
 #! name: night market
 #! root: ace prompt="dusty breakbeat, warm rhodes" model=ace-step-v1-3.5b mode=make seed=7
 #! root: z4EBG9jCXhR8sXzrqXeyyqFsnSwiLFrxQ54eKDSRYLUcomN1pVB
-#! from: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb kind=split contributes=stems stem=drums of=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa verdict=keep
+#! from: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb kind=split contributes=stems stem=drums of=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa verdict=keep license=cc0
 #! from: z4EBG9jCXhR8sXzrqXeyyqFsnSwiLFrxQ54eKDSRYLUcomN1pVB kind=cut contributes=parts,tempo,key
 #! variety: night
 #! verdict: star
 # A leaf that crosses two trees (docs/BEATSCRIPT.md, "Lineage"): its drums cut from a stem split out of an ACE take, its parts,
-# tempo and key from the program first-beat. The lineage lines are comments to the language: the CID is the same without them.
+# tempo and key from the program first-beat. The take was made from the prompt alone, so the stem is cc0 (license=cc0): with every
+# ancestor cc0, the leaf may be shared and published. The lineage lines are comments to the language: the CID is the same without them.
 tempo 124
 key am
 deck A: kick x ~ ~ x ~ ~ x ~ ~ x ~ ~ x ~ x ~ | snare ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ | hihat x x ~ x x x ~ x x x ~ x x x ~ x vel=50..80

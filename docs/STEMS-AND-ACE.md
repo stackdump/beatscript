@@ -60,6 +60,12 @@ What this means:
   four files (see "The folder BeatScript reads").
 - For audio **you generate with ACE-Step**, the base model's own `extract` task is the one MIT-carded route to take a part out
   of a mix (see "Splitting a take").
+- **Record what each piece of audio is** when a program grows from it, on its lineage line (docs/BEATSCRIPT.md "Lineage",
+  "Licences"): `#! from: sha256:<the file> kind=take license=cc0` for a take made from a prompt alone, the SPDX id it is licensed
+  under (`license=CC-BY-4.0`) for licensed input, `license=nfd` for a recording you have no licence to share (and then
+  `#! distribution: none`). ACE input audio (what you give `remix`, `repaint`, `lego` or `complete`) is recorded the same way.
+  Audio with no `license=` is unknown, which beatscript.app treats as not for distribution: it plays on your machine, and is not
+  shared.
 
 ## Hardware
 
