@@ -247,6 +247,12 @@ impl Parser<'_> {
         while self.peek() == &Tok::Question {
             let q = self.span();
             if q.start != self.prev_span().end {
+                // (a step's `?0.3` set apart from it: said as the other marks are, with the step it belongs to)
+                if !wrapped {
+                    if let Some(d) = self.stray_mark(Some(&term)) {
+                        return Err(d);
+                    }
+                }
                 return Err(Diagnostic::error(q, "a chance is written glued to its term: x?0.3").help("x?0.3, x*8?0.7, [x ~ x ~]?50% (no space before the `?` or after it)"));
             }
             self.bump();

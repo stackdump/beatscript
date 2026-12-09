@@ -3,6 +3,15 @@
 
 ## Unreleased
 
+### A mark set apart from its step is said at the mark (2026-12-08)
+- **`a1! ^`, `a1 !`, `a1 ?0.3`** (a step's slide, accent or chance with a space before it, at the start of a pattern or after a
+  rest too) is now an error at the mark that says how to glue it: "`^` must touch the step before it: write `a1!^`". Before, it
+  was "expected a pattern term" or "expected the end of the line".
+- **No cascade from a mutated `let`**: when an `arrange { }` mutates a `let` whose pattern does not read, `check` reported only
+  "`acid` is not a `let` pattern" at the arrange line, and the real mistake was never said. Now the pattern's own error is said
+  at it, and a mutation of it says nothing more. Found by the Qwen bench (run a881e297). Programs that check are unchanged: same
+  canonical text, same CIDs.
+
 ### Vocal flips: a beat made around a vocal you provide (2026-12-06)
 - **`flip`** (MCP tool, `beatscript flip`, `beatscript_api::flip`): a vocal and a style in, a whole program out, with the beat in the
   vocal's key and at its tempo, arranged around its phrases, and a move at the end of each phrase (`macro delay`, `stutter`, `wash`,
