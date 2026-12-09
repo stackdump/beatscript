@@ -24,6 +24,11 @@
   MCP's first resource (`beatscript://guides/vocal-flips`, `resources/list` and `resources/read`). A Claude skill with the same
   guidance is docs/skills/beatscript-vocal-flips/SKILL.md.
 
+### djrust pin: 72c878e, the wallet without invites (2026-12-06)
+- The djrust and djrust-wallet pin moves from 22433d7 to 72c878e. The only change between them is djrust-wallet's
+  `invites` module going away (invites were removed from every BeatScript surface the same day); nothing here called it.
+  The engine is unchanged.
+
 ### beatscript.app: a press is answered while the server starts the render, a quieter phone bar, examples named with a capital (2026-12-05)
 - **Play shows Stop and `loading` from the press.** The real server takes a moment to its first byte; the hero and the
   transport waited for it before showing anything, and a second press then aborted the stream with an error toast ("cannot

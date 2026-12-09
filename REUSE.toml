@@ -56,3 +56,11 @@ path = "crates/beatscript-serve/assets/gofont/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2016 Bigelow & Holmes Inc."
 SPDX-License-Identifier = "BSD-3-Clause"
+
+# ptts 0.8.1 (Gradium, https://github.com/gradium-ai/xn-ptts), the speech runtime of spoken samples, vendored with a one-line
+# patch (crates/beatscript-speech/vendor/PATCH.md); its own LICENSE-MIT and LICENSE-APACHE are beside it.
+[[annotations]]
+path = "crates/beatscript-speech/vendor/ptts-0.8.1/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Gradium (gradium-ai/xn-ptts contributors)"
+SPDX-License-Identifier = "MIT OR Apache-2.0"

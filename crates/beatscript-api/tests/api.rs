@@ -646,7 +646,7 @@ fn assets_and_restriction_are_read_from_the_text_with_no_file_lookup() {
     assert!(s(&r, "canonical").contains("~/samples/harp.wav"), "no file was looked up, so the path stays as written: {}", s(&r, "canonical"));
 }
 
-/// The registry marks `deck file asset=` and `loops library_load asset=` asset-bearing (`"asset": true` in the schema, carried
+/// The registry marks `deck file asset=`, `loops library_load asset=` and `lane load asset=` asset-bearing (`"asset": true` in the schema, carried
 /// into the snapshot): a `do` line that sets one names an asset as a `sample` line does.
 #[test]
 fn a_do_param_marked_asset_bearing_sets_uses_assets() {
@@ -655,7 +655,7 @@ fn a_do_param_marked_asset_bearing_sets_uses_assets() {
         let r = check(t);
         (b(&r, "ok"), b(&r, "uses_assets"), b(&r, "restricted"))
     };
-    for line in [format!("do deck file deck=A asset=\"{h}\""), format!("do loops library_load asset=\"{h}\"")] {
+    for line in [format!("do deck file deck=A asset=\"{h}\""), format!("do loops library_load asset=\"{h}\""), format!("do lane load lane=1 asset=\"{h}\" stem=vocals seconds=32 bpm=133.47")] {
         let text = format!("tempo 120\ndeck A: kick x ~ x ~\n{line}\n");
         assert_eq!(flags(&format!("use restricted\n{text}")), (true, true, true), "{line}");
         assert_eq!(flags(&text), (false, true, true), "{line}: without `use restricted` an error, and still flagged");
@@ -664,12 +664,13 @@ fn a_do_param_marked_asset_bearing_sets_uses_assets() {
         assert_eq!((n(d, "line"), n(d, "col")), (3, (line.find("asset=").unwrap() + 1) as i64));
         assert!(s(d, "message").contains("must declare `use restricted`") && s(d, "help").contains("use restricted"), "{}", d.js_stringified());
     }
-    // the snapshot carries the flag, and only on those two params
+    // the snapshot carries the flag, and only on those params
     let env = beatscript_api::snapshot::web_env();
-    let marked: Vec<String> = ["deck", "loops"].iter().flat_map(|n| djlive::env::Registry::noun(&env.registry, n).unwrap().params.into_iter().filter(|p| p.asset).map(move |p| format!("{n} {}", p.name))).collect();
-    assert_eq!(marked, ["deck asset", "loops asset"]);
+    let marked: Vec<String> = ["deck", "loops", "lane"].iter().flat_map(|n| djlive::env::Registry::noun(&env.registry, n).unwrap().params.into_iter().filter(|p| p.asset).map(move |p| format!("{n} {}", p.name))).collect();
+    assert_eq!(marked, ["deck asset", "loops asset", "lane asset"]);
     // `path` is not asset-bearing
     assert_eq!(flags("tempo 120\ndeck A: kick x ~ x ~\ndo deck file deck=A path=\"a.wav\"\n").1, false);
+    assert_eq!(flags("tempo 120\ndeck A: kick x ~ x ~\ndo lane load lane=1 path=\"a.wav\"\n").1, false);
 }
 
 // ---------- highlight ----------

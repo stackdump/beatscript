@@ -8,6 +8,7 @@
 /data/
 # built by deploy/deploy.sh from this tree, copied to the host, never committed
 /site/web/wasm/
+/site/web/speech/
 /site/player/dist/
 /site/studio/dist/
 /site/web/docs/BEATSCRIPT.md

@@ -12,6 +12,7 @@ members = [
   "crates/beatscript-round",
   "crates/beatscript-blocks",
   "crates/djhost",
+  "crates/beatscript-speech",
 ]
 
 [workspace.package]
@@ -28,8 +29,8 @@ homepage = "https://beatscript.app"
 [workspace.dependencies]
 # The public engine, stackdump/djrust, pinned by commit. Every crate here builds against exactly this revision;
 # to move it, change both revs (they must be equal) and run `cargo update -p djrust -p djrust-wallet`.
-djrust = { git = "https://github.com/stackdump/djrust", rev = "22433d777f2797efd678f2e1facf8b284570c67a", default-features = false }
-djrust-wallet = { git = "https://github.com/stackdump/djrust", rev = "22433d777f2797efd678f2e1facf8b284570c67a" }
+djrust = { git = "https://github.com/stackdump/djrust", rev = "86667b3452ee5aeb11be6bc2af999861a40f5f94", default-features = false }
+djrust-wallet = { git = "https://github.com/stackdump/djrust", rev = "86667b3452ee5aeb11be6bc2af999861a40f5f94" }
 # The Wheel (a linear tonewheel), public stackdump/windwheel-bitwrap-io: djhost's off-by-default `windwheel` feature
 # (the booth) and the browser module (djweb src/wheel.rs, so the page plays `wheel` lines as the booth does) pull it in.
 # No other default build has it (scripts/check-public-build.sh).
@@ -37,6 +38,7 @@ windwheel = { git = "https://github.com/stackdump/windwheel-bitwrap-io", rev = "
 djengine = { path = "crates/djengine" }
 djhost = { path = "crates/djhost" }
 djlive = { path = "crates/djlive" }
+beatscript-speech = { path = "crates/beatscript-speech" }
 
 # The parity suites compose ~550 projects; unoptimised that takes over a minute.
 [profile.test]

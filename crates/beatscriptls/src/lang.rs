@@ -98,6 +98,7 @@ pub const STATEMENTS: &[(&str, &str, &str)] = &[
     ("wire", "an output of one def glued to an input of another: `wire a.out -> b.in`", "wire ${1:a}.out -> ${2:b}.${3:in}"),
     ("assert", "a statement the program makes about itself: `assert length == 3m30s ± 5s`", "assert ${1:length} == ${2:3m30s}"),
     ("set", "programs of programs: `set { play X  mix 8 bars with crossfade  play Y }`", "set {\n  play ${1:a}\n  mix ${2:8} bars with ${3:crossfade}\n  play ${4:b}\n}"),
+    ("album", "a set with a head: a title, an artist and notes, all in its CID; its tracks play in order, gapless: `album \"TITLE\" by \"ARTIST\" { note \"...\"  play <cid> \"note\" }`", "album \"${1:Title}\" by \"${2:Artist}\" {\n  note \"${3:what the album is}\"\n  play ${4:a}\n}"),
     ("station", "radio: an endless, deterministic run of tracks, position N always the same track: `station { from gen@2 techno seed=42  next seed=~  forms seeded passacaglia }`", "station {\n  from gen@2 ${1:techno} seed=${2:42}\n  next seed=${3:~}\n  forms ${4:seeded passacaglia rondo fugue}\n}"),
     ("use", "`use SOURCE as NAME`: a name for a source, used as a section, a let or a phrase of the program's own (a stored program's `<cid>.drop`, a `gen@2` call, `template(passacaglia).ground`, `genre@1 techno.drop`, `theme ode_to_joy`, `phrase @id`, a form for a role); `use restricted`: the program is private and may use restricted assets", "use ${1:theme ode_to_joy} as ${2:tune}"),
     ("do", "a call on the control registry: `do noun verb key=value`", "do ${1:noun}"),

@@ -156,6 +156,7 @@ pub fn go_check_report(r: &Value) -> Value {
     crate::public::timeline(&mut m, r);
     // a station program's report (radio), as /api/check keeps it
     crate::public::station(&mut m, r);
+    crate::public::album(&mut m, r);
     // what the recipe makes: expanded_cid, refs, resolution (beatscript_api::resolution), as /api/check keeps them
     crate::public::references(&mut m, r);
     Value::Object(m)

@@ -98,6 +98,17 @@ pub fn set_source(source: Source) {
 pub struct Known;
 
 impl Snippets for Known {
+    /// The source store's name for a program (a page's known programs have none).
+    fn label(&self, cid: &str) -> Option<String> {
+        SOURCE.read().ok().and_then(|s| s.clone()).and_then(|s| s.label(cid))
+    }
+
+    /// The source store's record of a program's licence (an album's tracks): a page's known programs have none, so their
+    /// licence is unknown there, never assumed.
+    fn license(&self, cid: &str) -> Option<(String, bool)> {
+        SOURCE.read().ok().and_then(|s| s.clone()).and_then(|s| s.license(cid))
+    }
+
     fn resolve(&self, query: &str) -> Result<(String, String), String> {
         if !is_cid(query) {
             // a name needs a store of names, which a web host has not; a CID written short is a CID, and is not here

@@ -99,7 +99,17 @@ pub fn stmt_lines(s: &Stmt, depth: usize) -> Vec<PrintedLine> {
             whole(format!("{}{guard}", crate::mixmoves::mix_block_text(head, m, &pad)), s, &mut out);
         }
         StmtKind::Set(b) => {
-            let mut text = format!("{pad}set {{");
+            let mut text = match &b.album {
+                None => format!("{pad}set {{"),
+                Some(h) => {
+                    let by = h.artist.as_deref().map_or(String::new(), |a| format!(" by {}", note_string(a)));
+                    let mut t = format!("{pad}album {}{by} {{", note_string(&h.title));
+                    if let Some(n) = &h.note {
+                        t.push_str(&format!("\n{pad}  note {}", note_string(n)));
+                    }
+                    t
+                }
+            };
             for it in &b.items {
                 text.push_str(&format!("\n{pad}  {}", set_item(it)));
             }
@@ -389,6 +399,8 @@ pub fn stmt(s: &Stmt) -> String {
             Some(n) => format!("section {} from {}", n.text, s.what.text),
             None => format!("arrange from {}", s.what.text),
         },
+        StmtKind::Say(d) => format!("sample {} from say {} {}", d.name.text, quoted(&d.text.text), crate::say::canonical_params(d)),
+        StmtKind::Ace(d) => crate::ace::canonical(d),
         StmtKind::Sample(d) => {
             let else_ = d.otherwise.as_ref().map_or(String::new(), |v| format!(" else {}", v.text));
             match d.kind {
@@ -414,12 +426,18 @@ fn set_item(it: &SetItem) -> String {
             if let Some((u, _)) = &p.until {
                 s.push_str(&format!(" until {}", until_word(u)));
             }
+            if let Some(n) = &p.note {
+                s.push_str(&format!(" {}", note_string(n)));
+            }
             s
         }
         SetItem::Next(n) => {
             let mut s = format!("next {}", step_word(n.step));
             if let Some((u, _)) = &n.until {
                 s.push_str(&format!(" until {}", until_word(u)));
+            }
+            if let Some(t) = &n.note {
+                s.push_str(&format!(" {}", note_string(t)));
             }
             s
         }
@@ -462,7 +480,13 @@ pub fn until_word(u: &UntilWhen) -> String {
     }
 }
 
-fn quoted(s: &str) -> String {
+/// An album's title, artist or note, or a track's note, in quotes: the words as written, a quote, a backslash and a line
+/// break escaped, so the canonical text reads back to the same string.
+pub fn note_string(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n"))
+}
+
+pub fn quoted(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
@@ -695,6 +719,10 @@ pub fn action(a: &Action) -> String {
         Action::Stem { verb, stem } => format!("{} {}", verb.text, stem.text),
         Action::Clip(c) => {
             let mut t = format!("row: clip {}", c.name.text);
+            if let Some(p) = &c.pattern {
+                t.push(' ');
+                t.push_str(&seq(p));
+            }
             for p in &c.params {
                 t.push(' ');
                 t.push_str(&param(p));

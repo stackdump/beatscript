@@ -13,21 +13,25 @@
 #                          on: the browser module (djweb) and the offline render (beatscript-cli's `beatscript render`, and
 #                          beatscript-serve, which links that render): no other target
 #      - djrust-wallet     the booth identity, behind djhost's off-by-default `wallet` feature
+#      - ptts              the speech runtime of spoken samples (MIT OR Apache-2.0, vendored in crates/beatscript-speech): only
+#                          beatscript-cli's off-by-default `speech` feature pulls it in; the model itself is never in a build
+#                          (fetched on demand, scripts/fetch-phonon.sh)
 #    in its tree. djhost itself may be there (beatscript-serve reads its ontology vocabulary, beatscript its render path).
-# 2. The workspace has exactly the allowlisted members: a new crate is a decision, not an accident.
+# 2. The workspace has exactly the allowlisted members: a new crate is a decision, not an accident. (ptts is one because it is
+#    a path dependency inside the repo, vendored in crates/beatscript-speech/vendor: cargo makes every such crate a member.)
 # 3. No pronouncing-dictionary data: no file named like CMUdict, and no file of dictionary-shaped ARPAbet lines.
 #    The lexicon (crates/djengine/data/lexicon.txt) is written by hand and CC0.
 # 4. No Apple loop audio (.caf/.aif/.aiff): programs reference loops by hash only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 targets=(djweb beatscript-serve beatscript-api beatscriptls djlive djengine beatscript-seal beatscript beatscript-round beatscript-blocks)
-members=(beatscript-api beatscript-blocks beatscript-cli beatscriptls beatscript-round beatscript-seal beatscript-serve djengine djhost djlive djweb)
-banned='^(djlexicon-booth|windwheel|djrust-wallet) '
+members=(beatscript-api beatscript-blocks beatscript-cli beatscriptls beatscript-round beatscript-seal beatscript-serve beatscript-speech djengine djhost djlive djweb ptts)
+banned='^(djlexicon-booth|windwheel|djrust-wallet|ptts) '
 fail=0
 
 # the page and the render play the Wheel (beatscript-api src/wheel.rs, its `wheel` feature): windwheel is allowed in the browser
 # module, the render (beatscript-cli) and the server that links it, and nowhere else
-banned_in() { case $1 in djweb|beatscript-serve|beatscript|beatscript-cli) printf '%s' '^(djlexicon-booth|djrust-wallet) ' ;; *) printf '%s' "$banned" ;; esac; }
+banned_in() { case $1 in djweb|beatscript-serve|beatscript|beatscript-cli) printf '%s' '^(djlexicon-booth|djrust-wallet|ptts) ' ;; *) printf '%s' "$banned" ;; esac; }
 
 for p in "${targets[@]}"; do
   if hits=$(cargo tree -q -p "$p" -e normal,build --prefix none 2>/dev/null | grep -E "$(banned_in "$p")" | sort -u) && [ -n "$hits" ]; then

@@ -16,7 +16,7 @@
 program     = { line } ;
 line        = [ statement ] NEWLINE ;                         (* a comment is "#" to the end of the line; it is not a token *)
 statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop
-            | evolve | wire | assert | sample | cue | use | set | station ;
+            | evolve | wire | assert | sample | cue | use | set | album | station ;
 
 (* == Settings == *)
 setting     = "tempo" tempo
@@ -28,14 +28,14 @@ tempo       = arith [ "->" arith "over" dur [ shape ] ] ;     (* tempo 126   tem
 headed      = "deck" deck ":" parts [ guard ]
             | "at" pos [ "for" dur ] ":" "deck" deck ":" parts [ guard ]   (* a placed part, in a section *)
             | [ timing ":" ] "deck" deck ":" play           (* a deck plays an audio value: from the section's first bar, or at bar N [for M bars] *)
-            | [ timing ":" ] "row" ":" "clip" NAME { cparam } [ cguard ]   (* an audio placement on the loop row *)
+            | [ timing ":" ] "row" ":" "clip" NAME [ hits ] { cparam } [ cguard ]   (* an audio placement on the loop row *)
             | [ timing ":" ] [ target ":" ] control [ cguard ]
             | [ timing ":" ] "control" ":" ( engine | do | duck | mix ) [ cguard ]   (* the control deck *)
             | [ timing ":" ] ( invoke | duck | mix ) [ cguard ] ;   (* a def's call, a duck and a mix name their decks themselves *)
 timing      = when [ "for" dur ] | "for" dur ;
 cparam      = "crop" "=" arith ".." arith                     (* source beats: crop=32..64 *)
             | "gain" "=" arith
-            | "fade" "=" ( "off" | "beat" | "bar" | time )
+            | "fade" "=" ( "off" | "beat" | "bar" | DECIMAL "ms" )
             | "route" "=" "vocoder" [ ":" INT ] ;             (* the vocoder's modulator; vocoder:2 .. 4 *)
 when        = "every" dur [ "from" ( arith | pos ) ]          (* every 16 bars   every 2 beats   every 4 bars from 8 *)
             | "on" "phrase"                                   (* every 8 bars: a phrase *)
@@ -264,8 +264,9 @@ lfactor     = NUMBER | ldeck | "(" levelexpr ")" ;
 
 (* == Sets, samples, imports == *)
 set         = "set" "{" { NEWLINE } { ( set_play | set_mix | set_next ) NEWLINE { NEWLINE } } "}" ;   (* programs of programs: an item a line *)
-set_play    = "play" ( NAME | STRING | gen ) [ "until" until_when ] ;   (* a saved program, its CID in the canonical text, or a generator call [host] *)
-set_next    = "next" step [ "until" until_when ] ;            (* the track before it, a generator call, with its seed stepped [host] *)
+set_play    = "play" ( NAME | STRING | gen ) [ "until" until_when ] [ STRING ] ;   (* a program or a call; a note [host] *)
+set_next    = "next" step [ "until" until_when ] [ STRING ] ;   (* the call before, seed stepped [host] *)
+album       = "album" STRING [ "by" STRING ] "{" { NEWLINE } [ "note" STRING NEWLINE { NEWLINE } ] { ( set_play | set_mix | set_next ) NEWLINE { NEWLINE } } "}" ;   (* a set with a head: title, artist, notes [host] *)
 until_when  = TIME | "bar" INT | NAME | "after" NAME ;        (* a time, a bar of the track, a section's start or end *)
 set_mix     = "mix" INT ( "bar" | "bars" ) "with" TRANSITION [ "," "tempo" NUMBER "->" NUMBER ] ;
 TIME        = DECIMAL UNIT { DECIMAL UNIT } ;                 (* units glued: 20m  90s  1h  3m30s *)
@@ -277,7 +278,13 @@ station_line = "from" gen | "next" step | "forms" NAME { NAME } ;   (* the first
 step        = "seed" "=" ( "+" INT | "~" ) ;                 (* seed=+1 counts on; seed=~ draws from a hash of the track before's CID *)
 import      = "import" ( NAME | STRING ) ;                    (* a snippet's name in quotes, or its CID [host] *)
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
-            | "loop" STRING "as" NAME [ "else" NAME ] ;       (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "loop" STRING "as" NAME [ "else" NAME ]         (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) }    (* spoken: seed= voice= (ext-say.md) [host] *)
+            | "sample" NAME "from" "ace" ( ace_mode ace_src [ STRING ] | STRING ) { NAME "=" ( STRING | INT | DECIMAL | INT ".." INT | NAME ) } [ "else" NAME ] ;   (* ext-ace.md [booth] *)
+ace_mode    = "remix" | "repaint" | "retake" | "rewrite" | "lego" | "complete" | "extract" ;
+ace_src     = NAME | "section" NAME | "deck" NAME ;
+hits        = hit { hit } ;                                     (* a spoken sample's hits *)
+hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
 cue         = "cue" NAME "." NAME "at" ( pos | secs ) ;      (* cue tune.drop at bar 32 beat 2: a named place in a sample or an audio value, bars of its grid or seconds into the file: cue eden.verse at 86.077s [booth] *)
 use         = "use" "restricted"                                (* the program is private: it may use restricted assets *)

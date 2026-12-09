@@ -1,0 +1,11 @@
+#! beatscript 2
+#! name: First Light
+#! license: CC0-1.0
+#! skip-test: its tracks are the site's examples (site/examples); crates/beatscript-api/tests/albums.rs checks it against them
+# An album of three CC0 examples from beatscript.app, in the order a newcomer meets them.
+album "First Light" by "BeatScript examples" {
+  note "Three public examples, from four lines to a whole track."
+  play z4EBG9jCXhR8sXzrqXeyyqFsnSwiLFrxQ54eKDSRYLUcomN1pVB "Four lines: where everyone starts."
+  play z4EBG9j5LXjJxN143goCkza24Du9EPE6RvgjzRPPvM8dmEdaRAD "One acid line and a filter that opens over sixteen bars."
+  play z4EBG9j5MMozvDkT1gTck6ZKTsqXctuNA25bzD86dkhc6buYuuB "A whole trance track, said once with lets and defs."
+}

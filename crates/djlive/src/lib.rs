@@ -7,6 +7,7 @@
 //! same envelopes and CIDs every time, and the runtime runs on a [`runtime::LiveHost`] the app (or a
 //! test's fake clock) provides.
 
+pub mod album;
 pub mod algebra;
 pub mod answer;
 pub mod assertion;
@@ -56,6 +57,8 @@ pub mod seed;
 pub mod set;
 pub mod shape;
 pub mod share;
+pub mod say;
+pub mod ace;
 pub mod sing;
 pub mod station;
 pub mod stored;

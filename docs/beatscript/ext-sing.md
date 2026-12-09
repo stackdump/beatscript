@@ -82,7 +82,7 @@ off of its own (see Not done).
 ## The voice
 
 `voice=NAME` is a name from the host's voices: the formant presets (`robot`, `robot-choir`, `android`, `choir-aah`, `choir-ooh`,
-`soprano`, `bass-choir`, `talkbox`; `voice-robot` works too, as it does for `vocal`) and the **neural voices** (`alto`, `tenor`,
+`soprano`, `bass-choir`, `talkbox`, `klatt`, `klatt-robot`; `voice-robot` works too, as it does for `vocal`) and the **neural voices** (`alto`, `tenor`,
 `baritone`, `bass`: `djhost::vocals::NEURAL_VOICES`). A name that is neither is an error at the name with the nearest names
 (`` `altoo` is not a voice ``, `did you mean `alto`?`). A line that names none sings in the host's **default**: the neural voice when
 it is installed (`alto`), else the formant default (`robot`).

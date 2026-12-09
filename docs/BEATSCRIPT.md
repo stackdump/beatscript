@@ -215,7 +215,7 @@ line end ends a statement (except before `|`).
 program     = { line } ;
 line        = [ statement ] NEWLINE ;                         (* a comment is "#" to the end of the line; it is not a token *)
 statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop
-            | evolve | wire | assert | sample | cue | use | set | station ;
+            | evolve | wire | assert | sample | cue | use | set | album | station ;
 
 (* == Settings == *)
 setting     = "tempo" tempo
@@ -227,14 +227,14 @@ tempo       = arith [ "->" arith "over" dur [ shape ] ] ;     (* tempo 126   tem
 headed      = "deck" deck ":" parts [ guard ]
             | "at" pos [ "for" dur ] ":" "deck" deck ":" parts [ guard ]   (* a placed part, in a section *)
             | [ timing ":" ] "deck" deck ":" play           (* a deck plays an audio value: from the section's first bar, or at bar N [for M bars] *)
-            | [ timing ":" ] "row" ":" "clip" NAME { cparam } [ cguard ]   (* an audio placement on the loop row *)
+            | [ timing ":" ] "row" ":" "clip" NAME [ hits ] { cparam } [ cguard ]   (* an audio placement on the loop row *)
             | [ timing ":" ] [ target ":" ] control [ cguard ]
             | [ timing ":" ] "control" ":" ( engine | do | duck | mix ) [ cguard ]   (* the control deck *)
             | [ timing ":" ] ( invoke | duck | mix ) [ cguard ] ;   (* a def's call, a duck and a mix name their decks themselves *)
 timing      = when [ "for" dur ] | "for" dur ;
 cparam      = "crop" "=" arith ".." arith                     (* source beats: crop=32..64 *)
             | "gain" "=" arith
-            | "fade" "=" ( "off" | "beat" | "bar" | time )
+            | "fade" "=" ( "off" | "beat" | "bar" | DECIMAL "ms" )
             | "route" "=" "vocoder" [ ":" INT ] ;             (* the vocoder's modulator; vocoder:2 .. 4 *)
 when        = "every" dur [ "from" ( arith | pos ) ]          (* every 16 bars   every 2 beats   every 4 bars from 8 *)
             | "on" "phrase"                                   (* every 8 bars: a phrase *)
@@ -463,8 +463,9 @@ lfactor     = NUMBER | ldeck | "(" levelexpr ")" ;
 
 (* == Sets, samples, imports == *)
 set         = "set" "{" { NEWLINE } { ( set_play | set_mix | set_next ) NEWLINE { NEWLINE } } "}" ;   (* programs of programs: an item a line *)
-set_play    = "play" ( NAME | STRING | gen ) [ "until" until_when ] ;   (* a saved program, its CID in the canonical text, or a generator call [host] *)
-set_next    = "next" step [ "until" until_when ] ;            (* the track before it, a generator call, with its seed stepped [host] *)
+set_play    = "play" ( NAME | STRING | gen ) [ "until" until_when ] [ STRING ] ;   (* a program or a call; a note [host] *)
+set_next    = "next" step [ "until" until_when ] [ STRING ] ;   (* the call before, seed stepped [host] *)
+album       = "album" STRING [ "by" STRING ] "{" { NEWLINE } [ "note" STRING NEWLINE { NEWLINE } ] { ( set_play | set_mix | set_next ) NEWLINE { NEWLINE } } "}" ;   (* a set with a head: title, artist, notes [host] *)
 until_when  = TIME | "bar" INT | NAME | "after" NAME ;        (* a time, a bar of the track, a section's start or end *)
 set_mix     = "mix" INT ( "bar" | "bars" ) "with" TRANSITION [ "," "tempo" NUMBER "->" NUMBER ] ;
 TIME        = DECIMAL UNIT { DECIMAL UNIT } ;                 (* units glued: 20m  90s  1h  3m30s *)
@@ -476,7 +477,13 @@ station_line = "from" gen | "next" step | "forms" NAME { NAME } ;   (* the first
 step        = "seed" "=" ( "+" INT | "~" ) ;                 (* seed=+1 counts on; seed=~ draws from a hash of the track before's CID *)
 import      = "import" ( NAME | STRING ) ;                    (* a snippet's name in quotes, or its CID [host] *)
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
-            | "loop" STRING "as" NAME [ "else" NAME ] ;       (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "loop" STRING "as" NAME [ "else" NAME ]         (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) }    (* spoken: seed= voice= (ext-say.md) [host] *)
+            | "sample" NAME "from" "ace" ( ace_mode ace_src [ STRING ] | STRING ) { NAME "=" ( STRING | INT | DECIMAL | INT ".." INT | NAME ) } [ "else" NAME ] ;   (* ext-ace.md [booth] *)
+ace_mode    = "remix" | "repaint" | "retake" | "rewrite" | "lego" | "complete" | "extract" ;
+ace_src     = NAME | "section" NAME | "deck" NAME ;
+hits        = hit { hit } ;                                     (* a spoken sample's hits *)
+hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
 cue         = "cue" NAME "." NAME "at" ( pos | secs ) ;      (* cue tune.drop at bar 32 beat 2: a named place in a sample or an audio value, bars of its grid or seconds into the file: cue eden.verse at 86.077s [booth] *)
 use         = "use" "restricted"                                (* the program is private: it may use restricted assets *)
@@ -492,9 +499,9 @@ use_source  = stored                                            (* <cid>.drop: a
 <!-- /grammar.ebnf -->
 
 `NAME` is a lower-case word (letters, digits, `_`, and `-` between letters), `WORD` any word. `INT` is a whole number
-(arithmetic that comes to one is fine: `repeat 2 + 1`); `NUMBER` also takes a fraction and the `k` / `%` marks, and
+(or arithmetic that comes to one: `repeat 2 + 1`); `NUMBER` also takes a fraction and the `k` / `%` marks, and
 `DECIMAL` is a number with no mark, before a glued unit (`UNIT`: `6db`, `5ms`, `2s`, `3m30s`, `1h30m`; `hz` after a
-filter's cutoff, `filter lp 300hz`, is the number and nothing else; the hours of `1h` are read only after a set's
+filter's cutoff, `filter lp 300hz`, adds nothing; the hours of `1h` are read only after a set's
 `until`). `NOTE`, `PITCH` (a note with its octave), `KEY`, `CHORD` and `ROMAN` are pitch words read as one token
 (`f#2`, `c4`, `d:dorian`, `am7`, `ii°`); `SDEG` a written degree in `deg( )` (`b3`, `#4`); `PARAM` a def's or a
 repeat's `$name`; `SUGAR` a control noun said without `do`; `STRING` a double-quoted string; `TOKEN` any token; `GLOB` a
@@ -570,7 +577,7 @@ bass c2~3 e2            elongate: c2 ~ ~, the step takes three slots
 hihat x*8?              a bare ? is ?0.5
 ```
 
-- `*n` plays its term `n` times in its slot (`n` is 1 to 64, and may be `(arithmetic)`). `<a b>*2` is `a b` inside one
+- `*n` plays its term `n` times in its slot (`n` is 1 to 64, or `(arithmetic)`). `<a b>*2` is `a b` inside one
   bar (the alternation advances twice).
 - A pattern with an alternation is as many bars long as it needs (the least common multiple of the deck's
   alternations, at most 64 bars); the net is that long and loops. A cycle of its own (`hihat/12`) or chance lengthens
@@ -609,7 +616,7 @@ hihat x*8?              a bare ? is ?0.5
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
 
-A **range** `a..b` is *any value from a to b*, only ever for a parameter of a part. A **ramp** `a -> b` is
+A **range** `a..b` is *any value from a to b*, only for a parameter of a part. A **ramp** `a -> b` is
 *moving from a to b*, only for a control change, with `over N bars` (or beats).
 
 ### Settings
@@ -887,7 +894,7 @@ wheel pause
 ```
 
 A wheel line takes a time head like any other (`at bar 16: wheel play`). The browser engine on beatscript.app plays the
-wheel too, the same instrument as the booth: the wheel goes into the master after the decks, so `master:` filter, reverb
+wheel too, the same instrument as the booth: it goes into the master after the decks, so `master:` filter, reverb
 and level reach it.
 
 ## Functions and structure
@@ -915,11 +922,11 @@ section drop 16 bars {                             # lines in it count from its 
 arrange intro build drop breakdown drop2 outro
 ```
 
-- **`let name = ...`** at the top. One token (`8`, `c2`, `am`) is a value put in place of every later use of
+- **`let name = ...`** at the top. One token (`8`, `c2`, `am`) is a value that replaces every later use of
   the name (so `at bar late:` and `bass root` work, and the canonical text shows the value). More tokens are a
   pattern, used as `bass kicks`, in `<a b>` alternations, in `[a, b]` stacks and as the pattern a transform
-  takes. **Arithmetic** that is the whole value is a number: `let n = 2 * 4` is 8 (an earlier scalar may be used in
-  it: `let m = n + 1`); `let r = 3*2` is the number 6, the degree 3 twice is `let r = [3 3]`. A section expression
+  takes. **Arithmetic** that is the whole value is a number: `let n = 2 * 4` is 8 (it may use an earlier
+  scalar: `let m = n + 1`); `let r = 3*2` is the number 6, the degree 3 twice is `let r = [3 3]`. A section expression
   names a composition (`let verse = stack(groove, wash)`). A name cannot be a
   word of the language, a note, a chord, a key or a Roman numeral (`let kick`, `let a` and `let vi` are errors).
 - **`def name(a, b) { ... }`** is a macro: its body is lines, and `$a` is where an argument goes. A call
@@ -929,7 +936,7 @@ arrange intro build drop breakdown drop2 outro
   may declare a **boundary** (`def walker(oct) in: chords, key out: bass { ... }`) and be glued to others with `wire`:
   typed ports, below.
 - **`repeat N { ... }`** with `N` written out (1 to 64). `repeat 8 every 2 bars { ... }` shifts copy `i` by
-  `i * 2` bars; `$i` and `$n` are the index and the count, and are put in place before an expression is read
+  `i * 2` bars; `$i` and `$n` are the index and the count, substituted before an expression is read
   (`at bar $i * 2 + 1`). Written out, a program is at most 4096 lines ("Bounds on the text"). A def's body may have a
   `repeat` of its own: its `$i` and `$n` are the repeat's.
 - **`when` guards** end a line (`drop(A, 8) when $i != 0`, `deck A: kick x ~ x ~ when $i % 4 == 3`): the line is kept
@@ -937,11 +944,11 @@ arrange intro build drop breakdown drop2 outro
   def's `$params` ("Guards", above).
 - **`section name N bars { ... }`** and **`arrange a b c`**: the song is the sections in that order (a section
   may be named twice; without `arrange`, in the order written). A section is 1 to 256 bars, and its body is
-  statements, one to a line (`{` ends the line it is on; a block of a `def` or `repeat` may be on one line, a section's
+  statements, one to a line (`{` ends its line; a `def` or `repeat` block may be on one line, a section's
   may not). Lines outside every section apply to the whole
   song, a section's own part of the same role wins, and a deck a section does not use is stopped there. After the last
   section the last nets play on. `section` and `arrange` belong at the top, not inside another block. `arrange` also takes `stack(...)`,
-  `then(...)` and `silence` ("Composition: stack and then"). A section may open with a `key` of its own and may set a
+  `then(...)` and `silence` ("Composition: stack and then"). A section may open with its own `key` and may set a
   `tempo`.
 - **`import "name"`** or `import zQm...` brings the **lets and defs** of a saved program, with the ports of its defs
   and its `wire` lines (not its sections, its composition lets or its assertions). The canonical text
@@ -1671,6 +1678,23 @@ sample's `row: clip` lines with its `sample` line.
   and stopped on a bar line). The browser and the offline render have no loop row: the line checks, and `check` warns that it
   is not played there, as for any booth-only call.
 
+**Generated samples, desktop booth only** (docs/beatscript/ext-ace.md): `sample NAME from ace [MODE SOURCE]
+["PROMPT"] {param} [else NAME]` names a clip a music model (ACE-Step, in a worker on the desktop) makes ahead of playback: from a
+prompt (`make`), or `remix`, `repaint`, `retake`, `rewrite`, `lego`, `complete`, `extract` of a sample declared above, a `section`
+or a `deck`. Params: `lyrics=` (`/` breaks a line), `key=`, `bars=`, `seed=`, `takes=`, `take=`, `strength=`, `range=`, `stem=`,
+`every=` with `cap=`, `ask=`, `swap=bar|phrase`, `pin="sha256:..."`. `row: clip NAME` places it like any sample and lowers to `ace
+{action: play, sample, request, take, swap, ...}`; a clip not ready plays its `else` or silence. Every other host checks it and
+warns ``"`ace` needs the desktop booth"`` at the line. A program with one is private (`use restricted`).
+
+**Spoken samples** (docs/beatscript/ext-say.md): `sample NAME from say "TEXT" [seed=N] [voice=V]` names a
+short spoken clip a speech model (Phonon 31M, Apache-2.0, fetched on demand) makes from its text ahead of playback; the canonical
+form writes both params (`seed=1 voice=easton` by default). `row: clip NAME` places it like a file, with the same params, and may
+add a step pattern after the name (`row: clip hey x ~ x x crop=0..1`): each hit starts the clip again. `crop=` counts beats of
+the clip at the program's tempo; `route=vocoder` makes it the vocoder's modulator (not heard dry). It lowers to `speech
+{action: play, sample, text, voice, seed, crop?, gain?, fade?, bars?, route?}` and `speech {action: stop, sample}`. A spoken sample
+is no asset. The browser plays it dry (the voice model loads only for a program that speaks, once, and every browser makes the
+same clip); the offline render plays it when built with the `speech` feature, the vocoder route too; the booth does not yet.
+
 ### Part mute: `deck A: mute|unmute|solo ROLE`
 
 `mute`, `unmute` and `solo` on a deck take a **part's role** (`kick`, `snare`, `hihat`, `clap`, `bass`, `melody`, `harmony`,
@@ -2228,7 +2252,7 @@ section answer 4 bars {
   bar), and an edited melody under it is another control, so it sings again. `for N bars` is refused. A `when` guard
   after it is decided while the program plays.
 - **The voice:** a formant preset (`robot`, `robot-choir`, `android`, `choir-aah`, `choir-ooh`, `soprano`,
-  `bass-choir`, `talkbox`) or a neural name (`alto`, `tenor`, `baritone`, `bass`). **No neural engine is built yet**
+  `bass-choir`, `talkbox`, `klatt`, `klatt-robot`) or a neural name (`alto`, `tenor`, `baritone`, `bass`). **No neural engine is built yet**
   (`djhost::vocals::NEURAL_ENGINE_BUILT` is `false`): a neural voice is valid, `check` warns "the neural voice is not
   installed: falling back to the formant voice", the line plays on `robot`, and the canonical text keeps `voice=alto`.
 
@@ -2784,6 +2808,16 @@ meeting settled:
   section ends on the set's clock (or where the track ends, for a line outside a section), and a `duck` with no `for` is put back
   when its track ends.
 
+## Albums
+
+**Albums:** `album "TITLE" by "ARTIST" { note "..."  play <cid> "a note"  ... }` is a set with a head: it plays its tracks in
+order as a set does (no gap; a `mix` where one is written), and its title, artist and notes are canonical, so an edited note
+is a new version with its own CID. A track's note is a string at the end of its `play` or `next` line (a set's tracks may
+carry one too). `check` gives an `album` object: each track's exact version (CID), its note, where it plays, its licence and
+sources, and how each fact is known (`derived`, `record`, `claim`, `unknown`). A track this host does not have is played on
+without, with a warning, and still pinned. An album is public only when every track is a public Creative Commons program;
+otherwise `check` says it is private, by track number, and the store refuses it: https://beatscript.app/docs/album.md
+
 ## Radio: stations
 
 A **station** is an endless, deterministic program of programs: position N of a station is always the same track. A station is
@@ -2891,7 +2925,7 @@ voice; `acid-bass` and `acid` are a voice of their own, `acid-lead` is the gener
 | `route=td3` | `td3` | a tonal part also fills the TD-3 editor's sixteen steps (note, octave shift, accent, slide, rest) once its net lands; `do td3 write confirm=true` sends it (a dry run unless confirmed) |
 
 A `sing` line (see "Sung lyrics") takes `voice=` from the same host: the formant presets (`robot`, `robot-choir`,
-`android`, `choir-aah`, `choir-ooh`, `soprano`, `bass-choir`, `talkbox`) and the neural names (`alto`, `tenor`,
+`android`, `choir-aah`, `choir-ooh`, `soprano`, `bass-choir`, `talkbox`, `klatt`, `klatt-robot`) and the neural names (`alto`, `tenor`,
 `baritone`, `bass`); the neural engine is not built, so a neural name plays on `robot` and `check` says so.
 
 `master: resonance 0.7` / `deck A: resonance 0.2 -> 0.8 over 4 bars` set the filter insert's resonance

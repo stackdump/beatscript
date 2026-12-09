@@ -259,10 +259,14 @@ async function run(kind) {
     console.log(`${kind} code view`, JSON.stringify(code));
     check(`${kind}: See the code shows the editor with Code | Blocks | Timeline`, code.ed && !code.hero && code.tabs === 'Code | Blocks | Timeline', JSON.stringify(code));
     await shot('05-code-view');
-    if (SHOTS) {
+    {
+      // share, on every run: the curated track is too long for a QR code, so the drawer says so (and nothing else: a null child
+      // once printed "null" under that note)
       await press('#btn-share');
       await soft(`!!document.querySelector('.pop[aria-label="Share this track"] .qrbox img, .pop[aria-label="Share this track"] .qrbox .note:not(:empty)')`, 8000);
-      check(`${kind}: (shots) share opens with Copy link and the QR code`, await page.eval(`(() => { const p = document.querySelector('.pop[aria-label="Share this track"]'); return !!p && [...p.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Copy link'); })()`));
+      check(`${kind}: share opens with Copy link and the QR code or its note`, await page.eval(`(() => { const p = document.querySelector('.pop[aria-label="Share this track"]'); return !!p && [...p.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Copy link'); })()`));
+      const qrText = await page.eval(`(() => { const q = document.querySelector('.pop[aria-label="Share this track"] .qrbox'); return q ? q.textContent : ''; })()`);
+      check(`${kind}: the share drawer's QR box has no stray text`, !/\bnull\b|\bundefined\b/.test(qrText), qrText);
       await sleep(500);
       await shot('06-share');
       await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);

@@ -415,6 +415,11 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
     if let Some(s) = &c.station {
         fields.push(("station", s.to_json()));
     }
+    // an album (djlive::album): its head, its tracks with their provenance, its licences and whether it may be shared; said
+    // only for an album, so no other report changes
+    if let Some(a) = c.set.as_ref().and_then(|s| s.album.as_ref()) {
+        fields.push(("album", a.to_json()));
+    }
     // what the recipe makes (crate::resolution): `expanded_cid` always (the CID itself for a program with no references), and
     // `refs` and `resolution` when it has references
     fields.extend(crate::resolution::fields(text, &c.cid, expand));
@@ -424,6 +429,34 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
 /// `check(text)` as the JSON string `beatscript check` prints and `beatscript_check` returns.
 pub fn check_json(text: &str) -> String {
     check_report(text).js_stringified()
+}
+
+/// `speech(text)`: the program's spoken samples (`sample NAME from say "..."`, docs/beatscript/ext-say.md), what a host makes
+/// before playback: `{"ok": true, "clips": [{"name","text","voice","voice_id","voice_sha256","seed"}]}` (empty when it has none),
+/// or `{"ok": false, "clips": []}` when the program does not check. The page asks only when the text says `from say`.
+pub fn speech_json(text: &str) -> String {
+    let env = web_env().env();
+    let chk = check_with(text, &env);
+    let clips: Vec<JsonValue> = chk
+        .compiled
+        .as_ref()
+        .map(|c| {
+            c.speech
+                .iter()
+                .map(|s| {
+                    obj([
+                        ("name", JsonValue::str(s.name.clone())),
+                        ("text", JsonValue::str(s.text.clone())),
+                        ("voice", JsonValue::str(s.voice.name)),
+                        ("voice_id", JsonValue::str(s.voice.id)),
+                        ("voice_sha256", JsonValue::str(s.voice.sha256)),
+                        ("seed", JsonValue::Number(s.seed as f64)),
+                    ])
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    obj([("ok", JsonValue::Bool(chk.compiled.is_some())), ("clips", JsonValue::Array(clips))]).js_stringified()
 }
 
 /// [`check_report_with`] as a JSON string: `expand` adds each reference's `expansion`.

@@ -43,6 +43,13 @@ pub enum StmtKind {
     /// `sample harp from "..." license restricted-private else bright-pluck`, `loop "name" as NAME`: a local file or an
     /// Apple Loop the program names by its hash (assets.rs).
     Sample(SampleDecl),
+    /// `sample hey from say "hands up" seed=1 voice=easton`: a spoken sample, made from its text by a speech model ahead of
+    /// playback (say.rs, docs/beatscript/ext-say.md). A sample like the others to `row: clip`; never a file, never an asset.
+    Say(SayDecl),
+    /// `sample hook from ace "happy rave" lyrics="hands up / all night" bars=8 seed=11`: generated audio, made by a music model
+    /// (ACE-Step) on the desktop booth ahead of playback (ace.rs, docs/beatscript/ext-ace.md). Placed with `row: clip` as any
+    /// sample; private, never shared.
+    Ace(AceDecl),
     /// `use restricted`: the program says it is private and may use restricted assets.
     UseRestricted,
     /// `cue tune.drop at bar 32 beat 2`: a named position in a sample (the DJ tier, docs/dj-language.md).
@@ -289,10 +296,24 @@ pub struct SectionBlock {
     pub quiet: Vec<String>,
 }
 
-/// `set { ... }`: tracks and the mixes between them, in order.
+/// `set { ... }`: tracks and the mixes between them, in order. `album "Title" by "Artist" { ... }` is the same block with
+/// its head (set.rs, docs/beatscript/album.md): a set that says what it is called, by whom, and why.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SetBlock {
     pub items: Vec<SetItem>,
+    /// `album "Title" [by "Artist"]` and its `note "..."` line: None for a `set`.
+    pub album: Option<AlbumHead>,
+}
+
+/// The head of an album: canonical, so in the CID (an edit to a note is a new version of the album, dated and pinned).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AlbumHead {
+    pub title: String,
+    pub artist: Option<String>,
+    /// The album's note: its `note "..."` line, the first line of the block.
+    pub note: Option<String>,
+    /// `album "Title" by "Artist"`, for a diagnostic about the album as a whole.
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -308,6 +329,8 @@ pub enum SetItem {
 pub struct NextItem {
     pub step: SeedStep,
     pub until: Option<(UntilWhen, Span)>,
+    /// The track's note: a string at the end of the line (`next seed=+1 "the same, one seed on"`).
+    pub note: Option<String>,
     pub span: Span,
 }
 
@@ -339,6 +362,11 @@ pub enum StationItem {
 pub struct PlayItem {
     pub what: Word,
     pub until: Option<(UntilWhen, Span)>,
+    /// The track's note: a string at the end of the line (`play z4EB... "where it started"`). Canonical.
+    pub note: Option<String>,
+    /// Never written: set by the reader in an album when the track is a CID this host has no text for. The album plays
+    /// on without it (a warning says so); its CID still pins it.
+    pub missing: bool,
     pub span: Span,
 }
 
@@ -459,6 +487,41 @@ pub struct SampleDecl {
     pub otherwise: Option<Word>,
     /// `bpm`, `key`, `offset` of an audio value (`stems`, `audio`); default for the others.
     pub meta: AudioMeta,
+}
+
+/// `sample NAME from say "TEXT" [seed=N] [voice=V]`: the sample's name, the text (as written, without its quotes) and the
+/// params as written, checked where the program is lowered (say.rs).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SayDecl {
+    pub name: Word,
+    pub text: Word,
+    pub params: Vec<Param>,
+}
+
+/// `sample NAME from ace [MODE SOURCE] ["PROMPT"] {name=value} [else NAME]`: a generated sample (ace.rs). The mode is None for
+/// `make` (from the prompt alone); the params are as written, checked where the program is lowered.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AceDecl {
+    pub name: Word,
+    /// `remix`, `repaint`, `retake`, `rewrite`, `lego`, `complete`, `extract`: None is `make`.
+    pub mode: Option<Word>,
+    pub source: Option<AceSource>,
+    /// The prompt (as written, without its quotes).
+    pub prompt: Option<Word>,
+    /// `bars=8 seed=11 key=em strength=0.6 range=4..8 ...`: numbers, ranges and words.
+    pub params: Vec<Param>,
+    /// `lyrics="..."` and `pin="sha256:..."`: the params whose value is quoted, (name, value).
+    pub strings: Vec<(Word, Word)>,
+    /// `else NAME`: another sample of the program that plays while this one is not ready.
+    pub otherwise: Option<Word>,
+}
+
+/// What a generated sample is made from: a sample of the program, a section of it (rendered by the booth) or what a deck holds.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AceSource {
+    Sample(Word),
+    Section(Word),
+    Deck(Word),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -860,5 +923,7 @@ pub struct ClipCall {
     /// `row: clip`, from `row` to `clip`.
     pub head: Span,
     pub name: Word,
+    /// `row: clip hey x ~ ~ ~ x ~ x ~`: a step pattern, a bar a cycle; each hit starts the clip again (a spoken sample's, say.rs).
+    pub pattern: Option<Seq>,
     pub params: Vec<Param>,
 }

@@ -45,6 +45,19 @@ pub fn declares_not_public(text: &str) -> bool {
     })
 }
 
+/// What the store has on record of a program, for an album's track (djlive::album): its name, its licence and whether it is
+/// public. An example is CC0 and public (the repository's licence of its programs, REUSE.toml); a stored file says what its
+/// meta says (the gate stores only Creative Commons, public programs); a held link or a program not here: None.
+pub fn record(store: &Store, cid: &str) -> Option<(String, Option<String>, bool)> {
+    if store.is_example(cid) {
+        return Some((store.example_names.get(cid).cloned().unwrap_or_default(), Some("CC0-1.0".to_string()), true));
+    }
+    let m = store.file_meta(cid)?;
+    let s = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let vis = s("visibility");
+    Some((s("name"), Some(s("license")).filter(|l| !l.is_empty()), vis.is_empty() || vis.eq_ignore_ascii_case("public")))
+}
+
 fn header_name(text: &str) -> String {
     for l in text.split('\n') {
         if let Some(rest) = l.trim().strip_prefix("#!") {
@@ -68,6 +81,8 @@ pub const MAX_LINKS: usize = 4096;
 pub struct Store {
     dir: PathBuf,
     examples: HashMap<String, Program>,
+    /// Each example's `#! name:` (or its file's stem), by CID: the canonical text keeps no header.
+    example_names: HashMap<String, String>,
     readonly: bool,
     links: std::sync::Mutex<HashMap<String, Program>>,
 }
@@ -79,6 +94,7 @@ impl Store {
             std::fs::create_dir_all(&dir)?;
         }
         let mut ex = HashMap::new();
+        let mut names: HashMap<String, String> = HashMap::new();
         let mut warnings = Vec::new();
         if let Some(edir) = examples {
             match std::fs::read_dir(edir) {
@@ -95,6 +111,8 @@ impl Store {
                         let ok = rep["ok"] == true && rep["restricted"] != true && rep["uses_assets"] != true && !declares_not_public(&text);
                         match (ok, rep["cid"].as_str(), rep["canonical"].as_str()) {
                             (true, Some(cid), Some(canon)) => {
+                                let name = Some(header_name(&text)).filter(|n| !n.is_empty()).unwrap_or_else(|| p.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string());
+                                names.insert(cid.to_string(), name);
                                 ex.insert(cid.to_string(), Program { cid: cid.to_string(), text: canon.to_string() });
                                 // a BeatScript 2 example is also its legacy CID, with the legacy text (the CID of that text)
                                 if djlive::version::of_canonical(canon) == djlive::version::Version::V2 {
@@ -109,7 +127,7 @@ impl Store {
                 }
             }
         }
-        Ok((Store { dir, examples: ex, readonly, links: std::sync::Mutex::new(HashMap::new()) }, warnings))
+        Ok((Store { dir, examples: ex, example_names: names, readonly, links: std::sync::Mutex::new(HashMap::new()) }, warnings))
     }
 
     /// The program named by `cid`, or None. A stored file whose text does not hash to its CID is not a program.

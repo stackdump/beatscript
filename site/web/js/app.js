@@ -44,6 +44,10 @@ import { storedText } from './provenance-model.js';
 import { Library, lineAtBeat, sectionLine } from './library.js';
 import { barBeat, markLabel, markBeat, programMeta, parseBarHash, shortCid as libCid } from './library-model.js';
 
+/** Whether a program's text has spoken samples (`sample NAME from say "..."`): the same test as speech.js `mentions`, here so a
+ *  program without them never loads that module. */
+const speaks = (text) => typeof text === 'string' && /\bfrom\s+say\s+"/.test(text);
+
 const $ = (id) => document.getElementById(id);
 
 export class App {
@@ -834,6 +838,7 @@ export class App {
       // heard either: say so beside the problems, so the strip does not read "no problems" over a program that plays without it
       if (engine.on) engine.on('ignored', (e) => { if (e && e.what && !this.engineNotes.has(e.what)) { this.engineNotes.add(e.what); this.renderProblems(); } });
       this.engine = engine;
+      if (this.speech) this.speech.send(engine);
       this.watchStutter(engine);
       if (this.bg) this.bg.attachEngine(engine);
       this.engineSrc = new EngineSource(engine);
@@ -859,7 +864,7 @@ export class App {
   }
 
   canStream(report) {
-    return !!(report && report.ok && !report.restricted && !report.uses_assets && !marksPrivate(this.editor.text) && this.serverOk !== false && !this.manual);
+    return !!(report && report.ok && !report.restricted && !report.uses_assets && !marksPrivate(this.editor.text) && !speaks(this.editor.text) && this.serverOk !== false && !this.manual);
   }
 
   /** A program that must stay in this page: restricted, uses sample/loop assets, or says `#! visibility: private`. */
@@ -874,7 +879,7 @@ export class App {
 
   /** A render here needs the real module (not the mock) and a program with no asset files (the bundled engine has none). */
   canRender(report) {
-    return !!(this.beatscript && this.beatscript.wasmUrl && !this.mock && !this.manual && (!report || !report.uses_assets));
+    return !!(this.beatscript && this.beatscript.wasmUrl && !this.mock && !this.manual && (!report || !report.uses_assets) && !speaks(this.editor.text));
   }
 
   async play(trigger = 'eval') {
@@ -928,6 +933,11 @@ export class App {
         if (first) this.editor.jumpTo(first.line, first.col, first.end_col);
         return;
       }
+      // spoken samples are made before the program starts (speech.js); a program without `from say` never waits here
+      if (speaks(text) && !this.mock && !this.manual) {
+        await this.prepareSpeech(text, live);
+        if (!live()) return;
+      }
       const want = this.pickSource(trigger, report);
       if (want === 'engine') await this.playEngine(text, report);
       else if (want === 'stream') await this.playStream(text, report, live);
@@ -940,6 +950,44 @@ export class App {
     } finally {
       this.busy = false;
       this._playTrigger = null;
+    }
+  }
+
+  /**
+   * The program's spoken samples (docs/beatscript/ext-say.md): made by speech.js in its Worker, the first time with the voice
+   * model's download shown (and asked for on a device that saves data), then handed to the engine. Never throws: a program
+   * whose clips cannot be made plays without them.
+   */
+  async prepareSpeech(text, live) {
+    if (!this.beatscript || !this.beatscript.speech || !this.ctx) return;
+    if (!this.speech) {
+      const { Speech } = await import('./speech.js');
+      let shown = false;
+      const show = (b) => { shown = !!b; this.banner(b); };
+      this.speech = new Speech({
+        listClips: (t) => this.beatscript.speech(t),
+        ui: {
+          progress: (msg, frac) => show({ kind: 'info', html: [h('span', { class: 'grow' }, frac === null || frac === undefined ? msg : `${msg} (${Math.round(frac * 100)}%)`)], actions: [{ label: 'Play without them', run: () => this.speech.skip() }] }),
+          ask: (bytes) => new Promise((resolve) => {
+            show({ kind: 'info', html: [h('span', { class: 'grow' }, `This program has spoken samples. Their voice model is a ${(bytes / 1e6).toFixed(1)} MB download (once; the browser keeps it). Download it now?`)], actions: [
+              { label: 'Download', primary: true, run: () => { show(null); resolve(true); } },
+              { label: 'Play without them', run: () => { show(null); resolve(false); } },
+            ] });
+          }),
+          done: () => { if (shown) show(null); },
+          note: (msg) => this.toast(msg, 'warn'),
+        },
+      });
+    }
+    // the engine may still be loading: its clips go to it when it is up (loadEngine)
+    if (this.engineState === 'idle') this.loadEngine();
+    const r = await this.speech.prepare(text, this.ctx.sampleRate, this.engine, live);
+    // a program that speaks plays on the engine (not the stream or a render): wait for it, so that clips that failed or were
+    // skipped at once still leave the program playing, without them
+    for (const t0 = Date.now(); this.engineState === 'loading' && live() && Date.now() - t0 < 60000;) await new Promise((res) => setTimeout(res, 50));
+    if (r.clips && !this._speechRights) {
+      this._speechRights = true;
+      this.toast('Spoken samples: generated by Phonon 31M with Gradium voices (Apache-2.0). The program text keeps its own licence; the generated audio is model output, not marked CC0.', 'info');
     }
   }
 
