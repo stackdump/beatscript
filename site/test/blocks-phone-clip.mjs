@@ -38,8 +38,8 @@ for (let i = 1; i <= 6; i++) { await page.eval(`document.querySelector('.blk-m-l
 await page.eval(`document.querySelector('.blk-m-list').scrollTop = 0; true`); await snap(3);
 await tapSel('.blk-row[data-kind="Let"] .blk-row-main'); await snap(8, 100);
 await tapSel('.blk-sheet-done'); await snap(4);
-await tapSel('.blk-row[data-kind="Let"]:nth-of-type(8) .blk-row-more'); await snap(5);
-await tapXY(5, 760); await sleep(200);
+await tapSel('.blk-row[data-kind="Let"] .blk-row-more'); await snap(5);
+await tapXY(200, 130); await sleep(200);
 await tapSel('.blk-m-add'); await snap(6, 100);
 await tapSel('.blk-add-tab:nth-child(2)'); await snap(5, 100);
 await tapSel('.blk-add-item'); await snap(8, 110);
