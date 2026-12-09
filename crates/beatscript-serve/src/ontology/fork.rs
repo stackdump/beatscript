@@ -1,45 +1,52 @@
-//! The BeatScript ontology's release builder: the fork of the bitwrap ontology 0.2.0 that `/ontology/` serves.
+//! The BeatScript ontology's release builder: what `/ontology/` serves, built from its sources in `ontology/`.
 //!
-//! A release is built from four inputs, all in `ontology/` and all in git, and nothing is fetched:
+//! A release is built from inputs that are all in git, and nothing is fetched:
 //!
-//! - `upstream/bitwrap-0.2.0/ns.nt`: the bitwrap release the fork derives from (vendored by `sync.sh upstream`, pinned
-//!   by `upstream.lock`). Every IRI under `https://ontology.bitwrap.io/` is re-homed under
-//!   `https://beatscript.app/ontology/` (`…/ns#Genre` -> `https://beatscript.app/ontology/ns#Genre`, `…/genre/techno` ->
-//!   `https://beatscript.app/ontology/genre/techno`), its `owl:Ontology` header is dropped, and every term it describes
-//!   gets one `prov:wasDerivedFrom` to the bitwrap IRI it came from. That is the only link back: no `owl:sameAs` or
-//!   equivalence, so reasoning over the fork never pulls bitwrap's IRIs in.
-//! - `upstream/bitwrap-conventions/conventions.ttl`: bitwrap's genre conventions module (tempo ranges, usual kits and
-//!   voices, section lengths; pinned by `conventions.lock`), CC0, re-homed and linked back the same way. It is what
-//!   `beatscript_serve::genres` reads (check's style, `genre_template`), so those answers name only this ontology's IRIs.
-//! - `fork.ttl`: the fork's header (version, version IRI, `prov:wasDerivedFrom` the bitwrap 0.2.0 release), the terms
-//!   it adds by hand, and the wording it restates for terms it took from bitwrap ([`RESTATABLE`], [`restated`]).
+//! - `ns/*.ttl` ([`MODULES`]): the hand-authored modules, the one source of every music term at
+//!   `https://beatscript.app/ontology/`. `ontology.ttl` is the header (version, version IRI, licence, provenance),
+//!   `beatscript.ttl` BeatScript's own terms; `vocabulary.ttl`, `concepts.ttl`, `genres.ttl`, `structures.ttl`,
+//!   `conventions.ttl`, `programs.ttl`, `products.ttl` and `lineage.ttl` hold the terms carried from the bitwrap ontology
+//!   (0.2.0, re-homed when BeatScript forked it; the conventions, products and lineage modules and the example-CID fixes
+//!   up to 0.7.1), each with one `prov:wasDerivedFrom` to the bitwrap IRI it came from. `lineage.ttl` layers on pflow's
+//!   lineage core by subclass and subproperty.
 //! - `generated/beatscript.ttl`: the BeatScript vocabulary, generated from beatscript-serve's own code (`vocab.rs` dumps it,
 //!   `tools/ontology/beatscript.py` writes the Turtle; `vocab::drift` holds the release to the code).
+//! - `bitwrap-map.tsv` ([`BITWRAP_MAP`]) is not an input of the graph: it maps every bitwrap term to its IRI here
+//!   (identical, renamed, merged or dropped), and `ontology::tests::bitwrap_map_is_whole` holds the release to it.
 //!
-//! [`build`] turns them into the release files, byte for byte reproducibly: `ns.nt` (sorted), `ns.ttl`, `ns.jsonld`,
+//! Until 0.4.0 the bitwrap 0.2.0 release itself was the input, re-homed at build time; since 0.5.0 its terms are written
+//! in `ns/`, and `history/` keeps that release only as a fixture for the closure tests below.
+//!
+//! [`build`] turns the inputs into the release files, byte for byte reproducibly: `ns.nt` (sorted), `ns.ttl`, `ns.jsonld`,
 //! `ns.rdf`, the RDFS / OWL 2 RL schema closure with its derivation certificate (`cert/`, in open-ontologies'
 //! `oo-cert/1` format: one step per inferred triple, premises before conclusions), `pack.json` (the materialized
 //! graph and the certificate, bound by open-ontologies' `oo-pack-content/1` digest) and `manifest.json`.
 //! `ONTOLOGY_FORK_OUT=<dir> cargo test -p beatscript-serve --bin beatscript-serve fork_write` writes them (`build.sh` does, then the
-//! lock); `tests::fork_release_is_the_build` fails when the vendored release is not what the inputs build.
+//! lock); `ontology::tests::fork_integrity` fails when the vendored release is not what the inputs build.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use oxigraph::io::{JsonLdProfileSet, RdfFormat, RdfParser, RdfSerializer};
-use oxigraph::model::{BlankNode, NamedNode, NamedOrBlankNode, Term, Triple};
+use oxigraph::model::{BlankNode, NamedOrBlankNode, Term, Triple};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use super::graph::{NS, SITE_BASE};
 
-/// The fork's base: its individuals are `{BASE}genre/techno`, its vocabulary `{BASE}ns#Genre`.
+/// The ontology's base: its individuals are `{BASE}genre/techno`, its vocabulary `{BASE}ns#Genre`.
 pub const BASE: &str = "https://beatscript.app/ontology/";
-pub const UPSTREAM_BASE: &str = "https://ontology.bitwrap.io/";
-pub const UPSTREAM_NS: &str = "https://ontology.bitwrap.io/ns#";
-pub const UPSTREAM_VERSION: &str = "0.2.0";
-/// The bitwrap 0.2.0 release as its own VoID names it (`void:dataDump`): the release states no `owl:versionIRI`, and
-/// its header's `owl:versionInfo` still says 0.1.0, so the versioned release file is the IRI that names 0.2.0.
-pub const UPSTREAM_RELEASE: &str = "https://ontology.bitwrap.io/release/bitwrap-ontology-0.2.0.tar";
+/// The bitwrap ontology's base: the retired source the carried terms name in their `prov:wasDerivedFrom`.
+pub const BITWRAP_BASE: &str = "https://ontology.bitwrap.io/";
+pub const BITWRAP_NS: &str = "https://ontology.bitwrap.io/ns#";
+/// The bitwrap release BeatScript forked (2026-11-22), as its own VoID names it (`void:dataDump`): that release states
+/// no `owl:versionIRI`, and its header's `owl:versionInfo` still says 0.1.0, so the versioned release file names 0.2.0.
+pub const FORKED_RELEASE: &str = "https://ontology.bitwrap.io/release/bitwrap-ontology-0.2.0.tar";
+pub const FORKED_VERSION: &str = "0.2.0";
+/// That release's pack digest (open-ontologies, `history/bitwrap-0.2.0/manifest.json`).
+pub const FORKED_PACK_SHA256: &str = "6555fd2acd31e66535f999879b131e8ffc0096cf5f926c5087ece72e4eabedb5";
+/// The last bitwrap state carried in (0.5.0): bitwrap 0.7.1, the head of stackdump/ontology-bitwrap-io PR #2.
+pub const CARRIED_VERSION: &str = "0.7.1";
+pub const CARRIED_COMMIT: &str = "0e051ef367d9f1616960cefcebbdee37b904e3be";
 pub const PROV_DERIVED: &str = "http://www.w3.org/ns/prov#wasDerivedFrom";
 pub const NAME: &str = "beatscript-ontology";
 /// What `pack.json` names as the tool that packed it (open-ontologies writes its own version there).
@@ -48,34 +55,40 @@ pub const PROFILE: &str = "owl-rl";
 pub const CERTIFICATE_SCOPE: &str = "RDFS and OWL 2 RL schema rules only (rdfs2, rdfs3, rdfs5, rdfs7, rdfs9, rdfs11, eq-sym, prp-inv1, prp-inv2, prp-symp, prp-trp, scm-dom1, scm-dom2, scm-eqc1, scm-eqp1, scm-rng1, scm-rng2); other OWL axioms are not covered";
 const SCOPE_TSV: &str = "oo-scope/1\nselector\twhole-store\nsemantics_version\ttemporal/2\ndefault_graph\ttrue\ncomplete\ttrue\ngraph\t*\n";
 
-pub const UPSTREAM_NT: &[u8] = include_bytes!("../../ontology/upstream/bitwrap-0.2.0/ns.nt");
-pub const UPSTREAM_MANIFEST: &str = include_str!("../../ontology/upstream/bitwrap-0.2.0/manifest.json");
-pub const UPSTREAM_LOCK: &str = include_str!("../../ontology/upstream.lock");
-pub const CONVENTIONS_TTL: &str = include_str!("../../ontology/upstream/bitwrap-conventions/conventions.ttl");
-pub const FORK_TTL: &str = include_str!("../../ontology/fork.ttl");
+/// The hand-authored modules, in the order the release lists them: the one source of the ontology's terms.
+pub const MODULES: [(&str, &str); 10] = [
+    ("ns/ontology.ttl", include_str!("../../ontology/ns/ontology.ttl")),
+    ("ns/beatscript.ttl", include_str!("../../ontology/ns/beatscript.ttl")),
+    ("ns/vocabulary.ttl", include_str!("../../ontology/ns/vocabulary.ttl")),
+    ("ns/concepts.ttl", include_str!("../../ontology/ns/concepts.ttl")),
+    ("ns/genres.ttl", include_str!("../../ontology/ns/genres.ttl")),
+    ("ns/structures.ttl", include_str!("../../ontology/ns/structures.ttl")),
+    ("ns/conventions.ttl", include_str!("../../ontology/ns/conventions.ttl")),
+    ("ns/programs.ttl", include_str!("../../ontology/ns/programs.ttl")),
+    ("ns/products.ttl", include_str!("../../ontology/ns/products.ttl")),
+    ("ns/lineage.ttl", include_str!("../../ontology/ns/lineage.ttl")),
+];
 pub const VOCAB_TTL: &str = include_str!("../../ontology/generated/beatscript.ttl");
+/// Every bitwrap term and its IRI here (`ontology/bitwrap-map.tsv`).
+pub const BITWRAP_MAP: &str = include_str!("../../ontology/bitwrap-map.tsv");
+
+/// The bitwrap 0.2.0 release BeatScript forked, kept as a fixture (`history/`, pinned by `history.lock`): the closure
+/// tests replay its own pack, and the genre tests hold the answers to it. Never an input of a release.
+#[cfg(test)]
+pub const HISTORY_NT: &[u8] = include_bytes!("../../ontology/history/bitwrap-0.2.0/ns.nt");
+#[cfg(test)]
+pub const HISTORY_MANIFEST: &str = include_str!("../../ontology/history/bitwrap-0.2.0/manifest.json");
+#[cfg(test)]
+pub const HISTORY_CONVENTIONS: &str = include_str!("../../ontology/history/bitwrap-conventions/conventions.ttl");
+#[cfg(test)]
+pub const HISTORY_LOCK: &str = include_str!("../../ontology/history.lock");
 
 const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
 const OWL: &str = "http://www.w3.org/2002/07/owl#";
 
-/// The annotations `fork.ttl` may restate for a term it took from bitwrap: a value it gives the term for one of these, in a
-/// language the bitwrap value is also in, replaces the bitwrap value (the fork evolves on its own; the old wording stays
-/// readable at the bitwrap IRI the term's `prov:wasDerivedFrom` names). Nothing else of bitwrap's is ever replaced: a
-/// class, a domain, a range or a value of any other property that fork.ttl gives is added beside bitwrap's.
-pub const RESTATABLE: [&str; 5] = [
-    "http://www.w3.org/2000/01/rdf-schema#label",
-    "http://www.w3.org/2000/01/rdf-schema#comment",
-    "http://www.w3.org/2004/02/skos/core#prefLabel",
-    "http://www.w3.org/2004/02/skos/core#definition",
-    "http://www.w3.org/2004/02/skos/core#scopeNote",
-];
-/// The labels among them (rdfs:label, skos:prefLabel).
-const LABELS: [&str; 2] = [RESTATABLE[0], RESTATABLE[2]];
-/// A label fork.ttl replaces is kept as one of these on the same term, so a search for the old name still finds it.
-const KEEPS_A_LABEL: [&str; 2] = ["http://www.w3.org/2004/02/skos/core#hiddenLabel", "http://www.w3.org/2004/02/skos/core#altLabel"];
 /// The serializations' prefixes. No prefix for bitwrap's base: its IRIs (the `prov:wasDerivedFrom` objects) are written
-/// out whole, a path such as `genre/techno` being no Turtle local name.
+/// out whole.
 const PREFIXES: [(&str, &str); 9] = [
     ("rdf", RDF),
     ("rdfs", RDFS),
@@ -116,120 +129,30 @@ pub fn parse(format: RdfFormat, data: &[u8], bnodes: Option<&str>) -> Result<Vec
     Ok(out)
 }
 
-/// A bitwrap IRI under the fork's base; any other IRI unchanged.
-pub fn rehome(iri: &str) -> String {
-    match iri.strip_prefix(UPSTREAM_BASE) {
-        Some(rest) => format!("{BASE}{rest}"),
-        None => iri.to_string(),
-    }
-}
-
-fn rehome_node(n: &NamedNode) -> NamedNode {
-    NamedNode::new_unchecked(rehome(n.as_str()))
-}
-
-fn rehome_triple(t: &Triple) -> Triple {
-    let subject = match &t.subject {
-        NamedOrBlankNode::NamedNode(n) => rehome_node(n).into(),
-        s => s.clone(),
-    };
-    let object = match &t.object {
-        Term::NamedNode(n) => rehome_node(n).into(),
-        o => o.clone(),
-    };
-    Triple::new(subject, rehome_node(&t.predicate), object)
-}
-
 /// A triple's N-Triples line, without the newline.
 pub fn nt(t: &Triple) -> String {
     format!("{t} .")
 }
 
-/// The upstream release and bitwrap's conventions module, re-homed, keyed and sorted by N-Triples line, without bitwrap's
-/// header; and the bitwrap IRIs of the terms they describe.
-fn rehomed(upstream_nt: &[u8], conventions_ttl: &str) -> Result<(BTreeMap<String, Triple>, BTreeSet<String>), String> {
-    let header = format!("{UPSTREAM_BASE}ns");
+/// The asserted graph: every module and the vocabulary, keyed and sorted by N-Triples line. Each module's blank nodes
+/// are named `m{i}_{n}` (the vocabulary's `v{n}`) in the order they appear, so the same files give the same bytes.
+pub fn assemble(modules: &[(&str, &str)], vocab_ttl: &str) -> Result<BTreeMap<String, Triple>, String> {
     let mut g = BTreeMap::new();
-    let mut terms = BTreeSet::new();
-    let conventions = parse(RdfFormat::Turtle, conventions_ttl.as_bytes(), Some("c")).map_err(|e| format!("conventions.ttl: {e}"))?;
-    for t in parse(RdfFormat::NTriples, upstream_nt, Some("b"))?.into_iter().chain(conventions) {
-        if let NamedOrBlankNode::NamedNode(s) = &t.subject {
-            if s.as_str() == header {
-                continue; // bitwrap's own header: the fork has its own
-            }
-            if s.as_str().starts_with(UPSTREAM_BASE) {
-                terms.insert(s.as_str().to_string());
-            }
+    for (i, (name, ttl)) in modules.iter().enumerate() {
+        for t in parse(RdfFormat::Turtle, ttl.as_bytes(), Some(&format!("m{i}_"))).map_err(|e| format!("{name}: {e}"))? {
+            g.insert(nt(&t), t);
         }
-        let r = rehome_triple(&t);
-        g.insert(nt(&r), r);
-    }
-    Ok((g, terms))
-}
-
-/// What `fork.ttl` restates: each re-homed upstream triple it replaces, as its N-Triples line, with the line of the fork's
-/// triple that replaces it. A fork triple replaces an upstream one when both have the same subject and a predicate in
-/// [`RESTATABLE`], and their objects are literals in the same language (or both in none) that differ. Refused: two fork
-/// values for what one upstream value said (which would replace it?), and a replaced label that the term does not keep
-/// as its skos:hiddenLabel or skos:altLabel.
-pub fn restated(upstream: &BTreeMap<String, Triple>, fork: &[Triple]) -> Result<BTreeMap<String, String>, String> {
-    let lit = |t: &Term| match t {
-        Term::Literal(l) => Some((l.language().map(str::to_string), l.value().to_string())),
-        _ => None,
-    };
-    let fork_lines: BTreeSet<String> = fork.iter().map(nt).collect();
-    let mut out = BTreeMap::new();
-    for f in fork.iter().filter(|f| RESTATABLE.contains(&f.predicate.as_str())) {
-        let Some((lang, _)) = lit(&f.object) else { continue };
-        for (line, u) in upstream {
-            if u.subject != f.subject || u.predicate != f.predicate || fork_lines.contains(line) {
-                continue;
-            }
-            let Some((ulang, old)) = lit(&u.object) else { continue };
-            if ulang != lang {
-                continue;
-            }
-            if let Some(other) = out.insert(line.clone(), nt(f)) {
-                return Err(format!("fork.ttl restates {line} twice: {other} and {}", nt(f)));
-            }
-            if LABELS.contains(&f.predicate.as_str()) {
-                let kept = KEEPS_A_LABEL.iter().any(|k| fork_lines.contains(&nt(&Triple::new(f.subject.clone(), NamedNode::new_unchecked(*k), u.object.clone()))));
-                if !kept {
-                    return Err(format!("fork.ttl replaces the label {old:?} of {}: keep it as its skos:hiddenLabel (or skos:altLabel), so a search for the old name still finds it", f.subject));
-                }
-            }
-        }
-    }
-    Ok(out)
-}
-
-/// [`restated`] from the raw inputs (the release's `fork_integrity` test reads it).
-pub fn restatements(upstream_nt: &[u8], conventions_ttl: &str, fork_ttl: &str) -> Result<BTreeMap<String, String>, String> {
-    let (up, _) = rehomed(upstream_nt, conventions_ttl)?;
-    let fork = parse(RdfFormat::Turtle, fork_ttl.as_bytes(), Some("f")).map_err(|e| format!("fork.ttl: {e}"))?;
-    restated(&up, &fork)
-}
-
-/// The fork's asserted graph: the re-homed upstream and conventions module with their derivation links (less what `fork.ttl` restates), `fork.ttl`
-/// and the vocabulary, keyed and sorted by N-Triples line.
-pub fn assemble(upstream_nt: &[u8], conventions_ttl: &str, fork_ttl: &str, vocab_ttl: &str) -> Result<BTreeMap<String, Triple>, String> {
-    let (mut g, terms) = rehomed(upstream_nt, conventions_ttl)?;
-    let fork = parse(RdfFormat::Turtle, fork_ttl.as_bytes(), Some("f")).map_err(|e| format!("fork.ttl: {e}"))?;
-    for old in restated(&g, &fork)?.keys() {
-        g.remove(old);
-    }
-    let derived = NamedNode::new_unchecked(PROV_DERIVED);
-    for s in terms {
-        let t = Triple::new(NamedNode::new_unchecked(rehome(&s)), derived.clone(), NamedNode::new_unchecked(s));
-        g.insert(nt(&t), t);
-    }
-    for t in fork {
-        g.insert(nt(&t), t);
     }
     for t in parse(RdfFormat::Turtle, vocab_ttl.as_bytes(), Some("v")).map_err(|e| format!("generated/beatscript.ttl: {e}"))? {
         g.insert(nt(&t), t);
     }
     Ok(g)
+}
+
+/// The authored modules alone as sorted N-Triples (what `tools/ontology/beatscript.py` reads to know which terms are
+/// written by hand: `build.sh` passes it the dump `authored_write` makes).
+pub fn authored_nt(modules: &[(&str, &str)]) -> Result<String, String> {
+    Ok(assemble(modules, "")?.keys().map(|l| format!("{l}\n")).collect())
 }
 
 // ---------- the closure and its certificate ----------
@@ -528,21 +451,20 @@ fn header(g: &BTreeMap<String, Triple>, p: &str) -> Result<String, String> {
             Term::NamedNode(n) => Some(n.as_str().to_string()),
             _ => None,
         })
-        .ok_or_else(|| format!("fork.ttl: the ontology header has no {p}"))
+        .ok_or_else(|| format!("ns/ontology.ttl: the ontology header has no {p}"))
 }
 
-/// Every release file from the four inputs (and the upstream manifest, for the provenance the manifest records).
-pub fn build(upstream_nt: &[u8], upstream_manifest: &str, conventions_ttl: &str, fork_ttl: &str, vocab_ttl: &str) -> Result<BTreeMap<&'static str, Vec<u8>>, String> {
+/// Every release file from the modules and the vocabulary (and the bitwrap map, whose digest the manifest records).
+pub fn build(modules: &[(&str, &str)], vocab_ttl: &str, bitwrap_map: &str) -> Result<BTreeMap<&'static str, Vec<u8>>, String> {
     debug_assert_eq!(SITE_BASE, BASE.trim_end_matches('/'));
-    let g = assemble(upstream_nt, conventions_ttl, fork_ttl, vocab_ttl)?;
+    let g = assemble(modules, vocab_ttl)?;
     let version = header(&g, &format!("{OWL}versionInfo"))?;
     let version_iri = header(&g, &format!("{OWL}versionIRI"))?;
     let released = header(&g, "http://purl.org/dc/terms/issued")?;
     let derived_from = header(&g, PROV_DERIVED)?;
     if version_iri != format!("{BASE}{version}") {
-        return Err(format!("fork.ttl: owl:versionIRI {version_iri} is not {BASE}{version}"));
+        return Err(format!("ns/ontology.ttl: owl:versionIRI {version_iri} is not {BASE}{version}"));
     }
-    let up: Value = serde_json::from_str(upstream_manifest).map_err(|e| format!("upstream manifest.json: {e}"))?;
 
     let mut files: BTreeMap<&'static str, Vec<u8>> = BTreeMap::new();
     let nt_text: String = g.keys().map(|l| format!("{l}\n")).collect();
@@ -608,14 +530,15 @@ pub fn build(upstream_nt: &[u8], upstream_manifest: &str, conventions_ttl: &str,
         "namespace": NS,
         "version_iri": version_iri,
         "derived_from": {
-            "name": up["name"],
-            "version": up["version"],
+            "name": "bitwrap-ontology",
+            "version": FORKED_VERSION,
             "iri": derived_from,
-            "namespace": up["namespace"],
-            "pack_content_sha256": up["pack_content_sha256"],
-            "ns.nt": sha(upstream_nt),
-            "conventions.ttl": sha(conventions_ttl.as_bytes()),
+            "namespace": BITWRAP_NS,
+            "pack_content_sha256": FORKED_PACK_SHA256,
+            "carried_through": {"version": CARRIED_VERSION, "repository": "stackdump/ontology-bitwrap-io", "commit": CARRIED_COMMIT},
+            "map": {"file": "bitwrap-map.tsv", "sha256": sha(bitwrap_map.as_bytes())},
         },
+        "sources": sources(modules, vocab_ttl),
         "pack_content_sha256": digest,
         "pack_tool_version": TOOL,
         "pack_triples": materialized.len(),
@@ -629,21 +552,26 @@ pub fn build(upstream_nt: &[u8], upstream_manifest: &str, conventions_ttl: &str,
     Ok(files)
 }
 
-/// [`build`] from the vendored inputs.
+/// [`build`] from the sources in git.
 pub fn build_vendored() -> Result<BTreeMap<&'static str, Vec<u8>>, String> {
-    build(UPSTREAM_NT, UPSTREAM_MANIFEST, CONVENTIONS_TTL, FORK_TTL, VOCAB_TTL)
+    build(&MODULES, VOCAB_TTL, BITWRAP_MAP)
+}
+
+/// The sha256 of every source the release was built from, by its path under `ontology/`.
+fn sources(modules: &[(&str, &str)], vocab_ttl: &str) -> BTreeMap<String, String> {
+    let mut m: BTreeMap<String, String> = modules.iter().map(|(n, b)| (n.to_string(), sha(b.as_bytes()))).collect();
+    m.insert("generated/beatscript.ttl".into(), sha(vocab_ttl.as_bytes()));
+    m
 }
 
 /// `release.lock`: the sha256 of every release file, as `sha256sum` prints them, under a header naming the inputs.
 pub fn lock(files: &BTreeMap<&'static str, Vec<u8>>) -> String {
     let mut s = String::from("# The BeatScript ontology release, built by ontology/build.sh (src/ontology/fork.rs): sha256 per file. Do not edit; rebuild.\n");
-    s.push_str(&format!(
-        "inputs upstream/bitwrap-0.2.0/ns.nt {} upstream/bitwrap-conventions/conventions.ttl {} fork.ttl {} generated/beatscript.ttl {}\n",
-        sha(UPSTREAM_NT),
-        sha(CONVENTIONS_TTL.as_bytes()),
-        sha(FORK_TTL.as_bytes()),
-        sha(VOCAB_TTL.as_bytes())
-    ));
+    s.push_str("inputs");
+    for (n, h) in sources(&MODULES, VOCAB_TTL) {
+        s.push_str(&format!(" {n} {h}"));
+    }
+    s.push('\n');
     for n in FILE_NAMES {
         s.push_str(&format!("{}  {n}\n", sha(&files[n])));
     }
@@ -668,12 +596,20 @@ mod tests {
         eprintln!("wrote {} files into {}", files.len(), dir.display());
     }
 
+    /// Writes the authored modules as sorted N-Triples into the file `ONTOLOGY_AUTHORED_OUT` (`build.sh` hands it to
+    /// `tools/ontology/beatscript.py`, which leaves out of the generated vocabulary what is written by hand).
+    #[test]
+    fn authored_write() {
+        let Ok(f) = std::env::var("ONTOLOGY_AUTHORED_OUT") else { return };
+        std::fs::write(f, authored_nt(&MODULES).unwrap()).unwrap();
+    }
+
     /// The closure, run on the bitwrap 0.2.0 release itself, reaches exactly as many triples as that release's own
     /// pack (open-ontologies, owl-rl), and its certificate replays.
     #[test]
     fn closure_matches_bitwrap_0_2_0() {
-        let up: Value = serde_json::from_str(UPSTREAM_MANIFEST).unwrap();
-        let asserted: Vec<T3> = parse(RdfFormat::NTriples, UPSTREAM_NT, None).unwrap().iter().map(spell).collect();
+        let up: Value = serde_json::from_str(HISTORY_MANIFEST).unwrap();
+        let asserted: Vec<T3> = parse(RdfFormat::NTriples, HISTORY_NT, None).unwrap().iter().map(spell).collect();
         let steps = closure(&asserted);
         assert_eq!((asserted.len() + steps.len()) as u64, up["pack_triples"].as_u64().unwrap());
         let a: String = asserted.iter().map(|t| format!("{}\t{}\t{}\n", t[0], t[1], t[2])).collect();
@@ -699,7 +635,7 @@ mod tests {
         assert_eq!(digest, m["content_sha256"].as_str().unwrap());
         let want: BTreeSet<String> = graph.lines().map(str::to_string).collect();
         assert_eq!(replay(&files["asserted.tsv"], &files["derivations.tsv"]).unwrap(), want, "their certificate, our checker");
-        let asserted: Vec<T3> = parse(RdfFormat::NTriples, UPSTREAM_NT, None).unwrap().iter().map(spell).collect();
+        let asserted: Vec<T3> = parse(RdfFormat::NTriples, HISTORY_NT, None).unwrap().iter().map(spell).collect();
         let mut got: BTreeSet<String> = asserted.iter().map(|t| format!("{} {} {} .", t[0], t[1], t[2])).collect();
         got.extend(closure(&asserted).iter().map(|s| format!("{} {} {} .", s.conclusion[0], s.conclusion[1], s.conclusion[2])));
         // ns.nt and the pack name their blank nodes differently (open-ontologies relabels on load): the rest is equal
@@ -708,46 +644,15 @@ mod tests {
         assert_eq!(named(&got), named(&want), "our closure, their graph");
     }
 
-    /// fork.ttl restates a bitwrap term's wording and nothing else: a comment in the same language replaces bitwrap's, a
-    /// label too when the old one is kept as a hidden label, any other statement is added beside bitwrap's.
+    /// Each module's blank nodes keep their own names, so two modules' `[]` never merge, and the build is the union.
     #[test]
-    fn fork_restates_wording_only() {
-        let up = br#"<https://ontology.bitwrap.io/ns#X> <http://www.w3.org/2000/01/rdf-schema#label> "old x"@en .
-<https://ontology.bitwrap.io/ns#X> <http://www.w3.org/2000/01/rdf-schema#comment> "old comment"@en .
-<https://ontology.bitwrap.io/ns#X> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://ontology.bitwrap.io/ns#Y> .
-"#;
-        let px = "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n@prefix ns: <https://beatscript.app/ontology/ns#> .\n";
-        let has = |g: &BTreeMap<String, Triple>, s: &str| g.contains_key(s);
-        let x = "<https://beatscript.app/ontology/ns#X>";
-        let line = |p: &str, o: &str| format!("{x} <{p}> {o} .");
-        let (label, comment, hidden) = (format!("{RDFS}label"), format!("{RDFS}comment"), "http://www.w3.org/2004/02/skos/core#hiddenLabel");
-
-        let g = assemble(up, "", &format!("{px}ns:X rdfs:comment \"new comment\"@en, \"une remarque\"@fr ; rdfs:subClassOf ns:Z ."), "").unwrap();
-        assert!(!has(&g, &line(&comment, "\"old comment\"@en")) && has(&g, &line(&comment, "\"new comment\"@en")));
-        assert!(has(&g, &line(&comment, "\"une remarque\"@fr")), "another language is added");
-        assert!(has(&g, &line(&format!("{RDFS}subClassOf"), "<https://beatscript.app/ontology/ns#Y>")), "a class is never replaced");
-        assert!(has(&g, &line(&format!("{RDFS}subClassOf"), "<https://beatscript.app/ontology/ns#Z>")));
-        assert!(has(&g, &line(&label, "\"old x\"@en")), "what fork.ttl does not restate stays");
-        assert!(has(&g, &format!("{x} <{PROV_DERIVED}> <https://ontology.bitwrap.io/ns#X> .")), "and the term keeps its derivation link");
-
-        let e = assemble(up, "", &format!("{px}ns:X rdfs:label \"new x\"@en ."), "").unwrap_err();
-        assert!(e.contains("hiddenLabel"), "{e}");
-        let ttl = format!("{px}ns:X rdfs:label \"new x\"@en ; skos:hiddenLabel \"old x\"@en .");
-        let g = assemble(up, "", &ttl, "").unwrap();
-        assert!(!has(&g, &line(&label, "\"old x\"@en")) && has(&g, &line(&label, "\"new x\"@en")) && has(&g, &line(hidden, "\"old x\"@en")));
-        let r = restatements(up, "", &ttl).unwrap();
-        assert_eq!(r.into_iter().collect::<Vec<_>>(), [(line(&label, "\"old x\"@en"), line(&label, "\"new x\"@en"))]);
-
-        let e = assemble(up, "", &format!("{px}ns:X rdfs:comment \"one\"@en, \"two\"@en ."), "").unwrap_err();
-        assert!(e.contains("twice"), "{e}");
-        // restating bitwrap's own value replaces nothing
-        assert!(restatements(up, "", &format!("{px}ns:X rdfs:comment \"old comment\"@en .")).unwrap().is_empty());
-    }
-
-    #[test]
-    fn rehome_only_moves_bitwrap() {
-        assert_eq!(rehome("https://ontology.bitwrap.io/genre/techno"), "https://beatscript.app/ontology/genre/techno");
-        assert_eq!(rehome("https://ontology.bitwrap.io/ns#Genre"), format!("{NS}Genre"));
-        assert_eq!(rehome("https://ontology.pflow.xyz/ns#PetriNet"), "https://ontology.pflow.xyz/ns#PetriNet");
+    fn modules_union() {
+        let px = "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix ns: <https://beatscript.app/ontology/ns#> .\n";
+        let one = format!("{px}[] a owl:AllDisjointClasses ; owl:members ( ns:A ns:B ) .");
+        let two = format!("{px}[] a owl:AllDisjointClasses ; owl:members ( ns:C ns:D ) . ns:A a owl:Class .");
+        let g = assemble(&[("one", &one), ("two", &two)], "").unwrap();
+        let disjoint = g.keys().filter(|l| l.ends_with("<http://www.w3.org/2002/07/owl#AllDisjointClasses> .")).count();
+        assert_eq!(disjoint, 2);
+        assert!(assemble(&[("bad", "ns:A a .")], "").unwrap_err().starts_with("bad: "));
     }
 }

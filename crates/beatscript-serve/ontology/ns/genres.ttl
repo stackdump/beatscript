@@ -1,0 +1,2364 @@
+# The genres of beats' catalogue, as the seeded generator plays them: default tempo, scale, groove, Euclidean kick,
+# snare and hi-hat rhythms with their variants, swing, humanize and density, the instrument per role, chord
+# progressions; with the families, grooves, scales, roles and instruments they name, and a definition and Wikidata
+# link per genre in this ontology's own words. CC0. The numbers came from stackdump/beats-bitwrap-io's tables through
+# the bitwrap ontology 0.2.0 (its extract/genres.py) and are written here since 0.5.0: a value the generator moves is
+# a decision, not a rebuild (ontology::vocab::tests::ontology_matches_beatscript_serve names it). The generator's own
+# genres beyond these (acid, deephouse, electro, italo) are generated from djrust's tables (generated/beatscript.ttl).
+
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix ns: <https://beatscript.app/ontology/ns#> .
+@prefix genre: <https://beatscript.app/ontology/genre/> .
+@prefix groove: <https://beatscript.app/ontology/groove/> .
+@prefix scale: <https://beatscript.app/ontology/scale/> .
+@prefix rhythm: <https://beatscript.app/ontology/rhythm/> .
+@prefix variant: <https://beatscript.app/ontology/variant/> .
+@prefix progression: <https://beatscript.app/ontology/progression/> .
+@prefix instrument: <https://beatscript.app/ontology/instrument/> .
+@prefix family: <https://beatscript.app/ontology/family/> .
+@prefix role: <https://beatscript.app/ontology/role/> .
+
+family:chill a ns:GenreFamily ;
+	rdfs:label "chill family"@en ;
+	skos:definition "Slow, low-energy genres with a narrow dynamic range."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/family/chill> .
+family:edm a ns:GenreFamily ;
+	rdfs:label "edm family"@en ;
+	skos:definition "Electronic dance genres. Songs are built from intro, buildup, drop and breakdown."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/family/edm> .
+family:jazz a ns:GenreFamily ;
+	rdfs:label "jazz family"@en ;
+	skos:definition "Jazz-derived genres. Songs alternate theme sections with solos."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/family/jazz> .
+family:song a ns:GenreFamily ;
+	rdfs:label "song family"@en ;
+	skos:definition "Song-form genres. Songs are built from verse, chorus and bridge."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/family/song> .
+genre:ambient a ns:Genre ;
+	rdfs:label "ambient"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q193207> ;
+	skos:definition "Slow, sparse, atmosphere-first music: long sustained notes, few drum hits, pentatonic harmony."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/ambient> ;
+	ns:arpInstrument instrument:fm-bell ;
+	ns:bassDensity 0.2 ;
+	ns:bassDuration 500 ;
+	ns:bassInstrument instrument:sub-bass ;
+	ns:bpm 72 ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:pentatonic ;
+	ns:drumKit instrument:drums ;
+	ns:durationVariation 0.4 ;
+	ns:genreId "ambient" ;
+	ns:hasDrumVariant variant:ambient-hihat-b , variant:ambient-hihat-c , variant:ambient-kick-b , variant:ambient-kick-c , variant:ambient-snare-b , variant:ambient-snare-c ;
+	ns:hasProgression progression:ambient-1 ;
+	ns:hihatRhythm rhythm:ambient-hihat ;
+	ns:humanize 25 ;
+	ns:inFamily family:chill ;
+	ns:kickRhythm rhythm:ambient-kick ;
+	ns:melodyDensity 0.3 ;
+	ns:melodyDuration 400 ;
+	ns:melodyInstrument instrument:warm-pad ;
+	ns:modalInterchange 0.2 ;
+	ns:rootNote 60 ;
+	ns:snareRhythm rhythm:ambient-snare ;
+	ns:swing 0 ;
+	ns:tensionCurve true .
+genre:blues a ns:Genre ;
+	rdfs:label "blues"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q9759> ;
+	skos:definition "Twelve-bar song form on I-IV-V harmony with the blues scale, a strong swing and a walking bass."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/blues> ;
+	ns:bassDensity 0.4 ;
+	ns:bassDuration 250 ;
+	ns:bpm 95 ;
+	ns:callResponse true ;
+	ns:defaultGroove groove:walking ;
+	ns:defaultScale scale:blues ;
+	ns:drumFills true ;
+	ns:durationVariation 0.5 ;
+	ns:genreId "blues" ;
+	ns:ghostNotes 0.5 ;
+	ns:hasDrumVariant variant:blues-hihat-b , variant:blues-hihat-c , variant:blues-kick-b , variant:blues-kick-c , variant:blues-snare-b , variant:blues-snare-c ;
+	ns:hasProgression progression:blues-1 ;
+	ns:hihatRhythm rhythm:blues-hihat ;
+	ns:humanize 35 ;
+	ns:inFamily family:song ;
+	ns:kickRhythm rhythm:blues-kick ;
+	ns:melodyDensity 0.5 ;
+	ns:melodyDuration 160 ;
+	ns:modalInterchange 0.2 ;
+	ns:rootNote 48 ;
+	ns:snareRhythm rhythm:blues-snare ;
+	ns:swing 50 ;
+	ns:syncopation 0.4 ;
+	ns:tensionCurve true ;
+	ns:walkingBass true .
+genre:bossa a ns:Genre ;
+	rdfs:label "bossa"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q486263> ;
+	skos:definition "Bossa nova: a gentle Brazilian-jazz groove with a syncopated rim-click pattern and a root and low-fifth bass ostinato."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/bossa> ;
+	ns:bassDensity 0.5 ;
+	ns:bassDuration 220 ;
+	ns:bpm 88 ;
+	ns:callResponse true ;
+	ns:defaultGroove groove:bossa ;
+	ns:defaultScale scale:dorian ;
+	ns:durationVariation 0.45 ;
+	ns:genreId "bossa" ;
+	ns:ghostNotes 0.5 ;
+	ns:hasDrumVariant variant:bossa-hihat-b , variant:bossa-hihat-c , variant:bossa-kick-b , variant:bossa-kick-c , variant:bossa-snare-b , variant:bossa-snare-c ;
+	ns:hasProgression progression:bossa-1 , progression:bossa-2 ;
+	ns:hihatRhythm rhythm:bossa-hihat ;
+	ns:humanize 30 ;
+	ns:inFamily family:jazz ;
+	ns:kickRhythm rhythm:bossa-kick ;
+	ns:melodyDensity 0.45 ;
+	ns:melodyDuration 160 ;
+	ns:modalInterchange 0.25 ;
+	ns:rootNote 53 ;
+	ns:snareRhythm rhythm:bossa-snare ;
+	ns:swing 40 ;
+	ns:syncopation 0.35 ;
+	ns:walkingBass true .
+genre:country a ns:Genre ;
+	rdfs:label "country"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q83440> ;
+	skos:definition "Song-form music on I-IV-V harmony with a steady backbeat and a lightly swung feel."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/country> ;
+	ns:bassDensity 0.5 ;
+	ns:bassDuration 200 ;
+	ns:bpm 110 ;
+	ns:callResponse true ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:major ;
+	ns:durationVariation 0.3 ;
+	ns:genreId "country" ;
+	ns:ghostNotes 0.3 ;
+	ns:hasDrumVariant variant:country-hihat-b , variant:country-hihat-c , variant:country-kick-b , variant:country-kick-c , variant:country-snare-b , variant:country-snare-c ;
+	ns:hasProgression progression:country-1 , progression:country-2 ;
+	ns:hihatRhythm rhythm:country-hihat ;
+	ns:humanize 20 ;
+	ns:inFamily family:song ;
+	ns:kickRhythm rhythm:country-kick ;
+	ns:melodyDensity 0.5 ;
+	ns:melodyDuration 140 ;
+	ns:modalInterchange 0.1 ;
+	ns:rootNote 48 ;
+	ns:snareRhythm rhythm:country-snare ;
+	ns:swing 15 ;
+	ns:syncopation 0.2 ;
+	ns:walkingBass true .
+genre:dnb a ns:Genre ;
+	rdfs:label "dnb"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q188994> ;
+	skos:definition "Drum and bass: very fast breakbeat drums with a heavy, rolling sub-bass, around 170 to 180 BPM."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/dnb> ;
+	ns:arpInstrument instrument:bright-pluck ;
+	ns:bassDensity 0.7 ;
+	ns:bassDuration 120 ;
+	ns:bassInstrument instrument:reese ;
+	ns:bpm 174 ;
+	ns:defaultGroove groove:breakbeat ;
+	ns:defaultScale scale:minor ;
+	ns:drumFills true ;
+	ns:drumKit instrument:drums-breakbeat ;
+	ns:durationVariation 0.3 ;
+	ns:genreId "dnb" ;
+	ns:ghostNotes 0.5 ;
+	ns:hasDrumVariant variant:dnb-hihat-b , variant:dnb-hihat-c , variant:dnb-kick-b , variant:dnb-kick-c , variant:dnb-snare-b , variant:dnb-snare-c ;
+	ns:hasProgression progression:dnb-1 ;
+	ns:hihatRhythm rhythm:dnb-hihat ;
+	ns:humanize 15 ;
+	ns:inFamily family:edm ;
+	ns:kickRhythm rhythm:dnb-kick ;
+	ns:melodyDensity 0.5 ;
+	ns:melodyDuration 80 ;
+	ns:melodyInstrument instrument:square-lead ;
+	ns:polyrhythm 6 ;
+	ns:rootNote 43 ;
+	ns:snareRhythm rhythm:dnb-snare ;
+	ns:swing 10 ;
+	ns:syncopation 0.3 ;
+	ns:tensionCurve true .
+genre:dubstep a ns:Genre ;
+	rdfs:label "dubstep"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q20474> ;
+	skos:definition "Half-time electronic music built on wobbling, filter-modulated bass and sparse, heavy drums, around 140 BPM."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/dubstep> ;
+	ns:arpInstrument instrument:rave-stab ;
+	ns:bassDensity 0.6 ;
+	ns:bassDuration 200 ;
+	ns:bassInstrument instrument:wobble-bass ;
+	ns:bpm 140 ;
+	ns:defaultGroove groove:sidechained ;
+	ns:defaultScale scale:minor ;
+	ns:drumFills true ;
+	ns:drumKit instrument:drums-v8 ;
+	ns:durationVariation 0.3 ;
+	ns:genreId "dubstep" ;
+	ns:ghostNotes 0.4 ;
+	ns:hasDrumVariant variant:dubstep-hihat-b , variant:dubstep-hihat-c , variant:dubstep-kick-b , variant:dubstep-kick-c , variant:dubstep-snare-b , variant:dubstep-snare-c ;
+	ns:hasProgression progression:dubstep-1 ;
+	ns:hihatRhythm rhythm:dubstep-hihat ;
+	ns:humanize 12 ;
+	ns:inFamily family:edm ;
+	ns:kickRhythm rhythm:dubstep-kick ;
+	ns:melodyDensity 0.4 ;
+	ns:melodyDuration 120 ;
+	ns:melodyInstrument instrument:detuned-saw ;
+	ns:modalInterchange 0.15 ;
+	ns:rootNote 38 ;
+	ns:snareRhythm rhythm:dubstep-snare ;
+	ns:swing 15 ;
+	ns:syncopation 0.3 ;
+	ns:tensionCurve true .
+genre:edm a ns:Genre ;
+	rdfs:label "edm"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q851213> ;
+	skos:definition "The generic big-room electronic dance template: builds, drops, bright supersaw leads."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/edm> ;
+	ns:arpInstrument instrument:bright-pluck ;
+	ns:bassDensity 0.5 ;
+	ns:bassDuration 150 ;
+	ns:bassInstrument instrument:acid ;
+	ns:bpm 138 ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:minor ;
+	ns:drumFills true ;
+	ns:drumKit instrument:drums ;
+	ns:durationVariation 0.15 ;
+	ns:genreId "edm" ;
+	ns:ghostNotes 0.3 ;
+	ns:hasDrumVariant variant:edm-clap-b , variant:edm-clap-c , variant:edm-hihat-b , variant:edm-hihat-c , variant:edm-kick-b , variant:edm-kick-c , variant:edm-snare-b , variant:edm-snare-c ;
+	ns:hasProgression progression:edm-1 , progression:edm-2 ;
+	ns:hihatRhythm rhythm:edm-hihat ;
+	ns:humanize 8 ;
+	ns:inFamily family:edm ;
+	ns:kickRhythm rhythm:edm-kick ;
+	ns:melodyDensity 0.6 ;
+	ns:melodyDuration 100 ;
+	ns:melodyInstrument instrument:supersaw ;
+	ns:modalInterchange 0.1 ;
+	ns:rootNote 45 ;
+	ns:snareRhythm rhythm:edm-snare ;
+	ns:swing 0 ;
+	ns:syncopation 0.15 ;
+	ns:tensionCurve true .
+genre:funk a ns:Genre ;
+	rdfs:label "funk"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q164444> ;
+	skos:definition "Syncopated, bass-led groove music with tight, busy drums and ghost notes."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/funk> ;
+	ns:bassDensity 0.6 ;
+	ns:bassDuration 150 ;
+	ns:bpm 108 ;
+	ns:callResponse true ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:mixolydian ;
+	ns:drumFills true ;
+	ns:durationVariation 0.4 ;
+	ns:genreId "funk" ;
+	ns:ghostNotes 0.6 ;
+	ns:hasDrumVariant variant:funk-hihat-b , variant:funk-hihat-c , variant:funk-kick-b , variant:funk-kick-c , variant:funk-snare-b , variant:funk-snare-c ;
+	ns:hasProgression progression:funk-1 , progression:funk-2 ;
+	ns:hihatRhythm rhythm:funk-hihat ;
+	ns:humanize 25 ;
+	ns:inFamily family:song ;
+	ns:kickRhythm rhythm:funk-kick ;
+	ns:melodyDensity 0.55 ;
+	ns:melodyDuration 100 ;
+	ns:rootNote 48 ;
+	ns:snareRhythm rhythm:funk-snare ;
+	ns:swing 30 ;
+	ns:syncopation 0.5 ;
+	ns:walkingBass true .
+genre:garage a ns:Genre ;
+	rdfs:label "garage"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q1165777> ;
+	skos:definition "UK garage: shuffling, swung two-step drums and a bouncy bass at around 130 BPM."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/garage> ;
+	ns:bassDensity 0.6 ;
+	ns:bassDuration 160 ;
+	ns:bpm 130 ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:minor ;
+	ns:drumFills true ;
+	ns:durationVariation 0.3 ;
+	ns:genreId "garage" ;
+	ns:ghostNotes 0.45 ;
+	ns:hasDrumVariant variant:garage-hihat-b , variant:garage-hihat-c , variant:garage-kick-b , variant:garage-kick-c , variant:garage-snare-b , variant:garage-snare-c ;
+	ns:hasProgression progression:garage-1 , progression:garage-2 ;
+	ns:hihatRhythm rhythm:garage-hihat ;
+	ns:humanize 18 ;
+	ns:inFamily family:edm ;
+	ns:kickRhythm rhythm:garage-kick ;
+	ns:melodyDensity 0.45 ;
+	ns:melodyDuration 110 ;
+	ns:rootNote 45 ;
+	ns:snareRhythm rhythm:garage-snare ;
+	ns:swing 30 ;
+	ns:syncopation 0.35 .
+genre:house a ns:Genre ;
+	rdfs:label "house"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q20502> ;
+	skos:definition "Four-to-the-bar dance music with a swung, syncopated bass and chordal keyboards, slightly slower than techno."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/house> ;
+	ns:arpInstrument instrument:bright-pluck ;
+	ns:bassDensity 0.6 ;
+	ns:bassDuration 180 ;
+	ns:bassInstrument instrument:bass ;
+	ns:bpm 124 ;
+	ns:defaultGroove groove:syncopated-pocket ;
+	ns:defaultScale scale:minor ;
+	ns:drumKit instrument:drums ;
+	ns:durationVariation 0.25 ;
+	ns:genreId "house" ;
+	ns:ghostNotes 0.4 ;
+	ns:hasDrumVariant variant:house-hihat-b , variant:house-hihat-c , variant:house-kick-b , variant:house-kick-c , variant:house-snare-b , variant:house-snare-c ;
+	ns:hasProgression progression:house-1 , progression:house-2 ;
+	ns:hihatRhythm rhythm:house-hihat ;
+	ns:humanize 15 ;
+	ns:inFamily family:edm ;
+	ns:kickRhythm rhythm:house-kick ;
+	ns:melodyDensity 0.5 ;
+	ns:melodyDuration 120 ;
+	ns:melodyInstrument instrument:electric-piano ;
+	ns:rootNote 48 ;
+	ns:snareRhythm rhythm:house-snare ;
+	ns:swing 20 ;
+	ns:syncopation 0.2 .
+genre:jazz a ns:Genre ;
+	rdfs:label "jazz"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q8341> ;
+	skos:definition "Swung, improvised music over ii-V-I style harmony; the generator gives it a walking bass, a CR-78-style drum kit and loose timing."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/jazz> ;
+	ns:arpInstrument instrument:pluck ;
+	ns:bassDensity 0.4 ;
+	ns:bassDuration 250 ;
+	ns:bassInstrument instrument:sub-bass ;
+	ns:bpm 110 ;
+	ns:callResponse true ;
+	ns:defaultGroove groove:walking ;
+	ns:defaultScale scale:dorian ;
+	ns:drumFills true ;
+	ns:drumKit instrument:drums-cr78 ;
+	ns:durationVariation 0.6 ;
+	ns:genreId "jazz" ;
+	ns:ghostNotes 0.6 ;
+	ns:hasDrumVariant variant:jazz-hihat-b , variant:jazz-hihat-c , variant:jazz-kick-b , variant:jazz-kick-c , variant:jazz-snare-b , variant:jazz-snare-c ;
+	ns:hasProgression progression:jazz-1 , progression:jazz-2 ;
+	ns:hihatRhythm rhythm:jazz-hihat ;
+	ns:humanize 40 ;
+	ns:inFamily family:jazz ;
+	ns:kickRhythm rhythm:jazz-kick ;
+	ns:melodyDensity 0.6 ;
+	ns:melodyDuration 100 ;
+	ns:melodyInstrument instrument:vibes ;
+	ns:modalInterchange 0.3 ;
+	ns:rootNote 55 ;
+	ns:snareRhythm rhythm:jazz-snare ;
+	ns:swing 60 ;
+	ns:syncopation 0.5 ;
+	ns:tensionCurve true ;
+	ns:walkingBass true .
+genre:lofi a ns:Genre ;
+	rdfs:label "lofi"@en ;
+	skos:definition "Relaxed, dusty, loosely timed beats with soft instruments and a minor-pentatonic feel, around 80 BPM."@en ;
+	skos:relatedMatch <http://www.wikidata.org/entity/Q1507298> ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/lofi> ;
+	ns:bassDensity 0.3 ;
+	ns:bassDuration 350 ;
+	ns:bpm 82 ;
+	ns:defaultGroove groove:walking ;
+	ns:defaultScale scale:minor-pentatonic ;
+	ns:durationVariation 0.5 ;
+	ns:genreId "lofi" ;
+	ns:ghostNotes 0.6 ;
+	ns:hasDrumVariant variant:lofi-hihat-b , variant:lofi-hihat-c , variant:lofi-kick-b , variant:lofi-kick-c , variant:lofi-snare-b , variant:lofi-snare-c ;
+	ns:hasProgression progression:lofi-1 , progression:lofi-2 ;
+	ns:hihatRhythm rhythm:lofi-hihat ;
+	ns:humanize 40 ;
+	ns:inFamily family:chill ;
+	ns:kickRhythm rhythm:lofi-kick ;
+	ns:melodyDensity 0.35 ;
+	ns:melodyDuration 250 ;
+	ns:modalInterchange 0.15 ;
+	ns:rootNote 55 ;
+	ns:snareRhythm rhythm:lofi-snare ;
+	ns:swing 35 ;
+	ns:syncopation 0.2 .
+genre:metal a ns:Genre ;
+	rdfs:label "metal"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q38848> ;
+	skos:definition "Heavy guitar-driven music, here rendered with fast double-kick drums and the phrygian mode."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/metal> ;
+	ns:bassDensity 0.7 ;
+	ns:bassDuration 80 ;
+	ns:bpm 180 ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:phrygian ;
+	ns:drumFills true ;
+	ns:durationVariation 0.15 ;
+	ns:genreId "metal" ;
+	ns:ghostNotes 0.2 ;
+	ns:hasDrumVariant variant:metal-hihat-b , variant:metal-hihat-c , variant:metal-kick-b , variant:metal-kick-c , variant:metal-snare-b , variant:metal-snare-c ;
+	ns:hasProgression progression:metal-1 , progression:metal-2 ;
+	ns:hihatRhythm rhythm:metal-hihat ;
+	ns:humanize 8 ;
+	ns:inFamily family:song ;
+	ns:kickRhythm rhythm:metal-kick ;
+	ns:melodyDensity 0.6 ;
+	ns:melodyDuration 70 ;
+	ns:rootNote 40 ;
+	ns:snareRhythm rhythm:metal-snare ;
+	ns:swing 0 ;
+	ns:syncopation 0.15 ;
+	ns:tensionCurve true .
+genre:reggae a ns:Genre ;
+	rdfs:label "reggae"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q9794> ;
+	skos:definition "Slow, offbeat-accented music with a prominent bass line and a one-drop feel, around 75 BPM."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/reggae> ;
+	ns:bassDensity 0.5 ;
+	ns:bassDuration 250 ;
+	ns:bpm 75 ;
+	ns:defaultGroove groove:offbeat ;
+	ns:defaultScale scale:major ;
+	ns:durationVariation 0.35 ;
+	ns:genreId "reggae" ;
+	ns:ghostNotes 0.3 ;
+	ns:hasDrumVariant variant:reggae-hihat-b , variant:reggae-hihat-c , variant:reggae-kick-b , variant:reggae-kick-c , variant:reggae-snare-b , variant:reggae-snare-c ;
+	ns:hasProgression progression:reggae-1 , progression:reggae-2 ;
+	ns:hihatRhythm rhythm:reggae-hihat ;
+	ns:humanize 25 ;
+	ns:inFamily family:song ;
+	ns:kickRhythm rhythm:reggae-kick ;
+	ns:melodyDensity 0.4 ;
+	ns:melodyDuration 180 ;
+	ns:rootNote 48 ;
+	ns:snareRhythm rhythm:reggae-snare ;
+	ns:swing 25 ;
+	ns:syncopation 0.4 ;
+	ns:walkingBass true .
+genre:speedcore a ns:Genre ;
+	rdfs:label "speedcore"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q848457> ;
+	skos:definition "Extremely fast, aggressive hardcore electronic music with a dense kick."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/speedcore> ;
+	ns:arpInstrument instrument:pluck ;
+	ns:bassDensity 0.8 ;
+	ns:bassDuration 60 ;
+	ns:bassInstrument instrument:acid ;
+	ns:bpm 220 ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:minor ;
+	ns:drumKit instrument:drums-v8 ;
+	ns:durationVariation 0.1 ;
+	ns:genreId "speedcore" ;
+	ns:ghostNotes 0.2 ;
+	ns:hasDrumVariant variant:speedcore-hihat-b , variant:speedcore-hihat-c , variant:speedcore-kick-b , variant:speedcore-kick-c , variant:speedcore-snare-b , variant:speedcore-snare-c ;
+	ns:hasProgression progression:speedcore-1 ;
+	ns:hihatRhythm rhythm:speedcore-hihat ;
+	ns:humanize 5 ;
+	ns:inFamily family:edm ;
+	ns:kickRhythm rhythm:speedcore-kick ;
+	ns:melodyDensity 0.7 ;
+	ns:melodyDuration 50 ;
+	ns:melodyInstrument instrument:scream-lead ;
+	ns:rootNote 40 ;
+	ns:snareRhythm rhythm:speedcore-snare ;
+	ns:swing 0 ;
+	ns:syncopation 0.05 .
+genre:synthwave a ns:Genre ;
+	rdfs:label "synthwave"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q19938910> ;
+	skos:definition "Retro synthesizer music in the style of 1980s film and game soundtracks: arpeggios, gated drums, long pads."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/synthwave> ;
+	ns:bassDensity 0.6 ;
+	ns:bassDuration 300 ;
+	ns:bpm 108 ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:minor ;
+	ns:durationVariation 0.2 ;
+	ns:genreId "synthwave" ;
+	ns:ghostNotes 0.15 ;
+	ns:hasDrumVariant variant:synthwave-hihat-b , variant:synthwave-hihat-c , variant:synthwave-kick-b , variant:synthwave-kick-c , variant:synthwave-snare-b , variant:synthwave-snare-c ;
+	ns:hasProgression progression:synthwave-1 , progression:synthwave-2 ;
+	ns:hihatRhythm rhythm:synthwave-hihat ;
+	ns:humanize 5 ;
+	ns:inFamily family:song ;
+	ns:kickRhythm rhythm:synthwave-kick ;
+	ns:melodyDensity 0.4 ;
+	ns:melodyDuration 200 ;
+	ns:modalInterchange 0.1 ;
+	ns:rootNote 48 ;
+	ns:snareRhythm rhythm:synthwave-snare ;
+	ns:swing 0 ;
+	ns:syncopation 0.05 ;
+	ns:tensionCurve true .
+genre:techno a ns:Genre ;
+	rdfs:label "techno"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q170611> ;
+	skos:definition "Driving, repetitive four-to-the-bar electronic dance music built from drum machines and synthesizers, usually in the 120s of BPM."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/techno> ;
+	ns:arpInstrument instrument:pluck ;
+	ns:bassDensity 0.5 ;
+	ns:bassDuration 200 ;
+	ns:bassInstrument instrument:acid ;
+	ns:bpm 128 ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:major ;
+	ns:drumKit instrument:drums ;
+	ns:durationVariation 0.2 ;
+	ns:genreId "techno" ;
+	ns:ghostNotes 0.3 ;
+	ns:hasDrumVariant variant:techno-hihat-b , variant:techno-hihat-c , variant:techno-kick-b , variant:techno-kick-c , variant:techno-snare-b , variant:techno-snare-c ;
+	ns:hasProgression progression:techno-1 ;
+	ns:hihatRhythm rhythm:techno-hihat ;
+	ns:humanize 10 ;
+	ns:inFamily family:edm ;
+	ns:kickRhythm rhythm:techno-kick ;
+	ns:melodyDensity 0.4 ;
+	ns:melodyDuration 150 ;
+	ns:melodyInstrument instrument:supersaw ;
+	ns:rootNote 48 ;
+	ns:snareRhythm rhythm:techno-snare ;
+	ns:swing 0 ;
+	ns:syncopation 0.1 .
+genre:trance a ns:Genre ;
+	rdfs:label "trance"@en ;
+	skos:closeMatch <http://www.wikidata.org/entity/Q170435> ;
+	skos:definition "Melodic electronic dance music with long builds and repeating, evolving synth lines, around 140 BPM."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/trance> ;
+	ns:bassDensity 0.6 ;
+	ns:bassDuration 180 ;
+	ns:bpm 140 ;
+	ns:defaultGroove groove:four-on-floor ;
+	ns:defaultScale scale:minor ;
+	ns:durationVariation 0.15 ;
+	ns:genreId "trance" ;
+	ns:ghostNotes 0.2 ;
+	ns:hasDrumVariant variant:trance-hihat-b , variant:trance-hihat-c , variant:trance-kick-b , variant:trance-kick-c , variant:trance-snare-b , variant:trance-snare-c ;
+	ns:hasProgression progression:trance-1 , progression:trance-2 ;
+	ns:hihatRhythm rhythm:trance-hihat ;
+	ns:humanize 5 ;
+	ns:inFamily family:edm ;
+	ns:kickRhythm rhythm:trance-kick ;
+	ns:melodyDensity 0.5 ;
+	ns:melodyDuration 150 ;
+	ns:modalInterchange 0.15 ;
+	ns:rootNote 45 ;
+	ns:snareRhythm rhythm:trance-snare ;
+	ns:swing 0 ;
+	ns:syncopation 0.1 ;
+	ns:tensionCurve true .
+genre:trap a ns:Genre ;
+	rdfs:label "trap"@en ;
+	skos:definition "Hip-hop derived style with heavy sub-bass, sparse snares and very busy hi-hat rolls."@en ;
+	skos:relatedMatch <http://www.wikidata.org/entity/Q2913982> ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/genre/trap> ;
+	ns:bassDensity 0.5 ;
+	ns:bassDuration 250 ;
+	ns:bpm 140 ;
+	ns:defaultGroove groove:sidechained ;
+	ns:defaultScale scale:minor ;
+	ns:drumFills true ;
+	ns:durationVariation 0.2 ;
+	ns:genreId "trap" ;
+	ns:ghostNotes 0.4 ;
+	ns:hasDrumVariant variant:trap-hihat-b , variant:trap-hihat-c , variant:trap-kick-b , variant:trap-kick-c , variant:trap-snare-b , variant:trap-snare-c ;
+	ns:hasProgression progression:trap-1 , progression:trap-2 ;
+	ns:hihatRhythm rhythm:trap-hihat ;
+	ns:humanize 8 ;
+	ns:inFamily family:edm ;
+	ns:kickRhythm rhythm:trap-kick ;
+	ns:melodyDensity 0.35 ;
+	ns:melodyDuration 120 ;
+	ns:rootNote 38 ;
+	ns:snareRhythm rhythm:trap-snare ;
+	ns:swing 10 ;
+	ns:syncopation 0.3 ;
+	ns:tensionCurve true .
+groove:bossa a ns:Groove ;
+	rdfs:label "bossa"@en ;
+	skos:definition "A syncopated ostinato alternating the root and the low fifth, the bossa nova bass figure."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/groove/bossa> .
+groove:breakbeat a ns:Groove ;
+	rdfs:label "breakbeat"@en ;
+	skos:definition "The bass plays about three eighths of the steps, evenly spread and randomly rotated, independent of the kick."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/groove/breakbeat> .
+groove:four-on-floor a ns:Groove ;
+	rdfs:label "four on floor"@en ;
+	skos:definition "The bass plays exactly where the kick plays."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/groove/four-on-floor> .
+groove:offbeat a ns:Groove ;
+	rdfs:label "offbeat"@en ;
+	skos:definition "The bass plays one step before each kick, in the gap the kick leaves."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/groove/offbeat> .
+groove:sidechained a ns:Groove ;
+	rdfs:label "sidechained"@en ;
+	skos:definition "The bass plays wherever the kick does not, so the two never sound together."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/groove/sidechained> .
+groove:syncopated-pocket a ns:Groove ;
+	rdfs:label "syncopated pocket"@en ;
+	skos:definition "The bass follows the kick and adds two off-beat hits, on steps 6 and 14 of a sixteen-step bar (3 and 7 of eight)."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/groove/syncopated-pocket> .
+groove:walking a ns:Groove ;
+	rdfs:label "walking"@en ;
+	skos:definition "A steady quarter-note bass line that walks through the chord tones, independent of the kick."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/groove/walking> .
+instrument:acid a ns:Instrument ;
+	rdfs:label "acid"@en ;
+	skos:definition "A resonant filtered sawtooth bass of the acid-house kind."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/acid> .
+instrument:acoustic-guitar prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/acoustic-guitar> .
+instrument:bass a ns:Instrument ;
+	rdfs:label "bass"@en ;
+	skos:definition "A plain bass synth."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/bass> .
+instrument:bright-pluck a ns:Instrument ;
+	rdfs:label "bright-pluck"@en ;
+	skos:definition "A pluck with an open, bright filter."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/bright-pluck> .
+instrument:clavinet prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/clavinet> .
+instrument:detuned-saw a ns:Instrument ;
+	rdfs:label "detuned-saw"@en ;
+	skos:definition "A lead made of detuned sawtooth oscillators."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/detuned-saw> .
+instrument:distorted-guitar prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/distorted-guitar> .
+instrument:drums-808 prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/drums-808> .
+instrument:drums-breakbeat a ns:Instrument ;
+	rdfs:label "drums-breakbeat"@en ;
+	skos:definition "A drum kit used for breakbeat patterns."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/drums-breakbeat> .
+instrument:drums-cr78 a ns:Instrument ;
+	rdfs:label "drums-cr78"@en ;
+	skos:definition "A drum kit styled on the CR-78 rhythm machine."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/drums-cr78> .
+instrument:drums-lofi prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/drums-lofi> .
+instrument:drums-v8 a ns:Instrument ;
+	rdfs:label "drums-v8"@en ;
+	skos:definition "A drum kit used for the hardest, fastest genres."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/drums-v8> .
+instrument:drums a ns:Instrument ;
+	rdfs:label "drums"@en ;
+	skos:definition "The default electronic drum kit."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/drums> .
+instrument:electric-guitar prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/electric-guitar> .
+instrument:electric-piano a ns:Instrument ;
+	rdfs:label "electric-piano"@en ;
+	skos:definition "An electric-piano keys sound."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/electric-piano> .
+instrument:flute prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/flute> .
+instrument:fm-bell a ns:Instrument ;
+	rdfs:label "fm-bell"@en ;
+	skos:definition "A bell tone made by frequency modulation."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/fm-bell> .
+instrument:organ prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/organ> .
+instrument:piano prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/piano> .
+instrument:pluck a ns:Instrument ;
+	rdfs:label "pluck"@en ;
+	skos:definition "A short, percussive plucked tone."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/pluck> .
+instrument:pwm-lead prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/pwm-lead> .
+instrument:rave-stab a ns:Instrument ;
+	rdfs:label "rave-stab"@en ;
+	skos:definition "A short, hard chord stab."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/rave-stab> .
+instrument:reese a ns:Instrument ;
+	rdfs:label "reese"@en ;
+	skos:definition "A bass made of detuned, phasing sawtooth oscillators, a drum-and-bass staple."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/reese> .
+instrument:scream-lead a ns:Instrument ;
+	rdfs:label "scream-lead"@en ;
+	skos:definition "A harsh, distorted lead."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/scream-lead> .
+instrument:square-lead a ns:Instrument ;
+	rdfs:label "square-lead"@en ;
+	skos:definition "A lead built on a square wave."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/square-lead> .
+instrument:sub-bass a ns:Instrument ;
+	rdfs:label "sub-bass"@en ;
+	skos:definition "A low sine-like bass with almost no upper harmonics."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/sub-bass> .
+instrument:supersaw a ns:Instrument ;
+	rdfs:label "supersaw"@en ;
+	skos:definition "A stack of detuned sawtooth oscillators: the wide, bright trance and EDM lead."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/supersaw> .
+instrument:vibes a ns:Instrument ;
+	rdfs:label "vibes"@en ;
+	skos:definition "A vibraphone sound."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/vibes> .
+instrument:warm-pad a ns:Instrument ;
+	rdfs:label "warm-pad"@en ;
+	skos:definition "A slow, soft sustained pad."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/warm-pad> .
+instrument:wobble-bass a ns:Instrument ;
+	rdfs:label "wobble-bass"@en ;
+	skos:definition "A bass whose filter is modulated at a steady rate, giving the dubstep wobble."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/wobble-bass> .
+progression:ambient-1 a ns:ChordProgression ;
+	rdfs:label "ambient progression 1: 1-3-6-4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/ambient-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 3 6 4" ;
+	ns:stepsPerChord 4 .
+progression:blues-1 a ns:ChordProgression ;
+	rdfs:label "blues progression 1: 1-1-1-1-4-4-1-1-5-4-1-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/blues-1> ;
+	ns:chordCount 12 ;
+	ns:degrees "1 1 1 1 4 4 1 1 5 4 1 5" ;
+	ns:stepsPerChord 4 .
+progression:bossa-1 a ns:ChordProgression ;
+	rdfs:label "bossa progression 1: 2-5-1-6"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/bossa-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "2 5 1 6" ;
+	ns:stepsPerChord 4 .
+progression:bossa-2 a ns:ChordProgression ;
+	rdfs:label "bossa progression 2: 1-6-2-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/bossa-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 6 2 5" ;
+	ns:stepsPerChord 4 .
+progression:country-1 a ns:ChordProgression ;
+	rdfs:label "country progression 1: 1-4-5-1"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/country-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 4 5 1" ;
+	ns:stepsPerChord 4 .
+progression:country-2 a ns:ChordProgression ;
+	rdfs:label "country progression 2: 1-6-4-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/country-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 6 4 5" ;
+	ns:stepsPerChord 4 .
+progression:dnb-1 a ns:ChordProgression ;
+	rdfs:label "dnb progression 1: 1-6-3-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/dnb-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 6 3 5" ;
+	ns:stepsPerChord 4 .
+progression:dubstep-1 a ns:ChordProgression ;
+	rdfs:label "dubstep progression 1: 1-7-6-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/dubstep-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 7 6 5" ;
+	ns:stepsPerChord 4 .
+progression:edm-1 a ns:ChordProgression ;
+	rdfs:label "edm progression 1: 1-6-3-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/edm-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 6 3 5" ;
+	ns:stepsPerChord 4 .
+progression:edm-2 a ns:ChordProgression ;
+	rdfs:label "edm progression 2: 1-7-6-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/edm-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 7 6 5" ;
+	ns:stepsPerChord 4 .
+progression:funk-1 a ns:ChordProgression ;
+	rdfs:label "funk progression 1: 1-1-4-1"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/funk-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 1 4 1" ;
+	ns:stepsPerChord 4 .
+progression:funk-2 a ns:ChordProgression ;
+	rdfs:label "funk progression 2: 1-4-1-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/funk-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 4 1 5" ;
+	ns:stepsPerChord 4 .
+progression:garage-1 a ns:ChordProgression ;
+	rdfs:label "garage progression 1: 1-7-6-7"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/garage-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 7 6 7" ;
+	ns:stepsPerChord 4 .
+progression:garage-2 a ns:ChordProgression ;
+	rdfs:label "garage progression 2: 1-4-7-3"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/garage-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 4 7 3" ;
+	ns:stepsPerChord 4 .
+progression:house-1 a ns:ChordProgression ;
+	rdfs:label "house progression 1: 1-7-6-7"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/house-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 7 6 7" ;
+	ns:stepsPerChord 4 .
+progression:house-2 a ns:ChordProgression ;
+	rdfs:label "house progression 2: 1-4-6-7"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/house-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 4 6 7" ;
+	ns:stepsPerChord 4 .
+progression:jazz-1 a ns:ChordProgression ;
+	rdfs:label "jazz progression 1: 2-5-1-6"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/jazz-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "2 5 1 6" ;
+	ns:stepsPerChord 4 .
+progression:jazz-2 a ns:ChordProgression ;
+	rdfs:label "jazz progression 2: 3-6-2-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/jazz-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "3 6 2 5" ;
+	ns:stepsPerChord 4 .
+progression:lofi-1 a ns:ChordProgression ;
+	rdfs:label "lofi progression 1: 2-5-1-6"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/lofi-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "2 5 1 6" ;
+	ns:stepsPerChord 4 .
+progression:lofi-2 a ns:ChordProgression ;
+	rdfs:label "lofi progression 2: 1-3-4-4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/lofi-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 3 4 4" ;
+	ns:stepsPerChord 4 .
+progression:metal-1 a ns:ChordProgression ;
+	rdfs:label "metal progression 1: 1-2-7-1"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/metal-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 2 7 1" ;
+	ns:stepsPerChord 4 .
+progression:metal-2 a ns:ChordProgression ;
+	rdfs:label "metal progression 2: 1-6-7-1"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/metal-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 6 7 1" ;
+	ns:stepsPerChord 4 .
+progression:reggae-1 a ns:ChordProgression ;
+	rdfs:label "reggae progression 1: 1-4-5-1"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/reggae-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 4 5 1" ;
+	ns:stepsPerChord 4 .
+progression:reggae-2 a ns:ChordProgression ;
+	rdfs:label "reggae progression 2: 1-6-4-5"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/reggae-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 6 4 5" ;
+	ns:stepsPerChord 4 .
+progression:speedcore-1 a ns:ChordProgression ;
+	rdfs:label "speedcore progression 1: 1-7"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/speedcore-1> ;
+	ns:chordCount 2 ;
+	ns:degrees "1 7" ;
+	ns:stepsPerChord 8 .
+progression:synthwave-1 a ns:ChordProgression ;
+	rdfs:label "synthwave progression 1: 1-6-3-7"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/synthwave-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 6 3 7" ;
+	ns:stepsPerChord 4 .
+progression:synthwave-2 a ns:ChordProgression ;
+	rdfs:label "synthwave progression 2: 1-4-7-3"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/synthwave-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 4 7 3" ;
+	ns:stepsPerChord 4 .
+progression:techno-1 a ns:ChordProgression ;
+	rdfs:label "techno progression 1: 1-7-1-7"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/techno-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 7 1 7" ;
+	ns:stepsPerChord 4 .
+progression:trance-1 a ns:ChordProgression ;
+	rdfs:label "trance progression 1: 1-6-7-1"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/trance-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 6 7 1" ;
+	ns:stepsPerChord 4 .
+progression:trance-2 a ns:ChordProgression ;
+	rdfs:label "trance progression 2: 1-4-6-7"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/trance-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 4 6 7" ;
+	ns:stepsPerChord 4 .
+progression:trap-1 a ns:ChordProgression ;
+	rdfs:label "trap progression 1: 1-7-6-7"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/trap-1> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 7 6 7" ;
+	ns:stepsPerChord 4 .
+progression:trap-2 a ns:ChordProgression ;
+	rdfs:label "trap progression 2: 1-4-1-7"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/progression/trap-2> ;
+	ns:chordCount 4 ;
+	ns:degrees "1 4 1 7" ;
+	ns:stepsPerChord 4 .
+rhythm:ambient-hihat a ns:EuclideanRhythm ;
+	rdfs:label "ambient hihat: E(3,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/ambient-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:ambient-kick a ns:EuclideanRhythm ;
+	rdfs:label "ambient kick: E(2,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/ambient-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 2 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:ambient-snare a ns:EuclideanRhythm ;
+	rdfs:label "ambient snare: E(1,16) rotation 8"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/ambient-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 1 ;
+	ns:rotation 8 ;
+	ns:steps 16 .
+rhythm:blues-hihat a ns:EuclideanRhythm ;
+	rdfs:label "blues hihat: E(6,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/blues-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 6 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:blues-kick a ns:EuclideanRhythm ;
+	rdfs:label "blues kick: E(3,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/blues-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:blues-snare a ns:EuclideanRhythm ;
+	rdfs:label "blues snare: E(2,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/blues-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 2 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:bossa-hihat a ns:EuclideanRhythm ;
+	rdfs:label "bossa hihat: E(6,8) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/bossa-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 6 ;
+	ns:rotation 0 ;
+	ns:steps 8 .
+rhythm:bossa-kick a ns:EuclideanRhythm ;
+	rdfs:label "bossa kick: E(3,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/bossa-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:bossa-snare a ns:EuclideanRhythm ;
+	rdfs:label "bossa snare: E(5,16) rotation 3"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/bossa-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 37 ;
+	ns:pulses 5 ;
+	ns:rotation 3 ;
+	ns:steps 16 .
+rhythm:country-hihat a ns:EuclideanRhythm ;
+	rdfs:label "country hihat: E(8,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/country-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 8 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:country-kick a ns:EuclideanRhythm ;
+	rdfs:label "country kick: E(4,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/country-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 4 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:country-snare a ns:EuclideanRhythm ;
+	rdfs:label "country snare: E(4,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/country-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 4 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:dnb-hihat a ns:EuclideanRhythm ;
+	rdfs:label "dnb hihat: E(7,8) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/dnb-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 7 ;
+	ns:rotation 0 ;
+	ns:steps 8 .
+rhythm:dnb-kick a ns:EuclideanRhythm ;
+	rdfs:label "dnb kick: E(3,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/dnb-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:dnb-snare a ns:EuclideanRhythm ;
+	rdfs:label "dnb snare: E(2,8) rotation 2"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/dnb-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 2 ;
+	ns:rotation 2 ;
+	ns:steps 8 .
+rhythm:dubstep-hihat a ns:EuclideanRhythm ;
+	rdfs:label "dubstep hihat: E(5,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/dubstep-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 5 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:dubstep-kick a ns:EuclideanRhythm ;
+	rdfs:label "dubstep kick: E(3,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/dubstep-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:dubstep-snare a ns:EuclideanRhythm ;
+	rdfs:label "dubstep snare: E(2,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/dubstep-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 2 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:edm-hihat a ns:EuclideanRhythm ;
+	rdfs:label "edm hihat: E(8,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/edm-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 8 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:edm-kick a ns:EuclideanRhythm ;
+	rdfs:label "edm kick: E(4,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/edm-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 4 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:edm-snare a ns:EuclideanRhythm ;
+	rdfs:label "edm snare: E(2,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/edm-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 40 ;
+	ns:pulses 2 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:funk-hihat a ns:EuclideanRhythm ;
+	rdfs:label "funk hihat: E(8,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/funk-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 8 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:funk-kick a ns:EuclideanRhythm ;
+	rdfs:label "funk kick: E(5,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/funk-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 5 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:funk-snare a ns:EuclideanRhythm ;
+	rdfs:label "funk snare: E(4,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/funk-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 4 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:garage-hihat a ns:EuclideanRhythm ;
+	rdfs:label "garage hihat: E(7,8) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/garage-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 7 ;
+	ns:rotation 0 ;
+	ns:steps 8 .
+rhythm:garage-kick a ns:EuclideanRhythm ;
+	rdfs:label "garage kick: E(3,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/garage-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:garage-snare a ns:EuclideanRhythm ;
+	rdfs:label "garage snare: E(3,16) rotation 2"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/garage-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 3 ;
+	ns:rotation 2 ;
+	ns:steps 16 .
+rhythm:house-hihat a ns:EuclideanRhythm ;
+	rdfs:label "house hihat: E(6,8) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/house-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 6 ;
+	ns:rotation 0 ;
+	ns:steps 8 .
+rhythm:house-kick a ns:EuclideanRhythm ;
+	rdfs:label "house kick: E(4,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/house-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 4 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:house-snare a ns:EuclideanRhythm ;
+	rdfs:label "house snare: E(3,8) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/house-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 8 .
+rhythm:jazz-hihat a ns:EuclideanRhythm ;
+	rdfs:label "jazz hihat: E(5,12) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/jazz-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 5 ;
+	ns:rotation 0 ;
+	ns:steps 12 .
+rhythm:jazz-kick a ns:EuclideanRhythm ;
+	rdfs:label "jazz kick: E(3,12) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/jazz-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 12 .
+rhythm:jazz-snare a ns:EuclideanRhythm ;
+	rdfs:label "jazz snare: E(2,12) rotation 3"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/jazz-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 2 ;
+	ns:rotation 3 ;
+	ns:steps 12 .
+rhythm:lofi-hihat a ns:EuclideanRhythm ;
+	rdfs:label "lofi hihat: E(5,8) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/lofi-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 5 ;
+	ns:rotation 0 ;
+	ns:steps 8 .
+rhythm:lofi-kick a ns:EuclideanRhythm ;
+	rdfs:label "lofi kick: E(3,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/lofi-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:lofi-snare a ns:EuclideanRhythm ;
+	rdfs:label "lofi snare: E(2,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/lofi-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 2 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:metal-hihat a ns:EuclideanRhythm ;
+	rdfs:label "metal hihat: E(8,8) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/metal-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 8 ;
+	ns:rotation 0 ;
+	ns:steps 8 .
+rhythm:metal-kick a ns:EuclideanRhythm ;
+	rdfs:label "metal kick: E(8,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/metal-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 8 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:metal-snare a ns:EuclideanRhythm ;
+	rdfs:label "metal snare: E(4,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/metal-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 4 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:reggae-hihat a ns:EuclideanRhythm ;
+	rdfs:label "reggae hihat: E(8,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/reggae-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 8 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:reggae-kick a ns:EuclideanRhythm ;
+	rdfs:label "reggae kick: E(3,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/reggae-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:reggae-snare a ns:EuclideanRhythm ;
+	rdfs:label "reggae snare: E(2,16) rotation 6"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/reggae-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 37 ;
+	ns:pulses 2 ;
+	ns:rotation 6 ;
+	ns:steps 16 .
+rhythm:speedcore-hihat a ns:EuclideanRhythm ;
+	rdfs:label "speedcore hihat: E(12,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/speedcore-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 12 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:speedcore-kick a ns:EuclideanRhythm ;
+	rdfs:label "speedcore kick: E(8,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/speedcore-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 8 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:speedcore-snare a ns:EuclideanRhythm ;
+	rdfs:label "speedcore snare: E(4,16) rotation 2"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/speedcore-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 40 ;
+	ns:pulses 4 ;
+	ns:rotation 2 ;
+	ns:steps 16 .
+rhythm:synthwave-hihat a ns:EuclideanRhythm ;
+	rdfs:label "synthwave hihat: E(4,8) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/synthwave-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 4 ;
+	ns:rotation 0 ;
+	ns:steps 8 .
+rhythm:synthwave-kick a ns:EuclideanRhythm ;
+	rdfs:label "synthwave kick: E(4,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/synthwave-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 4 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:synthwave-snare a ns:EuclideanRhythm ;
+	rdfs:label "synthwave snare: E(2,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/synthwave-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 2 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:techno-hihat a ns:EuclideanRhythm ;
+	rdfs:label "techno hihat: E(5,8) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/techno-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 5 ;
+	ns:rotation 0 ;
+	ns:steps 8 .
+rhythm:techno-kick a ns:EuclideanRhythm ;
+	rdfs:label "techno kick: E(4,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/techno-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 4 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:techno-snare a ns:EuclideanRhythm ;
+	rdfs:label "techno snare: E(2,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/techno-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 38 ;
+	ns:pulses 2 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:trance-hihat a ns:EuclideanRhythm ;
+	rdfs:label "trance hihat: E(8,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/trance-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 8 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:trance-kick a ns:EuclideanRhythm ;
+	rdfs:label "trance kick: E(4,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/trance-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 4 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:trance-snare a ns:EuclideanRhythm ;
+	rdfs:label "trance snare: E(2,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/trance-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 40 ;
+	ns:pulses 2 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+rhythm:trap-hihat a ns:EuclideanRhythm ;
+	rdfs:label "trap hihat: E(10,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/trap-hihat> ;
+	ns:forRole role:hihat ;
+	ns:midiNote 42 ;
+	ns:pulses 10 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:trap-kick a ns:EuclideanRhythm ;
+	rdfs:label "trap kick: E(3,16) rotation 0"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/trap-kick> ;
+	ns:forRole role:kick ;
+	ns:midiNote 36 ;
+	ns:pulses 3 ;
+	ns:rotation 0 ;
+	ns:steps 16 .
+rhythm:trap-snare a ns:EuclideanRhythm ;
+	rdfs:label "trap snare: E(2,16) rotation 4"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/rhythm/trap-snare> ;
+	ns:forRole role:snare ;
+	ns:midiNote 40 ;
+	ns:pulses 2 ;
+	ns:rotation 4 ;
+	ns:steps 16 .
+role:arp a ns:InstrumentRole ;
+	rdfs:label "arp"@en ;
+	skos:definition "An arpeggio: chord tones played one after another."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/role/arp> .
+role:bass a ns:InstrumentRole ;
+	rdfs:label "bass"@en ;
+	skos:definition "The low line that carries the harmony's roots."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/role/bass> .
+role:clap a ns:InstrumentRole ;
+	rdfs:label "clap"@en ;
+	skos:definition "A hand-clap sound doubling the snare."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/role/clap> .
+role:harmony a ns:InstrumentRole ;
+	rdfs:label "harmony"@en ;
+	skos:definition "Chordal accompaniment: pads, keys or stabs."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/role/harmony> .
+role:hihat a ns:InstrumentRole ;
+	rdfs:label "hihat"@en ;
+	skos:definition "The hi-hat: keeps the subdivision."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/role/hihat> .
+role:kick a ns:InstrumentRole ;
+	rdfs:label "kick"@en ;
+	skos:definition "The bass drum: marks the pulse."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/role/kick> .
+role:melody a ns:InstrumentRole ;
+	rdfs:label "melody"@en ;
+	skos:definition "The lead line."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/role/melody> .
+role:snare a ns:InstrumentRole ;
+	rdfs:label "snare"@en ;
+	skos:definition "The snare drum: marks the backbeat."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/role/snare> .
+scale:blues a ns:Scale ;
+	rdfs:label "blues"@en ;
+	skos:definition "The minor pentatonic scale plus the flattened fifth, the blue note."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/scale/blues> ;
+	ns:intervals "0 3 5 6 7 10" ;
+	ns:noteCount 6 .
+scale:dorian a ns:Scale ;
+	rdfs:label "dorian"@en ;
+	skos:definition "Minor with a raised sixth degree: the second mode of the major scale."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/scale/dorian> ;
+	ns:intervals "0 2 3 5 7 9 10" ;
+	ns:noteCount 7 .
+scale:harmonic-minor a ns:Scale ;
+	rdfs:label "harmonic minor"@en ;
+	skos:definition "Natural minor with a raised seventh degree."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/scale/harmonic-minor> ;
+	ns:intervals "0 2 3 5 7 8 11" ;
+	ns:noteCount 7 .
+scale:major a ns:Scale ;
+	rdfs:label "major"@en ;
+	skos:definition "The seven-note major scale: whole, whole, half, whole, whole, whole, half."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/scale/major> ;
+	ns:intervals "0 2 4 5 7 9 11" ;
+	ns:noteCount 7 .
+scale:minor-pentatonic a ns:Scale ;
+	rdfs:label "minor pentatonic"@en ;
+	skos:definition "The five-note minor pentatonic scale."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/scale/minor-pentatonic> ;
+	ns:intervals "0 3 5 7 10" ;
+	ns:noteCount 5 .
+scale:minor a ns:Scale ;
+	rdfs:label "minor"@en ;
+	skos:definition "The natural minor scale, the sixth mode of the major scale."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/scale/minor> ;
+	ns:intervals "0 2 3 5 7 8 10" ;
+	ns:noteCount 7 .
+scale:mixolydian a ns:Scale ;
+	rdfs:label "mixolydian"@en ;
+	skos:definition "Major with a lowered seventh: the fifth mode of the major scale."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/scale/mixolydian> ;
+	ns:intervals "0 2 4 5 7 9 10" ;
+	ns:noteCount 7 .
+scale:pentatonic a ns:Scale ;
+	rdfs:label "pentatonic"@en ;
+	skos:definition "The five-note major pentatonic scale: the major scale without its fourth and seventh."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/scale/pentatonic> ;
+	ns:intervals "0 2 4 7 9" ;
+	ns:noteCount 5 .
+scale:phrygian a ns:Scale ;
+	rdfs:label "phrygian"@en ;
+	skos:definition "Minor with a lowered second degree: the third mode of the major scale. Dark and tense."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/scale/phrygian> ;
+	ns:intervals "0 1 3 5 7 8 10" ;
+	ns:noteCount 7 .
+variant:ambient-hihat-b a ns:DrumVariant ;
+	rdfs:label "ambient hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/ambient-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "B" .
+variant:ambient-hihat-c a ns:DrumVariant ;
+	rdfs:label "ambient hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/ambient-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 5 ;
+	ns:variantLabel "C" .
+variant:ambient-kick-b a ns:DrumVariant ;
+	rdfs:label "ambient kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/ambient-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "B" .
+variant:ambient-kick-c a ns:DrumVariant ;
+	rdfs:label "ambient kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/ambient-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 6 ;
+	ns:variantLabel "C" .
+variant:ambient-snare-b a ns:DrumVariant ;
+	rdfs:label "ambient snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/ambient-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "B" .
+variant:ambient-snare-c a ns:DrumVariant ;
+	rdfs:label "ambient snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/ambient-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 6 ;
+	ns:variantLabel "C" .
+variant:blues-hihat-b a ns:DrumVariant ;
+	rdfs:label "blues hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/blues-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:blues-hihat-c a ns:DrumVariant ;
+	rdfs:label "blues hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/blues-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:blues-kick-b a ns:DrumVariant ;
+	rdfs:label "blues kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/blues-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "B" .
+variant:blues-kick-c a ns:DrumVariant ;
+	rdfs:label "blues kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/blues-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 5 ;
+	ns:variantLabel "C" .
+variant:blues-snare-b a ns:DrumVariant ;
+	rdfs:label "blues snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/blues-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:blues-snare-c a ns:DrumVariant ;
+	rdfs:label "blues snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/blues-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 0.5 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:bossa-hihat-b a ns:DrumVariant ;
+	rdfs:label "bossa hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/bossa-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:bossa-hihat-c a ns:DrumVariant ;
+	rdfs:label "bossa hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/bossa-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:bossa-kick-b a ns:DrumVariant ;
+	rdfs:label "bossa kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/bossa-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:bossa-kick-c a ns:DrumVariant ;
+	rdfs:label "bossa kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/bossa-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:bossa-snare-b a ns:DrumVariant ;
+	rdfs:label "bossa snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/bossa-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:bossa-snare-c a ns:DrumVariant ;
+	rdfs:label "bossa snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/bossa-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 0.5 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:country-hihat-b a ns:DrumVariant ;
+	rdfs:label "country hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/country-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:country-hihat-c a ns:DrumVariant ;
+	rdfs:label "country hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/country-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:country-kick-b a ns:DrumVariant ;
+	rdfs:label "country kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/country-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:country-kick-c a ns:DrumVariant ;
+	rdfs:label "country kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/country-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:country-snare-b a ns:DrumVariant ;
+	rdfs:label "country snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/country-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "B" .
+variant:country-snare-c a ns:DrumVariant ;
+	rdfs:label "country snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/country-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 0.5 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "C" .
+variant:dnb-hihat-b a ns:DrumVariant ;
+	rdfs:label "dnb hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dnb-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:dnb-hihat-c a ns:DrumVariant ;
+	rdfs:label "dnb hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dnb-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:dnb-kick-b a ns:DrumVariant ;
+	rdfs:label "dnb kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dnb-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "B" .
+variant:dnb-kick-c a ns:DrumVariant ;
+	rdfs:label "dnb kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dnb-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 5 ;
+	ns:variantLabel "C" .
+variant:dnb-snare-b a ns:DrumVariant ;
+	rdfs:label "dnb snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dnb-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:dnb-snare-c a ns:DrumVariant ;
+	rdfs:label "dnb snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dnb-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 0.5 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:dubstep-hihat-b a ns:DrumVariant ;
+	rdfs:label "dubstep hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dubstep-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:dubstep-hihat-c a ns:DrumVariant ;
+	rdfs:label "dubstep hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dubstep-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:dubstep-kick-b a ns:DrumVariant ;
+	rdfs:label "dubstep kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dubstep-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "B" .
+variant:dubstep-kick-c a ns:DrumVariant ;
+	rdfs:label "dubstep kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dubstep-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 5 ;
+	ns:variantLabel "C" .
+variant:dubstep-snare-b a ns:DrumVariant ;
+	rdfs:label "dubstep snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dubstep-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:dubstep-snare-c a ns:DrumVariant ;
+	rdfs:label "dubstep snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/dubstep-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 0.5 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:edm-clap-b a ns:DrumVariant ;
+	rdfs:label "edm clap variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/edm-clap-b> ;
+	ns:forRole role:clap ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:edm-clap-c a ns:DrumVariant ;
+	rdfs:label "edm clap variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/edm-clap-c> ;
+	ns:forRole role:clap ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:edm-hihat-b a ns:DrumVariant ;
+	rdfs:label "edm hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/edm-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:edm-hihat-c a ns:DrumVariant ;
+	rdfs:label "edm hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/edm-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -3 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:edm-kick-b a ns:DrumVariant ;
+	rdfs:label "edm kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/edm-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "B" .
+variant:edm-kick-c a ns:DrumVariant ;
+	rdfs:label "edm kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/edm-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "C" .
+variant:edm-snare-b a ns:DrumVariant ;
+	rdfs:label "edm snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/edm-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:edm-snare-c a ns:DrumVariant ;
+	rdfs:label "edm snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/edm-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:funk-hihat-b a ns:DrumVariant ;
+	rdfs:label "funk hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/funk-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:funk-hihat-c a ns:DrumVariant ;
+	rdfs:label "funk hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/funk-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:funk-kick-b a ns:DrumVariant ;
+	rdfs:label "funk kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/funk-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:funk-kick-c a ns:DrumVariant ;
+	rdfs:label "funk kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/funk-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:funk-snare-b a ns:DrumVariant ;
+	rdfs:label "funk snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/funk-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:funk-snare-c a ns:DrumVariant ;
+	rdfs:label "funk snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/funk-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 0.5 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:garage-hihat-b a ns:DrumVariant ;
+	rdfs:label "garage hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/garage-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:garage-hihat-c a ns:DrumVariant ;
+	rdfs:label "garage hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/garage-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:garage-kick-b a ns:DrumVariant ;
+	rdfs:label "garage kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/garage-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "B" .
+variant:garage-kick-c a ns:DrumVariant ;
+	rdfs:label "garage kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/garage-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 5 ;
+	ns:variantLabel "C" .
+variant:garage-snare-b a ns:DrumVariant ;
+	rdfs:label "garage snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/garage-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:garage-snare-c a ns:DrumVariant ;
+	rdfs:label "garage snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/garage-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 0.5 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:house-hihat-b a ns:DrumVariant ;
+	rdfs:label "house hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/house-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:house-hihat-c a ns:DrumVariant ;
+	rdfs:label "house hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/house-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:house-kick-b a ns:DrumVariant ;
+	rdfs:label "house kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/house-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "B" .
+variant:house-kick-c a ns:DrumVariant ;
+	rdfs:label "house kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/house-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "C" .
+variant:house-snare-b a ns:DrumVariant ;
+	rdfs:label "house snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/house-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:house-snare-c a ns:DrumVariant ;
+	rdfs:label "house snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/house-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:jazz-hihat-b a ns:DrumVariant ;
+	rdfs:label "jazz hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/jazz-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:jazz-hihat-c a ns:DrumVariant ;
+	rdfs:label "jazz hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/jazz-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:jazz-kick-b a ns:DrumVariant ;
+	rdfs:label "jazz kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/jazz-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:jazz-kick-c a ns:DrumVariant ;
+	rdfs:label "jazz kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/jazz-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:jazz-snare-b a ns:DrumVariant ;
+	rdfs:label "jazz snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/jazz-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:jazz-snare-c a ns:DrumVariant ;
+	rdfs:label "jazz snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/jazz-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 0.5 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:lofi-hihat-b a ns:DrumVariant ;
+	rdfs:label "lofi hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/lofi-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:lofi-hihat-c a ns:DrumVariant ;
+	rdfs:label "lofi hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/lofi-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:lofi-kick-b a ns:DrumVariant ;
+	rdfs:label "lofi kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/lofi-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "B" .
+variant:lofi-kick-c a ns:DrumVariant ;
+	rdfs:label "lofi kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/lofi-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 5 ;
+	ns:variantLabel "C" .
+variant:lofi-snare-b a ns:DrumVariant ;
+	rdfs:label "lofi snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/lofi-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:lofi-snare-c a ns:DrumVariant ;
+	rdfs:label "lofi snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/lofi-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:metal-hihat-b a ns:DrumVariant ;
+	rdfs:label "metal hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/metal-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:metal-hihat-c a ns:DrumVariant ;
+	rdfs:label "metal hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/metal-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -3 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:metal-kick-b a ns:DrumVariant ;
+	rdfs:label "metal kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/metal-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:metal-kick-c a ns:DrumVariant ;
+	rdfs:label "metal kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/metal-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:metal-snare-b a ns:DrumVariant ;
+	rdfs:label "metal snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/metal-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:metal-snare-c a ns:DrumVariant ;
+	rdfs:label "metal snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/metal-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:reggae-hihat-b a ns:DrumVariant ;
+	rdfs:label "reggae hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/reggae-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:reggae-hihat-c a ns:DrumVariant ;
+	rdfs:label "reggae hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/reggae-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:reggae-kick-b a ns:DrumVariant ;
+	rdfs:label "reggae kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/reggae-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:reggae-kick-c a ns:DrumVariant ;
+	rdfs:label "reggae kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/reggae-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:reggae-snare-b a ns:DrumVariant ;
+	rdfs:label "reggae snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/reggae-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "B" .
+variant:reggae-snare-c a ns:DrumVariant ;
+	rdfs:label "reggae snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/reggae-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 0.5 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "C" .
+variant:speedcore-hihat-b a ns:DrumVariant ;
+	rdfs:label "speedcore hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/speedcore-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 3 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:speedcore-hihat-c a ns:DrumVariant ;
+	rdfs:label "speedcore hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/speedcore-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -4 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 5 ;
+	ns:variantLabel "C" .
+variant:speedcore-kick-b a ns:DrumVariant ;
+	rdfs:label "speedcore kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/speedcore-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:speedcore-kick-c a ns:DrumVariant ;
+	rdfs:label "speedcore kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/speedcore-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:speedcore-snare-b a ns:DrumVariant ;
+	rdfs:label "speedcore snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/speedcore-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:speedcore-snare-c a ns:DrumVariant ;
+	rdfs:label "speedcore snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/speedcore-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:synthwave-hihat-b a ns:DrumVariant ;
+	rdfs:label "synthwave hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/synthwave-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:synthwave-hihat-c a ns:DrumVariant ;
+	rdfs:label "synthwave hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/synthwave-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:synthwave-kick-b a ns:DrumVariant ;
+	rdfs:label "synthwave kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/synthwave-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "B" .
+variant:synthwave-kick-c a ns:DrumVariant ;
+	rdfs:label "synthwave kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/synthwave-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "C" .
+variant:synthwave-snare-b a ns:DrumVariant ;
+	rdfs:label "synthwave snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/synthwave-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:synthwave-snare-c a ns:DrumVariant ;
+	rdfs:label "synthwave snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/synthwave-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:techno-hihat-b a ns:DrumVariant ;
+	rdfs:label "techno hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/techno-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:techno-hihat-c a ns:DrumVariant ;
+	rdfs:label "techno hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/techno-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -3 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:techno-kick-b a ns:DrumVariant ;
+	rdfs:label "techno kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/techno-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "B" .
+variant:techno-kick-c a ns:DrumVariant ;
+	rdfs:label "techno kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/techno-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "C" .
+variant:techno-snare-b a ns:DrumVariant ;
+	rdfs:label "techno snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/techno-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "B" .
+variant:techno-snare-c a ns:DrumVariant ;
+	rdfs:label "techno snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/techno-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "C" .
+variant:trance-hihat-b a ns:DrumVariant ;
+	rdfs:label "trance hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trance-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:trance-hihat-c a ns:DrumVariant ;
+	rdfs:label "trance hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trance-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -3 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:trance-kick-b a ns:DrumVariant ;
+	rdfs:label "trance kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trance-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 0 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "B" .
+variant:trance-kick-c a ns:DrumVariant ;
+	rdfs:label "trance kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trance-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "C" .
+variant:trance-snare-b a ns:DrumVariant ;
+	rdfs:label "trance snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trance-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:trance-snare-c a ns:DrumVariant ;
+	rdfs:label "trance snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trance-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .
+variant:trap-hihat-b a ns:DrumVariant ;
+	rdfs:label "trap hihat variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trap-hihat-b> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd 2 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 1 ;
+	ns:variantLabel "B" .
+variant:trap-hihat-c a ns:DrumVariant ;
+	rdfs:label "trap hihat variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trap-hihat-c> ;
+	ns:forRole role:hihat ;
+	ns:hitsAdd -3 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "C" .
+variant:trap-kick-b a ns:DrumVariant ;
+	rdfs:label "trap kick variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trap-kick-b> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 3 ;
+	ns:variantLabel "B" .
+variant:trap-kick-c a ns:DrumVariant ;
+	rdfs:label "trap kick variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trap-kick-c> ;
+	ns:forRole role:kick ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 5 ;
+	ns:variantLabel "C" .
+variant:trap-snare-b a ns:DrumVariant ;
+	rdfs:label "trap snare variant B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trap-snare-b> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd 1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 2 ;
+	ns:variantLabel "B" .
+variant:trap-snare-c a ns:DrumVariant ;
+	rdfs:label "trap snare variant C"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/variant/trap-snare-c> ;
+	ns:forRole role:snare ;
+	ns:hitsAdd -1 ;
+	ns:hitsMul 1 ;
+	ns:rotationAdd 4 ;
+	ns:variantLabel "C" .

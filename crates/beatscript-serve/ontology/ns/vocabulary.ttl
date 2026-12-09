@@ -1,0 +1,1093 @@
+# The vocabulary: the classes and properties of genres, grooves, scales, roles, song structures and sections, the
+# Petri-net engine, the BeatScript language and its categorical reading, sharing and rights, and the DJ app's tools.
+# Hand-authored, CC0. Carried from the bitwrap ontology 0.2.0 when BeatScript forked it (2026-11-22) and re-homed
+# under https://beatscript.app/ontology/; written here since 0.5.0, the one source of these terms (bitwrap-map.tsv maps
+# every bitwrap term to its IRI here). Each term's prov:wasDerivedFrom names the bitwrap term it came from.
+# BeatScript's own additions are in beatscript.ttl, products.ttl and lineage.ttl; the language's grammar, voices, tools
+# and versions are generated from the code (generated/beatscript.ttl), never written here.
+
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix pflow: <https://ontology.pflow.xyz/ns#> .
+@prefix ns: <https://beatscript.app/ontology/ns#> .
+@prefix concept: <https://beatscript.app/ontology/concept/> .
+@prefix rhythm: <https://beatscript.app/ontology/rhythm/> .
+@prefix family: <https://beatscript.app/ontology/family/> .
+
+ns:ABPair a owl:Class ;
+	rdfs:comment "Two complementary loops: the call and the answer, in the same key and at the same tempo, so either can follow the other."@en ;
+	rdfs:label "A/B pair"@en ;
+	rdfs:seeAlso concept:call-and-response ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ABPair> ;
+	ns:status "stable" .
+ns:AlternationTerm a owl:Class ;
+	rdfs:comment "Terms taken in turn, one per pass through the pattern."@en ;
+	rdfs:label "alternation"@en ;
+	rdfs:subClassOf ns:PatternTerm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#AlternationTerm> ;
+	ns:status "in-development" .
+ns:Analysis a owl:Class ;
+	rdfs:comment "A step that reads audio and reports facts about it: beats, key, stems."@en ;
+	rdfs:label "audio analysis"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Analysis> ;
+	ns:status "stable" .
+ns:ArpTerm a owl:Class ;
+	rdfs:comment "A chord's notes played one after another across the step."@en ;
+	rdfs:label "arp term"@en ;
+	rdfs:subClassOf ns:PatternTerm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ArpTerm> ;
+	ns:status "in-development" .
+ns:ArrangeLine a owl:Class ;
+	rdfs:comment "Orders section blocks in time. Read categorically, it is sequential composition."@en ;
+	rdfs:label "arrange line"@en ;
+	rdfs:subClassOf ns:ProgramLine ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ArrangeLine> ;
+	ns:categoricalReading concept:sequential-composition ;
+	ns:status "in-development" .
+ns:AudioEffect a owl:Class ;
+	rdfs:comment "Something that changes a deck's sound as it plays."@en ;
+	rdfs:label "audio effect"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#AudioEffect> ;
+	ns:status "stable" .
+ns:AuthorSignature a owl:Class ;
+	rdfs:comment "A signature by the author over the program's CID, proving who sealed the link."@en ;
+	rdfs:label "author signature"@en ;
+	rdfs:seeAlso pflow:signature ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#AuthorSignature> ;
+	ns:status "in-development" .
+ns:Batch a owl:Class ;
+	rdfs:comment "Several control commands sent as one, applied together."@en ;
+	rdfs:label "batch"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Batch> ;
+	ns:status "stable" .
+ns:BeatGrid a owl:Class ;
+	rdfs:comment "The positions of beats and downbeats in an audio file, found by a neural network (Beat This!)."@en ;
+	rdfs:label "beat grid"@en ;
+	rdfs:subClassOf ns:Analysis ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#BeatGrid> ;
+	ns:status "stable" .
+ns:CanonicalForm a owl:Class ;
+	rdfs:label "canonical form"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#CanonicalForm> ;
+	ns:categoricalReading concept:normal-form ;
+	ns:status "in-development" .
+ns:CategoricalConcept a owl:Class ;
+	rdfs:comment "A notion from category theory used to read how decks, parts and sections compose."@en ;
+	rdfs:label "categorical concept"@en ;
+	rdfs:subClassOf ns:EngineConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#CategoricalConcept> ;
+	ns:status "in-development" .
+ns:ChordProgression a owl:Class ;
+	rdfs:comment "A cycle of chords named by the scale degree of their root."@en ;
+	rdfs:label "Chord progression"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ChordProgression> .
+ns:ChordTerm a owl:Class ;
+	rdfs:comment "Several notes sounded together on one step."@en ;
+	rdfs:label "chord term"@en ;
+	rdfs:subClassOf ns:PatternTerm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ChordTerm> ;
+	ns:status "in-development" .
+ns:ContentId a owl:Class ;
+	rdfs:comment "A name derived from the bytes it names (a CID): the same content always has the same identifier."@en ;
+	rdfs:label "content identifier"@en ;
+	rdfs:seeAlso pflow:modelCID ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ContentId> ;
+	ns:status "stable" .
+ns:ControlLanguage a owl:Class ;
+	rdfs:comment "The app's text command language: every control is a noun (what) and a verb (do what). One verb, describe, tells a user what a noun can do."@en ;
+	rdfs:label "control language"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ControlLanguage> ;
+	ns:status "stable" .
+ns:ControlLine a owl:Class ;
+	rdfs:comment "A line that sets something about the deck rather than playing notes: tempo, key, a level."@en ;
+	rdfs:label "control line"@en ;
+	rdfs:subClassOf ns:ProgramLine ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ControlLine> ;
+	ns:status "in-development" .
+ns:ControlNet a owl:Class ;
+	rdfs:comment "A linear net that fires mute and unmute actions at section boundaries, which is how a song structure plays out."@en ;
+	rdfs:label "Control net"@en ;
+	rdfs:seeAlso pflow:PetriNet ;
+	rdfs:subClassOf ns:EngineNet ;
+	skos:closeMatch pflow:PetriNet ;
+	skos:scopeNote "A control net is a linear workflow: its transitions fire once, in order."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ControlNet> .
+ns:ControlNoun a owl:Class ;
+	rdfs:comment "The thing a control command acts on: a deck, a fader, an effect."@en ;
+	rdfs:label "control noun"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ControlNoun> ;
+	ns:status "stable" .
+ns:ControlVerb a owl:Class ;
+	rdfs:comment "What a control command does to its noun."@en ;
+	rdfs:label "control verb"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ControlVerb> ;
+	ns:status "stable" .
+ns:Credit a owl:Class ;
+	rdfs:comment "An acknowledgement of someone whose work a track uses, such as a sample or a forked program's author."@en ;
+	rdfs:label "credit"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Credit> ;
+	ns:status "in-development" .
+ns:Deck a owl:Class ;
+	rdfs:comment "One playback channel of the DJ app. Each deck runs a Petri net compiled from a program."@en ;
+	rdfs:label "deck"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Deck> ;
+	ns:categoricalReading concept:free-smc ;
+	ns:status "stable" .
+ns:DjConcept a owl:Class ;
+	rdfs:comment "Root of the things a DJ app has: collections of loops, set planning, performance moves, effects, analysis and the control language."@en ;
+	rdfs:label "DJ concept"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#DjConcept> .
+ns:DoLine a owl:Class ;
+	rdfs:comment "Runs one verb of the control language, so a program can reach any control the app has without a dedicated syntax for it."@en ;
+	rdfs:label "do line"@en ;
+	rdfs:subClassOf ns:ProgramLine ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#DoLine> ;
+	ns:status "in-development" .
+ns:DrumVariant a owl:Class ;
+	rdfs:comment "A named alteration (B, C) of a genre's base drum rhythm: add pulses, scale them, rotate."@en ;
+	rdfs:label "Drum variant"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#DrumVariant> .
+ns:Ending a owl:Class ;
+	rdfs:comment "What happens when a program's last section finishes: it ends, or it loops back to the start."@en ;
+	rdfs:label "ending"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Ending> ;
+	ns:status "in-development" .
+ns:EngineConcept a owl:Class ;
+	rdfs:comment "A concept from the generator or sequencer that is not itself a genre property: the Bjorklund algorithm, Markov melody, swing and so on."@en ;
+	rdfs:label "Engine concept"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#EngineConcept> .
+ns:EngineNet a owl:Class ;
+	rdfs:comment "A Petri net the sequencer executes to make sound."@en ;
+	rdfs:label "Engine net"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	skos:closeMatch pflow:PetriNet ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#EngineNet> ;
+	ns:categoricalReading concept:free-smc .
+ns:EuclidTerm a owl:Class ;
+	rdfs:comment "K hits spread evenly over N steps, as a Euclidean rhythm."@en ;
+	rdfs:label "euclid term"@en ;
+	rdfs:seeAlso ns:EuclideanRhythm ;
+	rdfs:subClassOf ns:PatternTerm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#EuclidTerm> ;
+	ns:status "in-development" .
+ns:EuclideanRhythm a owl:Class ;
+	rdfs:comment "K pulses spread as evenly as possible over N steps, then rotated."@en ;
+	rdfs:label "Euclidean rhythm"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#EuclideanRhythm> .
+ns:Fork a owl:Class ;
+	rdfs:comment "A track made by changing another track. It names what it was forked from, and so its credits and licence trace back."@en ;
+	rdfs:label "fork"@en ;
+	rdfs:subClassOf ns:TrackObject ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Fork> ;
+	ns:status "in-development" .
+ns:FormantVoice a owl:Class ;
+	rdfs:comment "A synthesised voice built from formants, the resonances that make vowels. It can sing a vocal line with no recorded voice involved."@en ;
+	rdfs:label "formant voice"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#FormantVoice> ;
+	ns:status "stable" .
+ns:Freeze a owl:Class ;
+	rdfs:comment "A granular effect that holds one moment of a deck's sound and stretches it into a sustained texture."@en ;
+	rdfs:label "freeze"@en ;
+	rdfs:subClassOf ns:AudioEffect ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Freeze> ;
+	ns:status "stable" .
+ns:Genre a owl:Class ;
+	rdfs:comment "A style the sequencer can generate a whole track in. Each carries the defaults that make it recognisable: tempo, scale, drum rhythms, groove, feel."@en ;
+	rdfs:label "Genre"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Genre> .
+ns:GenreFamily a owl:Class ;
+	rdfs:comment "A group of genres that share song structures and section energy: edm, song, jazz, chill."@en ;
+	rdfs:label "Genre family"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#GenreFamily> .
+ns:Groove a owl:Class ;
+	rdfs:comment "How the bass line locks to the drums."@en ;
+	rdfs:label "Groove"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Groove> .
+ns:GroupTerm a owl:Class ;
+	rdfs:comment "Several terms squeezed into the time of one step."@en ;
+	rdfs:label "group"@en ;
+	rdfs:subClassOf ns:PatternTerm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#GroupTerm> ;
+	ns:status "in-development" .
+ns:HistoryBuffer a owl:Class ;
+	rdfs:comment "A rolling memory of the last seconds a deck played. Capture-to-loop cuts a loop out of it after the fact."@en ;
+	rdfs:label "history buffer"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#HistoryBuffer> ;
+	ns:status "stable" .
+ns:HitTerm a owl:Class ;
+	rdfs:comment "A step that sounds."@en ;
+	rdfs:label "hit"@en ;
+	rdfs:subClassOf ns:PatternTerm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#HitTerm> ;
+	ns:status "in-development" .
+ns:ImportLine a owl:Class ;
+	rdfs:comment "Brings in another program by CID. Pinning by content identifier means the imported text can never change under the importer."@en ;
+	rdfs:label "import line"@en ;
+	rdfs:subClassOf ns:ProgramLine ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ImportLine> ;
+	ns:categoricalReading concept:open-net-cospan ;
+	ns:status "in-development" .
+ns:InsertEffect a owl:Class ;
+	rdfs:comment "An effect placed in a deck's signal path, so all of the deck's sound passes through it."@en ;
+	rdfs:label "insert effect"@en ;
+	rdfs:subClassOf ns:AudioEffect ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#InsertEffect> ;
+	ns:status "stable" .
+ns:Instrument a owl:Class ;
+	rdfs:comment "A named sound the synth engine can play."@en ;
+	rdfs:label "Instrument"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Instrument> .
+ns:InstrumentRole a owl:Class ;
+	rdfs:comment "The job a track does in the mix: kick, snare, hihat, clap, bass, melody, harmony, arp."@en ;
+	rdfs:label "Instrument role"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#InstrumentRole> .
+ns:KeyDetection a owl:Class ;
+	rdfs:comment "Finds the musical key of audio and reports it as a Camelot code, which says which keys mix well together."@en ;
+	rdfs:label "key detection"@en ;
+	rdfs:subClassOf ns:Analysis ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#KeyDetection> ;
+	ns:status "stable" .
+ns:LetLine a owl:Class ;
+	rdfs:comment "Binds a name to a value or pattern for use further down the program."@en ;
+	rdfs:label "let line"@en ;
+	rdfs:subClassOf ns:ProgramLine ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LetLine> ;
+	ns:status "in-development" .
+ns:License a owl:Class ;
+	rdfs:comment "The terms a track is shared under."@en ;
+	rdfs:label "licence"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#License> ;
+	ns:status "in-development" .
+ns:Loop a owl:Class ;
+	rdfs:comment "A short stretch of music that repeats cleanly."@en ;
+	rdfs:label "loop"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Loop> ;
+	ns:status "stable" .
+ns:LoopSet a owl:Class ;
+	rdfs:comment "A collection of loops, either curated by hand or generated from a seed."@en ;
+	rdfs:label "loop set"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LoopSet> ;
+	ns:status "stable" .
+ns:MacroDefinition a owl:Class ;
+	rdfs:comment "A parameterised macro. It is total: a macro cannot call itself, directly or through others, so expansion always ends. Repetition is written repeat N."@en ;
+	rdfs:label "def (macro definition)"@en ;
+	rdfs:subClassOf ns:ProgramLine ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#MacroDefinition> ;
+	ns:categoricalReading concept:open-net-cospan ;
+	ns:status "in-development" .
+ns:Mashup a owl:Class ;
+	rdfs:comment "Stems of different tracks played together, matched in key and tempo."@en ;
+	rdfs:label "mashup"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Mashup> ;
+	ns:status "stable" .
+ns:MelodyRing a owl:Class ;
+	rdfs:comment "The same ring, with a note binding on every non-rest step: a melody, bass line or arpeggio written out as a cycle."@en ;
+	rdfs:label "Melody ring"@en ;
+	rdfs:subClassOf ns:EngineNet ;
+	skos:closeMatch pflow:PetriNet ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#MelodyRing> .
+ns:MusicConcept a owl:Class ;
+	rdfs:comment "Root of everything this ontology describes about music."@en ;
+	rdfs:label "Music concept"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#MusicConcept> .
+ns:NetCID a owl:Class ;
+	rdfs:comment "The content identifier of the Petri net one deck runs, in pflow's canonical net form. Two decks with equal nets have equal NetCIDs whatever program produced them."@en ;
+	rdfs:label "net CID"@en ;
+	rdfs:seeAlso pflow:modelCID ;
+	rdfs:subClassOf ns:ContentId ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#NetCID> ;
+	ns:status "in-development" .
+ns:NotesSegment a owl:Class ;
+	rdfs:comment "Free text riding on a share link outside the seal. Editing it does not change the program's CID."@en ;
+	rdfs:label "notes segment"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#NotesSegment> ;
+	ns:status "in-development" .
+ns:PartLine a owl:Class ;
+	rdfs:comment "A line that names a part (drums, bass, lead) and gives it a pattern of terms to play."@en ;
+	rdfs:label "part line"@en ;
+	rdfs:subClassOf ns:ProgramLine ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#PartLine> ;
+	ns:categoricalReading concept:monoidal-product ;
+	ns:status "in-development" .
+ns:PatternTerm a owl:Class ;
+	rdfs:comment "One element of a part's pattern."@en ;
+	rdfs:label "pattern term"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#PatternTerm> ;
+	ns:status "in-development" .
+ns:PatternTransform a owl:Class ;
+	rdfs:comment "A function from patterns to patterns, such as transpose or reverse. Transforms compose and have an identity, so they form a monoid."@en ;
+	rdfs:label "pattern transform"@en ;
+	rdfs:subClassOf ns:EngineConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#PatternTransform> ;
+	ns:status "in-development" .
+ns:PerformMove a owl:Class ;
+	rdfs:comment "A gesture the app carries out for the DJ: a timed change to one or both decks."@en ;
+	rdfs:label "perform move"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#PerformMove> ;
+	ns:status "stable" .
+ns:Program a owl:Class ;
+	rdfs:subClassOf ns:MusicConcept ;
+	skos:closeMatch pflow:PetriNet ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Program> ;
+	ns:status "in-development" .
+ns:ProgramCID a owl:Class ;
+	rdfs:comment "The content identifier of a program's canonical text."@en ;
+	rdfs:label "program CID"@en ;
+	rdfs:subClassOf ns:ContentId ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ProgramCID> ;
+	ns:status "in-development" .
+ns:ProgramLine a owl:Class ;
+	rdfs:label "program line"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ProgramLine> ;
+	ns:status "in-development" .
+ns:Queue a owl:Class ;
+	rdfs:comment "The segments waiting to play next on a deck."@en ;
+	rdfs:label "queue"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Queue> ;
+	ns:status "stable" .
+ns:RestTerm a owl:Class ;
+	rdfs:comment "A step that is silent."@en ;
+	rdfs:label "rest"@en ;
+	rdfs:subClassOf ns:PatternTerm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#RestTerm> ;
+	ns:status "in-development" .
+ns:RhythmRing a owl:Class ;
+	rdfs:comment "N places in a cycle, one token circulating, one transition per step; transitions at pulse positions carry a note binding, the rest are silent. Realises a Euclidean rhythm."@en , "Realised as a cycle of places and transitions with one token; the cycle makes it a state machine in pflow's terms."@en ;
+	rdfs:label "Rhythm ring"@en ;
+	rdfs:seeAlso pflow:PetriNet ;
+	rdfs:subClassOf ns:EngineNet ;
+	skos:closeMatch pflow:PetriNet ;
+	skos:scopeNote "A rhythm ring is a state machine in pflow's sense: every transition has one input place and one output place, and the net holds exactly one token."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#RhythmRing> .
+ns:Scale a owl:Class ;
+	rdfs:comment "A set of pitch-class offsets in semitones from a root."@en ;
+	rdfs:label "Scale"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Scale> .
+ns:SectionBlock a owl:Class ;
+	rdfs:comment "A named group of lines that plays as one section of the piece. Unrelated to ns:SongSection, which is a genre-level template slot; a section block is whatever the author wrote."@en ;
+	rdfs:label "section block"@en ;
+	rdfs:subClassOf ns:ProgramLine ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SectionBlock> ;
+	ns:status "in-development" .
+ns:SectionProfile a owl:Class ;
+	rdfs:comment "What a section means in one family: which roles play and how much energy it carries."@en ;
+	rdfs:label "Section profile"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SectionProfile> .
+ns:SectionSlot a owl:Class ;
+	rdfs:comment "One numbered place in a song structure, filled by a section."@en ;
+	rdfs:label "Section slot"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SectionSlot> .
+ns:Segment a owl:Class ;
+	rdfs:comment "One stretch of a set list: a track or loop and how long it plays."@en ;
+	rdfs:label "segment"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Segment> ;
+	ns:status "stable" .
+ns:SetList a owl:Class ;
+	rdfs:comment "A plan for a DJ set: an ordered list of segments."@en ;
+	rdfs:label "set list"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SetList> ;
+	ns:status "stable" .
+ns:SetRecording a owl:Class ;
+	rdfs:comment "A recording of a performed set, identified by a CID over its tracklist."@en ;
+	rdfs:label "set recording"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SetRecording> ;
+	ns:status "stable" .
+ns:ShareLink a owl:Class ;
+	rdfs:comment "A URL that carries a whole track in itself: the program's CID and its deflated canonical text sit in the fragment, so opening the link needs no server lookup and the text can be checked against the CID. May include an author signature, and an unsealed notes segment that is not covered by the seal."@en ;
+	rdfs:label "share link"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ShareLink> ;
+	ns:status "in-development" .
+ns:SongSection a owl:Class ;
+	rdfs:comment "A named stretch of a song: intro, verse, drop and so on."@en ;
+	rdfs:label "Song section"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SongSection> .
+ns:SongStructure a owl:Class ;
+	rdfs:comment "An ordered template of sections for one genre family and length class."@en ;
+	rdfs:label "Song structure"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SongStructure> .
+ns:Stem a owl:Class ;
+	rdfs:comment "One separated part of a mix."@en ;
+	rdfs:label "stem"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Stem> ;
+	ns:status "in-development" .
+ns:StemSeparation a owl:Class ;
+	rdfs:comment "Splits a mix into stems (drums, bass, vocals, other) with a port of the Demucs model."@en ;
+	rdfs:label "stem separation"@en ;
+	rdfs:subClassOf ns:Analysis ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#StemSeparation> ;
+	ns:status "in-development" .
+ns:TimingWord a owl:Class ;
+	rdfs:comment "A phrase that says when a change happens: at a bar, on the next phrase, every N bars, for N bars, or as a ramp."@en ;
+	rdfs:label "timing word"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#TimingWord> ;
+	ns:status "in-development" .
+ns:TrackObject a owl:Class ;
+	rdfs:comment "A published track: a program plus the rights and provenance that go with it."@en ;
+	rdfs:label "track object"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#TrackObject> ;
+	ns:status "in-development" .
+ns:Visibility a owl:Class ;
+	rdfs:comment "Whether a track is listed for anyone or only for those with its link."@en ;
+	rdfs:label "visibility"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Visibility> ;
+	ns:status "in-development" .
+ns:VocalLine a owl:Class ;
+	rdfs:comment "Typed lyrics turned into phonemes and notes for a formant voice to sing. The phoneme path uses CC0 data only."@en ;
+	rdfs:label "vocal line"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#VocalLine> ;
+	ns:status "stable" .
+ns:Vocoder a owl:Class ;
+	rdfs:comment "An effect that imposes the spectral shape of one signal (the modulator, usually a voice) onto another (the carrier, usually a synth or a deck)."@en ;
+	rdfs:label "vocoder"@en ;
+	rdfs:subClassOf ns:AudioEffect ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Vocoder> ;
+	ns:status "stable" .
+ns:VocoderInput a owl:Class ;
+	rdfs:comment "A signal fed into a vocoder, as modulator or as carrier."@en ;
+	rdfs:label "vocoder input"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#VocoderInput> ;
+	ns:status "stable" .
+ns:VocoderInstance a owl:Class ;
+	rdfs:comment "One running copy of a vocoder, with its own modulator, carrier and settings."@en ;
+	rdfs:label "vocoder instance"@en ;
+	rdfs:subClassOf ns:DjConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#VocoderInstance> ;
+	ns:status "stable" .
+ns:activeRole a owl:ObjectProperty ;
+	rdfs:domain ns:SectionProfile ;
+	rdfs:label "active role"@en ;
+	rdfs:range ns:InstrumentRole ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#activeRole> .
+ns:actsOn a owl:ObjectProperty ;
+	rdfs:domain ns:ControlVerb ;
+	rdfs:label "acts on"@en ;
+	rdfs:range ns:ControlNoun ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#actsOn> .
+ns:arpInstrument a owl:ObjectProperty ;
+	rdfs:comment "MIDI channel 5."@en ;
+	rdfs:label "arp instrument"@en ;
+	rdfs:subPropertyOf ns:usesInstrument ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#arpInstrument> .
+ns:author a owl:DatatypeProperty ;
+	rdfs:domain ns:TrackObject ;
+	rdfs:label "author"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#author> ;
+	ns:status "in-development" .
+ns:bars prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#bars> .
+ns:bassDensity a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "bass density"@en ;
+	rdfs:range xsd:decimal ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#bassDensity> .
+ns:bassDuration a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "bass note length"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#bassDuration> .
+ns:bassInstrument a owl:ObjectProperty ;
+	rdfs:comment "MIDI channel 6."@en ;
+	rdfs:label "bass instrument"@en ;
+	rdfs:subPropertyOf ns:usesInstrument ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#bassInstrument> .
+ns:batchesVerb a owl:ObjectProperty ;
+	rdfs:domain ns:Batch ;
+	rdfs:label "batches verb"@en ;
+	rdfs:range ns:ControlVerb ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#batchesVerb> .
+ns:beatscriptVoice prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#beatscriptVoice> .
+ns:bpm a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "Beats per minute the generator starts at. Not a rule of the genre."@en ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "default tempo"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#bpm> .
+ns:callResponse a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "call and response"@en ;
+	rdfs:range xsd:boolean ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#callResponse> .
+ns:camelot a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The key on the Camelot wheel, such as 8A."@en ;
+	rdfs:domain ns:Program ;
+	rdfs:label "Camelot code"@en ;
+	rdfs:range xsd:string ;
+	rdfs:seeAlso concept:camelot-wheel ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#camelot> ;
+	ns:status "in-development" .
+ns:canonicalText a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The program in canonical form."@en ;
+	rdfs:domain ns:Program ;
+	rdfs:label "canonical text"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#canonicalText> ;
+	ns:status "in-development" .
+ns:capturesLoop a owl:ObjectProperty ;
+	rdfs:domain ns:HistoryBuffer ;
+	rdfs:label "captures loop"@en ;
+	rdfs:range ns:Loop ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#capturesLoop> .
+ns:categoricalReading a owl:ObjectProperty ;
+	rdfs:comment "The notion from category theory that this construct is an instance of."@en ;
+	rdfs:domain ns:MusicConcept ;
+	rdfs:label "categorical reading"@en ;
+	rdfs:range ns:CategoricalConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#categoricalReading> ;
+	ns:status "in-development" .
+ns:chordCount a owl:DatatypeProperty ;
+	rdfs:domain ns:ChordProgression ;
+	rdfs:label "chord count"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#chordCount> .
+ns:collectionKind a owl:DatatypeProperty ;
+	rdfs:comment "\"curated\" (picked by hand) or \"seeded\" (generated from a seed)."@en ;
+	rdfs:domain ns:LoopSet ;
+	rdfs:label "collection kind"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#collectionKind> .
+ns:defaultGroove a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "default groove"@en ;
+	rdfs:range ns:Groove ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#defaultGroove> .
+ns:defaultScale a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "default scale"@en ;
+	rdfs:range ns:Scale ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#defaultScale> .
+ns:degrees a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "Scale degree of each chord's root, counted from 1, space separated."@en ;
+	rdfs:domain ns:ChordProgression ;
+	rdfs:label "degrees"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#degrees> .
+ns:drumFills a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "drum fills"@en ;
+	rdfs:range xsd:boolean ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#drumFills> .
+ns:drumKit a owl:ObjectProperty ;
+	rdfs:comment "MIDI channel 10."@en ;
+	rdfs:label "drum kit"@en ;
+	rdfs:subPropertyOf ns:usesInstrument ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#drumKit> .
+ns:drumRhythm a owl:ObjectProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "drum rhythm"@en ;
+	rdfs:range ns:EuclideanRhythm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#drumRhythm> .
+ns:durationVariation a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "duration variation"@en ;
+	rdfs:range xsd:decimal ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#durationVariation> .
+ns:energy a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "Target loudness and intensity of the section, 0 to 1."@en ;
+	rdfs:domain ns:SectionProfile ;
+	rdfs:label "energy"@en ;
+	rdfs:range xsd:decimal ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#energy> .
+ns:filterOpen a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "How open the filter is in the section, 0 (closed) to 1 (open)."@en ;
+	rdfs:domain ns:SectionProfile ;
+	rdfs:label "filter openness"@en ;
+	rdfs:range xsd:decimal ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#filterOpen> .
+ns:forFamily a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:label "for family"@en ;
+	rdfs:range ns:GenreFamily ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#forFamily> .
+ns:forRole a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:label "for role"@en ;
+	rdfs:range ns:InstrumentRole ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#forRole> .
+ns:forkedFrom a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:Fork ;
+	rdfs:label "forked from"@en ;
+	rdfs:range ns:TrackObject ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#forkedFrom> ;
+	ns:status "in-development" .
+ns:genreId a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The name the generator and its API use for this genre."@en ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "genre id"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#genreId> .
+ns:ghostNotes a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "ghost notes"@en ;
+	rdfs:range xsd:decimal ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ghostNotes> .
+ns:hasAnswer a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:ABPair ;
+	rdfs:label "has answer"@en ;
+	rdfs:range ns:Loop ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasAnswer> .
+ns:hasCall a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:ABPair ;
+	rdfs:label "has call"@en ;
+	rdfs:range ns:Loop ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasCall> .
+ns:hasCarrier a owl:ObjectProperty ;
+	rdfs:domain ns:Vocoder ;
+	rdfs:label "has carrier"@en ;
+	rdfs:range ns:VocoderInput ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasCarrier> .
+ns:hasCredit a owl:ObjectProperty ;
+	rdfs:domain ns:TrackObject ;
+	rdfs:label "has credit"@en ;
+	rdfs:range ns:Credit ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasCredit> ;
+	ns:status "in-development" .
+ns:hasDeck a owl:ObjectProperty ;
+	rdfs:domain ns:Program ;
+	rdfs:label "has deck"@en ;
+	rdfs:range ns:Deck ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasDeck> ;
+	ns:status "in-development" .
+ns:hasDrumVariant a owl:ObjectProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "has drum variant"@en ;
+	rdfs:range ns:DrumVariant ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasDrumVariant> .
+ns:hasEnding a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:Program ;
+	rdfs:label "has ending"@en ;
+	rdfs:range ns:Ending ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasEnding> ;
+	ns:status "in-development" .
+ns:hasInstance a owl:ObjectProperty ;
+	rdfs:domain ns:Vocoder ;
+	rdfs:label "has instance"@en ;
+	rdfs:range ns:VocoderInstance ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasInstance> .
+ns:hasLine a owl:ObjectProperty ;
+	rdfs:domain ns:Program ;
+	rdfs:label "has line"@en ;
+	rdfs:range ns:ProgramLine ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasLine> ;
+	ns:status "in-development" .
+ns:hasLoop a owl:ObjectProperty ;
+	rdfs:domain ns:LoopSet ;
+	rdfs:label "has loop"@en ;
+	rdfs:range ns:Loop ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasLoop> .
+ns:hasModulator a owl:ObjectProperty ;
+	rdfs:domain ns:Vocoder ;
+	rdfs:label "has modulator"@en ;
+	rdfs:range ns:VocoderInput ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasModulator> .
+ns:hasNotes a owl:ObjectProperty ;
+	rdfs:domain ns:ShareLink ;
+	rdfs:label "has notes"@en ;
+	rdfs:range ns:NotesSegment ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasNotes> ;
+	ns:status "in-development" .
+ns:hasProgression a owl:ObjectProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "has progression"@en ;
+	rdfs:range ns:ChordProgression ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasProgression> .
+ns:hasSegment a owl:ObjectProperty ;
+	rdfs:domain ns:SetList ;
+	rdfs:label "has segment"@en ;
+	rdfs:range ns:Segment ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasSegment> .
+ns:hasSignature a owl:ObjectProperty ;
+	rdfs:domain ns:ShareLink ;
+	rdfs:label "has signature"@en ;
+	rdfs:range ns:AuthorSignature ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasSignature> ;
+	ns:status "in-development" .
+ns:hasSlot a owl:ObjectProperty ;
+	rdfs:domain ns:SongStructure ;
+	rdfs:label "has slot"@en ;
+	rdfs:range ns:SectionSlot ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasSlot> .
+ns:hihatRhythm a owl:ObjectProperty ;
+	rdfs:label "hihat rhythm"@en ;
+	rdfs:subPropertyOf ns:drumRhythm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hihatRhythm> .
+ns:hitsAdd a owl:DatatypeProperty ;
+	rdfs:domain ns:DrumVariant ;
+	rdfs:label "pulses added"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hitsAdd> .
+ns:hitsMul a owl:DatatypeProperty ;
+	rdfs:domain ns:DrumVariant ;
+	rdfs:label "pulse multiplier"@en ;
+	rdfs:range xsd:decimal ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hitsMul> .
+ns:humanize a owl:DatatypeProperty ;
+	rdfs:comment "Amount of random timing and velocity wobble."@en ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "humanize"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#humanize> .
+ns:importsProgram a owl:ObjectProperty ;
+	rdfs:domain ns:ImportLine ;
+	rdfs:label "imports program"@en ;
+	rdfs:range ns:Program ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#importsProgram> ;
+	ns:status "in-development" .
+ns:inFamily a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "in family"@en ;
+	rdfs:range ns:GenreFamily ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#inFamily> .
+ns:inStructure a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:SectionSlot ;
+	rdfs:label "in structure"@en ;
+	rdfs:range ns:SongStructure ;
+	owl:inverseOf ns:hasSlot ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#inStructure> .
+ns:intervals a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "Semitone offsets from the root, space separated."@en ;
+	rdfs:domain ns:Scale ;
+	rdfs:label "intervals"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#intervals> .
+ns:isDefaultLicense a owl:DatatypeProperty ;
+	rdfs:domain ns:License ;
+	rdfs:label "is default licence"@en ;
+	rdfs:range xsd:boolean ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#isDefaultLicense> ;
+	ns:status "in-development" .
+ns:keyScale a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:Program ;
+	rdfs:label "key scale"@en ;
+	rdfs:range ns:Scale ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#keyScale> ;
+	ns:status "in-development" .
+ns:keyTonic a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "Pitch class the program is in, such as F or A."@en ;
+	rdfs:domain ns:Program ;
+	rdfs:label "key tonic"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#keyTonic> ;
+	ns:status "in-development" .
+ns:kickRhythm a owl:ObjectProperty ;
+	rdfs:label "kick rhythm"@en ;
+	rdfs:subPropertyOf ns:drumRhythm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#kickRhythm> .
+ns:license a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The licence the track is shared under. The default is CC0-1.0."@en ;
+	rdfs:domain ns:TrackObject ;
+	rdfs:label "licence"@en ;
+	rdfs:range ns:License ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#license> ;
+	ns:status "in-development" .
+ns:liftedThrough a owl:ObjectProperty ;
+	rdfs:comment "The functor a transform on single notes is lifted through to act on whole patterns."@en ;
+	rdfs:domain ns:PatternTransform ;
+	rdfs:label "lifted through"@en ;
+	rdfs:range ns:CategoricalConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#liftedThrough> ;
+	ns:status "in-development" .
+ns:linksTrack a owl:ObjectProperty ;
+	rdfs:domain ns:ShareLink ;
+	rdfs:label "links track"@en ;
+	rdfs:range ns:TrackObject ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#linksTrack> ;
+	ns:status "in-development" .
+ns:lyrics a owl:DatatypeProperty ;
+	rdfs:comment "The typed text that is converted to phonemes."@en ;
+	rdfs:domain ns:VocalLine ;
+	rdfs:label "lyrics"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#lyrics> .
+ns:maxBpm prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#maxBpm> .
+ns:melodyDensity a owl:DatatypeProperty ;
+	rdfs:comment "Share of melody steps that sound rather than rest, 0 to 1."@en ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "melody density"@en ;
+	rdfs:range xsd:decimal ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#melodyDensity> .
+ns:melodyDuration a owl:DatatypeProperty ;
+	rdfs:comment "Note length in milliseconds."@en ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "melody note length"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#melodyDuration> .
+ns:melodyInstrument a owl:ObjectProperty ;
+	rdfs:comment "MIDI channel 4."@en ;
+	rdfs:label "melody instrument"@en ;
+	rdfs:subPropertyOf ns:usesInstrument ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#melodyInstrument> .
+ns:midiNote a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:domain ns:EuclideanRhythm ;
+	rdfs:label "MIDI note"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#midiNote> .
+ns:minBpm prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#minBpm> .
+ns:modalInterchange a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "modal interchange"@en ;
+	rdfs:range xsd:decimal ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#modalInterchange> .
+ns:netCid a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The NetCID of this deck's net, as its text form."@en ;
+	rdfs:domain ns:Deck ;
+	rdfs:label "net CID"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#netCid> ;
+	ns:status "in-development" .
+ns:normalisedFrom a owl:ObjectProperty ;
+	rdfs:domain ns:CanonicalForm ;
+	rdfs:label "normalised from"@en ;
+	rdfs:range ns:Program ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#normalisedFrom> ;
+	ns:status "in-development" .
+ns:noteCount a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:domain ns:Scale ;
+	rdfs:label "note count"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#noteCount> .
+ns:ofGenre a owl:ObjectProperty ;
+	rdfs:comment "A genre the program belongs to. A program may name more than one when it sits between two."@en ;
+	rdfs:domain ns:Program ;
+	rdfs:label "of genre"@en ;
+	rdfs:range ns:Genre ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ofGenre> ;
+	ns:status "in-development" .
+ns:ofProgram a owl:ObjectProperty ;
+	rdfs:domain ns:TrackObject ;
+	rdfs:label "of program"@en ;
+	rdfs:range ns:Program ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ofProgram> ;
+	ns:status "in-development" .
+ns:ofSection a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:label "of section"@en ;
+	rdfs:range ns:SongSection ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ofSection> .
+ns:polyrhythm a owl:DatatypeProperty ;
+	rdfs:comment "Step count of an extra ring that runs against the main one."@en ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "polyrhythm"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#polyrhythm> .
+ns:position a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:domain ns:SectionSlot ;
+	rdfs:label "position"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#position> .
+ns:producesStem a owl:ObjectProperty ;
+	rdfs:domain ns:StemSeparation ;
+	rdfs:label "produces stem"@en ;
+	rdfs:range ns:Stem ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#producesStem> .
+ns:programCid a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The program's ProgramCID, as its text form."@en ;
+	rdfs:domain ns:Program ;
+	rdfs:label "program CID"@en ;
+	rdfs:range xsd:string ;
+	rdfs:seeAlso pflow:modelCID ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#programCid> ;
+	ns:status "in-development" .
+ns:pulses a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:domain ns:EuclideanRhythm ;
+	rdfs:label "pulses"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#pulses> .
+ns:queuesSegment a owl:ObjectProperty ;
+	rdfs:domain ns:Queue ;
+	rdfs:label "queues segment"@en ;
+	rdfs:range ns:Segment ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#queuesSegment> .
+ns:reachesVerb a owl:ObjectProperty ;
+	rdfs:domain ns:DoLine ;
+	rdfs:label "reaches verb"@en ;
+	rdfs:range ns:ControlVerb ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#reachesVerb> ;
+	ns:status "in-development" .
+ns:recordsSetList a owl:ObjectProperty ;
+	rdfs:domain ns:SetRecording ;
+	rdfs:label "records set list"@en ;
+	rdfs:range ns:SetList ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#recordsSetList> .
+ns:rootNote a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "MIDI note number the scale is built on."@en ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "root note"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#rootNote> .
+ns:rotation a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:domain ns:EuclideanRhythm ;
+	rdfs:label "rotation"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#rotation> .
+ns:rotationAdd a owl:DatatypeProperty ;
+	rdfs:domain ns:DrumVariant ;
+	rdfs:label "rotation added"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#rotationAdd> .
+ns:sealsProgram a owl:ObjectProperty ;
+	rdfs:comment "The program whose CID and canonical text the link carries."@en ;
+	rdfs:domain ns:ShareLink ;
+	rdfs:label "seals program"@en ;
+	rdfs:range ns:Program ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#sealsProgram> ;
+	ns:status "in-development" .
+ns:sectionCount a owl:DatatypeProperty ;
+	rdfs:domain ns:SongStructure ;
+	rdfs:label "section count"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#sectionCount> .
+ns:snareRhythm a owl:ObjectProperty ;
+	rdfs:label "snare rhythm"@en ;
+	rdfs:subPropertyOf ns:drumRhythm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#snareRhythm> .
+ns:status a owl:AnnotationProperty ;
+	rdfs:comment "Maturity of a term's subject in the apps: \"stable\" (shipped) or \"in-development\" (on an unmerged branch; the definition may change)."@en ;
+	rdfs:label "status"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#status> .
+ns:steps a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:domain ns:EuclideanRhythm ;
+	rdfs:label "steps"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#steps> .
+ns:stepsPerChord a owl:DatatypeProperty ;
+	rdfs:domain ns:ChordProgression ;
+	rdfs:label "steps per chord"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#stepsPerChord> .
+ns:sungBy a owl:ObjectProperty ;
+	rdfs:domain ns:VocalLine ;
+	rdfs:label "sung by"@en ;
+	rdfs:range ns:FormantVoice ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#sungBy> .
+ns:swing a owl:DatatypeProperty ;
+	rdfs:comment "How far off-beats are pushed late, 0 (straight) to about 60 (heavy)."@en ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "swing"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#swing> .
+ns:syncopation a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "syncopation"@en ;
+	rdfs:range xsd:decimal ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#syncopation> .
+ns:templateKind a owl:DatatypeProperty ;
+	rdfs:comment "minimal, standard, extended, ab, drop, build or jam."@en ;
+	rdfs:domain ns:SongStructure ;
+	rdfs:label "template kind"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#templateKind> .
+ns:tempoBpm a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "Beats per minute the program sets. Distinct from ns:bpm, which is a genre's default."@en ;
+	rdfs:domain ns:Program ;
+	rdfs:label "program tempo"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#tempoBpm> ;
+	ns:status "in-development" .
+ns:tensionCurve a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "tension curve"@en ;
+	rdfs:range xsd:boolean ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#tensionCurve> .
+ns:timedBy a owl:ObjectProperty ;
+	rdfs:domain ns:ProgramLine ;
+	rdfs:label "timed by"@en ;
+	rdfs:range ns:TimingWord ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#timedBy> ;
+	ns:status "in-development" .
+ns:tracklistCid a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "Content identifier of the recording's tracklist."@en ;
+	rdfs:domain ns:SetRecording ;
+	rdfs:label "tracklist CID"@en ;
+	rdfs:range xsd:string ;
+	rdfs:seeAlso pflow:modelCID ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#tracklistCid> .
+ns:typicalArp prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#typicalArp> .
+ns:typicalBass prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#typicalBass> .
+ns:typicalInstrument prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#typicalInstrument> .
+ns:typicalKit prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#typicalKit> .
+ns:typicalMelody prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#typicalMelody> .
+ns:usesInstrument a owl:ObjectProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "uses instrument"@en ;
+	rdfs:range ns:Instrument ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#usesInstrument> .
+ns:usesStem a owl:ObjectProperty ;
+	rdfs:domain ns:Mashup ;
+	rdfs:label "uses stem"@en ;
+	rdfs:range ns:Stem ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#usesStem> .
+ns:usesTerm a owl:ObjectProperty ;
+	rdfs:domain ns:PartLine ;
+	rdfs:label "uses term"@en ;
+	rdfs:range ns:PatternTerm ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#usesTerm> ;
+	ns:status "in-development" .
+ns:variantLabel a owl:DatatypeProperty ;
+	rdfs:domain ns:DrumVariant ;
+	rdfs:label "variant label"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#variantLabel> .
+ns:visibility a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:domain ns:TrackObject ;
+	rdfs:label "visibility"@en ;
+	rdfs:range ns:Visibility ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#visibility> ;
+	ns:status "in-development" .
+ns:walkingBass a owl:DatatypeProperty ;
+	rdfs:domain ns:Genre ;
+	rdfs:label "walking bass"@en ;
+	rdfs:range xsd:boolean ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#walkingBass> .
+[] a owl:AllDisjointClasses ;
+	owl:members ( ns:Program ns:ProgramLine ns:PatternTerm ns:TimingWord ns:Ending ns:CanonicalForm ns:Deck ns:ContentId ns:ShareLink ns:AuthorSignature ns:NotesSegment ns:TrackObject ns:License ns:Visibility ns:Credit ns:Genre ns:Scale ) .
+[] a owl:AllDisjointClasses ;
+	owl:members ( ns:Genre ns:GenreFamily ns:Scale ns:Groove ns:InstrumentRole ns:Instrument ns:SongSection ns:SongStructure ns:SectionSlot ns:SectionProfile ns:EuclideanRhythm ns:ChordProgression ns:DrumVariant ) .

@@ -5,6 +5,5 @@
 # Columns are separated by one TAB. Add a line only for history or attribution, never for a link or data a reader follows.
 #
 # where	text	why
-/ontology/	Derived from the bitwrap ontology 0.2.0 (ontology.bitwrap.io)	attribution: the fork's origin, as text
-/ontology/	<code>https://ontology.bitwrap.io/genre/techno</code>	attribution: the page shows what a prov:wasDerivedFrom link names
+/ontology/	<code>https://ontology.bitwrap.io/genre/techno</code>	attribution: the docs page, and a term's page, show what its prov:wasDerivedFrom link names, as text
 /context/v1.jsonld	"bw": "https://ontology.bitwrap.io/ns#"	legacy: the v1 @context is published and immutable (documents made before 2026-11-23 name it); nothing new names v1

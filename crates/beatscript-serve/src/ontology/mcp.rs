@@ -17,7 +17,7 @@ const MCP_MAX_ROWS: usize = 200;
 /// The glossary-term namespaces with a page of their own, by URL path (`termBases`).
 pub const TERM_BASES: [&str; 11] = ["genre", "family", "scale", "groove", "section", "structure", "instrument", "role", "rhythm", "concept", "program"];
 
-pub const INSTRUCTIONS: &str = "Read-only access to the BeatScript ontology (https://beatscript.app/ontology/ns#), derived from the bitwrap ontology 0.2.0: genres, scales, grooves, song sections, instruments, Euclidean rhythms, Markov melody, the Petri-net engine concepts, and the BeatScript language's own terms (grammar productions, keywords, voices, kits, control nouns and verbs, MCP tools). Queries run over the materialized graph and are capped at 1000 rows and 5 seconds.";
+pub const INSTRUCTIONS: &str = "Read-only access to the BeatScript ontology (https://beatscript.app/ontology/ns#), the one home of BeatScript's music terms (every term the bitwrap ontology had lives here now; describe_term takes an old bitwrap IRI and answers for its term here): genres, scales, grooves, song sections, instruments, Euclidean rhythms, Markov melody, the Petri-net engine concepts, and the BeatScript language's own terms (grammar productions, keywords, voices, kits, control nouns and verbs, MCP tools). Queries run over the materialized graph and are capped at 1000 rows and 5 seconds.";
 
 fn str_prop(desc: &str) -> Value {
     json!({"description": desc, "type": "string"})
@@ -289,8 +289,31 @@ fn go_title(s: &str) -> String {
 }
 
 /// `describeIRIs`: a name or IRI as the IRIs worth describing, only ever in the ontology's own namespaces.
+/// `ontology/bitwrap-map.tsv`: a bitwrap IRI -> its IRI here (the bitwrap rows that are not dropped).
+fn bitwrap_map() -> &'static std::collections::HashMap<&'static str, &'static str> {
+    static M: std::sync::OnceLock<std::collections::HashMap<&'static str, &'static str>> = std::sync::OnceLock::new();
+    M.get_or_init(|| {
+        include_str!("../../ontology/bitwrap-map.tsv")
+            .lines()
+            .filter(|l| l.starts_with("bitwrap\t"))
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                (f.len() >= 4 && f[3] != "dropped").then(|| (f[1], f[2]))
+            })
+            .collect()
+    })
+}
+
+/// The IRI here of a term of the bitwrap ontology (`https://ontology.bitwrap.io/genre/techno`), if it has one.
+pub fn from_bitwrap(iri: &str) -> Option<&'static str> {
+    bitwrap_map().get(iri).copied()
+}
+
 pub fn describe_iris(term: &str) -> Result<Vec<String>, String> {
     let term = term.trim();
+    if let Some(here) = from_bitwrap(term) {
+        return Ok(vec![here.to_string()]);
+    }
     if term.contains("://") {
         let ok = term.starts_with(&format!("{SITE_BASE}/")) || term.starts_with(NS);
         if !ok || !is_iri_chars(term) {
@@ -378,8 +401,11 @@ mod tests {
         assert_eq!(v.last().unwrap(), "https://beatscript.app/ontology/ns#SongSection");
         assert_eq!(describe_iris("Genre").unwrap().len(), 12);
         assert!(describe_iris("https://example.com/x").is_err());
-        // bitwrap's own IRIs are upstream: the fork describes its own
-        assert!(describe_iris("https://ontology.bitwrap.io/genre/techno").is_err());
+        // a bitwrap IRI is answered for its term here (bitwrap-map.tsv), renamed or merged ones too
+        assert_eq!(describe_iris("https://ontology.bitwrap.io/genre/techno").unwrap(), vec!["https://beatscript.app/ontology/genre/techno"]);
+        assert_eq!(describe_iris("https://ontology.bitwrap.io/concept/grammar-stempo").unwrap(), vec!["https://beatscript.app/ontology/concept/grammar-tempo"]);
+        assert_eq!(describe_iris("https://ontology.bitwrap.io/ns#Genre").unwrap(), vec!["https://beatscript.app/ontology/ns#Genre"]);
+        assert!(describe_iris("https://ontology.bitwrap.io/genre/no-such-genre").is_err());
         assert!(describe_iris("bad;name").is_err());
     }
 }

@@ -1,0 +1,599 @@
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov:  <http://www.w3.org/ns/prov#> .
+@prefix schema: <https://schema.org/> .
+@prefix ns:    <https://beatscript.app/ontology/ns#> .
+@prefix program: <https://beatscript.app/ontology/program/> .
+@prefix concept: <https://beatscript.app/ontology/concept/> .
+@prefix pflow: <https://ontology.pflow.xyz/ns#> .
+
+# Lineage module: how tracks grow from one another. Hand-authored, CC0. Approved by the editor on
+# 2026-12-08 (the bitwrap ontology 0.7.0, with its example CIDs checked in 0.7.1) and written here since BeatScript
+# ontology 0.5.0. Every term is in development.
+#
+# Layered on pflow's lineage core (https://ontology.pflow.xyz/ns#, ns/lineage-core.ttl, stackdump/ontology-pflow-xyz
+# PR #9, unreleased as of 2026-12-09): the generic tree (node, cross, grew-from, fork, edge), verdicts and licence states
+# are pflow's, and each music term here is a subclass or subproperty of its pflow counterpart, never an equivalent
+# (equivalence would put music domains on pflow's nodes); a verdict or licence-state concept is skos:exactMatch its
+# pflow concept. See "on pflow's lineage core" at the end of this file. BeatScript's lineage header lines
+# (#! root:, #! from:, #! variety:, #! verdict:; djlive::tree) and the tree documents beatscript.app serves
+# (/p/<cid>/tree.jsonld, crates/beatscript-serve/src/lineage) write these terms.
+#
+# The words come from a plant. A tree of tracks grows from a ROOT (a BeatScript program or an ACE
+# prompt). STEMS grow from the root and support and yield leaves: the audio takes a model generates
+# and the audio stems split from them. A LEAF is a finished track, a cut you would play. To FORK is
+# to branch from any node to try something different, and a VARIETY is the line of leaves that
+# grows from one fork. A CROSS is a node with more than one parent; a GRAFT attaches one tree's
+# material onto another. A curator's VERDICT (keep, drop, star) prunes the tree.
+#
+# Two ways to say the same edge, as in PROV: a short property from the child to its parent
+# (ns:takeOf, ns:cutOf ...), and, when the edge needs its own facts (what made it, with what
+# settings, what it contributed), a qualified edge (ns:hasEdge, an ns:LineageEdge). Every short
+# property is an ns:grewFrom, which is a prov:wasDerivedFrom; schema.org's isBasedOn is a close match.
+#
+# skos:notation is how BeatScript's lineage header lines spell a term (a header line does not change a
+# program's CID). The language writes every parent edge with one key, from:, and the edge's kind as
+# kind=; the notation of each edge property is that kind (fork, take, split, cut, graft). The notation
+# of ns:inTree is the key root:, and of ns:inVariety and ns:verdict the keys variety: and verdict:.
+#
+# Licences: every node has an effective licence state, inherited down the tree. A node takes the worst
+# state among itself and all its ancestors (see concept:lineage-license-states), so a mix, cross or
+# album with one not-for-distribution track in it is itself not for distribution. A program written for
+# a not-for-distribution node carries the header line #! distribution: none.
+
+# --- the tree ---------------------------------------------------------------
+
+ns:LineageNode a owl:Class ; rdfs:subClassOf ns:MusicConcept ; rdfs:label "lineage node"@en ; ns:status "in-development" ;
+    rdfs:comment "Anything in a tree of tracks: its root, a stem, a leaf, or a node a fork made. A node can be a stored track (an ns:TrackObject) but is never the program or prompt the tree grew from: the root points at those."@en .
+ns:Root a owl:Class ; rdfs:subClassOf ns:LineageNode ; rdfs:label "root"@en ; ns:status "in-development" ;
+    skos:altLabel "mother program"@en ;
+    rdfs:comment "The node a tree of tracks grows from. It is rooted in its origin, usually the mother BeatScript program, and is known by that origin's identifier (ns:originId): the program's CID, or the SHA-256 of an ACE prompt. Not the root note of a chord or scale (ns:rootNote)."@en .
+ns:LineageStem a owl:Class ; rdfs:subClassOf ns:LineageNode ; rdfs:label "stem"@en ; ns:status "in-development" ;
+    skos:altLabel "lineage stem"@en ;
+    rdfs:comment "What grows from a root and supports and yields leaves: an audio take a model generated, and the audio stems split from it. The word keeps its audio sense: a stem split from a take is also an ns:Stem, the separated part of a mix."@en ;
+    skos:scopeNote "ns:Stem (the DJ app's separated part of a mix) is older and narrower; it stays as it was. Use ns:SplitStem for a split stem that sits in a tree, and ns:LineageStem for any stem in the plant sense."@en .
+ns:Take a owl:Class ; rdfs:subClassOf ns:LineageStem ; rdfs:label "take"@en ; ns:status "in-development" ;
+    rdfs:comment "Audio a model generated in one run from a node, usually ACE-Step from a root's program or prompt. Another run with other settings is another take."@en .
+ns:SplitStem a owl:Class ; rdfs:subClassOf ns:LineageStem, ns:Stem ; rdfs:label "split stem"@en ; ns:status "in-development" ;
+    rdfs:comment "One part (drums, bass, vocals, other) split out of a take or another node's audio by stem separation."@en .
+ns:Leaf a owl:Class ; rdfs:subClassOf ns:LineageNode ; rdfs:label "leaf"@en ; ns:status "in-development" ;
+    rdfs:comment "A finished track: a cut you would play. Leaves are what a curator keeps, drops or stars."@en .
+ns:Cross a owl:Class ; rdfs:subClassOf ns:LineageNode ; rdfs:label "cross"@en ; ns:status "in-development" ;
+    rdfs:comment "A node with two or more parents, each joined by its own edge that says what it gave: a cut that uses stems from two trees, or a fork that borrows parts from another root. A cross is also whatever else it is (most often a leaf)."@en ;
+    skos:scopeNote "Not BeatScript's classical form called cross (concept:form-cross)."@en .
+ns:Variety a owl:Class ; rdfs:subClassOf ns:MusicConcept ; rdfs:label "variety"@en ; ns:status "in-development" ;
+    rdfs:comment "A line of leaves that grows from one fork and has its own character. The fork names where it starts (ns:fromFork); its nodes say they belong to it (ns:inVariety)."@en .
+
+ns:grewFrom a owl:ObjectProperty ; rdfs:subPropertyOf prov:wasDerivedFrom ; rdfs:domain ns:LineageNode ;
+    rdfs:label "grew from"@en ; ns:status "in-development" ;
+    skos:closeMatch schema:isBasedOn ;
+    rdfs:comment "The node grew from that parent by one edge of the tree, of any kind. Every edge property below is one of these. A node with two or more of them is a cross."@en .
+ns:rootedIn a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:subPropertyOf ns:grewFrom ; rdfs:domain ns:Root ;
+    rdfs:label "rooted in"@en ; ns:status "in-development" ;
+    rdfs:comment "A root edge: the program, prompt or other origin the tree was started from."@en .
+ns:forkOf a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:subPropertyOf ns:grewFrom, prov:wasRevisionOf ; rdfs:range ns:LineageNode ;
+    rdfs:label "fork of"@en ; ns:status "in-development" ; skos:notation "fork" ;
+    rdfs:comment "A fork edge: the node branched from that node to try something different. Any node can be forked. BeatScript's forked_from (a stored program forked from another, the rights header #! forked-from:) is a fork, so ns:forkedFrom, which says the same of a published track, is a subproperty of this one."@en .
+ns:forkedFrom rdfs:subPropertyOf ns:forkOf .
+ns:takeOf a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:subPropertyOf ns:grewFrom ; rdfs:domain ns:Take ; rdfs:range ns:LineageNode ;
+    rdfs:label "take of"@en ; ns:status "in-development" ; skos:notation "take" ;
+    rdfs:comment "A take edge: the model generated this take from that node."@en .
+ns:splitOf a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:subPropertyOf ns:grewFrom ; rdfs:domain ns:SplitStem ; rdfs:range ns:LineageNode ;
+    rdfs:label "split of"@en ; ns:status "in-development" ; skos:notation "split" ;
+    rdfs:comment "A split edge: this stem was separated out of that node's audio."@en .
+ns:cutOf a owl:ObjectProperty ; rdfs:subPropertyOf ns:grewFrom ; rdfs:domain ns:Leaf ; rdfs:range ns:LineageNode ;
+    rdfs:label "cut of"@en ; ns:status "in-development" ; skos:notation "cut" ;
+    rdfs:comment "A cut edge: this finished track was cut from that node: edited, arranged or mixed from it. A leaf cut from several stems of one take names each."@en .
+ns:graftOf a owl:ObjectProperty ; rdfs:subPropertyOf ns:grewFrom ; rdfs:range ns:LineageNode ;
+    rdfs:label "graft of"@en ; ns:status "in-development" ; skos:notation "graft" ;
+    rdfs:comment "A graft edge: material from a node of another tree was attached onto this node. The node stays in its own tree (ns:inTree); the graft says where the borrowed material came from."@en .
+
+ns:inTree a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ns:LineageNode ; rdfs:range ns:Root ;
+    rdfs:label "in tree"@en ; ns:status "in-development" ; skos:notation "root" ;
+    rdfs:comment "The root of the tree this node is in. A root is in its own tree. A grafted or crossed node is in the tree it was attached to."@en .
+ns:inVariety a owl:ObjectProperty ; rdfs:domain ns:LineageNode ; rdfs:range ns:Variety ;
+    rdfs:label "in variety"@en ; ns:status "in-development" ; skos:notation "variety" ;
+    rdfs:comment "The variety this node belongs to. A header line writes the variety's name; its IRI is made from that name within its tree."@en .
+ns:fromFork a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ns:Variety ; rdfs:range ns:ForkEdge ;
+    rdfs:label "from fork"@en ; ns:status "in-development" ;
+    rdfs:comment "The fork the variety grows from."@en .
+
+# --- origins ----------------------------------------------------------------
+
+ns:OriginKind a owl:Class ; rdfs:subClassOf ns:MusicConcept ; rdfs:label "origin kind"@en ; ns:status "in-development" ;
+    rdfs:comment "What a root grew from: a BeatScript program or an ACE prompt, with room for others (a sample, a recording)."@en .
+ns:originKind a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ns:Root ; rdfs:range ns:OriginKind ;
+    rdfs:label "origin kind"@en ; ns:status "in-development" ; skos:notation "origin" ;
+    rdfs:comment "The kind of thing the root grew from."@en .
+ns:originId a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:Root ; rdfs:range xsd:string ;
+    rdfs:label "origin id"@en ; ns:status "in-development" ;
+    rdfs:comment "What identifies the root: its program's CID for a BeatScript origin, or sha256: followed by the prompt's ns:promptSha256 for an ACE prompt."@en .
+ns:AcePrompt a owl:Class ; rdfs:subClassOf ns:MusicConcept ; rdfs:label "ACE prompt"@en ; ns:status "in-development" ;
+    rdfs:comment "The text and settings an ACE-Step run starts from when no program is given: the prompt, the model, the mode and the seed. Known by the SHA-256 of those four."@en .
+ns:promptText a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:AcePrompt ; rdfs:range xsd:string ; rdfs:label "prompt text"@en ; ns:status "in-development" ;
+    rdfs:comment "The words of the prompt, as given to the model."@en .
+ns:aceModel a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:AcePrompt ; rdfs:range xsd:string ; rdfs:label "ACE model"@en ; ns:status "in-development" ;
+    rdfs:comment "The model and version the prompt was run on."@en .
+ns:aceMode a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:AcePrompt ; rdfs:range xsd:string ; rdfs:label "ACE mode"@en ; ns:status "in-development" ;
+    rdfs:comment "The model's task, such as text2music; BeatScript's ace line names the audio modes (remix, repaint, retake, rewrite, lego, complete, extract)."@en .
+ns:aceSeed a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:AcePrompt ; rdfs:range xsd:integer ; rdfs:label "ACE seed"@en ; ns:status "in-development" ;
+    rdfs:comment "The random seed of the run. The same prompt, model, mode and seed give the same take."@en .
+ns:promptSha256 a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:AcePrompt ; rdfs:range xsd:string ; rdfs:label "prompt SHA-256"@en ; ns:status "in-development" ;
+    rdfs:comment "The lowercase hex SHA-256 of the prompt's four fields written as JSON with the keys mode, model, prompt and seed in that order, no spaces, UTF-8."@en .
+
+concept:origin-beatscript a skos:Concept, ns:OriginKind ; skos:prefLabel "BeatScript program"@en ; skos:notation "beatscript" ; ns:status "in-development" ;
+    skos:definition "The root grew from a BeatScript program, the mother program, and is known by its CID."@en .
+concept:origin-aceprompt a skos:Concept, ns:OriginKind ; skos:prefLabel "ACE prompt"@en ; skos:notation "aceprompt" ; ns:status "in-development" ;
+    skos:definition "The root grew from an ACE prompt (its text, model, mode and seed), and is known by the SHA-256 of those."@en .
+concept:origin-sample a skos:Concept, ns:OriginKind ; skos:prefLabel "sample"@en ; skos:notation "sample" ; ns:status "in-development" ;
+    skos:definition "The root grew from a piece of existing audio. Reserved: nothing writes it yet."@en .
+concept:origin-recording a skos:Concept, ns:OriginKind ; skos:prefLabel "recording"@en ; skos:notation "recording" ; ns:status "in-development" ;
+    skos:definition "The root grew from something recorded for it, such as a vocal or a played part. Reserved: nothing writes it yet."@en .
+
+# --- edges, with what made them -----------------------------------------------
+
+ns:LineageEdge a owl:Class ; rdfs:subClassOf ns:MusicConcept, prov:Derivation ; rdfs:label "lineage edge"@en ; ns:status "in-development" ;
+    rdfs:comment "One edge of a tree, as a thing with its own facts: its parent, what made it (a tool, model or person), with which settings, and what the parent contributed. Its kind is its class."@en .
+ns:RootEdge a owl:Class ; rdfs:subClassOf ns:LineageEdge ; rdfs:label "root edge"@en ; ns:status "in-development" ;
+    rdfs:comment "How a root was started from its origin."@en .
+ns:ForkEdge a owl:Class ; rdfs:subClassOf ns:LineageEdge ; rdfs:label "fork edge"@en ; ns:status "in-development" ;
+    rdfs:comment "A branch from any node to try something different. Not ns:Fork, which is the published track a fork made."@en .
+ns:TakeEdge a owl:Class ; rdfs:subClassOf ns:LineageEdge ; rdfs:label "take edge"@en ; ns:status "in-development" ;
+    rdfs:comment "A model's run that made a take."@en .
+ns:SplitEdge a owl:Class ; rdfs:subClassOf ns:LineageEdge ; rdfs:label "split edge"@en ; ns:status "in-development" ;
+    rdfs:comment "A stem separation that made a split stem."@en .
+ns:CutEdge a owl:Class ; rdfs:subClassOf ns:LineageEdge ; rdfs:label "cut edge"@en ; ns:status "in-development" ;
+    rdfs:comment "The edit, arrangement or mix that made a leaf."@en .
+ns:GraftEdge a owl:Class ; rdfs:subClassOf ns:LineageEdge ; rdfs:label "graft edge"@en ; ns:status "in-development" ;
+    rdfs:comment "Material from another tree attached onto a node."@en .
+
+ns:hasEdge a owl:ObjectProperty ; rdfs:subPropertyOf prov:qualifiedDerivation ; rdfs:domain ns:LineageNode ; rdfs:range ns:LineageEdge ;
+    rdfs:label "has edge"@en ; ns:status "in-development" ;
+    rdfs:comment "One of the edges this node grew by, given with its own facts. The node also has the short property of the edge's kind to the same parent."@en .
+ns:fromNode a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:subPropertyOf prov:entity ; rdfs:domain ns:LineageEdge ;
+    rdfs:label "from node"@en ; ns:status "in-development" ;
+    rdfs:comment "The edge's parent: the node, program or prompt it grew from."@en .
+ns:Maker a owl:Class ; rdfs:subClassOf ns:MusicConcept, prov:Agent ; rdfs:label "maker"@en ; ns:status "in-development" ;
+    rdfs:comment "The tool, model or person that made an edge."@en .
+ns:madeWith a owl:ObjectProperty ; rdfs:domain ns:LineageEdge ; rdfs:range ns:Maker ;
+    rdfs:label "made with"@en ; ns:status "in-development" ;
+    rdfs:comment "What made the edge."@en .
+ns:makerModel a owl:DatatypeProperty ; rdfs:domain ns:LineageEdge ; rdfs:range xsd:string ;
+    rdfs:label "maker model"@en ; ns:status "in-development" ;
+    rdfs:comment "The model or version the maker ran, such as ace-step-v1-3.5b or htdemucs."@en .
+ns:parameters a owl:DatatypeProperty ; rdfs:domain ns:LineageEdge ; rdfs:range xsd:string ;
+    rdfs:label "parameters"@en ; ns:status "in-development" ;
+    rdfs:comment "The maker's settings for this edge, as a JSON object: for a take, its mode, seed and strength; for a split, its stems; for a cut, its bars."@en .
+ns:Contribution a owl:Class ; rdfs:subClassOf ns:MusicConcept ; rdfs:label "contribution"@en ; ns:status "in-development" ;
+    rdfs:comment "What a parent gave the node along one edge. It matters most on a cross, where each parent gives something different."@en .
+ns:contributes a owl:ObjectProperty ; rdfs:domain ns:LineageEdge ; rdfs:range ns:Contribution ;
+    rdfs:label "contributes"@en ; ns:status "in-development" ;
+    rdfs:comment "What the edge's parent gave the node."@en .
+
+concept:contribution-stems a skos:Concept, ns:Contribution ; skos:prefLabel "stems"@en ; skos:notation "stems" ; ns:status "in-development" ;
+    skos:definition "The parent gave audio stems."@en .
+concept:contribution-parts a skos:Concept, ns:Contribution ; skos:prefLabel "parts"@en ; skos:notation "parts" ; ns:status "in-development" ;
+    skos:definition "The parent gave BeatScript parts, or the musical parts of its audio."@en .
+concept:contribution-tempo a skos:Concept, ns:Contribution ; skos:prefLabel "tempo"@en ; skos:notation "tempo" ; ns:status "in-development" ;
+    skos:definition "The parent gave its tempo."@en .
+concept:contribution-key a skos:Concept, ns:Contribution ; skos:prefLabel "key"@en ; skos:notation "key" ; ns:status "in-development" ;
+    skos:definition "The parent gave its key."@en .
+concept:contribution-prompt a skos:Concept, ns:Contribution ; skos:prefLabel "prompt"@en ; skos:notation "prompt" ; ns:status "in-development" ;
+    skos:definition "The parent gave its prompt text."@en .
+
+concept:maker-beatscript a ns:Maker ; skos:prefLabel "BeatScript"@en ; ns:status "in-development" ;
+    skos:definition "The BeatScript language and its tools, which write, fork and render programs."@en ;
+    rdfs:seeAlso concept:product-beatscript-language .
+concept:maker-ace-step a ns:Maker ; skos:prefLabel "ACE-Step"@en ; ns:status "in-development" ;
+    skos:definition "The ACE-Step music generation model, which makes takes from a prompt or from audio."@en .
+concept:maker-demucs a ns:Maker ; skos:prefLabel "Demucs"@en ; ns:status "in-development" ;
+    skos:definition "The Demucs stem separation model, as ported in the DJ app's stem separation."@en ;
+    rdfs:seeAlso ns:StemSeparation .
+
+# --- albums -------------------------------------------------------------------
+
+ns:Album a owl:Class ; rdfs:subClassOf ns:LineageNode ; rdfs:label "album"@en ; ns:status "in-development" ;
+    rdfs:comment "A set of tracks released or played together. It grows from every track it holds (ns:collectionOf), so it inherits their licence: one not-for-distribution track makes the album not for distribution."@en .
+ns:collectionOf a owl:ObjectProperty ; rdfs:subPropertyOf ns:grewFrom ; rdfs:domain ns:Album ; rdfs:range ns:LineageNode ;
+    rdfs:label "collection of"@en ; ns:status "in-development" ;
+    rdfs:comment "A collection edge: this album holds that track. An album has one for each track it holds. BeatScript has no header for it yet."@en .
+
+# --- licences -------------------------------------------------------------------
+#
+# Not ns:License, which is the licence a published track is shared under (CC0, CC-BY, all rights
+# reserved). This is what a node may be DISTRIBUTED under, worked out from where its material came from.
+
+ns:LicenseState a owl:Class ; rdfs:subClassOf ns:MusicConcept ; rdfs:label "licence state"@en ; ns:status "in-development" ;
+    rdfs:comment "One of four states that say whether a lineage node may be distributed: cc0, licensed, nfd (not for distribution) or unknown. The states are in the scheme concept:lineage-license-states."@en .
+
+ns:ownLicense a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ns:LineageNode ; rdfs:range ns:LicenseState ;
+    rdfs:label "own licence"@en ; ns:status "in-development" ;
+    rdfs:comment "The licence state of the material this node adds itself, not counting its ancestors. A node that adds nothing third-party is cc0. A node with no own state at all is unknown."@en .
+ns:effectiveLicense a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ns:LineageNode ; rdfs:range ns:LicenseState ;
+    rdfs:label "effective licence"@en ; ns:status "in-development" ;
+    rdfs:comment "The licence state the node is held to: the worst of its own state and those of all its ancestors, by ns:licenseRank."@en ;
+    skos:scopeNote "The rule: a node takes the worst licence state among itself and its ancestors, ranked cc0 < licensed < nfd = unknown. So a mix, a cross or an album with any not-for-distribution track in it is not for distribution. If nfd and unknown both occur, the node is nfd. Ancestors are found through the edge properties (rootedIn, forkOf, takeOf, splitOf, cutOf, graftOf, collectionOf); a program or prompt a root was rooted in is not a node, and its licence is the root's own."@en .
+ns:licenseSetBy a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ns:LineageNode ; rdfs:range ns:LineageNode ;
+    rdfs:label "licence set by"@en ; ns:status "in-development" ;
+    rdfs:comment "The ancestor, or the node itself, whose own state is the node's effective state when that is worse than cc0. If several qualify, the nearest. A cc0 node has none: nothing worse set it."@en .
+ns:licenseRecord a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:LineageNode ; rdfs:range xsd:string ;
+    rdfs:label "licence record"@en ; ns:status "in-development" ;
+    rdfs:comment "Where the licence held for this node's third-party material is recorded: an agreement, licence identifier or URL. A node whose own state is licensed has one."@en .
+ns:licenseRank a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:LicenseState ; rdfs:range xsd:integer ;
+    rdfs:label "licence rank"@en ; ns:status "in-development" ;
+    rdfs:comment "How restrictive the state is: 0 for cc0, 1 for licensed, 2 for nfd and for unknown. A node's effective state has the highest rank among itself and its ancestors."@en .
+
+concept:lineage-license-states a skos:ConceptScheme ; skos:prefLabel "lineage licence states"@en ; ns:status "in-development" ;
+    skos:definition "The four states a lineage node's licence can be in: cc0, licensed, nfd (not for distribution) and unknown."@en ;
+    skos:scopeNote "A node takes the worst state among itself and its ancestors, ranked cc0 < licensed < nfd = unknown (ns:licenseRank). So a mix, a cross or an album with any not-for-distribution track in it is not for distribution; unknown is treated as nfd."@en ;
+    skos:hasTopConcept concept:lineage-license-cc0, concept:lineage-license-licensed, concept:lineage-license-nfd, concept:lineage-license-unknown .
+
+concept:lineage-license-cc0 a skos:Concept, ns:LicenseState ; skos:prefLabel "cc0"@en ; skos:notation "cc0" ; ns:status "in-development" ;
+    skos:inScheme concept:lineage-license-states ; skos:topConceptOf concept:lineage-license-states ; ns:licenseRank 0 ;
+    skos:closeMatch <https://creativecommons.org/publicdomain/zero/1.0/> ;
+    skos:definition "Every ancestor is CC0, public domain or a clean generation: a program an LLM wrote, or an ACE take made from a prompt alone, with no third-party audio given to it. The node may be shared under CC0 1.0."@en .
+concept:lineage-license-licensed a skos:Concept, ns:LicenseState ; skos:prefLabel "licensed"@en ; skos:notation "licensed" ; ns:status "in-development" ;
+    skos:inScheme concept:lineage-license-states ; skos:topConceptOf concept:lineage-license-states ; ns:licenseRank 1 ;
+    skos:definition "Third-party material used under a licence that is held, and recorded on the node that brings it in (ns:licenseRecord). What may be done with the node is what that licence allows."@en .
+concept:lineage-license-nfd a skos:Concept, ns:LicenseState ; skos:prefLabel "nfd"@en ; skos:altLabel "not for distribution"@en ;
+    skos:notation "nfd", "distribution: none" ; ns:status "in-development" ;
+    skos:inScheme concept:lineage-license-states ; skos:topConceptOf concept:lineage-license-states ; ns:licenseRank 2 ;
+    skos:definition "Not for distribution: third-party material with no licence, meant only for live or private use. It is not released, shared or uploaded, and everything that grows from it is held to the same limit: it must never be distributed."@en ;
+    skos:scopeNote "The second notation is the header line a BeatScript program writes for a node in this state (#! distribution: none)."@en .
+concept:lineage-license-unknown a skos:Concept, ns:LicenseState ; skos:prefLabel "unknown"@en ; skos:notation "unknown" ; ns:status "in-development" ;
+    skos:inScheme concept:lineage-license-states ; skos:topConceptOf concept:lineage-license-states ; ns:licenseRank 2 ;
+    skos:definition "An ancestor with no record of where its material came from or under what licence. It is treated as nfd until a record says otherwise."@en .
+
+# --- verdicts -----------------------------------------------------------------
+
+ns:Verdict a owl:Class ; rdfs:subClassOf ns:MusicConcept ; rdfs:label "verdict"@en ; ns:status "in-development" ;
+    rdfs:comment "A curator's judgement of a node, which prunes the tree: keep, drop or star."@en .
+ns:verdict a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ns:LineageNode ; rdfs:range ns:Verdict ;
+    rdfs:label "verdict"@en ; ns:status "in-development" ; skos:notation "verdict" ;
+    rdfs:comment "The curator's current verdict on the node. A node with none has not been judged."@en .
+ns:judgedBy a owl:DatatypeProperty ; rdfs:domain ns:LineageNode ; rdfs:range xsd:string ;
+    rdfs:label "judged by"@en ; ns:status "in-development" ;
+    rdfs:comment "Who gave the verdict."@en .
+concept:verdict-keep a skos:Concept, ns:Verdict ; skos:prefLabel "keep"@en ; skos:notation "keep" ; ns:status "in-development" ;
+    skos:definition "Worth keeping: the node stays on the tree."@en .
+concept:verdict-drop a skos:Concept, ns:Verdict ; skos:prefLabel "drop"@en ; skos:notation "drop" ; ns:status "in-development" ;
+    skos:definition "Pruned: the node, and whatever grows only from it, is left off the tree when it is shown. Nothing is deleted."@en ;
+    skos:scopeNote "Not the drop section of a song (section:drop)."@en .
+concept:verdict-star a skos:Concept, ns:Verdict ; skos:prefLabel "star"@en ; skos:notation "star" ; ns:status "in-development" ;
+    skos:definition "A favourite: kept, and marked as one of the best on its tree."@en .
+
+[] a owl:AllDisjointClasses ;
+    owl:members ( ns:LineageNode ns:LineageEdge ns:Variety ns:OriginKind ns:AcePrompt ns:Maker ns:Contribution ns:Verdict ns:LicenseState
+                  ns:Program ns:Genre ) .
+ns:Take owl:disjointWith ns:SplitStem .
+
+# --- a worked example -----------------------------------------------------------
+#
+# One tree, rooted in the example program hand-dubstep-140, with two varieties.
+#
+#   root ── fork A (a BeatScript fork) ── take A ─┬─ split: drums ─┐
+#     │      variety "night bus"                  ├─ split: bass  ─┴─ leaf A1 (star)
+#     │                                           └──────────────────── leaf A2 (drop)
+#     └─ fork B (an ACE rewrite) ── take B ─┬──────────────────────── leaf B1 (keep)
+#          variety "rewire"                 └─ leaf B2, a cross (keep) ── graft: vocals ── take V ── a second
+#                                                                                          root, from an ACE prompt
+#   Licences: every node above is cc0, except the third tree below (root W, someone else's recording, nfd) and
+#   what grows from it: leaf B3 (a cross like B2 with that stem grafted on) and an album of A1, B1 and B3, both nfd.
+#
+# How BeatScript writes this (header lines, which do not change a program's CID; the language owns
+# the exact syntax). Fork A, a program, opens with
+#     #! root: z4EBG9jD5z7Kk3J1PeAG7PmE1hTNikEv1rNXWTdpYux1EDAEmMR
+#     #! from: z4EBG9jD5z7Kk3J1PeAG7PmE1hTNikEv1rNXWTdpYux1EDAEmMR kind=fork
+#     #! variety: night-bus
+# (#! forked-from: <CID> stays as the rights header and means the same as from: <CID> kind=fork).
+# Leaf B2, the cross, has one from: line per parent, each saying what that parent gave:
+#     #! from: <take B> kind=cut contributes=parts,tempo,key
+#     #! from: <take V's vocals> kind=graft contributes=stems
+#     #! verdict: keep
+# The second tree's root can be written inline as #! root: ace prompt="..." model=... mode=... seed=...,
+# an ns:Root whose ns:originKind is concept:origin-aceprompt.
+
+concept:example-root a ns:Root ; skos:prefLabel "example root: hand-dubstep-140"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: the root of a tree grown from the example program hand-dubstep-140."@en ;
+    ns:originKind concept:origin-beatscript ; ns:originId "z4EBG9jD5z7Kk3J1PeAG7PmE1hTNikEv1rNXWTdpYux1EDAEmMR" ;
+    ns:rootedIn program:hand-dubstep-140 ; ns:inTree concept:example-root ;
+    ns:hasEdge concept:example-edge-root  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-root a ns:RootEdge ; ns:fromNode program:hand-dubstep-140 ; ns:madeWith concept:maker-beatscript ;
+    ns:parameters "{\"render\":\"wav\",\"bars\":64}" .
+
+# variety A, "night bus": a BeatScript fork, one ACE take of it, two stems, two cuts
+concept:example-variety-night-bus a ns:Variety ; skos:prefLabel "night bus"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: a darker variety, grown from a fork of the program that halves the hats and adds a reese bass."@en ;
+    ns:fromFork concept:example-edge-fork-a .
+concept:example-fork-a a ns:LineageNode ; skos:prefLabel "fork A"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: a fork of the root program, a new BeatScript program with sparser hats and a reese bass."@en ;
+    ns:forkOf concept:example-root ; ns:inTree concept:example-root ; ns:inVariety concept:example-variety-night-bus ;
+    ns:hasEdge concept:example-edge-fork-a  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-fork-a a ns:ForkEdge ; ns:fromNode concept:example-root ; ns:madeWith concept:maker-beatscript ;
+    ns:parameters "{\"changed\":[\"hats\",\"bass\"]}" .
+concept:example-take-a a ns:Take ; skos:prefLabel "take A"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: an ACE-Step remix of fork A's render."@en ;
+    ns:takeOf concept:example-fork-a ; ns:inTree concept:example-root ; ns:inVariety concept:example-variety-night-bus ;
+    ns:hasEdge concept:example-edge-take-a  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-take-a a ns:TakeEdge ; ns:fromNode concept:example-fork-a ; ns:madeWith concept:maker-ace-step ;
+    ns:makerModel "ace-step-v1-3.5b" ; ns:parameters "{\"mode\":\"remix\",\"seed\":11,\"strength\":0.55}" .
+concept:example-stem-a-drums a ns:SplitStem ; skos:prefLabel "take A: drums"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: the drums split out of take A."@en ;
+    ns:splitOf concept:example-take-a ; ns:inTree concept:example-root ; ns:inVariety concept:example-variety-night-bus ;
+    ns:hasEdge concept:example-edge-split-a-drums  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-split-a-drums a ns:SplitEdge ; ns:fromNode concept:example-take-a ; ns:madeWith concept:maker-demucs ;
+    ns:makerModel "htdemucs" ; ns:parameters "{\"stem\":\"drums\"}" .
+concept:example-stem-a-bass a ns:SplitStem ; skos:prefLabel "take A: bass"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: the bass split out of take A."@en ;
+    ns:splitOf concept:example-take-a ; ns:inTree concept:example-root ; ns:inVariety concept:example-variety-night-bus ;
+    ns:hasEdge concept:example-edge-split-a-bass  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-split-a-bass a ns:SplitEdge ; ns:fromNode concept:example-take-a ; ns:madeWith concept:maker-demucs ;
+    ns:makerModel "htdemucs" ; ns:parameters "{\"stem\":\"bass\"}" .
+concept:example-leaf-a1 a ns:Leaf ; skos:prefLabel "leaf A1"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: a 64-bar cut of take A's drums and bass. Starred."@en ;
+    ns:cutOf concept:example-stem-a-drums, concept:example-stem-a-bass ;
+    ns:inTree concept:example-root ; ns:inVariety concept:example-variety-night-bus ;
+    ns:verdict concept:verdict-star ; ns:judgedBy "curator" ;
+    ns:hasEdge concept:example-edge-cut-a1-drums, concept:example-edge-cut-a1-bass  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-cut-a1-drums a ns:CutEdge ; ns:fromNode concept:example-stem-a-drums ; ns:madeWith concept:maker-beatscript ;
+    ns:contributes concept:contribution-stems ; ns:parameters "{\"bars\":64}" .
+concept:example-edge-cut-a1-bass a ns:CutEdge ; ns:fromNode concept:example-stem-a-bass ; ns:madeWith concept:maker-beatscript ;
+    ns:contributes concept:contribution-stems ; ns:parameters "{\"bars\":64}" .
+concept:example-leaf-a2 a ns:Leaf ; skos:prefLabel "leaf A2"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: a 32-bar edit of the whole of take A. Dropped."@en ;
+    ns:cutOf concept:example-take-a ; ns:inTree concept:example-root ; ns:inVariety concept:example-variety-night-bus ;
+    ns:verdict concept:verdict-drop ; ns:judgedBy "curator" ;
+    ns:hasEdge concept:example-edge-cut-a2  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-cut-a2 a ns:CutEdge ; ns:fromNode concept:example-take-a ; ns:madeWith concept:maker-beatscript ;
+    ns:parameters "{\"bars\":32}" .
+
+# variety B, "rewire": a fork of the root made by an ACE rewrite, a cut of it, and a cross with a second tree
+concept:example-variety-rewire a ns:Variety ; skos:prefLabel "rewire"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: a brighter variety, grown from an ACE rewrite of the root's render."@en ;
+    ns:fromFork concept:example-edge-fork-b .
+concept:example-take-b a ns:Take ; skos:prefLabel "take B"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: a take that forks the root: ACE-Step rewrites the root's render."@en ;
+    ns:forkOf concept:example-root ; ns:inTree concept:example-root ; ns:inVariety concept:example-variety-rewire ;
+    ns:hasEdge concept:example-edge-fork-b  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-fork-b a ns:ForkEdge ; ns:fromNode concept:example-root ; ns:madeWith concept:maker-ace-step ;
+    ns:makerModel "ace-step-v1-3.5b" ; ns:parameters "{\"mode\":\"rewrite\",\"seed\":40}" .
+concept:example-leaf-b1 a ns:Leaf ; skos:prefLabel "leaf B1"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: a 64-bar cut of take B. Kept."@en ;
+    ns:cutOf concept:example-take-b ; ns:inTree concept:example-root ; ns:inVariety concept:example-variety-rewire ;
+    ns:verdict concept:verdict-keep ; ns:judgedBy "curator" ;
+    ns:hasEdge concept:example-edge-cut-b1  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-cut-b1 a ns:CutEdge ; ns:fromNode concept:example-take-b ; ns:madeWith concept:maker-beatscript ;
+    ns:parameters "{\"bars\":64}" .
+concept:example-leaf-b2 a ns:Leaf, ns:Cross ; skos:prefLabel "leaf B2"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: a cross. A cut of take B (its parts, tempo and key) with vocals grafted from a second tree. Kept."@en ;
+    ns:cutOf concept:example-take-b ; ns:graftOf concept:example-stem-v-vocals ;
+    ns:inTree concept:example-root ; ns:inVariety concept:example-variety-rewire ;
+    ns:verdict concept:verdict-keep ; ns:judgedBy "curator" ;
+    ns:hasEdge concept:example-edge-cut-b2, concept:example-edge-graft-b2  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-cut-b2 a ns:CutEdge ; ns:fromNode concept:example-take-b ; ns:madeWith concept:maker-beatscript ;
+    ns:contributes concept:contribution-parts, concept:contribution-tempo, concept:contribution-key ; ns:parameters "{\"bars\":96}" .
+concept:example-edge-graft-b2 a ns:GraftEdge ; ns:fromNode concept:example-stem-v-vocals ; ns:madeWith concept:maker-beatscript ;
+    ns:contributes concept:contribution-stems ; ns:parameters "{\"from_bar\":33,\"bars\":32}" .
+
+# the second tree, rooted in an ACE prompt, which gives leaf B2 its vocals
+concept:example-prompt a ns:AcePrompt ; skos:prefLabel "example ACE prompt"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: an ACE prompt for vocal chops."@en ;
+    ns:promptText "airy vocal chops, half-time, 140 bpm, F minor" ; ns:aceModel "ace-step-v1-3.5b" ; ns:aceMode "text2music" ; ns:aceSeed 7 ;
+    ns:promptSha256 "a8cba2047adca42ab064dbc3a9d0740abdb69339b7380aaff7a15b51b3e0da6c" .
+concept:example-root-v a ns:Root ; skos:prefLabel "example root: vocal chops prompt"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: the root of a second tree, grown from an ACE prompt rather than a program."@en ;
+    ns:originKind concept:origin-aceprompt ; ns:originId "sha256:a8cba2047adca42ab064dbc3a9d0740abdb69339b7380aaff7a15b51b3e0da6c" ;
+    ns:rootedIn concept:example-prompt ; ns:inTree concept:example-root-v ;
+    ns:hasEdge concept:example-edge-root-v  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-root-v a ns:RootEdge ; ns:fromNode concept:example-prompt ; ns:madeWith concept:maker-ace-step ;
+    ns:makerModel "ace-step-v1-3.5b" ; ns:contributes concept:contribution-prompt .
+concept:example-take-v a ns:Take ; skos:prefLabel "take V"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: ACE-Step's take of the vocal chops prompt."@en ;
+    ns:takeOf concept:example-root-v ; ns:inTree concept:example-root-v ;
+    ns:hasEdge concept:example-edge-take-v  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-take-v a ns:TakeEdge ; ns:fromNode concept:example-root-v ; ns:madeWith concept:maker-ace-step ;
+    ns:makerModel "ace-step-v1-3.5b" ; ns:parameters "{\"mode\":\"text2music\",\"seed\":7,\"duration\":60}" .
+concept:example-stem-v-vocals a ns:SplitStem ; skos:prefLabel "take V: vocals"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: the vocals split out of take V, grafted onto leaf B2."@en ;
+    ns:splitOf concept:example-take-v ; ns:inTree concept:example-root-v ;
+    ns:hasEdge concept:example-edge-split-v  ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-cc0 .
+concept:example-edge-split-v a ns:SplitEdge ; ns:fromNode concept:example-take-v ; ns:madeWith concept:maker-demucs ;
+    ns:makerModel "htdemucs" ; ns:parameters "{\"stem\":\"vocals\"}" .
+
+# a third tree, rooted in someone else's recording with no licence: it is only for live or private use, so
+# everything grown from it is not for distribution
+concept:example-sample-w a skos:Concept ; skos:prefLabel "example third-party a cappella"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: someone else's vocal recording with no licence, kept for live use only. Illustrative: its identifier is the SHA-256 of the text 'example third-party a cappella'."@en .
+concept:example-root-w a ns:Root ; skos:prefLabel "example root: third-party a cappella"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: the root of a tree grown from third-party audio with no licence. Its own state is nfd, and it sets the state of everything that grows from it."@en ;
+    ns:originKind concept:origin-sample ; ns:originId "sha256:1f47c86c79f4248a83b4a22dff43b25b6ee6050f82e358de5f40325fa348f619" ;
+    ns:rootedIn concept:example-sample-w ; ns:inTree concept:example-root-w ;
+    ns:ownLicense concept:lineage-license-nfd ; ns:effectiveLicense concept:lineage-license-nfd ; ns:licenseSetBy concept:example-root-w .
+concept:example-stem-w a ns:SplitStem ; skos:prefLabel "third-party stem"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: the vocals split out of the third-party a cappella. It adds nothing of its own (cc0) but inherits nfd from its root."@en ;
+    ns:splitOf concept:example-root-w ; ns:inTree concept:example-root-w ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-nfd ; ns:licenseSetBy concept:example-root-w ;
+    ns:hasEdge concept:example-edge-split-w .
+concept:example-edge-split-w a ns:SplitEdge ; ns:fromNode concept:example-root-w ; ns:madeWith concept:maker-demucs ;
+    ns:makerModel "htdemucs" ; ns:parameters "{\"stem\":\"vocals\"}" .
+
+# leaf B3 is a cross like B2, but its grafted vocals are the third-party stem: so it is nfd, and a program
+# for it writes #! distribution: none
+concept:example-leaf-b3 a ns:Leaf, ns:Cross ; skos:prefLabel "leaf B3"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: a cross. A cut of take B with the third-party stem grafted on, for live use. Kept, and not for distribution."@en ;
+    ns:cutOf concept:example-take-b ; ns:graftOf concept:example-stem-w ;
+    ns:inTree concept:example-root ; ns:inVariety concept:example-variety-rewire ;
+    ns:verdict concept:verdict-keep ; ns:judgedBy "curator" ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-nfd ; ns:licenseSetBy concept:example-root-w ;
+    ns:hasEdge concept:example-edge-cut-b3, concept:example-edge-graft-b3 .
+concept:example-edge-cut-b3 a ns:CutEdge ; ns:fromNode concept:example-take-b ; ns:madeWith concept:maker-beatscript ;
+    ns:contributes concept:contribution-parts, concept:contribution-tempo, concept:contribution-key ; ns:parameters "{\"bars\":96}" .
+concept:example-edge-graft-b3 a ns:GraftEdge ; ns:fromNode concept:example-stem-w ; ns:madeWith concept:maker-beatscript ;
+    ns:contributes concept:contribution-stems ; ns:parameters "{\"from_bar\":33,\"bars\":32}" .
+
+# an album of three kept leaves: A1 and B1 are cc0, B3 is nfd, so the album is nfd. Its effective state is set by
+# the third-party root, two steps up the tree from the leaf it holds.
+concept:example-album a ns:Album ; skos:prefLabel "example album"@en ; ns:status "in-development" ;
+    skos:definition "Worked example: an album of leaf A1, leaf B1 and leaf B3. Leaf B3 is not for distribution, so the album is too."@en ;
+    ns:collectionOf concept:example-leaf-a1, concept:example-leaf-b1, concept:example-leaf-b3 ;
+    ns:inTree concept:example-root ;
+    ns:ownLicense concept:lineage-license-cc0 ; ns:effectiveLicense concept:lineage-license-nfd ; ns:licenseSetBy concept:example-root-w .
+
+# --- on pflow's lineage core ------------------------------------------------------
+# Subclass and subproperty only (plus skos:exactMatch for the verdict and licence-state concepts), as PR #9 asks of
+# the music vocabulary that layers on it. The pflow terms are ns:status "in-development" there and unreleased: these
+# links name them by IRI, and nothing here imports pflow's module.
+
+ns:LineageNode rdfs:subClassOf pflow:LineageNode .
+ns:Cross rdfs:subClassOf pflow:Cross .
+ns:LineageEdge rdfs:subClassOf pflow:LineageEdge .
+ns:Verdict rdfs:subClassOf pflow:Verdict .
+ns:LicenseState rdfs:subClassOf pflow:LicenseState .
+ns:grewFrom rdfs:subPropertyOf pflow:grewFrom .
+ns:forkOf rdfs:subPropertyOf pflow:forkOf .
+ns:hasEdge rdfs:subPropertyOf pflow:hasEdge .
+ns:fromNode rdfs:subPropertyOf pflow:fromNode .
+ns:verdict rdfs:subPropertyOf pflow:verdict .
+ns:judgedBy rdfs:subPropertyOf pflow:judgedBy .
+ns:ownLicense rdfs:subPropertyOf pflow:ownLicense .
+ns:effectiveLicense rdfs:subPropertyOf pflow:effectiveLicense .
+ns:licenseSetBy rdfs:subPropertyOf pflow:licenseSetBy .
+ns:licenseRecord rdfs:subPropertyOf pflow:licenseRecord .
+ns:licenseRank rdfs:subPropertyOf pflow:licenseRank .
+concept:verdict-keep skos:exactMatch pflow:verdictKeep .
+concept:verdict-drop skos:exactMatch pflow:verdictDrop .
+concept:verdict-star skos:exactMatch pflow:verdictStar .
+concept:lineage-license-cc0 skos:exactMatch pflow:licenseCC0 .
+concept:lineage-license-licensed skos:exactMatch pflow:licenseLicensed .
+concept:lineage-license-nfd skos:exactMatch pflow:licenseNfd .
+concept:lineage-license-unknown skos:exactMatch pflow:licenseUnknown .
+concept:lineage-license-states rdfs:seeAlso pflow:licenseStates .
+
+# --- where each came from (bitwrap-map.tsv) ------------------------------------------
+ns:LineageNode prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LineageNode> .
+ns:Root prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Root> .
+ns:LineageStem prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LineageStem> .
+ns:Take prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Take> .
+ns:SplitStem prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SplitStem> .
+ns:Leaf prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Leaf> .
+ns:Cross prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Cross> .
+ns:Variety prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Variety> .
+ns:grewFrom prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#grewFrom> .
+ns:rootedIn prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#rootedIn> .
+ns:forkOf prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#forkOf> .
+ns:takeOf prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#takeOf> .
+ns:splitOf prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#splitOf> .
+ns:cutOf prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#cutOf> .
+ns:graftOf prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#graftOf> .
+ns:inTree prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#inTree> .
+ns:inVariety prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#inVariety> .
+ns:fromFork prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#fromFork> .
+ns:OriginKind prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#OriginKind> .
+ns:originKind prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#originKind> .
+ns:originId prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#originId> .
+ns:AcePrompt prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#AcePrompt> .
+ns:promptText prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#promptText> .
+ns:aceModel prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#aceModel> .
+ns:aceMode prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#aceMode> .
+ns:aceSeed prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#aceSeed> .
+ns:promptSha256 prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#promptSha256> .
+concept:origin-beatscript prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/origin-beatscript> .
+concept:origin-aceprompt prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/origin-aceprompt> .
+concept:origin-sample prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/origin-sample> .
+concept:origin-recording prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/origin-recording> .
+ns:LineageEdge prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LineageEdge> .
+ns:RootEdge prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#RootEdge> .
+ns:ForkEdge prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ForkEdge> .
+ns:TakeEdge prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#TakeEdge> .
+ns:SplitEdge prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SplitEdge> .
+ns:CutEdge prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#CutEdge> .
+ns:GraftEdge prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#GraftEdge> .
+ns:hasEdge prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasEdge> .
+ns:fromNode prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#fromNode> .
+ns:Maker prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Maker> .
+ns:madeWith prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#madeWith> .
+ns:makerModel prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#makerModel> .
+ns:parameters prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#parameters> .
+ns:Contribution prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Contribution> .
+ns:contributes prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#contributes> .
+concept:contribution-stems prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-stems> .
+concept:contribution-parts prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-parts> .
+concept:contribution-tempo prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-tempo> .
+concept:contribution-key prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-key> .
+concept:contribution-prompt prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-prompt> .
+concept:maker-beatscript prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/maker-beatscript> .
+concept:maker-ace-step prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/maker-ace-step> .
+concept:maker-demucs prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/maker-demucs> .
+ns:Album prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Album> .
+ns:collectionOf prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#collectionOf> .
+ns:LicenseState prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LicenseState> .
+ns:ownLicense prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ownLicense> .
+ns:effectiveLicense prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#effectiveLicense> .
+ns:licenseSetBy prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#licenseSetBy> .
+ns:licenseRecord prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#licenseRecord> .
+ns:licenseRank prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#licenseRank> .
+concept:lineage-license-states prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-states> .
+concept:lineage-license-cc0 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-cc0> .
+concept:lineage-license-licensed prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-licensed> .
+concept:lineage-license-nfd prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-nfd> .
+concept:lineage-license-unknown prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-unknown> .
+ns:Verdict prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Verdict> .
+ns:verdict prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#verdict> .
+ns:judgedBy prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#judgedBy> .
+concept:verdict-keep prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/verdict-keep> .
+concept:verdict-drop prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/verdict-drop> .
+concept:verdict-star prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/verdict-star> .
+concept:example-root prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-root> .
+concept:example-edge-root prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-root> .
+concept:example-variety-night-bus prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-variety-night-bus> .
+concept:example-fork-a prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-fork-a> .
+concept:example-edge-fork-a prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-fork-a> .
+concept:example-take-a prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-take-a> .
+concept:example-edge-take-a prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-take-a> .
+concept:example-stem-a-drums prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-stem-a-drums> .
+concept:example-edge-split-a-drums prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-split-a-drums> .
+concept:example-stem-a-bass prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-stem-a-bass> .
+concept:example-edge-split-a-bass prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-split-a-bass> .
+concept:example-leaf-a1 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-a1> .
+concept:example-edge-cut-a1-drums prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-a1-drums> .
+concept:example-edge-cut-a1-bass prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-a1-bass> .
+concept:example-leaf-a2 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-a2> .
+concept:example-edge-cut-a2 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-a2> .
+concept:example-variety-rewire prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-variety-rewire> .
+concept:example-take-b prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-take-b> .
+concept:example-edge-fork-b prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-fork-b> .
+concept:example-leaf-b1 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-b1> .
+concept:example-edge-cut-b1 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-b1> .
+concept:example-leaf-b2 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-b2> .
+concept:example-edge-cut-b2 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-b2> .
+concept:example-edge-graft-b2 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-graft-b2> .
+concept:example-prompt prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-prompt> .
+concept:example-root-v prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-root-v> .
+concept:example-edge-root-v prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-root-v> .
+concept:example-take-v prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-take-v> .
+concept:example-edge-take-v prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-take-v> .
+concept:example-stem-v-vocals prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-stem-v-vocals> .
+concept:example-edge-split-v prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-split-v> .
+concept:example-sample-w prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-sample-w> .
+concept:example-root-w prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-root-w> .
+concept:example-stem-w prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-stem-w> .
+concept:example-edge-split-w prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-split-w> .
+concept:example-leaf-b3 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-b3> .
+concept:example-edge-cut-b3 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-b3> .
+concept:example-edge-graft-b3 prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-graft-b3> .
+concept:example-album prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-album> .

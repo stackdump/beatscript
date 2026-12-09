@@ -81,6 +81,20 @@ CALLS_VERSIONS = [
 ]
 
 
+# 0.5.0, the one home of the music terms: bitwrap's lineage, products and the rest carried in, on pflow's lineage core;
+# an old bitwrap IRI answered for its term here (bitwrap-map.tsv), renamed and merged ones too.
+CALLS_HOME = [
+    ("describe_term", {"term": "LineageNode", "format": "json"}),
+    ("describe_term", {"term": "concept:verdict-keep", "format": "json"}),
+    ("describe_term", {"term": "https://ontology.bitwrap.io/concept/grammar-stempo"}),
+    ("describe_term", {"term": "https://ontology.bitwrap.io/concept/product-bitwrap-ontology-mcp", "format": "json"}),
+    ("describe_term", {"term": "https://ontology.bitwrap.io/genre/no-such-genre"}),
+    ("sparql_query", {"query": "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nSELECT ?t ?pflow WHERE { { ?t rdfs:subClassOf ?pflow } UNION { ?t rdfs:subPropertyOf ?pflow } FILTER(STRSTARTS(STR(?pflow), \"https://ontology.pflow.xyz/\")) FILTER(?t != ?pflow) } ORDER BY ?t ?pflow"}),
+    ("sparql_query", {"query": "SELECT ?c ?m WHERE { ?c <http://www.w3.org/2004/02/skos/core#exactMatch> ?m FILTER(STRSTARTS(STR(?m), \"https://ontology.pflow.xyz/\")) } ORDER BY ?c ?m"}),
+    ("sparql_query", {"query": "SELECT ?s WHERE { ?s a <%sProduct> } ORDER BY ?s" % NS}),
+]
+
+
 calls_made = []
 
 
@@ -97,7 +111,7 @@ def main():
     if live != vendored:
         sys.exit(f"{URL} serves {live}, ontology/release/ is {vendored}: record against the server for the vendored release")
     out = []
-    calls = CALLS + CALLS_VOCAB + CALLS_VERSIONS
+    calls = CALLS + CALLS_VOCAB + CALLS_VERSIONS + CALLS_HOME
     for c in calls:
         name, args = c[0], c[1]
         for _ in range(20):

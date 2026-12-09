@@ -1,8 +1,8 @@
-//! /ontology/: the fork's integrity (the served release is the vendored one, the vendored one is what its inputs
-//! build, it is 0.2.0 and derived from bitwrap 0.2.0, its IRIs are its own, every bitwrap term has its counterpart, the
-//! certificate replays, the vocabulary matches the code, no functional property has two values), the language versions,
-//! content negotiation, the routes, the MCP tools against recorded answers (`fixtures/`, written by
-//! `ontology/fixtures.py`), and genre conventions read the same from the fork.
+//! /ontology/: the release's integrity (the served release is the vendored one, the vendored one is what its sources
+//! build, its version and provenance, its IRIs are its own, the certificate replays, the vocabulary matches the code, no
+//! functional property has two values), the bitwrap map (every bitwrap term has its IRI here), the lineage terms the tree
+//! documents write, the language versions, content negotiation, the routes and term pages, the MCP tools against
+//! recorded answers (`fixtures/`, written by `ontology/fixtures.py`), and genre conventions read as they read bitwrap's.
 
 use std::sync::{Arc, OnceLock};
 
@@ -33,17 +33,18 @@ fn graph_of(format: oxigraph::io::RdfFormat, b: &[u8]) -> BTreeSet<String> {
     fork::parse(format, b, None).unwrap().iter().map(fork::nt).collect()
 }
 
-/// The fork as released: what is embedded (and so served: `routes_serve_the_release_bytes`) is the vendored release,
-/// byte for byte what `ontology/build.sh` builds from the vendored inputs, pinned by its lock and its manifest.
+/// The release: what is embedded (and so served: `routes_serve_the_release_bytes`) is the vendored release, byte for
+/// byte what `ontology/build.sh` builds from the sources (`ns/*.ttl`, `generated/beatscript.ttl`), pinned by its lock and
+/// its manifest.
 #[test]
 fn fork_integrity() {
     use oxigraph::io::{JsonLdProfileSet, RdfFormat};
     let o = onto();
-    let built = fork::build_vendored().expect("the release builds from its inputs");
+    let built = fork::build_vendored().expect("the release builds from its sources");
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ontology/release");
     for (name, bytes) in FILES {
         assert_eq!(std::fs::read(dir.join(name)).unwrap(), bytes, "{name}: embedded is not the vendored file");
-        assert!(built[name] == bytes, "{name}: the vendored release is not what its inputs build (run ontology/build.sh)");
+        assert!(built[name] == bytes, "{name}: the vendored release is not what its sources build (run ontology/build.sh)");
     }
     assert_eq!(FILES.map(|f| f.0), fork::FILE_NAMES);
     assert_eq!(LOCK, fork::lock(&built), "release.lock");
@@ -52,71 +53,58 @@ fn fork_integrity() {
         assert_eq!(hex(file(name).unwrap()), want.as_str().unwrap(), "{name} differs from manifest.json");
     }
     assert_eq!(files.len() + 1, FILES.len(), "manifest lists every file but itself");
-    // the upstream input is the bitwrap 0.2.0 release its lock names
-    for line in fork::UPSTREAM_LOCK.lines().filter(|l| !l.starts_with('#') && !l.starts_with("source ")) {
+    // the manifest names every source by its digest
+    let sources = o.manifest["sources"].as_object().unwrap();
+    assert_eq!(sources.len(), fork::MODULES.len() + 1);
+    for (name, body) in fork::MODULES {
+        assert_eq!(sources[name], hex(body.as_bytes()), "{name}");
+    }
+    assert_eq!(sources["generated/beatscript.ttl"], hex(fork::VOCAB_TTL.as_bytes()));
+    // history/ is what its lock says (a fixture only: see fork::HISTORY_NT)
+    for line in fork::HISTORY_LOCK.lines().filter(|l| !l.starts_with('#') && !l.starts_with("source ")) {
         let (sum, name) = line.split_once("  ").unwrap();
         let b = match name {
-            "ns.nt" => fork::UPSTREAM_NT,
-            "manifest.json" => fork::UPSTREAM_MANIFEST.as_bytes(),
-            n => panic!("upstream.lock names {n}"),
+            "bitwrap-0.2.0/ns.nt" => fork::HISTORY_NT,
+            "bitwrap-0.2.0/manifest.json" => fork::HISTORY_MANIFEST.as_bytes(),
+            "bitwrap-conventions/conventions.ttl" => fork::HISTORY_CONVENTIONS.as_bytes(),
+            n => panic!("history.lock names {n}"),
         };
-        assert_eq!(hex(b), sum, "upstream {name} differs from upstream.lock");
+        assert_eq!(hex(b), sum, "history/{name} differs from history.lock");
     }
 
-    // version 0.4.0 (0.3.0 plus the generator's own genres, generated from its tables), its version IRI, the version before
-    // it, derived from the bitwrap 0.2.0 release
+    // version 0.5.0 (the one source of the music terms: bitwrap's through 0.7.1 carried in, on pflow's lineage core), its
+    // version IRI, the version before it, forked from the bitwrap 0.2.0 release
     let g = &o.graph;
     let onto_iri = format!("{}ns", fork::BASE);
-    assert_eq!(o.version, "0.4.0");
-    assert_eq!(g.first(&onto_iri, &format!("{OWL}versionInfo")), "0.4.0");
-    assert_eq!(g.first(&onto_iri, &format!("{OWL}versionIRI")), format!("{}0.4.0", fork::BASE));
-    assert_eq!(g.first(&onto_iri, &format!("{OWL}priorVersion")), format!("{}0.3.0", fork::BASE));
-    assert_eq!(g.first(&onto_iri, fork::PROV_DERIVED), fork::UPSTREAM_RELEASE);
-    assert!(fork::UPSTREAM_RELEASE.contains(&format!("-{}.", fork::UPSTREAM_VERSION)));
-    let up: Value = serde_json::from_str(fork::UPSTREAM_MANIFEST).unwrap();
-    assert_eq!(up["version"], fork::UPSTREAM_VERSION);
-    assert_eq!(up["namespace"], fork::UPSTREAM_NS);
-    assert_eq!(o.manifest["derived_from"]["version"], fork::UPSTREAM_VERSION);
-    assert_eq!(o.manifest["derived_from"]["pack_content_sha256"], up["pack_content_sha256"]);
+    assert_eq!(o.version, "0.5.0");
+    assert_eq!(g.first(&onto_iri, &format!("{OWL}versionInfo")), "0.5.0");
+    assert_eq!(g.first(&onto_iri, &format!("{OWL}versionIRI")), format!("{}0.5.0", fork::BASE));
+    assert_eq!(g.first(&onto_iri, &format!("{OWL}priorVersion")), format!("{}0.4.0", fork::BASE));
+    assert_eq!(g.first(&onto_iri, fork::PROV_DERIVED), fork::FORKED_RELEASE);
+    assert!(fork::FORKED_RELEASE.contains(&format!("-{}.", fork::FORKED_VERSION)));
+    let up: Value = serde_json::from_str(fork::HISTORY_MANIFEST).unwrap();
+    assert_eq!(up["version"], fork::FORKED_VERSION);
+    assert_eq!(up["namespace"], fork::BITWRAP_NS);
+    assert_eq!(up["pack_content_sha256"], fork::FORKED_PACK_SHA256);
+    assert_eq!(o.manifest["derived_from"]["version"], fork::FORKED_VERSION);
+    assert_eq!(o.manifest["derived_from"]["pack_content_sha256"], fork::FORKED_PACK_SHA256);
+    assert_eq!(o.manifest["derived_from"]["carried_through"]["version"], fork::CARRIED_VERSION);
+    assert_eq!(o.manifest["derived_from"]["map"]["sha256"], hex(fork::BITWRAP_MAP.as_bytes()));
     assert_eq!(o.manifest["namespace"], NS);
 
-    // every IRI is the fork's own, except the declared upstream links (the objects of prov:wasDerivedFrom)
+    // every IRI is the ontology's own, except the declared bitwrap links (the objects of prov:wasDerivedFrom)
     let fork_g = fork::parse(RdfFormat::NTriples, file("ns.nt").unwrap(), None).unwrap();
     for t in &fork_g {
         let s = t.subject.to_string();
-        assert!(s.starts_with(&format!("<{}", fork::BASE)) || s.starts_with("_:"), "a subject outside the fork's base: {t}");
-        assert!(!t.predicate.as_str().starts_with(fork::UPSTREAM_BASE), "a bitwrap predicate: {t}");
+        assert!(s.starts_with(&format!("<{}", fork::BASE)) || s.starts_with("_:"), "a subject outside the ontology's base: {t}");
+        assert!(!t.predicate.as_str().starts_with(fork::BITWRAP_BASE), "a bitwrap predicate: {t}");
         if let oxigraph::model::Term::NamedNode(n) = &t.object {
-            if n.as_str().starts_with(fork::UPSTREAM_BASE) {
+            if n.as_str().starts_with(fork::BITWRAP_BASE) {
                 assert_eq!(t.predicate.as_str(), fork::PROV_DERIVED, "a bitwrap IRI that is not a derivation link: {t}");
             }
         }
     }
-    // every bitwrap 0.2.0 term (and every triple but its header) has its counterpart, linked back, or is wording fork.ttl
-    // restates (fork::RESTATABLE), replaced by fork.ttl's
     let have: BTreeSet<String> = fork_g.iter().map(fork::nt).collect();
-    let restated = fork::restatements(fork::UPSTREAM_NT, fork::CONVENTIONS_TTL, fork::FORK_TTL).unwrap();
-    for (old, new) in &restated {
-        assert!(!have.contains(old) && have.contains(new), "{old} is restated as {new}");
-    }
-    let mut terms = BTreeSet::new();
-    for t in fork::parse(RdfFormat::NTriples, fork::UPSTREAM_NT, Some("b")).unwrap() {
-        let s = t.subject.to_string();
-        if s == format!("<{}ns>", fork::UPSTREAM_BASE) {
-            continue;
-        }
-        let r = fork::nt(&t).replace(&format!("<{}", fork::UPSTREAM_BASE), &format!("<{}", fork::BASE));
-        assert!(have.contains(&r) || restated.contains_key(&r), "bitwrap's {t} has no counterpart");
-        if s.starts_with('<') {
-            terms.insert(s);
-        }
-    }
-    assert!(terms.len() > 1000, "{}", terms.len());
-    for s in &terms {
-        let rest = &s[1 + fork::UPSTREAM_BASE.len()..s.len() - 1];
-        let link = format!("<{}{rest}> <{}> {s} .", fork::BASE, fork::PROV_DERIVED);
-        assert!(have.contains(&link), "no derivation link: {link}");
-    }
 
     // the serializations are one graph
     for (f, fmt) in [("ns.ttl", RdfFormat::Turtle), ("ns.jsonld", RdfFormat::JsonLd { profile: JsonLdProfileSet::empty() }), ("ns.rdf", RdfFormat::RdfXml)] {
@@ -260,7 +248,8 @@ async fn routes_serve_the_release_bytes() {
     assert_eq!(h["content-type"], "text/html; charset=utf-8");
     let page = String::from_utf8(b).unwrap();
     assert!(page.contains("https://beatscript.app/ontology/ns#") && page.contains(&onto().version));
-    assert!(page.contains("Derived from the bitwrap ontology 0.2.0 (ontology.bitwrap.io)"));
+    assert!(page.contains("The one home of BeatScript's music terms: every term of the bitwrap ontology (through 0.7.1) lives here now"));
+    assert!(page.contains("href=\"/ontology/genre/\"") && page.contains("bitwrap-map.tsv"));
     assert!(!page.contains("href=\"https://ontology.bitwrap.io"), "attribution is text, not a link to follow");
     assert!(!page.contains("byte for byte") && !page.contains("rel=\"alternate\" type=\"text/turtle\" href=\"https://ontology.bitwrap.io"));
     assert!(!page.contains("style=") && !page.contains("<style"), "no inline styles: the site's CSP is style-src 'self'");
@@ -274,13 +263,52 @@ async fn routes_serve_the_release_bytes() {
     let b = String::from_utf8(b).unwrap();
     assert!(b.lines().all(|l| l.starts_with("<https://beatscript.app/ontology/genre/techno> ")), "{b}");
     assert!(b.contains("<http://www.w3.org/ns/prov#wasDerivedFrom> <https://ontology.bitwrap.io/genre/techno> ."));
-    assert_eq!(send(get("/ontology/genre/techno", "text/html")).await.1["content-type"], "text/plain; charset=utf-8");
+    // as JSON-LD: the same triples
+    let (s, h, b) = send(get("/ontology/genre/techno", "application/ld+json")).await;
+    assert_eq!((s.as_u16(), h["content-type"].to_str().unwrap()), (200, "application/ld+json; charset=utf-8"));
+    assert_eq!(h["vary"], "Accept");
+    let jl = graph_of(oxigraph::io::RdfFormat::JsonLd { profile: oxigraph::io::JsonLdProfileSet::empty() }, &b);
+    assert_eq!(jl, graph_of(oxigraph::io::RdfFormat::NTriples, b_ttl_of("/ontology/genre/techno").await.as_bytes()));
+    // a browser gets the term's page; ?format= names a representation outright
+    let (s, h, b) = send(get("/ontology/genre/techno", "text/html,application/xhtml+xml,*/*;q=0.8")).await;
+    assert_eq!((s.as_u16(), h["content-type"].to_str().unwrap()), (200, "text/html; charset=utf-8"));
+    let page = String::from_utf8(b).unwrap();
+    assert!(page.contains("<h1>techno</h1>") || page.contains("<h1>Techno</h1>"), "{page}");
+    assert!(page.contains("<code>https://beatscript.app/ontology/genre/techno</code>"));
+    assert!(page.contains("<link rel=\"canonical\" href=\"https://beatscript.app/ontology/genre/techno\">"));
+    assert!(page.contains("href=\"/ontology/genre/techno?format=jsonld\""));
+    assert!(page.contains("<td><code>https://ontology.bitwrap.io/genre/techno</code></td>"), "the derivation link is shown, as text");
+    assert!(!page.contains("href=\"https://ontology.bitwrap.io"), "attribution is text, not a link to follow");
+    assert!(!page.contains("style=") && !page.contains("<style"));
+    let (_, h, _) = send(get("/ontology/genre/techno?format=jsonld", "text/html")).await;
+    assert_eq!(h["content-type"], "application/ld+json; charset=utf-8");
+    let (_, h, _) = send(get("/ontology/genre/techno?format=ttl", "text/html")).await;
+    assert_eq!(h["content-type"], "text/turtle; charset=utf-8");
+    // a kind's index: its terms, as a page or their triples
+    let (s, _, b) = send(get("/ontology/genre/", "text/html")).await;
+    assert_eq!(s, 200);
+    let page = String::from_utf8(b).unwrap();
+    assert!(page.contains("href=\"/ontology/genre/techno\"") && page.contains("href=\"/ontology/genre/acid\""), "the index links every genre");
+    let (s, h, b) = send(get("/ontology/genre/", "text/turtle")).await;
+    assert_eq!((s.as_u16(), h["content-type"].to_str().unwrap()), (200, "text/turtle; charset=utf-8"));
+    let b = String::from_utf8(b).unwrap();
+    assert!(b.lines().all(|l| l.starts_with("<https://beatscript.app/ontology/genre/")), "{b}");
+    assert!(b.contains("<https://beatscript.app/ontology/genre/techno> "));
+    assert_eq!(send(get("/ontology/lineage-nope/", "text/html")).await.0, 404);
+    let (s, _, b) = send(get("/ontology/concept/", "text/html")).await;
+    assert_eq!(s, 200);
+    assert!(String::from_utf8(b).unwrap().contains("href=\"/ontology/concept/verdict-keep\""));
     assert_eq!(send(get("/ontology/concept/grammar-term", "application/n-triples")).await.1["content-type"], "application/n-triples; charset=utf-8");
     assert_eq!(send(get("/ontology/slot/edm-drop-2-3", "")).await.0, 200);
     assert_eq!(send(get("/ontology/genre/polka", "")).await.0, 404);
     assert_eq!(send(get("/ontology/nope/techno", "")).await.0, 404);
     assert_eq!(send(get("/ontology/cert/scope.tsv", "")).await.0, 200);
     assert_eq!(send(Request::post("/ontology/ns").body(Body::empty()).unwrap()).await.0, 405);
+}
+
+/// A route's Turtle body (N-Triples lines, sorted).
+async fn b_ttl_of(path: &str) -> String {
+    String::from_utf8(send(get(path, "text/turtle")).await.2).unwrap()
 }
 
 #[tokio::test]
@@ -385,7 +413,7 @@ async fn mcp_tools_match_fixtures() {
 /// module: the same genres, the same conventions, the same check style warnings and templates. genres names the fork's
 /// IRIs (beatscript.app/ontology/); a reader over the vendored bitwrap inputs only moves them.
 #[test]
-fn genres_read_the_fork_as_bitwrap() {
+fn genres_read_as_bitwrap() {
     use beatscript_serve::genres::{self, Graph};
     struct G {
         idx: graph::Index,
@@ -393,10 +421,10 @@ fn genres_read_the_fork_as_bitwrap() {
     }
     impl G {
         fn into_(&self, iri: &str) -> String {
-            if self.upstream { iri.replacen(fork::BASE, fork::UPSTREAM_BASE, 1) } else { iri.to_string() }
+            if self.upstream { iri.replacen(fork::BASE, fork::BITWRAP_BASE, 1) } else { iri.to_string() }
         }
         fn out(&self, v: String) -> String {
-            if self.upstream { fork::rehome(&v) } else { v }
+            if self.upstream { v.replacen(fork::BITWRAP_BASE, fork::BASE, 1) } else { v }
         }
     }
     impl Graph for G {
@@ -411,9 +439,9 @@ fn genres_read_the_fork_as_bitwrap() {
             v
         }
     }
-    let mut nt = fork::UPSTREAM_NT.to_vec();
+    let mut nt = fork::HISTORY_NT.to_vec();
     nt.push(b'\n');
-    for t in fork::parse(oxigraph::io::RdfFormat::Turtle, fork::CONVENTIONS_TTL.as_bytes(), Some("c")).unwrap() {
+    for t in fork::parse(oxigraph::io::RdfFormat::Turtle, fork::HISTORY_CONVENTIONS.as_bytes(), Some("c")).unwrap() {
         nt.extend_from_slice(format!("{} .\n", t).as_bytes());
     }
     let up = G { idx: graph::Index::from_nt(&nt), upstream: true };
@@ -438,7 +466,7 @@ fn genres_read_the_fork_as_bitwrap() {
         assert_eq!(genres::check_style(Some(&up as &dyn Graph), text, &slug), genres::check_style(Some(&fk as &dyn Graph), text, &slug), "{slug}");
         assert_eq!(genres::template_answer(Some(&up as &dyn Graph), &slug).ok(), genres::template_answer(Some(&fk as &dyn Graph), &slug).ok(), "{slug}");
         // what a program wrote before (a bitwrap IRI) still names the genre
-        let old = iri.replacen(fork::BASE, fork::UPSTREAM_BASE, 1);
+        let old = iri.replacen(fork::BASE, fork::BITWRAP_BASE, 1);
         assert_eq!(genres::find(&fk, &old).map(|g| g.iri), Some(iri.clone()), "{old}");
     }
     // nothing genres answers names bitwrap
@@ -446,14 +474,17 @@ fn genres_read_the_fork_as_bitwrap() {
     assert!(!answer.contains("bitwrap.io"), "{answer}");
 }
 
-/// 6672: the installed genre graph has bitwrap's conventions module (pinned by `ontology/conventions.lock`), so trap's
+/// 6672: the installed genre graph has the conventions module (bitwrap's, carried into `ns/conventions.ttl`), so trap's
 /// kit is drums-808 and a trap program on the 808 kit, whose chords follow trap's 1 7 6 7, has no style warning.
 #[test]
 fn genre_graph_has_the_conventions_and_trap_its_808() {
     use beatscript_serve::genres::{self, Graph};
-    let lock = include_str!("../../ontology/conventions.lock");
-    let pinned: Vec<(&str, &str)> = lock.lines().filter(|l| !l.starts_with('#') && !l.starts_with("source ")).filter_map(|l| l.split_once("  ")).collect();
-    assert_eq!(pinned, [(hex(fork::CONVENTIONS_TTL.as_bytes()).as_str(), "conventions.ttl")], "conventions.ttl differs from conventions.lock");
+    // the conventions module is bitwrap's, re-homed, statement for statement
+    let carried = fork::parse(oxigraph::io::RdfFormat::Turtle, fork::MODULES[6].1.as_bytes(), None).unwrap();
+    let was = fork::parse(oxigraph::io::RdfFormat::Turtle, fork::HISTORY_CONVENTIONS.as_bytes(), None).unwrap();
+    let rehomed: BTreeSet<String> = was.iter().map(|t| fork::nt(t).replace(fork::BITWRAP_BASE, fork::BASE)).collect();
+    assert_eq!(fork::MODULES[6].0, "ns/conventions.ttl");
+    assert_eq!(carried.iter().map(fork::nt).collect::<BTreeSet<_>>(), rehomed, "ns/conventions.ttl is not bitwrap's module re-homed");
 
     let g = GenreGraph(genre_graph());
     let trap = genres::find(&g, "trap").unwrap();
@@ -526,4 +557,172 @@ fn genre_templates_v1_are_frozen() {
         let c = djlive::compile::check(&t.text);
         assert!(c.compiled.is_some(), "{}: {:?}", t.genre, c.diagnostics.iter().map(|d| d.message.clone()).collect::<Vec<_>>());
     }
+}
+
+/// One row of `ontology/bitwrap-map.tsv`.
+struct MapRow<'a> {
+    source: &'a str,
+    iri: &'a str,
+    to: &'a str,
+    kind: &'a str,
+    since: &'a str,
+}
+
+fn bitwrap_map() -> Vec<MapRow<'static>> {
+    let mut rows = Vec::new();
+    for (i, l) in fork::BITWRAP_MAP.lines().filter(|l| !l.starts_with('#')).enumerate() {
+        let f: Vec<&str> = l.split('\t').collect();
+        assert_eq!(f.len(), 6, "bitwrap-map.tsv line {}: {l:?}", i + 1);
+        if i == 0 {
+            assert_eq!(f, ["source", "iri", "beatscript_iri", "kind", "since", "note"]);
+            continue;
+        }
+        rows.push(MapRow { source: f[0], iri: f[1], to: f[2], kind: f[3], since: f[4] });
+    }
+    rows
+}
+
+/// The bitwrap map is whole and the release keeps to it: every bitwrap term (all of bitwrap 0.2.0's, which the fork
+/// carried, and those carried in 0.5.0) has one row, every row that is not dropped names a term of this release, an
+/// identical row names the same path here, and every prov:wasDerivedFrom to bitwrap names the bitwrap term mapped to its
+/// subject. The counts in the map's header are its rows'.
+#[test]
+fn bitwrap_map_is_whole() {
+    use std::collections::{BTreeMap, HashSet};
+    let o = onto();
+    let g = &o.graph;
+    let rows = bitwrap_map();
+    let mut by_iri: BTreeMap<&str, &MapRow> = BTreeMap::new();
+    let mut counts: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    for r in &rows {
+        assert!(by_iri.insert(r.iri, r).is_none(), "{} has two rows", r.iri);
+        *counts.entry((r.source, r.kind)).or_default() += 1;
+        assert!(r.to.starts_with(fork::BASE), "{}: {} is not a beatscript.app IRI", r.iri, r.to);
+        match r.source {
+            "bitwrap" => {
+                assert!(r.iri.starts_with(fork::BITWRAP_BASE), "{}", r.iri);
+                assert!(["0.2.0", "0.7.1"].contains(&r.since), "{}: since {}", r.iri, r.since);
+                match r.kind {
+                    "identical" => assert_eq!(r.to, r.iri.replacen(fork::BITWRAP_BASE, fork::BASE, 1), "{}", r.iri),
+                    "renamed" => assert_ne!(r.to, r.iri.replacen(fork::BITWRAP_BASE, fork::BASE, 1), "{}", r.iri),
+                    "merged" => {}
+                    "dropped" => {}
+                    k => panic!("{}: kind {k}", r.iri),
+                }
+            }
+            "beatscript" => assert!(r.iri == r.to && r.kind == "identical" && r.since == "-", "{}", r.iri),
+            s => panic!("{}: source {s}", r.iri),
+        }
+        if r.kind != "dropped" {
+            assert!(g.has(r.to), "{} maps to {}, which this release does not describe", r.iri, r.to);
+        }
+    }
+    // the header's counts
+    let header = fork::BITWRAP_MAP.lines().find(|l| l.starts_with("# Counts: ")).unwrap();
+    let bw: usize = counts.iter().filter(|((s, _), _)| *s == "bitwrap").map(|(_, n)| n).sum();
+    let detail: Vec<String> = counts.iter().filter(|((s, _), _)| *s == "bitwrap").map(|((_, k), n)| format!("{k} {n}")).collect();
+    let own = counts.get(&("beatscript", "identical")).copied().unwrap_or(0);
+    assert_eq!(header, format!("# Counts: bitwrap {bw} ({}), beatscript {own} (identical).", detail.join(", ")));
+    // every bitwrap 0.2.0 term is a row since 0.2.0
+    let forked: HashSet<String> = fork::parse(oxigraph::io::RdfFormat::NTriples, fork::HISTORY_NT, None)
+        .unwrap()
+        .into_iter()
+        .filter_map(|t| match t.subject {
+            oxigraph::model::NamedOrBlankNode::NamedNode(n) => Some(n.into_string()),
+            _ => None,
+        })
+        .collect();
+    assert!(forked.len() > 1000, "{}", forked.len());
+    for s in &forked {
+        let r = by_iri.get(s.as_str()).unwrap_or_else(|| panic!("bitwrap 0.2.0's {s} has no row in bitwrap-map.tsv"));
+        assert_eq!(r.since, "0.2.0", "{s}");
+    }
+    // every derivation link to bitwrap is a row's, and every term carried from 0.2.0 at the same path keeps its link
+    let nt = String::from_utf8_lossy(file("ns.nt").unwrap()).to_string();
+    let mut linked: HashSet<(String, String)> = HashSet::new();
+    for t in fork::parse(oxigraph::io::RdfFormat::NTriples, nt.as_bytes(), None).unwrap() {
+        if t.predicate.as_str() != fork::PROV_DERIVED {
+            continue;
+        }
+        let oxigraph::model::Term::NamedNode(obj) = &t.object else { continue };
+        if !obj.as_str().starts_with(fork::BITWRAP_BASE) {
+            continue;
+        }
+        let s = match &t.subject {
+            oxigraph::model::NamedOrBlankNode::NamedNode(n) => n.as_str().to_string(),
+            b => panic!("a blank node derived from bitwrap: {b}"),
+        };
+        if obj.as_str() == fork::FORKED_RELEASE {
+            assert_eq!(s, format!("{}ns", fork::BASE));
+            continue;
+        }
+        let r = by_iri.get(obj.as_str()).unwrap_or_else(|| panic!("{s} is derived from {obj}, which bitwrap-map.tsv does not map"));
+        assert_eq!(r.to, s, "{s} is derived from {obj}, which bitwrap-map.tsv maps to {}", r.to);
+        linked.insert((s, obj.as_str().to_string()));
+    }
+    for r in rows.iter().filter(|r| r.source == "bitwrap" && r.kind == "identical" && r.since == "0.2.0") {
+        assert!(linked.contains(&(r.to.to_string(), r.iri.to_string())), "no derivation link: {} prov:wasDerivedFrom {}", r.to, r.iri);
+    }
+}
+
+/// The tree documents (`/p/<cid>/tree.jsonld`, `src/lineage`) write only terms this release describes: every `ns:` and
+/// `concept:` name in the lineage code, and the concepts its header values become (verdicts, contributions).
+#[test]
+fn lineage_terms_are_in_the_release() {
+    let o = onto();
+    let g = &o.graph;
+    assert_eq!(beatscript_serve::lineage::origins::NS, NS);
+    assert_eq!(beatscript_serve::lineage::origins::CONCEPT, format!("{}concept/", fork::BASE));
+    let src = [include_str!("../lineage/mod.rs"), include_str!("../lineage/origins.rs"), include_str!("../lineage/page.rs"), include_str!("../lineage/routes.rs")];
+    let re = regex::Regex::new(r#""(ns|concept):([A-Za-z][A-Za-z0-9-]*)""#).unwrap();
+    let mut names: BTreeSet<String> = BTreeSet::new();
+    for s in src {
+        for c in re.captures_iter(s) {
+            names.insert(match &c[1] {
+                "ns" => format!("{NS}{}", &c[2]),
+                _ => format!("{}concept/{}", fork::BASE, &c[2]),
+            });
+        }
+    }
+    for v in djlive::tree::VERDICTS {
+        names.insert(format!("{}concept/verdict-{v}", fork::BASE));
+    }
+    for c in djlive::tree::CONTRIBUTES {
+        names.insert(format!("{}concept/contribution-{c}", fork::BASE));
+    }
+    assert!(names.len() > 30, "{names:?}");
+    let missing: Vec<&String> = names.iter().filter(|n| !g.has(n)).collect();
+    assert!(missing.is_empty(), "the tree documents write terms the release does not describe: {missing:?}");
+    // and the lineage terms sit on pflow's lineage core
+    let pflow = "https://ontology.pflow.xyz/ns#";
+    assert!(g.all(&format!("{NS}LineageNode"), "http://www.w3.org/2000/01/rdf-schema#subClassOf").contains(&format!("{pflow}LineageNode")));
+    assert!(g.all(&format!("{NS}grewFrom"), "http://www.w3.org/2000/01/rdf-schema#subPropertyOf").contains(&format!("{pflow}grewFrom")));
+    assert!(g.all(&format!("{}concept/lineage-license-nfd", fork::BASE), "http://www.w3.org/2004/02/skos/core#exactMatch").contains(&format!("{pflow}licenseNfd")));
+}
+
+/// Every program CID the release states is the CID BeatScript pins for that program's text
+/// (`crates/beatscript-api/tests/cid-pins.json`, which beatscript-api's tests hold to the checker): the ontology records
+/// CIDs, it never moves one. A program with no text has no CID, and says why (bitwrap 0.7.1's corrections).
+#[test]
+fn program_cids_are_the_pinned_ones() {
+    let pins: Value = serde_json::from_str(include_str!("../../../beatscript-api/tests/cid-pins.json")).unwrap();
+    let o = onto();
+    let g = &o.graph;
+    let programs = g.of_type(&format!("{NS}Program"));
+    assert!(programs.len() >= 5, "{programs:?}");
+    let mut with_cid = 0;
+    for p in &programs {
+        let name = p.rsplit('/').next().unwrap();
+        let cids = g.all(p, &format!("{NS}programCid"));
+        match cids.as_slice() {
+            [cid] => {
+                let pin = &pins[format!("crates/djlive/tests/fixtures/{name}.beatscript")]["cid"];
+                assert_eq!(pin.as_str(), Some(cid.as_str()), "{p}: its ns:programCid is not the pinned CID of its text");
+                with_cid += 1;
+            }
+            [] => assert!(!g.first(p, "http://www.w3.org/2004/02/skos/core#editorialNote").is_empty(), "{p}: no CID and no note saying why"),
+            _ => panic!("{p}: two CIDs"),
+        }
+    }
+    assert_eq!(with_cid, 3);
 }

@@ -29,6 +29,7 @@ PAGES = [
     "/atom.xml", "/feed.atom", "/sitemap.xml", "/radio", "/embed.js", "/authorship", "/privacy/", "/ontology/", "/api/info",
     "/llms-full.txt", "/schema.md", "/schema.jsonld", "/grammar", "/themes", "/themes.jsonld", "/phrasebook", "/phrasebook.jsonld",
     "/docs/embed.md", "/docs/radio.md", "/docs/open-data.md", "/.well-known/beatscript-site",
+    "/ontology/genre/techno?format=html", "/ontology/genre/?format=html", "/ontology/concept/?format=html", "/ontology/program/?format=html",
 ]
 
 

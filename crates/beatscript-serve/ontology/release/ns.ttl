@@ -240,6 +240,12 @@
 	skos:definition "The procedure that spreads K pulses over N steps as evenly as possible. Applied repeatedly, it merges the longer groups with the leftover shorter ones until at most one leftover remains."@en ;
 	skos:prefLabel "Bjorklund algorithm"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/bjorklund> .
+<https://beatscript.app/ontology/concept/build-djrust> a skos:Concept , ns:Build ;
+	skos:definition "The one main build of DJ Rust. Its variants (BeatScript for Android and DJ Booth) differ from it only in platform and in which features are switched on."@en ;
+	skos:prefLabel "primary DJ Rust build"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/build-djrust> ;
+	ns:buildOf <https://beatscript.app/ontology/concept/product-djrust> ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/call-and-response> a skos:Concept , ns:EngineConcept ;
 	skos:definition "A phrase answered by another phrase."@en ;
 	skos:prefLabel "call and response"@en ;
@@ -258,6 +264,36 @@
 	skos:definition "The single token that moves around a ring, one step per tick. Its position is the playhead."@en ;
 	skos:prefLabel "circulating token"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/circulating-token> .
+<https://beatscript.app/ontology/concept/contribution-key> a skos:Concept , ns:Contribution ;
+	skos:definition "The parent gave its key."@en ;
+	skos:notation "key" ;
+	skos:prefLabel "key"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-key> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/contribution-parts> a skos:Concept , ns:Contribution ;
+	skos:definition "The parent gave BeatScript parts, or the musical parts of its audio."@en ;
+	skos:notation "parts" ;
+	skos:prefLabel "parts"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-parts> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/contribution-prompt> a skos:Concept , ns:Contribution ;
+	skos:definition "The parent gave its prompt text."@en ;
+	skos:notation "prompt" ;
+	skos:prefLabel "prompt"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-prompt> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/contribution-stems> a skos:Concept , ns:Contribution ;
+	skos:definition "The parent gave audio stems."@en ;
+	skos:notation "stems" ;
+	skos:prefLabel "stems"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-stems> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/contribution-tempo> a skos:Concept , ns:Contribution ;
+	skos:definition "The parent gave its tempo."@en ;
+	skos:notation "tempo" ;
+	skos:prefLabel "tempo"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/contribution-tempo> ;
+	ns:status "in-development" .
 <https://beatscript.app/ontology/concept/cue-point> a skos:Concept ;
 	skos:broader <https://beatscript.app/ontology/concept/selecta> ;
 	skos:definition "A named place in a sample the program declares: cue tune.drop at bar 32 beat 2. A program's own cue points are its sections. jump tune.drop goes to one once a sample has a beat grid (grid=beatgrid@N), which waits for its determinism proof; until then check refuses the jump and says what to write instead."@en ;
@@ -354,6 +390,337 @@
 	skos:prefLabel "transpose"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "transpose" .
+<https://beatscript.app/ontology/concept/example-album> a ns:Album ;
+	skos:definition "Worked example: an album of leaf A1, leaf B1 and leaf B3. Leaf B3 is not for distribution, so the album is too."@en ;
+	skos:prefLabel "example album"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-album> ;
+	ns:collectionOf <https://beatscript.app/ontology/concept/example-leaf-a1> , <https://beatscript.app/ontology/concept/example-leaf-b1> , <https://beatscript.app/ontology/concept/example-leaf-b3> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-nfd> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:licenseSetBy <https://beatscript.app/ontology/concept/example-root-w> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-edge-cut-a1-bass> a ns:CutEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-a1-bass> ;
+	ns:contributes <https://beatscript.app/ontology/concept/contribution-stems> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-stem-a-bass> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"bars\":64}" .
+<https://beatscript.app/ontology/concept/example-edge-cut-a1-drums> a ns:CutEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-a1-drums> ;
+	ns:contributes <https://beatscript.app/ontology/concept/contribution-stems> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-stem-a-drums> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"bars\":64}" .
+<https://beatscript.app/ontology/concept/example-edge-cut-a2> a ns:CutEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-a2> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-take-a> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"bars\":32}" .
+<https://beatscript.app/ontology/concept/example-edge-cut-b1> a ns:CutEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-b1> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-take-b> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"bars\":64}" .
+<https://beatscript.app/ontology/concept/example-edge-cut-b2> a ns:CutEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-b2> ;
+	ns:contributes <https://beatscript.app/ontology/concept/contribution-key> , <https://beatscript.app/ontology/concept/contribution-parts> , <https://beatscript.app/ontology/concept/contribution-tempo> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-take-b> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"bars\":96}" .
+<https://beatscript.app/ontology/concept/example-edge-cut-b3> a ns:CutEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-cut-b3> ;
+	ns:contributes <https://beatscript.app/ontology/concept/contribution-key> , <https://beatscript.app/ontology/concept/contribution-parts> , <https://beatscript.app/ontology/concept/contribution-tempo> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-take-b> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"bars\":96}" .
+<https://beatscript.app/ontology/concept/example-edge-fork-a> a ns:ForkEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-fork-a> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-root> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"changed\":[\"hats\",\"bass\"]}" .
+<https://beatscript.app/ontology/concept/example-edge-fork-b> a ns:ForkEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-fork-b> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-root> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-ace-step> ;
+	ns:makerModel "ace-step-v1-3.5b" ;
+	ns:parameters "{\"mode\":\"rewrite\",\"seed\":40}" .
+<https://beatscript.app/ontology/concept/example-edge-graft-b2> a ns:GraftEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-graft-b2> ;
+	ns:contributes <https://beatscript.app/ontology/concept/contribution-stems> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-stem-v-vocals> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"from_bar\":33,\"bars\":32}" .
+<https://beatscript.app/ontology/concept/example-edge-graft-b3> a ns:GraftEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-graft-b3> ;
+	ns:contributes <https://beatscript.app/ontology/concept/contribution-stems> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-stem-w> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"from_bar\":33,\"bars\":32}" .
+<https://beatscript.app/ontology/concept/example-edge-root-v> a ns:RootEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-root-v> ;
+	ns:contributes <https://beatscript.app/ontology/concept/contribution-prompt> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-prompt> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-ace-step> ;
+	ns:makerModel "ace-step-v1-3.5b" .
+<https://beatscript.app/ontology/concept/example-edge-root> a ns:RootEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-root> ;
+	ns:fromNode <https://beatscript.app/ontology/program/hand-dubstep-140> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-beatscript> ;
+	ns:parameters "{\"render\":\"wav\",\"bars\":64}" .
+<https://beatscript.app/ontology/concept/example-edge-split-a-bass> a ns:SplitEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-split-a-bass> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-take-a> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-demucs> ;
+	ns:makerModel "htdemucs" ;
+	ns:parameters "{\"stem\":\"bass\"}" .
+<https://beatscript.app/ontology/concept/example-edge-split-a-drums> a ns:SplitEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-split-a-drums> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-take-a> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-demucs> ;
+	ns:makerModel "htdemucs" ;
+	ns:parameters "{\"stem\":\"drums\"}" .
+<https://beatscript.app/ontology/concept/example-edge-split-v> a ns:SplitEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-split-v> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-take-v> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-demucs> ;
+	ns:makerModel "htdemucs" ;
+	ns:parameters "{\"stem\":\"vocals\"}" .
+<https://beatscript.app/ontology/concept/example-edge-split-w> a ns:SplitEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-split-w> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-root-w> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-demucs> ;
+	ns:makerModel "htdemucs" ;
+	ns:parameters "{\"stem\":\"vocals\"}" .
+<https://beatscript.app/ontology/concept/example-edge-take-a> a ns:TakeEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-take-a> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-fork-a> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-ace-step> ;
+	ns:makerModel "ace-step-v1-3.5b" ;
+	ns:parameters "{\"mode\":\"remix\",\"seed\":11,\"strength\":0.55}" .
+<https://beatscript.app/ontology/concept/example-edge-take-v> a ns:TakeEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-edge-take-v> ;
+	ns:fromNode <https://beatscript.app/ontology/concept/example-root-v> ;
+	ns:madeWith <https://beatscript.app/ontology/concept/maker-ace-step> ;
+	ns:makerModel "ace-step-v1-3.5b" ;
+	ns:parameters "{\"mode\":\"text2music\",\"seed\":7,\"duration\":60}" .
+<https://beatscript.app/ontology/concept/example-fork-a> a ns:LineageNode ;
+	skos:definition "Worked example: a fork of the root program, a new BeatScript program with sparser hats and a reese bass."@en ;
+	skos:prefLabel "fork A"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-fork-a> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:forkOf <https://beatscript.app/ontology/concept/example-root> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-fork-a> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-night-bus> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-leaf-a1> a ns:Leaf ;
+	skos:definition "Worked example: a 64-bar cut of take A's drums and bass. Starred."@en ;
+	skos:prefLabel "leaf A1"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-a1> ;
+	ns:cutOf <https://beatscript.app/ontology/concept/example-stem-a-bass> , <https://beatscript.app/ontology/concept/example-stem-a-drums> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-cut-a1-bass> , <https://beatscript.app/ontology/concept/example-edge-cut-a1-drums> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-night-bus> ;
+	ns:judgedBy "curator" ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" ;
+	ns:verdict <https://beatscript.app/ontology/concept/verdict-star> .
+<https://beatscript.app/ontology/concept/example-leaf-a2> a ns:Leaf ;
+	skos:definition "Worked example: a 32-bar edit of the whole of take A. Dropped."@en ;
+	skos:prefLabel "leaf A2"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-a2> ;
+	ns:cutOf <https://beatscript.app/ontology/concept/example-take-a> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-cut-a2> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-night-bus> ;
+	ns:judgedBy "curator" ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" ;
+	ns:verdict <https://beatscript.app/ontology/concept/verdict-drop> .
+<https://beatscript.app/ontology/concept/example-leaf-b1> a ns:Leaf ;
+	skos:definition "Worked example: a 64-bar cut of take B. Kept."@en ;
+	skos:prefLabel "leaf B1"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-b1> ;
+	ns:cutOf <https://beatscript.app/ontology/concept/example-take-b> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-cut-b1> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-rewire> ;
+	ns:judgedBy "curator" ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" ;
+	ns:verdict <https://beatscript.app/ontology/concept/verdict-keep> .
+<https://beatscript.app/ontology/concept/example-leaf-b2> a ns:Cross , ns:Leaf ;
+	skos:definition "Worked example: a cross. A cut of take B (its parts, tempo and key) with vocals grafted from a second tree. Kept."@en ;
+	skos:prefLabel "leaf B2"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-b2> ;
+	ns:cutOf <https://beatscript.app/ontology/concept/example-take-b> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:graftOf <https://beatscript.app/ontology/concept/example-stem-v-vocals> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-cut-b2> , <https://beatscript.app/ontology/concept/example-edge-graft-b2> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-rewire> ;
+	ns:judgedBy "curator" ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" ;
+	ns:verdict <https://beatscript.app/ontology/concept/verdict-keep> .
+<https://beatscript.app/ontology/concept/example-leaf-b3> a ns:Cross , ns:Leaf ;
+	skos:definition "Worked example: a cross. A cut of take B with the third-party stem grafted on, for live use. Kept, and not for distribution."@en ;
+	skos:prefLabel "leaf B3"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-leaf-b3> ;
+	ns:cutOf <https://beatscript.app/ontology/concept/example-take-b> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-nfd> ;
+	ns:graftOf <https://beatscript.app/ontology/concept/example-stem-w> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-cut-b3> , <https://beatscript.app/ontology/concept/example-edge-graft-b3> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-rewire> ;
+	ns:judgedBy "curator" ;
+	ns:licenseSetBy <https://beatscript.app/ontology/concept/example-root-w> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" ;
+	ns:verdict <https://beatscript.app/ontology/concept/verdict-keep> .
+<https://beatscript.app/ontology/concept/example-prompt> a ns:AcePrompt ;
+	skos:definition "Worked example: an ACE prompt for vocal chops."@en ;
+	skos:prefLabel "example ACE prompt"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-prompt> ;
+	ns:aceMode "text2music" ;
+	ns:aceModel "ace-step-v1-3.5b" ;
+	ns:aceSeed 7 ;
+	ns:promptSha256 "a8cba2047adca42ab064dbc3a9d0740abdb69339b7380aaff7a15b51b3e0da6c" ;
+	ns:promptText "airy vocal chops, half-time, 140 bpm, F minor" ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-root-v> a ns:Root ;
+	skos:definition "Worked example: the root of a second tree, grown from an ACE prompt rather than a program."@en ;
+	skos:prefLabel "example root: vocal chops prompt"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-root-v> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-root-v> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root-v> ;
+	ns:originId "sha256:a8cba2047adca42ab064dbc3a9d0740abdb69339b7380aaff7a15b51b3e0da6c" ;
+	ns:originKind <https://beatscript.app/ontology/concept/origin-aceprompt> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:rootedIn <https://beatscript.app/ontology/concept/example-prompt> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-root-w> a ns:Root ;
+	skos:definition "Worked example: the root of a tree grown from third-party audio with no licence. Its own state is nfd, and it sets the state of everything that grows from it."@en ;
+	skos:prefLabel "example root: third-party a cappella"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-root-w> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-nfd> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root-w> ;
+	ns:licenseSetBy <https://beatscript.app/ontology/concept/example-root-w> ;
+	ns:originId "sha256:1f47c86c79f4248a83b4a22dff43b25b6ee6050f82e358de5f40325fa348f619" ;
+	ns:originKind <https://beatscript.app/ontology/concept/origin-sample> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-nfd> ;
+	ns:rootedIn <https://beatscript.app/ontology/concept/example-sample-w> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-root> a ns:Root ;
+	skos:definition "Worked example: the root of a tree grown from the example program hand-dubstep-140."@en ;
+	skos:prefLabel "example root: hand-dubstep-140"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-root> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-root> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:originId "z4EBG9jD5z7Kk3J1PeAG7PmE1hTNikEv1rNXWTdpYux1EDAEmMR" ;
+	ns:originKind <https://beatscript.app/ontology/concept/origin-beatscript> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:rootedIn <https://beatscript.app/ontology/program/hand-dubstep-140> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-sample-w> a skos:Concept ;
+	skos:definition "Worked example: someone else's vocal recording with no licence, kept for live use only. Illustrative: its identifier is the SHA-256 of the text 'example third-party a cappella'."@en ;
+	skos:prefLabel "example third-party a cappella"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-sample-w> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-stem-a-bass> a ns:SplitStem ;
+	skos:definition "Worked example: the bass split out of take A."@en ;
+	skos:prefLabel "take A: bass"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-stem-a-bass> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-split-a-bass> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-night-bus> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:splitOf <https://beatscript.app/ontology/concept/example-take-a> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-stem-a-drums> a ns:SplitStem ;
+	skos:definition "Worked example: the drums split out of take A."@en ;
+	skos:prefLabel "take A: drums"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-stem-a-drums> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-split-a-drums> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-night-bus> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:splitOf <https://beatscript.app/ontology/concept/example-take-a> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-stem-v-vocals> a ns:SplitStem ;
+	skos:definition "Worked example: the vocals split out of take V, grafted onto leaf B2."@en ;
+	skos:prefLabel "take V: vocals"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-stem-v-vocals> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-split-v> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root-v> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:splitOf <https://beatscript.app/ontology/concept/example-take-v> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-stem-w> a ns:SplitStem ;
+	skos:definition "Worked example: the vocals split out of the third-party a cappella. It adds nothing of its own (cc0) but inherits nfd from its root."@en ;
+	skos:prefLabel "third-party stem"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-stem-w> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-nfd> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-split-w> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root-w> ;
+	ns:licenseSetBy <https://beatscript.app/ontology/concept/example-root-w> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:splitOf <https://beatscript.app/ontology/concept/example-root-w> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-take-a> a ns:Take ;
+	skos:definition "Worked example: an ACE-Step remix of fork A's render."@en ;
+	skos:prefLabel "take A"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-take-a> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-take-a> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-night-bus> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" ;
+	ns:takeOf <https://beatscript.app/ontology/concept/example-fork-a> .
+<https://beatscript.app/ontology/concept/example-take-b> a ns:Take ;
+	skos:definition "Worked example: a take that forks the root: ACE-Step rewrites the root's render."@en ;
+	skos:prefLabel "take B"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-take-b> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:forkOf <https://beatscript.app/ontology/concept/example-root> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-fork-b> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root> ;
+	ns:inVariety <https://beatscript.app/ontology/concept/example-variety-rewire> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-take-v> a ns:Take ;
+	skos:definition "Worked example: ACE-Step's take of the vocal chops prompt."@en ;
+	skos:prefLabel "take V"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-take-v> ;
+	ns:effectiveLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:hasEdge <https://beatscript.app/ontology/concept/example-edge-take-v> ;
+	ns:inTree <https://beatscript.app/ontology/concept/example-root-v> ;
+	ns:ownLicense <https://beatscript.app/ontology/concept/lineage-license-cc0> ;
+	ns:status "in-development" ;
+	ns:takeOf <https://beatscript.app/ontology/concept/example-root-v> .
+<https://beatscript.app/ontology/concept/example-variety-night-bus> a ns:Variety ;
+	skos:definition "Worked example: a darker variety, grown from a fork of the program that halves the hats and adds a reese bass."@en ;
+	skos:prefLabel "night bus"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-variety-night-bus> ;
+	ns:fromFork <https://beatscript.app/ontology/concept/example-edge-fork-a> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/example-variety-rewire> a ns:Variety ;
+	skos:definition "Worked example: a brighter variety, grown from an ACE rewrite of the root's render."@en ;
+	skos:prefLabel "rewire"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/example-variety-rewire> ;
+	ns:fromFork <https://beatscript.app/ontology/concept/example-edge-fork-b> ;
+	ns:status "in-development" .
 <https://beatscript.app/ontology/concept/fmt> a skos:Concept , ns:EngineConcept ;
 	skos:definition "The formatter: rewrites a BeatScript program into its canonical form without changing what it plays. The fmt a person or an agent asks for also upgrades a BeatScript 1 program to BeatScript 2, a new CID for the same music; the formatting a program gets on its way in (eval, load, share, queue, push) keeps its version, so its CID never moves."@en ;
 	skos:prefLabel "fmt"@en ;
@@ -3302,6 +3669,57 @@
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/license-cc0-1-0> ;
 	ns:isDefaultLicense true ;
 	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/lineage-license-cc0> a skos:Concept , ns:LicenseState ;
+	skos:closeMatch <https://creativecommons.org/publicdomain/zero/1.0/> ;
+	skos:definition "Every ancestor is CC0, public domain or a clean generation: a program an LLM wrote, or an ACE take made from a prompt alone, with no third-party audio given to it. The node may be shared under CC0 1.0."@en ;
+	skos:exactMatch pflow:licenseCC0 ;
+	skos:inScheme <https://beatscript.app/ontology/concept/lineage-license-states> ;
+	skos:notation "cc0" ;
+	skos:prefLabel "cc0"@en ;
+	skos:topConceptOf <https://beatscript.app/ontology/concept/lineage-license-states> ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-cc0> ;
+	ns:licenseRank 0 ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/lineage-license-licensed> a skos:Concept , ns:LicenseState ;
+	skos:definition "Third-party material used under a licence that is held, and recorded on the node that brings it in (ns:licenseRecord). What may be done with the node is what that licence allows."@en ;
+	skos:exactMatch pflow:licenseLicensed ;
+	skos:inScheme <https://beatscript.app/ontology/concept/lineage-license-states> ;
+	skos:notation "licensed" ;
+	skos:prefLabel "licensed"@en ;
+	skos:topConceptOf <https://beatscript.app/ontology/concept/lineage-license-states> ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-licensed> ;
+	ns:licenseRank 1 ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/lineage-license-nfd> a skos:Concept , ns:LicenseState ;
+	skos:altLabel "not for distribution"@en ;
+	skos:definition "Not for distribution: third-party material with no licence, meant only for live or private use. It is not released, shared or uploaded, and everything that grows from it is held to the same limit: it must never be distributed."@en ;
+	skos:exactMatch pflow:licenseNfd ;
+	skos:inScheme <https://beatscript.app/ontology/concept/lineage-license-states> ;
+	skos:notation "distribution: none" , "nfd" ;
+	skos:prefLabel "nfd"@en ;
+	skos:scopeNote "The second notation is the header line a BeatScript program writes for a node in this state (#! distribution: none)."@en ;
+	skos:topConceptOf <https://beatscript.app/ontology/concept/lineage-license-states> ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-nfd> ;
+	ns:licenseRank 2 ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/lineage-license-states> a skos:ConceptScheme ;
+	rdfs:seeAlso pflow:licenseStates ;
+	skos:definition "The four states a lineage node's licence can be in: cc0, licensed, nfd (not for distribution) and unknown."@en ;
+	skos:hasTopConcept <https://beatscript.app/ontology/concept/lineage-license-cc0> , <https://beatscript.app/ontology/concept/lineage-license-licensed> , <https://beatscript.app/ontology/concept/lineage-license-nfd> , <https://beatscript.app/ontology/concept/lineage-license-unknown> ;
+	skos:prefLabel "lineage licence states"@en ;
+	skos:scopeNote "A node takes the worst state among itself and its ancestors, ranked cc0 < licensed < nfd = unknown (ns:licenseRank). So a mix, a cross or an album with any not-for-distribution track in it is not for distribution; unknown is treated as nfd."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-states> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/lineage-license-unknown> a skos:Concept , ns:LicenseState ;
+	skos:definition "An ancestor with no record of where its material came from or under what licence. It is treated as nfd until a record says otherwise."@en ;
+	skos:exactMatch pflow:licenseUnknown ;
+	skos:inScheme <https://beatscript.app/ontology/concept/lineage-license-states> ;
+	skos:notation "unknown" ;
+	skos:prefLabel "unknown"@en ;
+	skos:topConceptOf <https://beatscript.app/ontology/concept/lineage-license-states> ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/lineage-license-unknown> ;
+	ns:licenseRank 2 ;
+	ns:status "in-development" .
 <https://beatscript.app/ontology/concept/listening-library> a skos:Concept ;
 	rdfs:seeAlso ns:Draft , ns:Mark ;
 	skos:altLabel "listening library"@en ;
@@ -3310,6 +3728,23 @@
 	ns:homepage "https://beatscript.app/docs/marks"^^xsd:anyURI ;
 	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/maker-ace-step> a ns:Maker ;
+	skos:definition "The ACE-Step music generation model, which makes takes from a prompt or from audio."@en ;
+	skos:prefLabel "ACE-Step"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/maker-ace-step> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/maker-beatscript> a ns:Maker ;
+	rdfs:seeAlso <https://beatscript.app/ontology/concept/product-beatscript-language> ;
+	skos:definition "The BeatScript language and its tools, which write, fork and render programs."@en ;
+	skos:prefLabel "BeatScript"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/maker-beatscript> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/maker-demucs> a ns:Maker ;
+	rdfs:seeAlso ns:StemSeparation ;
+	skos:definition "The Demucs stem separation model, as ported in the DJ app's stem separation."@en ;
+	skos:prefLabel "Demucs"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/maker-demucs> ;
+	ns:status "in-development" .
 <https://beatscript.app/ontology/concept/markov-melody> a skos:Concept , ns:EngineConcept ;
 	skos:definition "A melody made by a chain in which the next scale degree depends on the current one and the position in the bar: strong beats land on the nearest chord tone, weak beats move by step or repeat. A density setting then turns the weakest-beat notes into rests, never the first step."@en ;
 	skos:prefLabel "Markov melody"@en ;
@@ -4057,6 +4492,30 @@
 	skos:prefLabel "open net (cospan)"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/open-net-cospan> ;
 	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/origin-aceprompt> a skos:Concept , ns:OriginKind ;
+	skos:definition "The root grew from an ACE prompt (its text, model, mode and seed), and is known by the SHA-256 of those."@en ;
+	skos:notation "aceprompt" ;
+	skos:prefLabel "ACE prompt"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/origin-aceprompt> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/origin-beatscript> a skos:Concept , ns:OriginKind ;
+	skos:definition "The root grew from a BeatScript program, the mother program, and is known by its CID."@en ;
+	skos:notation "beatscript" ;
+	skos:prefLabel "BeatScript program"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/origin-beatscript> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/origin-recording> a skos:Concept , ns:OriginKind ;
+	skos:definition "The root grew from something recorded for it, such as a vocal or a played part. Reserved: nothing writes it yet."@en ;
+	skos:notation "recording" ;
+	skos:prefLabel "recording"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/origin-recording> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/origin-sample> a skos:Concept , ns:OriginKind ;
+	skos:definition "The root grew from a piece of existing audio. Reserved: nothing writes it yet."@en ;
+	skos:notation "sample" ;
+	skos:prefLabel "sample"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/origin-sample> ;
+	ns:status "in-development" .
 <https://beatscript.app/ontology/concept/palette-acoustic> a skos:Concept , ns:Palette ;
 	skos:definition "The acoustic palette."@en ;
 	skos:prefLabel "acoustic"@en ;
@@ -4269,6 +4728,18 @@
 	skos:prefLabel "public-domain phrasebook"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "phrasebook-pd" .
+<https://beatscript.app/ontology/concept/product-beatscript-android> a skos:Concept , ns:Application , ns:Build ;
+	rdfs:seeAlso <https://beatscript.app/ontology/concept/device-kind-phone> ;
+	skos:altLabel "BeatScript app"@en ;
+	skos:definition "The Android app that runs BeatScript programs: the script-oriented build of DJ Rust. It pairs with beatscript.app and plays what is sent to it."@en ;
+	skos:prefLabel "BeatScript for Android"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/product-beatscript-android> ;
+	ns:applicationId "app.beatscript" ;
+	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
+	ns:platform "android" ;
+	ns:runsLanguage <https://beatscript.app/ontology/concept/product-beatscript-language> ;
+	ns:status "stable" ;
+	ns:variantOf <https://beatscript.app/ontology/concept/build-djrust> .
 <https://beatscript.app/ontology/concept/product-beatscript-language> a skos:Concept , ns:ProgrammingLanguage ;
 	rdfs:seeAlso ns:Program ;
 	skos:altLabel "BeatScript"@en ;
@@ -4288,9 +4759,11 @@
 	skos:prefLabel "BeatScript MCP server"@en ;
 	ns:homepage "https://beatscript.app/mcp"^^xsd:anyURI ;
 	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
+	ns:runsLanguage <https://beatscript.app/ontology/concept/product-beatscript-language> ;
+	ns:sendsTo <https://beatscript.app/ontology/concept/product-beatscript-android> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/product-beatscript-ontology-mcp> a skos:Concept , ns:McpServer ;
-	skos:definition "Read-only access to the BeatScript ontology (https://beatscript.app/ontology/ns#), derived from the bitwrap ontology 0.2.0: genres, scales, grooves, song sections, instruments, Euclidean rhythms, Markov melody, the Petri-net engine concepts, and the BeatScript language's own terms (grammar productions, keywords, voices, kits, control nouns and verbs, MCP tools). Queries run over the materialized graph and are capped at 1000 rows and 5 seconds."@en ;
+	skos:definition "Read-only access to the BeatScript ontology (https://beatscript.app/ontology/ns#), the one home of BeatScript's music terms (every term the bitwrap ontology had lives here now; describe_term takes an old bitwrap IRI and answers for its term here): genres, scales, grooves, song sections, instruments, Euclidean rhythms, Markov melody, the Petri-net engine concepts, and the BeatScript language's own terms (grammar productions, keywords, voices, kits, control nouns and verbs, MCP tools). Queries run over the materialized graph and are capped at 1000 rows and 5 seconds."@en ;
 	skos:prefLabel "BeatScript ontology MCP server"@en ;
 	ns:homepage "https://beatscript.app/ontology/"^^xsd:anyURI ;
 	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
@@ -4302,10 +4775,37 @@
 	ns:homepage "https://beatscript.app/docs/sdk"^^xsd:anyURI ;
 	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/product-beatscript-site> a skos:Concept , ns:Website ;
+	skos:definition "The BeatScript website: write and check programs, hear them, pair a phone running the app and send it music to play, and look terms up in this ontology."@en ;
+	skos:prefLabel "beatscript.app"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/product-beatscript-site> ;
+	ns:homepage "https://beatscript.app"^^xsd:anyURI ;
+	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
+	ns:platform "web" ;
+	ns:runsLanguage <https://beatscript.app/ontology/concept/product-beatscript-language> ;
+	ns:sendsTo <https://beatscript.app/ontology/concept/product-beatscript-android> ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/product-beatscript> a skos:Concept , ns:ProductFamily ;
 	skos:definition "The name shared by a music language, the Android app that plays it, the website beatscript.app and its MCP servers. Write or generate a program, send it to the phone, hear it."@en ;
 	skos:prefLabel "BeatScript"@en ;
 	ns:homepage "https://beatscript.app"^^xsd:anyURI ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/product-dj-booth> a skos:Concept , ns:Application , ns:Build ;
+	rdfs:seeAlso <https://beatscript.app/ontology/concept/device-kind-booth> ;
+	skos:altLabel "DJ Rust desktop, all features"@en , "booth"@en , "desktop DJ Rust build"@en , "the booth"@en ;
+	skos:definition "The desktop build of DJ Rust with every feature switched on. It works as a MIDI hub for hardware: controllers, synths and drum machines are clocked and driven from it."@en ;
+	skos:prefLabel "DJ Booth"@en ;
+	skos:scopeNote "In speech, \"the booth\" also names the live, running instance of this desktop app. \"Send it to the booth\" means: generate a track and load it into that running app. This is vocabulary only; no edition value in the apps' code is called booth."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/product-dj-booth> ;
+	ns:platform "desktop" ;
+	ns:status "stable" ;
+	ns:variantOf <https://beatscript.app/ontology/concept/build-djrust> .
+<https://beatscript.app/ontology/concept/product-djrust> dct:license <https://opensource.org/license/mit> ;
+	a skos:Concept , ns:SoftwareLibrary ;
+	skos:altLabel "djrust"@en ;
+	skos:definition "The open-source core library and engine the BeatScript and DJ products are built on: the decks, the Petri-net sequencer, the effects, the analysis and the control language, written in Rust."@en ;
+	skos:prefLabel "DJ Rust"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/product-djrust> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/program-resolver> a skos:Concept , ns:ProgramResolver ;
 	rdfs:seeAlso ns:Program ;
@@ -4756,7 +5256,7 @@
 	ns:toolParameter "bpm" , "ending" , "generator" , "genre" , "key" , "length" , "part" , "section" , "seed" , "seeds" ;
 	ns:toolTitle "Generate a track from a seed (no model)"@en .
 <https://beatscript.app/ontology/concept/tool-beatscript-genre-template> a ns:McpTool ;
-	skos:definition "A starting BeatScript program for a genre, built from the BeatScript ontology's data for it (https://beatscript.app/ontology/, CC0, forked from the bitwrap ontology): its tempo, key (root and scale), swing, drum kit and Euclidean kick, snare and hihat rhythms, its bass, arp and melody voices, its first chord progression (the chords, bass, arp and melody are Roman numerals, so a `key` line moves them all), and its family's standard song structure, each section with the roles the family's section profile makes active and its usual length. Returns {text, cid, canonical, seconds, genre{genre, label, family, tempo, tempo_range, scale, kit, voices, progressions, sections}} (and phrase, warnings with a phrase). The text passes check (it is checked before it is returned) and carries a `#! genre:` line, so check reports its style against the genre. Edit it, check it, then play or share it. For vocals, pass phrase (a phrasebook id from list_examples with phrasebook true, or any words): it is sung on the melody part of each section that has one, and the answer gains phrase with its source, year, meter, stress, syllables and phoneme escapes and whether its meter fits the genre (https://beatscript.app/docs/found-phrases.md). For a classical form, pass form (quodlibet, passacaglia, canon, rondo, fugue or theme-and-variations): the program is that form's template at the genre's tempo, built from public-domain themes, with the phrase (or the form's own) sung in it, and the answer gains form (its sections, mutation plan, themes and reference track) and expanded (the program written out to edit). To borrow one theme instead, pass theme (an id from list_examples with themes true): its lets go in, moved to the genre's key, played by the part of its role. See https://beatscript.app/docs/forms.md. For a whole track made from a phrase, write `arrange from template(deep-house, \"your words\")` (see expand). The plain answer also has use: each section of the genre's frozen template as a line, use genre@1 techno.drop as drop, that borrows it by name into a program of your own. Read-only, no sign-in. The answer also has expanded_cid (the CID of the program written out: the same as cid for a program with no references) and, for a program with references (a form's template(...)), refs and resolution, as check gives them: with roles bound, the template's entry in resolution has parts, each role (at any depth: a form in a role has its own) with the CID of what it is written out as. A form takes its sources as roles (docs/beatscript/ext-roles.md): with form and roles, each role is bound to a source (a seed of the seeded generator, a public-domain theme, notes, a stored program's part or section, another form), and the forms include cross (a quodlibet of two sources, roles a and b): two seeds that lead in turn, overlap, and morph toward each other and back.\n\nLexicon harvest, a side effect with no flag: when the program checks and may be kept (no samples or loops, no `use restricted`, public visibility; push_private records nothing), the (word, phonemes) pairs of its lyrics are recorded to grow the CC0 lexicon: each annotated escape word=/phonemes/ (jingle=/j ii ng g uh l/ sings the escape and keeps the word) and each word no lexicon knows, with the rules' pronunciation. Only the word, its phonemes and the program's CID are kept, never the text. The answer's lexicon is {harvested, new}: the pairs taken from this program, and how many no program had given before. When check says a word is not in the lexicon and it sounds wrong, write it as word=/phonemes/."@en ;
+	skos:definition "A starting BeatScript program for a genre, built from the BeatScript ontology's data for it (https://beatscript.app/ontology/, CC0, the one home of BeatScript's music terms): its tempo, key (root and scale), swing, drum kit and Euclidean kick, snare and hihat rhythms, its bass, arp and melody voices, its first chord progression (the chords, bass, arp and melody are Roman numerals, so a `key` line moves them all), and its family's standard song structure, each section with the roles the family's section profile makes active and its usual length. Returns {text, cid, canonical, seconds, genre{genre, label, family, tempo, tempo_range, scale, kit, voices, progressions, sections}} (and phrase, warnings with a phrase). The text passes check (it is checked before it is returned) and carries a `#! genre:` line, so check reports its style against the genre. Edit it, check it, then play or share it. For vocals, pass phrase (a phrasebook id from list_examples with phrasebook true, or any words): it is sung on the melody part of each section that has one, and the answer gains phrase with its source, year, meter, stress, syllables and phoneme escapes and whether its meter fits the genre (https://beatscript.app/docs/found-phrases.md). For a classical form, pass form (quodlibet, passacaglia, canon, rondo, fugue or theme-and-variations): the program is that form's template at the genre's tempo, built from public-domain themes, with the phrase (or the form's own) sung in it, and the answer gains form (its sections, mutation plan, themes and reference track) and expanded (the program written out to edit). To borrow one theme instead, pass theme (an id from list_examples with themes true): its lets go in, moved to the genre's key, played by the part of its role. See https://beatscript.app/docs/forms.md. For a whole track made from a phrase, write `arrange from template(deep-house, \"your words\")` (see expand). The plain answer also has use: each section of the genre's frozen template as a line, use genre@1 techno.drop as drop, that borrows it by name into a program of your own. Read-only, no sign-in. The answer also has expanded_cid (the CID of the program written out: the same as cid for a program with no references) and, for a program with references (a form's template(...)), refs and resolution, as check gives them: with roles bound, the template's entry in resolution has parts, each role (at any depth: a form in a role has its own) with the CID of what it is written out as. A form takes its sources as roles (docs/beatscript/ext-roles.md): with form and roles, each role is bound to a source (a seed of the seeded generator, a public-domain theme, notes, a stored program's part or section, another form), and the forms include cross (a quodlibet of two sources, roles a and b): two seeds that lead in turn, overlap, and morph toward each other and back.\n\nLexicon harvest, a side effect with no flag: when the program checks and may be kept (no samples or loops, no `use restricted`, public visibility; push_private records nothing), the (word, phonemes) pairs of its lyrics are recorded to grow the CC0 lexicon: each annotated escape word=/phonemes/ (jingle=/j ii ng g uh l/ sings the escape and keeps the word) and each word no lexicon knows, with the rules' pronunciation. Only the word, its phonemes and the program's CID are kept, never the text. The answer's lexicon is {harvested, new}: the pairs taken from this program, and how many no program had given before. When check says a word is not in the lexicon and it sounds wrong, write it as word=/phonemes/."@en ;
 	skos:prefLabel "genre_template"@en ;
 	ns:inputSchema "{\"additionalProperties\":false,\"properties\":{\"form\":{\"description\":\"Optional (docs/beatscript/forms.md): a classical form, one of quodlibet, passacaglia, canon, rondo, fugue, theme-and-variations, or cross (a quodlibet of two sources, roles a and b). The program is then that form's template at the genre's tempo, arrange from template(<form>, <phrase>), and the answer gains form (shape, mutation plan, themes, reference track, its roles with their parts, and its numbers) and expanded (the program written out as plain BeatScript). Not with theme.\",\"maxLength\":64,\"type\":\"string\"},\"genre\":{\"description\":\"A genre of the BeatScript ontology: its name (techno, house, jazz, dnb, ...), genre:<name>, or its https://beatscript.app/ontology/genre/ IRI.\",\"maxLength\":200,\"type\":\"string\"},\"phrase\":{\"description\":\"Optional, for vocals (found phrases, see docs/beatscript/found-phrases.md): a phrasebook id (tyger_burning_bright, from list_examples with phrasebook true) or any words. It is sung on the melody part of each section that has one, and the answer gains phrase: its source, year, meter, stress, syllables and phoneme escapes, and whether its meter fits the genre.\",\"maxLength\":400,\"type\":\"string\"},\"roles\":{\"additionalProperties\":{\"maxLength\":400,\"type\":\"string\"},\"description\":\"Optional, with form (docs/beatscript/ext-roles.md): the form's roles, each bound to a source, {\\\"ROLE\\\": \\\"SOURCE\\\"}: a seed of the seeded generator (gen@1 dubstep seed=54876, gen@2 techno seed=42 section=drop part=bass), a public-domain theme id (ode_to_joy), notes in brackets, a stored program's part or section by CID, a stored set by CID (its tracks in order) or one of its tracks (<cid>.track2), another form (template(passacaglia, ground=gen@1 dubstep seed=54876)) or one section of it (template(cross).both, template(cross).both.arp: where a line goes, the notes its part plays). cross takes a and b, and one part of either alone as a.bass, a.melody, a.harmony; quodlibet a, b, ground and third; passacaglia ground and upper; canon subject and ground, and the numbers delay (beats behind, {\\\"delay\\\": \\\"6\\\"}) and interval (semitones, {\\\"interval\\\": \\\"7\\\"}); rondo refrain and episodes; fugue subject and counter; theme-and-variations theme. A seed is fitted to the form's key and tempo and stays an engine call, pinned (see resolution).\",\"type\":\"object\"},\"theme\":{\"description\":\"Optional (docs/beatscript/forms.md): a theme of the public-domain theme library (ode_to_joy, pachelbel_ground, from list_examples with themes true). Its lets go into the program, moved to the genre's key, and the part of its role plays it in every section that has one; the answer gains theme. Not with form.\",\"maxLength\":64,\"type\":\"string\"}},\"required\":[\"genre\"],\"type\":\"object\"}" ;
 	ns:needsToken false ;
@@ -6508,6 +7008,28 @@
 	skos:prefLabel "write"@en ;
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-td3> ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/verdict-drop> a skos:Concept , ns:Verdict ;
+	skos:definition "Pruned: the node, and whatever grows only from it, is left off the tree when it is shown. Nothing is deleted."@en ;
+	skos:exactMatch pflow:verdictDrop ;
+	skos:notation "drop" ;
+	skos:prefLabel "drop"@en ;
+	skos:scopeNote "Not the drop section of a song (section:drop)."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/verdict-drop> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/verdict-keep> a skos:Concept , ns:Verdict ;
+	skos:definition "Worth keeping: the node stays on the tree."@en ;
+	skos:exactMatch pflow:verdictKeep ;
+	skos:notation "keep" ;
+	skos:prefLabel "keep"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/verdict-keep> ;
+	ns:status "in-development" .
+<https://beatscript.app/ontology/concept/verdict-star> a skos:Concept , ns:Verdict ;
+	skos:definition "A favourite: kept, and marked as one of the best on its tree."@en ;
+	skos:exactMatch pflow:verdictStar ;
+	skos:notation "star" ;
+	skos:prefLabel "star"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/verdict-star> ;
+	ns:status "in-development" .
 <https://beatscript.app/ontology/concept/visibility-private> a skos:Concept , ns:Visibility ;
 	skos:definition "The track is reachable only by those who hold its link."@en ;
 	skos:prefLabel "private"@en ;
@@ -7510,8 +8032,7 @@
 	ns:writtenAs "inst=acid" .
 <https://beatscript.app/ontology/instrument/acoustic-guitar> a ns:BeatScriptVoice , ns:Instrument ;
 	rdfs:label "acoustic-guitar"@en ;
-	skos:definition "A steel- or nylon-string acoustic guitar."@en , "The BeatScript voice acoustic-guitar, written inst=acoustic-guitar."@en ;
-	skos:prefLabel "acoustic-guitar"@en ;
+	skos:definition "A steel- or nylon-string acoustic guitar."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/acoustic-guitar> ;
 	ns:inVoiceFamily <https://beatscript.app/ontology/concept/voice-family-guitar> ;
 	ns:status "stable" ;
@@ -7576,8 +8097,7 @@
 	ns:writtenAs "inst=choir" .
 <https://beatscript.app/ontology/instrument/clavinet> a ns:BeatScriptVoice , ns:Instrument ;
 	rdfs:label "clavinet"@en ;
-	skos:definition "A clavinet: a bright, percussive amplified keyboard."@en , "The BeatScript voice clavinet, written inst=clavinet."@en ;
-	skos:prefLabel "clavinet"@en ;
+	skos:definition "A clavinet: a bright, percussive amplified keyboard."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/clavinet> ;
 	ns:status "stable" ;
 	ns:writtenAs "inst=clavinet" .
@@ -7595,8 +8115,7 @@
 	ns:writtenAs "inst=detuned-saw" .
 <https://beatscript.app/ontology/instrument/distorted-guitar> a ns:BeatScriptVoice , ns:Instrument ;
 	rdfs:label "distorted-guitar"@en ;
-	skos:definition "An electric guitar through heavy distortion."@en , "The BeatScript voice distorted-guitar, written inst=distorted-guitar."@en ;
-	skos:prefLabel "distorted-guitar"@en ;
+	skos:definition "An electric guitar through heavy distortion."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/distorted-guitar> ;
 	ns:inVoiceFamily <https://beatscript.app/ontology/concept/voice-family-guitar> ;
 	ns:status "stable" ;
@@ -7614,8 +8133,7 @@
 	ns:writtenAs "inst=drop-bass" .
 <https://beatscript.app/ontology/instrument/drums-808> a ns:DrumKit , ns:Instrument ;
 	rdfs:label "drums-808"@en ;
-	skos:definition "A drum kit styled on the TR-808 rhythm machine."@en , "The drum kit drums-808, written kit=drums-808."@en ;
-	skos:prefLabel "drums-808"@en ;
+	skos:definition "A drum kit styled on the TR-808 rhythm machine."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/drums-808> ;
 	ns:status "stable" ;
 	ns:writtenAs "kit=drums-808" .
@@ -7633,8 +8151,7 @@
 	ns:writtenAs "kit=drums-cr78" .
 <https://beatscript.app/ontology/instrument/drums-lofi> a ns:DrumKit , ns:Instrument ;
 	rdfs:label "drums-lofi"@en ;
-	skos:definition "A dusty, low-fidelity drum kit."@en , "The drum kit drums-lofi, written kit=drums-lofi."@en ;
-	skos:prefLabel "drums-lofi"@en ;
+	skos:definition "A dusty, low-fidelity drum kit."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/drums-lofi> ;
 	ns:status "stable" ;
 	ns:writtenAs "kit=drums-lofi" .
@@ -7669,8 +8186,7 @@
 	ns:writtenAs "inst=edm-stab" .
 <https://beatscript.app/ontology/instrument/electric-guitar> a ns:BeatScriptVoice , ns:Instrument ;
 	rdfs:label "electric-guitar"@en ;
-	skos:definition "A clean electric guitar."@en , "The BeatScript voice electric-guitar, written inst=electric-guitar."@en ;
-	skos:prefLabel "electric-guitar"@en ;
+	skos:definition "A clean electric guitar."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/electric-guitar> ;
 	ns:inVoiceFamily <https://beatscript.app/ontology/concept/voice-family-guitar> ;
 	ns:status "stable" ;
@@ -7684,8 +8200,7 @@
 	ns:writtenAs "inst=electric-piano" .
 <https://beatscript.app/ontology/instrument/flute> a ns:BeatScriptVoice , ns:Instrument ;
 	rdfs:label "flute"@en ;
-	skos:definition "A concert flute."@en , "The BeatScript voice flute, written inst=flute."@en ;
-	skos:prefLabel "flute"@en ;
+	skos:definition "A concert flute."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/flute> ;
 	ns:status "stable" ;
 	ns:writtenAs "inst=flute" .
@@ -7764,8 +8279,7 @@
 	ns:writtenAs "inst=noise-hit" .
 <https://beatscript.app/ontology/instrument/organ> a ns:BeatScriptVoice , ns:Instrument ;
 	rdfs:label "organ"@en ;
-	skos:definition "An electric organ."@en , "The BeatScript voice organ, written inst=organ."@en ;
-	skos:prefLabel "organ"@en ;
+	skos:definition "An electric organ."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/organ> ;
 	ns:inVoiceFamily <https://beatscript.app/ontology/concept/voice-family-organ> ;
 	ns:status "stable" ;
@@ -7778,8 +8292,7 @@
 	ns:writtenAs "inst=pad" .
 <https://beatscript.app/ontology/instrument/piano> a ns:BeatScriptVoice , ns:Instrument ;
 	rdfs:label "piano"@en ;
-	skos:definition "An acoustic piano."@en , "The BeatScript voice piano, written inst=piano."@en ;
-	skos:prefLabel "piano"@en ;
+	skos:definition "An acoustic piano."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/piano> ;
 	ns:inVoiceFamily <https://beatscript.app/ontology/concept/voice-family-piano> ;
 	ns:status "stable" ;
@@ -7793,8 +8306,7 @@
 	ns:writtenAs "inst=pluck" .
 <https://beatscript.app/ontology/instrument/pwm-lead> a ns:BeatScriptVoice , ns:Instrument ;
 	rdfs:label "pwm-lead"@en ;
-	skos:definition "A lead built on a pulse wave whose width is modulated."@en , "The BeatScript voice pwm-lead, written inst=pwm-lead."@en ;
-	skos:prefLabel "pwm-lead"@en ;
+	skos:definition "A lead built on a pulse wave whose width is modulated."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/instrument/pwm-lead> ;
 	ns:inVoiceFamily <https://beatscript.app/ontology/concept/voice-family-pwm> ;
 	ns:status "stable" ;
@@ -7987,11 +8499,23 @@ ns:ABPair a owl:Class ;
 	rdfs:subClassOf ns:DjConcept ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ABPair> ;
 	ns:status "stable" .
+ns:AcePrompt a owl:Class ;
+	rdfs:comment "The text and settings an ACE-Step run starts from when no program is given: the prompt, the model, the mode and the seed. Known by the SHA-256 of those four."@en ;
+	rdfs:label "ACE prompt"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#AcePrompt> ;
+	ns:status "in-development" .
 ns:AestheticsConcept a owl:Class ;
 	rdfs:comment "A term from the philosophy of art, carried so that BeatScript's own terms can be related to it. Not a music term and not a product."@en ;
 	rdfs:label "aesthetics concept"@en ;
 	owl:disjointWith ns:Product ;
 	ns:status "stable" .
+ns:Album a owl:Class ;
+	rdfs:comment "A set of tracks released or played together. It grows from every track it holds (ns:collectionOf), so it inherits their licence: one not-for-distribution track makes the album not for distribution."@en ;
+	rdfs:label "album"@en ;
+	rdfs:subClassOf ns:LineageNode ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Album> ;
+	ns:status "in-development" .
 ns:AlternationTerm a owl:Class ;
 	rdfs:comment "Terms taken in turn, one per pass through the pattern."@en ;
 	rdfs:label "alternation"@en ;
@@ -8003,6 +8527,12 @@ ns:Analysis a owl:Class ;
 	rdfs:label "audio analysis"@en ;
 	rdfs:subClassOf ns:DjConcept ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Analysis> ;
+	ns:status "stable" .
+ns:Application a owl:Class ;
+	rdfs:comment "A program a person installs and runs on a device. An application may also be a build."@en ;
+	rdfs:label "application"@en ;
+	rdfs:subClassOf ns:Product ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Application> ;
 	ns:status "stable" .
 ns:ArpTerm a owl:Class ;
 	rdfs:comment "A chord's notes played one after another across the step."@en ;
@@ -8047,6 +8577,12 @@ ns:BeatScriptVoice a owl:Class ;
 	rdfs:label "BeatScript voice"@en ;
 	rdfs:subClassOf ns:Instrument ;
 	ns:status "stable" .
+ns:Build a owl:Class ;
+	rdfs:comment "One compiled configuration of a library: a target platform and a set of enabled features."@en ;
+	rdfs:label "build"@en ;
+	rdfs:subClassOf ns:Product ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Build> ;
+	ns:status "stable" .
 ns:CanonicalForm a owl:Class ;
 	rdfs:comment "The normal form of a BeatScript program: whitespace, numbers, note spelling and comments are normalised, so two spellings of one program have one canonical text and therefore one CID. A BeatScript 2 canonical text begins with its version line, #! beatscript 2; a BeatScript 1 canonical text has no #! line, so the first line alone tells the version."@en ;
 	rdfs:label "canonical form"@en ;
@@ -8079,6 +8615,12 @@ ns:ContentId a owl:Class ;
 	skos:scopeNote "pflow's modelCID is the content identifier of a net model; ProgramCID and NetCID are the same kind of name for a BeatScript program and for the net a deck runs."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ContentId> ;
 	ns:status "stable" .
+ns:Contribution a owl:Class ;
+	rdfs:comment "What a parent gave the node along one edge. It matters most on a cross, where each parent gives something different."@en ;
+	rdfs:label "contribution"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Contribution> ;
+	ns:status "in-development" .
 ns:ControlLanguage a owl:Class ;
 	rdfs:comment "The app's text command language: every control is a noun (what) and a verb (do what). One verb, describe, tells a user what a noun can do."@en ;
 	rdfs:label "control language"@en ;
@@ -8117,6 +8659,19 @@ ns:Credit a owl:Class ;
 	rdfs:subClassOf ns:MusicConcept ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Credit> ;
 	ns:status "in-development" .
+ns:Cross a owl:Class ;
+	rdfs:comment "A node with two or more parents, each joined by its own edge that says what it gave: a cut that uses stems from two trees, or a fork that borrows parts from another root. A cross is also whatever else it is (most often a leaf)."@en ;
+	rdfs:label "cross"@en ;
+	rdfs:subClassOf ns:LineageNode , pflow:Cross ;
+	skos:scopeNote "Not BeatScript's classical form called cross (concept:form-cross)."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Cross> ;
+	ns:status "in-development" .
+ns:CutEdge a owl:Class ;
+	rdfs:comment "The edit, arrangement or mix that made a leaf."@en ;
+	rdfs:label "cut edge"@en ;
+	rdfs:subClassOf ns:LineageEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#CutEdge> ;
+	ns:status "in-development" .
 ns:Deck a owl:Class ;
 	rdfs:comment "One playback channel of the DJ app. Each deck runs a Petri net compiled from a program."@en ;
 	rdfs:label "deck"@en ;
@@ -8131,6 +8686,7 @@ ns:DeviceKind a owl:Class ;
 ns:DjConcept a owl:Class ;
 	rdfs:comment "Root of the things a DJ app has: collections of loops, set planning, performance moves, effects, analysis and the control language."@en ;
 	rdfs:label "DJ concept"@en ;
+	rdfs:seeAlso <https://beatscript.app/ontology/concept/product-dj-booth> , <https://beatscript.app/ontology/concept/product-djrust> ;
 	rdfs:subClassOf ns:MusicConcept ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#DjConcept> .
 ns:DoLine a owl:Class ;
@@ -8200,6 +8756,12 @@ ns:Fork a owl:Class ;
 	rdfs:subClassOf ns:TrackObject ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Fork> ;
 	ns:status "in-development" .
+ns:ForkEdge a owl:Class ;
+	rdfs:comment "A branch from any node to try something different. Not ns:Fork, which is the published track a fork made."@en ;
+	rdfs:label "fork edge"@en ;
+	rdfs:subClassOf ns:LineageEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ForkEdge> ;
+	ns:status "in-development" .
 ns:Form a owl:Class ;
 	rdfs:comment "A shape for a whole track from classical music: its sections, the order they come in, and the plan of arrange mutations that changes them pass after pass. Each is a template built from public-domain themes (docs/forms)."@en ;
 	rdfs:label "form"@en ;
@@ -8227,6 +8789,12 @@ ns:GenreFamily a owl:Class ;
 	rdfs:label "Genre family"@en ;
 	rdfs:subClassOf ns:MusicConcept ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#GenreFamily> .
+ns:GraftEdge a owl:Class ;
+	rdfs:comment "Material from another tree attached onto a node."@en ;
+	rdfs:label "graft edge"@en ;
+	rdfs:subClassOf ns:LineageEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#GraftEdge> ;
+	ns:status "in-development" .
 ns:GrammarProduction a owl:Class ;
 	rdfs:comment "One production of BeatScript's grammar (grammar.ebnf, ISO 14977 EBNF; beatscript.app/docs/language). Its ns:ebnf is the right-hand side as written."@en ;
 	rdfs:label "grammar production"@en ;
@@ -8299,6 +8867,12 @@ ns:LanguageVersion a owl:Class ;
 	rdfs:label "language version"@en ;
 	rdfs:subClassOf ns:ProgrammingLanguage ;
 	ns:status "stable" .
+ns:Leaf a owl:Class ;
+	rdfs:comment "A finished track: a cut you would play. Leaves are what a curator keeps, drops or stars."@en ;
+	rdfs:label "leaf"@en ;
+	rdfs:subClassOf ns:LineageNode ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Leaf> ;
+	ns:status "in-development" .
 ns:LetLine a owl:Class ;
 	rdfs:comment "Binds a name to a value or pattern for use further down the program."@en ;
 	rdfs:label "let line"@en ;
@@ -8310,6 +8884,32 @@ ns:License a owl:Class ;
 	rdfs:label "licence"@en ;
 	rdfs:subClassOf ns:MusicConcept ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#License> ;
+	ns:status "in-development" .
+ns:LicenseState a owl:Class ;
+	rdfs:comment "One of four states that say whether a lineage node may be distributed: cc0, licensed, nfd (not for distribution) or unknown. The states are in the scheme concept:lineage-license-states."@en ;
+	rdfs:label "licence state"@en ;
+	rdfs:subClassOf ns:MusicConcept , pflow:LicenseState ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LicenseState> ;
+	ns:status "in-development" .
+ns:LineageEdge a owl:Class ;
+	rdfs:comment "One edge of a tree, as a thing with its own facts: its parent, what made it (a tool, model or person), with which settings, and what the parent contributed. Its kind is its class."@en ;
+	rdfs:label "lineage edge"@en ;
+	rdfs:subClassOf prov:Derivation , ns:MusicConcept , pflow:LineageEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LineageEdge> ;
+	ns:status "in-development" .
+ns:LineageNode a owl:Class ;
+	rdfs:comment "Anything in a tree of tracks: its root, a stem, a leaf, or a node a fork made. A node can be a stored track (an ns:TrackObject) but is never the program or prompt the tree grew from: the root points at those."@en ;
+	rdfs:label "lineage node"@en ;
+	rdfs:subClassOf ns:MusicConcept , pflow:LineageNode ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LineageNode> ;
+	ns:status "in-development" .
+ns:LineageStem a owl:Class ;
+	rdfs:comment "What grows from a root and supports and yields leaves: an audio take a model generated, and the audio stems split from it. The word keeps its audio sense: a stem split from a take is also an ns:Stem, the separated part of a mix."@en ;
+	rdfs:label "stem"@en ;
+	rdfs:subClassOf ns:LineageNode ;
+	skos:altLabel "lineage stem"@en ;
+	skos:scopeNote "ns:Stem (the DJ app's separated part of a mix) is older and narrower; it stays as it was. Use ns:SplitStem for a split stem that sits in a tree, and ns:LineageStem for any stem in the plant sense."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#LineageStem> ;
 	ns:status "in-development" .
 ns:Loop a owl:Class ;
 	rdfs:comment "A short stretch of music that repeats cleanly."@en ;
@@ -8329,6 +8929,12 @@ ns:MacroDefinition a owl:Class ;
 	rdfs:subClassOf ns:ProgramLine ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#MacroDefinition> ;
 	ns:categoricalReading <https://beatscript.app/ontology/concept/open-net-cospan> ;
+	ns:status "in-development" .
+ns:Maker a owl:Class ;
+	rdfs:comment "The tool, model or person that made an edge."@en ;
+	rdfs:label "maker"@en ;
+	rdfs:subClassOf prov:Agent , ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Maker> ;
 	ns:status "in-development" .
 ns:Mark a owl:Class ;
 	rdfs:comment "A spot you marked while listening (the heart, Mark this: in the car, on the lock screen, in the browser): a program's CID and the bar and beat that sounded, with when, what played it and from where. Opening a mark opens the program in the editor at that bar. Not the runtime's marks, which say what is firing now."@en ;
@@ -8384,6 +8990,12 @@ ns:NotesSegment a owl:Class ;
 	rdfs:label "notes segment"@en ;
 	rdfs:subClassOf ns:MusicConcept ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#NotesSegment> ;
+	ns:status "in-development" .
+ns:OriginKind a owl:Class ;
+	rdfs:comment "What a root grew from: a BeatScript program or an ACE prompt, with room for others (a sample, a recording)."@en ;
+	rdfs:label "origin kind"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#OriginKind> ;
 	ns:status "in-development" .
 ns:PairedDevice a owl:Class ;
 	rdfs:comment "A device an account paired with a BeatScript site (btw-pair/2): its Ed25519 public key is its only credential. The site pushes programs to it over its signed event stream, and private ones sealed for its key."@en ;
@@ -8450,7 +9062,7 @@ ns:PhrasebookEntry a owl:Class ;
 	rdfs:subClassOf ns:MusicConcept ;
 	ns:status "stable" .
 ns:Product a owl:Class ;
-	rdfs:comment "Something shipped under a name: a website, a language, an app or an MCP server."@en ;
+	rdfs:comment "Something shipped under a name: a library, a build of it, an app, a website, a language or an MCP server."@en ;
 	rdfs:label "product"@en ;
 	owl:disjointWith ns:MusicConcept ;
 	ns:status "stable" .
@@ -8462,6 +9074,7 @@ ns:ProductFamily a owl:Class ;
 ns:Program a owl:Class ;
 	rdfs:comment "A piece written in BeatScript: lines of text that compile to the Petri nets of a DJ deck. Identified by the CID of its canonical text, so a BeatScript 1 program and its upgrade to BeatScript 2, which play the same, are two programs: the upgrade is prov:wasRevisionOf the original, and each has its own ns:programCid and ns:inLanguageVersion."@en ;
 	rdfs:label "BeatScript program"@en ;
+	rdfs:seeAlso <https://beatscript.app/ontology/concept/product-beatscript-language> ;
 	rdfs:subClassOf ns:MusicConcept ;
 	skos:closeMatch pflow:PetriNet ;
 	skos:hiddenLabel "btw program"@en ;
@@ -8509,6 +9122,19 @@ ns:RhythmRing a owl:Class ;
 	skos:closeMatch pflow:PetriNet ;
 	skos:scopeNote "A rhythm ring is a state machine in pflow's sense: every transition has one input place and one output place, and the net holds exactly one token."@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#RhythmRing> .
+ns:Root a owl:Class ;
+	rdfs:comment "The node a tree of tracks grows from. It is rooted in its origin, usually the mother BeatScript program, and is known by that origin's identifier (ns:originId): the program's CID, or the SHA-256 of an ACE prompt. Not the root note of a chord or scale (ns:rootNote)."@en ;
+	rdfs:label "root"@en ;
+	rdfs:subClassOf ns:LineageNode ;
+	skos:altLabel "mother program"@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Root> ;
+	ns:status "in-development" .
+ns:RootEdge a owl:Class ;
+	rdfs:comment "How a root was started from its origin."@en ;
+	rdfs:label "root edge"@en ;
+	rdfs:subClassOf ns:LineageEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#RootEdge> ;
+	ns:status "in-development" .
 ns:Scale a owl:Class ;
 	rdfs:comment "A set of pitch-class offsets in semitones from a root."@en ;
 	rdfs:label "Scale"@en ;
@@ -8559,6 +9185,12 @@ ns:SoftwareDevelopmentKit a owl:Class ;
 	rdfs:label "software development kit"@en ;
 	rdfs:subClassOf ns:Product ;
 	ns:status "stable" .
+ns:SoftwareLibrary a owl:Class ;
+	rdfs:comment "Source code other products are built from."@en ;
+	rdfs:label "software library"@en ;
+	rdfs:subClassOf ns:Product ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SoftwareLibrary> ;
+	ns:status "stable" .
 ns:SongSection a owl:Class ;
 	rdfs:comment "A named stretch of a song: intro, verse, drop and so on."@en ;
 	rdfs:label "Song section"@en ;
@@ -8569,6 +9201,18 @@ ns:SongStructure a owl:Class ;
 	rdfs:label "Song structure"@en ;
 	rdfs:subClassOf ns:MusicConcept ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SongStructure> .
+ns:SplitEdge a owl:Class ;
+	rdfs:comment "A stem separation that made a split stem."@en ;
+	rdfs:label "split edge"@en ;
+	rdfs:subClassOf ns:LineageEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SplitEdge> ;
+	ns:status "in-development" .
+ns:SplitStem a owl:Class ;
+	rdfs:comment "One part (drums, bass, vocals, other) split out of a take or another node's audio by stem separation."@en ;
+	rdfs:label "split stem"@en ;
+	rdfs:subClassOf ns:LineageStem , ns:Stem ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SplitStem> ;
+	ns:status "in-development" .
 ns:Stem a owl:Class ;
 	rdfs:comment "One separated part of a mix."@en ;
 	rdfs:label "stem"@en ;
@@ -8580,6 +9224,19 @@ ns:StemSeparation a owl:Class ;
 	rdfs:label "stem separation"@en ;
 	rdfs:subClassOf ns:Analysis ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#StemSeparation> ;
+	ns:status "in-development" .
+ns:Take a owl:Class ;
+	rdfs:comment "Audio a model generated in one run from a node, usually ACE-Step from a root's program or prompt. Another run with other settings is another take."@en ;
+	rdfs:label "take"@en ;
+	rdfs:subClassOf ns:LineageStem ;
+	owl:disjointWith ns:SplitStem ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Take> ;
+	ns:status "in-development" .
+ns:TakeEdge a owl:Class ;
+	rdfs:comment "A model's run that made a take."@en ;
+	rdfs:label "take edge"@en ;
+	rdfs:subClassOf ns:LineageEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#TakeEdge> ;
 	ns:status "in-development" .
 ns:Technique a owl:Class ;
 	rdfs:comment "A way of writing music that a person or an agent can follow, taught by one document and used through the language's own words."@en ;
@@ -8623,6 +9280,18 @@ ns:TrackObject a owl:Class ;
 	rdfs:subClassOf ns:MusicConcept ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#TrackObject> ;
 	ns:status "in-development" .
+ns:Variety a owl:Class ;
+	rdfs:comment "A line of leaves that grows from one fork and has its own character. The fork names where it starts (ns:fromFork); its nodes say they belong to it (ns:inVariety)."@en ;
+	rdfs:label "variety"@en ;
+	rdfs:subClassOf ns:MusicConcept ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Variety> ;
+	ns:status "in-development" .
+ns:Verdict a owl:Class ;
+	rdfs:comment "A curator's judgement of a node, which prunes the tree: keep, drop or star."@en ;
+	rdfs:label "verdict"@en ;
+	rdfs:subClassOf ns:MusicConcept , pflow:Verdict ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Verdict> ;
+	ns:status "in-development" .
 ns:Visibility a owl:Class ;
 	rdfs:comment "Whether a track is listed for anyone or only for those with its link."@en ;
 	rdfs:label "visibility"@en ;
@@ -8658,10 +9327,37 @@ ns:VoiceFamily a owl:Class ;
 	rdfs:label "voice family"@en ;
 	rdfs:subClassOf ns:MusicConcept ;
 	ns:status "stable" .
+ns:Website a owl:Class ;
+	rdfs:comment "A product used in a web browser at its own address."@en ;
+	rdfs:label "website"@en ;
+	rdfs:subClassOf ns:Product ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Website> ;
+	ns:status "stable" .
 ns:acceptsVerb a owl:ObjectProperty ;
 	rdfs:label "accepts verb"@en ;
 	owl:inverseOf ns:actsOn ;
 	ns:status "stable" .
+ns:aceMode a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The model's task, such as text2music; BeatScript's ace line names the audio modes (remix, repaint, retake, rewrite, lego, complete, extract)."@en ;
+	rdfs:domain ns:AcePrompt ;
+	rdfs:label "ACE mode"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#aceMode> ;
+	ns:status "in-development" .
+ns:aceModel a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The model and version the prompt was run on."@en ;
+	rdfs:domain ns:AcePrompt ;
+	rdfs:label "ACE model"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#aceModel> ;
+	ns:status "in-development" .
+ns:aceSeed a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The random seed of the run. The same prompt, model, mode and seed give the same take."@en ;
+	rdfs:domain ns:AcePrompt ;
+	rdfs:label "ACE seed"@en ;
+	rdfs:range xsd:integer ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#aceSeed> ;
+	ns:status "in-development" .
 ns:activeRole a owl:ObjectProperty ;
 	rdfs:domain ns:SectionProfile ;
 	rdfs:label "active role"@en ;
@@ -8672,6 +9368,13 @@ ns:actsOn a owl:ObjectProperty ;
 	rdfs:label "acts on"@en ;
 	rdfs:range ns:ControlNoun ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#actsOn> .
+ns:applicationId a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The id the app is published under in its store, such as an Android package name."@en ;
+	rdfs:domain ns:Application ;
+	rdfs:label "application id"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#applicationId> ;
+	ns:status "stable" .
 ns:arpInstrument a owl:ObjectProperty ;
 	rdfs:comment "MIDI channel 5."@en ;
 	rdfs:label "arp instrument"@en ;
@@ -8741,6 +9444,21 @@ ns:bpm a owl:DatatypeProperty , owl:FunctionalProperty ;
 	rdfs:label "default tempo"@en ;
 	rdfs:range xsd:integer ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#bpm> .
+ns:buildOf a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The library this build compiles."@en ;
+	rdfs:domain ns:Build ;
+	rdfs:label "build of"@en ;
+	rdfs:range ns:SoftwareLibrary ;
+	rdfs:subPropertyOf ns:builtOn ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#buildOf> ;
+	ns:status "stable" .
+ns:builtOn a owl:ObjectProperty , owl:TransitiveProperty ;
+	rdfs:comment "The product this one is made from. Transitive: a variant of a build of a library is built on the library."@en ;
+	rdfs:domain ns:Product ;
+	rdfs:label "built on"@en ;
+	rdfs:range ns:Product ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#builtOn> ;
+	ns:status "stable" .
 ns:callResponse a owl:DatatypeProperty ;
 	rdfs:domain ns:Genre ;
 	rdfs:label "call and response"@en ;
@@ -8790,6 +9508,21 @@ ns:collectionKind a owl:DatatypeProperty ;
 	rdfs:label "collection kind"@en ;
 	rdfs:range xsd:string ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#collectionKind> .
+ns:collectionOf a owl:ObjectProperty ;
+	rdfs:comment "A collection edge: this album holds that track. An album has one for each track it holds. BeatScript has no header for it yet."@en ;
+	rdfs:domain ns:Album ;
+	rdfs:label "collection of"@en ;
+	rdfs:range ns:LineageNode ;
+	rdfs:subPropertyOf ns:grewFrom ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#collectionOf> ;
+	ns:status "in-development" .
+ns:contributes a owl:ObjectProperty ;
+	rdfs:comment "What the edge's parent gave the node."@en ;
+	rdfs:domain ns:LineageEdge ;
+	rdfs:label "contributes"@en ;
+	rdfs:range ns:Contribution ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#contributes> ;
+	ns:status "in-development" .
 ns:controlParameter a owl:DatatypeProperty ;
 	rdfs:domain ns:ControlNoun ;
 	rdfs:label "control parameter"@en ;
@@ -8801,6 +9534,15 @@ ns:currentVersion a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:label "current version"@en ;
 	rdfs:range ns:LanguageVersion ;
 	ns:status "stable" .
+ns:cutOf a owl:ObjectProperty ;
+	rdfs:comment "A cut edge: this finished track was cut from that node: edited, arranged or mixed from it. A leaf cut from several stems of one take names each."@en ;
+	rdfs:domain ns:Leaf ;
+	rdfs:label "cut of"@en ;
+	rdfs:range ns:LineageNode ;
+	rdfs:subPropertyOf ns:grewFrom ;
+	skos:notation "cut" ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#cutOf> ;
+	ns:status "in-development" .
 ns:cycleSteps a owl:DatatypeProperty ;
 	rdfs:comment "The sixteenths one bar of the theme takes on the grid: 16, 12 for 3/4, 20 for 5/4."@en ;
 	rdfs:domain ns:ThemeEntry ;
@@ -8871,6 +9613,15 @@ ns:edition a owl:DatatypeProperty ;
 	rdfs:label "edition"@en ;
 	rdfs:range xsd:string ;
 	ns:status "stable" .
+ns:effectiveLicense a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The licence state the node is held to: the worst of its own state and those of all its ancestors, by ns:licenseRank."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "effective licence"@en ;
+	rdfs:range ns:LicenseState ;
+	rdfs:subPropertyOf pflow:effectiveLicense ;
+	skos:scopeNote "The rule: a node takes the worst licence state among itself and its ancestors, ranked cc0 < licensed < nfd = unknown. So a mix, a cross or an album with any not-for-distribution track in it is not for distribution. If nfd and unknown both occur, the node is nfd. Ancestors are found through the edge properties (rootedIn, forkOf, takeOf, splitOf, cutOf, graftOf, collectionOf); a program or prompt a root was rooted in is not a node, and its licence is the root's own."@en ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#effectiveLicense> ;
+	ns:status "in-development" .
 ns:energy a owl:DatatypeProperty , owl:FunctionalProperty ;
 	rdfs:comment "Target loudness and intensity of the section, 0 to 1."@en ;
 	rdfs:domain ns:SectionProfile ;
@@ -8920,10 +9671,19 @@ ns:forRole a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:label "for role"@en ;
 	rdfs:range ns:InstrumentRole ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#forRole> .
+ns:forkOf a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "A fork edge: the node branched from that node to try something different. Any node can be forked. BeatScript's forked_from (a stored program forked from another, the rights header #! forked-from:) is a fork, so ns:forkedFrom, which says the same of a published track, is a subproperty of this one."@en ;
+	rdfs:label "fork of"@en ;
+	rdfs:range ns:LineageNode ;
+	rdfs:subPropertyOf prov:wasRevisionOf , ns:grewFrom , pflow:forkOf ;
+	skos:notation "fork" ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#forkOf> ;
+	ns:status "in-development" .
 ns:forkedFrom a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:domain ns:Fork ;
 	rdfs:label "forked from"@en ;
 	rdfs:range ns:TrackObject ;
+	rdfs:subPropertyOf ns:forkOf ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#forkedFrom> ;
 	ns:status "in-development" .
 ns:formShape a owl:DatatypeProperty ;
@@ -8938,6 +9698,20 @@ ns:formTemplate a owl:ObjectProperty ;
 	rdfs:label "form template"@en ;
 	rdfs:range ns:PhraseTemplate ;
 	ns:status "stable" .
+ns:fromFork a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The fork the variety grows from."@en ;
+	rdfs:domain ns:Variety ;
+	rdfs:label "from fork"@en ;
+	rdfs:range ns:ForkEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#fromFork> ;
+	ns:status "in-development" .
+ns:fromNode a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The edge's parent: the node, program or prompt it grew from."@en ;
+	rdfs:domain ns:LineageEdge ;
+	rdfs:label "from node"@en ;
+	rdfs:subPropertyOf prov:entity , pflow:fromNode ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#fromNode> ;
+	ns:status "in-development" .
 ns:genreId a owl:DatatypeProperty , owl:FunctionalProperty ;
 	rdfs:comment "The name the generator and its API use for this genre."@en ;
 	rdfs:domain ns:Genre ;
@@ -8949,11 +9723,27 @@ ns:ghostNotes a owl:DatatypeProperty ;
 	rdfs:label "ghost notes"@en ;
 	rdfs:range xsd:decimal ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ghostNotes> .
+ns:graftOf a owl:ObjectProperty ;
+	rdfs:comment "A graft edge: material from a node of another tree was attached onto this node. The node stays in its own tree (ns:inTree); the graft says where the borrowed material came from."@en ;
+	rdfs:label "graft of"@en ;
+	rdfs:range ns:LineageNode ;
+	rdfs:subPropertyOf ns:grewFrom ;
+	skos:notation "graft" ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#graftOf> ;
+	ns:status "in-development" .
 ns:grammarSection a owl:DatatypeProperty ;
 	rdfs:domain ns:GrammarProduction ;
 	rdfs:label "grammar section"@en ;
 	rdfs:range xsd:string ;
 	ns:status "stable" .
+ns:grewFrom a owl:ObjectProperty ;
+	rdfs:comment "The node grew from that parent by one edge of the tree, of any kind. Every edge property below is one of these. A node with two or more of them is a cross."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "grew from"@en ;
+	rdfs:subPropertyOf prov:wasDerivedFrom , pflow:grewFrom ;
+	skos:closeMatch <https://schema.org/isBasedOn> ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#grewFrom> ;
+	ns:status "in-development" .
 ns:hasAnswer a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:domain ns:ABPair ;
 	rdfs:label "has answer"@en ;
@@ -8986,6 +9776,14 @@ ns:hasDrumVariant a owl:ObjectProperty ;
 	rdfs:label "has drum variant"@en ;
 	rdfs:range ns:DrumVariant ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasDrumVariant> .
+ns:hasEdge a owl:ObjectProperty ;
+	rdfs:comment "One of the edges this node grew by, given with its own facts. The node also has the short property of the edge's kind to the same parent."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "has edge"@en ;
+	rdfs:range ns:LineageEdge ;
+	rdfs:subPropertyOf prov:qualifiedDerivation , pflow:hasEdge ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasEdge> ;
+	ns:status "in-development" .
 ns:hasEnding a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:domain ns:Program ;
 	rdfs:label "has ending"@en ;
@@ -9040,6 +9838,11 @@ ns:hasSlot a owl:ObjectProperty ;
 	rdfs:label "has slot"@en ;
 	rdfs:range ns:SectionSlot ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasSlot> .
+ns:hasVariant a owl:ObjectProperty ;
+	rdfs:label "has variant"@en ;
+	owl:inverseOf ns:variantOf ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasVariant> ;
+	ns:status "stable" .
 ns:hihatRhythm a owl:ObjectProperty ;
 	rdfs:label "hihat rhythm"@en ;
 	rdfs:subPropertyOf ns:drumRhythm ;
@@ -9110,6 +9913,22 @@ ns:inThemeLibrary a owl:ObjectProperty ;
 	rdfs:label "in theme library"@en ;
 	rdfs:range ns:ThemeLibrary ;
 	ns:status "stable" .
+ns:inTree a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The root of the tree this node is in. A root is in its own tree. A grafted or crossed node is in the tree it was attached to."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "in tree"@en ;
+	rdfs:range ns:Root ;
+	skos:notation "root" ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#inTree> ;
+	ns:status "in-development" .
+ns:inVariety a owl:ObjectProperty ;
+	rdfs:comment "The variety this node belongs to. A header line writes the variety's name; its IRI is made from that name within its tree."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "in variety"@en ;
+	rdfs:range ns:Variety ;
+	skos:notation "variety" ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#inVariety> ;
+	ns:status "in-development" .
 ns:inVoiceFamily a owl:ObjectProperty ;
 	rdfs:domain ns:BeatScriptVoice ;
 	rdfs:label "in voice family"@en ;
@@ -9132,6 +9951,14 @@ ns:isDefaultLicense a owl:DatatypeProperty ;
 	rdfs:label "is default licence"@en ;
 	rdfs:range xsd:boolean ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#isDefaultLicense> ;
+	ns:status "in-development" .
+ns:judgedBy a owl:DatatypeProperty ;
+	rdfs:comment "Who gave the verdict."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "judged by"@en ;
+	rdfs:range xsd:string ;
+	rdfs:subPropertyOf pflow:judgedBy ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#judgedBy> ;
 	ns:status "in-development" .
 ns:keyScale a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:domain ns:Program ;
@@ -9180,6 +10007,30 @@ ns:license a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:range ns:License ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#license> ;
 	ns:status "in-development" .
+ns:licenseRank a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "How restrictive the state is: 0 for cc0, 1 for licensed, 2 for nfd and for unknown. A node's effective state has the highest rank among itself and its ancestors."@en ;
+	rdfs:domain ns:LicenseState ;
+	rdfs:label "licence rank"@en ;
+	rdfs:range xsd:integer ;
+	rdfs:subPropertyOf pflow:licenseRank ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#licenseRank> ;
+	ns:status "in-development" .
+ns:licenseRecord a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "Where the licence held for this node's third-party material is recorded: an agreement, licence identifier or URL. A node whose own state is licensed has one."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "licence record"@en ;
+	rdfs:range xsd:string ;
+	rdfs:subPropertyOf pflow:licenseRecord ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#licenseRecord> ;
+	ns:status "in-development" .
+ns:licenseSetBy a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The ancestor, or the node itself, whose own state is the node's effective state when that is worse than cc0. If several qualify, the nearest. A cc0 node has none: nothing worse set it."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "licence set by"@en ;
+	rdfs:range ns:LineageNode ;
+	rdfs:subPropertyOf pflow:licenseSetBy ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#licenseSetBy> ;
+	ns:status "in-development" .
 ns:liftedThrough a owl:ObjectProperty ;
 	rdfs:comment "The functor a transform on single notes is lifted through to act on whole patterns."@en ;
 	rdfs:domain ns:PatternTransform ;
@@ -9205,6 +10056,20 @@ ns:lyrics a owl:DatatypeProperty ;
 	rdfs:label "lyrics"@en ;
 	rdfs:range xsd:string ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#lyrics> .
+ns:madeWith a owl:ObjectProperty ;
+	rdfs:comment "What made the edge."@en ;
+	rdfs:domain ns:LineageEdge ;
+	rdfs:label "made with"@en ;
+	rdfs:range ns:Maker ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#madeWith> ;
+	ns:status "in-development" .
+ns:makerModel a owl:DatatypeProperty ;
+	rdfs:comment "The model or version the maker ran, such as ace-step-v1-3.5b or htdemucs."@en ;
+	rdfs:domain ns:LineageEdge ;
+	rdfs:label "maker model"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#makerModel> ;
+	ns:status "in-development" .
 ns:markedBy a owl:ObjectProperty ;
 	rdfs:label "marked by"@en ;
 	rdfs:range ns:Keyword ;
@@ -9326,17 +10191,54 @@ ns:ofSection a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:label "of section"@en ;
 	rdfs:range ns:SongSection ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ofSection> .
+ns:originId a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "What identifies the root: its program's CID for a BeatScript origin, or sha256: followed by the prompt's ns:promptSha256 for an ACE prompt."@en ;
+	rdfs:domain ns:Root ;
+	rdfs:label "origin id"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#originId> ;
+	ns:status "in-development" .
+ns:originKind a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The kind of thing the root grew from."@en ;
+	rdfs:domain ns:Root ;
+	rdfs:label "origin kind"@en ;
+	rdfs:range ns:OriginKind ;
+	skos:notation "origin" ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#originKind> ;
+	ns:status "in-development" .
+ns:ownLicense a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The licence state of the material this node adds itself, not counting its ancestors. A node that adds nothing third-party is cc0. A node with no own state at all is unknown."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "own licence"@en ;
+	rdfs:range ns:LicenseState ;
+	rdfs:subPropertyOf pflow:ownLicense ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#ownLicense> ;
+	ns:status "in-development" .
 ns:pairsWith a owl:ObjectProperty , owl:SymmetricProperty ;
 	rdfs:comment "A theme that shares this one's key or harmony and morphs well with it (~ a_* morph b_1 0.25)."@en ;
 	rdfs:domain ns:ThemeEntry ;
 	rdfs:label "pairs with"@en ;
 	rdfs:range ns:ThemeEntry ;
 	ns:status "stable" .
+ns:parameters a owl:DatatypeProperty ;
+	rdfs:comment "The maker's settings for this edge, as a JSON object: for a take, its mode, seed and strength; for a split, its stems; for a cut, its bars."@en ;
+	rdfs:domain ns:LineageEdge ;
+	rdfs:label "parameters"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#parameters> ;
+	ns:status "in-development" .
 ns:partText a owl:DatatypeProperty ;
 	rdfs:comment "The part that plays the theme: its role, its cycle and its name (bass/20 mars_ostinato)."@en ;
 	rdfs:domain ns:ThemeEntry ;
 	rdfs:label "part text"@en ;
 	rdfs:range xsd:string ;
+	ns:status "stable" .
+ns:platform a owl:DatatypeProperty ;
+	rdfs:comment "Where the product runs: android, desktop, web."@en ;
+	rdfs:domain ns:Product ;
+	rdfs:label "platform"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#platform> ;
 	ns:status "stable" .
 ns:polyrhythm a owl:DatatypeProperty ;
 	rdfs:comment "Step count of an extra ring that runs against the main one."@en ;
@@ -9374,6 +10276,20 @@ ns:programCidType a owl:DatatypeProperty , owl:FunctionalProperty ;
 	rdfs:label "program CID type"@en ;
 	rdfs:range xsd:string ;
 	ns:status "stable" .
+ns:promptSha256 a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The lowercase hex SHA-256 of the prompt's four fields written as JSON with the keys mode, model, prompt and seed in that order, no spaces, UTF-8."@en ;
+	rdfs:domain ns:AcePrompt ;
+	rdfs:label "prompt SHA-256"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#promptSha256> ;
+	ns:status "in-development" .
+ns:promptText a owl:DatatypeProperty , owl:FunctionalProperty ;
+	rdfs:comment "The words of the prompt, as given to the model."@en ;
+	rdfs:domain ns:AcePrompt ;
+	rdfs:label "prompt text"@en ;
+	rdfs:range xsd:string ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#promptText> ;
+	ns:status "in-development" .
 ns:providedBy a owl:FunctionalProperty , owl:ObjectProperty ;
 	rdfs:domain ns:McpTool ;
 	rdfs:label "provided by"@en ;
@@ -9423,6 +10339,13 @@ ns:rootNote a owl:DatatypeProperty , owl:FunctionalProperty ;
 	rdfs:label "root note"@en ;
 	rdfs:range xsd:integer ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#rootNote> .
+ns:rootedIn a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "A root edge: the program, prompt or other origin the tree was started from."@en ;
+	rdfs:domain ns:Root ;
+	rdfs:label "rooted in"@en ;
+	rdfs:subPropertyOf ns:grewFrom ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#rootedIn> ;
+	ns:status "in-development" .
 ns:rotation a owl:DatatypeProperty , owl:FunctionalProperty ;
 	rdfs:domain ns:EuclideanRhythm ;
 	rdfs:label "rotation"@en ;
@@ -9433,6 +10356,13 @@ ns:rotationAdd a owl:DatatypeProperty ;
 	rdfs:label "rotation added"@en ;
 	rdfs:range xsd:integer ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#rotationAdd> .
+ns:runsLanguage a owl:ObjectProperty ;
+	rdfs:comment "A language whose programs this product plays, checks or writes."@en ;
+	rdfs:domain ns:Product ;
+	rdfs:label "runs language"@en ;
+	rdfs:range ns:ProgrammingLanguage ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#runsLanguage> ;
+	ns:status "stable" .
 ns:sealsProgram a owl:ObjectProperty ;
 	rdfs:comment "The program whose CID and canonical text the link carries."@en ;
 	rdfs:domain ns:ShareLink ;
@@ -9445,6 +10375,13 @@ ns:sectionCount a owl:DatatypeProperty ;
 	rdfs:label "section count"@en ;
 	rdfs:range xsd:integer ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#sectionCount> .
+ns:sendsTo a owl:ObjectProperty ;
+	rdfs:comment "A product this one sends programs or music to, to be played there."@en ;
+	rdfs:domain ns:Product ;
+	rdfs:label "sends to"@en ;
+	rdfs:range ns:Product ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#sendsTo> ;
+	ns:status "stable" .
 ns:snareRhythm a owl:ObjectProperty ;
 	rdfs:label "snare rhythm"@en ;
 	rdfs:subPropertyOf ns:drumRhythm ;
@@ -9466,6 +10403,15 @@ ns:sourceWork a owl:DatatypeProperty ;
 	rdfs:label "source work"@en ;
 	rdfs:range xsd:string ;
 	ns:status "stable" .
+ns:splitOf a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "A split edge: this stem was separated out of that node's audio."@en ;
+	rdfs:domain ns:SplitStem ;
+	rdfs:label "split of"@en ;
+	rdfs:range ns:LineageNode ;
+	rdfs:subPropertyOf ns:grewFrom ;
+	skos:notation "split" ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#splitOf> ;
+	ns:status "in-development" .
 ns:status a owl:AnnotationProperty ;
 	rdfs:comment "Maturity of a term's subject in the apps: \"stable\" (shipped) or \"in-development\" (on an unmerged branch; the definition may change)."@en ;
 	rdfs:label "status"@en ;
@@ -9526,6 +10472,15 @@ ns:syncopation a owl:DatatypeProperty ;
 	rdfs:label "syncopation"@en ;
 	rdfs:range xsd:decimal ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#syncopation> .
+ns:takeOf a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "A take edge: the model generated this take from that node."@en ;
+	rdfs:domain ns:Take ;
+	rdfs:label "take of"@en ;
+	rdfs:range ns:LineageNode ;
+	rdfs:subPropertyOf ns:grewFrom ;
+	skos:notation "take" ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#takeOf> ;
+	ns:status "in-development" .
 ns:templateKind a owl:DatatypeProperty ;
 	rdfs:comment "minimal, standard, extended, ab, drop, build or jam."@en ;
 	rdfs:domain ns:SongStructure ;
@@ -9691,6 +10646,23 @@ ns:variantLabel a owl:DatatypeProperty ;
 	rdfs:label "variant label"@en ;
 	rdfs:range xsd:string ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#variantLabel> .
+ns:variantOf a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The primary build this build varies: same engine, a different platform or feature set."@en ;
+	rdfs:domain ns:Build ;
+	rdfs:label "variant of"@en ;
+	rdfs:range ns:Build ;
+	rdfs:subPropertyOf ns:builtOn ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#variantOf> ;
+	ns:status "stable" .
+ns:verdict a owl:FunctionalProperty , owl:ObjectProperty ;
+	rdfs:comment "The curator's current verdict on the node. A node with none has not been judged."@en ;
+	rdfs:domain ns:LineageNode ;
+	rdfs:label "verdict"@en ;
+	rdfs:range ns:Verdict ;
+	rdfs:subPropertyOf pflow:verdict ;
+	skos:notation "verdict" ;
+	prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#verdict> ;
+	ns:status "in-development" .
 ns:versionLine a owl:DatatypeProperty , owl:FunctionalProperty ;
 	rdfs:comment "The header line (a leading #! line) that says a text is in this version."@en ;
 	rdfs:domain ns:LanguageVersion ;
@@ -9724,17 +10696,17 @@ ns:writtenAs a owl:DatatypeProperty ;
 	rdfs:range xsd:string ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/ns> dct:creator "stackdump" ;
-	dct:issued "2026-11-23"^^xsd:date ;
+	dct:issued "2026-12-09"^^xsd:date ;
 	dct:license <https://creativecommons.org/publicdomain/zero/1.0/> ;
 	dct:publisher <https://beatscript.app> ;
 	dct:rights "Dedicated to the public domain under CC0 1.0 Universal."@en ;
 	dct:title "BeatScript ontology"@en ;
 	a owl:Ontology ;
-	rdfs:comment "The vocabulary behind BeatScript: the genres the generator knows (tempo, scale, groove, Euclidean drum rhythms, instruments, chord progressions), the song structures and sections it arranges them into, the Petri-net engine concepts underneath, and the BeatScript language itself (its versions, its grammar's productions and keywords, voices, kits, control nouns and verbs, operators and both MCP servers' tools), generated from the code that implements them. Forked from the bitwrap ontology 0.2.0, whose terms it carries under this namespace, each linked to the bitwrap term it came from by prov:wasDerivedFrom; it evolves on its own from here."@en ;
+	rdfs:comment "The vocabulary behind BeatScript and the one home of its music terms: the genres the generator knows (tempo, scale, groove, Euclidean drum rhythms, instruments, chord progressions) and their conventions, the song structures and sections it arranges them into, the Petri-net engine concepts underneath, the BeatScript language itself (its versions, its grammar's productions and keywords, voices, kits, control nouns and verbs, operators and both MCP servers' tools, generated from the code that implements them), the products, and how tracks grow from one another (lineage, licence states, verdicts, layered on pflow's lineage core). Forked from the bitwrap ontology 0.2.0 and, since 0.5.0, the one source of every term bitwrap had through 0.7.1: each carried term is linked to the bitwrap term it came from by prov:wasDerivedFrom."@en ;
 	rdfs:seeAlso <https://ontology.pflow.xyz/ns> ;
-	owl:priorVersion <https://beatscript.app/ontology/0.3.0> ;
-	owl:versionIRI <https://beatscript.app/ontology/0.4.0> ;
-	owl:versionInfo "0.4.0" ;
+	owl:priorVersion <https://beatscript.app/ontology/0.4.0> ;
+	owl:versionIRI <https://beatscript.app/ontology/0.5.0> ;
+	owl:versionInfo "0.5.0" ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/release/bitwrap-ontology-0.2.0.tar> .
 <https://beatscript.app/ontology/profile/chill-breakdown> a ns:SectionProfile ;
 	rdfs:label "breakdown in chill"@en ;
@@ -10066,6 +11038,7 @@ ns:writtenAs a owl:DatatypeProperty ;
 	ns:tempoBpm 138 .
 <https://beatscript.app/ontology/program/dark-techno-122> a ns:Program ;
 	skos:definition "A hand-written melodic techno piece at 122 BPM in D minor."@en ;
+	skos:editorialNote "No text of this program has been found, in any repository or on beatscript.app, so its CID cannot be checked; the unverifiable CID was removed in 0.7.1. Restore it with the text."@en ;
 	skos:prefLabel "dark-techno-122"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/program/dark-techno-122> ;
 	ns:camelot "7A" ;
@@ -10073,7 +11046,6 @@ ns:writtenAs a owl:DatatypeProperty ;
 	ns:keyScale <https://beatscript.app/ontology/scale/minor> ;
 	ns:keyTonic "D" ;
 	ns:ofGenre <https://beatscript.app/ontology/genre/techno> ;
-	ns:programCid "z4EBG9izjMfg7fJ9yMFqyMZnsh7u97CxFLHnvrEqNAeY9QXuJjK" ;
 	ns:status "in-development" ;
 	ns:tempoBpm 122 .
 <https://beatscript.app/ontology/program/hand-dubstep-140> a ns:Program ;
@@ -10085,7 +11057,7 @@ ns:writtenAs a owl:DatatypeProperty ;
 	ns:keyScale <https://beatscript.app/ontology/scale/minor> ;
 	ns:keyTonic "F" ;
 	ns:ofGenre <https://beatscript.app/ontology/genre/dubstep> ;
-	ns:programCid "z4EBG9j5N9aHQL7uWaNgip47kD3BgoWhe6FPtHcK2SfuNu8BjBj" ;
+	ns:programCid "z4EBG9jD5z7Kk3J1PeAG7PmE1hTNikEv1rNXWTdpYux1EDAEmMR" ;
 	ns:status "in-development" ;
 	ns:tempoBpm 140 .
 <https://beatscript.app/ontology/program/hand-proghouse-124> a ns:Program ;
@@ -10102,6 +11074,7 @@ ns:writtenAs a owl:DatatypeProperty ;
 	ns:tempoBpm 124 .
 <https://beatscript.app/ontology/program/trance-138-story> a ns:Program ;
 	skos:definition "A hand-written trance piece at 138 BPM in A minor."@en ;
+	skos:editorialNote "No text of this program has been found, in any repository or on beatscript.app, so its CID cannot be checked; the unverifiable CID was removed in 0.7.1. Restore it with the text."@en ;
 	skos:prefLabel "trance-138-story"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/program/trance-138-story> ;
 	ns:camelot "8A" ;
@@ -10109,7 +11082,6 @@ ns:writtenAs a owl:DatatypeProperty ;
 	ns:keyScale <https://beatscript.app/ontology/scale/minor> ;
 	ns:keyTonic "A" ;
 	ns:ofGenre <https://beatscript.app/ontology/genre/trance> ;
-	ns:programCid "z4EBG9jAvjcLHFS4BspK2EHUDEJQuYQswLkEzp49aWpSE3zi9JC" ;
 	ns:status "in-development" ;
 	ns:tempoBpm 138 .
 <https://beatscript.app/ontology/progression/acid-1> a ns:ChordProgression ;
@@ -14653,70 +15625,122 @@ ns:writtenAs a owl:DatatypeProperty ;
 	ns:hitsMul 1 ;
 	ns:rotationAdd 4 ;
 	ns:variantLabel "C" .
-_:b0 rdf:first ns:Scale ;
+_:m2_0 a owl:AllDisjointClasses ;
+	owl:members _:m2_1 .
+_:m2_1 rdf:first ns:Program ;
+	rdf:rest _:m2_2 .
+_:m2_10 rdf:first ns:AuthorSignature ;
+	rdf:rest _:m2_11 .
+_:m2_11 rdf:first ns:NotesSegment ;
+	rdf:rest _:m2_12 .
+_:m2_12 rdf:first ns:TrackObject ;
+	rdf:rest _:m2_13 .
+_:m2_13 rdf:first ns:License ;
+	rdf:rest _:m2_14 .
+_:m2_14 rdf:first ns:Visibility ;
+	rdf:rest _:m2_15 .
+_:m2_15 rdf:first ns:Credit ;
+	rdf:rest _:m2_16 .
+_:m2_16 rdf:first ns:Genre ;
+	rdf:rest _:m2_17 .
+_:m2_17 rdf:first ns:Scale ;
 	rdf:rest rdf:nil .
-_:b1 rdf:first ns:Genre ;
-	rdf:rest _:b0 .
-_:b10 rdf:first ns:Deck ;
-	rdf:rest _:b9 .
-_:b11 rdf:first ns:CanonicalForm ;
-	rdf:rest _:b10 .
-_:b12 rdf:first ns:Ending ;
-	rdf:rest _:b11 .
-_:b13 rdf:first ns:TimingWord ;
-	rdf:rest _:b12 .
-_:b14 rdf:first ns:PatternTerm ;
-	rdf:rest _:b13 .
-_:b15 rdf:first ns:ProgramLine ;
-	rdf:rest _:b14 .
-_:b16 rdf:first ns:Program ;
-	rdf:rest _:b15 .
-_:b17 a owl:AllDisjointClasses ;
-	owl:members _:b16 .
-_:b18 rdf:first ns:DrumVariant ;
+_:m2_18 a owl:AllDisjointClasses ;
+	owl:members _:m2_19 .
+_:m2_19 rdf:first ns:Genre ;
+	rdf:rest _:m2_20 .
+_:m2_2 rdf:first ns:ProgramLine ;
+	rdf:rest _:m2_3 .
+_:m2_20 rdf:first ns:GenreFamily ;
+	rdf:rest _:m2_21 .
+_:m2_21 rdf:first ns:Scale ;
+	rdf:rest _:m2_22 .
+_:m2_22 rdf:first ns:Groove ;
+	rdf:rest _:m2_23 .
+_:m2_23 rdf:first ns:InstrumentRole ;
+	rdf:rest _:m2_24 .
+_:m2_24 rdf:first ns:Instrument ;
+	rdf:rest _:m2_25 .
+_:m2_25 rdf:first ns:SongSection ;
+	rdf:rest _:m2_26 .
+_:m2_26 rdf:first ns:SongStructure ;
+	rdf:rest _:m2_27 .
+_:m2_27 rdf:first ns:SectionSlot ;
+	rdf:rest _:m2_28 .
+_:m2_28 rdf:first ns:SectionProfile ;
+	rdf:rest _:m2_29 .
+_:m2_29 rdf:first ns:EuclideanRhythm ;
+	rdf:rest _:m2_30 .
+_:m2_3 rdf:first ns:PatternTerm ;
+	rdf:rest _:m2_4 .
+_:m2_30 rdf:first ns:ChordProgression ;
+	rdf:rest _:m2_31 .
+_:m2_31 rdf:first ns:DrumVariant ;
 	rdf:rest rdf:nil .
-_:b19 rdf:first ns:ChordProgression ;
-	rdf:rest _:b18 .
-_:b2 rdf:first ns:Credit ;
-	rdf:rest _:b1 .
-_:b20 rdf:first ns:EuclideanRhythm ;
-	rdf:rest _:b19 .
-_:b21 rdf:first ns:SectionProfile ;
-	rdf:rest _:b20 .
-_:b22 rdf:first ns:SectionSlot ;
-	rdf:rest _:b21 .
-_:b23 rdf:first ns:SongStructure ;
-	rdf:rest _:b22 .
-_:b24 rdf:first ns:SongSection ;
-	rdf:rest _:b23 .
-_:b25 rdf:first ns:Instrument ;
-	rdf:rest _:b24 .
-_:b26 rdf:first ns:InstrumentRole ;
-	rdf:rest _:b25 .
-_:b27 rdf:first ns:Groove ;
-	rdf:rest _:b26 .
-_:b28 rdf:first ns:Scale ;
-	rdf:rest _:b27 .
-_:b29 rdf:first ns:GenreFamily ;
-	rdf:rest _:b28 .
-_:b3 rdf:first ns:Visibility ;
-	rdf:rest _:b2 .
-_:b30 rdf:first ns:Genre ;
-	rdf:rest _:b29 .
-_:b31 a owl:AllDisjointClasses ;
-	owl:members _:b30 .
-_:b4 rdf:first ns:License ;
-	rdf:rest _:b3 .
-_:b5 rdf:first ns:TrackObject ;
-	rdf:rest _:b4 .
-_:b6 rdf:first ns:NotesSegment ;
-	rdf:rest _:b5 .
-_:b7 rdf:first ns:AuthorSignature ;
-	rdf:rest _:b6 .
-_:b8 rdf:first ns:ShareLink ;
-	rdf:rest _:b7 .
-_:b9 rdf:first ns:ContentId ;
-	rdf:rest _:b8 .
+_:m2_4 rdf:first ns:TimingWord ;
+	rdf:rest _:m2_5 .
+_:m2_5 rdf:first ns:Ending ;
+	rdf:rest _:m2_6 .
+_:m2_6 rdf:first ns:CanonicalForm ;
+	rdf:rest _:m2_7 .
+_:m2_7 rdf:first ns:Deck ;
+	rdf:rest _:m2_8 .
+_:m2_8 rdf:first ns:ContentId ;
+	rdf:rest _:m2_9 .
+_:m2_9 rdf:first ns:ShareLink ;
+	rdf:rest _:m2_10 .
+_:m8_0 a owl:AllDisjointClasses ;
+	owl:members _:m8_1 .
+_:m8_1 rdf:first ns:SoftwareLibrary ;
+	rdf:rest _:m8_2 .
+_:m8_10 rdf:first ns:Website ;
+	rdf:rest _:m8_11 .
+_:m8_11 rdf:first ns:ProgrammingLanguage ;
+	rdf:rest _:m8_12 .
+_:m8_12 rdf:first ns:McpServer ;
+	rdf:rest _:m8_13 .
+_:m8_13 rdf:first ns:ProductFamily ;
+	rdf:rest rdf:nil .
+_:m8_2 rdf:first ns:Application ;
+	rdf:rest _:m8_3 .
+_:m8_3 rdf:first ns:Website ;
+	rdf:rest _:m8_4 .
+_:m8_4 rdf:first ns:ProgrammingLanguage ;
+	rdf:rest _:m8_5 .
+_:m8_5 rdf:first ns:McpServer ;
+	rdf:rest _:m8_6 .
+_:m8_6 rdf:first ns:ProductFamily ;
+	rdf:rest rdf:nil .
+_:m8_7 a owl:AllDisjointClasses ;
+	owl:members _:m8_8 .
+_:m8_8 rdf:first ns:SoftwareLibrary ;
+	rdf:rest _:m8_9 .
+_:m8_9 rdf:first ns:Build ;
+	rdf:rest _:m8_10 .
+_:m9_0 a owl:AllDisjointClasses ;
+	owl:members _:m9_1 .
+_:m9_1 rdf:first ns:LineageNode ;
+	rdf:rest _:m9_2 .
+_:m9_10 rdf:first ns:Program ;
+	rdf:rest _:m9_11 .
+_:m9_11 rdf:first ns:Genre ;
+	rdf:rest rdf:nil .
+_:m9_2 rdf:first ns:LineageEdge ;
+	rdf:rest _:m9_3 .
+_:m9_3 rdf:first ns:Variety ;
+	rdf:rest _:m9_4 .
+_:m9_4 rdf:first ns:OriginKind ;
+	rdf:rest _:m9_5 .
+_:m9_5 rdf:first ns:AcePrompt ;
+	rdf:rest _:m9_6 .
+_:m9_6 rdf:first ns:Maker ;
+	rdf:rest _:m9_7 .
+_:m9_7 rdf:first ns:Contribution ;
+	rdf:rest _:m9_8 .
+_:m9_8 rdf:first ns:Verdict ;
+	rdf:rest _:m9_9 .
+_:m9_9 rdf:first ns:LicenseState ;
+	rdf:rest _:m9_10 .
 _:v0 a owl:AllDisjointClasses ;
 	owl:members _:v1 .
 _:v1 rdf:first ns:LanguageTerm ;

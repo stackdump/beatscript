@@ -831,7 +831,7 @@ impl Docs {
         b.push_str("<li><a href=\"/authorship\">Authorship and rights</a>: who authored a program and what rights it has, in plain language</li>\n");
         b.push_str("<li><a href=\"/phrasebook\">Phrasebook</a>: lines of verse, scripture, speech and work song first published before 1929, CC0, each with its meter as a step pattern, to sing by id</li>\n");
         b.push_str("<li><a href=\"/llms.txt\">llms.txt</a>: this site, indexed for a language model</li>\n");
-        b.push_str("<li><a href=\"/ontology/\">Ontology</a>: the BeatScript ontology, the vocabulary behind BeatScript (genres, grooves, rhythms, sections, the engine, the language's own terms), as Turtle, JSON-LD, SPARQL and MCP. Derived from the bitwrap ontology 0.2.0, it evolves on its own</li>\n");
+        b.push_str("<li><a href=\"/ontology/\">Ontology</a>: the BeatScript ontology, the vocabulary behind BeatScript (genres, grooves, rhythms, sections, the engine, the language's own terms), as Turtle, JSON-LD, SPARQL and MCP: the one home of BeatScript's music terms, every term of the bitwrap ontology included</li>\n");
         b.push_str("<li><a href=\"/\">The editor</a></li>\n</ul>\n");
         b.push_str(&format!("<script type=\"application/ld+json\">{}</script>\n", script_json(&self.index_ld(&nav))));
         Bytes::from(shell("Docs", "BeatScript docs: start here, the cheat sheet, the language reference and the API reference.", &format!("{}/docs/", self.public), "", "", &nav, &[], &b))
@@ -1078,7 +1078,7 @@ impl Docs {
         b.push_str(&format!("- [Stage view]({p}/docs/api#stage-view): {p}/?view=stage&cid=<CID> (or &example=<name>, or a share link's #...) shows a program on a projector or second screen: full screen (a button and F; Esc leaves it and never stops the music), read-only, large high-contrast type that follows the system's light or dark theme and prefers-contrast, the firing markers and the follow-scroll on, and for a `set {{ }}` the tracklist line (`2/5  now <track>  ·  next <track>`); record mode (?record=1, the demo video) is the same page without the person\n"));
         b.push_str(&format!("- [Instruments]({p}/api/instruments): the voices, families, drum kits and palettes a program may name (JSON)\n"));
         b.push_str(&format!("- [API reference]({p}/docs/api.md): every HTTP route, sign-in and tokens, the seeded generator, render streaming, sessions, the MCP tools with examples\n"));
-        b.push_str(&format!("- [Ontology]({p}/ontology/): the BeatScript ontology, the vocabulary behind BeatScript (genres, grooves, rhythms, sections, the engine concepts and the language's own grammar, voices, controls and MCP tools) as Turtle, JSON-LD, SPARQL ({p}/ontology/sparql) and a read-only MCP server ({p}/ontology/mcp); term IRIs under {p}/ontology/ns#. Derived from the bitwrap ontology 0.2.0 (each term linked to its bitwrap IRI by prov:wasDerivedFrom), it evolves on its own\n"));
+        b.push_str(&format!("- [Ontology]({p}/ontology/): the BeatScript ontology, the vocabulary behind BeatScript (genres, grooves, rhythms, sections, the engine concepts and the language's own grammar, voices, controls and MCP tools) as Turtle, JSON-LD, SPARQL ({p}/ontology/sparql) and a read-only MCP server ({p}/ontology/mcp); term IRIs under {p}/ontology/ (vocabulary {p}/ontology/ns#), each one an HTML page, Turtle or JSON-LD by content negotiation. The one home of BeatScript's music terms: every term the bitwrap ontology had lives here now (each linked to its old IRI by prov:wasDerivedFrom)\n"));
         b.push_str(&format!("- [llms-full.txt]({p}/llms-full.txt): this file with the cheat-sheet, the grammar and an example program inlined\n"));
         b.push_str(&format!("- [Grammar]({p}/grammar): every production as a railroad diagram; [grammar.ebnf]({p}/grammar.ebnf) is the language's one grammar (EBNF), held to the parser both ways\n"));
         b.push_str(&format!("- [Authorship and rights]({p}{AUTHORSHIP_PATH}): who authored a program and what rights it has, in plain language ([markdown]({p}{AUTHORSHIP_PATH}.md))\n\n"));
@@ -1465,6 +1465,10 @@ mod tests {
         assert!(ct.starts_with("text/html") && html.contains("<link rel=\"canonical\" href=\"https://beatscript.app/grammar\">"));
         assert!(html.contains("<section class=\"rule\" id=\"rule-statement\">") && html.contains("<svg class=\"rr\""));
         assert!(d.llms_txt(&ex).contains("https://beatscript.app/grammar.ebnf"));
+        // the ontology is beatscript.app's, the one home of the music terms: llms.txt and the docs index say so
+        let l = d.llms_txt(&ex);
+        assert!(l.contains("- [Ontology](https://beatscript.app/ontology/)") && l.contains("The one home of BeatScript's music terms"), "llms.txt: the ontology");
+        assert!(!l.contains("bitwrap.io") && !l.contains("evolves on its own"), "llms.txt names the ontology's old home");
         // the page is linked data, and the docs' JSON-LD index lists it by the same @id
         assert!(html.contains("<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"DefinedTermSet\",\"@id\":\"https://beatscript.app/grammar\""));
         let index = String::from_utf8_lossy(&d.render_index()).to_string();
@@ -1651,7 +1655,7 @@ mod tests {
         assert!(index.contains("<a href=\"/docs/sdk\">Build your own</a>"));
         assert!(index.contains("\"@id\":\"https://beatscript.app/docs/sdk\""), "the index's JSON-LD");
         assert!(index.contains("https://beatscript.app/ontology/concept/product-beatscript-sdk"), "the JSON-LD is about the ontology's term");
-        assert!(include_str!("../ontology/fork.ttl").contains("concept:product-beatscript-sdk a skos:Concept, ns:SoftwareDevelopmentKit"), "the ontology lacks the SDK term");
+        assert!(include_str!("../ontology/ns/products.ttl").contains("concept:product-beatscript-sdk a skos:Concept, ns:SoftwareDevelopmentKit"), "the ontology lacks the SDK term");
         // the surfaces it maps, by the names the code gives them
         for said in ["#! beatscript 2", "embed-config.schema.json", "@stackdump/beatscript-player", "@stackdump/beatscript-studio", "https://beatscript.app/mcp", "owl:versionIRI", "rev = \"<commit>\"", "`audio`", "`sf2`", "`midi`", "`network`", "djmobile", "rust/PINS", "beatscript lsp", "beatscript_check(text)", "BeatscriptLs", "check_json", "POST /api/check", "scripts/build-web-wasm.sh", "crates/djweb/tests/drift.rs", "MIT", "CC0-1.0"] {
             assert!(SDK_MD.contains(said), "the page does not say {said}");

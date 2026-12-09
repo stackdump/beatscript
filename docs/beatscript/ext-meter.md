@@ -80,7 +80,7 @@ A program with no part of its own cycle is not held to this limit: a long altern
 
 ## The ontology
 
-The Bitwrap Ontology (`https://beatscript.app/ontology/ns#`) models a Euclidean rhythm as an individual of the class
+The BeatScript ontology (`https://beatscript.app/ontology/ns#`) models a Euclidean rhythm as an individual of the class
 `ns:EuclideanRhythm` ("K pulses spread as evenly as possible over N steps, then rotated") with the datatype properties `ns:pulses`,
 `ns:steps`, `ns:rotation` and `ns:midiNote`, and `ns:forRole` (a `role:kick`, `role:snare` or `role:hihat`). Its individuals are the genres'
 drum rhythms, one IRI each under `https://beatscript.app/ontology/rhythm/` (`rhythm:house-snare` is "house snare: E(3,8) rotation 0").
