@@ -30,6 +30,7 @@ pub mod keylock;
 pub mod mashup;
 pub mod mcp;
 pub mod mixxx;
+pub mod phrases;
 pub mod render_request;
 pub mod rights;
 pub mod setrec;

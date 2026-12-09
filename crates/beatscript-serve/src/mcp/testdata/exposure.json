@@ -146,6 +146,18 @@
       ]
     },
     {
+      "id": "vocal-flips",
+      "docs": ["flip.md", "audio.md"],
+      "say": [["flip", "docs/flip.md"], ["flip", "beatscript://guides/vocal-flips"], ["flip", "The user provides the vocal"], ["flip", "Camelot"], ["flip", "keylock"], ["flip", "varispeed"], ["flip", "vocoder only as an occasional colour"], ["flip", "CC0"]],
+      "calls": [
+        {"tool": "flip", "args": {"lyrics": ["lamps in the harbor glowing slow", "hold me close"], "style": "house", "voice": "choir-aah"},
+         "expect": [["/check/ok", "=", true], ["/private", "=", false], ["/text", "~", "#! license: CC0-1.0"], ["/text", "~", "sing \"hold me close\" on melody"], ["/sections/1/end_move", "has"]]},
+        {"tool": "flip", "args": {"phrases": "# let crank = stems \"sha256:0e5f3a1c9b2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f\" bpm 140 offset 14.95s\ncue crank.hook at bar 4   # 8 bars, the most repeated phrase (5x)\ncue crank.verse at bar 12   # 8 bars, active\n", "key": "am", "style": "trap", "beat_key": "dm"},
+         "expect": [["/check/ok", "=", true], ["/private", "=", true], ["/key", "=", "Dm"], ["/vocal_key", "=", "Am"], ["/text", "~", "use restricted"], ["/text", "~", "deck A: crank vocals @hook"], ["/warnings/0", "~", "adjacent"], ["/check/warnings", "~", "rub against"]]},
+        {"tool": "flip", "args": {"guide": true}, "expect": [["/guide", "~", "Choosing the vocal"], ["/resource", "=", "beatscript://guides/vocal-flips"]]}
+      ]
+    },
+    {
       "id": "forms",
       "datum": 6653,
       "docs": ["forms.md"],

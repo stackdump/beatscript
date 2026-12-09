@@ -117,6 +117,21 @@ pub fn build(lowered: &Lowered, src: &str) -> Timeline {
     for fl in &lowered.globals {
         line_into(&mut t, fl, None, whole, src);
     }
+    // a deck plays one recording at a time: an audio block ends where the deck's next one starts (audio.rs)
+    let audio: Vec<usize> = (0..t.blocks.len()).filter(|&i| t.lanes.iter().any(|l| l.id == t.blocks[i].lane && l.kind == "audio" && l.target != "row")).collect();
+    for &i in &audio {
+        let target = t.lanes.iter().find(|l| l.id == t.blocks[i].lane).map(|l| l.target.clone());
+        let (start, end) = (t.blocks[i].start, t.blocks[i].start + t.blocks[i].bars);
+        let next = audio
+            .iter()
+            .filter(|&&j| j != i && t.lanes.iter().find(|l| l.id == t.blocks[j].lane).map(|l| l.target.clone()) == target)
+            .map(|&j| t.blocks[j].start)
+            .filter(|&s| s > start && s < end)
+            .min();
+        if let Some(n) = next {
+            t.blocks[i].bars = n - start;
+        }
+    }
     t
 }
 
@@ -136,11 +151,35 @@ fn lane_of(t: &mut Timeline, id: String, target: &str, role: Option<&str>, inst:
 
 fn line_into(t: &mut Timeline, fl: &FlatLine, at: Option<(&String, usize, u32, u32)>, whole: u32, src: &str) {
     let l = &fl.line;
+    // the registry calls an audio line lowers to are drawn as that line (audio.rs)
+    if fl.from_audio {
+        return;
+    }
     let (section, play, seg_start, seg_bars) = match at {
         Some((n, p, s, b)) => (Some(n.clone()), Some(p), s, Some(b)),
         None => (None, None, 0, Some(whole)),
     };
     match &l.body {
+        Body::Audio(a) => {
+            let Some((Target::Deck(d), _)) = &l.target else { return };
+            if fl.phase.is_some() {
+                return;
+            }
+            let id = format!("{}.{}", d.name(), a.name.text);
+            lane_of(t, id.clone(), d.name(), None, None, None, "audio");
+            let (start, _) = bar_of(fl.timing, seg_start);
+            let start = start.max(0.0) as u32;
+            let bars = fl.hold.and_then(|h| h.whole_bars()).or_else(|| seg_bars.map(|b| (seg_start + b).saturating_sub(start))).unwrap_or(0);
+            let (span, _) = home(fl, fl.span);
+            let mut params: Vec<(String, String)> = Vec::new();
+            if !a.stems.is_empty() {
+                params.push(("stems".into(), a.stems.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join("+")));
+            }
+            if let Some(c) = &a.cue {
+                params.push(("cue".into(), c.text.clone()));
+            }
+            t.blocks.push(Block { lane: id, section: section.unwrap_or_default(), play: play.unwrap_or(0), start, bars, span, text: span.text(src).to_string(), is_let: false, params, sample: Some(a.name.text.clone()), crop: None, placed: l.when.is_some() });
+        }
         Body::Parts(parts) => {
             let Some((Target::Deck(d), _)) = &l.target else { return };
             let placed = crate::placed::placement(fl).is_some();

@@ -508,7 +508,7 @@ fn prepass(toks: Vec<Token>, src: &str, env: &Env, depth: usize, diags: &mut Vec
             }
         }
         // a scalar let
-        if at_start && brace == 0 && matches!(&t.tok, Tok::Word(w) if w == "let") {
+        if at_start && brace == 0 && matches!(&t.tok, Tok::Word(w) if w == "let") && !crate::audio::is_audio_let(&toks[i..]) {
             // a let of a number and a unit (`let atk = 5ms`): put in place as both tokens
             if let (Some(Token { tok: Tok::Word(name), span: nspan }), Some(Token { tok: Tok::Eq, .. }), Some(num @ Token { tok: Tok::Num { .. }, .. }), Some(unit @ Token { tok: Tok::Unit(_), .. })) = (toks.get(i + 1), toks.get(i + 2), toks.get(i + 3), toks.get(i + 4)) {
                 let ends = matches!(toks.get(i + 5).map(|t| &t.tok), None | Some(Tok::Newline | Tok::Eof));
@@ -1127,6 +1127,12 @@ impl<'a> Parser<'a> {
                 self.bump();
                 let name = self.word("a name for the value")?;
                 self.expect(Tok::Eq, "`=`")?;
+                // `let eden = stems "sha256:..." bpm 133.47 key dm`: an audio value (audio.rs)
+                if (self.word_is("stems") || self.word_is("audio")) && matches!(self.peek_n(1), Tok::Str(_)) {
+                    let d = self.audio_value(name)?;
+                    self.end_of_statement()?;
+                    return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Sample(d) });
+                }
                 // F10: `let both = stack(a, b)` names a composition of sections (algebra.rs)
                 if self.sexpr_next() {
                     let expr = self.sexpr()?;
@@ -1262,7 +1268,7 @@ impl<'a> Parser<'a> {
                 self.expect_word("as")?;
                 let name = self.sample_name()?;
                 let otherwise = self.sample_else()?;
-                StmtKind::Sample(SampleDecl { kind: SampleKind::Loop, name, src, license: None, otherwise })
+                StmtKind::Sample(SampleDecl { kind: SampleKind::Loop, name, src, license: None, otherwise, meta: AudioMeta::default() })
             }
             // `loop` alone: the song starts again at its end; `loop 4 beats` / `loop off` is a deck's (its line says which deck)
             "loop" if !(matches!(self.peek_n(1), Tok::Num { .. } | Tok::Minus | Tok::LParen) || matches!(self.peek_n(1), Tok::Word(w) if w == "off")) => {
@@ -1314,7 +1320,7 @@ impl<'a> Parser<'a> {
                     license = Some(w);
                 }
                 let otherwise = self.sample_else()?;
-                StmtKind::Sample(SampleDecl { kind: SampleKind::Sample, name, src, license, otherwise })
+                StmtKind::Sample(SampleDecl { kind: SampleKind::Sample, name, src, license, otherwise, meta: AudioMeta::default() })
             }
             "set" if matches!(self.peek_n(1), Tok::LBrace) => {
                 self.bump();
@@ -1364,7 +1370,15 @@ impl<'a> Parser<'a> {
                     return Err(self.expected(&["`at bar N`"], &format!("a cue point says where it is, found {}", self.found())).help(format!("cue {}.{} at bar 32 beat 2", source.text, name.text)));
                 }
                 self.bump();
-                let (at, _) = self.pos()?;
+                // `cue eden.verse at 86.077s`: seconds into the file (an audio value's), or bars of the source's grid
+                let at = match self.time_part() {
+                    Some(secs) if matches!(self.peek_n(1), Tok::Unit(u) if u == "s") => {
+                        let n = self.bump();
+                        let u = self.bump();
+                        CueAt::Secs(Num::lit(secs, false, n.span.to(u.span)))
+                    }
+                    _ => CueAt::Pos(self.pos()?.0),
+                };
                 StmtKind::Cue(CueDecl { source, name, at })
             }
             "use" => {
@@ -1613,7 +1627,7 @@ impl<'a> Parser<'a> {
     }
 
     /// The seconds the number at the cursor is, when its unit (`h`, `m`, `s`) touches it: `20m` is 1200.
-    fn time_part(&self) -> Option<f64> {
+    pub(crate) fn time_part(&self) -> Option<f64> {
         let (Token { tok: Tok::Num { value, .. }, span: n }, Token { tok: Tok::Unit(u), span: us }) = (self.toks.get(self.at)?, self.toks.get(self.at + 1)?) else { return None };
         let unit = match u.as_str() {
             "h" => 3600.0,
@@ -2049,6 +2063,16 @@ impl<'a> Parser<'a> {
             let s = self.sing_call()?;
             return Ok(Line { when, hold, target, control: None, body: Body::Sing(s), guard: None });
         }
+        // `deck A: eden vocals @verse`: a deck plays an audio value (audio.rs). A word no part, action, call or `do` starts, after a
+        // deck's head, is an audio value's name when the program declares it or what follows it is a play's (a stem, a cue, the end):
+        // the lowering says so if it is not one. Anything else (`deck A: kcik x ~ x ~`) is a misspelt part or action, and is
+        // reported as one, with its respelling
+        if let (Some((Target::Deck(_), _)), Tok::Word(w)) = (&target, self.peek()) {
+            if crate::audio::starts_play(w) && self.peek_n(1) != &Tok::LParen && self.reads_as_play(w) {
+                let a = self.audio_play()?;
+                return Ok(Line { when, hold, target, control: None, body: Body::Audio(a), guard: None });
+            }
+        }
         // (F10: `stack(kick ..., snare ...)`, `then(...)` and `silence` over parts start a part line too)
         // (a `stack(` or `then(` with no `deck A:` before it, and no part or `stack` inside, is a call of a def of that name;
         // `silence` is no call)
@@ -2080,7 +2104,9 @@ impl<'a> Parser<'a> {
                 let d = self.do_call(true)?;
                 return Ok(Line { when, hold, target, control: None, body: Body::Do(d), guard: None });
             }
-            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(w == "drive" && target.is_some()) {
+            // (after a target, `drive`, `jump` and `loop` are a deck's actions, whose amount may open with `(`: `deck B: jump (1 + 1) beats`;
+            // a call takes no target, so they are never one there)
+            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "jump" | "loop") && target.is_some()) {
                 let name = self.word("a def's name")?;
                 self.bump();
                 let mut args: Vec<Vec<Token>> = Vec::new();

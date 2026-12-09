@@ -226,6 +226,7 @@ tempo       = arith [ "->" arith "over" dur [ shape ] ] ;     (* tempo 126   tem
 (* == Lines: when, where, what == *)
 headed      = "deck" deck ":" parts [ guard ]
             | "at" pos [ "for" dur ] ":" "deck" deck ":" parts [ guard ]   (* a placed part, in a section *)
+            | [ timing ":" ] "deck" deck ":" play           (* a deck plays an audio value: from the section's first bar, or at bar N [for M bars] *)
             | [ timing ":" ] "row" ":" "clip" NAME [ hits ] { cparam } [ cguard ]   (* an audio placement on the loop row *)
             | [ timing ":" ] [ target ":" ] control [ cguard ]
             | [ timing ":" ] "control" ":" ( engine | do | duck | mix ) [ cguard ]   (* the control deck *)
@@ -249,6 +250,9 @@ cguard      = "when" cexpr ;                                  (* a control line'
 target      = "deck" deck | "master" ;
 deck        = "A" | "B" | PARAM ;                              (* PARAM: in a def body, filled in when it is called *)
 control     = action | engine | do | sing ;
+
+play        = NAME [ stems ] [ CUEREF ] | NAME CUEREF stems ;  (* eden vocals @verse: an audio value, the stems that sound (all with none), from a cue point (the top with none) *)
+stems       = STEM { "+" STEM } ;                             (* drums+bass: each once *)
 
 (* == Parts == *)
 parts       = pitem { "|" pitem } ;                           (* only after "deck X:" and with no time word *)
@@ -362,7 +366,10 @@ input       = "knob" "(" INT ")" | "pad" "(" INT ")" | "fader" "(" deck ")"   (*
             | "held" "(" "key" ")" | "held" "(" PITCH ")" ;    (* PITCH: a note with its octave, c4 *)
 
 (* == Structure: lets, defs, sections, the arrangement == *)
-let         = "let" NAME "=" ( sexpr | arith | ref | TOKEN { TOKEN } ) ;   (* one token is a value; more tokens are a pattern *)
+let         = "let" NAME "=" ( audio | sexpr | arith | ref | TOKEN { TOKEN } ) ;   (* one token is a value; more tokens are a pattern *)
+audio       = ( "stems" | "audio" ) ASSET { "bpm" arith | "key" KEY | "offset" secs | "keylock" | "license" license } ;
+                                                              (* an audio value: a stems set's manifest or one file, by content address only; its tempo, key, where its bar 0 is, played key-locked; restricted-private with no license *)
+secs        = DECIMAL "s" ;                                   (* glued: 86.077s *)
 def         = "def" NAME "(" [ NAME { "," NAME } ] ")"
               [ "in" ":" type { "," type } ] [ "out" ":" type { "," type } ]
               "{" { def_line } "}" ;                          (* $NAME inside, filled in when it is called *)
@@ -478,7 +485,7 @@ ace_src     = NAME | "section" NAME | "deck" NAME ;
 hits        = hit { hit } ;                                     (* a spoken sample's hits *)
 hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
-cue         = "cue" NAME "." NAME "at" pos ;                   (* cue tune.drop at bar 32 beat 2: a named place in a sample [booth] *)
+cue         = "cue" NAME "." NAME "at" ( pos | secs ) ;      (* cue tune.drop at bar 32 beat 2: a named place in a sample or an audio value, bars of its grid or seconds into the file: cue eden.verse at 86.077s [booth] *)
 use         = "use" "restricted"                                (* the program is private: it may use restricted assets *)
             | "use" use_source "as" NAME ;                        (* a name for a source, written out where it is used (docs/beatscript/ext-roles.md) *)
 use_source  = stored                                            (* <cid>.drop: a section; <cid>.drop.bass: a line; <cid>: a source for a role *)
@@ -830,7 +837,7 @@ one, and its linked data says the same, so a host that is no booth can say what 
   go; `for` lets go when its time is up (a slip loop, docs/dj-language.md).
 - **Beat jumps.** `jump N beats` or `jump N bars` moves the deck along its music, keeping its place in the beat; negative is
   back. `jump 0 beats` is an error.
-- **Cue points.** `cue SAMPLE.NAME at bar N [beat B]` names a place in a sample the program declares, once, at the top; a program's
+- **Cue points.** `cue SAMPLE.NAME at bar N [beat B]` (or `at 86.077s`, seconds into the file) names a place in a sample or an audio value (see "Audio on a deck") the program declares, once, at the top; a program's
   own cue points are its sections. `jump SAMPLE.NAME` goes to one, and is refused for now with what to write instead: where a cue is
   in the deck's music needs the sample's beat grid, `grid=beatgrid@N` (taste call 5), which waits for its determinism proof.
 - `for N bars` puts each back: a stem's roles come back on, a loop lets go; a jump has no off.
@@ -1713,6 +1720,42 @@ stretches the lowering cut its section into; `text` is the text it was written a
 made it); `line` and `col` count from 1 and `span` is the byte range (and its UTF-16 range) of that text, so a view edits by
 patching exactly that span. A **chip** is a control line (a filter ramp, a call, a mute, a vocoder state) with its start bar and its
 length when it has a `for`. `play` is the index of the play of the arrangement a block belongs to (a section played twice is two).
+
+## Audio on a deck
+
+A deck plays a recording (a stems set, or one file) the way it plays a net: the program names it once, names places in it, and
+the sections say what plays where. Design and the whole reference: [`docs/beatscript/audio.md`](beatscript/audio.md), served at
+[beatscript.app/docs/audio](https://beatscript.app/docs/audio).
+
+```text
+use restricted
+let eden = stems "sha256:0e5f…" bpm 133.47 key dm     # an audio value, by content address only
+cue eden.verse at 86.077s                             # a named place: seconds, or `at bar 40` of its grid
+section groove 16 bars {
+  deck A: eden vocals @verse                          # from the section's first bar: these stems, from that cue
+  at bar 8: deck A: eden vocals+other @hook
+}
+```
+
+- **`let NAME = stems "sha256:…"`** (a stems set's manifest) or **`audio "sha256:…"`** (one file), then any of `bpm N` (the source's
+  tempo and the grid of its cues), `key K`, `offset 0.12s` (where its bar 0 is), `keylock` (played at the program's tempo by a
+  stretch that keeps its pitch) and `license TAG`. A path is an error. With no `license` it is `restricted-private`, as `do deck file
+  asset=` is: the program needs `use restricted` and stays private.
+- **`cue NAME.PLACE at 86.077s`** or **`at bar N [beat B]`** of the source's grid (needs its `bpm`; bars from 0): the DJ tier's cue point,
+  which now takes seconds and audio values. Cue points travel with the program.
+- **`deck A: NAME [STEM{+STEM}] [@PLACE]`**: the deck plays it, from the section's first bar or the line's own `at bar N [for M bars]`
+  (no other time word). The stems are `drums`, `bass`, `other`, `vocals`; none named is all four; on an `audio` value none may be named.
+  Every entry of the section starts again at the cue; a deck that plays audio pauses at the first bar of a section that names none for
+  it, and where a `for` ends. A deck that plays audio plays no parts in the program.
+- **Lowering**: deck calls of the registry at the line's time: `deck stems`/`deck file` (the first value when the program starts, and
+  wherever the deck's value changes, which `check` warns of: a decode can take more than a bar), `deck tempo` (or `key lock` and `key
+  tempo` with `keylock`) when the program's tempo is not the value's, then `deck seek`, `deck stem_select` (the first stem alone,
+  the rest `add=true`, `quant=now`) and `deck play`; `deck pause` where the deck rests. The timeline report draws each audio line as a
+  block on an audio lane (`A.eden`), never the calls. The browser and the offline render have no sample deck: the program checks
+  there and `check` says the calls are not played.
+- **Finding cue points**: `beatscript phrases FILE.wav --name eden [--bpm B --downbeat S]` prints a recording's phrases (from its
+  loudness on its beat grid: a quiet start, 8-bar phrases, dips, the most repeated phrase as `hook`) as `cue` lines to paste in;
+  `djengine::phrases` is the function, for a booth's grid as well.
 
 ## The language extensions
 

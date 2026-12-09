@@ -69,6 +69,20 @@ fn jux_is_a_sentence_of_the_grammar_and_the_parser_reads_it() {
     assert!(!djlive::parse::parse(&bare).ok(), "and not to the parser");
 }
 
+#[test]
+fn a_decks_jump_and_loop_may_open_their_amount_with_a_paren() {
+    // `jump (` after `deck B:` is the action, not a call of a def named `jump` (a call takes no target)
+    let g = grammar::grammar();
+    for line in ["deck B: jump (1 + 1) beats", "deck A: jump (0.25) / 2 bars", "deck A: loop (2 * 2) beats"] {
+        let src = format!("tempo 120\n{line}\n");
+        let p = djlive::parse::parse(&src);
+        assert!(p.ok(), "`{line}` does not parse: {:?}", p.diagnostics.iter().map(|d| d.message.clone()).collect::<Vec<_>>());
+        if let Err(m) = recognize::recognize(&g, &src) {
+            panic!("`{line}` is not a sentence of grammar.ebnf: {m}");
+        }
+    }
+}
+
 /// `PHRASE` is `@` and an id of a phrasebook: the stock phrases and the public-domain lines. The recognizer and the checker
 /// agree on every id of both, and on ones neither has.
 #[test]

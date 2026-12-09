@@ -10,6 +10,7 @@
 
 pub mod cheatsheet;
 pub mod diff;
+pub mod flip;
 pub mod generate;
 pub mod generate_v1;
 pub mod generate_v5;

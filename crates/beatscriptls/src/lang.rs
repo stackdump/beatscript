@@ -94,7 +94,7 @@ pub const STATEMENTS: &[(&str, &str, &str)] = &[
     ("loop", "the song starts again from its first section at its end", "loop"),
     ("import", "a saved snippet's lets and defs, by name or CID", "import ${1:name}"),
     ("sample", "a local sound file the program names: `sample harp from \"...\" license cc0 else pluck`", "sample ${1:name} from \"${2:path}\""),
-    ("cue", "a cue point on a sample, the DJ tier's (check says `needs: booth`): `cue tune.drop at bar 32 beat 2`, and `jump tune.drop` names it", "cue ${1:sample}.${2:name} at bar ${3:32}"),
+    ("cue", "a cue point on a sample or an audio value, the DJ tier's (check says `needs: booth`): `cue tune.drop at bar 32 beat 2`, `cue eden.verse at 86.077s`; `deck A: eden @verse` plays from it", "cue ${1:sample}.${2:name} at bar ${3:32}"),
     ("wire", "an output of one def glued to an input of another: `wire a.out -> b.in`", "wire ${1:a}.out -> ${2:b}.${3:in}"),
     ("assert", "a statement the program makes about itself: `assert length == 3m30s ± 5s`", "assert ${1:length} == ${2:3m30s}"),
     ("set", "programs of programs: `set { play X  mix 8 bars with crossfade  play Y }`", "set {\n  play ${1:a}\n  mix ${2:8} bars with ${3:crossfade}\n  play ${4:b}\n}"),

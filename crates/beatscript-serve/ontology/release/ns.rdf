@@ -975,6 +975,27 @@
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-roman"/>
 		<ns:writtenAs>atom</ns:writtenAs>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-audio">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
+		<skos:definition xml:lang="en">The audio production of BeatScript&apos;s grammar.</skos:definition>
+		<skos:prefLabel xml:lang="en">audio</skos:prefLabel>
+		<ns:ebnf>( &quot;stems&quot; | &quot;audio&quot; ) ASSET { &quot;bpm&quot; arith | &quot;key&quot; KEY | &quot;offset&quot; secs | &quot;keylock&quot; | &quot;license&quot; license }</ns:ebnf>
+		<ns:grammarSection xml:lang="en">Structure: lets, defs, sections, the arrangement</ns:grammarSection>
+		<ns:status>stable</ns:status>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-audio"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-bpm"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-key"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-keylock"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-license"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-offset"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-stems"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-arith"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-license"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-secs"/>
+		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-asset"/>
+		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-key"/>
+		<ns:writtenAs>audio</ns:writtenAs>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-band">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
 		<skos:definition xml:lang="en">The band production of BeatScript&apos;s grammar.</skos:definition>
@@ -1298,15 +1319,16 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-cue">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
-		<skos:definition xml:lang="en">The cue production of BeatScript&apos;s grammar (cue tune.drop at bar 32 beat 2: a named place in a sample [booth]).</skos:definition>
+		<skos:definition xml:lang="en">The cue production of BeatScript&apos;s grammar (cue tune.drop at bar 32 beat 2: a named place in a sample or an audio value, bars of its grid or seconds into the file: cue eden.verse at 86.077s [booth]).</skos:definition>
 		<skos:prefLabel xml:lang="en">cue</skos:prefLabel>
-		<ns:ebnf>&quot;cue&quot; NAME &quot;.&quot; NAME &quot;at&quot; pos</ns:ebnf>
+		<ns:ebnf>&quot;cue&quot; NAME &quot;.&quot; NAME &quot;at&quot; ( pos | secs )</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Radio: stations</ns:grammarSection>
 		<ns:status>stable</ns:status>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-at"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-cue"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-dot"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-pos"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-secs"/>
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-name"/>
 		<ns:writtenAs>cue</ns:writtenAs>
 	</skos:Concept>
@@ -1689,9 +1711,9 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-headed">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
-		<skos:definition xml:lang="en">The headed production of BeatScript&apos;s grammar (a placed part, in a section; an audio placement on the loop row; the control deck; a def&apos;s call, a duck and a mix name their decks themselves).</skos:definition>
+		<skos:definition xml:lang="en">The headed production of BeatScript&apos;s grammar (a placed part, in a section; a deck plays an audio value: from the section&apos;s first bar, or at bar N [for M bars]; an audio placement on the loop row; the control deck; a def&apos;s call, a duck and a mix name their decks themselves).</skos:definition>
 		<skos:prefLabel xml:lang="en">headed</skos:prefLabel>
-		<ns:ebnf>&quot;deck&quot; deck &quot;:&quot; parts [ guard ] | &quot;at&quot; pos [ &quot;for&quot; dur ] &quot;:&quot; &quot;deck&quot; deck &quot;:&quot; parts [ guard ] | [ timing &quot;:&quot; ] &quot;row&quot; &quot;:&quot; &quot;clip&quot; NAME [ hits ] { cparam } [ cguard ] | [ timing &quot;:&quot; ] [ target &quot;:&quot; ] control [ cguard ] | [ timing &quot;:&quot; ] &quot;control&quot; &quot;:&quot; ( engine | do | duck | mix ) [ cguard ] | [ timing &quot;:&quot; ] ( invoke | duck | mix ) [ cguard ]</ns:ebnf>
+		<ns:ebnf>&quot;deck&quot; deck &quot;:&quot; parts [ guard ] | &quot;at&quot; pos [ &quot;for&quot; dur ] &quot;:&quot; &quot;deck&quot; deck &quot;:&quot; parts [ guard ] | [ timing &quot;:&quot; ] &quot;deck&quot; deck &quot;:&quot; play | [ timing &quot;:&quot; ] &quot;row&quot; &quot;:&quot; &quot;clip&quot; NAME [ hits ] { cparam } [ cguard ] | [ timing &quot;:&quot; ] [ target &quot;:&quot; ] control [ cguard ] | [ timing &quot;:&quot; ] &quot;control&quot; &quot;:&quot; ( engine | do | duck | mix ) [ cguard ] | [ timing &quot;:&quot; ] ( invoke | duck | mix ) [ cguard ]</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Lines: when, where, what</ns:grammarSection>
 		<ns:status>stable</ns:status>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-at"/>
@@ -1714,6 +1736,7 @@
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-invoke"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-mix"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-parts"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-play"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-pos"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-target"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-timing"/>
@@ -1830,12 +1853,13 @@
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
 		<skos:definition xml:lang="en">The let production of BeatScript&apos;s grammar (one token is a value; more tokens are a pattern).</skos:definition>
 		<skos:prefLabel xml:lang="en">let</skos:prefLabel>
-		<ns:ebnf>&quot;let&quot; NAME &quot;=&quot; ( sexpr | arith | ref | TOKEN { TOKEN } )</ns:ebnf>
+		<ns:ebnf>&quot;let&quot; NAME &quot;=&quot; ( audio | sexpr | arith | ref | TOKEN { TOKEN } )</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Structure: lets, defs, sections, the arrangement</ns:grammarSection>
 		<ns:status>stable</ns:status>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-let"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-equals"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-arith"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-audio"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-ref"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-sexpr"/>
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-name"/>
@@ -2289,6 +2313,18 @@
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-part"/>
 		<ns:writtenAs>pitem</ns:writtenAs>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-play">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
+		<skos:definition xml:lang="en">The play production of BeatScript&apos;s grammar (eden vocals @verse: an audio value, the stems that sound (all with none), from a cue point (the top with none)).</skos:definition>
+		<skos:prefLabel xml:lang="en">play</skos:prefLabel>
+		<ns:ebnf>NAME [ stems ] [ CUEREF ] | NAME CUEREF stems</ns:ebnf>
+		<ns:grammarSection xml:lang="en">Lines: when, where, what</ns:grammarSection>
+		<ns:status>stable</ns:status>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-stems"/>
+		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-cueref"/>
+		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-name"/>
+		<ns:writtenAs>play</ns:writtenAs>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-pname">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
 		<skos:definition xml:lang="en">The pname production of BeatScript&apos;s grammar (velocity, octave, length, voice, its generators&apos; seed, a drum kit, a sound, where it plays; tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones; the acid voice&apos;s knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words).</skos:definition>
@@ -2495,6 +2531,17 @@
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-name"/>
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-string"/>
 		<ns:writtenAs>sample</ns:writtenAs>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-secs">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
+		<skos:definition xml:lang="en">The secs production of BeatScript&apos;s grammar (glued: 86.077s).</skos:definition>
+		<skos:prefLabel xml:lang="en">secs</skos:prefLabel>
+		<ns:ebnf>DECIMAL &quot;s&quot;</ns:ebnf>
+		<ns:grammarSection xml:lang="en">Structure: lets, defs, sections, the arrangement</ns:grammarSection>
+		<ns:status>stable</ns:status>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-s"/>
+		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-decimal"/>
+		<ns:writtenAs>secs</ns:writtenAs>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-section">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
@@ -2765,6 +2812,17 @@
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-station-line"/>
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-newline"/>
 		<ns:writtenAs>station</ns:writtenAs>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-stems">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
+		<skos:definition xml:lang="en">The stems production of BeatScript&apos;s grammar (drums+bass: each once).</skos:definition>
+		<skos:prefLabel xml:lang="en">stems</skos:prefLabel>
+		<ns:ebnf>STEM { &quot;+&quot; STEM }</ns:ebnf>
+		<ns:grammarSection xml:lang="en">Lines: when, where, what</ns:grammarSection>
+		<ns:status>stable</ns:status>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-plus"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-lexical-stem"/>
+		<ns:writtenAs>stems</ns:writtenAs>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-step">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
@@ -3257,6 +3315,13 @@
 		<ns:keywordText>attack=</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-audio">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword audio of BeatScript, written in: audio.</skos:definition>
+		<skos:prefLabel xml:lang="en">audio</skos:prefLabel>
+		<ns:keywordText>audio</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-b">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
 		<skos:definition xml:lang="en">The keyword B of BeatScript, written in: deck, ldeck.</skos:definition>
@@ -3329,7 +3394,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-bpm">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword bpm of BeatScript, written in: gen_param.</skos:definition>
+		<skos:definition xml:lang="en">The keyword bpm of BeatScript, written in: audio, gen_param.</skos:definition>
 		<skos:prefLabel xml:lang="en">bpm</skos:prefLabel>
 		<ns:keywordText>bpm</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -3798,9 +3863,16 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-key">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword key of BeatScript, written in: assert, gen_param, input, setting, type.</skos:definition>
+		<skos:definition xml:lang="en">The keyword key of BeatScript, written in: assert, audio, gen_param, input, setting, type.</skos:definition>
 		<skos:prefLabel xml:lang="en">key</skos:prefLabel>
 		<ns:keywordText>key</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-keylock">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword keylock of BeatScript, written in: audio.</skos:definition>
+		<skos:prefLabel xml:lang="en">keylock</skos:prefLabel>
+		<ns:keywordText>keylock</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-kick">
@@ -3875,7 +3947,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-license">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword license of BeatScript, written in: sample.</skos:definition>
+		<skos:definition xml:lang="en">The keyword license of BeatScript, written in: audio, sample.</skos:definition>
 		<skos:prefLabel xml:lang="en">license</skos:prefLabel>
 		<ns:keywordText>license</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -4060,6 +4132,13 @@
 		<skos:definition xml:lang="en">The keyword off of BeatScript, written in: action, cparam, param, switch.</skos:definition>
 		<skos:prefLabel xml:lang="en">off</skos:prefLabel>
 		<ns:keywordText>off</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-offset">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword offset of BeatScript, written in: audio.</skos:definition>
+		<skos:prefLabel xml:lang="en">offset</skos:prefLabel>
+		<ns:keywordText>offset</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-on">
@@ -4323,7 +4402,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-s">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword s of BeatScript, written in: clock, time.</skos:definition>
+		<skos:definition xml:lang="en">The keyword s of BeatScript, written in: clock, secs, time.</skos:definition>
 		<skos:prefLabel xml:lang="en">s</skos:prefLabel>
 		<ns:keywordText>s</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -4466,6 +4545,13 @@
 		<skos:definition xml:lang="en">The keyword station of BeatScript, written in: station.</skos:definition>
 		<skos:prefLabel xml:lang="en">station</skos:prefLabel>
 		<ns:keywordText>station</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-stems">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword stems of BeatScript, written in: audio.</skos:definition>
+		<skos:prefLabel xml:lang="en">stems</skos:prefLabel>
+		<ns:keywordText>stems</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-step">
@@ -4680,7 +4766,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-symbol-plus">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword + of BeatScript, written in: csum, levelexpr, lop, step, sum.</skos:definition>
+		<skos:definition xml:lang="en">The keyword + of BeatScript, written in: csum, levelexpr, lop, stems, step, sum.</skos:definition>
 		<skos:prefLabel xml:lang="en">+</skos:prefLabel>
 		<ns:keywordText>+</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -5692,11 +5778,15 @@
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-seek"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-sound"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-state"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-stem-level"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-stem-select"/>
+		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-stems"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-stinger"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-stop"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-sync"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-tempo"/>
 		<ns:acceptsVerb rdf:resource="https://beatscript.app/ontology/concept/verb-toggle"/>
+		<ns:controlParameter>add</ns:controlParameter>
 		<ns:controlParameter>align</ns:controlParameter>
 		<ns:controlParameter>asset</ns:controlParameter>
 		<ns:controlParameter>bars</ns:controlParameter>
@@ -5711,12 +5801,14 @@
 		<ns:controlParameter>hit</ns:controlParameter>
 		<ns:controlParameter>id</ns:controlParameter>
 		<ns:controlParameter>index</ns:controlParameter>
+		<ns:controlParameter>key</ns:controlParameter>
 		<ns:controlParameter>label</ns:controlParameter>
 		<ns:controlParameter>on</ns:controlParameter>
 		<ns:controlParameter>op</ns:controlParameter>
 		<ns:controlParameter>palette</ns:controlParameter>
 		<ns:controlParameter>path</ns:controlParameter>
 		<ns:controlParameter>position</ns:controlParameter>
+		<ns:controlParameter>quant</ns:controlParameter>
 		<ns:controlParameter>ratio</ns:controlParameter>
 		<ns:controlParameter>role</ns:controlParameter>
 		<ns:controlParameter>seconds</ns:controlParameter>
@@ -5725,6 +5817,7 @@
 		<ns:controlParameter>solo</ns:controlParameter>
 		<ns:controlParameter>spec</ns:controlParameter>
 		<ns:controlParameter>start</ns:controlParameter>
+		<ns:controlParameter>stem</ns:controlParameter>
 		<ns:controlParameter>step</ns:controlParameter>
 		<ns:controlParameter>strokes</ns:controlParameter>
 		<ns:controlParameter>structure</ns:controlParameter>
@@ -7501,6 +7594,13 @@
 		<prov:wasDerivedFrom rdf:resource="https://ontology.bitwrap.io/concept/timing-ramp"/>
 		<ns:status>in-development</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-asset">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
+		<skos:definition xml:lang="en">The lexer&apos;s ASSET token, used in: audio.</skos:definition>
+		<skos:prefLabel xml:lang="en">ASSET</skos:prefLabel>
+		<ns:status>stable</ns:status>
+		<ns:writtenAs>ASSET</ns:writtenAs>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-chord">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
 		<skos:definition xml:lang="en">The lexer&apos;s CHORD token, used in: arg.</skos:definition>
@@ -7515,9 +7615,16 @@
 		<ns:status>stable</ns:status>
 		<ns:writtenAs>CID</ns:writtenAs>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-cueref">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
+		<skos:definition xml:lang="en">The lexer&apos;s CUEREF token, used in: play.</skos:definition>
+		<skos:prefLabel xml:lang="en">CUEREF</skos:prefLabel>
+		<ns:status>stable</ns:status>
+		<ns:writtenAs>CUEREF</ns:writtenAs>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-decimal">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
-		<skos:definition xml:lang="en">The lexer&apos;s DECIMAL token, used in: TIME, clock, cparam, db, sample, time.</skos:definition>
+		<skos:definition xml:lang="en">The lexer&apos;s DECIMAL token, used in: TIME, clock, cparam, db, sample, secs, time.</skos:definition>
 		<skos:prefLabel xml:lang="en">DECIMAL</skos:prefLabel>
 		<ns:status>stable</ns:status>
 		<ns:writtenAs>DECIMAL</ns:writtenAs>
@@ -7559,7 +7666,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-key">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
-		<skos:definition xml:lang="en">The lexer&apos;s KEY token, used in: arg, assert, gen_param, setting, sing.</skos:definition>
+		<skos:definition xml:lang="en">The lexer&apos;s KEY token, used in: arg, assert, audio, gen_param, setting, sing.</skos:definition>
 		<skos:prefLabel xml:lang="en">KEY</skos:prefLabel>
 		<ns:status>stable</ns:status>
 		<ns:writtenAs>KEY</ns:writtenAs>
@@ -7573,7 +7680,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-name">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
-		<skos:definition xml:lang="en">The lexer&apos;s NAME token, used in: SPEC, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire.</skos:definition>
+		<skos:definition xml:lang="en">The lexer&apos;s NAME token, used in: SPEC, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, play, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire.</skos:definition>
 		<skos:prefLabel xml:lang="en">NAME</skos:prefLabel>
 		<ns:status>stable</ns:status>
 		<ns:writtenAs>NAME</ns:writtenAs>
@@ -7730,7 +7837,7 @@ Answers {ok, errors, warnings, diagnostics[{severity, line, col, end_col, messag
 
 With same_as (another program&apos;s CID or text) the answer gains same_as {same, text_same, basis, why, diffs[{section, deck, start_bar, a_cid, b_cid}], only_in_a, only_in_b, renamed, song, diff}: whether the two are the same song by their compiled nets and song-level settings, not their text. When they are not, diff says what changed in music: diff.summary is one line per change (&quot;tempo 124 -&gt; 126&quot;, &quot;moved outro: bar 13 -&gt; bar 5&quot;, &quot;drop2 bass = drop bass transposed +1&quot;, &quot;drop bass: 1 note changed (1:7 c3 -&gt; d3)&quot;), with song, arrangement (inserted, removed, moved, repeated, renamed, changed) and parts (a transform: transpose, octave, rotate, reverse, thin, fill, fast, slow; else the notes added, removed or changed at bar:step) as JSON. Use it to prove a refactor changed nothing, or to find what an edit did.
 
-This is the loop for writing a program (there is no compose tool): read https://beatscript.app/docs/cheatsheet.md and one or two list_examples programs, call instruments, write the program (its first line `#! beatscript 2`), call check and fix every line:col error until ok, then eval / load to play it and share to store it. Voices come from the instruments tool: use only names from it. For a sung line, a public-domain phrasebook line (list_examples with phrasebook true) comes with its meter, stress and phoneme escapes, so that sing @id on melody checks with no unknown-word warning (https://beatscript.app/docs/found-phrases.md). A voice name with a leading digit (808-bass) cannot be written: inst=808-bass reads as 808 - bass and a quoted &quot;808-bass&quot; is refused, so pick a voice that starts with a letter (inst=sub-bass for a deep bass). Read-only, no sign-in. Limits: the text is at most 16384 bytes; about 60 calls a minute.
+This is the loop for writing a program (there is no compose tool): read https://beatscript.app/docs/cheatsheet.md and one or two list_examples programs, call instruments, write the program (its first line `#! beatscript 2`), call check and fix every line:col error until ok, then eval / load to play it and share to store it. Voices come from the instruments tool: use only names from it. For a sung line, a public-domain phrasebook line (list_examples with phrasebook true) comes with its meter, stress and phoneme escapes, so that sing @id on melody checks with no unknown-word warning (https://beatscript.app/docs/found-phrases.md). A voice name with a leading digit is written as it is after `=`: inst=808-bass. Read-only, no sign-in. Limits: the text is at most 16384 bytes; about 60 calls a minute.
 
 References: a program can call the seeded generator (gen@2 techno seed=42 section=drop part=bass is the program generate prints, fitted to the program&apos;s key and tempo unless it says bpm= or key=) or borrow from seed(...), template(...) or a stored program by CID. Its cid is of the text as written (the recipe), and the answer says what the recipe makes: refs lists each reference of the program (a gen@N call, a seed(...), a template(...), a &lt;cid&gt;.section borrowed from a stored program): its kind, half (engine or structure), call, place (part, let, section or arrange), name, line and col, resolved (the CID it is pinned to), generator, fitted (what a gen call took from the program: key, bpm) and track; expanded_cid is the CID of the program with every reference written out as plain BeatScript: cid addresses the recipe, expanded_cid the result; the same recipe always gives the same expanded_cid, and a program with no references has expanded_cid equal to cid; resolution is the manifest: each reference once, with the CID it is pinned to and the generator and version that made it (seeded@2), and for a gen call the key and bpm it was generated in; a template&apos;s entry in resolution has parts: each role its reference binds, at any depth (a role of a form bound to a role is a part of that part), as {path, role, kind, call, cid, resolves, generator, parts}: path is where it stands (episodes/ground), kind what it was bound to (gen, stored, theme, notes or template), call the source as bound, cid the CID of what it is written out as (a program of its own: the key and tempo it plays in and the lines its binding wrote, every reference in them written out), resolves the CID its source is pinned to; the same recipe always gives the same parts and part CIDs. With expand true, each entry of refs also carries its expansion (the BeatScript it is written out as where it stands), and each part its text. A diagnostic of severity info at each gen call says the CID it resolved to and the key and tempo it was fitted to; the expand tool writes the whole program out. A `use SOURCE as NAME` line names a source on a line of its own (a stored program&apos;s &lt;cid&gt;.drop or &lt;cid&gt;.drop.bass, a gen call, a canned section template(passacaglia).ground, a form, theme ode_to_joy, phrase @tempest_such_stuff, genre@1 techno.drop; docs/BEATSCRIPT.md &quot;Name a source: `use`&quot;), and the name is then used as a section, a let or a phrase of the program&apos;s own (in a role, as its source): it is a reference of kind `use` in refs, a note at it says what the name is, and imports lists each `use SOURCE as NAME` line of the program: its name, what the name is (is: a section, a line, a source for a role or a phrase), from (the source, in canonical spelling), source (its kind: stored, gen, template, form, theme, phrase or genre), resolved (what it is pinned to: a CID, or the library&apos;s CID for a theme or a phrase), line and col, and what (a sentence).
 
@@ -7813,6 +7920,29 @@ Lexicon harvest, a side effect with no flag: when the program checks and may be 
 		<ns:toolParameter>eject</ns:toolParameter>
 		<ns:toolParameter>lineage</ns:toolParameter>
 		<ns:toolTitle xml:lang="en">Write out a program&apos;s seeds and templates</ns:toolTitle>
+	</ns:McpTool>
+	<ns:McpTool rdf:about="https://beatscript.app/ontology/concept/tool-beatscript-flip">
+		<skos:definition xml:lang="en">Flip a vocal: a whole BeatScript program with the beat in the vocal&apos;s key and at its tempo (or a deliberate change of speed), arranged around the vocal&apos;s phrases, with a move where each phrase ends. The user provides the vocal; nothing is fetched, separated or stored here. Two routes. (1) Their own stems by content address: pass phrases (the text `beatscript phrases vocals.wav --name NAME` printed: its `# let` line gives the CID, bpm and offset, its cue lines the phrases) or vocal {cid, stems, bpm, key, offset, license, phrases [{name, at seconds, bars, label}]}, and key (the vocal&apos;s key as measured: am, f#m, 8A). Without a reuse licence the program is private (`use restricted`, `#! visibility: private`): it is never shared or stored on https://beatscript.app, and it plays in the booth, where the audio is. (2) The CC0 route: lyrics (one phrase a line) sung by BeatScript&apos;s own formant voice (voice: robot, robot-choir, android, choir-aah, choir-ooh, soprano, bass-choir, talkbox); the track is CC0 and plays anywhere. Styles: trap, screwed (chopped and screwed: 0.8x like a turntable, the pitch and the beat&apos;s key down about four semitones), house (a club edit: about 1.12x, two semitones up), jersey, drill, phonk, footwork, dubstep (half-time drop). How to choose: rap and chant flip easiest; a vocal at 135-145 BPM (or 67-73) is trap, drill or half-time dubstep as recorded (its half or double counts as the same audio); 110-140 BPM makes a sped-up club edit (1.1-1.2x, its key moving with it); any vocal can be screwed (0.75-0.8x). Keep the beat in the key the vocal is heard in or its relative major/minor: a fifth apart (adjacent on the Camelot wheel) still rubs under a held vocal (an A minor rap over a D minor acid line clashed: B against Bb), and check warns of it. speed: natural (as recorded), keylock (to the style&apos;s tempo, pitch kept: big jumps, sung vocals), varispeed (a turntable, snapped to whole semitones so the beat sits in the new key), or a ratio (0.8). The arrangement: the vocal dry, one move at each phrase&apos;s end (macro delay, stutter, wash, tape_stop, spin_back, half_time on deck A), a build before the first hook; use the vocoder only as an occasional colour (a full robot vocoder over trap sounds bad). A sampled flip opens by resetting the booth (pitch faders, the filter insert, the vocoder, key lock) and says the vocal&apos;s bpm so cues land. Deterministic: the same vocal (CID or words), style and seed give the same text. Answers text, bpm, source_bpm, grid_bpm, ratio, speed, shift_semitones, vocal_key, heard_key, key, camelot, private, sections [{name, bars, phrase, end_move}], warnings and check {ok, cid, warnings}. Nothing is stored. With guide true it answers the whole guide (choosing the vocal, the style, key lock or varispeed, the arrangement and effects, hygiene, licensing and worked examples): https://beatscript.app/docs/flip.md; the same guide is the MCP resource beatscript://guides/vocal-flips. Read-only, no sign-in.</skos:definition>
+		<skos:prefLabel xml:lang="en">flip</skos:prefLabel>
+		<ns:inputSchema>{&quot;additionalProperties&quot;:false,&quot;properties&quot;:{&quot;beat_key&quot;:{&quot;description&quot;:&quot;Write the beat in this key instead of the vocal&apos;s; a key that does not share the vocal&apos;s notes is written as asked, with a warning naming the notes that rub.&quot;,&quot;maxLength&quot;:16,&quot;type&quot;:&quot;string&quot;},&quot;bpm&quot;:{&quot;description&quot;:&quot;With lyrics: the tempo (default the middle of the style&apos;s range).&quot;,&quot;maximum&quot;:300,&quot;minimum&quot;:40,&quot;type&quot;:&quot;number&quot;},&quot;guide&quot;:{&quot;description&quot;:&quot;Answer the vocal-flip guide (markdown) instead of a program.&quot;,&quot;type&quot;:&quot;boolean&quot;},&quot;key&quot;:{&quot;description&quot;:&quot;The vocal&apos;s key as measured (am, f#m, 8A): the beat follows it.&quot;,&quot;maxLength&quot;:16,&quot;type&quot;:&quot;string&quot;},&quot;lyrics&quot;:{&quot;description&quot;:&quot;The CC0 route: one phrase a line, sung by the formant voice.&quot;,&quot;items&quot;:{&quot;maxLength&quot;:200,&quot;type&quot;:&quot;string&quot;},&quot;maxItems&quot;:32,&quot;type&quot;:&quot;array&quot;},&quot;name&quot;:{&quot;description&quot;:&quot;The program&apos;s #! name (default made from the style and the vocal).&quot;,&quot;maxLength&quot;:80,&quot;type&quot;:&quot;string&quot;},&quot;phrases&quot;:{&quot;description&quot;:&quot;What `beatscript phrases vocals.wav --name NAME` printed for the vocal stem: its `# let NAME = stems \&quot;sha256:...\&quot; bpm B offset Ss` line and its `cue NAME.LABEL at bar N   # 8 bars, ...` lines (commented-out cues are skipped).&quot;,&quot;maxLength&quot;:16384,&quot;type&quot;:&quot;string&quot;},&quot;seed&quot;:{&quot;description&quot;:&quot;A number or a word (default 1): another progression, hat roll, bass figure and rotation of end moves.&quot;,&quot;type&quot;:[&quot;string&quot;,&quot;integer&quot;]},&quot;speed&quot;:{&quot;description&quot;:&quot;natural, keylock, varispeed, or a ratio (0.8, 1.15); default the style&apos;s own.&quot;,&quot;maxLength&quot;:16,&quot;type&quot;:&quot;string&quot;},&quot;style&quot;:{&quot;description&quot;:&quot;The style (default trap): trap: half-time 808s at 130-160 BPM, rolling hats, the vocal dry with delay throws and stutters (a 70 or 140 BPM vocal fits as it is); chopped and screwed: the vocal slowed to 0.8x like a turntable (its pitch falls about four semitones and the beat follows it), slow 808s, washes, stutters and tape stops; house / club edit: four to the floor at 118-152 BPM, the vocal sped up about 1.12x like a club edit (two semitones up, and the beat follows), delay throws and washes; jersey club: the bouncing triplet kick at 135-145 BPM, the vocal sped up like a club edit (varispeed, its key follows), chopped with stutters; drill: 138-146 BPM, sliding 808s, the off-kilter snare and triplet hats, tape stops and delay throws; phonk: 130-150 BPM, a driven 808 and a bell riff, the vocal dry with tape stops and spin backs; footwork: 155-165 BPM, the syncopated kick and triplet hats, the vocal chopped with stutters; half-time dubstep drop: 138-142 BPM, the snare on three, a drop bass, tape stops and washes into the drop (a 140 or 70 BPM vocal fits as it is).&quot;,&quot;enum&quot;:[&quot;trap&quot;,&quot;screwed&quot;,&quot;house&quot;,&quot;jersey&quot;,&quot;drill&quot;,&quot;phonk&quot;,&quot;footwork&quot;,&quot;dubstep&quot;],&quot;type&quot;:&quot;string&quot;},&quot;vocal&quot;:{&quot;additionalProperties&quot;:false,&quot;description&quot;:&quot;The vocal&apos;s facts by hand, instead of (or over) phrases.&quot;,&quot;properties&quot;:{&quot;bpm&quot;:{&quot;description&quot;:&quot;The vocal&apos;s own tempo, the grid its phrases are counted on.&quot;,&quot;maximum&quot;:400,&quot;minimum&quot;:20,&quot;type&quot;:&quot;number&quot;},&quot;cid&quot;:{&quot;description&quot;:&quot;The content address of the user&apos;s stems set (its manifest) or file.&quot;,&quot;pattern&quot;:&quot;^sha256:[0-9a-f]{64}$&quot;,&quot;type&quot;:&quot;string&quot;},&quot;key&quot;:{&quot;description&quot;:&quot;Its key as measured (am, f#m, 8A).&quot;,&quot;maxLength&quot;:16,&quot;type&quot;:&quot;string&quot;},&quot;license&quot;:{&quot;description&quot;:&quot;Its reuse licence (cc0, cc-by); none: restricted-private, and the program is private.&quot;,&quot;maxLength&quot;:16,&quot;type&quot;:&quot;string&quot;},&quot;name&quot;:{&quot;description&quot;:&quot;The audio value&apos;s name (default vox).&quot;,&quot;maxLength&quot;:32,&quot;type&quot;:&quot;string&quot;},&quot;offset&quot;:{&quot;description&quot;:&quot;Where its bar 0 starts, seconds.&quot;,&quot;minimum&quot;:0,&quot;type&quot;:&quot;number&quot;},&quot;phrases&quot;:{&quot;items&quot;:{&quot;additionalProperties&quot;:false,&quot;properties&quot;:{&quot;at&quot;:{&quot;description&quot;:&quot;Seconds into the recording.&quot;,&quot;minimum&quot;:0,&quot;type&quot;:&quot;number&quot;},&quot;bars&quot;:{&quot;description&quot;:&quot;Bars of the vocal&apos;s grid (default 8).&quot;,&quot;maximum&quot;:64,&quot;minimum&quot;:1,&quot;type&quot;:&quot;integer&quot;},&quot;label&quot;:{&quot;description&quot;:&quot;What it is (default active): hook and chorus get the full beat, quiet a breakdown, silent is left out.&quot;,&quot;enum&quot;:[&quot;hook&quot;,&quot;chorus&quot;,&quot;verse&quot;,&quot;active&quot;,&quot;quiet&quot;,&quot;silent&quot;],&quot;type&quot;:&quot;string&quot;},&quot;name&quot;:{&quot;maxLength&quot;:32,&quot;type&quot;:&quot;string&quot;}},&quot;required&quot;:[&quot;name&quot;,&quot;at&quot;],&quot;type&quot;:&quot;object&quot;},&quot;maxItems&quot;:64,&quot;type&quot;:&quot;array&quot;},&quot;seconds&quot;:{&quot;description&quot;:&quot;How long it is (used only with no phrases: it is cut into 8-bar runs).&quot;,&quot;minimum&quot;:0,&quot;type&quot;:&quot;number&quot;},&quot;stems&quot;:{&quot;description&quot;:&quot;A stems set (the program plays its vocals stem; default true) or one file (false).&quot;,&quot;type&quot;:&quot;boolean&quot;}},&quot;type&quot;:&quot;object&quot;},&quot;voice&quot;:{&quot;description&quot;:&quot;With lyrics: the formant preset (default the style&apos;s).&quot;,&quot;enum&quot;:[&quot;robot&quot;,&quot;robot-choir&quot;,&quot;android&quot;,&quot;choir-aah&quot;,&quot;choir-ooh&quot;,&quot;soprano&quot;,&quot;bass-choir&quot;,&quot;talkbox&quot;],&quot;type&quot;:&quot;string&quot;}},&quot;required&quot;:[],&quot;type&quot;:&quot;object&quot;}</ns:inputSchema>
+		<ns:needsToken rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">false</ns:needsToken>
+		<ns:providedBy rdf:resource="https://beatscript.app/ontology/concept/product-beatscript-mcp"/>
+		<ns:readOnly rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</ns:readOnly>
+		<ns:status>stable</ns:status>
+		<ns:toolName>flip</ns:toolName>
+		<ns:toolParameter>beat_key</ns:toolParameter>
+		<ns:toolParameter>bpm</ns:toolParameter>
+		<ns:toolParameter>guide</ns:toolParameter>
+		<ns:toolParameter>key</ns:toolParameter>
+		<ns:toolParameter>lyrics</ns:toolParameter>
+		<ns:toolParameter>name</ns:toolParameter>
+		<ns:toolParameter>phrases</ns:toolParameter>
+		<ns:toolParameter>seed</ns:toolParameter>
+		<ns:toolParameter>speed</ns:toolParameter>
+		<ns:toolParameter>style</ns:toolParameter>
+		<ns:toolParameter>vocal</ns:toolParameter>
+		<ns:toolParameter>voice</ns:toolParameter>
+		<ns:toolTitle xml:lang="en">Flip a vocal into a track (no model)</ns:toolTitle>
 	</ns:McpTool>
 	<ns:McpTool rdf:about="https://beatscript.app/ontology/concept/tool-beatscript-fmt">
 		<skos:definition xml:lang="en">Format a BeatScript program as the editor&apos;s fmt button does, in BeatScript 2: one statement a line, one space between tokens, blocks indented two spaces, numbers, notes and chords spelled one way, and the version line `#! beatscript 2` first; the other `#!` header lines, the comments and the blank lines between blocks stay where they are. A BeatScript 1 text (`#! btw 1`, or no version line) is upgraded: the same program under a new CID, and from_cid is the CID of the text as given (the old CID keeps working). Answers text (the formatted program), canonical (the same with no comments and no header lines but the version line: the CID is of that), cid, version (2), from_cid (only when it upgraded) and comments. A BeatScript 2 text formats to its own CID, so use fmt to tidy a program, to upgrade one, or to compare two; eval, load, queue, share and push_private already format what they are given and never upgrade it. A program that does not parse answers the same diagnostics as check. Read-only, no sign-in.</skos:definition>
@@ -10207,10 +10337,25 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-wheel"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-stem-level">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb stem_level, accepted by: deck.</skos:definition>
+		<skos:prefLabel xml:lang="en">stem_level</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-stem-select">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
+		<skos:definition xml:lang="en">The control verb stem_select, accepted by: deck.</skos:definition>
+		<skos:prefLabel xml:lang="en">stem_select</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/verb-stems">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#ControlVerb"/>
-		<skos:definition xml:lang="en">The control verb stems, accepted by: mashup.</skos:definition>
+		<skos:definition xml:lang="en">The control verb stems, accepted by: deck, mashup.</skos:definition>
 		<skos:prefLabel xml:lang="en">stems</skos:prefLabel>
+		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-deck"/>
 		<ns:actsOn rdf:resource="https://beatscript.app/ontology/concept/noun-mashup"/>
 		<ns:status>stable</ns:status>
 	</skos:Concept>

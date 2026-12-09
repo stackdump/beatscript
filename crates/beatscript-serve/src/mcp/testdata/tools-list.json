@@ -70,7 +70,7 @@
         "readOnlyHint": true,
         "title": "Check a BeatScript program"
       },
-      "description": "Check a BeatScript program without playing it: parse, type-check and compile the text. ALWAYS call check before eval, share or render, and fix every error at its line:col before trying again: a program with an error is refused whole. Warnings do not block. A `control:` line is the control deck (docs/BEATSCRIPT.md \"The control deck\"): engine calls only (move, swap pairs, load pair, queue, crossfader, a timed tempo, duck, mix, do), beside deck A:, deck B: and master:, sequenced by sections like a deck; it checks and plays as the same line with no head. An `arrange { }` switches it pass by pass with a line of its own: `~ control off` (a section's control-deck lines do not fire from here on), `~ control on`, `@ control off` (the next section only), `~ control freeze off` (the lines of one call), `~3 control off` (every 3rd pass); plays[].control_off in the answer's arrange names the calls each play holds back.\n\nAnswers {ok, errors, warnings, diagnostics[{severity, line, col, end_col, message, expected, found, help, render}], cid, canonical, version, renamed_cid, expanded_cid, tempo, key, sections, song_bars, seconds, evolve, uses_assets, restricted, docs}, and refs and resolution for a program with references, and arrange {passes, unbounded, plays[{section, name, pass, coda, start_bar, bars, reads, control_off}], patterns, fires} for an `arrange { }` with mutations. docs is the text's doc comments, [{kind, name, doc}]: the `#` lines directly above a section, let, def or arrange (a comment, so the CID does not change); sections[].doc is a section's, when it has one. line and col are 1-based; help says what would fix it (\"did you mean ...\"); render is the same error in caret form. ok:false is an answer, not a tool error. cid and canonical are of the canonical text (comments and spacing do not change the CID). version is the language version: 2 for a text whose header has `#! beatscript 2` (write that), 1 for a text with `#! btw 1` or no version line (BeatScript 1, the old spelling, which checks as before and keeps its old CID); renamed_cid is the CID of the same program in the other version (fmt upgrades a BeatScript 1 text to it). A program that uses the DJ tier (Selecta, docs/BEATSCRIPT.md \"The DJ tier: Selecta\": `deck A: mute vocals`, `unmute bass`, `solo drums`, `loop 4 beats`, `loop off`, `jump -8 beats`, `cue tune.drop at bar 32`) gains needs: [\"booth\"]: the booth plays it, and a host that is no booth says what it would not play. A station program (radio: a `station { }` block, see the station tool) checks the tracks of its first pass of forms and its first segue, and the answer gains station {text, cid, genre, generator, seed, step, forms, tempo, key, length, start_cid, version, tracks, segue}. An album (`album \"TITLE\" by \"ARTIST\" { note \"...\"  play <cid> \"a note\" }`, https://beatscript.app/docs/album.md) is a set with a head, its title, artist and notes in its CID; the answer gains album {title, artist, note, tracks[{n, cid, title, note, here, start, bars, made, license, sources, claims, public}], licenses, mixed_licenses, missing, public, private, claims}: each track's provenance, each fact marked derived, record, claim or unknown; a track not here plays on without; an album with a track that is not a public Creative Commons program is private, and share refuses it.\n\nWith same_as (another program's CID or text) the answer gains same_as {same, text_same, basis, why, diffs[{section, deck, start_bar, a_cid, b_cid}], only_in_a, only_in_b, renamed, song, diff}: whether the two are the same song by their compiled nets and song-level settings, not their text. When they are not, diff says what changed in music: diff.summary is one line per change (\"tempo 124 -> 126\", \"moved outro: bar 13 -> bar 5\", \"drop2 bass = drop bass transposed +1\", \"drop bass: 1 note changed (1:7 c3 -> d3)\"), with song, arrangement (inserted, removed, moved, repeated, renamed, changed) and parts (a transform: transpose, octave, rotate, reverse, thin, fill, fast, slow; else the notes added, removed or changed at bar:step) as JSON. Use it to prove a refactor changed nothing, or to find what an edit did.\n\nThis is the loop for writing a program (there is no compose tool): read https://beatscript.app/docs/cheatsheet.md and one or two list_examples programs, call instruments, write the program (its first line `#! beatscript 2`), call check and fix every line:col error until ok, then eval / load to play it and share to store it. Voices come from the instruments tool: use only names from it. For a sung line, a public-domain phrasebook line (list_examples with phrasebook true) comes with its meter, stress and phoneme escapes, so that sing @id on melody checks with no unknown-word warning (https://beatscript.app/docs/found-phrases.md). A voice name with a leading digit (808-bass) cannot be written: inst=808-bass reads as 808 - bass and a quoted \"808-bass\" is refused, so pick a voice that starts with a letter (inst=sub-bass for a deep bass). Read-only, no sign-in. Limits: the text is at most 16384 bytes; about 60 calls a minute.\n\nReferences: a program can call the seeded generator (gen@2 techno seed=42 section=drop part=bass is the program generate prints, fitted to the program's key and tempo unless it says bpm= or key=) or borrow from seed(...), template(...) or a stored program by CID. Its cid is of the text as written (the recipe), and the answer says what the recipe makes: refs lists each reference of the program (a gen@N call, a seed(...), a template(...), a <cid>.section borrowed from a stored program): its kind, half (engine or structure), call, place (part, let, section or arrange), name, line and col, resolved (the CID it is pinned to), generator, fitted (what a gen call took from the program: key, bpm) and track; expanded_cid is the CID of the program with every reference written out as plain BeatScript: cid addresses the recipe, expanded_cid the result; the same recipe always gives the same expanded_cid, and a program with no references has expanded_cid equal to cid; resolution is the manifest: each reference once, with the CID it is pinned to and the generator and version that made it (seeded@2), and for a gen call the key and bpm it was generated in; a template's entry in resolution has parts: each role its reference binds, at any depth (a role of a form bound to a role is a part of that part), as {path, role, kind, call, cid, resolves, generator, parts}: path is where it stands (episodes/ground), kind what it was bound to (gen, stored, theme, notes or template), call the source as bound, cid the CID of what it is written out as (a program of its own: the key and tempo it plays in and the lines its binding wrote, every reference in them written out), resolves the CID its source is pinned to; the same recipe always gives the same parts and part CIDs. With expand true, each entry of refs also carries its expansion (the BeatScript it is written out as where it stands), and each part its text. A diagnostic of severity info at each gen call says the CID it resolved to and the key and tempo it was fitted to; the expand tool writes the whole program out. A `use SOURCE as NAME` line names a source on a line of its own (a stored program's <cid>.drop or <cid>.drop.bass, a gen call, a canned section template(passacaglia).ground, a form, theme ode_to_joy, phrase @tempest_such_stuff, genre@1 techno.drop; docs/BEATSCRIPT.md \"Name a source: `use`\"), and the name is then used as a section, a let or a phrase of the program's own (in a role, as its source): it is a reference of kind `use` in refs, a note at it says what the name is, and imports lists each `use SOURCE as NAME` line of the program: its name, what the name is (is: a section, a line, a source for a role or a phrase), from (the source, in canonical spelling), source (its kind: stored, gen, template, form, theme, phrase or genre), resolved (what it is pinned to: a CID, or the library's CID for a theme or a phrase), line and col, and what (a sentence).\n\nLexicon harvest, a side effect with no flag: when the program checks and may be kept (no samples or loops, no `use restricted`, public visibility; push_private records nothing), the (word, phonemes) pairs of its lyrics are recorded to grow the CC0 lexicon: each annotated escape word=/phonemes/ (jingle=/j ii ng g uh l/ sings the escape and keeps the word) and each word no lexicon knows, with the rules' pronunciation. Only the word, its phonemes and the program's CID are kept, never the text. The answer's lexicon is {harvested, new}: the pairs taken from this program, and how many no program had given before. When check says a word is not in the lexicon and it sounds wrong, write it as word=/phonemes/.",
+      "description": "Check a BeatScript program without playing it: parse, type-check and compile the text. ALWAYS call check before eval, share or render, and fix every error at its line:col before trying again: a program with an error is refused whole. Warnings do not block. A `control:` line is the control deck (docs/BEATSCRIPT.md \"The control deck\"): engine calls only (move, swap pairs, load pair, queue, crossfader, a timed tempo, duck, mix, do), beside deck A:, deck B: and master:, sequenced by sections like a deck; it checks and plays as the same line with no head. An `arrange { }` switches it pass by pass with a line of its own: `~ control off` (a section's control-deck lines do not fire from here on), `~ control on`, `@ control off` (the next section only), `~ control freeze off` (the lines of one call), `~3 control off` (every 3rd pass); plays[].control_off in the answer's arrange names the calls each play holds back.\n\nAnswers {ok, errors, warnings, diagnostics[{severity, line, col, end_col, message, expected, found, help, render}], cid, canonical, version, renamed_cid, expanded_cid, tempo, key, sections, song_bars, seconds, evolve, uses_assets, restricted, docs}, and refs and resolution for a program with references, and arrange {passes, unbounded, plays[{section, name, pass, coda, start_bar, bars, reads, control_off}], patterns, fires} for an `arrange { }` with mutations. docs is the text's doc comments, [{kind, name, doc}]: the `#` lines directly above a section, let, def or arrange (a comment, so the CID does not change); sections[].doc is a section's, when it has one. line and col are 1-based; help says what would fix it (\"did you mean ...\"); render is the same error in caret form. ok:false is an answer, not a tool error. cid and canonical are of the canonical text (comments and spacing do not change the CID). version is the language version: 2 for a text whose header has `#! beatscript 2` (write that), 1 for a text with `#! btw 1` or no version line (BeatScript 1, the old spelling, which checks as before and keeps its old CID); renamed_cid is the CID of the same program in the other version (fmt upgrades a BeatScript 1 text to it). A program that uses the DJ tier (Selecta, docs/BEATSCRIPT.md \"The DJ tier: Selecta\": `deck A: mute vocals`, `unmute bass`, `solo drums`, `loop 4 beats`, `loop off`, `jump -8 beats`, `cue tune.drop at bar 32`) gains needs: [\"booth\"]: the booth plays it, and a host that is no booth says what it would not play. A station program (radio: a `station { }` block, see the station tool) checks the tracks of its first pass of forms and its first segue, and the answer gains station {text, cid, genre, generator, seed, step, forms, tempo, key, length, start_cid, version, tracks, segue}. An album (`album \"TITLE\" by \"ARTIST\" { note \"...\"  play <cid> \"a note\" }`, https://beatscript.app/docs/album.md) is a set with a head, its title, artist and notes in its CID; the answer gains album {title, artist, note, tracks[{n, cid, title, note, here, start, bars, made, license, sources, claims, public}], licenses, mixed_licenses, missing, public, private, claims}: each track's provenance, each fact marked derived, record, claim or unknown; a track not here plays on without; an album with a track that is not a public Creative Commons program is private, and share refuses it.\n\nWith same_as (another program's CID or text) the answer gains same_as {same, text_same, basis, why, diffs[{section, deck, start_bar, a_cid, b_cid}], only_in_a, only_in_b, renamed, song, diff}: whether the two are the same song by their compiled nets and song-level settings, not their text. When they are not, diff says what changed in music: diff.summary is one line per change (\"tempo 124 -> 126\", \"moved outro: bar 13 -> bar 5\", \"drop2 bass = drop bass transposed +1\", \"drop bass: 1 note changed (1:7 c3 -> d3)\"), with song, arrangement (inserted, removed, moved, repeated, renamed, changed) and parts (a transform: transpose, octave, rotate, reverse, thin, fill, fast, slow; else the notes added, removed or changed at bar:step) as JSON. Use it to prove a refactor changed nothing, or to find what an edit did.\n\nThis is the loop for writing a program (there is no compose tool): read https://beatscript.app/docs/cheatsheet.md and one or two list_examples programs, call instruments, write the program (its first line `#! beatscript 2`), call check and fix every line:col error until ok, then eval / load to play it and share to store it. Voices come from the instruments tool: use only names from it. For a sung line, a public-domain phrasebook line (list_examples with phrasebook true) comes with its meter, stress and phoneme escapes, so that sing @id on melody checks with no unknown-word warning (https://beatscript.app/docs/found-phrases.md). A voice name with a leading digit is written as it is after `=`: inst=808-bass. Read-only, no sign-in. Limits: the text is at most 16384 bytes; about 60 calls a minute.\n\nReferences: a program can call the seeded generator (gen@2 techno seed=42 section=drop part=bass is the program generate prints, fitted to the program's key and tempo unless it says bpm= or key=) or borrow from seed(...), template(...) or a stored program by CID. Its cid is of the text as written (the recipe), and the answer says what the recipe makes: refs lists each reference of the program (a gen@N call, a seed(...), a template(...), a <cid>.section borrowed from a stored program): its kind, half (engine or structure), call, place (part, let, section or arrange), name, line and col, resolved (the CID it is pinned to), generator, fitted (what a gen call took from the program: key, bpm) and track; expanded_cid is the CID of the program with every reference written out as plain BeatScript: cid addresses the recipe, expanded_cid the result; the same recipe always gives the same expanded_cid, and a program with no references has expanded_cid equal to cid; resolution is the manifest: each reference once, with the CID it is pinned to and the generator and version that made it (seeded@2), and for a gen call the key and bpm it was generated in; a template's entry in resolution has parts: each role its reference binds, at any depth (a role of a form bound to a role is a part of that part), as {path, role, kind, call, cid, resolves, generator, parts}: path is where it stands (episodes/ground), kind what it was bound to (gen, stored, theme, notes or template), call the source as bound, cid the CID of what it is written out as (a program of its own: the key and tempo it plays in and the lines its binding wrote, every reference in them written out), resolves the CID its source is pinned to; the same recipe always gives the same parts and part CIDs. With expand true, each entry of refs also carries its expansion (the BeatScript it is written out as where it stands), and each part its text. A diagnostic of severity info at each gen call says the CID it resolved to and the key and tempo it was fitted to; the expand tool writes the whole program out. A `use SOURCE as NAME` line names a source on a line of its own (a stored program's <cid>.drop or <cid>.drop.bass, a gen call, a canned section template(passacaglia).ground, a form, theme ode_to_joy, phrase @tempest_such_stuff, genre@1 techno.drop; docs/BEATSCRIPT.md \"Name a source: `use`\"), and the name is then used as a section, a let or a phrase of the program's own (in a role, as its source): it is a reference of kind `use` in refs, a note at it says what the name is, and imports lists each `use SOURCE as NAME` line of the program: its name, what the name is (is: a section, a line, a source for a role or a phrase), from (the source, in canonical spelling), source (its kind: stored, gen, template, form, theme, phrase or genre), resolved (what it is pinned to: a CID, or the library's CID for a theme or a phrase), line and col, and what (a sentence).\n\nLexicon harvest, a side effect with no flag: when the program checks and may be kept (no samples or loops, no `use restricted`, public visibility; push_private records nothing), the (word, phonemes) pairs of its lyrics are recorded to grow the CC0 lexicon: each annotated escape word=/phonemes/ (jingle=/j ii ng g uh l/ sings the escape and keeps the word) and each word no lexicon knows, with the rules' pronunciation. Only the word, its phonemes and the program's CID are kept, never the text. The answer's lexicon is {harvested, new}: the pairs taken from this program, and how many no program had given before. When check says a word is not in the lexicon and it sounds wrong, write it as word=/phonemes/.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -260,6 +260,191 @@
         "type": "object"
       },
       "name": "expand"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Flip a vocal into a track (no model)"
+      },
+      "description": "Flip a vocal: a whole BeatScript program with the beat in the vocal's key and at its tempo (or a deliberate change of speed), arranged around the vocal's phrases, with a move where each phrase ends. The user provides the vocal; nothing is fetched, separated or stored here. Two routes. (1) Their own stems by content address: pass phrases (the text `beatscript phrases vocals.wav --name NAME` printed: its `# let` line gives the CID, bpm and offset, its cue lines the phrases) or vocal {cid, stems, bpm, key, offset, license, phrases [{name, at seconds, bars, label}]}, and key (the vocal's key as measured: am, f#m, 8A). Without a reuse licence the program is private (`use restricted`, `#! visibility: private`): it is never shared or stored on https://beatscript.app, and it plays in the booth, where the audio is. (2) The CC0 route: lyrics (one phrase a line) sung by BeatScript's own formant voice (voice: robot, robot-choir, android, choir-aah, choir-ooh, soprano, bass-choir, talkbox); the track is CC0 and plays anywhere. Styles: trap, screwed (chopped and screwed: 0.8x like a turntable, the pitch and the beat's key down about four semitones), house (a club edit: about 1.12x, two semitones up), jersey, drill, phonk, footwork, dubstep (half-time drop). How to choose: rap and chant flip easiest; a vocal at 135-145 BPM (or 67-73) is trap, drill or half-time dubstep as recorded (its half or double counts as the same audio); 110-140 BPM makes a sped-up club edit (1.1-1.2x, its key moving with it); any vocal can be screwed (0.75-0.8x). Keep the beat in the key the vocal is heard in or its relative major/minor: a fifth apart (adjacent on the Camelot wheel) still rubs under a held vocal (an A minor rap over a D minor acid line clashed: B against Bb), and check warns of it. speed: natural (as recorded), keylock (to the style's tempo, pitch kept: big jumps, sung vocals), varispeed (a turntable, snapped to whole semitones so the beat sits in the new key), or a ratio (0.8). The arrangement: the vocal dry, one move at each phrase's end (macro delay, stutter, wash, tape_stop, spin_back, half_time on deck A), a build before the first hook; use the vocoder only as an occasional colour (a full robot vocoder over trap sounds bad). A sampled flip opens by resetting the booth (pitch faders, the filter insert, the vocoder, key lock) and says the vocal's bpm so cues land. Deterministic: the same vocal (CID or words), style and seed give the same text. Answers text, bpm, source_bpm, grid_bpm, ratio, speed, shift_semitones, vocal_key, heard_key, key, camelot, private, sections [{name, bars, phrase, end_move}], warnings and check {ok, cid, warnings}. Nothing is stored. With guide true it answers the whole guide (choosing the vocal, the style, key lock or varispeed, the arrangement and effects, hygiene, licensing and worked examples): https://beatscript.app/docs/flip.md; the same guide is the MCP resource beatscript://guides/vocal-flips. Read-only, no sign-in.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "beat_key": {
+            "description": "Write the beat in this key instead of the vocal's; a key that does not share the vocal's notes is written as asked, with a warning naming the notes that rub.",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "bpm": {
+            "description": "With lyrics: the tempo (default the middle of the style's range).",
+            "maximum": 300,
+            "minimum": 40,
+            "type": "number"
+          },
+          "guide": {
+            "description": "Answer the vocal-flip guide (markdown) instead of a program.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "The vocal's key as measured (am, f#m, 8A): the beat follows it.",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "lyrics": {
+            "description": "The CC0 route: one phrase a line, sung by the formant voice.",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "name": {
+            "description": "The program's #! name (default made from the style and the vocal).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "phrases": {
+            "description": "What `beatscript phrases vocals.wav --name NAME` printed for the vocal stem: its `# let NAME = stems \"sha256:...\" bpm B offset Ss` line and its `cue NAME.LABEL at bar N   # 8 bars, ...` lines (commented-out cues are skipped).",
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "seed": {
+            "description": "A number or a word (default 1): another progression, hat roll, bass figure and rotation of end moves.",
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "speed": {
+            "description": "natural, keylock, varispeed, or a ratio (0.8, 1.15); default the style's own.",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "style": {
+            "description": "The style (default trap): trap: half-time 808s at 130-160 BPM, rolling hats, the vocal dry with delay throws and stutters (a 70 or 140 BPM vocal fits as it is); chopped and screwed: the vocal slowed to 0.8x like a turntable (its pitch falls about four semitones and the beat follows it), slow 808s, washes, stutters and tape stops; house / club edit: four to the floor at 118-152 BPM, the vocal sped up about 1.12x like a club edit (two semitones up, and the beat follows), delay throws and washes; jersey club: the bouncing triplet kick at 135-145 BPM, the vocal sped up like a club edit (varispeed, its key follows), chopped with stutters; drill: 138-146 BPM, sliding 808s, the off-kilter snare and triplet hats, tape stops and delay throws; phonk: 130-150 BPM, a driven 808 and a bell riff, the vocal dry with tape stops and spin backs; footwork: 155-165 BPM, the syncopated kick and triplet hats, the vocal chopped with stutters; half-time dubstep drop: 138-142 BPM, the snare on three, a drop bass, tape stops and washes into the drop (a 140 or 70 BPM vocal fits as it is).",
+            "enum": [
+              "trap",
+              "screwed",
+              "house",
+              "jersey",
+              "drill",
+              "phonk",
+              "footwork",
+              "dubstep"
+            ],
+            "type": "string"
+          },
+          "vocal": {
+            "additionalProperties": false,
+            "description": "The vocal's facts by hand, instead of (or over) phrases.",
+            "properties": {
+              "bpm": {
+                "description": "The vocal's own tempo, the grid its phrases are counted on.",
+                "maximum": 400,
+                "minimum": 20,
+                "type": "number"
+              },
+              "cid": {
+                "description": "The content address of the user's stems set (its manifest) or file.",
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "key": {
+                "description": "Its key as measured (am, f#m, 8A).",
+                "maxLength": 16,
+                "type": "string"
+              },
+              "license": {
+                "description": "Its reuse licence (cc0, cc-by); none: restricted-private, and the program is private.",
+                "maxLength": 16,
+                "type": "string"
+              },
+              "name": {
+                "description": "The audio value's name (default vox).",
+                "maxLength": 32,
+                "type": "string"
+              },
+              "offset": {
+                "description": "Where its bar 0 starts, seconds.",
+                "minimum": 0,
+                "type": "number"
+              },
+              "phrases": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "description": "Seconds into the recording.",
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "bars": {
+                      "description": "Bars of the vocal's grid (default 8).",
+                      "maximum": 64,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "label": {
+                      "description": "What it is (default active): hook and chorus get the full beat, quiet a breakdown, silent is left out.",
+                      "enum": [
+                        "hook",
+                        "chorus",
+                        "verse",
+                        "active",
+                        "quiet",
+                        "silent"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "maxLength": 32,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "at"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              "seconds": {
+                "description": "How long it is (used only with no phrases: it is cut into 8-bar runs).",
+                "minimum": 0,
+                "type": "number"
+              },
+              "stems": {
+                "description": "A stems set (the program plays its vocals stem; default true) or one file (false).",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "voice": {
+            "description": "With lyrics: the formant preset (default the style's).",
+            "enum": [
+              "robot",
+              "robot-choir",
+              "android",
+              "choir-aah",
+              "choir-ooh",
+              "soprano",
+              "bass-choir",
+              "talkbox"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "flip"
     },
     {
       "annotations": {

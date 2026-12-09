@@ -59,6 +59,8 @@ pub struct FlatLine {
     /// No time word anywhere in its way: not its own, not a call's that expanded it, not a repeat's. A performed value on such a
     /// line follows its input (perform.rs, "Follow").
     pub untimed: bool,
+    /// Made by the lowering of an audio line (audio.rs): one of its registry calls. The timeline draws the audio line, not these.
+    pub from_audio: bool,
 }
 
 /// One stretch of the arrangement.
@@ -205,8 +207,9 @@ pub fn lower(parsed: &Parsed, src: &str, diags: &mut Vec<Diagnostic>) -> Lowered
         ports: Default::default(),
         quiet: Vec::new(),
     };
-    let out = lw.run(parsed);
+    let mut out = lw.run(parsed);
     diags.extend(lw.diags);
+    crate::audio::lower(&mut out, parsed, src, diags);
     out
 }
 
@@ -881,7 +884,7 @@ impl<'a> Lower<'a> {
             line.body = Body::Parts(self.put_parts(ps));
         }
         let untimed = !sc.timed && says_no_time(l) && l.hold.is_none();
-        let fl = FlatLine { span, line, timing, hold: l.hold.map(|(d, _)| d), path: sc.path.clone(), via: sc.via.clone(), phase: None, untimed };
+        let fl = FlatLine { span, line, timing, hold: l.hold.map(|(d, _)| d), path: sc.path.clone(), via: sc.via.clone(), phase: None, untimed, from_audio: false };
         // a control-deck line an `arrange { }` switch holds back in this play (`~ control off`): checked, never fired
         if l.control.is_some() && l.body.call_name().is_some_and(|c| sc.quiet.iter().any(|q| q == c)) {
             self.quiet.push((sc.segment, fl));

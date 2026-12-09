@@ -3,6 +3,27 @@
 
 ## Unreleased
 
+### Vocal flips: a beat made around a vocal you provide (2026-12-06)
+- **`flip`** (MCP tool, `beatscript flip`, `beatscript_api::flip`): a vocal and a style in, a whole program out, with the beat in the
+  vocal's key and at its tempo, arranged around its phrases, and a move at the end of each phrase (`macro delay`, `stutter`, `wash`,
+  `tape_stop`, `spin_back`, `half_time`). There are eight styles: trap, screwed (chopped and screwed), house (a club edit), jersey,
+  drill, phonk, footwork and dubstep (a half-time drop). A vocal is counted on a half- or double-time grid when that fits the style
+  as recorded. `speed` is natural, keylock, varispeed (a turntable, snapped to whole semitones so the beat follows the new key: a
+  club edit lifts two) or a ratio (0.8 for a screw, with the key shift and the cents left over said). The output is
+  deterministic in the vocal's CID, the style and the seed. It writes only existing lines: the audio notation, part lines,
+  `master:` filters, `macro` and `do`.
+- **The user provides the vocal**, by content address. Nothing is fetched, separated or stored. A sampled flip is private
+  (`use restricted`) and opens by resetting the booth: the pitch faders, the filter insert, the vocoder and the key lock. It
+  reads the phrases from what `beatscript phrases` prints. **The CC0 route** sings typed lyrics on the formant voice in the same
+  styles.
+- **Key-follow in `check`**: where a deck plays an audio value with a `key`, a key in force that does not share its notes (anything
+  but the same key or its relative, after a varispeed's shift) is a warning that names the notes that rub and the key to write.
+  An A minor vocal over D minor is "adjacent" on the wheel and still rubs: B against Bb.
+- **The guide** (docs/beatscript/flip.md, `/docs/flip`) covers choosing the vocal and the style, the Camelot wheel, key lock or
+  varispeed, the arrangement and effects, hygiene, licensing and worked examples. It is the `flip` tool's `guide` answer and the
+  MCP's first resource (`beatscript://guides/vocal-flips`, `resources/list` and `resources/read`). A Claude skill with the same
+  guidance is docs/skills/beatscript-vocal-flips/SKILL.md.
+
 ### djrust pin: 72c878e, the wallet without invites (2026-12-06)
 - The djrust and djrust-wallet pin moves from 22433d7 to 72c878e. The only change between them is djrust-wallet's
   `invites` module going away (invites were removed from every BeatScript surface the same day); nothing here called it.

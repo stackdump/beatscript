@@ -439,6 +439,22 @@ pub fn lex(src: &str) -> Lexed {
                     i += 1;
                 }
             }
+            // `inst=808-bass`: a voice's name that starts with digits, right after a param's `=`, is one word (not 808 minus bass)
+            c if c.is_ascii_digit() && src[..i].ends_with('=') && {
+                let mut j = i;
+                while j < b.len() && b[j].is_ascii_digit() {
+                    j += 1;
+                }
+                b.get(j) == Some(&b'-') && b.get(j + 1).is_some_and(|c| c.is_ascii_lowercase())
+            } =>
+            {
+                let mut j = i;
+                while j < b.len() && (is_word_char(b[j] as char) || (b[j] == b'-' && b.get(j + 1).is_some_and(|c| c.is_ascii_alphanumeric()))) {
+                    j += 1;
+                }
+                tokens.push(Token { tok: Tok::Word(src[i..j].to_string()), span: Span::new(i, j) });
+                i = j;
+            }
             c if c.is_ascii_digit() => {
                 let mut j = i;
                 while j < b.len() && b[j].is_ascii_digit() {

@@ -46,6 +46,8 @@ pub fn sample(class: &str, rng: &mut Rng) -> String {
         "NUMBER" => pick(rng, &["0.5", "0.25", "1", "50%"]),
         "DECIMAL" => pick(rng, &["6", "0.5", "30"]),
         "STRING" => "\"hello world\"".into(),
+        "ASSET" => "\"sha256:0e5f3a1c9b2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f\"".into(),
+        "CUEREF" => pick(rng, &["@verse", "@hook", "@drop_2"]),
         "PARAM" => "$n".into(),
         "NOTE" => pick(rng, &["c3", "f#2", "bb4", "a"]),
         "PITCH" => pick(rng, &["c4", "f#2"]),

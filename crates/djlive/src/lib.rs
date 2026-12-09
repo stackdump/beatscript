@@ -12,6 +12,7 @@ pub mod algebra;
 pub mod answer;
 pub mod assertion;
 pub mod assets;
+pub mod audio;
 pub mod ast;
 pub mod chance;
 pub mod compile;
