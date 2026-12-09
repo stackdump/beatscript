@@ -10,17 +10,19 @@
 // - What plays next is resolved while the current item plays (handoff-model.js): fetched, compiled into a run of its own,
 //   or found rendered. A next item that is not ready at the boundary is bridged: a small loop at the outgoing tempo and key,
 //   hot-reloaded so it lands on the next bar, until the next item comes in on a bar line. Never dead air.
-// - Each row shows its render status (playlist-model.js RenderTracker: asked sparingly) and whether it plays from the
-//   render or the live engine ("Play from": auto, render, live). The page starts a render only for the next row, only in
-//   auto or render mode, and only while someone is listening.
+// - A station track is titled by its genre and the name the generator gives its seed ("Techno · Solar Colimit").
+// - Each row's render status (playlist-model.js RenderTracker: asked sparingly), whether it plays from the render or the
+//   live engine ("Play from": auto, render, live), its form and the add box are in the playlist's details, closed at
+//   first. The page starts a render only for the next row, only in auto or render mode, and only while someone listens.
 // - Peek: the playing program's text in a drawer; an edit applies on the next bar (a hot reload), the row says "edited",
 //   and "back to station" puts the track back. Closing it never stops playback.
 
 import { h, shortCid, isLoopbackHost } from './util.js';
-import { describeError, diagLine } from './errors.js';
+import { describeError, diagLine, severityKind } from './errors.js';
 import { makeApi, RENDER_VERSION } from './api.js';
 import { prefGet, prefSet } from './prefs.js';
 import { loadBeatscript } from './wasm.js';
+import { ejectAll, expandButton } from './expansion-model.js';
 import { createEngine } from './engine.js';
 import { Driver, EngineSource } from './driver.js';
 import { PresenceTracker, pauseReason, pauseMessage, playBars } from './queue-model.js';
@@ -28,13 +30,13 @@ import { SessionLink } from './session.js';
 import { renderPlan, statusAt } from './render-model.js';
 import {
   RenderTracker, playlistRows, playSource, renderLabel, fmtTime, nameOf, genreOf, tempoOf, keyOf, totalTime, renderToStart,
-  moveItem, removeItem, parseAdd, PLAYBACK_MODES,
+  moveItem, removeItem, parseAdd, PLAYBACK_MODES, trackTitle, segueTitle, trackForm,
 } from './playlist-model.js';
 import { Handoff } from './handoff-model.js';
 import {
   DEFAULT_STATION, KNOBS, FORMS, LENGTHS, SEEDED_GENRES, TEMPO_MIN, TEMPO_MAX,
   initialState, stationRequest, retuneRequest, applyAnswer, stepTo, notch, toggleLock, stepRetuneValue,
-  scanRequest, shareUrl, parseShare, fmtValue, maxN, playOrder, trackStarted,
+  scanRequest, shareUrl, parseShare, fmtValue, maxN, playOrder, trackStarted, genreBar,
 } from './station-model.js';
 
 const TICK_MS = 25;
@@ -78,6 +80,7 @@ class Radio {
     this.failed = new Set(); // keys of items that failed to resolve (passed over)
     this.selected = null; // the playlist row chosen (its key)
     this.edited = null; // {original, text, cid}: the peek's edit of what plays
+    this.peekX = { expanded: false, short: null, long: null }; // the peek's "show expanded": the short text and the written-out one
     this.listeners = [];
     this.audio = null;
     this.analyser = null;
@@ -243,7 +246,8 @@ class Radio {
 
   busy(on) {
     this.waiting = on;
-    for (const id of ['r-tune', 'r-scan', 'pl-like', 'pl-scan', 'pl-genre']) $(id).disabled = on || !this.state.knobs;
+    for (const id of ['r-tune', 'r-scan', 'pl-like', 'pl-scan']) $(id).disabled = on || !this.state.knobs;
+    this.syncGenre();
   }
 
   /** A retune ({knob: value | "+1" | "-1"}): refused here first when it turns a locked knob; N stays. */
@@ -340,12 +344,13 @@ class Radio {
 
   stationDesc(t) {
     const k = this.state.knobs || {};
-    return this.desc({ key: `s:${t.n}`, kind: 'track', n: t.n, cid: t.cid, text: t.text, title: `${this.stationName()} #${t.n}${t.form && t.form !== 'seeded' ? ` · ${t.form}` : ''}`, genre: k.genre, tempo: k.tempo, keyName: k.key });
+    return this.desc({ key: `s:${t.n}`, kind: 'track', n: t.n, cid: t.cid, text: t.text, title: trackTitle({ genre: k.genre }, t), form: trackForm(t), genre: k.genre, tempo: k.tempo, keyName: k.key });
   }
 
   segueDesc(s) {
     const k = this.state.knobs || {};
-    return this.desc({ key: `g:${s.from}`, kind: 'segue', n: s.from, cid: s.cid, text: s.text, title: `segue ${s.from} → ${s.to}${s.form ? ` · ${s.form}` : ''}`, genre: k.genre, tempo: k.tempo, keyName: k.key });
+    const into = [this.state.now, this.state.next, ...this.ahead].find((t) => t && t.n === s.to);
+    return this.desc({ key: `g:${s.from}`, kind: 'segue', n: s.from, cid: s.cid, text: s.text, title: segueTitle({ genre: k.genre }, s, into), form: s.form || '', genre: k.genre, tempo: k.tempo, keyName: k.key });
   }
 
   queueDesc(it, { pick = false } = {}) {
@@ -374,7 +379,8 @@ class Radio {
       const res = run.eval(text);
       if (!res || !res.ok) {
         run.free();
-        const e = ((res && res.diagnostics) || []).find((x) => x.severity !== 'warning');
+        // the reason is an error: a warning or a note (info, hint, style) never stops a program
+        const e = ((res && res.diagnostics) || []).find((x) => severityKind(x.severity) === 'error');
         throw new Error(`${d.title || 'the next item'} does not play here${e ? `: ${diagLine(e)}` : ''}`);
       }
       return { source: 'live', run, res, report, text };
@@ -870,10 +876,56 @@ class Radio {
     const c = this.handoff.current;
     const text = this.edited ? this.edited.text : c ? c.desc.text || '' : (this.state.now && this.state.now.text) || '';
     const ta = $('peek-text');
-    if (document.activeElement !== ta || !this.peekDirty) ta.value = text;
+    if (document.activeElement !== ta || !this.peekDirty) ta.value = this.peekX.expanded ? this.writtenOut(text) : text;
     this.peekDirty = false;
     this.peekFor = c ? c.desc.key : null;
     this.renderPeek();
+  }
+
+  /** The language service (the wasm's BeatscriptLs), made once; null in the mock or an older module. */
+  service() {
+    if (this.lsInst === undefined) {
+      try { this.lsInst = this.beatscript && this.beatscript.ls ? this.beatscript.ls() : null; } catch { this.lsInst = null; }
+    }
+    return this.lsInst;
+  }
+
+  /** `text` written out (expansion-model.js ejectAll, the service's eject); the peek remembers the short text to go back to. */
+  writtenOut(text) {
+    const r = ejectAll(text, this.service());
+    if (r.ok && r.ejected.length) this.peekX = { expanded: true, short: text, long: r.text };
+    else this.peekX = { expanded: true, short: this.peekX.long === text ? this.peekX.short : text, long: text };
+    return this.peekX.long;
+  }
+
+  /** "show expanded" / "show short": the peek's text written out, or back to the short text it came from. */
+  toggleExpanded() {
+    const ta = $('peek-text');
+    if (this.peekX.expanded) {
+      if (ta.value !== this.peekX.long) return this.peekMsg('You changed the written-out text: apply or keep it, or go back to the station, first.', 'err');
+      ta.value = this.peekX.short != null ? this.peekX.short : ta.value;
+      this.peekX = { expanded: false, short: null, long: null };
+      this.peekMsg('The short text: its references stand for the notes again.');
+    } else {
+      const text = ta.value;
+      const r = ejectAll(text, this.service());
+      if (!r.ok) return this.peekMsg(`Not written out: ${r.error}.`, 'err');
+      if (!r.ejected.length) return this.peekMsg('Nothing to write out: this track has no gen@2, seed(...) or template(...) reference.');
+      this.peekX = { expanded: true, short: text, long: r.text };
+      ta.value = r.text;
+      this.peekMsg(`Written out: ${r.ejected.length} reference${r.ejected.length === 1 ? '' : 's'}, each under its # from line. Apply and keep work on this text too.`);
+    }
+    this.peekDirty = false;
+    this.renderPeek();
+  }
+
+  syncExpandBtn() {
+    const b = $('peek-expand');
+    const v = expandButton({ available: !!this.service(), expanded: this.peekX.expanded, changed: this.peekX.expanded && $('peek-text').value !== this.peekX.long });
+    b.textContent = v.label;
+    b.setAttribute('aria-pressed', String(v.pressed));
+    b.disabled = v.disabled;
+    b.title = v.title;
   }
 
   applyPeek() {
@@ -883,7 +935,7 @@ class Radio {
     const text = $('peek-text').value;
     const res = this.driver.evaluate(text, this.src);
     if (!res || !res.ok) {
-      const d = ((res && res.diagnostics) || []).find((x) => x.severity !== 'warning');
+      const d = ((res && res.diagnostics) || []).find((x) => severityKind(x.severity) === 'error');
       return this.peekMsg(d ? diagLine(d) : 'it does not check', 'err');
     }
     this.edited = { original: c.desc.text, text, cid: res.cid || null, key: c.desc.key };
@@ -897,7 +949,7 @@ class Radio {
     const c = this.handoff.current;
     if (!c || !this.edited) return this.peekMsg('Nothing to put back: this is the track as it is.');
     this.driver.evaluate(this.edited.original, this.src);
-    $('peek-text').value = this.edited.original;
+    $('peek-text').value = this.peekX.expanded ? this.writtenOut(this.edited.original) : this.edited.original;
     this.edited = null;
     this.peekMsg('Back to the station\'s track on the next bar.');
     this.render();
@@ -922,7 +974,8 @@ class Radio {
   renderPeek() {
     const c = this.handoff.current;
     const d = c && c.desc;
-    $('peek-what').textContent = d ? `${d.title || ''}${this.edited ? ' · edited' : ''}` : 'nothing plays';
+    $('peek-what').textContent = d ? `${d.title || ''}${this.edited ? ' · edited' : ''}${this.peekX.expanded ? ' · written out' : ''}` : 'nothing plays';
+    this.syncExpandBtn();
     if (d && d.text && this.beatscript) {
       try {
         const sh = this.beatscript.share((this.edited && this.edited.text) || d.text);
@@ -964,7 +1017,8 @@ class Radio {
     $('peek-apply').addEventListener('click', () => this.applyPeek());
     $('peek-revert').addEventListener('click', () => this.revertPeek());
     $('peek-keep').addEventListener('click', () => this.keepPeek());
-    $('peek-text').addEventListener('input', () => { this.peekDirty = true; });
+    $('peek-text').addEventListener('input', () => { this.peekDirty = true; if (this.peekX.expanded) this.syncExpandBtn(); });
+    $('peek-expand').addEventListener('click', () => this.toggleExpanded());
     $('peek-text').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.applyPeek(); }
     });
@@ -978,6 +1032,10 @@ class Radio {
       this.handoff.refresh();
       this.render();
     });
+    // the playlist's details: each row's render and where it plays from, its form, the station's seed, step and forms, and
+    // the add box (closed at first, every visit: a listener sees titles; the rest is a click away)
+    const more = $('pl-more');
+    more.addEventListener('toggle', () => more.closest('.plist').classList.toggle('more', more.open));
     $('pl-like').addEventListener('click', () => this.moreLikeThis());
     $('pl-scan').addEventListener('click', () => this.scan());
     $('pl-add').addEventListener('submit', (e) => {
@@ -1104,13 +1162,15 @@ class Radio {
         lock,
         h('p', { class: 'k-help' }, HELP[knob])));
     }
-    // the same genre picker beside the playlist (always in view; the tuner below is a fold)
-    this.plGenre = $('pl-genre');
-    this.plGenre.append(...SEEDED_GENRES.map((g) => h('option', { value: g }, g)));
-    this.plGenre.addEventListener('change', () => this.pickGenre(this.plGenre.value));
-    // the playlist's own locks: the knobs that shape the family (genre, seed, step, forms)
+    // the genre picker at the top of the player: a listener picks a vibe first (a phone shows it before the playlist);
+    // picking retunes at once, its lock and "next genre" sit beside it
+    this.pGenre = $('p-genre');
+    this.pGenre.addEventListener('change', () => this.pickGenre(this.pGenre.value));
+    $('p-genre-lock').addEventListener('click', () => this.toggleLockOf('genre'));
+    $('p-genre-next').addEventListener('click', () => this.nextGenre());
+    // the playlist's own locks: the knobs scan nearby turns (genre's lock is beside the genre picker)
     this.plLocks = {};
-    for (const knob of ['genre', 'seed', 'step', 'forms', 'tempo', 'key']) {
+    for (const knob of ['seed', 'step', 'forms', 'tempo', 'key']) {
       const b = h('button', { type: 'button', class: 'lk', 'aria-pressed': 'false', title: `Lock ${LABEL[knob].toLowerCase()}` }, LABEL[knob].toLowerCase());
       b.addEventListener('click', () => this.toggleLockOf(knob));
       this.plLocks[knob] = b;
@@ -1124,6 +1184,33 @@ class Radio {
     if (!k || !genre || genre === k.genre) return;
     const ok = await this.tune({ genre }, 'Genre');
     if (!ok) this.syncControls(); // refused or failed: the controls go back to the station's genre
+  }
+
+  /** Next genre: the shuffle's pick (from the station's CID and N), applied like a pick. */
+  async nextGenre() {
+    const g = genreBar(this.state, { waiting: !!this.waiting });
+    if (g.nextDisabled) return this.plMsg(g.why || 'There is no other genre.', 'err');
+    const ok = await this.tune({ genre: g.next }, 'Next genre');
+    if (!ok) this.syncControls();
+  }
+
+  /** The player's genre picker says the station's genre, its lock, and where Next genre goes (genreBar). */
+  syncGenre() {
+    if (!this.pGenre) return;
+    const g = genreBar(this.state, { waiting: !!this.waiting });
+    const have = [...this.pGenre.options].map((o) => o.value);
+    if (have.join() !== g.options.join()) this.pGenre.replaceChildren(...g.options.map((v) => h('option', { value: v }, v)));
+    this.pGenre.value = g.value;
+    this.pGenre.disabled = g.disabled;
+    this.pGenre.title = g.why ? `Genre: ${g.value} (${g.why})` : `Genre: ${g.value}. Pick another: it plays next, at the same position`;
+    const lock = $('p-genre-lock');
+    lock.setAttribute('aria-pressed', String(g.locked));
+    lock.setAttribute('aria-label', g.lockLabel);
+    lock.title = g.locked ? 'Genre locked: Scan and Next genre leave it alone. Tap to unlock' : 'Lock genre: Scan and Next genre leave it alone';
+    lock.disabled = !this.state.knobs;
+    const next = $('p-genre-next');
+    next.disabled = g.nextDisabled;
+    next.title = g.nextTitle;
   }
 
   toggleLockOf(knob) {
@@ -1155,11 +1242,6 @@ class Radio {
         c.value = v;
       } else c.value = v == null ? '' : String(v);
       if (knob === 'tempo' || knob === 'key') c.placeholder = v == null ? "the genre's" : '';
-      if (knob === 'genre' && this.plGenre) {
-        if (v && ![...this.plGenre.options].some((o) => o.value === v)) this.plGenre.append(h('option', { value: v }, v));
-        this.plGenre.value = v || '';
-        this.plGenre.disabled = !k || held.has(knob) || !!this.waiting;
-      }
       if (knob === 'forms') for (const box of c.querySelectorAll('input')) box.disabled = held.has(knob);
       else c.disabled = held.has(knob);
       for (const b of this.nudges[knob]) {
@@ -1173,6 +1255,7 @@ class Radio {
       if (this.plLocks[knob]) this.plLocks[knob].setAttribute('aria-pressed', String(held.has(knob)));
     }
     for (const id of ['r-tune', 'r-scan', 'pl-like', 'pl-scan']) $(id).disabled = !k || !!this.waiting;
+    this.syncGenre();
   }
 
   /** The forms, as checkboxes: the station's rotation first, in its order, then the rest; Tune reads the checked ones in order. */
@@ -1241,7 +1324,7 @@ class Radio {
     if (cur) {
       const m = this.meta.get(cur.cid) || {};
       now = { key: cur.key, kind: cur.kind, n: cur.n, cid: this.edited ? this.edited.cid : cur.cid, id: cur.id,
-        title: `${this.handoff.bridging ? '…bridging · ' : ''}${cur.title || m.title || ''}${this.edited ? ' · edited' : ''}`,
+        title: `${this.handoff.bridging ? '…bridging · ' : ''}${cur.title || m.title || ''}${this.edited ? ' · edited' : ''}`, form: cur.form || '',
         genre: cur.genre || m.genre, bpm: cur.tempo || m.bpm, seconds: m.seconds, source: this.playingFrom === 'render' ? 'render' : 'live', url: c.prepared.url };
     }
     const nextKey = this.handoff.bridging && this.handoff.next ? this.handoff.next.desc.key : null;
@@ -1265,7 +1348,10 @@ class Radio {
     cid.title = s.cid || '';
     $('r-link').href = this.href();
     const k = s.knobs || {};
-    $('pl-family').textContent = s.knobs ? `${this.stationName()} · ${k.genre} · seed ${fmtValue('seed', k.seed)} · step ${k.step} · ${(k.forms || []).join(' ')}${k.tempo ? ` · ${k.tempo} bpm` : ''}${k.key ? ` · ${k.key}` : ''}` : '';
+    // the station's name, genre, tempo and key; its seed, step and forms in the playlist's details
+    $('pl-family').replaceChildren(...(s.knobs ? [`${this.stationName()} · ${k.genre}`,
+      h('span', { class: 'more-only' }, ` · seed ${fmtValue('seed', k.seed)} · step ${k.step} · ${(k.forms || []).join(' ')}`),
+      `${k.tempo ? ` · ${k.tempo} bpm` : ''}${k.key ? ` · ${k.key}` : ''}`] : []));
     this.renderNow();
     this.renderList();
     if (!$('peek').hidden && this.peekFor !== (this.handoff.current && this.handoff.current.desc.key)) this.fillPeek();
@@ -1285,7 +1371,7 @@ class Radio {
     play.setAttribute('aria-label', playing ? 'Pause' : this.handoff.paused ? 'Play on' : 'Play');
     $('p-state-ic').className = `lcd-state ${playing ? (this.handoff.bridging ? 'st-bridge' : 'st-play') : this.handoff.paused ? 'st-pause' : 'st-stop'}`;
     $('p-led').classList.toggle('on', playing);
-    const title = d ? `${this.handoff.bridging ? `bridging to ${this.handoff.next ? this.handoff.next.desc.title : 'what is next'} · ` : ''}${d.title || ''}${this.edited ? ' (edited)' : ''}` : this.waiting ? 'Tuning in…' : s0(this.state) ? `${this.stationName()} #${this.state.n} · press play` : 'Tuning in…';
+    const title = d ? `${this.handoff.bridging ? `bridging to ${this.handoff.next ? this.handoff.next.desc.title : 'what is next'} · ` : ''}${d.title || ''}${this.edited ? ' (edited)' : ''}` : this.waiting ? 'Tuning in…' : s0(this.state) ? `${trackTitle({ genre: (this.state.knobs || {}).genre }, this.state.now)} · press play` : 'Tuning in…';
     const tEl = $('p-title');
     if (tEl.textContent !== title) {
       tEl.textContent = title;
@@ -1378,7 +1464,8 @@ class Radio {
         draggable: r.kind === 'queue' ? 'true' : null, title: r.cid || '',
       },
       h('span', { class: 'c-n' }, `${i + 1}.`),
-      h('span', { class: 'c-t' }, h('span', { class: 'tag' }, r.current ? '▶' : r.kind === 'queue' ? 'Q' : r.viaSegue ? '⤳' : ''), r.title || ''),
+      h('span', { class: 'c-t' }, h('span', { class: 'tag' }, r.current ? '▶' : r.kind === 'queue' ? 'Q' : r.viaSegue ? '⤳' : ''), r.title || '',
+        r.form ? h('span', { class: 'more-only t-form' }, ` · ${r.form}`) : null),
       h('span', { class: 'c-g' }, r.genre || ''),
       h('span', { class: 'c-b' }, r.bpm ? String(Math.round(r.bpm)) : ''),
       h('span', { class: 'c-d' }, fmtTime(r.seconds)),

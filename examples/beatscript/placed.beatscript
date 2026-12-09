@@ -1,0 +1,29 @@
+#! beatscript 2
+# placed.beatscript: parts placed on a span of their section, and a part muted for a moment (CC0-1.0, original).
+#
+# A part line may take `at bar N [for M bars]:` inside a section. The part plays over that span of the section (to its end with
+# no `for`), as if it had been there from the section's first bar, so an alternation keeps its phase. The section is still one
+# section: `check`'s sections, song_bars and plays are as if the line were not placed. Two bass lines take the drop in turn here;
+# the hats creep in for the last two bars of the intro.
+#
+# `deck A: mute kick` takes a part's role as well as a stem; `for 2 bars` puts it back. A timeline view draws each of these as a
+# block with the span of the text that wrote it (check's `timeline` report).
+tempo 124
+key am
+
+let line_a = a1 ~ c2 ~ a1 ~ e2 ~
+let line_b = a1 ~ ~ ~ c2 ~ ~ ~
+
+section intro 8 bars {
+  deck A: kick x ~ x ~
+  at bar 6 for 2 bars: deck A: hihat ~ x ~ x ~ x ~ x
+}
+
+section drop 16 bars {
+  deck A: kick x ~ x ~ | snare ~ x ~ x
+  at bar 0 for 8 bars: deck B: bass line_b inst=sub-bass
+  at bar 8 for 8 bars: deck B: bass line_a inst=sub-bass
+  at bar 12 for 2 bars: deck A: mute kick
+}
+
+arrange intro drop

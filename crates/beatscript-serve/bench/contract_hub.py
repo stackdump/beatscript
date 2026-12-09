@@ -192,7 +192,7 @@ class Phone:
         if v == 2:
             msg = f"btw-pair/2 request\nsite: {SITE}\ndevice: {dev}\nmethod: {method}\npath: {path}\nts: {ts}\nbody: {bh}"
         else:
-            msg = f"btw-pair/1 request\nhost: btw.bitwrap.io\ndevice: {dev}\nmethod: {method}\npath: {path}\nts: {ts}\nbody: {bh}"
+            msg = f"btw-pair/1 request\nhost: legacy.example\ndevice: {dev}\nmethod: {method}\npath: {path}\nts: {ts}\nbody: {bh}"
         return f"BtwDevice {dev}.{ts}.{self.sign(msg)}"
 
 
@@ -393,7 +393,7 @@ class Hub:
         b(None, "POST", "/pair", body=b"")
         for m, p in [("GET", "/api/pair"), ("PUT", "/api/pair"), ("POST", "/api/pair/xyz"), ("POST", "/api/devices"), ("GET", "/api/devices/x"),
                      ("GET", "/api/devices/x/push"), ("PUT", "/api/device"), ("POST", "/api/device/events"), ("GET", "/api/device/report"),
-                     ("GET", "/api/device/compose"), ("GET", "/api/session"), ("DELETE", "/api/session/x/events"), ("GET", "/api/session/x/report"),
+                     ("GET", "/api/session"), ("DELETE", "/api/session/x/events"), ("GET", "/api/session/x/report"),
                      ("GET", "/api/session/x/reply"), ("POST", "/api/session/x/queue"), ("GET", "/api/session/x/queue/next"),
                      ("OPTIONS", "/api/session"), ("HEAD", "/api/session")]:
             b(f"{m} {p} (wrong method)", m, p, body=b"" if m not in ("GET", "HEAD", "OPTIONS") else None)
@@ -419,7 +419,7 @@ class Hub:
         b("POST /api/devices/x/push (cross-site)", "POST", "/api/devices/x/push", {"Cookie": CA, "Origin": "https://evil.example"}, b"{}")
         # the phone routes without a phone
         for m, p in [("GET", "/api/device"), ("DELETE", "/api/device"), ("GET", "/api/device/events"), ("POST", "/api/device/report"),
-                     ("POST", "/api/device/reply"), ("POST", "/api/device/compose")]:
+                     ("POST", "/api/device/reply")]:
             for name, h in [("none", {}), ("cookie", {"Cookie": CA}), ("malformed", {"Authorization": "BtwDevice a.b"}),
                             ("bad ts", {"Authorization": "BtwDevice a.x1.AAAA"}), ("short sig", {"Authorization": "BtwDevice a.1.AAAA"}),
                             ("stale", {"Authorization": f"BtwDevice dev.1000.{b64u(bytes(64))}"}),
@@ -504,7 +504,7 @@ class Hub:
         time.sleep(1.1)
         phone1 = Phone(3)
         p3, t3 = offers[3]
-        bg, br = phone1.claim(p3["go"], t3["go"], proto="btw-pair/1", host="btw.bitwrap.io"), phone1.claim(p3["rs"], t3["rs"], proto="btw-pair/1", host="btw.bitwrap.io")
+        bg, br = phone1.claim(p3["go"], t3["go"], proto="btw-pair/1", host="legacy.example"), phone1.claim(p3["rs"], t3["rs"], proto="btw-pair/1", host="legacy.example")
         g = raw(self.a.go, "POST", "/api/pair/claim", hg, bg)
         r = raw(self.a.rs, "POST", "/api/pair/claim", hg, br)
         self.reg("device", json.loads(g["body"]).get("device_id"), json.loads(r["body"]).get("device_id"))
@@ -539,12 +539,6 @@ class Hub:
         sg("POST /api/device/report (type error)", alice, "POST", "/api/device/report", b'{"bar":"x"}')
         sg("POST /api/device/report (presence type error)", alice, "POST", "/api/device/report", b'{"presence":{"idle_ms":1.5}}')
         sg("POST /api/device/report (over 256 KiB)", alice, "POST", "/api/device/report", b'{"text":"' + b"x" * (256 << 10) + b'"}')
-        # device compose: everything before compose itself
-        for nm, body in [("not JSON", b"x"), ("empty", b""), ("unknown field", b'{"prompt":"x","colour":"red"}'), ("type error", b'{"prompt":"x","bpm":"fast"}'),
-                         ("no prompt", b'{"genre":"techno"}'), ("blank prompt", b'{"prompt":"  "}'), ("bad length", b'{"prompt":"x","length":true}'),
-                         ("nested type error", b'{"prompt":1}')]:
-            sg(f"POST /api/device/compose ({nm})", alice, "POST", "/api/device/compose", body)
-        sg("POST /api/device/compose (valid prompt)", alice, "POST", "/api/device/compose", b'{"prompt":"dark techno 128","length":"short"}', rules=("time",))
         # the phone's event stream
         st = self.sse_pair("dev", {"go": "/api/device/events", "rs": "/api/device/events"}, lambda s, p: {"Authorization": alice.auth(s, "GET", p, b"")}, 1)
         sgo, srs = st

@@ -92,7 +92,7 @@ fn now() -> i64 {
 
 /// The message a key signs (feedback.rs `message`).
 fn message(kind: &str, cid: Option<&str>, ts: i64, text: &str) -> String {
-    format!("beatscript.app feedback v1\nkind: {kind}\ncid: {}\nts: {ts}\ntext-sha256: {}", cid.unwrap_or("-"), hex::encode(Sha256::digest(text.as_bytes())))
+    format!("beatscript feedback v1\nkind: {kind}\ncid: {}\nts: {ts}\ntext-sha256: {}", cid.unwrap_or("-"), hex::encode(Sha256::digest(text.as_bytes())))
 }
 
 fn signed_body(k: &Key, kind: &str, text: &str, ts: i64) -> Value {

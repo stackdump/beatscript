@@ -2,6 +2,10 @@
 
 *Design only. Nothing here is implemented.* Branch `feat/btw-web` (this file only). Written 2026-11-18 for Matt.
 
+> **Status (2026-12-05): BeatScript has no LLM compose.** `POST /api/compose` and `POST /api/device/compose` are removed, so
+> the parts of this design that send suggestions to the compose route (its `context` field, the `edit-by: … (compose)` header) have no route to build on. The model's part is now played by an assistant over MCP (`eval`, `load`, `queue`, `share`, `push_private`), and new
+> programs otherwise come from the seeded generator.
+
 **The ask.** While a BeatScript program plays, the listener, or a DJ reporting the room, can say how it feels with one tap.
 The program can read that (`crowd`, `mood`) at its evolve generation boundaries. Every value it reads is logged, so a
 night replays exactly from the program's CID plus the input log. A side pane turns recent picks into suggested
@@ -634,7 +638,7 @@ Claude) is unaffected. That is the v1 path (§9); it moves to ops when the debug
 ```text
 #! forked-from: z4EBG9j...
 #! edit: Build a breakdown for the last 8 bars of this section into a bigger drop.
-#! edit-by: gemini-3.8-flash (compose)
+#! edit-by: claude (mcp)
 ```
 
 The header carries **the instruction, never the evidence**: no picks and no rule id (an id would reveal "mellow" or

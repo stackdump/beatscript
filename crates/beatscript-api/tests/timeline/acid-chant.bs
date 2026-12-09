@@ -1,0 +1,40 @@
+#! beatscript 2
+#! name: acid-chant
+#! visibility: private
+use restricted
+tempo 136
+key am
+
+sample vox_a from "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" license restricted-private else bright-pluck
+
+let acid_a = a1! ~ a1 ~ c2^ ~ a1 e2 ~ a1 ~ ~ g1 ~ a1 ~
+let acid_b = a1 ~ ~ ~ a1 ~ ~ ~ c2 ~ ~ ~ g1 ~ ~ ~
+let hats8 = ~ x ~ x ~ x ~ x
+
+def acid_talk() {
+  do vocoder set preset=acid mix=0.9 on=true
+}
+def deep_voice() {
+  do vocoder set mix=0.7 on=true
+}
+
+section intro 8 bars {
+  deck B: bass acid_a inst=acid
+  at bar 6 for 2 bars: deck A: hihat hats8
+  master: filter lp 400 -> 6k over 8 bars
+}
+section chant 8 bars {
+  deck A: kick x x x x | hihat hats8
+  deck B: bass acid_a inst=acid
+  at bar 0 for 8 bars: row: clip vox_a crop=32..64 route=vocoder
+  at bar 0: acid_talk()
+}
+section drop 16 bars {
+  deck A: kick x ~ ~ ~ | snare ~ ~ x ~ | hihat x*8 vel=60..90
+  at bar 0 for 8 bars: deck B: bass acid_b inst=acid
+  at bar 8 for 8 bars: deck B: bass acid_a inst=acid
+  at bar 0 for 16 bars: row: clip vox_a crop=96..128 route=vocoder
+  at bar 0: deep_voice()
+  at bar 12 for 2 bars: deck A: mute kick
+}
+arrange intro chant drop

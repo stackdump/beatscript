@@ -212,33 +212,6 @@ pub fn rfc3339(s: i64) -> String {
     format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{se:02}Z")
 }
 
-/// `t.UTC().Format(time.RFC3339Nano)`: the fraction without trailing zeros, none at all for a whole second.
-pub fn rfc3339_nano(s: i64, ns: u32) -> String {
-    let base = rfc3339(s);
-    if ns == 0 {
-        return base;
-    }
-    let frac = format!("{ns:09}");
-    format!("{}.{}Z", &base[..base.len() - 1], frac.trim_end_matches('0'))
-}
-
-/// `2006-01-02`, UTC.
-pub fn day(s: i64) -> String {
-    let (y, m, d, ..) = civil(s);
-    format!("{y:04}-{m:02}-{d:02}")
-}
-
-/// `20060102`, UTC.
-pub fn day_compact(s: i64) -> String {
-    let (y, m, d, ..) = civil(s);
-    format!("{y:04}{m:02}{d:02}")
-}
-
-/// Unix seconds of the next UTC midnight.
-pub fn next_midnight(s: i64) -> i64 {
-    (s.div_euclid(86_400) + 1) * 86_400
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,9 +239,5 @@ mod tests {
     #[test]
     fn times() {
         assert_eq!(rfc3339(1_795_214_474), "2026-11-20T22:41:14Z");
-        assert_eq!(rfc3339_nano(1_795_214_474, 196_868_844), "2026-11-20T22:41:14.196868844Z");
-        assert_eq!(rfc3339_nano(1_795_214_474, 100_000_000), "2026-11-20T22:41:14.1Z");
-        assert_eq!(day(1_795_214_474), "2026-11-20");
-        assert_eq!(day_compact(1_795_214_474), "20261120");
     }
 }

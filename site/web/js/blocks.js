@@ -14,10 +14,10 @@
 
 import { h } from './util.js';
 import { MobileBlocks } from './blocks-mobile.js';
-import { layoutChoice, backLabel, sheetCamera, historyKey } from './blocks-mobile-model.js';
+import { layoutChoice, backLabel, sheetCamera, historyKey, withoutHeader, onHiddenHeader, fieldParam } from './blocks-mobile-model.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
-  viewOf, initialCamera, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
+  viewOf, initialCamera, toWorld, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
   MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel, focusCamera, crumbBack,
   followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS, focusTweenFrom, FOCUS_EASE_SECS,
 } from './blocks-model.js';
@@ -50,13 +50,18 @@ export async function loadBlocks({ stub = false } = {}) {
 }
 
 export class BlocksView {
-  /** app: the page (app.js). root: the .blk element. tabs: the Code | Blocks buttons {code, blocks}. */
-  constructor(app, root, tabs) {
+  /** app: the page (app.js). root: the .blk element. tabs: the Code | Blocks | Timeline buttons {code, blocks, timeline?}.
+   *  timeline: the read-only Timeline view (timeline.js), shown and hidden by this switch, or null. */
+  constructor(app, root, tabs, timeline = null) {
     this.app = app;
     this.root = root;
     this.tabs = tabs;
-    // ?view=blocks opens Blocks for this load (a link to show a program as pieces); it is not stored: the toggle's choice is
-    this.view = /(?:^|[?&])view=blocks(?:&|$)/.test(location.search) ? 'blocks' : viewOf(prefGet('editorView', 'code'));
+    this.timeline = timeline;
+    // ?view=blocks (or ?view=timeline) opens that view for this load (a link to show a program as pieces, or its timeline); it
+    // is not stored: the toggle's choice is
+    const asked = /(?:^|[?&])view=(blocks|timeline)(?:&|$)/.exec(location.search);
+    this.view = asked ? asked[1] : viewOf(prefGet('editorView', 'code'));
+    if (this.view === 'timeline' && !timeline) this.view = 'code';
     this.pkg = null; // {mod, kind}
     this.ws = null; // the Workspace
     this.wsText = null; // the text the workspace holds
@@ -325,6 +330,7 @@ export class BlocksView {
 
   async setView(view, { remember = true } = {}) {
     view = viewOf(view);
+    if (view === 'timeline' && !this.timeline) view = 'code';
     if (remember) prefSet('editorView', view);
     if (view === this.view && (view === 'code' || this.ws)) return;
     this.view = view;
@@ -335,8 +341,11 @@ export class BlocksView {
 
   _tabsState() {
     const blocks = this.shown;
-    this.tabs.code.setAttribute('aria-pressed', String(!blocks));
+    const tl = this.view === 'timeline';
+    this.tabs.code.setAttribute('aria-pressed', String(!blocks && !tl));
     this.tabs.blocks.setAttribute('aria-pressed', String(blocks));
+    if (this.tabs.timeline) this.tabs.timeline.setAttribute('aria-pressed', String(tl));
+    if (this.timeline) this.timeline.setShown(tl);
     document.documentElement.classList.toggle('view-blocks', blocks);
     this.root.hidden = !blocks;
     this.root.classList.toggle('mob', this.mobile);
@@ -537,6 +546,12 @@ export class BlocksView {
     if (!this.ws) { this.ops = []; return; }
     let list;
     try { list = parsed(this.ws.layout(JSON.stringify(viewport(cam, this.cssW, this.cssH, this.ratio))), { ops: [] }); } catch (e) { console.warn('beatscript: blocks layout', e); list = { ops: [] }; }
+    // the #! header lines are not blocks: they stay in the text and the CID, and the code view shows them. The workspace's hat
+    // and its lines leave the display list; a press where they were pans (blocks-mobile-model.js withoutHeader)
+    const wh = withoutHeader(list);
+    list = wh.list;
+    this.headerArea = wh.area;
+    this.layoutList = list;
     const prevPieces = this.pieces, prevFocus = this.focus; // the layout before: where a focus tween starts from
     this.ops = list.ops || [];
     this.bounds = list.bounds || null;
@@ -578,7 +593,12 @@ export class BlocksView {
     if (this.fit) {
       // a starting camera: on a phone, the program just right of the folded palette (the crate starts it at x 374)
       this.fit = false;
-      const cam2 = fitCamera(cam, list, this.cssW);
+      let cam2 = fitCamera(cam, list, this.cssW);
+      // with the header gone the program starts lower: a camera at the start moves down by what the hat took, so no empty
+      // band (once: a camera already moved, by this or by hand, stays)
+      const drop = this.headerArea && list.bounds ? list.bounds.y - this.headerArea.y : 0;
+      const home = initialCamera(this.cssW);
+      if (drop > 0 && Math.abs(cam2.y - home.y) < 0.5) cam2 = { ...cam2, y: home.y + drop };
       if (cam2 !== cam) { this.cam = cam2; this.paint(); return; }
     }
     const s = this.ratio * cam.zoom;
@@ -914,6 +934,7 @@ export class BlocksView {
     const cv = this.canvas;
     this.tabs.code.addEventListener('click', () => this.setView('code').then(() => this.app.editor.ta.focus({ preventScroll: true })));
     this.tabs.blocks.addEventListener('click', () => this.setView('blocks'));
+    if (this.tabs.timeline) this.tabs.timeline.addEventListener('click', () => this.setView('timeline'));
     this.zoomBox.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b || !this.cam) return;
@@ -945,6 +966,9 @@ export class BlocksView {
       }
       if (this.pointers.size > 2) return;
       if (this.menu) this._closeMenu();
+      // a press where the hidden header was is the background's: it pans, the workspace never hears it
+      const w = toWorld(this.cam || initialCamera(this.cssW), p.x, p.y);
+      if (onHiddenHeader(this.layoutList, this.headerArea, w.x, w.y)) { e.preventDefault(); return; }
       const fx = this._send('down', e, p);
       const q = this.pointers.get(e.pointerId);
       q.captured = fx.hit;
@@ -959,7 +983,7 @@ export class BlocksView {
     cv.addEventListener('pointermove', (e) => {
       const q = this.pointers.get(e.pointerId);
       const p = this._local(e);
-      if (!q) { if (e.pointerType === 'mouse' && this.ws) { this._send('move', e, p); this._hover(p); } return; }
+      if (!q) { if (e.pointerType === 'mouse' && this.ws) { this._send('move', e, p); this._hover(p); this._paramTitle(p); } return; }
       const last = { x: q.x, y: q.y };
       this.vx = (p.x - q.x) * 60; // CSS px per second at 60 Hz: the held piece's tilt (C)
       q.x = p.x; q.y = p.y;
@@ -1128,6 +1152,21 @@ export class BlocksView {
     }
     const id = best ? best.piece_id : 0;
     if (id !== this.hoverId) { this.hoverId = id; this.draw(); }
+  }
+
+  /** Over a call's value, the canvas's title is its parameter's name (`drop`, `seed`: blocks-params.js); elsewhere none. */
+  _paramTitle(p) {
+    if (!this.cam) return;
+    const w = toWorld(this.cam, p.x, p.y);
+    let best = null;
+    for (const b of this.pieces) {
+      if (b.kind !== 'Field' || !b.rect) continue;
+      const r = b.rect;
+      if (w.x < r.x || w.y < r.y || w.x > r.x + r.w || w.y > r.y + r.h) continue;
+      if (!best || r.w * r.h < best.rect.w * best.rect.h) best = b;
+    }
+    const name = best ? fieldParam(this.pieces, best.piece_id) || '' : '';
+    if (this.canvas.title !== name) this.canvas.title = name;
   }
 
   /** A held press turns into the menu: the piece blinks once, so a finger knows it was heard. */
@@ -1313,10 +1352,13 @@ export class BlocksView {
       });
     }
     el.addEventListener('blur', () => { if (this.field && this.field.el === el) this._closeField(true); });
+    // a call's value says which parameter it is (`seed`, `drop`: blocks-params.js), as the field's name and over its hint
+    const pname = fieldParam(this.pieces, edit.piece_id);
+    if (pname) el.setAttribute('aria-label', pname);
     // where the step's sound comes from, and links to the pieces that say so (the key line, oct=, the let or def)
     let tip = null;
-    if (edit.hint || edit.links.length) {
-      tip = h('div', { class: 'blk-hint', role: 'note' }, edit.hint ? h('span', {}, edit.hint) : null);
+    if (pname || edit.hint || edit.links.length) {
+      tip = h('div', { class: 'blk-hint', role: 'note' }, pname ? h('b', { class: 'blk-hint-name' }, pname) : null, pname && edit.hint ? ' ' : null, edit.hint ? h('span', {}, edit.hint) : null);
       for (const l of edit.links) {
         const b = h('button', { type: 'button', class: 'blk-hint-link', 'data-piece': String(l.pieceId) }, l.label);
         b.addEventListener('click', () => { this._closeField(false); try { this._apply(this.ws.reveal(l.pieceId)); } catch (e) { console.warn('beatscript: blocks reveal', e); } });

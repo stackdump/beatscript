@@ -1,0 +1,14 @@
+#! beatscript 2
+# CC0. A tempo that jumps (docs/ROUNDTRIP.md, section 15): 12 bars at 124, then 130 from bar 12 (counted from 0) to the
+# end. The recovery must find the step on its bar line, not smear it into a ramp.
+tempo 124
+at bar 12: tempo 130
+
+let kick_p = x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~
+let clap_p = ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~
+let hat_p = x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~
+let bass_p = d2 ~ d2 ~ ~ ~ f2 ~ ~ ~ a2 ~ g2 ~ ~ ~
+
+deck A: kick kick_p | clap clap_p | hihat hat_p
+deck B: bass bass_p inst=fm-bass | harmony <chord(dm) chord(bb)> inst=strings
+end at bar 24

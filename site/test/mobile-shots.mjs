@@ -61,7 +61,7 @@ try {
   const prob = (await page.eval('(()=>{const e=document.getElementById("t-prob");return !!e && getComputedStyle(e).display!=="none"})()')) ? '#t-prob' : '#pr-sum';
   await tap(prob); await sleep(300); await shot('4-problems-open'); await tap(prob); await sleep(200);
   await tap('#btn-decks'); await sleep(400); await shot('5-expanded');
-  const m = await page.eval('(()=>{const r=e=>{const b=document.querySelector(e);if(!b)return null;const x=b.getBoundingClientRect();return [Math.round(x.width),Math.round(x.height)]};return {transport:r("#transport"),play:r("#btn-play"),status:r("#t-status"),src:r("#t-source"),level:r("#level"),decks:r("#btn-decks"),problems:r("#pr-sum"),prob:r("#t-prob"),overflowX:document.documentElement.scrollWidth>document.documentElement.clientWidth}})()');
+  const m = await page.eval('(()=>{const r=e=>{const b=document.querySelector(e);if(!b)return null;const x=b.getBoundingClientRect();return [Math.round(x.width),Math.round(x.height)]};return {transport:r("#transport"),play:r("#btn-play"),status:r("#t-status"),src:r("#btn-sound"),level:r("#level"),decks:r("#btn-decks"),problems:r("#pr-sum"),prob:r("#t-prob"),overflowX:document.documentElement.scrollWidth>document.documentElement.clientWidth}})()');
   console.log(JSON.stringify(m));
   const bad = page.errors().filter((e) => !/favicon/i.test(e.text));
   if (bad.length) { console.log('console errors:', bad.map((e) => e.text).join(' | ').slice(0, 400)); code = 1; }

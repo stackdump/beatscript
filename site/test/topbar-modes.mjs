@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// topbar-modes.mjs: the top bar's mode tabs (generate, compose, radio) are one group with one active tab, in every order.
+// topbar-modes.mjs: the mode tabs (generate in the bar, radio in the menu) are one group with one active tab, in every order.
 //   node site/test/topbar-modes.mjs
-// Headless Chrome against mock-server.mjs. Checks, at 1280 and at 390 (touch): opening generate then compose then generate
-// again leaves exactly the open one active; radio never shows as active beside an open panel; leaving for /radio closes
+// Headless Chrome against mock-server.mjs. Checks, at 1280 and at 390 (touch): there is no compose tab (it is generate's
+// Advanced); opening generate, then a panel from the menu (marks), then generate again leaves generate active only while it is
+// open; radio never shows as active beside an open panel; leaving for /radio closes
 // the drawer; a page restored by the back button (pageshow, persisted) shows no stale tab; the deep link /radio has exactly
 // one current page in its nav; and the group holds after playback starts.
 import { spawn } from 'node:child_process';
@@ -29,7 +30,7 @@ const active = () => page.eval('window.__btw.app.activeModes()');
 const click = (id) => page.eval(`document.getElementById(${JSON.stringify(id)}).click(); true`);
 const drawerOpen = () => page.eval('!document.getElementById("drawer").hidden');
 // the tab's look: a tab that is not active has the plain button's colours (the CSS keys on aria-expanded / aria-current)
-const looks = () => page.eval(`['btn-generate','btn-compose','lnk-radio'].map((id) => { const e = document.getElementById(id); const a = e.getAttribute('aria-expanded') === 'true' || e.getAttribute('aria-current') === 'page'; return [id, a, getComputedStyle(e).borderTopColor]; })`);
+const looks = () => page.eval(`['btn-generate','lnk-radio'].map((id) => { const e = document.getElementById(id); const a = e.getAttribute('aria-expanded') === 'true' || e.getAttribute('aria-current') === 'page'; return [id, a, getComputedStyle(e).borderTopColor]; })`);
 
 async function suite(label, width, height, touch) {
   await page.cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: touch });
@@ -42,10 +43,11 @@ async function suite(label, width, height, touch) {
   check(`${label}: nothing is active at load`, (await active()).length === 0, JSON.stringify(await active()));
   await show('btn-generate'); await click('btn-generate'); await sleep(300);
   check(`${label}: generate opens and is the only active tab`, JSON.stringify(await active()) === '["btn-generate"]' && await drawerOpen(), JSON.stringify(await active()));
-  await show('btn-compose'); await click('btn-compose'); await sleep(300);
-  check(`${label}: compose replaces generate (never both)`, JSON.stringify(await active()) === '["btn-compose"]', JSON.stringify(await active()));
+  check(`${label}: there is no compose tab (generate's Advanced has its BPM and key)`, (await page.eval('!document.getElementById("btn-compose")')) === true);
+  await show('btn-marks'); await click('btn-marks'); await sleep(300);
+  check(`${label}: a panel from the menu (marks) replaces generate, and is not a mode`, (await active()).length === 0 && await drawerOpen() && (await page.eval('document.getElementById("drawer-title").textContent')) === 'Drafts and marks', JSON.stringify(await active()));
   await show('btn-generate'); await click('btn-generate'); await sleep(300);
-  check(`${label}: and generate replaces compose`, JSON.stringify(await active()) === '["btn-generate"]', JSON.stringify(await active()));
+  check(`${label}: and generate replaces it`, JSON.stringify(await active()) === '["btn-generate"]', JSON.stringify(await active()));
   const lk = await looks();
   const gen = lk.find((x) => x[0] === 'btn-generate'), rad = lk.find((x) => x[0] === 'lnk-radio');
   check(`${label}: the active tab looks active and radio looks idle`, gen[1] && !rad[1] && gen[2] !== rad[2], JSON.stringify(lk));

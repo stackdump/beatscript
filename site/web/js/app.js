@@ -16,8 +16,8 @@ import { RenderPlayer, RenderSource, RenderCache } from './render-player.js';
 import { headerModel, programName, arrangePlay, arrangeLabel } from './header-model.js';
 import { readProgramView, defineProgramView } from './program-ld.js';
 import { reportedMixer } from './mixer-model.js';
-import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT } from './source-model.js';
-import { describeError, diagLine, diagDetails, summary, ApiError } from './errors.js';
+import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT, transportStatus, sourceNote } from './source-model.js';
+import { describeError, diagLine, diagDetails, summary, ApiError, severityKind, isProblem, problemBadge } from './errors.js';
 import { suggestionsFor } from './suggest.js';
 import { h, debounce, fmtTime, shortCid, accountKind, mapCaret, clamp, CID_RE, MAX_LOAD_TEXT, trunc, cleanName, isLoopbackHost, marksPrivate } from './util.js';
 import { fragmentOf, guardLink } from './link.js';
@@ -31,13 +31,22 @@ import { Background } from './background.js';
 import { PresenceTracker, UpNext, pauseMessage } from './queue-model.js';
 import { Assist } from './assist.js';
 import { BlocksView } from './blocks.js';
+import { TimelineView } from './timeline.js';
 import { Fit } from './fit.js';
 import { Scrubber } from './scrub.js';
-import { prefGet, prefSet } from './prefs.js';
+import { prefGet, prefSet, prefRemove } from './prefs.js';
 import { STARTER } from './starter.js';
+import { Hero } from './landing.js';
+import { heroShows } from './landing-model.js';
+import { LANDING_TRACK } from './landing-track.js';
+import { groupExamples, exampleGroup, exampleLabel } from './examples-model.js';
 import { storedText } from './provenance-model.js';
 import { Library, lineAtBeat, sectionLine } from './library.js';
 import { barBeat, markLabel, markBeat, programMeta, parseBarHash, shortCid as libCid } from './library-model.js';
+
+/** Whether a program's text has spoken samples (`sample NAME from say "..."`): the same test as speech.js `mentions`, here so a
+ *  program without them never loads that module. */
+const speaks = (text) => typeof text === 'string' && /\bfrom\s+say\s+"/.test(text);
 
 const $ = (id) => document.getElementById(id);
 
@@ -74,6 +83,11 @@ export class App {
     this.clock = null; // ManualClock in record mode
     this.runId = 0; this._lastRun = null;
     this.busy = false;
+    // bumped by every play request and every stop: a play (or a generation, generate.js) still on its way when it moves on is
+    // no longer wanted, and lets go without a sound or an error (play)
+    this.playSeq = 0;
+    this._playRun = null; // the play under way: {seq, done}
+    this._playNext = null; // the press waiting for that one to let go (its seq)
     this.timeScale = 1;
     this.edgesSig = '';
     this._last = {};
@@ -92,12 +106,18 @@ export class App {
     // the drafts built here and the marks made while listening (library.js): this browser's copy, synced to the account when signed in
     this.library = new Library(this);
     this._playTrigger = null;
+    // the landing (landing.js): a new visitor on `/` with nothing to open hears a track before reading any code. Decided before
+    // anything is drawn, so the editor never shows first; the code view is one press away (See the code)
+    this.heroWanted = heroShows({ pathname: location.pathname, search: location.search, hash: location.hash, codeSeen: prefGet('codeSeen'), record: this.record, stage: this.stage });
+    this.hero = null;
+    this.wasmReady = null; // loadWasm's promise: the landing's Play waits for it when pressed before the module is here
   }
 
   // ---- boot --------------------------------------------------------------------------------------------
 
   async start() {
     document.documentElement.classList.toggle('record', this.record);
+    document.documentElement.classList.toggle('hero-on', this.heroWanted);
     defineProgramView();
     early(this);
     this.dom();
@@ -117,17 +137,28 @@ export class App {
     });
     this.painter = new MarkerPainter(this.editor);
     // the Code | Blocks toggle (blocks.js): the same text, shown as pieces; not in record or stage mode, whose editor is the picture
-    if (!this.record && !this.stage) this.blocks = new BlocksView(this, $('blk'), { code: $('view-code'), blocks: $('view-blocks') });
+    // and the read-only Timeline (timeline.js): its sections, lanes and blocks from the check, a playhead from the runtime
+    if (!this.record && !this.stage) {
+      const tl = $('tl') ? new TimelineView(this, $('tl')) : null;
+      this.blocks = new BlocksView(this, $('blk'), { code: $('view-code'), blocks: $('view-blocks'), timeline: tl ? $('view-timeline') : null }, tl);
+      this.timeline = tl;
+      if (!tl && $('view-timeline')) $('view-timeline').hidden = true;
+    }
     else { const seg = $('view-seg'); if (seg) seg.hidden = true; }
     this.wire();
     if (this.stage) installStage(this);
     if (!this.record) this.presence.attach(window);
     if (!this.manual) { this.bg = new Background(this); this.bg.start(); }
-    this.setProgram(STARTER, { name: 'starter', quiet: true, keepHash: true });
+    // the landing's player (not in record mode or the stage view): shown now for a new visitor, else behind `hide code`
+    if (!this.record) this.hero = new Hero(this, { shown: this.heroWanted });
+    // the landing plays the curated track, in the page (landing-track.js): its name shows at once, before the module is here
+    if (this.heroWanted) this.setProgram(LANDING_TRACK.text, { name: LANDING_TRACK.title, quiet: true, keepHash: true, example: true });
+    else this.setProgram(STARTER, { name: 'starter', quiet: true, keepHash: true });
     this.renderHeader(null, true);
     this.updateTransport();
 
-    const boot = [this.loadWasm(), this.loadInfo()];
+    this.wasmReady = this.loadWasm();
+    const boot = [this.wasmReady, this.loadInfo()];
     if (!this.record) boot.push(this.loadAuth());
     await Promise.all(boot);
     await this.loadInitial();
@@ -139,7 +170,7 @@ export class App {
   }
 
   dom() {
-    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-engine', 'src-stream', 'src-render', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more', 't-source-sel'];
+    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
     this.el = {};
     for (const id of ids) this.el[id] = $(id);
     this.lights = [...this.el['h-phrase'].children];
@@ -147,13 +178,7 @@ export class App {
 
   wire() {
     const el = this.el;
-    el['btn-play'].addEventListener('click', () => {
-      // a render under way is stopped too (nothing plays yet, but it is on its way)
-      if (this.isPlaying() || this.pendingPlayer) return this.stop();
-      // "Still listening? Press play to continue": a paused queue goes on with its next item
-      if (this.upNext.pausedReason && this.upNext.wants()) return this.upNext.resume();
-      return this.play('eval');
-    });
+    el['btn-play'].addEventListener('click', () => this.togglePlay('eval'));
     el['btn-fmt'].addEventListener('click', () => this.fmt());
     el['btn-share'].addEventListener('click', () => this.panel('share'));
     el['btn-export'].addEventListener('click', () => this.panel('export'));
@@ -163,7 +188,6 @@ export class App {
     const radio = document.getElementById('lnk-radio');
     if (radio) radio.addEventListener('click', () => { this.closePanel(); this.syncModes(); });
     window.addEventListener('pageshow', (e) => { if (e.persisted) this.closePanel(); this.syncModes(); });
-    el['btn-compose'].addEventListener('click', () => this.panel('compose'));
     el['btn-mcp'].addEventListener('click', () => this.panel('mcp'));
     el['btn-phone'].addEventListener('click', () => this.panel('phone'));
     el['btn-beta'].addEventListener('click', () => this.panel('beta'));
@@ -175,8 +199,8 @@ export class App {
     this.on((type) => { if (type === 'user' && this.user && !this.record) this.library.scheduleSync(800); });
     window.addEventListener('online', () => { if (this.user) this.library.scheduleSync(500); });
     el['drawer-close'].addEventListener('click', () => this.closePanel());
-    // the tools that do not fit the bar are in a menu (fit.js moves them; css shows the button while it has any): picking one
-    // closes it, as do Esc and a click elsewhere
+    // the menu (always in the bar) holds every tool but generate and share, and those too when they do not fit (fit.js moves
+    // them): picking one closes it, as do Esc and a click elsewhere
     el['btn-menu'].addEventListener('click', () => this.setMenu(el['btn-menu'].getAttribute('aria-expanded') !== 'true'));
     el['tools-more'].addEventListener('click', (e) => { if (e.target.closest('.tb')) this.setMenu(false, false); });
     document.addEventListener('pointerdown', (e) => {
@@ -184,7 +208,6 @@ export class App {
     }, { capture: true });
     // the top bar and the transport fit their width by measuring (priority-plus tools, the transport's collapse steps)
     this.fit = new Fit(el, { narrow: () => window.matchMedia('(max-width: 480px)').matches });
-    this.fit.onMenuEmpty = () => this.setMenu(false, false);
     this.fit.start();
     el['btn-follow'].addEventListener('click', () => this.setFollow(!this.follow.on));
     el['btn-decks'].addEventListener('click', () => {
@@ -199,9 +222,19 @@ export class App {
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(() => document.getElementById('app').style.setProperty('--bar-h', `${el.transport.offsetHeight}px`)).observe(el.transport);
     }
-    el.examples.addEventListener('change', () => this.loadExample(el.examples.value));
-    for (const b of el['t-source'].querySelectorAll('button')) b.addEventListener('click', () => this.setSourcePref(b.dataset.src));
-    el['t-source-sel'].addEventListener('change', () => this.setSourcePref(el['t-source-sel'].value));
+    el.examples.addEventListener('change', () => {
+      const name = el.examples.value;
+      // a lesson is read as much as heard: Learn the language opens the code view; a track plays where it is (examples-model.js)
+      if (name && exampleGroup(name) === 'learn') this.showCode({ remember: false });
+      this.loadExample(name);
+    });
+    // the sound settings: the gear opens them over the bar; a click elsewhere or Esc closes them
+    // (a choice of one: the chosen button again changes nothing; setSourcePref's toggle is for the hints that offer a source)
+    for (const b of el['t-source'].querySelectorAll('button')) b.addEventListener('click', () => { if (b.dataset.src !== this.sourcePref) this.setSourcePref(b.dataset.src); });
+    el['btn-sound'].addEventListener('click', () => this.setSoundSettings(el['t-set'].hidden));
+    document.addEventListener('pointerdown', (e) => {
+      if (!el['t-set'].hidden && !el['t-set'].contains(e.target) && !el['btn-sound'].contains(e.target)) this.setSoundSettings(false, false);
+    }, { capture: true });
     // the render's own transport: pause, a seek bar, loop (shown while a render plays)
     el['rd-pause'].addEventListener('click', () => {
       const p = this.player;
@@ -241,7 +274,35 @@ export class App {
     return true;
   }
 
-  /** Open or close the menu of the tools that do not fit the bar; on open the focus goes to its first item, on close (by key) back to the button. */
+  /**
+   * The play button (the transport's and the landing's: one action, two buttons kept in step). Stop while anything plays or a
+   * render is on its way; a queue paused by "Still listening?" goes on with its next item; else play with `trigger`.
+   */
+  togglePlay(trigger = 'eval') {
+    // a play under way is stopped too (nothing plays yet, but a stream or a render is on its way)
+    if (this.isPlaying() || this.isStarting()) return this.stop();
+    // "Still listening? Press play to continue": a paused queue goes on with its next item
+    if (this.upNext.pausedReason && this.upNext.wants()) return this.upNext.resume();
+    return this.play(trigger);
+  }
+
+  /**
+   * The code view (the editor, with Code | Blocks | Timeline) in place of the landing's player. `remember`: the person chose it
+   * (See the code), so the next visit opens on the code too; a link, a shared program, an assistant's push, a draft or a mark
+   * opens it without that.
+   */
+  showCode({ remember = true } = {}) {
+    if (remember) prefSet('codeSeen', '1');
+    if (this.hero && this.hero.shown) this.hero.setShown(false);
+  }
+
+  /** The landing's player in place of the code view (`hide code`): the next visit opens on the player again. */
+  showHero() {
+    prefRemove('codeSeen');
+    if (this.hero) this.hero.setShown(true);
+  }
+
+  /** Open or close the menu; on open the focus goes to its first item, on close (by key) back to the button. */
   setMenu(open, refocus = true) {
     const b = this.el['btn-menu'];
     const more = this.el['tools-more'];
@@ -251,6 +312,19 @@ export class App {
       const first = [...more.querySelectorAll('.tb')].find((t) => !t.hidden);
       if (first) first.focus({ preventScroll: true });
     } else if (refocus && more.contains(document.activeElement)) b.focus({ preventScroll: true });
+  }
+
+  /** Open or close the sound settings (the gear); on open the focus goes to the chosen source, on close (by key) back to the gear. */
+  setSoundSettings(open, refocus = true) {
+    const set = this.el['t-set'];
+    const b = this.el['btn-sound'];
+    set.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+    if (open) {
+      this.updateTransport();
+      const cur = set.querySelector('button[aria-pressed="true"]:not(:disabled)') || set.querySelector('button:not(:disabled)');
+      if (cur) cur.focus({ preventScroll: true });
+    } else if (refocus && set.contains(document.activeElement)) b.focus({ preventScroll: true });
   }
 
   /** Fit the transport to its width again (its status words changed): on the next frame, or now. */
@@ -270,7 +344,8 @@ export class App {
     } else if (e.key === 'Escape') {
       // in Blocks, Escape on a focused piece steps back out of it (blocks.js), and nothing else
       if (this.blocks && this.blocks.shown && this.blocks.focus != null && e.target === this.blocks.canvas) return;
-      if (this.el['btn-menu'].getAttribute('aria-expanded') === 'true') this.setMenu(false);
+      if (!this.el['t-set'].hidden) this.setSoundSettings(false);
+      else if (this.el['btn-menu'].getAttribute('aria-expanded') === 'true') this.setMenu(false);
       else if (!this.el.drawer.hidden || this.pop) this.closePanel();
       else this.stop();
     } else if (mod && e.key === '.') {
@@ -321,6 +396,7 @@ export class App {
       this.wasmOk = false;
       console.warn('beatscript: the module did not load', e);
       this.banner({ kind: 'error', text: 'The BeatScript module could not be loaded, so checking, formatting and sound are off. You can still edit text.', detail: String(e && e.message ? e.message : e) });
+      this.showCode({ remember: false }); // the landing has no sound to offer: the editor still works
       this.el['btn-play'].disabled = true;
       this.el['btn-fmt'].disabled = true;
       this.el['btn-share'].disabled = true;
@@ -362,8 +438,13 @@ export class App {
       this.examples = (await this.api.examples()) || [];
       if (!Array.isArray(this.examples)) this.examples = this.examples.examples || [];
     } catch { this.examples = []; }
+    // two groups: Tracks to listen to, then Learn the language; each named with a capital, as the landing names it (examples-model.js)
     const sel = this.el.examples;
-    for (const ex of this.examples) sel.append(h('option', { value: ex.name, title: ex.description || '' }, ex.title || ex.name));
+    for (const g of groupExamples(this.examples)) {
+      sel.append(h('optgroup', { label: g.label }, ...g.items.map((ex) => h('option', { value: ex.name, title: ex.description || '' }, exampleLabel(ex)))));
+    }
+    // the curated track is in the editor before the list came: the picker names it
+    if (this.editor && this.editor.text === LANDING_TRACK.text && this.examples.some((e) => e.name === LANDING_TRACK.name)) sel.value = LANDING_TRACK.name;
     this.updateTransport();
   }
 
@@ -379,8 +460,6 @@ export class App {
     const u = this.user;
     this.el['user-lbl'].textContent = u ? 'account' : 'sign in';
     this.el['btn-user'].title = u ? `Account: signed in with ${accountKind(u)} as ${u.id}` : 'Sign in';
-    // compose needs a session: say so only to someone who has none
-    this.el['btn-compose'].title = u ? 'Compose with a model' : 'Compose with a model (sign in)';
     this.emit('user');
   }
 
@@ -388,8 +467,9 @@ export class App {
 
   async loadInitial() {
     const q = this.q;
-    // shared into the installed app (manifest share_target: ?share_url=, share_text=, share_title=): open what was shared
-    if (await openShared(this)) return;
+    // shared into the installed app (manifest share_target: ?share_url=, share_text=, share_title=): open what was shared, in the
+    // code view (so does the text kept across an update)
+    if (await openShared(this)) { this.showCode({ remember: false }); return; }
     // /?cid=<CID>#bar=<N>: a mark's link (docs/MARKS.md) opens the program with the caret at that bar
     const atBar = parseBarHash(location.hash);
     try {
@@ -403,11 +483,21 @@ export class App {
       return;
     }
     if (location.hash.length > 1) return this.openHash();
-    // no link: the first example makes a better page than an empty editor
-    if (this.examples.length && !this.record) {
-      const ex = this.examples.find((e) => /dubstep|matrix|trance/.test(e.name)) || this.examples[0];
-      try { await this.loadExample(ex.name, { quiet: true }); } catch { /* the starter stays */ }
+    // no link: the track a new visitor hears first (landing-track.js), from the page itself, so nothing waits on the server
+    if (!this.record) this.loadLanding();
+  }
+
+  /** The curated track in the editor (checked, now that the module is here), and named in the examples picker. */
+  loadLanding() {
+    const t = LANDING_TRACK;
+    if (this.editor.text !== t.text) this.setProgram(t.text, { name: t.title, quiet: true, example: true });
+    else {
+      this.name = t.title;
+      this.runCheckNow();
+      this.cid = (this.report && this.report.cid) || this.cid;
+      this.updateName();
     }
+    if (this.examples.some((e) => e.name === t.name)) this.el.examples.value = t.name;
   }
 
   /** Put `text` in the editor. It does not play: sound waits for an eval. */
@@ -433,6 +523,7 @@ export class App {
     this.el['h-name'].textContent = n;
     this.progName = n;
     if (this.bg) this.bg.sync();
+    if (this.hero) this.hero.syncName();
     document.title = this.name && this.name !== 'starter' ? `${n} · BeatScript` : 'BeatScript: write a whole track as text';
   }
 
@@ -493,6 +584,7 @@ export class App {
   async openAny(input, { from } = {}) {
     const s = String(input || '').trim();
     if (!s) return;
+    this.showCode({ remember: false }); // a link opens in the code view, with its banner
     try {
       if (CID_RE.test(s)) {
         const p = await this.api.getProgram(s);
@@ -590,6 +682,8 @@ export class App {
       this.toast(this.report && this.report.ok === false ? 'No problems to list.' : 'No problems.', 'ok');
       return;
     }
+    // the list is under the code: from the landing's player (a phone's bar ⓘ or count) it opens the code view, this once
+    if (list.hidden && this.hero && this.hero.shown) this.showCode({ remember: false });
     list.hidden = !list.hidden;
     for (const b of [this.el['pr-sum'], this.el['t-prob']]) b.setAttribute('aria-expanded', String(!list.hidden));
   }
@@ -605,22 +699,31 @@ export class App {
     const r = this.report;
     const ds = (r && r.diagnostics) || [];
     const notes = [...this.engineNotes];
+    // only errors and warnings are problems; the check's and the generator's notes (severity info, note, hint, style) are listed
+    // in their own colour and counted apart (errors.js severityKind)
+    const infos = ds.filter((d) => !isProblem(d)).length;
     const sumEl = this.el['pr-sum-txt'];
-    sumEl.textContent = r ? `${summary(r)}${notes.length ? ` · ${notes.length} not played here` : ''}` : '';
-    const errs = ds.filter((d) => d.severity !== 'warning');
-    const dotClass = `pr-dot ${errs.length ? 'error' : ds.length || notes.length ? 'warn' : ''}`;
+    sumEl.textContent = r ? `${summary(r)}${notes.length ? ` · ${notes.length} not played here` : ''}${infos ? ` · ${infos} note${infos === 1 ? '' : 's'}` : ''}` : '';
+    const badge = problemBadge(r, notes.length);
+    const dotClass = `pr-dot ${badge.dot}`;
     this.el['pr-dot'].className = dotClass;
     this.el['t-prob-dot'].className = dotClass;
-    this.setText(this.el['t-prob-n'], String(ds.length + notes.length));
-    const said = `${r ? summary(r) : 'no problems'}${notes.length ? `, ${notes.length} not played here` : ''}`;
-    this.el['t-prob'].setAttribute('aria-label', ds.length || notes.length ? `${said}: open the list of problems` : 'No problems');
-    this.el['t-prob'].title = ds.length || notes.length ? said : 'No problems';
-    const first = errs[0] || ds[0];
+    // the count is hidden at 0 and says what it counts otherwise: `1 problem`, `3 problems`
+    this.setText(this.el['t-prob-n'], badge.label);
+    this.el['t-prob-n'].hidden = !badge.label;
+    // the bar's indicator (a phone's; a wide page has the strip above the bar): nothing at all when there is nothing to list (a
+    // green dot beside the status's green dot read as noise), a quiet ⓘ for notes only, the dot and the count for problems
+    this.el['t-prob'].hidden = !badge.count && !infos;
+    this.el['t-prob'].classList.toggle('info', !badge.count && !!infos);
+    const said = `${r ? summary(r) : 'no problems'}${notes.length ? `, ${notes.length} not played here` : ''}${infos ? `, ${infos} note${infos === 1 ? '' : 's'}` : ''}`;
+    this.el['t-prob'].setAttribute('aria-label', badge.count ? `${said}: open the list of problems` : infos ? `No problems, ${infos} note${infos === 1 ? '' : 's'}: open the list` : 'No problems');
+    this.el['t-prob'].title = badge.count || infos ? said : 'No problems';
+    const first = ds.find((d) => severityKind(d.severity) === 'error') || ds.find(isProblem);
     // the summary already counts the skipped lines ("1 not played here"); the slot beside it names them, once
     this.el['pr-first'].textContent = first ? `${first.line}:${first.col} ${first.message}` : notes.length ? notes.join(', ') : '';
     const list = this.el['pr-list'];
     list.replaceChildren(...ds.map((d) => {
-      const b = h('button', { type: 'button', class: 'pr-row', title: 'Jump to this' }, h('span', { class: 'pos' }, `${d.line}:${d.col}`), h('span', { class: `sev-${d.severity || 'error'}` }, `${d.severity || 'error'}: `), d.message,
+      const b = h('button', { type: 'button', class: 'pr-row', title: 'Jump to this' }, h('span', { class: 'pos' }, `${d.line}:${d.col}`), h('span', { class: `sev-${severityKind(d.severity)}` }, `${d.severity || 'error'}: `), d.message,
         ...diagDetails(d).map((t) => h('span', { class: `more${t.startsWith('did you mean') ? ' help' : ''}` }, t)));
       // in Blocks, the piece the problem is on comes into view; in Code (or with no piece for it) the caret goes there
       b.addEventListener('click', () => { if (!(this.blocks && this.blocks.shown && this.blocks.reveal(d.line, d.col))) this.editor.jumpTo(d.line, d.col, d.end_col); });
@@ -735,6 +838,7 @@ export class App {
       // heard either: say so beside the problems, so the strip does not read "no problems" over a program that plays without it
       if (engine.on) engine.on('ignored', (e) => { if (e && e.what && !this.engineNotes.has(e.what)) { this.engineNotes.add(e.what); this.renderProblems(); } });
       this.engine = engine;
+      if (this.speech) this.speech.send(engine);
       this.watchStutter(engine);
       if (this.bg) this.bg.attachEngine(engine);
       this.engineSrc = new EngineSource(engine);
@@ -753,8 +857,14 @@ export class App {
     return !!(this.driver && this.driver.src);
   }
 
+  /** Play was pressed and is still wanted, but its sound is not here yet (a stream's first byte, a render, a store). */
+  isStarting() {
+    const s = this.playSeq;
+    return !!this.pendingPlayer || (!!this._playRun && this._playRun.seq === s) || this._playNext === s;
+  }
+
   canStream(report) {
-    return !!(report && report.ok && !report.restricted && !report.uses_assets && !marksPrivate(this.editor.text) && this.serverOk !== false && !this.manual);
+    return !!(report && report.ok && !report.restricted && !report.uses_assets && !marksPrivate(this.editor.text) && !speaks(this.editor.text) && this.serverOk !== false && !this.manual);
   }
 
   /** A program that must stay in this page: restricted, uses sample/loop assets, or says `#! visibility: private`. */
@@ -762,14 +872,14 @@ export class App {
     return marksPrivate(text) || !!(report && (report.restricted || report.uses_assets));
   }
 
-  /** Which source plays this program: 'engine' | 'stream' | null. `trigger`: 'eval' (an edit, Cmd+Enter) or 'load' (open, compose). */
+  /** Which source plays this program: 'engine' | 'stream' | null. `trigger`: 'eval' (an edit, Cmd+Enter) or 'load' (open, generate). */
   pickSource(trigger, report) {
     return chooseSource({ engine: !!this.engineSrc, stream: this.canStream(report), render: this.canRender(report), pref: this.sourcePref, trigger, loops: !!(report && report.loops) });
   }
 
   /** A render here needs the real module (not the mock) and a program with no asset files (the bundled engine has none). */
   canRender(report) {
-    return !!(this.beatscript && this.beatscript.wasmUrl && !this.mock && !this.manual && (!report || !report.uses_assets));
+    return !!(this.beatscript && this.beatscript.wasmUrl && !this.mock && !this.manual && (!report || !report.uses_assets) && !speaks(this.editor.text));
   }
 
   async play(trigger = 'eval') {
@@ -777,7 +887,32 @@ export class App {
       this.toast(this.wasmOk === false ? 'The language module did not load, so nothing can play.' : 'Still loading the language module (about 6 MB). Try again in a moment.', 'warn');
       return;
     }
-    if (this.busy) return;
+    // the newest press wins: a play still on its way (a stream's first byte, a render) lets go quietly, and this one plays once
+    // it has (a second press of the same button is a stop: togglePlay)
+    const seq = ++this.playSeq;
+    if (this._playRun) {
+      this._playNext = seq; // waiting for that one to let go is starting already (isStarting): no `stopped` in between
+      if (this.pendingPlayer) { this.pendingPlayer.stop(); this.pendingPlayer = null; }
+      this.updateTransport();
+      await this._playRun.done;
+      if (this._playNext === seq) this._playNext = null;
+      if (seq !== this.playSeq) return; // a newer press, or a stop, came while that one let go
+    }
+    if (this.busy) return; // a scrub's value is being evaluated (scrubEvaluate): a moment, and the newest value goes next
+    const run = { seq, done: this.runPlay(trigger, seq) };
+    this._playRun = run;
+    this.updateTransport(); // Stop and `loading` from the press, not from the first sound (isStarting)
+    try {
+      await run.done;
+    } finally {
+      if (this._playRun === run) this._playRun = null;
+      this.updateTransport();
+    }
+  }
+
+  /** play's work, for one press: `seq` is the press (playSeq); once it moves on, this one lets go without a sound or an error. */
+  async runPlay(trigger, seq) {
+    const live = () => seq === this.playSeq;
     this.busy = true;
     this._playTrigger = trigger;
     try {
@@ -787,27 +922,72 @@ export class App {
       if (this.resolver && this.resolver.on) {
         this.resolver.want(this.editor.text);
         await this.resolver.settled();
+        if (!live()) return;
       }
       const text = this.editor.text;
       const report = this.runCheckNow();
       if (!report || !report.ok) {
         const n = report ? report.errors : 0;
         this.toast(`Not applied: ${n} error${n === 1 ? '' : 's'}. The last good program keeps playing.`, 'warn');
-        const first = (report.diagnostics || []).find((d) => d.severity !== 'warning');
+        const first = (report.diagnostics || []).find((d) => severityKind(d.severity) === 'error');
         if (first) this.editor.jumpTo(first.line, first.col, first.end_col);
         return;
       }
+      // spoken samples are made before the program starts (speech.js); a program without `from say` never waits here
+      if (speaks(text) && !this.mock && !this.manual) {
+        await this.prepareSpeech(text, live);
+        if (!live()) return;
+      }
       const want = this.pickSource(trigger, report);
       if (want === 'engine') await this.playEngine(text, report);
-      else if (want === 'stream') await this.playStream(text, report);
-      else if (want === 'render') await this.playRender(text, report);
+      else if (want === 'stream') await this.playStream(text, report, live);
+      else if (want === 'render') await this.playRender(text, report, live);
       else if (this.engineState === 'loading') this.toast(this.isPrivate(text, report) ? 'The engine is still loading. This program is private (it never goes to the server to stream), so it plays on the engine only: try again in a moment.' : 'The engine is still loading. Try again in a moment, or use stream.', 'warn');
       else this.toast(this.isPrivate(text, report) ? 'This program is private (restricted sounds, assets or #! visibility: private): it stays in this page and is never sent to the server to stream, so it plays on the engine only.' : 'No sound source is available: the engine did not load and the server is not reachable.', 'warn');
     } catch (e) {
-      this.showError(e);
+      // stopped (or replaced by a newer press) while it started: the abort that follows is not an error to show
+      if (live()) this.showError(e);
     } finally {
       this.busy = false;
       this._playTrigger = null;
+    }
+  }
+
+  /**
+   * The program's spoken samples (docs/beatscript/ext-say.md): made by speech.js in its Worker, the first time with the voice
+   * model's download shown (and asked for on a device that saves data), then handed to the engine. Never throws: a program
+   * whose clips cannot be made plays without them.
+   */
+  async prepareSpeech(text, live) {
+    if (!this.beatscript || !this.beatscript.speech || !this.ctx) return;
+    if (!this.speech) {
+      const { Speech } = await import('./speech.js');
+      let shown = false;
+      const show = (b) => { shown = !!b; this.banner(b); };
+      this.speech = new Speech({
+        listClips: (t) => this.beatscript.speech(t),
+        ui: {
+          progress: (msg, frac) => show({ kind: 'info', html: [h('span', { class: 'grow' }, frac === null || frac === undefined ? msg : `${msg} (${Math.round(frac * 100)}%)`)], actions: [{ label: 'Play without them', run: () => this.speech.skip() }] }),
+          ask: (bytes) => new Promise((resolve) => {
+            show({ kind: 'info', html: [h('span', { class: 'grow' }, `This program has spoken samples. Their voice model is a ${(bytes / 1e6).toFixed(1)} MB download (once; the browser keeps it). Download it now?`)], actions: [
+              { label: 'Download', primary: true, run: () => { show(null); resolve(true); } },
+              { label: 'Play without them', run: () => { show(null); resolve(false); } },
+            ] });
+          }),
+          done: () => { if (shown) show(null); },
+          note: (msg) => this.toast(msg, 'warn'),
+        },
+      });
+    }
+    // the engine may still be loading: its clips go to it when it is up (loadEngine)
+    if (this.engineState === 'idle') this.loadEngine();
+    const r = await this.speech.prepare(text, this.ctx.sampleRate, this.engine, live);
+    // a program that speaks plays on the engine (not the stream or a render): wait for it, so that clips that failed or were
+    // skipped at once still leave the program playing, without them
+    for (const t0 = Date.now(); this.engineState === 'loading' && live() && Date.now() - t0 < 60000;) await new Promise((res) => setTimeout(res, 50));
+    if (r.clips && !this._speechRights) {
+      this._speechRights = true;
+      this.toast('Spoken samples: generated by Phonon 31M with Gradium voices (Apache-2.0). The program text keeps its own licence; the generated audio is model output, not marked CC0.', 'info');
     }
   }
 
@@ -856,16 +1036,22 @@ export class App {
     this.afterEval(text, report, res);
   }
 
-  async playStream(text, report) {
+  /** `live()`: the press is still wanted (play's runPlay); false once Stop, or a newer press, came while it started. */
+  async playStream(text, report, live = () => true) {
     await this.ensureStored(report, text);
+    if (!live()) return; // stopped while the program was stored
     const player = new StreamPlayer({ context: this.ctx, destination: this.master, url: this.api.renderUrl(report.cid, 'wav', this.ctx && this.ctx.sampleRate), bpm: report.tempo || 120, onChange: () => this.updateTransport() });
     this.pendingPlayer = player;
+    this.updateTransport();
     try {
       await player.start();
+    } catch (e) {
+      if (player.stopped || !live()) return; // Stop (or Esc) while the server was starting the render: its abort is no error
+      throw e;
     } finally {
       if (this.pendingPlayer === player) this.pendingPlayer = null;
     }
-    if (player.stopped) return; // Esc while the render was starting
+    if (player.stopped || !live()) { player.stop(); return; } // Esc while the render was starting
     const res = this.driver.evaluate(text, new VirtualSource(player, 'stream'));
     if (!res.ok) {
       player.stop();
@@ -896,12 +1082,13 @@ export class App {
    * The render source: the program rendered in this browser (faster than real time, in a Worker), then played as one
    * audio file. The same CID plays its cached render; while a new one renders, what was playing goes on.
    */
-  async playRender(text, report) {
+  async playRender(text, report, live = () => true) {
     if (this.player && this.player.kind === 'render' && this.player.cid === report.cid && this.isPlaying() && this.player.state !== 'error') {
       if (this.player.paused) await this.player.resume();
       return; // the same program: its render plays on
     }
     const module = await this.compiledModule();
+    if (!live()) return; // stopped while the module compiled
     const v = Number(this.el.level.value);
     const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, cache: this.renderCache, volume: v * v, onChange: () => this.updateTransport() });
     if (this.pendingPlayer) this.pendingPlayer.stop();
@@ -910,13 +1097,13 @@ export class App {
     try {
       await player.start({ play: false });
     } catch (e) {
-      if (player.stopped) return;
+      if (player.stopped || !live()) return;
       throw e;
     } finally {
       if (this.pendingPlayer === player) this.pendingPlayer = null;
       this.updateTransport();
     }
-    if (player.stopped) return; // Esc while it rendered
+    if (player.stopped || !live()) { player.stop(); return; } // Esc while it rendered
     const res = this.driver.evaluate(text, new RenderSource(player));
     if (!res.ok) {
       player.stop();
@@ -994,10 +1181,13 @@ export class App {
     await this.storeClosure(report);
     await this.api.putProgram(report.cid, this.storedText(report, text));
     this.stored.add(report.cid);
-    // streaming is the server rendering the program, so the server keeps it: say so once (an example is the server's own)
-    if (!this._toldStored && !this.examples.some((e) => e.cid === report.cid)) {
+    // streaming is the server rendering the program, so the server keeps it: say so once per visitor (the `storeNoted`
+    // preference; an example is the server's own), in one line, with what that means a link away (/authorship: public, CC0,
+    // found by its CID, its `# from:` lines and no other comment; a program marked #! visibility: private is never sent)
+    if (!this._toldStored && prefGet('storeNoted') !== '1' && !this.examples.some((e) => e.cid === report.cid)) {
       this._toldStored = true;
-      this.toast('The server keeps the programs it streams: this one is now stored publicly as CC0-1.0, found by its CID, with its `# from:` lines (what it vendored) and no other comment. (A program marked #! visibility: private is never sent.)', 'info');
+      prefSet('storeNoted', '1');
+      this.toast('Saved publicly (CC0) so the link works.', 'info', null, { href: '/authorship', label: 'learn more' });
     }
   }
 
@@ -1021,12 +1211,14 @@ export class App {
   }
 
   stop() {
+    // a play still on its way (storing, waiting for the stream's first byte, rendering) is not wanted any more: it lets go
+    // quietly (runPlay), and a generation still on its way does not play (generate.js)
+    this.playSeq++;
     if (this.pendingPlayer) {
       this.pendingPlayer.stop();
       this.pendingPlayer = null;
-      this.updateTransport();
     }
-    if (!this.driver || !this.driver.src) return;
+    if (!this.driver || !this.driver.src) { this.updateTransport(); return; }
     this.driver.stopSound();
     this.player = null;
     this._lastRun = null;
@@ -1233,9 +1425,10 @@ export class App {
   renderHeader(hm, fresh) {
     const el = this.el;
     const rep = this.evalReport;
+    if (this.hero) this.hero.onHeader(hm); // the landing's "drop · bar 3 of 72" and its progress line
     if (!hm || !hm.running) {
       this._last.sec = null; // the running branch caches what it wrote; this one overwrites it
-      this.setText(el['h-sec-txt'], this.report && this.report.ok ? 'ready' : 'not playing');
+      this.setText(el['h-sec-txt'], this.report && this.report.ok ? 'ready' : 'stopped');
       el['h-bar'].hidden = true; el['h-phrase'].hidden = true; el['h-gen'].hidden = true;
       el['h-prog-fill'].style.width = '0%';
       this.setText(el['h-state'], '');
@@ -1248,7 +1441,8 @@ export class App {
     const secTxt = hm.section ? `${pre} · ${hm.section}` : pre;
     if (this._last.sec !== secTxt) {
       this._last.sec = secTxt;
-      el['h-sec-txt'].replaceChildren(pre, ...(hm.section ? [' · ', h('span', { class: 'nm' }, hm.section)] : []));
+      // the prefix is its own span: a phone hides it while a section plays, so the section's name stays (css: .h-pre)
+      el['h-sec-txt'].replaceChildren(...(hm.section ? [h('span', { class: 'h-pre' }, `${pre} · `), h('span', { class: 'nm' }, hm.section)] : [pre]));
     }
     el['h-bar'].hidden = false;
     this.setText(el['h-bar'], hm.songBars ? `bar ${hm.songBar}/${hm.songBars}` : `bar ${hm.bar}`);
@@ -1340,7 +1534,8 @@ export class App {
   updateTransport() {
     const el = this.el;
     const playing = this.isPlaying();
-    const going = playing || !!this.pendingPlayer;
+    const starting = this.isStarting();
+    const going = playing || starting;
     el['btn-play'].classList.toggle('on', going);
     el['btn-play'].setAttribute('aria-label', going ? 'Stop' : 'Play');
     el['btn-play'].title = going ? 'Stop (Esc)' : 'Evaluate and play (Cmd/Ctrl+Enter)';
@@ -1348,13 +1543,12 @@ export class App {
     el['btn-mark'].hidden = !playing || this.record || !(this.driver && this.driver.evalCid);
     const eng = this.engineSrc ? 'ready' : this.engineState;
     const pending = this.pendingPlayer && this.pendingPlayer.kind === 'render' ? this.pendingPlayer : null;
-    const kind = pending ? 'render' : playing ? this.driver.kind : this.sourcePref === 'auto' ? (this.engineSrc ? 'engine' : 'stream') : this.sourcePref;
+    // the sound settings (behind the gear): the person's choice is the pressed one, auto by default; what plays is said below it
     const be = el['src-engine'];
     const bs = el['src-stream'];
     const br = el['src-render'];
-    be.setAttribute('aria-pressed', String(kind === 'engine'));
-    bs.setAttribute('aria-pressed', String(kind === 'stream'));
-    br.setAttribute('aria-pressed', String(kind === 'render'));
+    for (const b of [el['src-auto'], be, bs, br]) b.setAttribute('aria-pressed', String(b.dataset.src === this.sourcePref));
+    this.setText(el['t-src-note'], sourceNote(this.sourcePref));
     br.disabled = !this.canRender(null);
     br.title = br.disabled ? 'Rendering here needs the language module' : 'Render the whole track in this browser first, then play it as one audio file: no live engine, no stutter';
     const rp = playing && this.player && this.player.kind === 'render' ? this.player : null;
@@ -1370,57 +1564,34 @@ export class App {
     be.title = eng === 'failed' ? `The engine did not load: ${this.engineError}` : eng === 'ready' ? 'Live engine in this page: edits land on the next bar' : 'The engine loads when you first press play';
     bs.disabled = this.serverOk === false;
     bs.title = this.serverOk === false ? 'The server is not reachable' : "The server's render, streamed";
-    // the same choice as one dropdown, for a bar with no room for the three buttons (fit.js)
-    const sel = el['t-source-sel'];
-    for (const o of sel.options) o.disabled = el[`src-${o.value}`].disabled;
-    sel.value = kind;
-    // status words: the long form for a wide bar, the short one (an icon and a word) for a phone's
-    let status = '';
-    let short = '';
-    let kindIcon = 'idle';
-    let busy = false;
-    if (this.record) { status = this.progName || ''; short = status; }
-    else if (pending && pending.state === 'rendering') {
-      const pr = pending.progress;
-      status = `render · rendering ${Math.floor(100 * (pr.fraction || 0))}% · bar ${pr.bars || 0}/${pr.totalBars || 0}`;
-      short = `${Math.floor(100 * (pr.fraction || 0))}%`;
-      busy = true;
-    } else if (pending && pending.state === 'error') { status = `render error: ${pending.error && pending.error.message}`; short = 'error'; kindIcon = 'error'; }
-    else if (rp) {
-      const st = rp.state;
-      const r = rp.rendered || {};
-      if (st === 'paused') { status = 'render · paused'; short = 'paused'; }
-      else if (st === 'ended') { status = 'render · ended'; short = 'ended'; }
-      else { status = `render · rendered audio${r.cached ? ' (cached)' : r.ms ? ` in ${(r.ms / 1000).toFixed(1)} s` : ''}`; short = 'rendered'; kindIcon = 'stream'; }
-    } else if (playing && this.player) {
-      const st = this.player.state;
-      if (st === 'connecting') { status = 'stream · rendering…'; short = 'rendering'; busy = true; }
-      else if (st === 'buffering') { status = 'stream · buffering…'; short = 'buffering'; busy = true; }
-      else if (st === 'error') { status = `stream error: ${this.player.error && this.player.error.message}`; short = 'error'; kindIcon = 'error'; }
-      else { status = `stream · ${this.player.buffered().toFixed(1)} s ahead`; short = 'stream'; kindIcon = 'stream'; }
-    } else if (playing) {
-      const g = this.driver.last && this.driver.last.grid;
-      const sounding = !!(g && g.playing && (g.playing.A || g.playing.B));
-      status = sounding ? 'engine · live: edits land on the next bar' : 'engine · preparing the song…';
-      short = sounding ? 'live' : 'preparing';
-      kindIcon = sounding ? 'live' : 'idle';
-      busy = !sounding;
-    }
-    else if (this.engineState === 'loading') { status = 'engine loading…'; short = 'loading'; busy = true; }
-    else if (this.engineState === 'failed') { status = 'engine unavailable: using stream'; short = this.serverOk === false ? 'offline' : 'stream'; kindIcon = this.serverOk === false ? 'offline' : 'stream'; }
-    else if (this.wasmOk === undefined) { status = 'loading the module…'; short = 'loading'; busy = true; }
-    else if (this.wasmOk === false) { status = 'module not loaded'; short = 'offline'; kindIcon = 'offline'; }
-    else { status = 'stopped'; short = this.serverOk === false ? 'offline' : 'stopped'; kindIcon = this.serverOk === false ? 'offline' : 'idle'; }
+    // the status: one word (playing, loading, stopped), the long form only adding a render's progress; what the sound is doing in
+    // detail (`stream · 8.3 s ahead`) is the status's title and the sound settings' line (source-model.js transportStatus)
+    const g = playing && this.driver.last && this.driver.last.grid;
+    const p = playing ? this.player : null;
+    const s = transportStatus({
+      record: this.record, progName: this.progName,
+      pending: pending ? { state: pending.state, progress: pending.progress, error: pending.error } : null,
+      render: rp ? { state: rp.state, rendered: rp.rendered } : null,
+      stream: p && !rp ? { state: p.state, error: p.error, ahead: ['connecting', 'buffering', 'error'].includes(p.state) ? 0 : p.buffered() } : null,
+      engine: playing && !p, sounding: !!(g && g.playing && (g.playing.A || g.playing.B)),
+      // pressed, and its sound is on its way: a stream that has not sent its first byte, or the program being stored first
+      starting, startingStream: !playing && !!this.pendingPlayer && this.pendingPlayer.kind !== 'render',
+      engineState: eng, engineError: this.engineError, wasmOk: this.wasmOk, serverOk: this.serverOk,
+    });
     // new status words may not fit where the old ones did: the bar fits again (only when they or its controls change)
-    const fitKey = `${status}|${el['rd-ctl'].hidden}|${el['btn-mark'].hidden}`;
+    const fitKey = `${s.long}|${el['rd-ctl'].hidden}|${el['btn-mark'].hidden}`;
     if (fitKey !== this._fitKey) { this._fitKey = fitKey; this.fitTransport(); }
-    this.setText(el['st-long'], status);
-    this.setText(el['st-short'], short);
-    el['t-status'].dataset.kind = kindIcon;
-    el['t-status'].classList.toggle('busy', busy);
+    this.setText(el['st-long'], s.long);
+    this.setText(el['st-short'], s.word);
+    const tip = s.detail || s.word;
+    if (el['t-status'].title !== tip) el['t-status'].title = tip;
+    this.setText(el['t-detail'], s.detail ? `Now: ${s.detail}` : '');
+    el['t-status'].dataset.kind = s.kind;
+    el['t-status'].classList.toggle('busy', s.busy);
     const bpm = (this.driver && this.driver.last && this.driver.last.grid && this.driver.last.grid.bpm) || (this.report && this.report.tempo);
     this.setText(el['t-bpm'], bpm ? `${Math.round(bpm * 10) / 10} bpm` : '');
     if (this.bg) this.bg.sync();
+    if (this.hero) this.hero.sync(); // the landing's Play is this bar's play, kept in step
   }
 
   updateTime(f) {
@@ -1524,6 +1695,7 @@ export class App {
     if (text != null) this.setProgram(text, { cid: dr.cid });
     else await this.loadByCid(dr.cid);
     this.closePanel();
+    this.showCode({ remember: false });
   }
 
   /** A mark opened from the panel: its program in the editor, the caret on the lines that sound at its bar. */
@@ -1532,6 +1704,7 @@ export class App {
     if (text != null && this.editor.text !== text) this.setProgram(text, { cid: m.cid });
     else if (text == null && this.cid !== m.cid) await this.loadByCid(m.cid); // a mark from the phone: the account's public copy
     this.closePanel();
+    this.showCode({ remember: false });
     this.openAtBar(m.bar, m.beat, m);
   }
 
@@ -1550,7 +1723,7 @@ export class App {
     this.toast(`${label}. The caret is on ${line == null ? 'the top' : 'the first line that sounds there'}; press Play to hear it.`, 'info');
   }
 
-  // ---- panels (compose, share, open, MCP, sign-in): loaded when first asked for ----------------------------------------------------
+  // ---- panels (generate, share, open, MCP, sign-in): loaded when first asked for ----------------------------------------------------
 
   async panel(which) {
     try {
@@ -1568,7 +1741,7 @@ export class App {
     this.syncModes();
   }
 
-  /** The mode tabs (generate, compose, radio) are one group: exactly the active mode's tab shows as active, the others do not. */
+  /** The mode tabs (generate, radio) are one group: exactly the active mode's tab shows as active, the others do not. */
   syncModes() {
     const cur = activeMode(this.panels && this.panels.current, location.pathname);
     for (const [m, id] of Object.entries(MODE_TABS)) {
@@ -1596,11 +1769,13 @@ export class App {
 
   // ---- words on the page ---------------------------------------------------------------------------------------------------------
 
-  toast(msg, kind = 'info', detail) {
+  /** A toast: `msg`, then `detail`'s lines (a pre), or a `link` ({href, label}: opens in a new tab, and the toast stays longer). */
+  toast(msg, kind = 'info', detail, link) {
     if (this.record) return;
-    const t = h('div', { class: `toast ${kind}` }, trunc(msg), ...(detail && detail.length ? [h('pre', {}, trunc(detail.slice(0, 60).join('\n'), 4000))] : []));
+    const more = link && link.href ? [' ', h('a', { class: 'link', href: link.href, target: '_blank', rel: 'noopener' }, link.label || 'learn more')] : [];
+    const t = h('div', { class: `toast ${kind}` }, trunc(msg), ...more, ...(detail && detail.length ? [h('pre', {}, trunc(detail.slice(0, 60).join('\n'), 4000))] : []));
     this.el.toasts.append(t);
-    setTimeout(() => t.remove(), kind === 'error' ? 9000 : 5000);
+    setTimeout(() => t.remove(), kind === 'error' || more.length ? 9000 : 5000);
   }
 
   showError(e) {

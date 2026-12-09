@@ -8,7 +8,7 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 base=${1:-28100}
-groups=${2:-static,docs,examples,misc,fallback,p2,p3,cards,auth,compose,mcp,hub,render}
+groups=${2:-static,docs,examples,misc,fallback,p2,p3,cards,auth,admin,mcp,hub,render}
 REF=${REF:-$HOME/Workspace/.val-worktrees/beats-bitwrap-io/beatscript-serve-ref}
 OUT=${OUT:-$HOME/.cache/btwpair/report-$base}
 mkdir -p "$OUT"

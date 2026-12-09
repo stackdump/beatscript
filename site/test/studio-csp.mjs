@@ -10,11 +10,11 @@
 //   - no securitypolicyviolation, no console error, nothing fetched but the page's own files
 //   - the element checks its program (report.ok, report.cid), highlights it with the engine's colours, and the editor
 //     works inside the shadow root: typing an error lists it at its line:col, a click on it moves the caret there
-//   - outside an artifact, the notes say compose, store and library are not available, and their buttons are hidden
+//   - outside an artifact, the notes say store and library are not available, and their buttons are hidden
 //   - tools.call('check') and tools.call('fmt') work from page script
 //   - Play installs both decks (the composer exists, as player-csp.mjs checks), and Stop stops
-//   - with a stub window.claude installed before the module loads, whose use('sample') resolves to a fake namespace,
-//     the compose button appears, and Compose puts the stub's fenced program in the editor
+//   - with a stub window.claude installed before the module loads, whose use() resolves downloads and tts, the store and
+//     library buttons stay hidden (the studio calls no model: there is no compose button, tool or capability)
 //   - Render (audio=render) renders one pass and plays it (Web Audio: the CSP refuses blob: media, the one refusal
 //     allowed), the context running; the WAV and .beatscript exports fall back to an <a download> link to a blob
 //   - share gives a link on the configured site, and open(link) puts the same program (CID) back; generate loads a
@@ -25,9 +25,8 @@
 //   - the bridge: a parent page on another origin frames a studio with `bridge` and gets tools/list and tools/call
 //     answered over postMessage (only the bridged studio answers)
 //   - with the stub's downloads, .beatscript and WAV call downloads.save (a .beatscript.txt, a .wav.zip), and no link is offered
-//   - a studio that lists dictation and tts: without window.claude it has neither the mic nor the speaker; with the
-//     stub's, the mic is beside the compose prompt (a click calls start, onFinal's text lands in the prompt, a second
-//     click stops) and the speaker on the status line speaks the problems, naming their count
+//   - a studio that lists tts: without window.claude it has no speaker; with the stub's, the speaker on the status line
+//     speaks the problems, naming their count
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -48,25 +47,17 @@ execFileSync(process.execPath, [path.join(here, '..', 'studio', 'build.mjs'), '-
 
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' cdn.jsdelivr.net unpkg.com; connect-src 'self'";
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.json': 'application/json' };
-// a stand-in for a Claude artifact's runtime: only `use`, and only sample (a function, as sample.d.ts's), downloads,
-// dictation and tts resolve. Its sample answers a fenced program; its downloads records each save
+// a stand-in for a Claude artifact's runtime: only `use`, and only downloads and tts resolve. Its downloads records each save
 const STUB = `<script>
-  window.__used = []; window.__sampled = []; window.__saved = [];
-  const sample = Object.freeze(Object.assign(async (input) => { window.__sampled.push(typeof input === 'string' ? input.length : input.length + ' turns'); return { text: 'Here it is.\\n\\n\\x60\\x60\\x60btw\\n#! name: from the stub\\ntempo 120\\ndeck A: kick x ~ x ~\\n\\x60\\x60\\x60\\n', truncated: false }; }, { json: async () => ({}) }));
+  window.__used = []; window.__saved = [];
   const downloads = Object.freeze({ save: async ({ filename, data }) => { window.__saved.push({ filename, text: typeof data === 'string' ? data : null, bytes: typeof data === 'string' ? data.length : data.byteLength, head: data instanceof Uint8Array ? String.fromCharCode(data[0], data[1]) : null }); return { status: 'saved' }; } });
-  // dictation and tts as their d.ts shapes them: each call is recorded in __voice, and window.__fire(event, e) calls the
-  // page's handlers (dictation.partial, dictation.final, dictation.state, tts.state), as the platform would
+  // tts as its d.ts shapes it: each call is recorded in __voice, and window.__fire(event, e) calls the
+  // page's handlers (tts.state), as the platform would
   window.__voice = []; window.__spoken = [];
   const subs = {};
   window.__fire = (k, e) => (subs[k] || []).slice().forEach((fn) => fn(e));
   const on = (k) => (fn) => { (subs[k] = subs[k] || []).push(fn); return () => { subs[k] = subs[k].filter((x) => x !== fn); }; };
-  let heard = 'idle', said = 'idle', reading = null;
-  const dictation = Object.freeze({
-    start: async () => { window.__voice.push('dictation.start'); heard = 'listening'; window.__fire('dictation.state', { state: 'listening' }); },
-    stop: async () => { window.__voice.push('dictation.stop'); if (heard === 'idle') return; heard = 'idle'; window.__fire('dictation.state', { state: 'idle', reason: 'stopped' }); },
-    active: () => heard !== 'idle',
-    onPartial: on('dictation.partial'), onFinal: on('dictation.final'), onState: on('dictation.state'),
-  });
+  let said = 'idle', reading = null;
   // a reading lasts until stop(), which rejects it "stopped" as the platform does
   const tts = Object.freeze({
     speak: (text) => new Promise((resolve, reject) => { window.__voice.push('tts.speak'); window.__spoken.push(text); said = 'speaking'; reading = reject; window.__fire('tts.state', { state: 'speaking' }); }),
@@ -74,7 +65,7 @@ const STUB = `<script>
     active: () => said !== 'idle',
     onState: on('tts.state'),
   });
-  const granted = { sample, downloads, dictation, tts };
+  const granted = { downloads, tts };
   window.claude = Object.freeze({ use: async (name) => { window.__used.push(name); return granted[name] || null; } });
 </script>`;
 
@@ -171,14 +162,13 @@ try {
   await b.eval(`${el('studio')}.load(${JSON.stringify(r.text)})`);
   check((await report(b)).ok, 'the program put back checks again');
 
-  // outside an artifact: compose, store and library are not here, and the notes say so
+  // outside an artifact: store and library are not here, and the notes say so
   const f = await report(b, 'full');
   console.log(`# full: ${JSON.stringify({ notes: f.notes, buttons: f.buttons, tools: f.tools })}`);
   const said = (re) => f.notes.some((n) => n.status !== 'works' && re.test(`${n.what} ${n.message}`));
-  check(said(/sample|compose/i), 'the notes say compose (sample) is not available outside an artifact');
   check(said(/mcp|store|connector/i), 'the notes say store (mcp) is not available');
   check(said(/\bdb\b|library/i), 'the notes say the library (db) is not available');
-  check(!['compose', 'store', 'library', 'jam'].some((x) => f.buttons.includes(x)), `their buttons are hidden (${f.buttons.join(' ')})`);
+  check(!['store', 'library', 'jam'].some((x) => f.buttons.includes(x)), `their buttons are hidden (${f.buttons.join(' ')})`);
   check(f.buttons.includes('render') && f.buttons.includes('exportWav'), 'audio=render shows Render, and download shows the exports');
   const notesLine = await b.eval(`${el('full')}.shadowRoot.querySelector('.notes[part="notes"]').textContent`);
   check(notesLine.length > 0, `the notes line under the editor says it (${notesLine.slice(0, 100)}…)`);
@@ -318,12 +308,12 @@ try {
   const s3 = await report(b, 'set');
   check(s3.set.at === 1 && s3.playing && s3.text === T2, `when item 1 ends, item 2 plays (at ${s3.set.at}, playing ${s3.playing}, ${s3.state || 'no message'})`);
   await b.eval(`${el('set')}.stop()`);
-  // no window.claude: a studio that lists dictation and tts makes neither the mic nor the speaker
-  await addStudio(b, 'novoice', { capabilities: 'sample dictation tts' });
+  // no window.claude: a studio that lists tts makes no speaker
+  await addStudio(b, 'novoice', { capabilities: 'tts' });
   await ready(b, 'novoice');
   const nv = await report(b, 'novoice');
-  const nvEls = await b.eval(`!!(${shadow('novoice', 'button[part="dictate"]')} || ${shadow('novoice', 'button[part="speak"]')})`);
-  check(!nvEls && !nv.buttons.includes('dictate') && !nv.buttons.includes('speak'), `without the stubs, neither the mic nor the speaker exists (${nv.buttons.join(' ')})`);
+  const nvEls = await b.eval(`!!${shadow('novoice', 'button[part="speak"]')}`);
+  check(!nvEls && !nv.buttons.includes('speak'), `without the stubs, the speaker does not exist (${nv.buttons.join(' ')})`);
   const v3 = (await b.eval('window.__violations')).slice(v0).filter((x) => !/^blob/.test(x.blocked));
   check(v3.length === 0, `starter and set: no blocked request (${JSON.stringify(v3)})`);
   const e3 = b.errors().slice(e0).map((e) => e.text).filter((t) => !/blob:/.test(t));
@@ -348,34 +338,25 @@ try {
   const a1 = ans.filter((a) => a.data.id === 1);
   const a2 = ans.filter((a) => a.data.id === 2);
   const names = a1[0] && a1[0].data.result ? a1[0].data.result.tools.map((t) => t.name) : [];
-  check(a1.length === 1 && a1[0].origin === other.origin && names.includes('check') && !names.includes('compose'), `tools/list over postMessage, from the framed origin, answered once by the bridged studio only (${names.join(' ')})`);
+  check(a1.length === 1 && a1[0].origin === other.origin && names.includes('check') && !names.includes('compose') && !names.includes('repair'), `tools/list over postMessage, from the framed origin, answered once by the bridged studio only (${names.join(' ')})`);
   const res2 = a2[0] && a2[0].data.result;
   check(a2.length === 1 && res2 && !res2.isError && res2.structuredContent && res2.structuredContent.cid === r.cid, `tools/call check over postMessage answers the program's CID (${res2 && JSON.stringify(res2.structuredContent).slice(0, 60)}…)`);
 
-  // a stub window.claude: sample resolves, so compose appears (on both: compose is a default feature of a studio)
+  // a stub window.claude: downloads and tts resolve; store and library need mcp and db, so they stay hidden
   await b.goto(`${site.origin}/test/claude.html`);
   await ready(b, 'studio');
   await ready(b, 'full');
   const c = await report(b, 'full');
   const used = await b.eval('window.__used');
   console.log(`# claude: ${JSON.stringify({ buttons: c.buttons, tools: c.tools, used })}`);
-  check(used.includes('sample'), `the element asked claude.use('sample') (${used.join(' ')})`);
-  check(c.buttons.includes('compose') && !c.buttons.includes('store') && !c.buttons.includes('library'), `with sample, the compose button appears, and only it (${c.buttons.join(' ')})`);
-  check((await report(b)).buttons.includes('compose'), 'the default studio shows compose too');
-  check(c.tools.includes('compose'), `compose is an available tool (${c.tools.join(' ')})`);
+  check(used.includes('downloads') && !used.includes('sample'), `the element asked claude.use('downloads'), and never 'sample' (${used.join(' ')})`);
+  check(!c.buttons.includes('compose') && !c.buttons.includes('store') && !c.buttons.includes('library'), `with the stub, no compose, store or library button (${c.buttons.join(' ')})`);
+  check(!c.tools.includes('compose') && !c.tools.includes('repair'), `compose and repair are not tools (${c.tools.join(' ')})`);
   const v2 = await b.eval('window.__violations');
   check(v2.length === 0, `with the stub: no blocked request (${JSON.stringify(v2)})`);
   const e2 = b.errors().map((e) => e.text).filter((t) => !/blob:/.test(t));
   check(e2.length === 0, `with the stub: no console error (${e2.join('; ')})`);
 
-  // compose: the stub's fenced program reaches the editor, from one sample call
-  await clickIn(b, 'studio', 'button[part="compose"]');
-  await b.type('a short beat');
-  await clickIn(b, 'studio', '.panel button.tb');
-  await b.waitFor(`${el('studio')}.report.text.includes('from the stub')`, 10000).catch(() => false);
-  const cr = await report(b);
-  const sampled = await b.eval('window.__sampled');
-  check(cr.ok && cr.text.includes('#! name: from the stub') && sampled.length === 1, `Compose asks the stub's sample once and puts its program in the editor (${sampled.join(' ')} chars; ok ${cr.ok})`);
   // downloads: .beatscript and WAV go through downloads.save, and no link is offered
   await b.eval(`${el('studio')}.load(${JSON.stringify(r.text)})`);
   await clickIn(b, 'studio', 'button[part="exportBeatscript"]');
@@ -390,31 +371,15 @@ try {
   check(saved[1] && saved[1].filename === 'artifact-test-drums-and-a-melody.wav.zip' && saved[1].head === 'PK' && saved[1].bytes > 1000, `WAV renders and calls downloads.save with a zip (${saved[1] && `${saved[1].filename}, ${saved[1].bytes} bytes`})`);
   check(!linked && after.state === 'saved', `with downloads, no link is offered and it says saved (${after.state})`);
   const e4 = b.errors().map((e) => e.text).filter((t) => !/blob:/.test(t));
-  check(e4.length === 0, `compose and downloads: no console error (${e4.join('; ')})`);
+  check(e4.length === 0, `downloads: no console error (${e4.join('; ')})`);
 
-  // dictation and tts, with the stub's: the mic beside the compose prompt, the speaker on the status line
-  await addStudio(b, 'voice', { capabilities: 'sample dictation tts' });
+  // tts, with the stub's: the speaker on the status line
+  await addStudio(b, 'voice', { capabilities: 'tts' });
   await ready(b, 'voice');
   const vr = await report(b, 'voice');
   const usedV = await b.eval('window.__used');
-  check(usedV.includes('dictation') && usedV.includes('tts'), `the element asked claude.use('dictation') and use('tts') (${usedV.join(' ')})`);
-  check(vr.buttons.includes('dictate') && vr.buttons.includes('speak'), `with the stubs, the mic and the speaker appear (${vr.buttons.join(' ')})`);
-  await clickIn(b, 'voice', 'button[part="compose"]');
-  const beside = await b.eval(`(() => { const m = ${shadow('voice', '.panel button[part="dictate"]')}; return m && !m.hidden ? m.previousElementSibling.tagName : null; })()`);
-  check(beside === 'TEXTAREA', `the mic is beside the compose prompt (${beside})`);
-  await clickIn(b, 'voice', 'button[part="dictate"]');
-  await b.waitFor(`window.__voice.includes('dictation.start')`, 5000).catch(() => false);
-  const micOn = await b.eval(`${shadow('voice', 'button[part="dictate"]')}.getAttribute('aria-pressed')`);
-  check((await b.eval('window.__voice')).includes('dictation.start') && micOn === 'true', `a click on the mic calls start, and listening presses it (aria-pressed ${micOn})`);
-  await b.eval(`window.__fire('dictation.partial', { text: 'two ki' })`);
-  const guess = await b.eval(`${shadow('voice', '.panel .guess')}.textContent`);
-  await b.eval(`window.__fire('dictation.partial', { text: '' }); window.__fire('dictation.final', { text: 'two kicks' })`);
-  const prompt = await b.eval(`${shadow('voice', '.panel textarea')}.value`);
-  check(guess === 'two ki' && prompt === 'two kicks', `onPartial shows the live guess (${guess}), onFinal('two kicks') puts the text in the compose prompt (${prompt})`);
-  await clickIn(b, 'voice', 'button[part="dictate"]');
-  await b.waitFor(`window.__voice.includes('dictation.stop')`, 5000).catch(() => false);
-  const micOff = await b.eval(`${shadow('voice', 'button[part="dictate"]')}.getAttribute('aria-pressed')`);
-  check((await b.eval('window.__voice')).includes('dictation.stop') && micOff === 'false', `a second click on the mic calls stop, and idle releases it (aria-pressed ${micOff})`);
+  check(usedV.includes('tts') && !usedV.includes('dictation'), `the element asked claude.use('tts'), and never 'dictation' (${usedV.join(' ')})`);
+  check(vr.buttons.includes('speak') && !vr.buttons.includes('dictate'), `with the stub, the speaker appears and no mic (${vr.buttons.join(' ')})`);
   await b.eval(`${el('voice')}.load('tempo 120\\ndeck A: kick nonsense(\\n')`);
   const np = (await report(b, 'voice')).problems.length;
   await clickIn(b, 'voice', 'button[part="speak"]');
@@ -427,7 +392,7 @@ try {
   const spk = await b.eval(`${shadow('voice', 'button[part="speak"]')}.getAttribute('aria-pressed')`);
   check((await b.eval('window.__voice')).includes('tts.stop') && spk === 'false', `a second click on the speaker calls stop (aria-pressed ${spk})`);
   const e5 = b.errors().map((e) => e.text).filter((t) => !/blob:/.test(t));
-  check(e5.length === 0, `dictation and tts: no console error (${e5.join('; ')})`);
+  check(e5.length === 0, `tts: no console error (${e5.join('; ')})`);
 } finally {
   await b.close();
   site.s.close();

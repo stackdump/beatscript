@@ -46,6 +46,208 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": null,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.hihat",
+          "target": "A",
+          "role": "hihat",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.bass",
+          "target": "A",
+          "role": "bass",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.master",
+          "target": "master",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "ctl.A",
+          "target": "A",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 4,
+          "col": 9,
+          "end_line": 4,
+          "end_col": 21,
+          "span": {
+            "start": 89,
+            "end": 101,
+            "start16": 89,
+            "end16": 101
+          },
+          "text": "kick x ~ x ~",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 4,
+          "col": 24,
+          "end_line": 4,
+          "end_col": 44,
+          "span": {
+            "start": 104,
+            "end": 124,
+            "start16": 104,
+            "end16": 124
+          },
+          "text": "hihat x*8 vel=50..80",
+          "params": {
+            "vel": "50..80"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "",
+          "play": 0,
+          "start": 0,
+          "bars": 0,
+          "line": 4,
+          "col": 47,
+          "end_line": 4,
+          "end_col": 61,
+          "span": {
+            "start": 127,
+            "end": 141,
+            "start16": 127,
+            "end16": 141
+          },
+          "text": "bass f1 ~ f1 ~",
+          "params": {},
+          "placed": false
+        }
+      ],
+      "chips": [
+        {
+          "lane": "ctl.master",
+          "section": null,
+          "play": null,
+          "start": 0,
+          "line": 5,
+          "col": 1,
+          "end_line": 5,
+          "end_col": 40,
+          "span": {
+            "start": 142,
+            "end": 181,
+            "start16": 142,
+            "end16": 181
+          },
+          "text": "master: filter lp 300 -> 8000 over 8 bars",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": null,
+          "play": null,
+          "start": 0,
+          "line": 6,
+          "col": 1,
+          "end_line": 6,
+          "end_col": 41,
+          "span": {
+            "start": 182,
+            "end": 222,
+            "start16": 182,
+            "end16": 222
+          },
+          "text": "master: resonance 0.2 -> 0.8 over 4 bars",
+          "call": "resonance"
+        },
+        {
+          "lane": "ctl.A",
+          "section": null,
+          "play": null,
+          "start": 0,
+          "line": 7,
+          "col": 1,
+          "end_line": 7,
+          "end_col": 37,
+          "span": {
+            "start": 223,
+            "end": 259,
+            "start16": 223,
+            "end16": 259
+          },
+          "text": "deck A: level 0.2 -> 0.9 over 4 bars",
+          "call": "level"
+        },
+        {
+          "lane": "ctl.master",
+          "section": null,
+          "play": null,
+          "start": 16,
+          "bars": 4,
+          "line": 8,
+          "col": 1,
+          "end_line": 8,
+          "end_col": 44,
+          "span": {
+            "start": 260,
+            "end": 303,
+            "start16": 260,
+            "end16": 303
+          },
+          "text": "at bar 16 for 4 bars: master: filter hp 600",
+          "call": "filter"
+        },
+        {
+          "lane": "ctl.master",
+          "section": null,
+          "play": null,
+          "start": 0,
+          "every": 8,
+          "line": 9,
+          "col": 1,
+          "end_line": 9,
+          "end_col": 49,
+          "span": {
+            "start": 304,
+            "end": 352,
+            "start16": 304,
+            "end16": 352
+          },
+          "text": "every 8 bars: master: delay 0.3 -> 0 over 2 bars",
+          "call": "delay"
+        }
+      ]
+    },
     "expanded_cid": "z4EBG9jCXFgptZ2bU4DDE5v5hiuqHuvGxXTrG1KEySHPGxt2Ykn"
   },
   "fmt": {

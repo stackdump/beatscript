@@ -1,6 +1,6 @@
 # The engine side: calling the generator (`gen@v`), pinning, eject and provenance
 
-Roadmaps 6668 (load seeded-pure generated tracks by reference), 6670 (BeatScript's FFI to beats.bitwrap), 6680 (recipe and
+Roadmaps 6668 (load seeded-pure generated tracks by reference), 6670 (BeatScript's FFI to the beats generator), 6680 (recipe and
 expanded CIDs). Built on `spec/gen-reference`. The short reference is BEATSCRIPT.md, "Two halves: structure and engine" and "Call the
 generator: `gen@v`"; this note has the decisions and what is left. It also has `seed@2`, seeds v2: the beats generator's track
 with its genre's swing ("`seed@2`: seeds with their swing").
@@ -20,7 +20,7 @@ line a control call; a generator's result feeds the parts (a pattern, a section)
 gen@2 GENRE seed=N [bpm=B] [key=K] [length=short|standard|long] [section=NAME] [part=ROLE]
 ```
 
-**Which generator.** The seeded generator, `beatscript_api::generate`: the one beatscript.app's compose panel runs as "seeded, no
+**Which generator.** The seeded generator, `beatscript_api::generate`: the one beatscript.app's generate panel runs as "seeded, no
 model", the MCP `generate` tool, `POST /api/generate`. It already shipped versioned (`#! generator: seeded@1`, then
 `seeded@2` on 2026-11-22, which wrote chords as Roman numerals). `gen@N` is `seeded@N`, and its params are seeded's own
 (`seed`, `bpm`, `key`, `length`), so nothing is invented. `seed(...)` is a different generator (the beats sequencer's `compose`,

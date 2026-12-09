@@ -16,7 +16,7 @@ is the one list of fingerprints in the repo (embedded with `include_bytes!`). Ch
 - `-assetlinks-file` / `BEATSCRIPT_ASSETLINKS_FILE` is an explicit override (read on each request, refused at start if it
   is not JSON). **Leave it unset in production**: a file on the host would shadow the repo's list, which is how Play came
   to report "Domain ownership not verified" (the host file had one fingerprint).
-- **Removing the variable from `~/.env-services/btw-bitwrap` is not enough.** `~/services` sources that file into the
+- **Removing the variable from `~/.env-services/btw-bitwrap` (the env file's name on the host) is not enough.** `~/services` sources that file into the
   service's long-lived tmux window shell with `set -a; . file`, which adds and overwrites but never unsets, so
   `restart` kept the old `BTW_ASSETLINKS_FILE` and the "fixed" deploy of 2026-11-26 changed nothing. Unset it in the
   window (`tmux send-keys -t servers:beatscript 'unset BTW_ASSETLINKS_FILE' Enter`) and restart, or run
@@ -37,23 +37,14 @@ is the one list of fingerprints in the repo (embedded with `include_bytes!`). Ch
 
 ## Hosts
 
-The app claims three hosts and each must serve the file itself with a 200 (Play verifies each domain separately):
-
-| Host | Served by | How |
-|---|---|---|
-| `beatscript.app` | nginx -> `btw_front` (beatscript-serve) | the static-file regex location proxies `.json` |
-| `btw.bitwrap.io` | nginx -> `btw_front` | `include snippets/beatscript-assetlinks.conf`: an exact-match location above the `location /` that 301s every page |
-| `beats.bitwrap.io` | nginx (the beats-bitwrap-io app on :8089 has no such route) | the same include: an exact-match location proxying to `btw_front` |
-
-`nginx/assetlinks.snippet.conf` is the snippet. `site/deploy/deploy.sh nginx-assetlinks` installs it, reinstalls the
-btw.bitwrap.io vhost (`nginx/btw.bitwrap.io.redirect.conf` includes it) and adds the one include line to
-beats.bitwrap.io's vhost (certbot owns that file, so it is edited in place, once; backups `*.bak.assetlinks-<stamp>`),
-`nginx -t`, reload, and restores both files if `nginx -t` fails.
+The app claims one host, `beatscript.app`, served by nginx -> `btw_front` (beatscript-serve): the static-file regex
+location proxies `.json`. The app no longer claims the old bitwrap.io hosts (2026-12-05), so nothing here sets up or
+patches their vhosts.
 
 ## Check
 
 ```
-site/deploy/deploy.sh verify-assetlinks                          # the three hosts: 200, application/json, no redirect, 4 fingerprints; no env override; exits nonzero on a miss
+site/deploy/deploy.sh verify-assetlinks                          # beatscript.app: 200, application/json, no redirect, 4 fingerprints; no env override; exits nonzero on a miss
 curl -sI https://beatscript.app/.well-known/assetlinks.json     # 200, content-type: application/json
 curl -s "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://beatscript.app&relation=delegate_permission/common.handle_all_urls"
 adb shell pm get-app-links app.beatscript                        # beatscript.app: verified

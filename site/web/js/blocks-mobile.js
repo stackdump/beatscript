@@ -99,9 +99,16 @@ export class MobileBlocks {
       const head = h('span', { class: 'blk-row-head' }, r.head || r.kind);
       const main = h('button', { type: 'button', class: 'blk-row-main', 'aria-label': `${r.label || r.kind}. Open to edit` }, head);
       for (const st of r.strips) {
-        const strip = h('span', { class: 'blk-strip', 'aria-hidden': 'true' });
+        // a call's values are chips with their parameter's name over the value (`drop` / `0.4`: blocks-params.js); a pattern's
+        // steps are cells, lit or not
+        const named = Array.isArray(st.params) && st.params.length === st.cells.length;
+        const strip = h('span', { class: `blk-strip${named ? ' blk-params' : ''}`, 'aria-hidden': 'true' });
         if (st.part) strip.append(h('b', { class: 'blk-strip-part' }, st.part));
-        for (const c of st.cells) { const t = c.on && c.label !== 'x' ? c.label : ''; strip.append(h('i', { class: `blk-cell${c.on ? ' on' : ''}${t.length > 2 ? ' lg' : ''}` }, t)); }
+        st.cells.forEach((c, k) => {
+          if (named) { strip.append(h('i', { class: `blk-param${st.params[k] ? '' : ' bare'}` }, st.params[k] ? h('small', {}, st.params[k]) : null, h('span', {}, c.label))); return; }
+          const t = c.on && c.label !== 'x' ? c.label : '';
+          strip.append(h('i', { class: `blk-cell${c.on ? ' on' : ''}${t.length > 2 ? ' lg' : ''}` }, t));
+        });
         main.append(strip);
       }
       const more = h('button', { type: 'button', class: 'blk-row-more', 'aria-label': `Actions for ${r.head || r.kind}`, 'aria-haspopup': 'menu' }, h('span', { 'aria-hidden': 'true' }, '⋮'));

@@ -41,18 +41,18 @@ pub const SUGAR: [(&str, &str); 14] = [
 /// section as they did before the extensions, and the places where the language reads them as syntax are told apart by
 /// position (`reserved`, `prepass`; docs/BEATSCRIPT.md "Decisions"). A feature that adds a word adds it here, and to
 /// [`EXT_RESERVED`] only if it starts a construct that a name could not be told from.
-pub const EXT_WORDS: [&str; 65] = [
+pub const EXT_WORDS: [&str; 68] = [
     "stack", "then", "silence", "wire", "assert", "sing", "duck", "under", "mix", "choose", "maybe", "weights", "deg", "lfo", "sine", "tri", "square", "saw", "exp", "log", "step", "beat", "beats", "in", "out", "ends", "period",
     "length", "knob", "pad", "fader", "held", "min", "max", "and", "or", "not", "voice-lead", "voice", "genre", "tags", "replay", "test", "eq", "attack", "release", "center", "depth", "phase", "tempo", "s-curve", "linear", "emit", "chords", "drums", "rhythm", "pattern", "set", "until", "drive",
-    "never", "beside", "during", "station", "forms",
+    "never", "beside", "during", "station", "forms", "album", "by", "note",
 ];
 /// The words of the extensions that stay reserved: each starts a construct (`stack(`, `choose [`, `lfo sine`, `wire a.out`,
 /// `assert ...`, `sing "..."`, `emit ...`, an operator of a guard) that a name in its place could not be told from.
 pub const EXT_RESERVED: [&str; 17] = ["stack", "then", "silence", "wire", "assert", "sing", "under", "choose", "maybe", "deg", "lfo", "and", "or", "not", "voice-lead", "s-curve", "emit"];
 /// Every word that can start a statement: what a typo at the start of a line is compared with.
-pub const STATEMENT_WORDS: [&str; 29] = [
+pub const STATEMENT_WORDS: [&str; 30] = [
     "tempo", "swing", "key", "let", "def", "repeat", "section", "arrange", "end", "loop", "sample", "use", "set", "wire", "assert", "evolve", "import", "deck", "master", "every", "on", "at", "after", "before", "do", "launch",
-    "control", "station", "macro",
+    "control", "station", "macro", "album",
 ];
 pub const KEY_VERBS: [&str; 6] = ["status", "detect", "set", "lock", "tempo", "compat"];
 /// What the control deck takes, after `control:` (docs/beatscript/ext-control.md): the engine calls that take no target.
@@ -265,19 +265,31 @@ fn parse_depth(src: &str, env: &Env, depth: usize) -> Parsed {
     let mut plays = Vec::new();
     for st in &mut stmts {
         let StmtKind::Set(block) = &mut st.kind else { continue };
-        for it in &mut block.items {
+        let album = block.album.is_some();
+        for (n, it) in block.items.iter_mut().filter(|i| !matches!(i, SetItem::Mix(_))).enumerate() {
             let SetItem::Play(pl) = it else { continue };
             // (a generator call is a track the set's check resolves: the call is its own pin)
             if crate::gen::is_call_word(&pl.what.text) {
                 continue;
             }
+            // an album pinned by CID plays on without a track this host has no text for: the CID is the pin, so the album is the
+            // same album here and where the track is (check says so; a name that matches nothing is still an error, as in a set)
+            let missing = |pl: &mut PlayItem, diagnostics: &mut Vec<Diagnostic>| {
+                pl.missing = true;
+                diagnostics.push(
+                    Diagnostic::warning(pl.what.span, format!("track {} ({}) is not here: the album plays on without it", n + 1, djengine::rights::short_cid(&pl.what.text)))
+                        .help("open the album where that program is saved, or from a link that carries it"),
+                );
+            };
             match &env.snippets {
+                None if album && crate::album::is_full_cid(&pl.what.text) => missing(pl, &mut diagnostics),
                 None => diagnostics.push(Diagnostic::error(pl.what.span, "there are no saved programs here to play").help("a set plays programs from the app's store (`btw save` first)")),
                 Some(snips) => match snips.resolve(&pl.what.text) {
                     Ok((cid, text)) => {
                         pl.what.text = cid.clone();
                         plays.push(Played { cid, text, span: pl.span });
                     }
+                    Err(_) if album && crate::album::is_full_cid(&pl.what.text) => missing(pl, &mut diagnostics),
                     Err(e) => diagnostics.push(Diagnostic::error(pl.what.span, e).help("`btw list` shows the saved programs; `play` takes a name, a CID or the end of one")),
                 },
             }
@@ -418,6 +430,10 @@ pub(crate) fn is_syntax_here(w: &str, toks: &[Token], i: usize, out: &[Token], i
         "mix" => next == Some(&Tok::LBrace) || (matches!(next, Some(Tok::Num { .. })) && matches!(prev, None | Some(Tok::Newline | Tok::LBrace))),
         // `set {` at the start of a statement, and an `until` on a set's `play` line
         "set" => next == Some(&Tok::LBrace) && matches!(prev, None | Some(Tok::Newline)),
+        // `album "Title" by "Artist" {` and the album's `note "..."` line (an album is a set with a head)
+        "album" => matches!(next, Some(Tok::Str(_))) && matches!(prev, None | Some(Tok::Newline)),
+        "by" => matches!(prev, Some(Tok::Str(_))) && line_starts_with(out, "album"),
+        "note" => matches!(next, Some(Tok::Str(_))) && matches!(prev, None | Some(Tok::Newline | Tok::LBrace)),
         // `station {` at the start of a statement, and its `forms` line (station.rs)
         "station" => next == Some(&Tok::LBrace) && matches!(prev, None | Some(Tok::Newline)),
         "forms" => matches!(prev, None | Some(Tok::Newline | Tok::LBrace)) && matches!(next, Some(Tok::Word(_))),
@@ -492,7 +508,7 @@ fn prepass(toks: Vec<Token>, src: &str, env: &Env, depth: usize, diags: &mut Vec
             }
         }
         // a scalar let
-        if at_start && brace == 0 && matches!(&t.tok, Tok::Word(w) if w == "let") {
+        if at_start && brace == 0 && matches!(&t.tok, Tok::Word(w) if w == "let") && !crate::audio::is_audio_let(&toks[i..]) {
             // a let of a number and a unit (`let atk = 5ms`): put in place as both tokens
             if let (Some(Token { tok: Tok::Word(name), span: nspan }), Some(Token { tok: Tok::Eq, .. }), Some(num @ Token { tok: Tok::Num { .. }, .. }), Some(unit @ Token { tok: Tok::Unit(_), .. })) = (toks.get(i + 1), toks.get(i + 2), toks.get(i + 3), toks.get(i + 4)) {
                 let ends = matches!(toks.get(i + 5).map(|t| &t.tok), None | Some(Tok::Newline | Tok::Eof));
@@ -1111,6 +1127,12 @@ impl<'a> Parser<'a> {
                 self.bump();
                 let name = self.word("a name for the value")?;
                 self.expect(Tok::Eq, "`=`")?;
+                // `let eden = stems "sha256:..." bpm 133.47 key dm`: an audio value (audio.rs)
+                if (self.word_is("stems") || self.word_is("audio")) && matches!(self.peek_n(1), Tok::Str(_)) {
+                    let d = self.audio_value(name)?;
+                    self.end_of_statement()?;
+                    return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Sample(d) });
+                }
                 // F10: `let both = stack(a, b)` names a composition of sections (algebra.rs)
                 if self.sexpr_next() {
                     let expr = self.sexpr()?;
@@ -1246,7 +1268,7 @@ impl<'a> Parser<'a> {
                 self.expect_word("as")?;
                 let name = self.sample_name()?;
                 let otherwise = self.sample_else()?;
-                StmtKind::Sample(SampleDecl { kind: SampleKind::Loop, name, src, license: None, otherwise })
+                StmtKind::Sample(SampleDecl { kind: SampleKind::Loop, name, src, license: None, otherwise, meta: AudioMeta::default() })
             }
             // `loop` alone: the song starts again at its end; `loop 4 beats` / `loop off` is a deck's (its line says which deck)
             "loop" if !(matches!(self.peek_n(1), Tok::Num { .. } | Tok::Minus | Tok::LParen) || matches!(self.peek_n(1), Tok::Word(w) if w == "off")) => {
@@ -1257,6 +1279,30 @@ impl<'a> Parser<'a> {
                 self.bump();
                 let name = self.sample_name()?;
                 self.expect_word("from")?;
+                // `sample hey from say "hands up" voice=easton`: a spoken sample (say.rs). `say` is no reserved word: it is the
+                // source only right after `from` and before a quoted text
+                if self.word_is("say") && matches!(self.peek_n(1), Tok::Str(_)) {
+                    self.bump();
+                    let text = match self.peek().clone() {
+                        Tok::Str(text) => {
+                            let span = self.bump().span;
+                            Word { text, span }
+                        }
+                        _ => unreachable!("just checked"),
+                    };
+                    let mut params = Vec::new();
+                    while matches!(self.peek(), Tok::Word(_)) && self.peek_n(1) == &Tok::Eq {
+                        params.push(self.param()?);
+                    }
+                    return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Say(SayDecl { name, text, params }) });
+                }
+                // `sample hook from ace "happy rave" bars=8`, `sample v2 from ace remix hook "darker" strength=0.6`: a generated
+                // sample (ace.rs). `ace` is no reserved word either: it is the source only before a quoted prompt or a mode
+                if self.word_is("ace") && (matches!(self.peek_n(1), Tok::Str(_)) || matches!(self.peek_n(1), Tok::Word(w) if crate::ace::MODES.contains(&w.as_str()))) {
+                    self.bump();
+                    let decl = self.ace_decl(name)?;
+                    return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Ace(decl) });
+                }
                 let src = match self.peek().clone() {
                     Tok::Str(text) => {
                         let span = self.bump().span;
@@ -1274,11 +1320,38 @@ impl<'a> Parser<'a> {
                     license = Some(w);
                 }
                 let otherwise = self.sample_else()?;
-                StmtKind::Sample(SampleDecl { kind: SampleKind::Sample, name, src, license, otherwise })
+                StmtKind::Sample(SampleDecl { kind: SampleKind::Sample, name, src, license, otherwise, meta: AudioMeta::default() })
             }
             "set" if matches!(self.peek_n(1), Tok::LBrace) => {
                 self.bump();
-                let block = self.set_block(start)?;
+                let block = self.set_block(start, None)?;
+                return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Set(block) });
+            }
+            // `album "Title" [by "Artist"] { ... }`: a set with a head (set.rs, docs/beatscript/album.md); `album` alone names
+            // nothing, so a let, a def or a section called `album` is read as it always was
+            "album" if matches!(self.peek_n(1), Tok::Str(_)) => {
+                self.bump();
+                let Tok::Str(title) = self.peek().clone() else { unreachable!() };
+                let tspan = self.bump().span;
+                if title.trim().is_empty() {
+                    return Err(Diagnostic::error(tspan, "an album's title is empty").help("album \"Night Bus\" by \"Someone\" {"));
+                }
+                let mut artist = None;
+                if self.word_is("by") {
+                    self.bump();
+                    match self.peek().clone() {
+                        Tok::Str(a) if !a.trim().is_empty() => {
+                            self.bump();
+                            artist = Some(a);
+                        }
+                        _ => return Err(self.expected(&["the artist, in quotes"], &format!("`by` names the artist in quotes, found {}", self.found())).help("album \"Night Bus\" by \"Someone\" {")),
+                    }
+                }
+                let head = AlbumHead { title, artist, note: None, span: start.to(self.prev_span()) };
+                if self.peek() != &Tok::LBrace {
+                    return Err(self.expected(&["`{`", "`by`"], &format!("an album's tracks are in `{{ }}`, found {}", self.found())).help("album \"Night Bus\" by \"Someone\" {\n  play my-track\n}"));
+                }
+                let block = self.set_block(start, Some(head))?;
                 return Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Set(block) });
             }
             "station" if matches!(self.peek_n(1), Tok::LBrace) => {
@@ -1297,7 +1370,15 @@ impl<'a> Parser<'a> {
                     return Err(self.expected(&["`at bar N`"], &format!("a cue point says where it is, found {}", self.found())).help(format!("cue {}.{} at bar 32 beat 2", source.text, name.text)));
                 }
                 self.bump();
-                let (at, _) = self.pos()?;
+                // `cue eden.verse at 86.077s`: seconds into the file (an audio value's), or bars of the source's grid
+                let at = match self.time_part() {
+                    Some(secs) if matches!(self.peek_n(1), Tok::Unit(u) if u == "s") => {
+                        let n = self.bump();
+                        let u = self.bump();
+                        CueAt::Secs(Num::lit(secs, false, n.span.to(u.span)))
+                    }
+                    _ => CueAt::Pos(self.pos()?.0),
+                };
                 StmtKind::Cue(CueDecl { source, name, at })
             }
             "use" => {
@@ -1383,10 +1464,21 @@ impl<'a> Parser<'a> {
         Ok(Stmt { span: start.to(self.prev_span()), kind: StmtKind::Launch(LaunchStmt { scene, pad, pad_span: pad_at.to(close), quantum }) })
     }
 
-    /// `{ play X [until W]  mix N bars with T [, tempo A -> B] ... }` (the `set` is read).
-    fn set_block(&mut self, start: Span) -> R<SetBlock> {
+    /// A string at the end of a track's line: its note (an album's, or a set's).
+    fn track_note(&mut self) -> Option<String> {
+        if let Tok::Str(n) = self.peek().clone() {
+            self.bump();
+            return Some(n);
+        }
+        None
+    }
+
+    /// `{ play X [until W] ["note"]  mix N bars with T [, tempo A -> B] ... }` (the `set` is read), or an album's block (its
+    /// head is read, and its first line may be its `note "..."`).
+    fn set_block(&mut self, start: Span, mut album: Option<AlbumHead>) -> R<SetBlock> {
+        let what = if album.is_some() { "album" } else { "set" };
         self.expect(Tok::LBrace, "`{`")?;
-        let mut items = Vec::new();
+        let mut items: Vec<SetItem> = Vec::new();
         loop {
             while self.peek() == &Tok::Newline {
                 self.at += 1;
@@ -1396,7 +1488,17 @@ impl<'a> Parser<'a> {
                     self.bump();
                     break;
                 }
-                Tok::Eof => return Err(Diagnostic::error(start, "the `{` of this `set` is never closed")),
+                Tok::Eof => return Err(Diagnostic::error(start, format!("the `{{` of this `{what}` is never closed"))),
+                Tok::Word(w) if w == "note" && matches!(self.peek_n(1), Tok::Str(_)) => {
+                    let nspan = self.bump().span;
+                    let Some(text) = self.track_note() else { unreachable!() };
+                    match album.as_mut() {
+                        None => return Err(Diagnostic::error(nspan, "a `note` line is an album's note: a set's tracks take a note at the end of their line").help("play my-track \"why it is here\"")),
+                        Some(_) if !items.is_empty() => return Err(Diagnostic::error(nspan, "the album's `note` is the first line of the album").help("album \"Night Bus\" {\n  note \"what it is\"\n  play my-track\n}")),
+                        Some(h) if h.note.is_some() => return Err(Diagnostic::error(nspan, "an album has one `note`: join the two")),
+                        Some(h) => h.note = Some(text),
+                    }
+                }
                 Tok::Word(w) if w == "play" => {
                     let istart = self.bump().span;
                     let what = match self.peek().clone() {
@@ -1411,7 +1513,8 @@ impl<'a> Parser<'a> {
                         let us = self.bump().span;
                         until = Some(self.until_when(us)?);
                     }
-                    items.push(SetItem::Play(PlayItem { what, until, span: istart.to(self.prev_span()) }));
+                    let note = self.track_note();
+                    items.push(SetItem::Play(PlayItem { what, until, note, missing: false, span: istart.to(self.prev_span()) }));
                 }
                 Tok::Word(w) if w == "mix" => {
                     let istart = self.bump().span;
@@ -1440,18 +1543,19 @@ impl<'a> Parser<'a> {
                         let us = self.bump().span;
                         until = Some(self.until_when(us)?);
                     }
-                    items.push(SetItem::Next(NextItem { step, until, span: istart.to(self.prev_span()) }));
+                    let note = self.track_note();
+                    items.push(SetItem::Next(NextItem { step, until, note, span: istart.to(self.prev_span()) }));
                 }
                 other => {
                     let _ = other;
-                    return Err(self.expected(&["`play`", "`mix`", "`next`", "`}`"], &format!("a set holds `play`, `mix` and `next` lines, found {}", self.found())));
+                    return Err(self.expected(&["`play`", "`mix`", "`next`", "`}`"], &format!("{} holds `play`, `mix` and `next` lines, found {}", if album.is_some() { "an album" } else { "a set" }, self.found())));
                 }
             }
             if !matches!(self.peek(), Tok::Newline | Tok::RBrace | Tok::Eof) {
                 return Err(self.expected(&["the end of the line"], &format!("expected the end of the line, found {}", self.found())));
             }
         }
-        Ok(SetBlock { items })
+        Ok(SetBlock { items, album })
     }
 
     /// `seed=+N` or `seed=~`: the step from a track to the next (`next` in a set or a station).
@@ -1523,7 +1627,7 @@ impl<'a> Parser<'a> {
     }
 
     /// The seconds the number at the cursor is, when its unit (`h`, `m`, `s`) touches it: `20m` is 1200.
-    fn time_part(&self) -> Option<f64> {
+    pub(crate) fn time_part(&self) -> Option<f64> {
         let (Token { tok: Tok::Num { value, .. }, span: n }, Token { tok: Tok::Unit(u), span: us }) = (self.toks.get(self.at)?, self.toks.get(self.at + 1)?) else { return None };
         let unit = match u.as_str() {
             "h" => 3600.0,
@@ -1631,6 +1735,47 @@ impl<'a> Parser<'a> {
     }
 
     /// `else VOICE`, when there.
+    /// The rest of `sample NAME from ace ...` after `ace`: `[MODE SOURCE] ["PROMPT"] {name=value} [else NAME]` (ace.rs). A
+    /// source is a sample's name, `section NAME` or `deck A`; a param's value may be quoted (`lyrics="..."`, `pin="sha256:..."`).
+    pub(crate) fn ace_decl(&mut self, name: Word) -> R<AceDecl> {
+        let (mut mode, mut source) = (None, None);
+        if let Tok::Word(w) = self.peek().clone() {
+            let span = self.bump().span;
+            mode = Some(Word { text: w, span });
+            let what = self.word("what to make it from: a sample of this program, `section NAME` or `deck A`")?;
+            source = Some(match what.text.as_str() {
+                "section" if matches!(self.peek(), Tok::Word(_)) => AceSource::Section(self.word("a section's name")?),
+                "deck" if matches!(self.peek(), Tok::Word(_)) => AceSource::Deck(self.word("a deck: A or B")?),
+                _ => AceSource::Sample(what),
+            });
+        }
+        let prompt = match self.peek().clone() {
+            Tok::Str(text) => {
+                let span = self.bump().span;
+                Some(Word { text, span })
+            }
+            _ => None,
+        };
+        let (mut params, mut strings) = (Vec::new(), Vec::new());
+        while matches!(self.peek(), Tok::Word(w) if w != "else") && self.peek_n(1) == &Tok::Eq {
+            if let Tok::Str(text) = self.peek_n(2).clone() {
+                let key = self.word("a parameter name")?;
+                self.bump();
+                let span = self.bump().span;
+                strings.push((key, Word { text, span }));
+            } else {
+                params.push(self.param()?);
+            }
+        }
+        let otherwise = if self.word_is("else") {
+            self.bump();
+            Some(self.word("another sample of this program to play while this one is not ready")?)
+        } else {
+            None
+        };
+        Ok(AceDecl { name, mode, source, prompt, params, strings, otherwise })
+    }
+
     pub(crate) fn sample_else(&mut self) -> R<Option<Word>> {
         if self.word_is("else") {
             self.bump();
@@ -1903,12 +2048,30 @@ impl<'a> Parser<'a> {
             let body = self.control_deck_body(head)?;
             return Ok(Line { when, hold, target: None, control: Some(head), body, guard: None });
         }
+        // X2: `row: clip NAME ...`, an audio placement on the loop row (head: a word `row` before a colon, where a target goes)
+        if self.row_head_next() {
+            if let Some((_, sp)) = target {
+                return Err(two_heads(self.span(), sp.text(self.src)));
+            }
+            let c = self.clip_call()?;
+            return Ok(Line { when, hold, target: None, control: None, body: Body::Action(Action::Clip(c)), guard: None });
+        }
         if let Some(body) = self.mixmoves_body(target.map(|(_, sp)| sp))? {
             return Ok(Line { when, hold, target, control: None, body, guard: None });
         }
         if self.word_is("sing") {
             let s = self.sing_call()?;
             return Ok(Line { when, hold, target, control: None, body: Body::Sing(s), guard: None });
+        }
+        // `deck A: eden vocals @verse`: a deck plays an audio value (audio.rs). A word no part, action, call or `do` starts, after a
+        // deck's head, is an audio value's name when the program declares it or what follows it is a play's (a stem, a cue, the end):
+        // the lowering says so if it is not one. Anything else (`deck A: kcik x ~ x ~`) is a misspelt part or action, and is
+        // reported as one, with its respelling
+        if let (Some((Target::Deck(_), _)), Tok::Word(w)) = (&target, self.peek()) {
+            if crate::audio::starts_play(w) && self.peek_n(1) != &Tok::LParen && self.reads_as_play(w) {
+                let a = self.audio_play()?;
+                return Ok(Line { when, hold, target, control: None, body: Body::Audio(a), guard: None });
+            }
         }
         // (F10: `stack(kick ..., snare ...)`, `then(...)` and `silence` over parts start a part line too)
         // (a `stack(` or `then(` with no `deck A:` before it, and no part or `stack` inside, is a call of a def of that name;
@@ -1920,9 +2083,14 @@ impl<'a> Parser<'a> {
                 return Err(Diagnostic::error(self.span(), format!("`{}` is a part, and a part needs a deck", self.peek().describe().trim_matches('`')))
                     .help("deck A: kick x ~ x ~"));
             };
-            if let Some((_, ws)) = &when {
-                return Err(Diagnostic::error(*ws, "a pattern plays all the time: a time word cannot hold a part")
-                    .help("use `<a b>` to change over the bars, a `section` to change the pattern over the song, and a `deck A:` line with no time word"));
+            // X1 (docs/BEATSCRIPT.md, "Placed parts"): a part line takes `at POS [for DUR]:`, a literal span inside its section.
+            // Every other time word still cannot hold a part: a pattern plays all the time it is there.
+            if let Some((w, ws)) = &when {
+                if !matches!(w, When::At(_) | When::AtPos(_)) {
+                    let msg = if matches!(w, When::Now) { "a part's span starts with `at`: `for` alone has no start" } else { "a pattern plays all the time: a time word cannot hold a part" };
+                    return Err(Diagnostic::error(*ws, msg)
+                        .help("a part takes `at bar N for M bars:` (a literal span inside its section); use `<a b>` to change over the bars, a `section` to change the pattern over the song, and a `deck A:` line with no time word to play all the time"));
+                }
             }
             let parts = self.parts()?;
             return Ok(Line { when, hold, target, control: None, body: Body::Parts(parts), guard: None });
@@ -1936,7 +2104,9 @@ impl<'a> Parser<'a> {
                 let d = self.do_call(true)?;
                 return Ok(Line { when, hold, target, control: None, body: Body::Do(d), guard: None });
             }
-            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(w == "drive" && target.is_some()) {
+            // (after a target, `drive`, `jump` and `loop` are a deck's actions, whose amount may open with `(`: `deck B: jump (1 + 1) beats`;
+            // a call takes no target, so they are never one there)
+            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "jump" | "loop") && target.is_some()) {
                 let name = self.word("a def's name")?;
                 self.bump();
                 let mut args: Vec<Vec<Token>> = Vec::new();
@@ -1994,6 +2164,45 @@ impl<'a> Parser<'a> {
         }
         let action = self.action()?;
         Ok(Line { when, hold, target, control: None, body: Body::Action(action), guard: None })
+    }
+
+    /// Is the next thing the loop row's head, `row:` (X2)? `row` is no reserved word: it is the head only before a colon in the
+    /// place a target takes, so a section, a let or a def may be named `row`.
+    pub(crate) fn row_head_next(&self) -> bool {
+        self.word_is("row") && self.peek_n(1) == &Tok::Colon
+    }
+
+    /// `row: clip NAME [param=value ...]` (X2): the sample's name, then `crop=A..B`, `gain=`, `fade=`, `route=`, read as a part's
+    /// params are and checked where the line is lowered (compile.rs `clip_effect`).
+    fn clip_call(&mut self) -> R<ClipCall> {
+        let s = self.span();
+        self.bump();
+        self.bump();
+        if !self.word_is("clip") {
+            return Err(self.expected(&["clip"], &format!("`row:` holds an audio placement, `clip NAME`, found {}", self.found())).help("row: clip vox_a crop=32..64 route=vocoder"));
+        }
+        self.bump();
+        let head = s.to(self.prev_span());
+        let name = self.word("the name of a `sample` or `loop` of this program")?;
+        // `row: clip hey x ~ ~ ~ x ~ x ~`: a step pattern (a spoken sample's; compile.rs says so of any other)
+        let pattern = if self.starts_atom() { Some(self.seq()?) } else { None };
+        let mut params = Vec::new();
+        while matches!(self.peek(), Tok::Word(w) if w != "when") && self.peek_n(1) == &Tok::Eq {
+            // `fade=10ms`: a number with its unit is the word the registry's `fade` takes
+            if self.word_is("fade") && matches!(self.peek_n(2), Tok::Num { .. }) && matches!(self.peek_n(3), Tok::Unit(u) if u == "ms") {
+                let key = self.word("a parameter name")?;
+                self.bump();
+                let n = self.bump();
+                let u = self.bump();
+                let text = format!("{}ms", n.span.text(self.src));
+                let value = ParamValue::Word(Word { text, span: n.span.to(u.span) });
+                let span = key.span.to(u.span);
+                params.push(Param { span, name: key, value });
+                continue;
+            }
+            params.push(self.param()?);
+        }
+        Ok(ClipCall { head, name, pattern, params })
     }
 
     /// Is the next thing the control deck's head, `control:`? `control` is no reserved word: it is the head only before a
@@ -2643,18 +2852,21 @@ impl<'a> Parser<'a> {
             // `deck A: mute vocals`, `unmute bass`, `solo drums`: a stem of the deck (the DJ tier); a bare `mute` is the strip's
             "mute" | "unmute" | "solo" if w == "solo" || matches!(self.peek_n(1), Tok::Word(x) if x != "when") => {
                 let verb = self.word("mute, unmute or solo")?;
+                // X3: the word is a stem of the deck, or one part of its net by role (`mute kick`, `solo arp`): a stem name keeps its
+                // lowering (`bass` is both, and the same role), any other role is `deck mute_part`
                 let stem = match self.peek().clone() {
-                    Tok::Word(t) if crate::ast::STEMS.contains(&t.as_str()) => self.word("a stem")?,
+                    Tok::Word(t) if crate::ast::STEMS.contains(&t.as_str()) || ROLES.contains(&t.as_str()) => self.word("a stem or a part's role")?,
                     Tok::Word(t) => {
                         let at = self.span();
-                        let mut d = Diagnostic::error(at, format!("`{t}` is not one of a deck's stems")).expected(&crate::ast::STEMS).found(format!("`{t}`"));
-                        d = match nearest(&t, crate::ast::STEMS.iter().copied()) {
+                        let all: Vec<&str> = crate::ast::STEMS.iter().chain(ROLES.iter()).copied().collect();
+                        let mut d = Diagnostic::error(at, format!("`{t}` is not one of a deck's stems or parts")).expected(&all).found(format!("`{t}`"));
+                        d = match nearest(&t, all.iter().copied()) {
                             Some(n) => d.help(format!("did you mean `{} {n}`?", verb.text)),
-                            None => d.help(format!("{} vocals   (the four stems: drums, bass, vocals, other)", verb.text)),
+                            None => d.help(format!("{} vocals   (a stem: drums, bass, vocals, other) or {} kick   (a part's role)", verb.text, verb.text)),
                         };
                         return Err(d);
                     }
-                    _ => return Err(self.expected(&crate::ast::STEMS, &format!("`{}` takes the stem it {}, found {}", verb.text, if verb.text == "solo" { "keeps" } else { "turns" }, self.found())).help(format!("deck A: {} drums", verb.text))),
+                    _ => return Err(self.expected(&crate::ast::STEMS, &format!("`{}` takes the stem it {}, found {}", verb.text, if verb.text == "solo" { "keeps" } else { "turns" }, self.found())).help(format!("deck A: {} drums   (or a part's role: deck A: {} kick)", verb.text, verb.text))),
                 };
                 Ok(Action::Stem { verb, stem })
             }

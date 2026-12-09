@@ -59,6 +59,8 @@ pub struct FlatLine {
     /// No time word anywhere in its way: not its own, not a call's that expanded it, not a repeat's. A performed value on such a
     /// line follows its input (perform.rs, "Follow").
     pub untimed: bool,
+    /// Made by the lowering of an audio line (audio.rs): one of its registry calls. The timeline draws the audio line, not these.
+    pub from_audio: bool,
 }
 
 /// One stretch of the arrangement.
@@ -205,8 +207,9 @@ pub fn lower(parsed: &Parsed, src: &str, diags: &mut Vec<Diagnostic>) -> Lowered
         ports: Default::default(),
         quiet: Vec::new(),
     };
-    let out = lw.run(parsed);
+    let mut out = lw.run(parsed);
     diags.extend(lw.diags);
+    crate::audio::lower(&mut out, parsed, src, diags);
     out
 }
 
@@ -538,7 +541,7 @@ impl<'a> Lower<'a> {
         let mut globals = Vec::new();
         for st in &parsed.program.stmts {
             match &st.kind {
-                StmtKind::Section(_) | StmtKind::Arrange(_) | StmtKind::ArrangeExpr(_) | StmtKind::ArrangeNamed(_) | StmtKind::Start(_) | StmtKind::Launch(_) | StmtKind::LetSection(_) | StmtKind::Let(_) | StmtKind::Def(_) | StmtKind::Import(_) | StmtKind::Setting(_) | StmtKind::End(_) | StmtKind::Loop | StmtKind::Sample(_) | StmtKind::UseRestricted | StmtKind::Cue(_) | StmtKind::Use(_) | StmtKind::Wire(_) | StmtKind::Assert(_) | StmtKind::Set(_) | StmtKind::Station(_) | StmtKind::Seed(_) => {}
+                StmtKind::Section(_) | StmtKind::Arrange(_) | StmtKind::ArrangeExpr(_) | StmtKind::ArrangeNamed(_) | StmtKind::Start(_) | StmtKind::Launch(_) | StmtKind::LetSection(_) | StmtKind::Let(_) | StmtKind::Def(_) | StmtKind::Import(_) | StmtKind::Setting(_) | StmtKind::End(_) | StmtKind::Loop | StmtKind::Sample(_) | StmtKind::Say(_) | StmtKind::Ace(_) | StmtKind::UseRestricted | StmtKind::Cue(_) | StmtKind::Use(_) | StmtKind::Wire(_) | StmtKind::Assert(_) | StmtKind::Set(_) | StmtKind::Station(_) | StmtKind::Seed(_) => {}
                 StmtKind::Evolve(b) => {
                     if self.arranged && !timeline.is_empty() && timeline[0].0 == "evolve" {
                         self.evolves.push((0, b.clone()));
@@ -549,6 +552,8 @@ impl<'a> Lower<'a> {
         }
         // F10: each placed section's lines, in the stretches it plays over (algebra.rs)
         self.layer_lines(&plan, &sections, &mut out);
+        // X1: a section's placed parts cut its play into stretches (placed.rs)
+        self.split_placed_parts(&mut out);
         out.globals = globals;
         out.evolves = std::mem::take(&mut self.evolves);
         out.quiet = std::mem::take(&mut self.quiet);
@@ -775,7 +780,7 @@ impl<'a> Lower<'a> {
             StmtKind::Import(_) => self.err(Diagnostic::error(st.span, "`import` belongs at the top of the program")),
             StmtKind::Set(_) => self.err(Diagnostic::error(st.span, "a `set` is a whole program: it belongs at the top, with nothing else but `end` and `loop`")),
             StmtKind::Station(_) => self.err(Diagnostic::error(st.span, "a `station` is a whole program: it belongs at the top, with its `tempo` and `key`")),
-            StmtKind::Sample(_) | StmtKind::UseRestricted => self.err(Diagnostic::error(st.span, "`sample`, `loop \"...\" as` and `use restricted` belong at the top of the program")),
+            StmtKind::Sample(_) | StmtKind::Say(_) | StmtKind::Ace(_) | StmtKind::UseRestricted => self.err(Diagnostic::error(st.span, "`sample`, `loop \"...\" as` and `use restricted` belong at the top of the program")),
             StmtKind::Cue(_) => self.err(Diagnostic::error(st.span, "a `cue` point goes at the top of the program, beside its sample").help("move the `cue SAMPLE.NAME at bar N` line out of the block")),
             StmtKind::End(_) | StmtKind::Loop => self.err(Diagnostic::error(st.span, "`end` and `loop` belong at the top of the program")),
             StmtKind::Wire(_) => self.err(Diagnostic::error(st.span, "a `wire` belongs at the top of the program, outside blocks")),
@@ -850,7 +855,17 @@ impl<'a> Lower<'a> {
         if !self.budget(span) {
             return;
         }
-        let Some(timing) = self.timing(l, sc, span) else { return };
+        // X1: a placed part's `at`/`for` are held to their rules (placed.rs) before the line is timed
+        if matches!(l.body, Body::Parts(_)) && l.when.is_some() && !self.check_placement(l, sc) {
+            return;
+        }
+        let Some(mut timing) = self.timing(l, sc, span) else { return };
+        // (a placed part starts on a bar line: `at bar 4` and `at bar 4 beat 0` are one placement)
+        if let (Body::Parts(_), Timing::AtPos(r)) = (&l.body, timing) {
+            if let Some(b) = r.as_u32() {
+                timing = Timing::At(b);
+            }
+        }
         let mut line = l.clone();
         // the control deck lowers as the line with no head: the same controls, keys and nets as `move echo_out on B` has
         line.control = None;
@@ -869,7 +884,7 @@ impl<'a> Lower<'a> {
             line.body = Body::Parts(self.put_parts(ps));
         }
         let untimed = !sc.timed && says_no_time(l) && l.hold.is_none();
-        let fl = FlatLine { span, line, timing, hold: l.hold.map(|(d, _)| d), path: sc.path.clone(), via: sc.via.clone(), phase: None, untimed };
+        let fl = FlatLine { span, line, timing, hold: l.hold.map(|(d, _)| d), path: sc.path.clone(), via: sc.via.clone(), phase: None, untimed, from_audio: false };
         // a control-deck line an `arrange { }` switch holds back in this play (`~ control off`): checked, never fired
         if l.control.is_some() && l.body.call_name().is_some_and(|c| sc.quiet.iter().any(|q| q == c)) {
             self.quiet.push((sc.segment, fl));

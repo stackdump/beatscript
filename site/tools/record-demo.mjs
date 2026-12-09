@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deterministic demo recorder for btw.bitwrap.io: no screen capture, no system audio, no wall clock.
+// Deterministic demo recorder for beatscript.app: no screen capture, no system audio, no wall clock.
 //
 //   node site/tools/record-demo.mjs --server http://127.0.0.1:18097 --beatscript target/release/beatscript \
 //        --cid z4EBG9jB3vwMeCJNSp8WJLWDRM7ADEWxi23HyNSij5cHBL94r7v --out ./promo

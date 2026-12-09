@@ -89,6 +89,86 @@ pub fn read(path: &std::path::Path) -> Result<Pcm, String> {
     parse(&bytes)
 }
 
+fn gcd(a: u64, b: u64) -> u64 {
+    if b == 0 {
+        a
+    } else {
+        gcd(b, a % b)
+    }
+}
+
+/// Resample to `to` Hz with a windowed sinc (Lanczos, 16 lobes), cut off below the lower Nyquist. Audio that is not
+/// a `beatscript` render (a 48 kHz stem, a transcode) comes in at other rates; the analysis runs at 44.1 kHz.
+pub fn resample(p: &Pcm, to: u32) -> Pcm {
+    if p.sr == to || p.samples.is_empty() {
+        return Pcm { sr: to, samples: p.samples.clone() };
+    }
+    const A: i64 = 16;
+    let (from, to64) = (p.sr as u64, to as u64);
+    let g = gcd(from, to64);
+    let (up, down) = (to64 / g, from / g); // output n reads input at n * down / up
+    let cutoff = (to as f64 / p.sr as f64).min(1.0);
+    let n_in = p.frames() as i64;
+    let n_out = (n_in as u64 * up / down) as usize;
+    let sinc = |x: f64| if x.abs() < 1e-12 { 1.0 } else { (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x) };
+    // One table of taps per output phase (up phases), when the ratio is small enough (44.1k/48k is 147/160).
+    let taps_for = |frac: f64| -> Vec<f32> {
+        let mut w: Vec<f64> = (-A + 1..=A).map(|k| {
+            let x = (k as f64 - frac) * cutoff;
+            sinc(x) * sinc(x / A as f64)
+        }).collect();
+        let s: f64 = w.iter().sum();
+        for v in w.iter_mut() {
+            *v /= s;
+        }
+        w.into_iter().map(|v| v as f32).collect()
+    };
+    let table: Option<Vec<Vec<f32>>> = if up <= 8192 { Some((0..up).map(|ph| taps_for(ph as f64 / up as f64)).collect()) } else { None };
+    let mut out = Vec::with_capacity(n_out * 2);
+    for n in 0..n_out as u64 {
+        let pos = n * down;
+        let base = (pos / up) as i64;
+        let ph = pos % up;
+        let owned;
+        let w: &[f32] = match &table {
+            Some(t) => &t[ph as usize],
+            None => {
+                owned = taps_for(ph as f64 / up as f64);
+                &owned
+            }
+        };
+        let (mut l, mut r) = (0f32, 0f32);
+        for (j, k) in (base - A + 1..=base + A).enumerate() {
+            if k < 0 || k >= n_in {
+                continue;
+            }
+            l += w[j] * p.samples[k as usize * 2] as f32;
+            r += w[j] * p.samples[k as usize * 2 + 1] as f32;
+        }
+        out.push(l.round().clamp(-32768.0, 32767.0) as i16);
+        out.push(r.round().clamp(-32768.0, 32767.0) as i16);
+    }
+    Pcm { sr: to, samples: out }
+}
+
+/// Read a WAV and bring it to 44.1 kHz stereo s16.
+pub fn read_44k(path: &std::path::Path) -> Result<Pcm, String> {
+    let p = read(path)?;
+    Ok(if p.sr == SAMPLE_RATE { p } else { resample(&p, SAMPLE_RATE) })
+}
+
+/// Sum of several PCMs (a mix from stems), clamped; the result is as long as the longest.
+pub fn mix(parts: &[&Pcm]) -> Pcm {
+    let n = parts.iter().map(|p| p.samples.len()).max().unwrap_or(0);
+    let mut acc = vec![0i32; n];
+    for p in parts {
+        for (a, s) in acc.iter_mut().zip(&p.samples) {
+            *a += *s as i32;
+        }
+    }
+    Pcm { sr: parts.first().map_or(SAMPLE_RATE, |p| p.sr), samples: acc.into_iter().map(|v| v.clamp(-32768, 32767) as i16).collect() }
+}
+
 pub fn encode(p: &Pcm) -> Vec<u8> {
     let data_len = (p.samples.len() * 2) as u32;
     let mut b = Vec::with_capacity(44 + data_len as usize);
@@ -122,6 +202,24 @@ mod tests {
         // a streaming header: the data length claims more than the file holds
         bytes[40..44].copy_from_slice(&0x3fff_ffffu32.to_le_bytes());
         assert_eq!(parse(&bytes).unwrap(), p);
+    }
+
+    #[test]
+    fn resample_keeps_a_tone() {
+        // 1 kHz at 48 kHz -> 44.1 kHz: same frequency (zero crossings), same level
+        let src: Vec<i16> = (0..48000).flat_map(|i| {
+            let v = ((2.0 * std::f64::consts::PI * 1000.0 * i as f64 / 48000.0).sin() * 10000.0) as i16;
+            [v, v]
+        }).collect();
+        let out = resample(&Pcm { sr: 48000, samples: src }, 44100);
+        assert_eq!(out.sr, 44100);
+        assert!((out.frames() as i64 - 44100).abs() <= 1, "{}", out.frames());
+        let mid: Vec<i16> = out.samples.iter().step_by(2).skip(1000).take(44100 - 2000).copied().collect();
+        let crossings = mid.windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count();
+        let secs = mid.len() as f64 / 44100.0;
+        assert!((crossings as f64 / secs / 2.0 - 1000.0).abs() < 3.0, "{crossings}");
+        let peak = mid.iter().map(|x| x.abs()).max().unwrap();
+        assert!((9800..=10200).contains(&peak), "{peak}");
     }
 
     #[test]

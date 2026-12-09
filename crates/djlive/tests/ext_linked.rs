@@ -704,7 +704,7 @@ fn every_example_has_a_document_that_reads_back_and_never_names_a_stretch() {
     assert!(seen >= 10, "{seen} examples");
 }
 
-/// The context is published (https://beatscript.app/context/v1.jsonld, the copy in beats-bitwrap-io's `internal/btwsite/ld/`),
+/// The context is published (https://beatscript.app/context/v1.jsonld),
 /// so a change to its terms is a new version: this file is that version, and it must say what `context()` says.
 #[test]
 fn the_published_context_is_the_one_the_documents_use() {

@@ -138,6 +138,8 @@ impl AssetUse {
         }
         let what = match (self.kind, self.origin) {
             (SampleKind::Loop, _) => "an Apple Loop",
+            (SampleKind::Stems, _) => "a stems set",
+            (SampleKind::Audio, _) => "an audio file",
             (_, _) => "a local sample",
         };
         let h = self.src.strip_prefix("sha256:").map_or(self.src.clone(), |h| format!("sha256:{}…", &h[..h.len().min(8)]));
@@ -204,7 +206,12 @@ impl RightsReport {
                 let mut o = djengine::json::JsonObject::new();
                 o.set("name", JsonValue::str(a.name.clone()));
                 o.set("src", JsonValue::str(a.src.clone()));
-                o.set("kind", JsonValue::str(if a.kind == SampleKind::Loop { "loop" } else { "sample" }));
+                o.set("kind", JsonValue::str(match a.kind {
+                    SampleKind::Loop => "loop",
+                    SampleKind::Stems => "stems",
+                    SampleKind::Audio => "audio",
+                    SampleKind::Sample => "sample",
+                }));
                 o.set("license", JsonValue::str(a.rights.id()));
                 o.set("origin", JsonValue::str(if a.origin == Origin::AppleLoops { "apple-loops" } else { "local" }));
                 o.set("else", a.otherwise.clone().map_or(JsonValue::Null, JsonValue::str));
@@ -247,7 +254,7 @@ fn header_private(parsed: &Parsed, src: &str) -> bool {
 fn decl_use(d: &SampleDecl, span: Span, via: Option<String>) -> AssetUse {
     let (rights, origin) = match d.kind {
         SampleKind::Loop => (AssetRights::AllRightsReserved, Origin::AppleLoops),
-        SampleKind::Sample => (d.license.as_ref().and_then(|w| AssetRights::parse(&w.text)).unwrap_or(AssetRights::RestrictedPrivate), Origin::Local),
+        SampleKind::Sample | SampleKind::Stems | SampleKind::Audio => (d.license.as_ref().and_then(|w| AssetRights::parse(&w.text)).unwrap_or(AssetRights::RestrictedPrivate), Origin::Local),
     };
     AssetUse { name: d.name.text.clone(), src: d.src.text.clone(), kind: d.kind, rights, origin, otherwise: d.otherwise.as_ref().map(|w| w.text.clone()), span, via_import: via, info: None, param: None }
 }
@@ -525,6 +532,18 @@ pub fn substitute(text: &str, env: &Env) -> Result<String, String> {
         }
     }
     let lexed = crate::lex::lex(text);
+    // an audio placement of a swapped sample has no voice to play it: its line goes with the `sample` line (`row: clip NAME`, X2)
+    for (i, t) in lexed.tokens.iter().enumerate() {
+        let w = |k: usize| match lexed.tokens.get(k).map(|t| &t.tok) {
+            Some(crate::lex::Tok::Word(w)) => Some(w.as_str()),
+            _ => None,
+        };
+        if w(i) == Some("row") && matches!(lexed.tokens.get(i + 1).map(|t| &t.tok), Some(crate::lex::Tok::Colon)) && w(i + 2) == Some("clip") && w(i + 3).is_some_and(|n| map.contains_key(n)) {
+            let start = text[..t.span.start].rfind('\n').map_or(0, |n| n + 1);
+            let end = text[t.span.start..].find('\n').map_or(text.len(), |n| t.span.start + n);
+            edits.push((start, end, String::new()));
+        }
+    }
     for (i, t) in lexed.tokens.iter().enumerate() {
         let crate::lex::Tok::Word(w) = &t.tok else { continue };
         let after_inst = i >= 2 && lexed.tokens[i - 1].tok == crate::lex::Tok::Eq && matches!(&lexed.tokens[i - 2].tok, crate::lex::Tok::Word(k) if k == "inst" || k == "sound");

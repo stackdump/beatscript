@@ -43,6 +43,34 @@ main.radio { max-width: 920px; padding-top: 16px; }
 .chrome-led.on { background: var(--led-red); box-shadow: 0 0 6px var(--led-red), inset 0 0 0 1px #000; }
 .family { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lcd-amber); font-weight: 400; letter-spacing: .02em; text-transform: none; }
 
+/* ---- the genre picker: the player's first row (a listener picks a vibe, then wanders with the knobs) ----------------------- */
+.genre-bar { display: flex; align-items: stretch; gap: 6px; margin: 0 0 8px; }
+.g-pick {
+  flex: 1 1 auto; min-width: 0; position: relative; display: flex; align-items: center; gap: 10px;
+  background: var(--lcd-bg); border-radius: 3px; padding: 0 30px 0 10px; min-height: 40px; cursor: pointer;
+  box-shadow: inset 2px 2px 0 #000, inset -1px -1px 0 #2a3352;
+}
+.g-pick::after { content: ""; position: absolute; right: 12px; top: 50%; margin-top: -3px; border: 6px solid transparent; border-top-color: var(--lcd-amber); border-bottom: 0; pointer-events: none; }
+.g-lbl { font: 700 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--lcd-amber); flex: none; }
+.g-pick select {
+  appearance: none; -webkit-appearance: none; flex: 1 1 auto; min-width: 0; width: 100%; cursor: pointer;
+  background: transparent; border: 0; padding: 6px 0; color: var(--lcd-ink); text-shadow: 0 0 6px rgba(92, 240, 138, .45);
+  font: 700 18px/1.2 var(--mono);
+}
+.g-pick select:focus-visible { outline: none; }
+.g-pick:focus-within { outline: 2px solid var(--lcd-amber); outline-offset: 1px; }
+.g-pick select:disabled { opacity: 1; color: var(--lcd-dim); cursor: default; }
+.g-pick select option { background: #12192f; color: var(--ink); text-shadow: none; }
+.genre-bar .pbtn { min-height: 40px; }
+.genre-bar .g-lock { width: 40px; padding: 0; }
+.genre-bar .g-lock .lock-ic { margin-top: 6px; }
+@media (max-width: 640px) {
+  .g-pick, .genre-bar .pbtn { min-height: 48px; }
+  .genre-bar .g-lock { width: 48px; }
+  .g-pick select { font-size: 20px; }
+}
+@media (max-width: 380px) { .g-next .g-next-word { display: none; } }
+
 /* ---- the readout ------------------------------------------------------------------------------------------------------------ */
 .deck-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
 .lcd {
@@ -119,9 +147,7 @@ canvas.vis { display: block; width: 160px; height: 56px; image-rendering: pixela
 /* ---- the playlist ------------------------------------------------------------------------------------------------------------ */
 .plist-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 6px; }
 .plist-tools .pbtn { min-height: 26px; font-size: 11px; }
-.plist-tools .gsel { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--lcd-amber); text-transform: uppercase; letter-spacing: .04em; }
-.plist-tools .gsel select { min-height: 26px; font-size: 12px; max-width: 9.5em; }
-@media (max-width: 640px) { .plist-tools .pbtn, .plist-tools .gsel select { min-height: 44px; } .plist-tools .gsel select { font-size: 16px; } }
+@media (max-width: 640px) { .plist-tools .pbtn { min-height: 44px; } }
 .locks { display: inline-flex; flex-wrap: wrap; gap: 3px; margin-left: auto; }
 .lk { font: 10px/1 var(--mono); color: var(--pl-dim); background: var(--pl-bg); border: 1px solid #22304a; border-radius: 2px; padding: 4px 6px; cursor: pointer; min-height: 24px; }
 .lk::before { content: "○ "; }
@@ -178,6 +204,16 @@ canvas.vis { display: block; width: 160px; height: 56px; image-rendering: pixela
 .foot-btns .pbtn, .add .pbtn { min-height: 28px; font-size: 11px; }
 .pl-total { margin-left: auto; font: 11px var(--mono); color: var(--pl-dim); white-space: nowrap; }
 .plist .msg { font: 12px var(--mono); color: var(--dim); margin-top: 6px; min-height: 1.2em; }
+/* the playlist's details, closed at first: the render and from columns, each row's form, the station's seed, step and forms,
+   and the add box show only while it is open (.plist.more) */
+.pl-more > summary { list-style: none; min-height: 28px; font-size: 11px; }
+.pl-more > summary::-webkit-details-marker { display: none; }
+.pl-more > summary::before { content: "▸"; }
+.pl-more[open] > summary::before { content: "▾"; }
+.pl-more[open] { flex: 1 1 100%; }
+.pl-more[open] > .add { margin-top: 6px; }
+.plist:not(.more) .c-r, .plist:not(.more) .c-s, .plist:not(.more) .more-only { display: none; }
+.plist:not(.more) .plist-head, .plist:not(.more) .rows li { grid-template-columns: 2.4em minmax(0, 1fr) 6.5em 2.8em 3.6em; }
 .plist .msg.err { color: var(--err); }
 
 /* ---- peek: the playing program ---------------------------------------------------------------------------------------------- */
@@ -231,4 +267,6 @@ details.fold .pos { margin: 0 0 10px; }
   .foot-btns .pbtn, .add .pbtn { min-height: 40px; min-width: 40px; }
   .add input { min-height: 40px; }
   .pl-total { margin-left: 0; }
+  .pl-more > summary { min-height: 40px; }
+  .plist:not(.more) .plist-head, .plist:not(.more) .rows li { grid-template-columns: 1.8em minmax(0, 1fr) 3.2em; }
 }

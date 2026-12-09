@@ -26,6 +26,8 @@
  *                                           the MoveScheduler (engine-calls.js), which lands it on the deck's bar or phrase
  *                                           line as the booth's move scheduler does, over Dj.live_op (trick, loop_beats),
  *                                           Dj.perform (loop halve / exit), Dj.set_param and Dj.set_crossfader
+ *     {type:'speechClips', clips:{name: Float32Array}}   spoken samples made by js/speech.js, at this context's rate
+ *     {type:'speech', params}               a `speech` call (play | stop): speech-voices.js lays its hits on the leading deck's grid
  *     {type:'batch', msgs:[...]}           any of the above (not install / load_share), acted on in one quantum
  *     {type:'dispose'}
  *   worklet -> page
@@ -40,6 +42,7 @@
  */
 
 import './engine-polyfill.js';
+import { SpeechVoices } from './speech-voices.js';
 import * as glue from '../wasm/beatscript.js';
 import { MoveScheduler } from './engine-calls.js';
 
@@ -73,6 +76,7 @@ class BeatscriptEngine extends AudioWorkletProcessor {
         this.phrased = []; // live ops waiting for a phrase line: {method, params, deck, ticks, last, block}
         this.eqLow = { A: 0.5, B: 0.5 }; // the strips' low EQ as last set (a bass swap gives back what it cut)
         this.moves = new MoveScheduler(this.moveHost());
+        this.speech = new SpeechVoices(sampleRate);
         this.perf = o.perf ? { slow: [], n: 0 } : null; // ?perf=1 (test only): blocks of 3 ms or more on Date.now(), with what they did
         this.port.onmessage = (e) => this.onMessage(e.data);
         if (o.module) {
@@ -152,9 +156,16 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                 this.pending.push({ deck: msg.deck, on: !!msg.on, leader, last: pos, bar: Math.floor(pos / 16) });
                 break;
             }
+            case 'speechClips': this.speech.setClips(msg.clips); break;
+            case 'speech': {
+                const note = this.speech.call(msg.params || {}, this.leadPlace(dj));
+                if (note) this.port.postMessage({ type: 'warn', message: note });
+                break;
+            }
             case 'live': {
                 if (msg.reset) {
                     // the program stopped: every vocoder instance in use goes off, the extra ones away
+                    this.speech.clear();
                     this.phrased = [];
                     this.moves.cancelAll();
                     let inst = [];
@@ -285,6 +296,17 @@ class BeatscriptEngine extends AudioWorkletProcessor {
         this.phrased = keep;
     }
 
+    /** The leading deck's place for the spoken samples: {pos (ticks), bpm} of the first deck that plays, else null. */
+    leadPlace(dj) {
+        for (const d of ['A', 'B']) {
+            try {
+                const s = JSON.parse(dj.state(d));
+                if (s.playing) return { pos: ticksOf(s), bpm: Number(s.tempo) || 0 };
+            } catch { /* no deck */ }
+        }
+        return null;
+    }
+
     /** One state of a deck as the grid wants it. */
     deckGrid(dj, deck) {
         let s;
@@ -324,6 +346,7 @@ class BeatscriptEngine extends AudioWorkletProcessor {
             if (pf) tB = Date.now();
             dj.render(out[0], out[1] || out[0]);
             if (this.wheel) this.wheel.render_add(out[0], out[1] || out[0]);
+            if (this.speech.busy) this.speech.renderAdd(out[0], out[1] || out[0], this.quanta % TICK_EVERY === 0 ? this.leadPlace(dj) : null);
             if (pf) tR = Date.now();
             this.frames += n;
             this.quanta++;

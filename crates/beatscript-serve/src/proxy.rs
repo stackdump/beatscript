@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn owned() {
-        for p in ["/", "/mcp", "/pair", "/api/pair", "/api/session/x/events", "/api/devices/", "/api/compose", "/api/admin/stats", "/p/zabc", "/c/zabc", "/api/check", "/api/nope"] {
+        for p in ["/", "/mcp", "/pair", "/api/pair", "/api/session/x/events", "/api/devices/", "/api/admin/feedback", "/p/zabc", "/c/zabc", "/api/check", "/api/nope"] {
             assert!(!go_owned(p), "{p}");
         }
     }

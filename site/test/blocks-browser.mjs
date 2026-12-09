@@ -110,7 +110,8 @@ await frame();
 
 // ---- 3. an incompatible drop does not snap; a compatible one does ----
 // Pieces are found by their text ops (docs/blocks.md: every op carries piece_id), so the test reads the crate's display
-// list and the stub's alike: a press on a piece's label picks the piece up.
+// list and the stub's alike: a press on a piece's label picks the piece up. The page takes the crate's #! header hat out of
+// the display list (blocks-mobile-model.js withoutHeader); the stub draws the header lines as plain statements, which stay.
 const texts = (list) => list.filter((o) => o.op === 'text');
 const grabOf = (t) => ({ x: t.x + 3, y: t.y - Math.max(3, (t.size || 12) * 0.35) });
 {
@@ -120,20 +121,45 @@ const grabOf = (t) => ({ x: t.x + 3, y: t.y - Math.max(3, (t.size || 12) * 0.35)
   const part = ts.find((t) => t.text === 'kick');
   const tempo = ts.find((t) => /^tempo\b/.test(t.text));
   const headers = ts.filter((t) => /^#!/.test(t.text)).sort((p, q) => p.y - q.y);
+  if (!STUB) {
+    check('the #! header lines are not drawn as blocks, and the text still has them', headers.length === 0 && /^#! /m.test(s0.text), `${headers.length} header ops`);
+    // where the hat was is background: a drag there pans the camera, and the text does not change
+    const area = await page.eval(`${A}.blocks.headerArea`);
+    if (area) {
+      // the start camera begins below where the hat was: scroll up to it first
+      await page.eval(`(()=>{ const b = ${A}.blocks; b.cam = { ...b.cam, y: b.headerArea.y - 20 }; b.draw(); return true; })()`);
+      await frame();
+      const at = await client(area.x + area.w / 2, area.y + area.h / 2);
+      const cam0 = (await state()).cam;
+      await dragFromTo(at, { x: at.x + 40, y: at.y + 60 });
+      const sp = await state();
+      check('a drag where the header was pans the canvas; nothing is picked up', sp.text === s0.text && (sp.cam.x !== cam0.x || sp.cam.y !== cam0.y), JSON.stringify({ cam0, cam: sp.cam }));
+      await dragFromTo({ x: at.x + 40, y: at.y + 60 }, at); // back where it was
+    } else check('the hidden header has an area', false);
+  }
+  // the slot between two statements: under the header lines (the stub); with the crate (no header drawn) the program's own
+  // statements from its piece boxes, outside the palette: under the tempo for the part, above the first statement for the tempo
+  const stmts = STUB ? [] : (await page.eval(`${A}.blocks.debug().pieces`)).filter((p) => p.piece_id > 0 && p.piece_id < 2 ** 30 && ['Setting', 'DeckLine', 'Comment', 'End', 'Let', 'Section'].includes(p.kind)).sort((p, q) => p.rect.y - q.rect.y);
+  const slotAfter = (i) => (stmts[i] && stmts[i + 1] ? { x: stmts[i].rect.x + 20, y: stmts[i + 1].rect.y - 2 } : null);
+  const ti = stmts.findIndex((p) => p.kind === 'Setting' && /^tempo\b/.test(p.label));
   const lastHeader = headers[headers.length - 1];
   const below = lastHeader && ts.filter((t) => t.y > lastHeader.y + 4).sort((p, q) => p.y - q.y)[0];
-  check('the pieces are labelled: a part (kick), the tempo, the header lines', !!(part && tempo && lastHeader && below));
-  if (part && lastHeader && below) {
+  const slotPart = headers.length ? (below ? { x: lastHeader.x + 20, y: (lastHeader.y + below.y) / 2 - 6 } : null) : slotAfter(ti);
+  // (the crate meets a place across a stack with the piece's top edge, within 26 units: the press is a few units into the piece)
+  const slotTempo = headers.length ? { x: headers[0].x + 4, y: headers[0].y - 24 } : ti > 0 ? { x: stmts[0].rect.x + 4, y: stmts[0].rect.y + 6 } : null;
+  check('the pieces are labelled: a part (kick), the tempo, the statements under it', !!(part && tempo && slotPart && slotTempo));
+  if (part && slotPart) {
     const from = await client(grabOf(part).x, grabOf(part).y);
-    const to = await client(lastHeader.x + 20, (lastHeader.y + below.y) / 2 - 6); // the slot between two statements
+    const to = await client(slotPart.x, slotPart.y); // the slot between two statements
     await dragFromTo(from, to);
     const s1 = await state();
     check('a part dropped among the statements does not snap: the text and the CID are unchanged', s1.text === s0.text && s1.cid === s0.cid, s1.text.split('\n').find((l, i) => l !== s0.text.split('\n')[i]));
     check('… and the page says so (the shake)', await page.eval("document.getElementById('blk').classList.contains('blk-rejected')"));
   }
-  if (tempo && headers.length) {
+  if (tempo && slotTempo) {
     const from = await client(grabOf(tempo).x, grabOf(tempo).y);
-    const to = await client(headers[0].x + 4, headers[0].y - 24); // above the first header line
+    // above the first header line (the stub), else above the program's first statement (the crate: under the hidden header)
+    const to = await client(slotTempo.x, slotTempo.y);
     await dragFromTo(from, to);
     const s2 = await state();
     const lines = (t) => t.split('\n').filter(Boolean).sort().join('\n');

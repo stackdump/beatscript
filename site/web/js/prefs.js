@@ -13,7 +13,6 @@
 export const PREFS = Object.freeze({
   follow: ['beatscript-follow', 'btw-follow'],
   level: ['beatscript-level', 'btw-level'],
-  composeMode: ['beatscript.composeMode', 'btw.composeMode'],
   betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
   source: ['beatscript-source', 'btw-source'],
   // the radio player's "Play from" (auto, render, live): new with the player, so its old key was never written
@@ -25,6 +24,12 @@ export const PREFS = Object.freeze({
   // the Blocks look (classic, a, b, c) and whether its landing sounds are on (blocks.js, blocks-theme.js): new with themes
   blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'],
   blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],
+  // '1' once the code view was chosen over the landing's player (landing.js: See the code; hide code removes it): new with the
+  // landing, so its old key was never written
+  codeSeen: ['beatscript.codeSeen', 'btw.codeSeen'],
+  // '1' once the page said that the server keeps a program it streams (app.js ensureStored: once per visitor): new with that
+  // short toast, so its old key was never written
+  storeNoted: ['beatscript.storeNoted', 'btw.storeNoted'],
 });
 
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };

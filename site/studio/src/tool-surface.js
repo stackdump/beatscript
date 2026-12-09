@@ -2,8 +2,8 @@
 //
 // The local tools run in the wasm module (site/web/js/wasm.js makeFacade): no network, no sign-in. Their names and
 // arguments are those of beatscript-serve's MCP tools (crates/beatscript-serve/src/mcp/tools.rs), less what only the server can do.
-// The capability tools use what the host grants through window.claude.use(): compose and repair ask Claude
-// (sample); store, render and queue call the viewer's BeatScript connector (mcp); the library keeps programs in the
+// The capability tools use what the host grants through window.claude.use(): store, render and queue call the
+// viewer's BeatScript connector (mcp); the library keeps programs in the
 // viewer's private part of the artifact's store (db and user); export offers a file (downloads); jam_send plays a
 // program to everyone in the room (room). A tool whose capability is absent is still listed, with available false
 // and a one-line why.
@@ -15,15 +15,13 @@
 // render-model.js wav) and the renderer as render.
 
 export const LOCAL_TOOLS = ['check', 'fmt', 'expand', 'generate', 'highlight', 'share', 'open', 'instruments', 'cheatsheet', 'station'];
-export const CAP_TOOLS = ['compose', 'repair', 'store', 'render', 'queue', 'library_list', 'library_save', 'library_get', 'library_delete', 'export', 'jam_send'];
+export const CAP_TOOLS = ['store', 'render', 'queue', 'library_list', 'library_save', 'library_get', 'library_delete', 'export', 'jam_send'];
 
 export const PROTOCOL_VERSION = '2025-06-18';
 export const SERVER_INFO = Object.freeze({ name: 'beatscript-studio', version: '0.2.0' });
 
 const MAX_TEXT = 65536; // the embed config's source.text maxLength
 const ROOM_MAX = 4096; // room.emit carries at most 4 KiB of JSON
-const SAMPLE_RESULT_MAX = 32768; // a sample tool's result is at most 32 KB of JSON
-const REPAIRS = 2; // compose and repair send check's diagnostics back to Claude at most this often
 const CID_PAT = '^z[1-9A-HJ-NP-Za-km-z]{20,100}$';
 const DOC_ID = /^(?!\.\.?$)[A-Za-z0-9_.~:@+-]{1,200}$/; // a db path segment
 
@@ -62,7 +60,7 @@ const firstError = (rep) => {
   return d ? `the program has errors: ${d.line}:${d.col} ${d.message}` : 'the program has errors';
 };
 const brief = (d) => ({ severity: d.severity, line: d.line, col: d.col, message: d.message, ...(d.help ? { help: d.help } : {}) });
-/** check's answer without the compiled nets: what a model needs, small enough for a sample tool result (32 KB). */
+/** check's answer without the compiled nets: the diagnostics without the compiled nets. */
 const checkBrief = (rep) => ({ ok: !!rep?.ok, cid: rep?.cid || null, errors: errorsOf(rep).length, diagnostics: (rep?.diagnostics || []).slice(0, 20).map(brief) });
 const programName = (t) => /^#!\s*name:\s*(.+?)\s*$/m.exec(t || '')?.[1] || null;
 
@@ -70,16 +68,6 @@ const programName = (t) => /^#!\s*name:\s*(.+?)\s*$/m.exec(t || '')?.[1] || null
 function baseName(filename, t) {
   const raw = (filename || programName(t) || 'beatscript').replace(/(\.(beatscript|txt|wav|zip))+$/i, '');
   return raw.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 80) || 'beatscript';
-}
-
-/**
- * The program in a fenced block of an answer: the last one marked beatscript (or btw, its tag before the rename), else the last of any kind
- * (with tools the answer is every round's text, so the program comes last). null when there is no closed fence.
- */
-function fenced(reply) {
-  const blocks = [...String(reply).matchAll(/```([^\n`]*)\r?\n([\s\S]*?)```/g)];
-  const marked = blocks.filter((b) => /^\s*(beatscript|btw)\s*$/i.test(b[1]));
-  return (marked.length ? marked : blocks).at(-1)?.[2] ?? null;
 }
 
 /** Only a share link's origin is moved: its path and fragment stay as the module made them. */
@@ -154,17 +142,6 @@ export function zipOne(name, data) {
 
 // ---- what each capability's failure codes mean to the viewer -------------------------------------------------------
 
-const SAMPLE_WHY = {
-  not_granted: 'Claude is not allowed on this page.',
-  sampling_disabled: 'Claude is not available for this account.',
-  rate_limited: 'Too many requests to Claude just now: try again later.',
-  refused: 'Claude declined this request: ask for something else.',
-  session_expired: 'Sign in to Claude again.',
-  prompt_too_large: 'The program is too long to send to Claude.',
-  cancelled: 'Stopped.',
-};
-const sampleWhy = (e) => SAMPLE_WHY[e?.code] || `Claude did not answer (${e?.code || e?.message || e}).`;
-
 function mcpWhy(e, server, tool) {
   switch (e?.code) {
     case 'needs_reauth': return `Reconnect ${server} in claude.ai Settings, Connectors.`;
@@ -233,66 +210,6 @@ export function createToolSurface({ beatscript, caps = {}, site = 'https://beats
     return out;
   };
 
-  // ---- compose and repair: ask Claude, check the answer here, send the problems back ----
-
-  const instruction = (request, current) => {
-    const inst = beatscript.instruments() || {};
-    // a name that starts with a digit (808-bass) reads as a sum and cannot be written, so it is not offered
-    const names = (k) => (Array.isArray(inst[k]) ? inst[k].filter((x) => /^[A-Za-z]/.test(x)).join(', ') : 'see the instruments tool');
-    const parts = [
-      'You write BeatScript, a small language for whole music tracks as text. Its grammar, in full:',
-      beatscript.cheatsheet(),
-      `Voices you may name: ${names('voices')}.\nKits you may name: ${names('kits')}.`,
-      `The request: ${request}`,
-    ];
-    if (current) parts.push(`The current program:\n\`\`\`beatscript\n${current.replace(/\n?$/, '\n')}\`\`\``);
-    parts.push('Answer with one program in a fenced block (```beatscript ... ```). If you have the check tool, use it: the program must pass.');
-    return parts.join('\n\n');
-  };
-
-  const problems = (rep) => {
-    const lines = errorsOf(rep).slice(0, 10).map((d) => d.render || `${d.line}:${d.col}: ${d.message}`);
-    return `check found these problems:\n\n${lines.join('\n\n')}\n\nFix them and answer with the whole program in one fenced block.`;
-  };
-  const NO_FENCE = 'Your answer had no fenced program. Answer with the whole program in one fenced block.';
-
-  /**
-   * Ask Claude: the first call is the instruction itself, a repair round the whole exchange so far. The page's tools
-   * go along only where limits() says this view runs them (elsewhere the call rejects tools_unavailable). cache is
-   * false so that asking again really asks again, rather than replaying the same failed answers for five minutes.
-   */
-  const ask = async (turns) => {
-    const sample = caps.sample;
-    const lim = typeof sample.limits === 'function' ? await sample.limits().catch(() => null) : null;
-    const tools = lim?.tools ? surface.asSampleTools(['check', 'fmt', 'instruments']).slice(0, lim.tools.maxCount ?? 3) : [];
-    try {
-      return await sample(turns.length === 1 ? turns[0].content : turns, tools.length ? { tools, cache: false } : { cache: false });
-    } catch (e) {
-      throw new Error(sampleWhy(e));
-    }
-  };
-
-  /** Up to `calls` answers from Claude; the first that checks wins. rounds: the calls it took. */
-  const converse = async (turns, calls, via) => {
-    let last = null;
-    let rep = null;
-    for (let round = 1; round <= calls; round++) {
-      const { text: reply } = await ask(turns);
-      let prog = fenced(reply);
-      if (prog == null && typeof reply === 'string' && beatscript.check(reply).ok) prog = reply; // a bare program, no fence
-      rep = prog == null ? null : beatscript.check(prog);
-      if (rep?.ok) {
-        const f = beatscript.fmt(prog);
-        const out = f?.ok && typeof f.text === 'string' ? f.text : prog;
-        loaded(out, { cid: rep.cid, via });
-        return { ok: true, text: out, cid: rep.cid, diagnostics: checkBrief(rep).diagnostics, rounds: round };
-      }
-      last = prog ?? last;
-      turns = [...turns, { role: 'assistant', content: reply }, { role: 'user', content: prog == null ? NO_FENCE : problems(rep) }];
-    }
-    return { ok: false, text: last, cid: null, diagnostics: rep ? checkBrief(rep).diagnostics : [], rounds: calls };
-  };
-
   // ---- the BeatScript connector, the library, downloads ----
 
   const connector = async (tool, input) => {
@@ -355,7 +272,7 @@ export function createToolSurface({ beatscript, caps = {}, site = 'https://beats
         genre: str('The genre whose rhythms, chords, instruments and song structure it uses: techno, house, jazz, dnb, ... (default techno).', { maxLength: 32 }),
         bpm: { type: 'number', minimum: 40, maximum: 300, description: "Tempo; default the genre's." },
         key: str("Key: am, c, f#m, d:dorian ...; default the genre's.", { maxLength: 16 }),
-        length: { type: 'string', enum: ['short', 'standard', 'long'], description: 'Song length (default standard).' },
+        length: { type: 'string', enum: ['short', 'standard', 'long', 'loop'], description: 'Song length (default standard), or loop: a program made to repeat seamlessly (no intro or outro, the arrange ending in loop).' },
         seed: { type: ['string', 'integer'], description: 'A number or a word (default 1). Same inputs, same program text and CID.' },
         generator: { type: 'integer', enum: [1, 2], description: 'The version of the seeded generator: 1 (seeded@1, frozen) or 2 (seeded@2).' },
       }),
@@ -414,27 +331,6 @@ export function createToolSurface({ beatscript, caps = {}, site = 'https://beats
       run: (a) => beatscript.station({ station: strArg(a, 'station', { required: true }), ...pick(a, ['n', 'count']) }),
     },
 
-    compose: {
-      title: 'Compose a program with Claude', via: 'sample', annotations: hints(false, false, false, true), needs: () => cap('sample'),
-      description: 'Ask Claude for a program, or for a change to the current one; the answer is checked here and its problems sent back at most twice. Answers {ok, text, cid, diagnostics, rounds}; a program that checks goes into the editor.',
-      inputSchema: schema({ prompt: str('What to write, or what to change.', { maxLength: 4000 }), text: text('Optional: the current program, to change.') }, ['prompt']),
-      run: (a) => {
-        const prompt = strArg(a, 'prompt', { required: true, max: 4000 });
-        return converse([{ role: 'user', content: instruction(prompt, strArg(a, 'text')) }], 1 + REPAIRS, 'compose');
-      },
-    },
-    repair: {
-      title: 'Repair a program with Claude', via: 'sample', annotations: hints(false, false, false, true), needs: () => cap('sample'),
-      description: "Send a program and check's problems to Claude until it checks (at most twice). Answers {ok, text, cid, diagnostics, rounds}; a program that already checks takes no rounds.",
-      inputSchema: schema({ text: text() }, ['text']),
-      run: async (a) => {
-        const t = textArg(a);
-        const rep = beatscript.check(t);
-        if (rep.ok) return { ok: true, text: t, cid: rep.cid, diagnostics: checkBrief(rep).diagnostics, rounds: 0 };
-        const turns = [{ role: 'user', content: instruction('Fix this program so that it passes check, and keep its music.', t) }, { role: 'user', content: problems(rep) }];
-        return converse(turns, REPAIRS, 'repair');
-      },
-    },
     store: {
       title: 'Store a program on BeatScript', via: 'mcp', annotations: hints(false, false, true, true), needs: () => cap('mcp'),
       description: `Store a program that checks through your ${server} connector (its share tool): signed in, it is kept on the site with its rights and a short link.`,
@@ -620,24 +516,6 @@ export function createToolSurface({ beatscript, caps = {}, site = 'https://beats
       }
     },
 
-    asSampleTools(names = LOCAL_TOOLS) {
-      return surface.list().filter((t) => names.includes(t.name) && t.available).map((t) => ({
-        name: t.name,
-        description: t.description,
-        inputSchema: t.inputSchema,
-        // a problem is thrown, so Claude reads "Error: <why>" and carries on
-        execute: async (input) => {
-          const r = await surface.call(t.name, input);
-          if (r.isError) throw new Error(r.content[0].text);
-          const sc = r.structuredContent;
-          // check's nets and fmt's second copy of the text (canonical) are not what Claude needs, and the result is capped
-          const out = t.name === 'check' ? checkBrief(sc) : t.name === 'fmt' ? pick(sc, ['ok', 'cid', 'text', 'diagnostics']) : sc;
-          if (JSON.stringify(out).length > SAMPLE_RESULT_MAX) throw new Error(`the answer is over ${SAMPLE_RESULT_MAX >> 10} KB, more than a tool result carries`);
-          return out;
-        },
-      }));
-    },
-
     async handle(msg) {
       const raw = msg && typeof msg === 'object' ? msg.id : null;
       const id = typeof raw === 'string' || typeof raw === 'number' ? raw : null; // an id of another type is not echoed
@@ -670,7 +548,7 @@ export function createToolSurface({ beatscript, caps = {}, site = 'https://beats
     serve(win, { origins = ['*'] } = {}) {
       // The default, ['*'], answers ANY window that can post a message to this one: the page that embeds the studio,
       // a sibling frame on that page, a page that opened it. Each of them can list and call every tool, the capability
-      // tools included (compose spends the viewer's Claude usage, library_delete deletes from their library), as far
+      // tools included (library_delete deletes from their library), as far
       // as this viewer allowed this page those capabilities. Pass the parent's origin to answer that page alone.
       const allowed = [].concat(origins).filter((o) => typeof o === 'string');
       const any = allowed.includes('*');

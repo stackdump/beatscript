@@ -3,6 +3,303 @@
 
 ## Unreleased
 
+### Vocal flips: a beat made around a vocal you provide (2026-12-06)
+- **`flip`** (MCP tool, `beatscript flip`, `beatscript_api::flip`): a vocal and a style in, a whole program out, with the beat in the
+  vocal's key and at its tempo, arranged around its phrases, and a move at the end of each phrase (`macro delay`, `stutter`, `wash`,
+  `tape_stop`, `spin_back`, `half_time`). There are eight styles: trap, screwed (chopped and screwed), house (a club edit), jersey,
+  drill, phonk, footwork and dubstep (a half-time drop). A vocal is counted on a half- or double-time grid when that fits the style
+  as recorded. `speed` is natural, keylock, varispeed (a turntable, snapped to whole semitones so the beat follows the new key: a
+  club edit lifts two) or a ratio (0.8 for a screw, with the key shift and the cents left over said). The output is
+  deterministic in the vocal's CID, the style and the seed. It writes only existing lines: the audio notation, part lines,
+  `master:` filters, `macro` and `do`.
+- **The user provides the vocal**, by content address. Nothing is fetched, separated or stored. A sampled flip is private
+  (`use restricted`) and opens by resetting the booth: the pitch faders, the filter insert, the vocoder and the key lock. It
+  reads the phrases from what `beatscript phrases` prints. **The CC0 route** sings typed lyrics on the formant voice in the same
+  styles.
+- **Key-follow in `check`**: where a deck plays an audio value with a `key`, a key in force that does not share its notes (anything
+  but the same key or its relative, after a varispeed's shift) is a warning that names the notes that rub and the key to write.
+  An A minor vocal over D minor is "adjacent" on the wheel and still rubs: B against Bb.
+- **The guide** (docs/beatscript/flip.md, `/docs/flip`) covers choosing the vocal and the style, the Camelot wheel, key lock or
+  varispeed, the arrangement and effects, hygiene, licensing and worked examples. It is the `flip` tool's `guide` answer and the
+  MCP's first resource (`beatscript://guides/vocal-flips`, `resources/list` and `resources/read`). A Claude skill with the same
+  guidance is docs/skills/beatscript-vocal-flips/SKILL.md.
+
+### djrust pin: 72c878e, the wallet without invites (2026-12-06)
+- The djrust and djrust-wallet pin moves from 22433d7 to 72c878e. The only change between them is djrust-wallet's
+  `invites` module going away (invites were removed from every BeatScript surface the same day); nothing here called it.
+  The engine is unchanged.
+
+### beatscript.app: a press is answered while the server starts the render, a quieter phone bar, examples named with a capital (2026-12-05)
+- **Play shows Stop and `loading` from the press.** The real server takes a moment to its first byte; the hero and the
+  transport waited for it before showing anything, and a second press then aborted the stream with an error toast ("cannot
+  reach the server (signal is aborted without reason)"). Now a press is a play under way (`App.isStarting`: still wanted, its
+  sound not here yet) from the click: both buttons show Stop and the status says `loading` (`transportStatus`'s `starting`,
+  with `stream · rendering…` or `starting…` as its detail). Stop while it waits stops at once and quietly: every stop bumps
+  `App.playSeq`, and a play that started before it lets go after its store, its stream's start or its render without a sound
+  or an error.
+- **The newest press wins.** Another one (or a genre pick, or Generate & play) pressed while Play's stream is starting stops
+  that one and plays the new track: `play()` no longer drops a press that comes while an earlier one unwinds, it waits for it
+  and then plays, and `generateAndPlay` gives way (`superseded`, nothing put in the editor) when a stop or a newer play came
+  while the module or the server was on its way. The hero stays busy until its track plays; meanwhile Another one and the
+  genre picker (and the generate drawer's Generate & play and dice) take no second press and say so with `aria-disabled`,
+  never `disabled`, which dropped a keyboard user's focus to the page.
+- **The hero's genre picker generates on a pick that is made.** A closed `<select>` fires `change` on every arrow key in
+  Chrome on Windows and Linux, so each key generated (and stopped) a track. A mouse or touch pick still generates at once; a
+  run of keys generates once, 400 ms after the last key, or at once on Enter or when the focus leaves the picker. While its
+  track is on its way the picker keeps the focus (aria-disabled, its keys and clicks do nothing).
+- **The focus goes to what shows.** See the code with Blocks or the Timeline as the saved view left the focus on the hidden
+  player; it now goes to that view's tab (the editor for Code, as before). The page's skip link says **Skip to the player** and
+  goes to the hero's Play while the hero is on, and **Skip to the editor** otherwise; it focuses its target without following
+  its `#fragment`, which the page read as a program link (a `Refused` banner, and the hero hidden).
+- fit.js no longer toggles the top bar's `has-more` class, whose rule went with the always-shown menu button (`tight` stays).
+- **A phone's bar shows no problems indicator when there is nothing to list.** At 412 px a playing track showed two green dots
+  side by side: the status's and the problems indicator's (no count at 0 problems). The indicator is now gone with no problems
+  and no notes; with notes only (the generator's, the check's) it is a faint ⓘ in place of the dot; with problems the dot and
+  `1 problem` / `N problems` as before. It still opens the list, and from the landing's player it opens the code view with the
+  list. A wide page is unchanged (its strip above the bar). `mobile.mjs` checks all three.
+- **The examples picker names each example with a capital first letter**, as the landing and the Android picker do: `Trance
+  138, radio edit` (it showed the index's `trance 138, radio edit` under a hero that said it capitalised), `The Assyrian, 122`.
+  `examples-model.js exampleLabel`, unit-tested in `landing-unit.mjs`; `site/examples/index.json` keeps its titles, and the
+  picker's empty choice stays the lower-case toolbar label `examples`.
+- **`site/test/newcomer-slow-browser.mjs`** (listed in `site/test/smoke.md`) runs those presses as a new visitor at 1440 x 900
+  against a mock that holds each render's first byte 1.5 s (`mock-server.mjs --render-delay <ms>` or `MOCK_RENDER_DELAY_MS`,
+  0 by default, so nothing else changes): the hero's Play shows Stop and `loading` within 200 ms and before any sound; a second
+  press stops it with no error toast and no sound after; Play plays; Play then Another one 300 ms later ends with the generated
+  track playing and no error toast; three Down keys on the focused genre picker make one generation, in the genre picked last,
+  with the focus still on the picker (where this Chrome's Down opens the list, as on macOS, the page sends Windows' and Linux'
+  keydown and change events); the skip link and See the code with Blocks saved put the focus on what shows.
+
+### beatscript.app: a browser test for the newcomer path (2026-12-05)
+- **`site/test/newcomer-browser.mjs`** walks a new visitor's first minute on `/`, at 1440 x 900 and at 412 x 915 (touch), on the
+  mock server: the hero names `Trance 138, radio edit` and `Trance · 138 BPM` with the editor hidden; the top bar has the
+  examples picker, generate, share and the menu, and no compose, mcp or export button (on a phone generate and share are the
+  menu's first group, as fit.js moves them); the hero's Play sounds within 3 s, shows Stop, and the transport says `playing`;
+  Another one plays a generated track within 3 s and the hero's line becomes `Trance · seed N · B BPM`; See the code shows
+  Code | Blocks | Timeline; a reload opens on the code; hide code brings the hero back. Sound is the page's AnalyserNode reading
+  an RMS over 0.003 after the press's pointerdown (as landing-shots.mjs). It prints the press-to-sound times, the time from
+  navigation start to the hero's Play on screen and to a press playing at once, and a one-line summary; `--shots DIR` also saves
+  the path's screens (landing, playing, menu, generate, code view, share, sound settings, a generated track playing). Listed in
+  `site/test/smoke.md`; CI runs no browser tests.
+- **The generate drawer holds still while a track starts.** `Playing: Techno, seed 42` was cleared when the program changed
+  and written again only once the sound had started, so everything under it (Advanced: the seed's -1/+1, Insert as reference)
+  dropped by a line, under a pointer on its way there; generate-browser.mjs's Insert as reference click missed about one run in
+  three. The line is now written in the same turn as the program.
+
+### beatscript.app: the status says playing, the source behind a gear, drawers that lead with their action, Blocks without the header (2026-12-05)
+- **Start here: a page for a person's first five minutes.** `/docs/start-here` (and its markdown, `/docs/start-here.md`,
+  from `docs/beatscript/start-here.md`) says how to hear a track (Play), change one number (See the code, the curated track's
+  `tempo 138` to 150, Ctrl+Enter or ⌘+Enter, the change on the next bar; a mistake shows under the code and the track plays
+  on) and where to go next (Another one, Radio, generate, the examples' Tracks and Learn the language, the cheat sheet, the
+  language reference). It is the docs index's first card, ahead of the cheat sheet, whose page now has one line under its
+  title pointing to it (the cheat sheet's markdown, the compact grammar a model reads, is unchanged); in the index's JSON-LD,
+  llms.txt and the sitemap; the menu's **start here** link now lands on it. A test holds the page to the curated track's own
+  tempo line and the editor's own labels, and to plain words. The Android app's Start here says the same with its controls.
+- **Radio tracks have names; the plumbing is under details.** A station track on `/radio` is titled by its genre and the
+  name the generator gives its seed, `Techno · Solar Colimit` (it was `techno radio #7 · fugue`), and a segue by the track
+  it leads into, `Techno · segue into Iron Tide`. The station answer (`POST /api/station`, the wasm's `beatscript_station`,
+  the MCP `station` tool) gives each track that `name` (`beatscript_api::station::track_name`, the generator's own
+  `generate_track_name`, the name `generate` answers for the same seed); a page whose module predates it says
+  `Techno · track 7`. The render and from columns, each row's form, the station's seed, step and forms, and the box that
+  adds a CID, a share link or an example to the queue are behind the playlist's **details**, closed when the page opens. A
+  program that does not play, or a peek edit that does not apply, now names its error, never a note (the editor's rule,
+  `errors.js` `severityKind`: only errors and warnings are problems). `genreLabel` moved to `station-model.js` (the landing
+  re-exports it). `playlist-model.js` `trackTitle`, `segueTitle`, `trackForm` are unit-tested; the player package's
+  `<beatscript-radio>` keeps its own titles.
+- **The drawers lead with their action; the rest is under Details.** Each of share, open, export, mobile and MCP shows its plain
+  action first and keeps everything else in a closed **Details** toggle (`Panels.more`, a `<details class="more">` that a
+  re-render under an open panel keeps as it was left). **Share this track**: Copy link (focused, and the link is still copied
+  when it opens), the QR code and the line on rights; under Details the self-sealing link and its length, the link for posts,
+  the short link, the family tree and "also carry my comments". A program too long for a QR code gets **Make a short link**
+  beside the message, and the QR messages say it in plain words, with no character counts (`js/qr-model.js`). **Open a link**:
+  paste a link; that a bare CID works and how the link is checked are under Details. **Export**: Download MIDI and Download
+  stems, a line on what each is and that the track is saved publicly (CC0); the Opus and dry stems and the CID note are under
+  Details. **Mobile**: Connect your phone (it was Show a pairing code) shows the code with one line on where to scan it; how
+  pairing works, the booth's link and every phone's key fingerprint are under Details (the device rows no longer show a
+  fingerprint). **MCP** (still the menu's *for developers* item): Connect to Claude first, this tab's session id under Details.
+- **The status says playing; the source is behind a gear.** The transport's status is one word for anyone: `playing`,
+  `loading` (with a render's progress where the bar has room: `loading 42%`), `stopped`, and `paused`, `ended`, `error`,
+  `offline`, `no sound` where they apply; a dot beside it is green while it sounds. What the sound is doing in detail (`stream ·
+  8.3 s ahead`, `render · rendering 42% · bar 7/16`, `engine · live: edits land on the next bar`) is the status's title and the
+  last line of the sound settings. The engine / stream / render buttons left the bar for those settings: a gear beside the
+  status opens them over the bar, with **auto** first and chosen by default (the remembered `sourcePref`), a line on what the
+  choice does, and what plays now; a click elsewhere or Esc closes them. The buttons are a choice of one (the chosen one again
+  changes nothing; auto goes back). The render's pause, seek and loop stay in the bar while a render plays. On a phone the gear
+  sits beside the caret (the caret's sheet holds the level), the settings span the screen with 44 px buttons, and the bar's gaps
+  are 6 px with no spacer, so it stays one row at 412 with the heart and a problem count. The dropdown copy of the choice
+  (`#t-source-sel`) and its collapse step (`fit-source`) are gone. `js/source-model.js` `transportStatus` and `sourceNote` (pure,
+  unit-tested) decide the words.
+- **The code view's header fits a phone.** At 412 px wide **hide code** ran off the right edge (the layout probe's P1 on
+  `span#h-sec` at 360 and 412). On a phone it is its glyph (✕, `aria-label` "Hide code", the title unchanged); the header's empty
+  state takes no gap and the view switch sits right; at 360 the gaps are 6 px, the switch's buttons a little narrower and the
+  section's ▸ is not drawn. The idle header says `stopped`, not `not playing` (as the Android app's does).
+- **Blocks: the `#!` header lines are not blocks, and a call's values are named.** The workspace draws the header as a hat on
+  top of the first stack; the page takes the hat and its lines out of the display list (`blocks-mobile-model.js`
+  `withoutHeader`, as the Android app's `BlocksList.withoutHeader`), so the canvas starts at the program and the phone's list
+  has no header rows. The lines stay in the text and the CID, and the code view shows them. The start camera moves down by
+  what the hat took, so there is no empty band; a press where the hat was pans (`onHiddenHeader`); a statement still drops
+  above the first one. In the phone's list a call's values are chips with their parameter's name over the value
+  (`degrade(hats, 0.4, 527)` shows `hats`, `drop 0.4`, `seed 527`; a pattern argument has no name), from the language's
+  signatures in `js/blocks-params.js` (the same table and tokenizer as the Android app's `BlocksParams`; a strip the workspace
+  split another way gets no names rather than wrong ones). On the canvas the name is the field editor's label and a line over
+  its hint, and the pointer's title over the value. `rowsOf` takes `headers: true` for the old rows.
+
+### beatscript.app: a short top bar, one generate drawer, notes that are not problems (2026-12-05)
+- **Notes are not problems.** A diagnostic of severity info, note, hint or style (the generator's notices, such as
+  `e(4,16): the ontology's kick rhythm of ...`) is listed in its own colour, with a quiet dotted line in the editor and no gutter
+  mark; it never makes the dot red and is not counted. Only errors and warnings are problems. The transport's count on a phone is
+  hidden at 0 and says `1 problem`, `3 problems` otherwise (a generated track showed a red `3`); the strip adds `· 3 notes`.
+  `js/errors.js` `severityKind`, `countKinds` and `problemBadge` (pure, unit-tested) decide it, and the play's jump to the first
+  error and a report settled while an import is fetched (`js/closure.js`) count the same way.
+- **One generate drawer, Generate & play in front.** In view: Genre, Length, a dice and one big **Generate & play**, which writes
+  a whole track into the editor and plays it, with a fresh random seed on every press unless the seed was typed or stepped since
+  the last one (`seedToUse`); the dice rolls a new seed and plays it too. Then one line says what plays: `Playing: Techno, seed 42`.
+  The rest is under **Advanced**, a closed `<details>` that stays as it was left: the seed with -1/+1 (and [ ], or Up/Down in the
+  seed box), BPM and key (empty: the genre's, sent only when given, so a request without them is the one every earlier request
+  made), the ending, the structure, the CID and Insert as reference. The seed is no longer remembered between visits (each visit
+  starts on a random one); genre, length and ending still are, and the genre with nothing remembered is the landing's, trance.
+  The drawer's genre follows the program playing, so a track the landing's genre picker or Another one makes is the drawer's
+  genre too (`followGenre`: a genre picked in the drawer stays until the program's genre changes), and both generate through one
+  helper, `generate.js` `generateAndPlay`. Fixed on the way: a generation still on its way no longer clears a seed typed after its
+  press.
+- **A short top bar; compose is generate.** The bar shows the examples picker, **generate**, **share** and **menu** (☰), which
+  is always there now. The menu holds the rest in groups: open, export, marks; sign in (or the account), mobile, android beta
+  (when the server offers it); docs: **start here** (`/docs/start-here`) and **cheat sheet** (`/docs/cheatsheet`, still
+  `#lnk-docs`), grammar; radio; and **mcp** under *for developers*. On a narrow bar generate and share move into the menu's first
+  group too, share first (`js/fit.js`: `TOOL_PRIORITY` is the bar's two tools only; `countToDrop` takes a menu button that is
+  always there). The compose button and panel are gone: its genre, BPM, key, length and seed are the generate drawer's (BPM and
+  key under Advanced), so the mode tabs are generate and radio (`js/modes-model.js`). The browser tests reach a tool in the
+  menu as a person does: `cdp.mjs` `click` opens the menu first.
+- **The store notice is one line.** The first program the server keeps for streaming says `Saved publicly (CC0) so the link
+  works.` with a **learn more** link to `/authorship` (a new tab; the toast stays 9 s), in place of a paragraph about CIDs,
+  `# from:` lines and private programs. It is said once per visitor, not once per page load (the `storeNoted` preference,
+  `beatscript.storeNoted`); an example is still the server's own and says nothing. A toast takes a link now (`app.toast`'s
+  fourth argument).
+
+### beatscript.app: a player first for a new visitor (2026-12-05)
+- **The landing.** A visitor on `/` with nothing to open (no `#link`, `?cid=`, `?example=` or share target, not record or stage
+  mode) who has never chosen the code view sees a player in the stage in place of the editor: one big Play (the transport's play
+  and stop, kept in step, busy while the sound is on its way), the track's name and genre line (`Trance 138, radio edit`,
+  `Trance · 138 BPM`; a generated track's genre, `seed N` and BPM), where the song is while it plays, **Another one** (the seeded
+  generator, a random seed, the picked genre, the standard length, playing from its first bar), a genre picker that does the same
+  in the genre it is set to, **Radio: pick a genre, press play** (a link to /radio) and **See the code**. The header row is hidden
+  while it shows. `js/landing.js` is the DOM; `js/landing-model.js` (when it shows, what it says, the generator's request) is pure.
+- **See the code** shows the editor with Code | Blocks | Timeline and is remembered (the `codeSeen` preference,
+  `beatscript.codeSeen`); **hide code** in the code view's header goes back to the player and forgets it. Links, shared programs,
+  an assistant's `eval` or `load`, and opening a draft or a mark go straight to the code view without remembering it, as does a
+  Learn example picked from the examples menu. `?view=code` (or `blocks`, `timeline`) opens on the code too.
+- **The curated track is in the page.** `trance-138-radio-edit` is embedded (`js/landing-track.js`), so Play needs only the
+  language module, not `/api/examples`; it replaces the first example whose name said dubstep, matrix or trance. A unit test holds
+  it byte for byte to `site/examples/trance-138-radio-edit.beatscript`, which checks with no errors and no warnings.
+- **The examples picker in two groups**: **Tracks** (the trance, matrix, dubstep, such-stuff-as-dreams and assyrian tracks) and
+  **Learn the language** (first-beat to markers-demo); an example neither list names is a lesson (`js/examples-model.js`, pure).
+- Tests: `site/test/landing-unit.mjs` (in the CI unit run) and `site/test/landing-shots.mjs` (desktop 1440 x 900 and phone
+  412 x 915: the player, Play to the first sound, Another one, a genre pick, See the code and hide code, no overflow).
+  `site/test/cdp.mjs` gives every other browser test a returning visitor (`codeSeen` set before any page script);
+  `launch({ newcomer: true })` leaves it unset.
+
+### The seeded generator's version 5: each genre's conventions, written out (2026-12-05)
+- **`seeded@5` is the default** (`gen@5`, MCP `generate`, `POST /api/generate`, the compose and generate panels). It was written
+  to read and sound like the programs assistants write with check and listen, after measuring where `seeded@4` differed from
+  them. It writes each genre's own patterns out: the drums as plain step patterns with one fill bar in eight, a bass figure
+  that leaves the kick its beat (a house offbeat, a dnb roller, a one drop's skank), chords from a bank of the genre's
+  progressions that starts on the tonic (a 12-bar blues, ii-V-I in jazz and bossa, I-IV vamps in funk), held pads and
+  comping stabs with `voice-lead=on`, a four-bar hook built as a motif, its sequence on the next chord and an answer that
+  comes home, a song's sections (intro, groove or verse, build, drop or chorus, breakdown or bridge, outro) with filter
+  sweeps and level ramps between them, and a master level and `master: drive` fitted to each genre with listen, so a song
+  lands near -14 LUFS with its true peak under -1 dBTP.
+- Its progressions are the genre's conventional ones and sit close to the ontology's (no `check` style note on any of 23 genres
+  x 30 seeds): techno is written in a minor key by default (C minor, i VII: the table's C major turned the ontology's 1 7
+  into a diminished vii°), drum and bass leaves out i iv VII III (and its chords sit an octave higher, out of the snare's
+  low band), and jazz's dorian vamp is a turnaround (i7 viø7 iiø7 V7).
+- `check`'s genre style note reads a seventh chord, or a chord from outside the key (minor's major V), by its root in any
+  voicing (the note the others stack in thirds from: C E G A is A minor seventh), where it read the lowest note: a voice-led
+  `<i7 VII7 VImaj7 VII7>` is 1 7 6 7 again, not 1 2 3 2.
+- What it no longer writes: `markov` leads, `def` grooves, `evolve` blocks with semitone transposes, rotated progressions,
+  euclid patterns for every drum, two-step pad stabs, and a bass on every kick.
+- Measured on 552 programs (23 genres, seeds 1 to 6, every length) against 84 assistant-written programs: `check` warnings 3
+  to 0 a program (the assistants': 0), bass notes on the kick 50% to 30% (26%), fill bars 62% to 30%, bars that change from
+  the bar before 66% to 52% (39%), new material in the second half 20% to 38% (40%), a standard song 112 bars to 88 (72).
+- listen over 138 standard songs (every genre, seeds 1 to 6): warnings a song 2.19 to 0.18 (the assistants': 2.13), no
+  clipping and two true peaks over -1 dBTP in the 138 (seeded@4 clipped in most genres), the loudness median -14.3 LUFS,
+  sections that differ in loudness as the assistants' do (5.6 LU from the quietest to the loudest; theirs 5.4, seeded@4's
+  3.9). No genre warns more than it did under seeded@4; ambient stays quiet (about -17 LUFS).
+- **Every version stays callable**: `gen@1` to `gen@4` print what they always printed, so a stored program, a seed's CID and a
+  radio station built on them do not move.
+
+### The seeded generator's `loop` length (2026-12-05)
+- **`length=loop`**: a program made to repeat seamlessly. It is the standard song for the same genre and seed (the same material
+  and section bodies) with its intro and outro left out, each section once in the blueprint's order so the last flows back into
+  the first, every section setting its own filter and reverb so the pass after the wrap sounds as the first, main sections 16
+  bars and the others 8, and the arrange ending in `loop` (`#! length: loop`). Deterministic per seed, like every length; the
+  other lengths print what they always printed, so no CID moves.
+- Offered by the generate and compose panels (Length: loop; the Ending select shows loop and is off), `POST /api/generate`, MCP
+  `generate` (the `length` enum) and the page's in-browser tools. A `gen@N` call has no loop length: a loop's parts are the
+  standard song's, so MCP generate names them with the standard song's call and `gen` is null.
+
+### beatscript.app: no LLM compose (2026-12-05)
+- **BeatScript never asks a language model for a program.** Programs come from the seeded generator (the compose and generate
+  panels, `POST /api/generate`, the MCP `generate` tool) and from assistants over MCP (`eval`, `load`, `queue`, `share`,
+  `push_private`).
+- Removed: `POST /api/compose` and `POST /api/device/compose`, the Gemini client, prompt, repair loop and recorded-fixture model,
+  the compose limits, daily spend cap, kill switch and JSONL log, `/api/admin/compose` and `/api/admin/stats`, and the signed
+  capability grant that gated compose (`caps.rs`, `GET /api/auth/grant`, `/.well-known/btw-capabilities.json` and
+  `beatscript-capabilities.json`, the `caps`/`grant` fields of the device hello and the OAuth token answer). `ureq` is no longer a
+  dependency. `/api/info` has no `compose` or `model` field.
+- The page's **compose** panel is the seeded generator (genre, BPM, key, length, seed: no sign-in, no prompt). Its model mode, model
+  labels and the fork/compose-from-here wording are gone; stored tracks keep the `composed_by` they were stored with.
+- `/privacy` names no third-party model: the site sends nothing written on it to a language model, and the old Compose request log
+  (no longer written) is kept until deleted. The API reference documents `POST /api/generate` in place of Compose.
+- **The embedded studio asks no model either.** `@stackdump/beatscript-studio`'s source drops its compose and repair tools and
+  their panel, and the embed config (`embed-config.js`, its schema, `embed.rs`, `docs/beatscript/embed.md`) drops the `compose`
+  feature and the `sample` and `dictation` capabilities, so a config naming them is now refused. The pinned npm studio package
+  still carries them until it is republished. BeatScript supports MCP use only: the assistant is the client's own.
+
+### beatscript.app/radio: the genre first, and the playing track written out (2026-12-05)
+- **Genre picker at the top of the player.** `GENRE techno ▾` is the player's first row, with the genre's lock and **next genre**
+  beside it: on a phone it comes before the playlist. A pick retunes at once (no Tune press), keeps the position and bridges the
+  change. Next genre is picked from the station's CID and N (`station-model.js` `nextGenre` / `genreBar`, pure and unit-tested).
+- The playlist's "scan" + "genre ▾" pair, which read as "scan genre", is gone: the button is **scan nearby** (a notch along an
+  unlocked knob, never the genre) and the genre's lock moved beside the picker. The tuner's note says the genre changes on a pick.
+- **show expanded** in the peek: the playing program written out, each reference under its `# from:` line, by the language
+  service's eject (`expansion-model.js` `ejectAll`; the same edit as the editor's Eject). show short goes back; apply and keep work
+  on either. `site/test/radio-genre.mjs` (390, 412 and 1280 px) and `site/test/radio-peek-expand.mjs` check them in Chrome;
+  `site/test/player-shots.mjs` adds `player-peek-expanded-mobile.png`.
+
+### beatscript.app: the view switch is one segmented control (2026-12-05)
+- Code, Blocks and Timeline in the header are the same width (the widest label's), height, padding, font and corners: Timeline was
+  wider than the other two. On a phone the buttons' padding and the phrase dots shrink so Follow stays on screen at 412 px; at 360 px
+  and under the phrase dots give way. `site/test/timeline-browser.mjs` checks the three match and writes
+  `site/test/shots/view-switch-{desktop,phone}.png`.
+
+### beatscript.app: a read-only Timeline view (2026-12-05)
+- **Timeline** joins Code and Blocks in the header's view switch: the program as sections, one lane per deck part, audio row and
+  control line, and their blocks and chips, drawn from the checker's `timeline` report (the wasm's check, as `/api/check` gives it).
+  A playhead follows the running program and the section under it is lit. It is **read-only** (docs/TIMELINE.md §8.8: the editor is
+  the desktop's): no drag, resize, split, mute, solo or bake, and no draft / apply bar; the text and its CID never change. A private
+  asset's block is a dashed placeholder, `name · private`, never a waveform; parts are pattern placeholders (their text).
+- Phones lay it out for landscape; held upright they get a compact fallback with a **Rotate for timeline** hint, and an installed app
+  or a fullscreen page asks for landscape (`screen.orientation.lock`, a refusal ignored). Desktop is unchanged. `?view=timeline` opens it.
+- On a phone, the header's "section 1/4 ·" gives way while a section plays (its name stays), so the view switch and Follow fit.
+- `js/timeline-model.js` (pure, unit-tested) and `js/timeline.js`; `site/test/timeline-browser.mjs` checks it in Chrome and writes
+  `site/test/shots/timeline-*.png`. The look matches the iPad's and the Android app's Timeline.
+
+### Timeline extensions: placed parts, audio placements, part mute, and a `timeline` report (2026-12-03)
+Three additions to BeatScript 2 and one derived report, for the djrust booth's timeline mode (docs/TIMELINE.md in djrust-vevr-se). No
+existing program changes: every CID, canonical text and render is as it was (the CID pins, the goldens and the corpus are unchanged).
+- **X1, placed parts.** A part line takes `at bar N [for M bars]:` inside a section: `at bar 8 for 8 bars: deck B: bass acid_a inst=acid`.
+  Whole bars of the section; lowered by cutting the section at the placement edges into stretches of one section (as a stack's stretches
+  are), so an `<a b>` keeps its phase and `song_bars`, `sections` and `plays` do not move. Errors name the most that fits; two parts of one
+  role that overlap warn (the later plays); a section that plays alone only.
+- **X2, audio placements.** `row: clip NAME [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]` plays a declared `sample` / `loop` on the loop
+  row (the program names audio by content address only). New registry verbs `clips play asset=` and `clips stop asset=`; the line lowers to
+  `loops library_load`, `clips crop`, `quantize`, `gain`, `fade`, the vocoder's modulator and `clips play`, and is put back by its `for`.
+  A clip name is accepted where `vocoder modulator=clip:` takes an id. A `substitute` fork drops the swapped sample's `row: clip` lines.
+- **X3, part mute.** `deck A: mute|unmute|solo ROLE` takes a part's role as well as a stem; it lowers to the new registry verb
+  `deck mute_part deck= role= on= solo=`.
+- **`check` gains `timeline`** (`lanes`, `blocks`, `chips`, each with its line/col/span), derived and not part of the CID.
+- The registry snapshot is re-blessed (`clips play`/`stop`, `deck mute_part`); the browser and the offline render do not play the audio row
+  or a part mute, and `check` says so.
+
 ### Blocks on a phone, and a way out of a zoom that is not an X
 - **A phone gets its own Blocks view** (600 px and under): the program as a vertical, full-width list (one statement per row, nested rows
   indented, patterns as a strip of cells, no sideways panning), a bottom sheet to edit the opened piece (swipe down, tap outside or Done

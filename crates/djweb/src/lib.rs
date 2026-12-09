@@ -46,6 +46,14 @@ pub fn beatscript_check(text: &str) -> String {
     beatscript_api::check_json(text)
 }
 
+/// `speech(text)` -> `{"ok","clips":[{"name","text","voice","voice_id","voice_sha256","seed"}]}`: the spoken samples the page makes
+/// (js/speech.js) before it plays a program that has them.
+#[wasm_bindgen]
+pub fn beatscript_speech(text: &str) -> String {
+    init();
+    beatscript_api::speech_json(text)
+}
+
 /// `fmt(text)` -> `{"ok","canonical","cid","version","comments","diagnostics","text"}` (and `from_cid`): the program formatted
 /// and in BeatScript 2, a BeatScript 1 text upgraded (the editor's fmt button).
 #[wasm_bindgen]

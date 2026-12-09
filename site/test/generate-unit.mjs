@@ -48,6 +48,41 @@ test('generate: a random seed is a whole number under 100000', () => {
   assert.match(M.randomSeed(), /^\d{1,5}$/);
 });
 
+test('generate: Generate & play rolls a new seed each press, unless the seed was typed or stepped since the last one', () => {
+  const r = () => 0.4821;
+  assert.equal(M.seedToUse({ seed: '42', pinned: false }, r), '48210', 'not pinned: a fresh random seed, whatever the box says');
+  assert.equal(M.seedToUse({ seed: '42', pinned: true }, r), '42', 'typed or stepped: that seed');
+  assert.equal(M.seedToUse({ seed: ' sunrise ', pinned: true }, r), 'sunrise', 'a word is a seed too');
+  assert.equal(M.seedToUse({ seed: '  ', pinned: true }, r), '48210', 'an empty box is not a seed');
+  assert.equal(M.seedToUse({}, r), '48210');
+  assert.match(M.seedToUse({ pinned: false }), /^\d{1,5}$/);
+});
+
+test('generate: the panel\'s genre follows the program playing (the landing\'s picker), and a pick in the panel stays until it changes', () => {
+  const g = ['techno', 'house', 'trance'];
+  // a new program in a genre the generator has: the panel takes it
+  assert.deepEqual(M.followGenre({ genre: 'techno', fromProgram: '' }, 'trance', g), { genre: 'trance', fromProgram: 'trance' });
+  assert.deepEqual(M.followGenre({ genre: 'techno', fromProgram: '' }, 'Trance', g), { genre: 'trance', fromProgram: 'trance' });
+  // the same program's genre again: a genre picked in the panel since stays
+  assert.deepEqual(M.followGenre({ genre: 'house', fromProgram: 'trance' }, 'trance', g), { genre: 'house', fromProgram: 'trance' });
+  // the program changes genre (the landing generated a techno track): the panel follows
+  assert.deepEqual(M.followGenre({ genre: 'house', fromProgram: 'trance' }, 'techno', g), { genre: 'techno', fromProgram: 'techno' });
+  // no genre, or one the generator does not have: the panel keeps its own, and follows the next one that comes
+  assert.deepEqual(M.followGenre({ genre: 'house', fromProgram: 'trance' }, '', g), { genre: 'house', fromProgram: '' });
+  assert.deepEqual(M.followGenre({ genre: 'house', fromProgram: 'trance' }, 'polka', g), { genre: 'house', fromProgram: '' });
+  assert.deepEqual(M.followGenre({ genre: 'house', fromProgram: '' }, 'trance', g), { genre: 'trance', fromProgram: 'trance' });
+});
+
+test('generate: BPM and key (Advanced, what compose had) are sent only when given; empty is the genre\'s', () => {
+  assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'standard', bpm: '', key: '' }), { genre: 'house', seed: '7', length: 'standard' });
+  assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'standard', bpm: '124', key: ' am ' }), { genre: 'house', seed: '7', length: 'standard', bpm: 124, key: 'am' });
+  assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', bpm: 90.5 }), { genre: 'house', seed: '7', length: 'standard', bpm: 90.5 });
+  assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', bpm: 'fast' }), { genre: 'house', seed: '7', length: 'standard' }, 'not a number: the genre\'s');
+  assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', bpm: '0' }), { genre: 'house', seed: '7', length: 'standard' });
+  // the call that names a part does not carry them: a reference is fitted to the program it is in
+  assert.equal(M.genCall({ genre: 'house', seed: '7', section: 'drop', part: 'bass', bpm: '124', key: 'am' }), 'gen@2 house seed=7 section=drop part=bass');
+});
+
 test('generate: the request and the call say the same inputs; length is written only when not standard', () => {
   assert.deepEqual(M.genRequest({ genre: 'house', seed: ' 7 ', length: 'long' }), { genre: 'house', seed: '7', length: 'long' });
   assert.deepEqual(M.genRequest({ genre: '', seed: '', length: 'huge' }), { genre: 'techno', seed: '1', length: 'standard' });
@@ -98,20 +133,58 @@ test('generate: the structure is the check report\'s sections in play order and 
   assert.deepEqual(M.structureOf(null), { sections: [], bars: 0 });
 });
 
-test('generate: the remembered inputs are checked, a bad one takes the default', () => {
+test('generate: the loop length is offered, sends no ending, and names its parts by the standard song\'s call', () => {
+  assert.deepEqual(M.GEN_LENGTHS, ['short', 'standard', 'long', 'loop']);
+  assert.ok(!M.LENGTHS.includes('loop'), 'a station has no loop length');
+  assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'loop' }), { genre: 'house', seed: '7', length: 'loop' });
+  assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'loop', ending: 'loop' }), { genre: 'house', seed: '7', length: 'loop' });
+  assert.equal(M.genCall({ genre: 'house', seed: '7', length: 'loop', section: 'chorus', part: 'bass' }), 'gen@2 house seed=7 section=chorus part=bass');
   const mem = (v) => ({ getItem: () => v, setItem() {} });
-  const g = ['techno', 'house'];
-  assert.deepEqual(M.loadGenState(mem(JSON.stringify({ genre: 'house', seed: '9', length: 'long', section: 'drop', part: 'bass' })), g), { genre: 'house', seed: '9', length: 'long', ending: 'end', section: 'drop', part: 'bass' });
+  assert.equal(M.loadGenState(mem('{"length":"loop"}'), ['techno']).length, 'loop');
+});
+
+test('generate: a loop from the real generator ends its arrange in loop, has no intro or outro, and is the same every time', { skip: !wasm }, () => {
+  for (const [genre, seed] of [['techno', '42'], ['house', '7'], ['jazz', 'dusk'], ['dnb', '1234']]) {
+    const req = JSON.stringify(M.genRequest({ genre, seed, length: 'loop' }));
+    const r = JSON.parse(wasm.beatscript_generate(req));
+    assert.ok(r.ok, `${genre} ${seed}: ${r.error || ''}`);
+    assert.equal(r.length, 'loop');
+    const lines = r.text.trimEnd().split('\n');
+    assert.equal(lines.at(-1), 'loop', `${genre} ${seed}: ends in loop`);
+    assert.match(lines.at(-2), /^arrange /);
+    assert.ok(!/\b(intro|outro)\b/.test(lines.at(-2)), lines.at(-2));
+    assert.ok(!lines.some((l) => l.trim() === 'end'), 'no end');
+    assert.equal(JSON.parse(wasm.beatscript_generate(req)).cid, r.cid);
+    // its parts' references are the standard song's, and they check
+    for (const name of new Set(M.structureOf(r.check).sections.map((x) => x.name))) {
+      for (const part of M.rolesIn(r.text, name)) {
+        const call = M.genCall({ genre, seed, length: 'loop', section: name, part });
+        const c = JSON.parse(wasm.beatscript_check(`tempo ${r.bpm}\nkey ${r.key}\nlet borrowed = ${call}\ndeck A: kick borrowed\n`));
+        assert.equal((c.diagnostics || []).filter((d) => d.severity === 'error').length, 0, call);
+      }
+    }
+  }
+});
+
+test('generate: the remembered inputs are checked, a bad one takes the default; the seed is a new random one each visit', () => {
+  const mem = (v) => ({ getItem: () => v, setItem() {} });
+  const g = ['techno', 'house', 'trance'];
+  const st = M.loadGenState(mem(JSON.stringify({ genre: 'house', seed: '9', length: 'long', section: 'drop', part: 'bass' })), g);
+  assert.match(st.seed, /^\d{1,5}$/);
+  assert.deepEqual({ ...st, seed: 'x' }, { genre: 'house', seed: 'x', pinned: false, length: 'long', ending: 'end', bpm: '', key: '', section: 'drop', part: 'bass', fromProgram: '' });
   const bad = M.loadGenState(mem('{"genre":"polka","seed":"","length":"x","part":"tuba"}'), g);
-  assert.equal(bad.genre, 'techno');
+  assert.equal(bad.genre, 'trance', 'the landing\'s genre');
   assert.equal(bad.length, 'standard');
   assert.equal(bad.part, '');
   assert.equal(bad.ending, 'end');
+  assert.equal(bad.pinned, false);
   assert.match(bad.seed, /^\d+$/);
-  assert.equal(M.loadGenState(mem('not json'), g).genre, 'techno');
+  assert.equal(M.loadGenState(mem('not json'), g).genre, 'trance');
+  assert.equal(M.loadGenState(mem('{}'), ['techno', 'house']).genre, 'techno', 'no trance in the list: its first genre');
+  assert.equal(M.DEFAULT_GENRE, 'trance');
   let saved = null;
-  M.saveGenState({ setItem: (k, v) => { saved = [k, JSON.parse(v)]; } }, { genre: 'house', seed: '3', length: 'short', section: 'intro', part: 'kick' });
-  assert.deepEqual(saved, ['beatscript.gen', { genre: 'house', seed: '3', length: 'short', section: 'intro', part: 'kick' }]);
+  M.saveGenState({ setItem: (k, v) => { saved = [k, JSON.parse(v)]; } }, { genre: 'house', seed: '3', length: 'short', section: 'intro', part: 'kick', bpm: '120', key: 'am' });
+  assert.deepEqual(saved, ['beatscript.gen', { genre: 'house', length: 'short', section: 'intro', part: 'kick' }], 'no seed, BPM or key: those are the page\'s');
 });
 
 test('generate: against the real generator, every section\'s roles make a gen@2 call that checks', { skip: !wasm }, () => {

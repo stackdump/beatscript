@@ -6,6 +6,12 @@ beats-bitwrap-io branch `docs/rust-server-playlists` (`docs/RUST-SERVER.md` ther
 §10 on playlists are carried here as §9, and this document updates the inventory against Go `main` as of 2026-11-20 (f1862c4:
 render r2 and `v=`, same-as/diff, parity) plus `feat/docs-html` (the rendered docs, still on its branch).
 
+Status, 2026-12-05: **BeatScript has no LLM compose.** The model compose route (`POST /api/compose`, `POST /api/device/compose`),
+its Gemini client, limits, spend cap, kill switch and fixture model, the `/api/admin/compose` and `/api/admin/stats` endpoints, and the
+signed capability grant that gated compose (`caps.rs`, `/api/auth/grant`, `/.well-known/btw-capabilities.json`) are removed.
+Programs come from the seeded generator (`POST /api/generate`, the wasm, the MCP `generate` tool) and from assistants over MCP.
+The compose rows below are the port's history.
+
 Status, 2026-11-20 (late): **every route group is ported (P1-P7) on branch `feat/btwserve-full`**: static, docs,
 examples, render, info/site/assetlinks/instruments/context, programs, check/fmt/share/open/qr, auth, shares and
 cards, pairing/devices/sessions/queue, compose/admin, MCP. `proxy::go_owned` is empty: beatscript-serve answers everything
@@ -81,19 +87,19 @@ branch, not merged · **missing** = still Go's (reaches Go through `-fallback`) 
 | shares | `PUT /api/shares/<cid>` (cookie, bearer or `BtwDevice`), share-hour | **branch** `feat/btwserve-cards` (`cards.rs`): contract group `cards`, identical |
 | cards | `/p/<cid>`, `/c/<cid>[.<packed>][.jsonld]`, `/card/<cid>.png`, `.square.png`, `/card/default.png`, `/card/go.js`, PNG LRU 256 MiB (card/, 2 300 lines, gg + Go Mono) | **branch** `feat/btwserve-cards`: pages, JSON-LD, headers byte-identical (the page's packed link is Go's own flate bytes, `cards/goflate.rs`) · **differs**: PNG bytes (tiny-skia + ab_glyph; perceptual, mean diff <= 0.053/255 measured, threshold 0.15) |
 | pairing | `GET /pair`, `POST /api/pair`, `GET /api/pair/<id>`, `POST /api/pair/claim` (signed claims `btw-pair/1`/`/2`, single use, ±2 min), `devices.json` (server/pair.go) | **done** (P6, `src/hub.rs`, `hub/pair.rs`): contract group `hub`; the pairing QR PNG byte-identical to go-qrcode + image/png + compress/flate (`hub/qr.rs`, `cards::goflate`) |
-| devices | `GET/DELETE /api/devices[/<id>]`, `POST /api/devices/<id>/push`, `GET/DELETE /api/device`, `GET /api/device/events` (SSE), `POST /api/device/report`, `/reply`, `/compose` | **done** (P6); `/api/device/compose` through P7's `compose::get()` |
+| devices | `GET/DELETE /api/devices[/<id>]`, `POST /api/devices/<id>/push`, `GET/DELETE /api/device`, `GET /api/device/events` (SSE), `POST /api/device/report`, `/reply` | **done** (P6); `/api/device/compose` removed with compose |
 | sessions | `POST /api/session`, `GET /api/session/<id>/events` (SSE), `report`, `reply`; the hub (128 MiB report budget, 40 streams per address) | **done** (P6, `hub/state.rs`): SSE framing identical; `-sse-ping-ms` (beatscript-serve) sets the 20 s ping |
-| compose | `POST /api/compose` (signed in), Gemini, repair rounds, compose-user-hour/day, compose-ip-day, daily spend cap in USD (reserve/settle, `spend/`), kill switch (`compose.off`, `BEATSCRIPT_COMPOSE_ENABLED`), JSONL log, `current`/`base_cid` (compose/, limits/) | missing (P7) |
-| admin | `POST /api/admin/compose`, `GET /api/admin/stats` (`BEATSCRIPT_ADMIN_TOKEN`) | missing (P7) |
+| compose | `POST /api/compose` (signed in), a hosted model, repair rounds, limits, daily spend cap, kill switch, JSONL log | ported (P7), then **removed** 2026-12-05: BeatScript has no LLM compose |
+| admin | `GET`/`POST /api/admin/beta`, `/api/admin/feedback` (`BEATSCRIPT_ADMIN_TOKEN`); `/api/admin/compose`, `/api/admin/stats` went with compose | **done** |
 | MCP | `POST /mcp` (+ landing GET), streamable HTTP, 15 tools: compose, check (same_as), fmt, eval, load, get, share, open, render, record, list_examples, instruments, stop, devices, queue (beats-bitwrap-io **feat/mcp-up-next**, not yet on main); two limiters; `tools/list` pinned by `btwsite/testdata/mcp/tools-list.json` (mcpsrv/) | missing (P7, with the hub) |
 | up-next queue | MCP `queue` (list/add/remove/clear/skip) and `get`'s `up_next`; page side `GET /api/session/<id>/queue`, `POST /api/session/<id>/queue/next {reason, presence}`, SSE `event: queue`; `presence` in every report. Per hub session, in memory, gone with the session. Server-decided presence rules: pause at a track boundary on `audio_suspended`, `idle_hidden` (`-queue-idle-minutes` 30), `max_auto_advance` (`-queue-max-auto` 8), `no_listener_report`; sticky until an interaction newer than the pause. Caps `-queue-max-items` 50, `-queue-max-per-add` 20, 256 KiB link text, `-queue-writes-min` 30. Never composes, renders or runs background work (server/queue.go, mcpsrv/queue.go, btwsite/DESIGN.md "Up next") | **done** (P6): `queueState` rules ported with Go's queue_test.go; MCP reaches it through `hub::mcp_api` (`mcp::hubapi::HubApi`) |
 | playlists | `/api/playlists*` (new; Go has none) | **branch** `feat/btwserve-playlists` (60fb7fb), on Go's account files, read-only |
 | cross-cutting | security headers + CSP, `publicRead` CORS, license headers, client IP (`X-Real-IP` behind loopback, IPv6 /64), recoverer (panic → 500 JSON) | **done**, except the recoverer: a panicking handler drops the connection in Rust (§5) |
 | access log | JSONL `access-YYYYMMDD.jsonl`, HMAC'd addresses, 30 days, 100 MiB/day | **done** for Rust-served routes (render-cutover); proxied requests are logged by Go only |
-| config / env | every flag also `BEATSCRIPT_<NAME>` (`BTW_<NAME>` before the rename, still read after it); `BEATSCRIPT_SESSION_SECRET`, `BEATSCRIPT_ADMIN_TOKEN`, `GEMINI_API_KEY`, `-public-url`, `-alt-origins`, `-legacy-hosts`, `-moved-to`, `-site-id` | same convention; beatscript-serve reads the shared env file. `-alt-origins`/`-legacy-hosts`/`-moved-to` arrive with P2/P4 |
-| data dirs | `programs/`, `render/`, `log/`, `cards/`, `spend/`, `session.secret`, `tokens.json`, `devices.json`, `site.json`, `compose.off` | see §4 |
+| config / env | every flag also `BEATSCRIPT_<NAME>` (`BTW_<NAME>` before the rename, still read after it); `BEATSCRIPT_SESSION_SECRET`, `BEATSCRIPT_ADMIN_TOKEN`, `-public-url`, `-alt-origins`, `-legacy-hosts`, `-moved-to`, `-site-id` | same convention; beatscript-serve reads the shared env file. `-alt-origins`/`-legacy-hosts`/`-moved-to` arrive with P2/P4 |
+| data dirs | `programs/`, `render/`, `log/`, `cards/`, `session.secret`, `tokens.json`, `devices.json`, `site.json` | (`spend/`, `log/compose-*.jsonl`, `cap-signing.key` are left from compose and no longer written); see §4 |
 | webhooks | none: btwsite is deployed by `btwsite/deploy/deploy.sh` from its own checkout (`~/Workspace/btw-bitwrap-io`), not by the main-push webhook | beatscript-serve ships as a built binary as the CLI did (§6) |
-| metrics | no metrics endpoint; the access log, `/api/admin/stats` (compose) and the render status route are what there is | unchanged; `/healthz` is the probe |
+| metrics | no metrics endpoint; the access log and the render status route are what there is | unchanged; `/healthz` is the probe |
 
 ## 3. Contract tests: the same requests to both servers
 
@@ -228,7 +234,7 @@ and ships with no nginx change.
 5. **P5, shares and cards**: `PUT /api/shares`, `/p/<cid>`, `/c/*`, `/card/*` (tiny-skia + ab_glyph + Go Mono,
    perceptual parity against `btwsite/testdata/cards/golden.json`).
 6. **P6 + P7 together, the hub**: sessions (with the up-next queue and its presence rules), pairing, devices (SSE), then MCP (`rmcp`, `tools/list` byte for byte)
-   and compose + admin (Gemini over reqwest/rustls, limits, spend cap, kill switch). They share the in-memory hub, so
+   and admin (the compose module's store and beta/feedback routes; the model compose it once held is gone). They share the in-memory hub, so
    they move in one release.
 7. **P8, retire Go** (in progress 2026-11-22: beats-bitwrap-io branch `retire-go-server` removes the Go server and
    its deploy steps; on pflow.dev `deploy.sh retire-go` stops `btw-bitwrap` and drops its `~/services` entry, and
@@ -239,7 +245,7 @@ and ships with no nginx change.
    public in beats-bitwrap-io. The console manifest `site/deploy/console-app-btw-bitwrap.yaml` is replaced by a
    `btw-rust` one.
 
-8. **P9, x402 paid compose** (proposed; follows P6 + P7 and the signed capability grant). Anyone can buy access to
+8. **P9, x402 paid compose** (dropped 2026-12-05 with LLM compose; kept as a record of the proposal). Anyone can buy access to
    build a track with an HTTP 402 / x402 payment (the public x402 spec) instead of signing in or holding a `compose`
    capability grant. `/api/compose` (and an MCP generate/compose path, if any) answers 402 with x402 payment
    requirements: price, asset, network, `payTo`. The client retries with an `X-PAYMENT` header, and the server
@@ -348,8 +354,8 @@ What is shared, and how:
   on its next request. A cookie cannot be revoked in Go either: it is good until its `e` (7 days).
 - **Nothing secret is logged.** btwserve logs no request headers, cookies, tokens or bodies. Account files are named
   by a hash of the uid. The share-link lookup's path holds the token, so its nginx block turns the access log off.
-- Accepted hosts (Go's `acceptedHosts()`): the `-public-url` host, `-alt-origins`, `-legacy-hosts` (default
-  `btw.bitwrap.io`). btwserve takes the same flags, so a phone paired under v1 (host-bound) keeps working.
+- Accepted hosts (Go's `acceptedHosts()`): the `-public-url` host, `-alt-origins`, `-legacy-hosts` (empty
+  since 2026-12-05: beatscript.app is the only host, so a phone paired under the site's retired host pairs again).
 - Ed25519 is checked with `verify_strict` (it refuses small-order keys and non-canonical signatures). Go's
   `ed25519.Verify` is more lenient. An honest phone's signature passes both.
 - Parity with Go is pinned by tests, not by reading: a cookie minted by Go's `makeCookieValue` checks in Rust byte for
@@ -460,13 +466,11 @@ Where it hooks into beatscript-app (on gir, `~/Workspace/beatscript-app`, d00c7d
 and `http(...)`, which `shareShort()` (`PUT /api/shares`) and `composeProgram()` already use. A `BtwPlaylists`
 interface in `app/src/main/.../btw/` gets a network-flavour implementation over those two functions and an
 offline-flavour stub, in the same way as `BtwPairing`. Local programs are `ProgramStore.kt`, and local lists would
-be a sibling store. The phone's origin can still be `https://btw.bitwrap.io` (phones paired before the move), so the
-nginx block goes on that vhost too.
+be a sibling store. The phone's origin is `https://beatscript.app`, the only host.
 
 #### nginx (pflow.dev; not applied)
 
-Add to the `beatscript.app` server block (`btwsite/deploy/nginx/beatscript.app.conf`) **and** to the `btw.bitwrap.io`
-one that still proxies `/api/` (`btw.bitwrap.io.redirect.conf`), beside `location /api/render/`. Prefix matching
+Add to the `beatscript.app` server block (`site/deploy/nginx/beatscript.app.conf`), beside `location /api/render/`. Prefix matching
 picks the longest prefix, so they win over `location /api/` wherever they are placed:
 
 ```nginx

@@ -72,10 +72,10 @@ Generated from docs/BEATSCRIPT.md. BeatScript writes a whole track as text: patt
 
 const TAIL: &str = "## On beatscript.app
 
-- Everything above checks here; `import` and `<cid>` need the program (a link carries it). `sample` checks (a local file needs `use restricted`), but a program with either is not public: never stored or rendered, it keeps only its inline link.
-- `loop`, the booth's lines (`move`, `swap pairs`, `load`, `sync`, `queue`, `crossfader`, `play`, `stop`, `mute`) and the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal`) check. The browser engine plays `wheel` and `move` (every move but a `phrase_sync` that steps a seed); it does not play `swap pairs`, `load`, `sync`, `queue`, `macro` (`render` and `listen` do) or the other sugar nouns: the page lists each as \"not played here\". The grammar above leaves them and the DJ tier out (`solo drums`, `loop 4 beats`, `jump -8 beats`, `cue`: `needs: booth`).
-- `inst=` and `kit=` take the voices and kits `/api/instruments` lists.
-- ✦generate (key G): the seeded generator, no model or sign-in; `[` `]` step the seed as it plays.
+- Everything above checks here; `import` and `<cid>` need the program (a link carries it). `sample` checks (a local file needs `use restricted`), but a program with either is not public: never stored or rendered: only its inline link.
+- `loop`, the booth's lines (`move`, `swap pairs`, `load`, `sync`, `queue`, `crossfader`, `play`, `stop`, `mute`) and the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal`) check. The browser engine plays `wheel` and `move` (every move but a seed-stepping `phrase_sync`); it does not play `swap pairs`, `load`, `sync`, `queue`, `macro` (`render` and `listen` do) or the other sugar nouns: the page lists each as \"not played here\". The grammar above omits them and the DJ tier (`solo drums`, `loop 4 beats`, `jump -8 beats`, `cue`: `needs: booth`).
+- `inst=` and `kit=` take what `/api/instruments` lists.
+- ✦generate (key G): seeded, no model; `[` `]` step the seed; length `loop` repeats (no intro).
 ";
 
 #[derive(PartialEq)]
@@ -162,7 +162,7 @@ fn kept<'a>(bs: &'a [Block], k: &Keep) -> Vec<&'a Block> {
 
 /// What only the desktop app's booth does: a web page plays a track, it does not swap pairs, load a deck or
 /// work the queue, so the sheet leaves these lines out (the checker still reads them).
-const BOOTH_ONLY: &[&str] = &["swap", "move", "load", "queue", "play", "stop", "sync", "mute", "unmute", "crossfader", "deck A: play", "deck A: mute", "deck B: load", "deck A: solo", "deck A: loop", "deck A: jump"];
+const BOOTH_ONLY: &[&str] = &["swap", "move", "load", "queue", "play", "stop", "sync", "mute", "unmute", "crossfader", "deck A: play", "deck A: mute", "deck B: load", "deck A: solo", "deck A: loop", "deck A: jump", "row:"];
 
 /// Rows of BEATSCRIPT.md's tables that only say another way to write what the table already says (`on phrase:` is `every 8 bars`, `on next bar:`
 /// is no word, `end` is the default): BEATSCRIPT.md keeps them, the sheet does not need them.
@@ -170,6 +170,21 @@ const SYNONYM_ROWS: &[&str] = &["| `on phrase:` |", "| `on next bar:` |", "| `en
 
 /// Example lines of BEATSCRIPT.md's code blocks that need the desktop (the vocal engine, a TD-3 on a cable): the sheet does not carry them.
 const DESKTOP_LINES: &[&str] = &["vocal create ", "do td3 "];
+
+/// Pointers inside BEATSCRIPT.md to sections and paragraphs the sheet does not carry: here they lead nowhere, so the sheet drops them.
+const DANGLING_REFS: &[&str] = &[
+    " (\"Versions\")",
+    " (\"How long a program can be\")",
+    " (\"Euclidean rhythms and polymeter\")",
+    ", \"Seeded chance\"",
+    " (\"Bounds on the text\")",
+    " (\"Guards\", above)",
+    " (\"Composition: stack and then\")",
+    " (\"Name a source\")",
+    ": see **The steps** below the table",
+    " (below)",
+    ", below",
+];
 
 fn booth_only(line: &str) -> bool {
     let t = line.trim().trim_start_matches('|').trim().trim_matches('"');
@@ -339,7 +354,14 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
             // (`sample` and `use restricted` are of a program that is never public: the page checks them, it cannot play them;
             // `use SOURCE as NAME` only names what a program can write in place, and BEATSCRIPT.md teaches it: the sheet is at its cap)
             // (the DJ tier's `cue` and `STEM` are the booth's, as its `[booth]` alternatives of `action` are: the closing note names them)
-            "MOVE" | "SPEC" | "import" | "sample" | "license" | "use" | "use_source" | "cue" | "STEM" => continue,
+            // (an audio value and the deck line that plays it are the booth's too: the browser has no sample deck)
+            "MOVE" | "SPEC" | "import" | "sample" | "license" | "use" | "use_source" | "cue" | "STEM" | "play" | "stems" | "audio" | "secs" => continue,
+            // (the audio row is the booth's, `row: clip NAME`: the browser has no loop row; a placed part and part mute play everywhere)
+            // (and so are a spoken sample's `hits` on it, ext-say.md)
+            "cparam" | "hits" | "hit" => continue,
+            // (and a generated sample's mode and source, ext-ace.md: `sample` is left out above, and it is the desktop booth's)
+            "ace_mode" | "ace_src" => continue,
+            "headed" => lines.retain(|(c, _)| !c.contains("\"row\" \":\" \"clip\"") && !c.contains("\":\" play")),
             // (`engine` is what the control deck takes: the booth's lines, and a timed `tempo`)
             "action" | "engine" => {
                 lines.retain(|(c, note)| !booth_alt(c) && !note.as_deref().is_some_and(|n| n.contains("[booth]")));
@@ -356,8 +378,8 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
             _ => {}
         }
         for (i, (code, comment)) in lines.iter().enumerate() {
-            let code = code.replace("| import | end", "| end").replace("| sample | cue | use | set", "| set").replace("| sample | use | set", "| set");
-            let line = if i == 0 { format!("{name} = {code}") } else { format!("    {code}") };
+            let code = code.replace("( audio | sexpr", "( sexpr").replace("| import | end", "| end").replace("| sample | cue | use | set", "| set").replace("| sample | use | set", "| set");
+            let line = if i == 0 { format!("{name} = {code}") } else { format!(" {code}") };
             out.push_str(&squeeze(&line));
             if let Some(c) = comment.as_ref().filter(|c| c.len() <= LONG) {
                 out.push_str("  ");
@@ -418,6 +440,9 @@ pub fn build(md: &str) -> (String, Vec<String>) {
             }
             out.push('\n');
         }
+    }
+    for r in DANGLING_REFS {
+        out = out.replace(r, "");
     }
     out.push('\n');
     out.push_str(TAIL);

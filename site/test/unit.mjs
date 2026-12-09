@@ -28,6 +28,7 @@ const { parseMixer, reportedMixer } = await J('mixer-model.js');
 const { makeFacade } = await J('wasm.js');
 const { SHARE_RIGHTS, AUTHORSHIP_PATH } = await J('rights.js');
 const { mapCall, MoveScheduler } = await J('engine-calls.js');
+const { SpeechVoices } = await J('speech-voices.js');
 const mockMod = (await J('wasm-mock.js')).mockModule();
 
 // the real wasm when it is built, else the mock. BEATSCRIPT_REQUIRE_WASM=1 (a build host's run) makes a missing module a
@@ -484,17 +485,10 @@ test('errors: the API error shape becomes the sentences the page shows', () => {
   assert.equal(errs.describeError(E(429, 'rate_limited', { retry_after: 37.2 })).title, 'rate limited, try again in 38 s');
   assert.equal(errs.describeError(errs.apiErrorFrom(429, { error: { code: 'rate_limited' } }, '12')).title, 'rate limited, try again in 12 s', 'Retry-After header counts');
   assert.match(errs.describeError(E(401, 'auth_required')).title, /^signed-in only/);
-  assert.equal(errs.describeError(E(503, 'not_configured')).title, 'compose is not configured on this server');
-  assert.match(errs.describeError(E(503, 'spend_cap')).title, /budget/);
+  assert.equal(errs.describeError(E(503, 'not_configured')).title, 'm', 'not_configured says what the server said');
+  assert.equal(errs.describeError(errs.apiErrorFrom(503, { error: { code: 'not_configured' } }, null)).title, 'not available on this server');
   assert.match(errs.describeError(E(429, 'busy', { retry_after: 5 })).title, /render slots are busy, try again in 5 s/);
   assert.equal(errs.describeError(new Error('boom')).kind, 'error');
-  const attempts = [
-    { n: 1, ok: false, errors: 2, diagnostics: [{ severity: 'error', line: 3, col: 14, message: 'a thing' }, { severity: 'error', line: 5, col: 1, message: 'another' }] },
-    { n: 2, ok: false, errors: 1, diagnostics: [{ severity: 'error', line: 3, col: 14, message: 'a thing' }] },
-  ];
-  const d = errs.describeError(E(422, 'unrepairable', { details: { attempts } }));
-  assert.equal(d.title, 'unrepairable: see attempts');
-  assert.deepEqual(d.lines, ['attempt 1: 2 errors', '  3:14 error: a thing', '  5:1 error: another', 'attempt 2: 1 error', '  3:14 error: a thing']);
 });
 
 test('errors: diagnostics read as line:col, the message, "expected: ..." and a did-you-mean', () => {
@@ -504,6 +498,40 @@ test('errors: diagnostics read as line:col, the message, "expected: ..." and a d
   assert.equal(errs.summary({ errors: 2, warnings: 1 }), '2 errors, 1 warning');
   assert.equal(errs.summary({ errors: 0, warnings: 0 }), 'no problems');
   assert.equal(errs.summary({ errors: 1, warnings: 0 }), '1 error');
+});
+
+test('errors: only errors and warnings are problems; info, note, hint and style are notes, counted apart and never red', () => {
+  for (const s of ['info', 'note', 'hint', 'style', 'INFO', 'information']) assert.equal(errs.severityKind(s), 'info', s);
+  assert.equal(errs.severityKind('warning'), 'warning');
+  assert.equal(errs.severityKind('error'), 'error');
+  assert.equal(errs.severityKind(undefined), 'error', 'no severity is an error, as before');
+  assert.equal(errs.severityKind('fatal'), 'error', 'a severity the page does not know is an error');
+  assert.equal(errs.isProblem({ severity: 'info' }), false);
+  assert.equal(errs.isProblem({ severity: 'warning' }), true);
+  // a generated track: three of the generator's notes (the ontology's kick rhythm, ...), nothing wrong
+  const gen = { ok: true, errors: 0, warnings: 0, infos: 3, diagnostics: [1, 2, 3].map((i) => ({ severity: 'info', line: 4 + i, col: 5, message: 'e(4,16): the ontology\'s kick rhythm of ...' })) };
+  assert.deepEqual(errs.countKinds(gen.diagnostics), { errors: 0, warnings: 0, infos: 3 });
+  assert.deepEqual(errs.problemBadge(gen), { count: 0, label: '', dot: '' }, 'no red dot, no count');
+  assert.equal(errs.summary(gen), 'no problems');
+  assert.equal(errs.summary({ diagnostics: gen.diagnostics }), 'no problems', 'a report with no counts is counted by kind');
+  // the count says what it counts, hidden at 0
+  const one = { diagnostics: [{ severity: 'warning' }, { severity: 'info' }] };
+  assert.deepEqual(errs.problemBadge(one), { count: 1, label: '1 problem', dot: 'warn' });
+  const three = { diagnostics: [{ severity: 'error' }, { severity: 'warning' }, { severity: 'note' }] };
+  assert.deepEqual(errs.problemBadge(three, 1), { count: 3, label: '3 problems', dot: 'error' }, 'a line the engine skipped is a problem');
+  assert.deepEqual(errs.problemBadge(null), { count: 0, label: '', dot: '' });
+  assert.deepEqual(errs.problemBadge(null, 2), { count: 2, label: '2 problems', dot: 'warn' });
+});
+
+test('errors: the page counts problems with severityKind everywhere it counts them (the strip, the editor, a settled report)', () => {
+  const app = fs.readFileSync(path.join(web, 'js', 'app.js'), 'utf8');
+  const editor = fs.readFileSync(path.join(web, 'js', 'editor.js'), 'utf8');
+  const closure = fs.readFileSync(path.join(web, 'js', 'closure.js'), 'utf8');
+  for (const [f, src] of [['app.js', app], ['editor.js', editor], ['closure.js', closure]]) {
+    assert.doesNotMatch(src, /severity !== 'warning'/, `${f} counts a note as an error`);
+  }
+  assert.match(app, /problemBadge\(r, notes\.length\)/);
+  assert.match(editor, /sq-\$\{kind === 'warning' \? 'warn' : kind\}/);
 });
 
 test('errors: the real checker gives line, column and a did-you-mean for a broken part', { skip: !realWasm }, () => {
@@ -843,7 +871,7 @@ const memLocalStorage = () => {
   globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
   return mem;
 };
-const CHAL = 'btw.bitwrap.io sign-in\nnonce: abc\nissued: now\nexpires: later';
+const CHAL = 'beatscript.app sign-in\nnonce: abc\nissued: now\nexpires: later';
 
 test('auth: an Ed25519 browser key signs the challenge, is not extractable, and leaves no private key in localStorage', async () => {
   const mem = memLocalStorage();
@@ -878,7 +906,7 @@ test('auth: an Ed25519 browser key signs the challenge, is not extractable, and 
   // the whole flow against a fake API
   const calls = [];
   const api = { challenge: async () => ({ nonce: 'abc', message: CHAL }), login: async (b2) => { calls.push(b2); return { user: { id: `ed25519:${b2.address}` } }; } };
-  const user = await auth.signIn(api, 'ed25519', { hosts: ['btw.bitwrap.io'] });
+  const user = await auth.signIn(api, 'ed25519', { hosts: ['beatscript.app'] });
   assert.equal(calls[0].nonce, 'abc');
   assert.equal(calls[0].type, 'ed25519');
   assert.equal(user.id, `ed25519:${a.address}`);
@@ -939,22 +967,22 @@ test('auth: what localStorage says the key is cannot be anything but 64 hex char
 
 test('auth: only the site\'s own sign-in message is signed (no blind signing)', async () => {
   const auth = await J('auth.js');
-  const ok = (m, nonce = 'abc', hosts = ['btw.bitwrap.io']) => auth.checkChallenge({ nonce, message: m }, { hosts });
+  const ok = (m, nonce = 'abc', hosts = ['beatscript.app']) => auth.checkChallenge({ nonce, message: m }, { hosts });
   assert.equal(ok(CHAL), CHAL);
   assert.equal(ok('127.0.0.1:18097 sign-in\nnonce: n1\nissued: 1\nexpires: 2', 'n1', ['127.0.0.1:18097']), '127.0.0.1:18097 sign-in\nnonce: n1\nissued: 1\nexpires: 2');
   const bad = [
     ['another site', 'evil.example sign-in\nnonce: abc'],
     ['not a sign-in', 'transfer 10 ETH to 0xabc\nnonce: abc'],
-    ['no nonce line', 'btw.bitwrap.io sign-in\nissued: now'],
-    ['someone else\'s nonce', 'btw.bitwrap.io sign-in\nnonce: other'],
-    ['control characters', 'btw.bitwrap.io sign-in\nnonce: abc\u0000'],
-    ['a right-to-left mark', 'btw.bitwrap.io sign-in\nnonce: abc‮'],
-    ['non-ASCII text', 'btw.bitwrap.io sign-in\nnonce: abc\nnote: café'],
-    ['too long', `btw.bitwrap.io sign-in\nnonce: abc\n${'x'.repeat(600)}`],
-    ['a first line that is more', 'btw.bitwrap.io sign-in please\nnonce: abc'],
+    ['no nonce line', 'beatscript.app sign-in\nissued: now'],
+    ['someone else\'s nonce', 'beatscript.app sign-in\nnonce: other'],
+    ['control characters', 'beatscript.app sign-in\nnonce: abc\u0000'],
+    ['a right-to-left mark', 'beatscript.app sign-in\nnonce: abc‮'],
+    ['non-ASCII text', 'beatscript.app sign-in\nnonce: abc\nnote: café'],
+    ['too long', `beatscript.app sign-in\nnonce: abc\n${'x'.repeat(600)}`],
+    ['a first line that is more', 'beatscript.app sign-in please\nnonce: abc'],
   ];
   for (const [why, m] of bad) assert.throws(() => ok(m), (e) => e.code === 'bad_request' && /not signed/.test(e.message), why);
-  for (const ch of [null, {}, { nonce: 'abc' }, { message: CHAL }, { nonce: '', message: CHAL }, { nonce: 5, message: CHAL }, { nonce: 'abc', message: { x: 1 } }]) assert.throws(() => auth.checkChallenge(ch, { hosts: ['btw.bitwrap.io'] }), (e) => e.code === 'bad_request');
+  for (const ch of [null, {}, { nonce: 'abc' }, { message: CHAL }, { nonce: '', message: CHAL }, { nonce: 5, message: CHAL }, { nonce: 'abc', message: { x: 1 } }]) assert.throws(() => auth.checkChallenge(ch, { hosts: ['beatscript.app'] }), (e) => e.code === 'bad_request');
   // a refused challenge reaches neither a wallet nor the key, and nothing is posted
   let signed = 0;
   const mem = memLocalStorage();
@@ -962,7 +990,7 @@ test('auth: only the site\'s own sign-in message is signed (no blind signing)', 
   auth.useKeyStore(fakeKeyStore());
   const posts = [];
   const api = { challenge: async () => ({ nonce: 'abc', message: 'evil.example sign-in\nnonce: abc' }), login: async (b) => { posts.push(b); return { user: {} }; } };
-  for (const kind of ['eth', 'ed25519']) await assert.rejects(() => auth.signIn(api, kind, { hosts: ['btw.bitwrap.io'] }), /not for this site|not signed/);
+  for (const kind of ['eth', 'ed25519']) await assert.rejects(() => auth.signIn(api, kind, { hosts: ['beatscript.app'] }), /not for this site|not signed/);
   assert.equal(signed, 0);
   assert.equal(posts.length, 0);
   assert.equal(mem.size, 0, 'no key was made for a refused challenge');
@@ -1012,7 +1040,7 @@ test('security: a link that would inflate to a bomb is refused before the module
   const { guardLink, packedCandidates, b64uBytes, inflatedLength } = await J('link.js');
   const { MAX_LOAD_TEXT, MAX_LINK_CHARS } = await J('util.js');
   const cid = 'z4EBG9jB3vwMeCJNSp8WJLWDRM7ADEWxi23HyNSij5cHBL94r7v';
-  const link = (bytes, extra = '') => `https://btw.bitwrap.io/#${cid}.${Buffer.from(bytes).toString('base64url')}${extra}`;
+  const link = (bytes, extra = '') => `https://beatscript.app/#${cid}.${Buffer.from(bytes).toString('base64url')}${extra}`;
   // 1 MiB (the module's own limit), 64 and 128 MiB of 'a'
   for (const n of [1 << 20, 64 << 20, 128 << 20]) {
     const z = zlib.deflateRawSync(Buffer.alloc(n, 'a'), { level: 9 });
@@ -1026,7 +1054,7 @@ test('security: a link that would inflate to a bomb is refused before the module
   const bomb = zlib.deflateRawSync(Buffer.alloc(8 << 20, 'a'), { level: 9 });
   const fine = zlib.deflateRawSync(Buffer.from('tempo 120\ndeck A: kick x ~ x ~\n'));
   assert.equal((await guardLink(`${link(fine)}~${Buffer.from(bomb).toString('base64url')}`)).ok, false, 'notes');
-  assert.equal((await guardLink(`https://btw.bitwrap.io/c/${cid}.${Buffer.from(bomb).toString('base64url')}`)).ok, false, 'social form');
+  assert.equal((await guardLink(`https://beatscript.app/c/${cid}.${Buffer.from(bomb).toString('base64url')}`)).ok, false, 'social form');
   assert.equal((await guardLink(`${cid}.${Buffer.from(bomb).toString('base64url')}.${'ab'.repeat(32)}`)).ok, false, 'with a signature');
   // what is fine stays fine: a real link, a bare CID, text just under the cap, a short or garbled run
   assert.deepEqual(await guardLink(link(fine)), { ok: true });
@@ -1103,7 +1131,7 @@ test('security: names and messages from outside are cleaned and cut before they 
   assert.equal(isLoopbackHost('127.0.0.1'), true);
   assert.equal(isLoopbackHost('localhost'), true);
   assert.equal(isLoopbackHost('[::1]'), true);
-  assert.equal(isLoopbackHost('btw.bitwrap.io'), false);
+  assert.equal(isLoopbackHost('beatscript.app'), false);
   assert.equal(isLoopbackHost('127.0.0.1.evil.example'), false);
   assert.equal(isLoopbackHost('evil-localhost'), false);
   assert.equal(CID_RE.test('z4EBG9jB3vwMeCJNSp8WJLWDRM7ADEWxi23HyNSij5cHBL94r7v'), true);
@@ -1291,7 +1319,7 @@ test('engine worklet centres the crossfader when it builds the Dj (deck B is aud
   const posted = [];
   class AudioWorkletProcessor { constructor() { this.port = { postMessage: (m) => posted.push(m), onmessage: null }; } }
   const registerProcessor = (_n, c) => { Proc = c; };
-  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'MoveScheduler', src)(glue, AudioWorkletProcessor, registerProcessor, 48000, MoveScheduler);
+  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'MoveScheduler', 'SpeechVoices', src)(glue, AudioWorkletProcessor, registerProcessor, 48000, MoveScheduler, SpeechVoices);
   assert.ok(Proc, 'the worklet registers its processor');
   const p = new Proc();
   p.up(new Uint8Array(0));
@@ -1407,7 +1435,9 @@ test('qr: over the threshold, signed out: no code, the copy links remain', () =>
   assert.equal(c.kind, 'toolong');
   assert.equal(c.link, undefined);
   assert.match(c.message, /too long for a QR code/);
-  assert.match(c.message, /Copy a link/);
+  assert.match(c.message, /Copy the link/);
+  // plain words: no character counts and no CID in what a newcomer reads (the share panel's Details has those)
+  for (const m of [c.message, qrChoice({ report: rep, origin, signedIn: true, shortStored: false }).message]) assert.doesNotMatch(m, /characters|CID|\d/);
 });
 
 test('qr: the threshold is the same one the server accepts (a code drawn here is never refused there)', () => {
@@ -1747,7 +1777,7 @@ test('program-ld: the editor\'s program block is read from <beatscript-view data
   }
   // a BeatScript 2 block's @id is the program's page; the older page form and a dev server's origin read the same; the CID is bare
   const cid = doc['@id'];
-  for (const id of [`https://beatscript.app/p/${cid}`, `https://beatscript.app/p/${cid}/`, `https://beats.bitwrap.io/p#${cid}`, `http://127.0.0.1:18097/p/${cid}`, `https://btw.bitwrap.io/p/${cid}`]) {
+  for (const id of [`https://beatscript.app/p/${cid}`, `https://beatscript.app/p/${cid}/`, `http://127.0.0.1:18097/p/${cid}`]) {
     assert.equal(parseProgramLd(JSON.stringify({ ...doc, '@id': id })).cid, cid, id);
   }
   for (const id of [`https://beatscript.app/c/${cid}`, `https://beatscript.app/p/${cid}/tree`, `https://beatscript.app/p/${cid}.jsonld`, `https://beatscript.app/p/not-a-cid`, `ftp://x/p/${cid}`, `https://beatscript.app/p/${cid}?x=1`, 7]) {
@@ -2012,6 +2042,81 @@ test('expansion: the real module answers beatscript/expand, and eject by command
   assert.deepEqual(req('beatscript/expand', {}).references, []);
 });
 
+// ---- the radio peek's "show expanded": every reference ejected by the service, its # from lines kept --------------------
+test('peek: ejectAll ejects every reference through the service\'s own eject, one at a time, and stops when none is left', () => {
+  // a stand-in service: two references; each eject writes `# from: ...` and the expansion in place of the reference's line
+  const calls = [];
+  const fake = (refsOf) => ({
+    doc: '',
+    open(uri, t) { calls.push(['open', uri]); this.doc = t; },
+    close(uri) { calls.push(['close', uri]); },
+    request(method, json) {
+      const p = JSON.parse(json);
+      calls.push([method, p.command || '']);
+      const refs = refsOf(this.doc);
+      if (method === 'beatscript/expand') return JSON.stringify({ references: refs, errors: [] });
+      const at = p.arguments[0];
+      assert.equal(at.length, new TextEncoder().encode(this.doc).length, 'the eject says which text it was made for');
+      const r = refs.find((x) => x.range.start.line === at.position.line);
+      return JSON.stringify({ edit: { changes: { [at.uri]: [{ range: r.replaced, newText: `${r.from}\n${r.text}` }] } } });
+    },
+  });
+  const short = '#! name: t\ntempo 120\nlet a = gen@2 techno seed=1\nlet b = gen@2 house seed=2\n';
+  const refsOf = (doc) => doc.split('\n').flatMap((line, i) => {
+    const m = line.match(/^let (\w) = (gen@2 \w+ seed=\d)$/);
+    return m ? [{ range: rng(i, 8, i, line.length), replaced: rng(i, 0, i, line.length), kind: 'gen', call: m[2], from: `# from: ${m[2]} -> zX`, text: `let ${m[1]} = x ~ ~ ~` }] : [];
+  });
+  const r = xm.ejectAll(short, fake(refsOf));
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.ejected, ['gen@2 techno seed=1', 'gen@2 house seed=2']);
+  assert.equal(r.text, '#! name: t\ntempo 120\n# from: gen@2 techno seed=1 -> zX\nlet a = x ~ ~ ~\n# from: gen@2 house seed=2 -> zX\nlet b = x ~ ~ ~\n');
+  assert.deepEqual(calls.filter((c) => c[0] === 'workspace/executeCommand').map((c) => c[1]), [xm.EJECT, xm.EJECT], 'the editor\'s eject command, once per reference');
+  assert.deepEqual(calls.at(-1), ['close', 'peek']);
+  // a text with no references: nothing to write out
+  const none = xm.ejectAll('tempo 120\n', fake(() => []));
+  assert.deepEqual(none, { ok: true, text: 'tempo 120\n', ejected: [] });
+  // no service, a refused eject, a reference problem, a runaway: said, never thrown
+  assert.equal(xm.ejectAll(short, null).ok, false);
+  const refusing = { open() {}, close() {}, request: (m) => JSON.stringify(m === 'beatscript/expand' ? { references: refsOf(short) } : { error: { message: 'stale' } }) };
+  const no = xm.ejectAll(short, refusing);
+  assert.equal(no.ok, false);
+  assert.match(no.error, /was not ejected: stale/);
+  assert.equal(no.text, short);
+  const broken = { open() {}, close() {}, request: () => JSON.stringify({ references: [], errors: [{ message: 'no such generator gen@9\nmore' }] }) };
+  assert.deepEqual(xm.ejectAll(short, broken), { ok: false, error: 'no such generator gen@9', text: short, ejected: [] });
+  const loop = { open() {}, close() {}, request: (m) => JSON.stringify(m === 'beatscript/expand' ? { references: refsOf(short) } : { edit: { changes: { peek: [{ range: rng(0, 0, 0, 0), newText: '' }] } } }) };
+  assert.match(xm.ejectAll(short, loop, { max: 3 }).error, /stopped after 3/);
+});
+
+test('peek: the "show expanded" button says what it does, and waits while the written-out text has the listener\'s edits', () => {
+  assert.deepEqual(xm.expandButton({ available: true }).label, 'show expanded');
+  assert.equal(xm.expandButton({ available: true }).pressed, false);
+  assert.equal(xm.expandButton({ available: true, expanded: true }).label, 'show short');
+  assert.equal(xm.expandButton({ available: true, expanded: true }).pressed, true);
+  assert.equal(xm.expandButton({ available: true, expanded: true }).disabled, false);
+  assert.equal(xm.expandButton({ available: true, expanded: true, changed: true }).disabled, true);
+  assert.match(xm.expandButton({ available: true, expanded: true, changed: true }).title, /apply or keep/);
+  assert.equal(xm.expandButton({ available: false }).disabled, true);
+});
+
+test('peek: on the real module, a station track written out has no references left, keeps its # from lines and checks', { skip: !realWasm }, () => {
+  const sm = { DEFAULT: `#! name: techno radio\n#! license: CC0-1.0\ntempo 128\nkey am\nstation {\n  from gen@2 techno seed=42\n  next seed=~\n  forms seeded passacaglia rondo fugue\n}\n` };
+  const ans = JSON.parse(realMod.beatscript_station(JSON.stringify({ station: sm.DEFAULT, n: 0, count: 3 })));
+  assert.equal(ans.ok, true, ans.error);
+  const ls = new realMod.BeatscriptLs();
+  for (const t of ans.tracks) {
+    const r = xm.ejectAll(t.text, ls);
+    assert.equal(r.ok, true, `track ${t.n}: ${r.error}`);
+    assert.ok(r.ejected.length >= 1, `track ${t.n} has a reference`);
+    for (const call of r.ejected) assert.ok(r.text.includes(`# from: ${call} -> z`), `track ${t.n}: the # from line of ${call} stays`);
+    assert.ok(!/^arrange from (gen@|template\()/m.test(r.text), `track ${t.n}: no reference left`);
+    assert.ok(r.text.startsWith(t.text.split('\n')[0]), 'the #! station line stays first');
+    const c = JSON.parse(realMod.beatscript_check(r.text));
+    assert.equal(c.ok, true, `track ${t.n} written out checks: ${JSON.stringify(c.diagnostics || c.errors || '').slice(0, 300)}`);
+    assert.deepEqual(xm.ejectAll(r.text, ls).ejected, [], 'written out once is written out');
+  }
+});
+
 // ---- scrub-model.js: number and range scrubbing (the pure side of scrub.js) ------------------------------------------
 const sc = await J('scrub-model.js');
 
@@ -2210,11 +2315,11 @@ test('the share dialog says one line on rights and links /authorship', () => {
 
 // ---------------------------------------------------------------------------------------------------------------
 // the name is BeatScript: no page says "btw" where a person reads it (product imperative BeatScript #11). Code is
-// exempt (`#! btw 1`, `.beatscript`, `btw_` tokens, data-beatscript, css/beatscript.css, btw.bitwrap.io): only prose, titles and meta.
+// exempt (`#! btw 1`, `.beatscript`, `btw_` tokens, data-beatscript, css/beatscript.css, btw.example.org): only prose, titles and meta.
 // beatscript-serve's own pages have the same check (crates/beatscript-serve/src/docs.rs).
 // ---------------------------------------------------------------------------------------------------------------
 
-// a following '.' joins only a host or a file name (btw.bitwrap.io, beatscript.css), not a sentence's end
+// a following '.' joins only a host or a file name (btw.example.org, beatscript.css), not a sentence's end
 const STANDALONE_BTW = /(?<![A-Za-z0-9_./:#$`'-])btw(?![A-Za-z0-9_/:`'-]|\.[A-Za-z0-9])/gi;
 
 /** What a person reads on a page: its title, its meta descriptions and its text, without code, scripts or styles. */
@@ -2243,7 +2348,7 @@ test('no page a person reads says "btw": the name is BeatScript', () => {
   assert.deepEqual(hits, []);
   // and the check itself sees what it should, and leaves code alone
   assert.equal([...visibleText('<title>btw</title><p>a <code>#! btw 1</code> line, <a href="css/btw.css">btw.css</a>, BTW.</p>').matchAll(STANDALONE_BTW)].length, 2);
-  assert.equal([...visibleMarkdown('the `btw` CLI, `#! btw 1`, [link](https://btw.bitwrap.io/x)\n```\nbtw jsonld\n```').matchAll(STANDALONE_BTW)].length, 0);
+  assert.equal([...visibleMarkdown('the `btw` CLI, `#! btw 1`, [link](https://btw.example.org/x)\n```\nbtw jsonld\n```').matchAll(STANDALONE_BTW)].length, 0);
 });
 
 test('engine-calls: the FX unit\'s drive is the engine\'s own `fx` action on a deck, on both for the master, and nothing else of the unit is played', () => {
@@ -2404,7 +2509,7 @@ test('link: what a link carries after the * is bounded on its own, and the progr
   const cid = CID_A;
   const b64 = (n) => Buffer.from(zlib.deflateRawSync(Buffer.alloc(n, 'a'), { level: 9 })).toString('base64url');
   const fine = Buffer.from(zlib.deflateRawSync(Buffer.from('tempo 120\ndeck A: kick x ~ x ~\n'))).toString('base64url');
-  const link = (bundle) => `https://beats.bitwrap.io/p#${cid}.${fine}*${bundle}`;
+  const link = (bundle) => `https://beatscript.app/p#${cid}.${fine}*${bundle}`;
   // programs together over what a program is (but within what a bundle may be): fine
   assert.deepEqual(await guardLink(link(b64(MAX_LOAD_TEXT * 2))), { ok: true });
   assert.deepEqual(await guardLink(link(b64(MAX_LINK_BUNDLE))), { ok: true });
@@ -2415,7 +2520,7 @@ test('link: what a link carries after the * is bounded on its own, and the progr
     assert.match(r.error, /programs this link carries are larger than 65,536 bytes/);
   }
   // the program in front of the * keeps its own bound
-  const r = await guardLink(`https://beats.bitwrap.io/p#${cid}.${b64(MAX_LOAD_TEXT + 1)}*${fine}`);
+  const r = await guardLink(`https://beatscript.app/p#${cid}.${b64(MAX_LOAD_TEXT + 1)}*${fine}`);
   assert.equal(r.ok, false);
   assert.match(r.error, /larger than 32,768 bytes, and the page opens programs of at most that/);
 });
@@ -2683,6 +2788,64 @@ test('source switch: render as a choice, remembered per browser; the stutter hin
   assert.equal(st({ slow: 3 }, {}), true);
   assert.equal(st({}, {}), false);
   assert.equal(sourceModel.STUTTER_HINT, 'Audio stuttering? Try render.');
+});
+
+test('transport: the status is one word (playing, loading, stopped); the detail is its title and the sound settings line', () => {
+  const ts = (o) => sourceModel.transportStatus({ wasmOk: true, serverOk: true, engineState: 'idle', ...o });
+  // stopped, and while the page starts
+  assert.deepEqual(ts({}), { word: 'stopped', long: 'stopped', detail: 'stopped', kind: 'idle', busy: false });
+  assert.equal(ts({ wasmOk: undefined }).word, 'loading');
+  assert.equal(ts({ wasmOk: undefined }).busy, true);
+  assert.equal(ts({ wasmOk: false }).word, 'no sound');
+  assert.equal(ts({ serverOk: false }).word, 'offline');
+  assert.equal(ts({ serverOk: false, engineState: 'ready' }).word, 'stopped', 'the engine plays without the server');
+  // the engine loading behind a stopped page (the first click anywhere loads it) is not a loading the person asked for:
+  // stopped, said in the detail; once Play is pressed it is (starting, below)
+  assert.deepEqual([ts({ engineState: 'loading' }).word, ts({ engineState: 'loading' }).detail], ['stopped', 'stopped · the engine is loading']);
+  // starting: Play pressed, nothing sounding yet (the program being stored, a stream's first byte not here): loading from the press
+  assert.deepEqual(ts({ starting: true }), { word: 'loading', long: 'loading', detail: 'starting…', kind: 'idle', busy: true });
+  assert.deepEqual([ts({ starting: true, engineState: 'loading' }).word, ts({ starting: true, engineState: 'loading' }).detail], ['loading', 'starting · the engine is loading']);
+  assert.deepEqual([ts({ starting: true, startingStream: true }).word, ts({ starting: true, startingStream: true }).detail], ['loading', 'stream · rendering…']);
+  assert.equal(ts({ starting: true, serverOk: false }).word, 'loading', 'pressed: loading, whatever the page was before');
+  // what already plays is said while a newer press starts (an edit while a stream plays), and a render's progress is its own
+  assert.equal(ts({ starting: true, stream: { state: 'playing', ahead: 3 } }).word, 'playing');
+  assert.equal(ts({ starting: true, engine: true, sounding: true }).word, 'playing');
+  assert.equal(ts({ starting: true, pending: { state: 'rendering', progress: { fraction: 0.5 } } }).long, 'loading 50%');
+  assert.equal(ts({ starting: false }).word, 'stopped', 'a stop while it started: stopped at once');
+  assert.match(ts({ engineState: 'failed', engineError: 'no worklet' }).detail, /engine did not load \(no worklet\), so tracks stream from the server/);
+  // playing, on each source: the word is playing, the source and its numbers are the detail
+  const st = ts({ stream: { state: 'playing', ahead: 8.27 } });
+  assert.deepEqual([st.word, st.detail, st.kind], ['playing', 'stream · 8.3 s ahead', 'live']);
+  assert.deepEqual([ts({ stream: { state: 'connecting' } }).word, ts({ stream: { state: 'connecting' } }).busy], ['loading', true]);
+  assert.equal(ts({ stream: { state: 'buffering' } }).detail, 'stream · buffering…');
+  assert.deepEqual([ts({ stream: { state: 'error', error: { message: 'gone' } } }).word, ts({ stream: { state: 'error', error: { message: 'gone' } } }).detail], ['error', 'stream error: gone']);
+  assert.deepEqual([ts({ engine: true, sounding: true }).word, ts({ engine: true, sounding: true }).detail], ['playing', 'engine · live: edits land on the next bar']);
+  assert.deepEqual([ts({ engine: true, sounding: false }).word, ts({ engine: true, sounding: false }).busy], ['loading', true]);
+  // a render: its progress is the long form only, the word stays loading; paused and ended are said
+  const rr = ts({ pending: { state: 'rendering', progress: { fraction: 0.425, bars: 7, totalBars: 16 } } });
+  assert.deepEqual([rr.word, rr.long, rr.detail, rr.busy], ['loading', 'loading 42%', 'render · rendering 42% · bar 7/16', true]);
+  assert.equal(ts({ render: { state: 'playing', rendered: { ms: 2140 } } }).detail, 'render · rendered audio in 2.1 s');
+  assert.equal(ts({ render: { state: 'playing', rendered: { cached: true } } }).word, 'playing');
+  assert.equal(ts({ render: { state: 'paused' } }).word, 'paused');
+  assert.equal(ts({ render: { state: 'ended' } }).word, 'ended');
+  assert.equal(ts({ record: true, progName: 'demo' }).word, 'demo', 'record mode shows the name');
+  // every word fits a phone's bar (mobile.mjs holds it to ten characters)
+  for (const o of [{}, { wasmOk: false }, { serverOk: false }, { stream: { state: 'playing', ahead: 1 } }, { render: { state: 'paused' } }]) assert.ok(ts(o).word.length <= 10, ts(o).word);
+  // the settings' line on the choice, auto first
+  assert.match(sourceModel.sourceNote('auto'), /^Auto: a track starts on the stream/);
+  assert.match(sourceModel.sourceNote('bogus'), /^Auto:/);
+  for (const k of ['engine', 'stream', 'render']) assert.match(sourceModel.sourceNote(k), new RegExp(`^${k[0].toUpperCase()}${k.slice(1)}:`));
+});
+
+test('transport: the source is behind a gear (auto, engine, stream, render), not in the bar', () => {
+  const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+  const bar = html.slice(html.indexOf('<footer class="transport"'), html.indexOf('</footer>'));
+  assert.match(bar, /<button[^>]*id="btn-sound"[^>]*aria-controls="t-set"[^>]*aria-label="Sound settings"/);
+  const set = bar.slice(bar.indexOf('id="t-set"'));
+  assert.match(bar, /<span class="t-set" id="t-set"[^>]*hidden>/, 'closed until the gear opens it');
+  assert.deepEqual([...set.matchAll(/data-src="([a-z]+)"/g)].map((m) => m[1]), ['auto', 'engine', 'stream', 'render']);
+  assert.ok(!/t-source-sel|t-source-pick/.test(html), 'no dropdown copy of the choice');
+  assert.ok(bar.indexOf('id="t-status"') < bar.indexOf('id="btn-sound"'), 'the gear sits after the status');
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -3022,6 +3185,55 @@ test('source switch: render as a choice, remembered per browser; the stutter hin
     }
   });
 
+  test('radio: the genre picker shows the station\'s genre, its lock, and a "next genre" picked from the CID and N', () => {
+    const st = tuned(sm.DEFAULT_STATION, 7);
+    const rnd = Math.random;
+    Math.random = () => { throw new Error('next genre used Math.random'); };
+    try {
+      const g = sm.genreBar(st);
+      assert.equal(g.value, 'techno');
+      assert.equal(g.label, 'techno');
+      assert.deepEqual(g.options, sm.SEEDED_GENRES, 'the seeded generator\'s genres');
+      assert.equal(g.locked, false);
+      assert.equal(g.disabled, false);
+      assert.equal(g.lockLabel, 'Lock genre');
+      assert.ok(sm.SEEDED_GENRES.includes(g.next) && g.next !== 'techno', g.next);
+      assert.equal(g.next, sm.nextGenre('techno', st.cid, 7), 'the same station at the same position goes to the same genre');
+      assert.match(g.nextTitle, new RegExp(`^Next genre: ${g.next}`));
+      const nexts = new Set(Array.from({ length: 40 }, (_, n) => sm.nextGenre('techno', st.cid, n)));
+      assert.ok(nexts.size > 4, `N moves the pick about (${nexts.size} different)`);
+      assert.ok(!nexts.has('techno'), 'never the genre it is on');
+      // the pick is a retune by value that keeps N and needs no Tune press: the request the page sends
+      const r = sm.retuneRequest(st, { genre: g.next });
+      assert.equal(r.ok, true, r.error);
+      assert.deepEqual(r.request.retune, { genre: g.next });
+      assert.equal(r.request.n, 7);
+      const after = sm.applyAnswer(st, answered(r.request)).state;
+      assert.equal(after.knobs.genre, g.next);
+      assert.equal(after.n, 7, 'the position stays');
+      assert.equal(sm.genreBar(after).value, g.next);
+      // locked: nothing can be picked, and the lock says how to undo it
+      const held = sm.genreBar({ ...st, locks: ['genre'] });
+      assert.equal(held.locked, true);
+      assert.equal(held.disabled, true);
+      assert.equal(held.nextDisabled, true);
+      assert.match(held.why, /locked/);
+      assert.equal(held.lockLabel, 'Unlock genre');
+      assert.equal(sm.retuneRequest({ ...st, locks: ['genre'] }, { genre: 'house' }).ok, false, 'and the page refuses it too');
+      // before the first answer, and while a retune is out
+      assert.equal(sm.genreBar(sm.initialState()).disabled, true);
+      assert.equal(sm.genreBar(sm.initialState()).label, 'techno', 'the text\'s genre, before the answer');
+      assert.equal(sm.genreBar(st, { waiting: true }).disabled, true);
+      // a station on a genre the list does not have still shows it, first
+      const odd = sm.genreBar({ ...st, knobs: { ...st.knobs, genre: 'polka' } });
+      assert.equal(odd.options[0], 'polka');
+      assert.equal(odd.options.length, sm.SEEDED_GENRES.length + 1);
+      assert.equal(sm.nextGenre('techno', 'x', 0, ['techno']), null, 'nothing else left');
+    } finally {
+      Math.random = rnd;
+    }
+  });
+
   test('radio: scan is a notch along an unlocked knob, picked from the station\'s CID and N, never Math.random', () => {
     const st = tuned(sm.DEFAULT_STATION, 11);
     const rnd = Math.random;
@@ -3120,7 +3332,9 @@ test('rename: djweb exports only the new names, and each had an old one the faca
     const now = Object.keys(LEGACY).find((k) => LEGACY[k] === old);
     assert.ok(now && names.includes(now), `${old} is ${now}, which djweb exports`);
   }
-  for (const n of names) assert.ok(LEGACY[n], `${n} has its old name in LEGACY`);
+  // an export added after the rename has no old name (the legacy shim's tab predates it)
+  const AFTER_RENAME = ['beatscript_speech'];
+  for (const n of names) assert.ok(LEGACY[n] || AFTER_RENAME.includes(n), `${n} has its old name in LEGACY`);
 });
 
 test('wasm facade: every feature the page looks for is found in the module djweb builds; a required one missing is an error at load', () => {
@@ -3135,8 +3349,9 @@ test('wasm facade: every feature the page looks for is found in the module djweb
   for (const k of ['know', 'generate', 'ls']) assert.equal(typeof facade2[k], 'function', `${k} is on`);
   assert.equal(typeof facade2.station, 'function');
   // the module of the release before, under its old names: the same features
-  const old = Object.fromEntries(names.map((n) => [LEGACY[n], stub[n]]));
-  assert.deepEqual(featuresOf(old).found, f.found);
+  // (less spoken samples, added after the rename: an old module has no beatscript_speech, and the page plays without them)
+  const old = Object.fromEntries(names.filter((n) => LEGACY[n]).map((n) => [LEGACY[n], stub[n]]));
+  assert.deepEqual(featuresOf(old).found, f.found.filter((k) => k !== 'speech'));
   assert.equal(exportOf(old, 'beatscript_check'), stub.beatscript_check);
   // a module without a required export is refused, by name, never a page that quietly cannot check
   assert.throws(() => makeFacade({ ...stub, beatscript_check: undefined }), /lacks check \(beatscript_check\)/);
@@ -3228,11 +3443,13 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
   const st = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   assert.deepEqual(JSON.parse(JSON.stringify(prefs.PREFS)), {
     follow: ['beatscript-follow', 'btw-follow'], level: ['beatscript-level', 'btw-level'],
-    composeMode: ['beatscript.composeMode', 'btw.composeMode'], betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
+    betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
     source: ['beatscript-source', 'btw-source'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
     editorView: ['beatscript.editorView', 'btw.editorView'],
     blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],
     blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'], blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],
+    codeSeen: ['beatscript.codeSeen', 'btw.codeSeen'],
+    storeNoted: ['beatscript.storeNoted', 'btw.storeNoted'],
   });
   // only the old key (a browser that used the page before the deploy): read, copied to the new key, the old one left
   for (const [name, [key, legacy]] of Object.entries(prefs.PREFS)) {
@@ -3707,7 +3924,7 @@ test('engine worklet: a move op arms the MoveScheduler, which acts through the D
   let Proc;
   const glue = { initSync() {}, Dj, engine_version: () => 'test' };
   class AudioWorkletProcessor { constructor() { this.port = { postMessage: () => {}, onmessage: null }; } }
-  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', 'MoveScheduler', src)(glue, AudioWorkletProcessor, (_n, c) => { Proc = c; }, 48000, 0, MoveScheduler);
+  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', 'MoveScheduler', 'SpeechVoices', src)(glue, AudioWorkletProcessor, (_n, c) => { Proc = c; }, 48000, 0, MoveScheduler, SpeechVoices);
   const p = new Proc();
   p.up(new Uint8Array(0));
   calls.length = 0;
@@ -3998,7 +4215,8 @@ test('library: a phone mark has a ref and no time or via; the page reads it, key
 test('blocks-model: the stored view, the camera (world <-> CSS, zoom about a point, pinch), the backing store, Effects', async () => {
   const bm = await J('blocks-model.js');
   assert.equal(bm.viewOf('blocks'), 'blocks');
-  for (const v of [null, '', 'code', 'Blocks', 'stage']) assert.equal(bm.viewOf(v), 'code');
+  assert.equal(bm.viewOf('timeline'), 'timeline');
+  for (const v of [null, '', 'code', 'Blocks', 'Timeline', 'stage']) assert.equal(bm.viewOf(v), 'code');
   const cam = { x: 10, y: 20, zoom: 2 };
   assert.deepEqual(bm.toWorld(cam, 100, 50), { x: 60, y: 45 });
   assert.deepEqual(bm.toCss(cam, 60, 45), { x: 100, y: 50 });
@@ -4116,21 +4334,53 @@ test('blocks-model: on a phone the starting camera puts the program just right o
   assert.equal(bm.fitCamera(cam, { ops: [] }, 390), cam, 'no bounds: kept');
 });
 
-test('fit: the priority-plus top bar drops the lowest priority first, the rightmost of equals first; enough to free the excess', async () => {
+test('fit: the bar\'s tools that do not fit go to the menu, share before generate; enough to free the excess', async () => {
   const { dropOrder, countToDrop, TOOL_PRIORITY, BAR_STEPS } = await J('fit.js');
-  const ids = ['btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-marks', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-user'];
-  const order = dropOrder(ids);
-  assert.deepEqual(order.slice(0, 3), ['lnk-radio', 'lnk-grammar', 'lnk-docs']);
-  // share, open and export are the last to go; sign in goes only before them (fmt is not in the bar: the code editor has it)
-  assert.deepEqual(order.slice(-4), ['btn-user', 'btn-export', 'btn-open', 'btn-share']);
-  assert.equal(TOOL_PRIORITY['btn-fmt'], undefined);
+  const ids = ['btn-generate', 'btn-share'];
+  assert.deepEqual(dropOrder(ids), ['btn-share', 'btn-generate'], 'generate stays longest');
+  // the menu's own tools never leave it, so they have no priority; fmt is not in the bar (the code editor has it)
+  for (const id of ['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-mcp', 'btn-phone', 'btn-beta', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-fmt', 'btn-compose']) assert.equal(TOOL_PRIORITY[id], undefined, id);
   assert.ok(ids.every((id) => TOOL_PRIORITY[id] > 0));
-  const widths = Object.fromEntries(ids.map((id) => [id, 70]));
+  // of equals, the one further right leaves first
+  assert.deepEqual(dropOrder(['a', 'b', 'c'], { a: 1, b: 1, c: 2 }), ['b', 'a', 'c']);
+  const order = ['t1', 't2', 't3', 't4'];
+  const widths = Object.fromEntries(order.map((id) => [id, 70]));
   assert.equal(countToDrop(order, widths, 0, 8, 78), 0, 'nothing over: nothing moves');
-  // 1 px over: the menu button (78 + 8) comes in, so two 70 px tools (78 each) must leave
+  // 1 px over with a menu button that comes in with the first: it (78 + 8) must be freed too, so two 70 px tools (78 each)
   assert.equal(countToDrop(order, widths, 1, 8, 78), 2);
-  assert.equal(countToDrop(order, widths, 10000, 8, 78), ids.length, 'never more than there are');
-  assert.deepEqual(BAR_STEPS, ['fit-legal', 'fit-hint', 'fit-source', 'fit-status', 'fit-meta']);
+  // the menu button is always there (the bar today): one tool frees enough
+  assert.equal(countToDrop(order, widths, 1, 8, 0), 1);
+  assert.equal(countToDrop(order, widths, 78, 8), 1);
+  assert.equal(countToDrop(order, widths, 79, 8), 2);
+  assert.equal(countToDrop(order, widths, 10000, 8, 78), order.length, 'never more than there are');
+  assert.deepEqual(BAR_STEPS, ['fit-legal', 'fit-hint', 'fit-status', 'fit-meta'], 'the sound source is behind the gear: no step for it');
+});
+
+test('toolbar: the bar is the examples, generate, share and the menu; the menu holds the rest in groups; no compose', () => {
+  const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+  const top = html.slice(html.indexOf('<header class="top"'), html.indexOf('</header>'));
+  const bar = top.slice(top.indexOf('id="tools"'), top.indexOf('id="btn-menu"'));
+  const menu = top.slice(top.indexOf('id="tools-more"'));
+  const ids = (s) => [...s.matchAll(/<(?:button|a)\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids(bar), ['btn-generate', 'btn-share']);
+  assert.ok(top.indexOf('id="examples"') < top.indexOf('id="tools"'), 'the examples picker first');
+  assert.deepEqual(ids(menu), ['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
+  assert.match(menu, /^id="tools-more">\s*<div class="tm-group tm-bar" id="tools-moved"><\/div>/, 'the bar\'s tools that do not fit go to the menu\'s top');
+  assert.doesNotMatch(html, /btn-compose|>compose</);
+  // the docs: Start here and the cheat sheet (the id stays #lnk-docs: deploy/live-checks.sh greps it)
+  assert.match(menu, /id="lnk-start" href="\/docs\/start-here"[^>]*>.*<span class="lbl">start here<\/span>/);
+  assert.match(menu, /id="lnk-docs" href="\/docs\/cheatsheet"[^>]*>.*<span class="lbl">cheat sheet<\/span>/);
+  // MCP is the developers' (the jargon behind a heading), and every label is lowercase
+  assert.match(menu, /<span class="tm-h" id="tm-dev-h">for developers<\/span>\s*<button[^>]*id="btn-mcp"/);
+  for (const m of top.matchAll(/<span class="(?:lbl|lbl-m|tm-h)"[^>]*>([^<]+)<\/span>/g)) assert.equal(m[1], m[1].toLowerCase(), m[1]);
+  // the menu button is always shown (no rule hides it while nothing has moved into the menu)
+  const css = fs.readFileSync(path.join(web, 'css', 'beatscript.css'), 'utf8');
+  assert.doesNotMatch(css, /:not\(\.has-more\)\s*\.tb-menu/);
+  // the app wires no compose, and the menu never closes for being empty
+  const app = fs.readFileSync(path.join(web, 'js', 'app.js'), 'utf8');
+  const panels = fs.readFileSync(path.join(web, 'js', 'panels.js'), 'utf8');
+  assert.doesNotMatch(app, /btn-compose|onMenuEmpty/);
+  assert.doesNotMatch(panels, /btn-compose|composeBody|seededBody/);
 });
 
 test('blocks-model: the palette pieces against their pane (window.__blkBounds), the program\'s first piece (window.__blkStack)', async () => {
@@ -4389,20 +4639,108 @@ test('blocks-mobile: rows are the statements, nested ones indented, a pattern a 
     { piece_id: (1 << 30) + 5, kind: 'Setting', category: 'settings', rect: R(0, 0, 90, 30), label: 'tempo 120' },
     { piece_id: 0, kind: 'Chrome', category: 'raw', rect: R(0, 0, 10, 10), label: '' },
   ];
+  // the #! header lines are no rows (they stay in the text, the CID and the code view); asked for, they are
+  assert.deepEqual(m.rowsOf(pieces, { headers: true }).map((r) => r.id), [1, 2, 4, 11, 12, 13]);
   const rows = m.rowsOf(pieces, { errIds: new Set([3]), warnIds: new Set() });
-  assert.deepEqual(rows.map((r) => r.id), [1, 2, 4, 11, 12, 13], 'statements and comment lines only; fields, the palette and chrome are not rows');
-  assert.deepEqual(rows.map((r) => r.depth), [0, 0, 0, 0, 1, 1], 'what a section holds is indented one level');
-  assert.equal(rows[1].err, true, 'a problem on a field marks its row');
-  assert.equal(rows[0].err, false);
-  const kicks = rows[2];
+  assert.deepEqual(rows.map((r) => r.id), [2, 4, 11, 12, 13], 'statements and comment lines only; the header, fields, the palette and chrome are not rows');
+  assert.deepEqual(rows.map((r) => r.depth), [0, 0, 0, 1, 1], 'what a section holds is indented one level');
+  assert.equal(rows[0].err, true, 'a problem on a field marks its row');
+  assert.equal(rows[1].err, false);
+  const kicks = rows[1];
   assert.equal(kicks.head, 'let kicks', 'the pattern is the strip, not text');
   assert.equal(kicks.strips.length, 1);
   assert.deepEqual(kicks.strips[0].cells.map((c) => c.on), [true, false, false, true]);
+  assert.deepEqual(kicks.strips[0].params, [], 'a pattern of steps names nothing');
   assert.equal(m.rowOf(rows, pieces, 3).id, 2, 'a field belongs to the row that holds it');
   assert.equal(m.rowOf(rows, pieces, 12).id, 12, 'the innermost row');
   const live = m.liveRows(rows, { sounding: [4], active: [11] });
   assert.deepEqual([...live].sort(), [11, 4]);
   assert.equal(m.liveRows(rows, null).size, 0);
+});
+
+test('blocks-params: a call\'s values are named from the language\'s signatures; its pattern argument is not', async () => {
+  const bp = await J('blocks-params.js');
+  // the same cases as the Android app's BlocksParamsTest
+  assert.deepEqual(bp.leaves('degrade(hats, 0.4, 527)'), [['hats', null], ['0.4', 'drop'], ['527', 'seed']]);
+  assert.deepEqual(bp.leaves('maybe(x, 0.5, 3)'), [['x', null], ['0.5', 'chance'], ['3', 'seed']]);
+  assert.deepEqual(bp.leaves('e(5, 8)'), [['5', 'hits'], ['8', 'steps']]);
+  assert.deepEqual(bp.leaves('euclid(3, 8, 2)'), [['3', 'hits'], ['8', 'steps'], ['2', 'rotate']]);
+  // markov's first argument is a key only when it is a word (the generator writes <markov(0.4, 2328) markov(0.4, 4679)>)
+  assert.deepEqual(bp.leaves('<markov(0.4, 2328) markov(0.4, 4679)>'), [['0.4', 'density'], ['2328', 'seed'], ['0.4', 'density'], ['4679', 'seed']]);
+  assert.deepEqual(bp.leaves('markov(am, 0.6, 9)'), [['am', 'key'], ['0.6', 'density'], ['9', 'seed']]);
+  assert.deepEqual(bp.leaves('markov(0.3)'), [['0.3', 'density']]);
+  // a group or an expression in an argument is not one value; a nested call names its own
+  assert.deepEqual(bp.leaves('every(4, [fill], backbeat)'), [['4', 'every'], ['fill', null], ['backbeat', null]]);
+  assert.deepEqual(bp.leaves('transpose(rotate([x ~], 2), 7)'), [['x', null], ['~', null], ['2', 'steps'], ['7', 'semitones']]);
+  assert.deepEqual(bp.leaves('e($i + 1, 8)').map((l) => l[1]), [null, null, null, 'steps']);
+  assert.ok(bp.leaves('wobble(0.4, 3)').every((l) => l[1] === null), 'an unknown call names nothing');
+  assert.deepEqual(bp.leaves('x ~ ~ x').map((l) => l[1]), [null, null, null, null], 'steps outside a call have no names');
+  // names only when the cells are the text's values one for one
+  assert.deepEqual(bp.paramNames('degrade(hats, 0.4, 527)', ['hats', '0.4', '527']), [null, 'drop', 'seed']);
+  assert.deepEqual(bp.paramNames('degrade(hats, 0.4, 527)', ['hats', '0.4']), [], 'split another way: no names rather than wrong ones');
+  assert.deepEqual(bp.paramNames('x ~ ~ x', ['x', '~', '~', 'x']), [], 'nothing named: no names');
+  assert.deepEqual(bp.signature('poly', ['3']), ['steps']);
+  assert.deepEqual(bp.signature('poly', ['x']), []);
+});
+
+test('blocks-mobile: the #! header is not drawn as blocks; a press where it was pans; a call\'s values are named', async () => {
+  const m = await J('blocks-mobile-model.js');
+  const R = (x, y, w, h) => ({ x, y, w, h });
+  // the shape of the workspace's layout (crates/beatscript-blocks layout.rs headers()): a hat (a piece 0 path, comment) round
+  // a Header piece per #! line, each with its text op, on top of the first stack
+  const list = {
+    bounds: R(374, 20, 885.85, 2953), focus: null, trash: R(3934, 39934, 52, 52), palette_panel: null,
+    pieces: [
+      { piece_id: 1, kind: 'Header', category: 'comment', rect: R(382, 32, 178, 18), label: '#! beatscript 2' },
+      { piece_id: 2, kind: 'Header', category: 'comment', rect: R(382, 52, 178, 18), label: '#! name: demo' },
+      { piece_id: 6, kind: 'Setting', category: 'settings', rect: R(374, 120, 120, 34), label: 'tempo 140' },
+      { piece_id: 5, kind: 'Field', category: 'value', rect: R(422, 127, 36, 20), label: '140' },
+      { piece_id: 10, kind: 'Let', category: 'structure', rect: R(374, 160, 400, 38), label: 'let h = degrade(hats, 0.4, 527)' },
+      { piece_id: 11, kind: 'Pattern', category: 'pattern', rect: R(430, 164, 300, 28), label: 'degrade(hats, 0.4, 527)' },
+      { piece_id: 12, kind: 'Field', category: 'value', rect: R(500, 168, 40, 20), label: 'hats' },
+      { piece_id: 13, kind: 'Field', category: 'value', rect: R(560, 168, 30, 20), label: '0.4' },
+      { piece_id: 14, kind: 'Field', category: 'value', rect: R(600, 168, 40, 20), label: '527' },
+      { piece_id: (2 ** 30) + 3, kind: 'Setting', category: 'settings', rect: R(0, 0, 90, 30), label: 'tempo 120' },
+    ],
+    ops: [
+      { op: 'path', piece_id: 0, category: 'comment', bbox: R(374, 20, 194, 100), d: 'M0 0' },
+      { op: 'text', piece_id: 1, x: 386, y: 45, text: '#! beatscript 2' },
+      { op: 'text', piece_id: 2, x: 386, y: 65, text: '#! name: demo' },
+      { op: 'path', piece_id: 6, category: 'settings', bbox: R(374, 120, 120, 34), d: 'M0 0' },
+      { op: 'text', piece_id: 6, x: 380, y: 140, text: 'tempo' },
+      { op: 'path', piece_id: 0, category: 'raw', bbox: R(3934, 39934, 52, 52), d: 'M0 0' },
+    ],
+  };
+  const { list: out, area } = m.withoutHeader(list);
+  assert.deepEqual(area, R(374, 20, 194, 100), 'the hat is where a press pans');
+  assert.ok(!out.pieces.some((p) => p.kind === 'Header'), 'no Header pieces');
+  assert.ok(!out.ops.some((o) => o.piece_id === 1 || o.piece_id === 2 || (o.op === 'path' && o.piece_id === 0 && o.category === 'comment')), 'neither their ops nor the hat');
+  assert.ok(out.ops.some((o) => o.op === 'path' && o.piece_id === 0 && o.category === 'raw'), 'other chrome (the trash) stays');
+  assert.equal(out.ops.length, 3);
+  assert.equal(out.bounds.y, 120, 'the bounds start below the hat');
+  assert.equal(out.bounds.y + out.bounds.h, 20 + 2953, 'and end where they did');
+  assert.equal(list.pieces.length, 10, 'the layout it was given is not changed');
+  // nothing to hide: the same list
+  const plain = { bounds: R(0, 0, 10, 10), pieces: [], ops: [] };
+  assert.equal(m.withoutHeader(plain).list, plain);
+  assert.equal(m.withoutHeader(plain).area, null);
+  // a press on the hidden header pans; on a piece, in a focus or on the palette it does not
+  assert.equal(m.onHiddenHeader(out, area, 400, 60), true);
+  assert.equal(m.onHiddenHeader(out, area, 400, 130), false, 'below the hat: the tempo');
+  assert.equal(m.onHiddenHeader({ ...out, focus: 6 }, area, 400, 60), false, 'in a focus the breadcrumb bar is there');
+  assert.equal(m.onHiddenHeader({ ...out, pieces: [...out.pieces, { piece_id: (2 ** 30) + 9, rect: R(380, 40, 60, 30) }] }, area, 400, 60), false, 'a palette piece over it');
+  assert.equal(m.onHiddenHeader(out, null, 400, 60), false);
+  // the list: no header row, and the call's values named (hats is the pattern argument: no name)
+  const rows = m.rowsOf(out.pieces);
+  assert.deepEqual(rows.map((r) => r.kind), ['Setting', 'Let']);
+  assert.deepEqual(rows[1].strips[0].params, [null, 'drop', 'seed']);
+  assert.deepEqual(rows[1].strips[0].cells.map((c) => c.label), ['hats', '0.4', '527']);
+  // the canvas: a value's name where it is edited
+  assert.equal(m.fieldParam(out.pieces, 13), 'drop');
+  assert.equal(m.fieldParam(out.pieces, 14), 'seed');
+  assert.equal(m.fieldParam(out.pieces, 12), null, 'a pattern argument');
+  assert.equal(m.fieldParam(out.pieces, 5), null, 'a value outside a call');
+  assert.equal(m.fieldParam(out.pieces, 999), null);
 });
 
 test('blocks-mobile: the sheet dismisses on a swipe down, its camera fits the width, the back chip says where it goes', async () => {
@@ -4421,17 +4759,187 @@ test('blocks-mobile: the sheet dismisses on a swipe down, its camera fits the wi
   assert.deepEqual(g.map((x) => [x.group, x.items.length]), [['Blocks', 2], ['Deck', 1]]);
 });
 
-test('top-bar modes: generate, compose and radio are one group with one active tab', async () => {
+test('store toast: the first program the server keeps says so in one line with a learn more link, once per visitor', async () => {
+  const { App } = await J('app.js');
+  const mem = new Map();
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) } });
+  try {
+    const toasts = [];
+    const page = () => ({ stored: new Set(), examples: [{ cid: 'zExample' }], storeClosure: async () => {}, api: { putProgram: async () => {} }, storedText: () => 'tempo 120\n', toast: (...a) => toasts.push(a) });
+    const a = page();
+    await App.prototype.ensureStored.call(a, { cid: 'zExample' }, '');
+    assert.equal(toasts.length, 0, 'an example is the server\'s own: nothing to say');
+    await App.prototype.ensureStored.call(a, { cid: 'z1' }, '');
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0][0], 'Saved publicly (CC0) so the link works.');
+    assert.equal(toasts[0][1], 'info');
+    assert.deepEqual(toasts[0][3], { href: '/authorship', label: 'learn more' });
+    assert.equal(mem.get('beatscript.storeNoted'), '1');
+    await App.prototype.ensureStored.call(a, { cid: 'z2' }, '');
+    assert.equal(toasts.length, 1, 'once');
+    await App.prototype.ensureStored.call(page(), { cid: 'z3' }, '');
+    assert.equal(toasts.length, 1, 'once per visitor: another page load says nothing');
+    mem.clear();
+    await App.prototype.ensureStored.call(page(), { cid: 'z4' }, '');
+    assert.equal(toasts.length, 2, 'a visitor who has not been told is told');
+  } finally {
+    if (prev) Object.defineProperty(globalThis, 'localStorage', prev); else delete globalThis.localStorage;
+  }
+  // the long explanation is the authorship page's, not the toast's
+  assert.doesNotMatch(fs.readFileSync(path.join(web, 'js', 'app.js'), 'utf8'), /The server keeps the programs it streams/);
+});
+
+test('top-bar modes: generate and radio are one group with one active tab (compose is generate\'s Advanced)', async () => {
   const md = await J('modes-model.js');
+  assert.deepEqual(md.MODE_TABS, { generate: 'btn-generate', radio: 'lnk-radio' });
   assert.equal(md.activeMode(null, '/'), null);
   assert.equal(md.activeMode('generate', '/'), 'generate');
-  assert.equal(md.activeMode('compose', '/'), 'compose');
+  assert.equal(md.activeMode('compose', '/'), null, 'there is no compose panel');
   assert.equal(md.activeMode(null, '/radio'), 'radio', 'the radio page is the radio mode');
   assert.equal(md.activeMode(null, '/radio/'), 'radio');
   assert.equal(md.activeMode('share', '/'), null, 'a popover (share, open) is not a mode');
   assert.equal(md.activeMode('generate', '/radio'), 'generate', 'an open panel is the active one; never two');
-  for (const mode of [null, 'generate', 'compose', 'radio']) {
+  for (const mode of [null, 'generate', 'radio']) {
     const on = Object.values(md.modeStates(mode)).filter(Boolean).length;
     assert.equal(on, mode ? 1 : 0, `at most one tab is active (${mode})`);
   }
 });
+
+// ---- Timeline (js/timeline.js): the read-only view's model from check's `timeline` report -------------------------------------
+{
+  const tm = await J('timeline-model.js');
+  // a report as the checker gives it (crates/djlive/src/timeline.rs to_json): two sections, a part lane, an audio lane with a
+  // private sample, a control lane with an `every` chip
+  const fixture = () => ({
+    ok: true, song_bars: 16, seconds: 30, restricted: true,
+    sections: [{ name: 'intro', start: 0, bars: 8 }, { name: 'drop', start: 8, bars: 8 }],
+    timeline: {
+      lanes: [
+        { id: 'A.kick', target: 'A', role: 'kick', inst: null, route: null, kind: 'part' },
+        { id: 'B.bass', target: 'B', role: 'bass', inst: 'sub-bass', route: null, kind: 'part' },
+        { id: 'row.vox_a', target: 'row', role: null, inst: null, route: 'vocoder', kind: 'audio' },
+        { id: 'ctl.master', target: 'master', role: null, inst: null, route: null, kind: 'control' },
+      ],
+      blocks: [
+        { lane: 'A.kick', section: 'intro', play: 0, start: 0, bars: 8, line: 4, col: 3, text: 'kick x ~ x ~', params: {}, placed: false },
+        { lane: 'A.kick', section: 'drop', play: 1, start: 8, bars: 8, line: 7, col: 3, let: 'four(kk)', params: {}, placed: false },
+        { lane: 'B.bass', section: 'drop', play: 1, start: 8, bars: 8, line: 8, col: 3, text: 'bass a2 e2', params: {}, placed: false },
+        { lane: 'row.vox_a', section: 'drop', play: 1, start: 8, bars: 8, line: 9, col: 3, text: 'row: clip vox_a', sample: 'vox_a', params: {}, placed: true },
+        { lane: 'row.pad', section: 'intro', play: 0, start: 0, bars: 4, line: 5, col: 3, text: 'row: clip pad', sample: 'pad', params: {}, placed: true },
+      ],
+      chips: [{ lane: 'ctl.master', section: 'drop', play: 1, start: 8, every: 2, line: 10, col: 3, text: 'master: filter lp 800', call: 'filter' }],
+    },
+  });
+  const TEXT = 'use restricted\nsample vox_a from "sha256:9f2c" license restricted-private else bright-pluck\nloop pad from "sha256:aa" license cc0\n';
+
+  test('timeline-model: lanes, labels and blocks from the report; a private sample is a labelled placeholder', () => {
+    const m = tm.timelineModel(fixture(), TEXT);
+    assert.equal(m.bars, 16);
+    assert.equal(m.playsOn, false);
+    assert.deepEqual(m.sections.map((s) => [s.name, s.start, s.bars, s.shade]), [['intro', 0, 8, 0], ['drop', 8, 8, 1]]);
+    assert.deepEqual(m.lanes.map((l) => l.label), ['A · kick', 'B · bass · sub-bass', 'row · → vocoder', 'master', 'row.pad']);
+    const kick = m.lanes[0].blocks;
+    assert.deepEqual(kick.map((b) => [b.start, b.bars, b.label, b.kind]), [[0, 8, 'kick x ~ x ~', 'part'], [8, 8, 'four(kk)', 'part']]);
+    const vox = m.lanes[2].blocks[0];
+    assert.equal(vox.label, 'vox_a · private', 'never the sound: the name and "private"');
+    assert.equal(vox.kind, 'private');
+    // a sample declared in the text with an open licence is an audio block, even in a restricted program
+    const pad = m.lanes[4].blocks[0];
+    assert.equal(pad.kind, 'audio');
+    assert.equal(pad.label, 'row: clip pad');
+    assert.match(kick[1].title, /four\(kk\) · drop · bars 9–16 \(line 7\)/);
+  });
+
+  test('timeline-model: a sample whose declaration is not in the text of a restricted program is drawn as private', () => {
+    const m = tm.timelineModel(fixture(), 'use restricted\n');
+    assert.equal(m.lanes[2].blocks[0].kind, 'private');
+    assert.equal(m.lanes[4].blocks[0].kind, 'private');
+    // an open program with no declaration: an audio block
+    const r = fixture(); r.restricted = false;
+    assert.equal(tm.timelineModel(r, '').lanes[4].blocks[0].kind, 'audio');
+    assert.deepEqual([...tm.privateAssets(TEXT)], ['vox_a']);
+    // no licence tag is a local file's default, restricted-private (assets.rs); `restricted` / `private` are its other spellings
+    assert.deepEqual([...tm.privateAssets('sample a from "~/a.wav" else bright-pluck\nloop b from "sha256:1" license private\nsample c from "sha256:2" license cc-by\n')].sort(), ['a', 'b']);
+    assert.deepEqual([...tm.declaredAssets(TEXT)].sort(), ['pad', 'vox_a']);
+  });
+
+  test('timeline-model: chips repeat every N bars to the end of their section, capped', () => {
+    const m = tm.timelineModel(fixture(), TEXT);
+    const c = m.lanes[3].chips[0];
+    assert.deepEqual(c.at, [8, 10, 12, 14]);
+    assert.equal(c.call, 'filter');
+    const r = fixture(); r.song_bars = 4096; r.sections = []; r.timeline.chips[0].every = 1;
+    assert.equal(tm.timelineModel(r, TEXT).lanes[3].chips[0].at.length, tm.MAX_REPEATS);
+  });
+
+  test('timeline-model: a program that plays on fills the window, and its playhead wraps', () => {
+    const r = { ok: true, song_bars: 0, sections: [], timeline: { lanes: [{ id: 'A.kick', target: 'A', role: 'kick', kind: 'part' }], blocks: [{ lane: 'A.kick', section: '', play: 0, start: 0, bars: 0, text: 'kick x' }], chips: [] } };
+    const m = tm.timelineModel(r, '');
+    assert.equal(m.playsOn, true);
+    assert.equal(m.bars, tm.PLAYS_ON_BARS);
+    assert.equal(m.lanes[0].blocks[0].bars, tm.PLAYS_ON_BARS, 'a 0-bar block plays the whole song: it fills the window');
+    assert.equal(tm.PLAYS_ON_BARS, 16, 'the iPad\'s and the Android app\'s window');
+    assert.equal(tm.playheadBar({ running: true, bar: 18 }, m, { bar: 18.5 }), 2.5, 'wraps on the window');
+    assert.equal(tm.playheadBar({ running: true, bar: 5 }, m, { bar: 5.25 }), 5.25);
+  });
+
+  test('timeline-model: the playhead from status (song_bar from 1) and marks (the fraction); none when nothing plays', () => {
+    const m = tm.timelineModel(fixture(), TEXT);
+    assert.equal(tm.playheadBar(null, m), null);
+    assert.equal(tm.playheadBar({ running: false, song_bar: 3 }, m), null);
+    assert.equal(tm.playheadBar({ running: true, song_bar: 1 }, m, { bar: 0 }), 0);
+    assert.equal(tm.playheadBar({ running: true, song_bar: 9 }, m, { bar: 8.25 }), 8.25);
+    assert.equal(tm.playheadBar({ running: true, song_bar: 9 }, m), 8, 'no marks: the whole bar');
+    assert.equal(tm.playheadBar({ running: true }, m, { bar: 3.5 }), 3.5, 'no bar in status: the marks');
+    assert.equal(tm.playheadBar({ running: true, song_bar: 40 }, m, { bar: 39.5 }), 16, 'held at the end of a song that ends');
+    assert.equal(tm.playheadBar({ running: true }, m), null);
+    assert.equal(tm.sectionAt(m, 8.25), 1);
+    assert.equal(tm.sectionAt(m, 0), 0);
+    assert.equal(tm.sectionAt(m, null), -1);
+  });
+
+  test('timeline-model: no timeline in the report (an older module, or a text that does not check): null', () => {
+    assert.equal(tm.timelineModel(null, ''), null);
+    assert.equal(tm.timelineModel({ ok: true, song_bars: 8 }, ''), null);
+    const r = fixture(); delete r.timeline.blocks; delete r.timeline.chips;
+    assert.equal(tm.timelineModel(r, '').lanes.length, 4, 'lanes with nothing placed still draw');
+  });
+
+  test('timeline-model: bar width, follow scroll, the phone layout and the orientation lock', () => {
+    assert.equal(tm.barPx(16, 800), 50);
+    assert.equal(tm.barPx(1000, 800), tm.MIN_BAR_PX, 'a long song scrolls sideways instead of squeezing');
+    assert.equal(tm.followScroll(100, 0, 400, 2000), 0, 'inside the view: no move');
+    assert.equal(tm.followScroll(390, 0, 400, 2000), 290, 'past the right edge: a quarter in');
+    assert.equal(tm.followScroll(1990, 0, 400, 2000), 1600, 'never past the end');
+    assert.equal(tm.followScroll(null, 37, 400, 2000), 37);
+    assert.equal(tm.timelineLayout({ width: 1440, height: 900, coarse: false }), 'full', 'desktop unchanged');
+    assert.equal(tm.timelineLayout({ width: 800, height: 1280, coarse: false }), 'full', 'a narrow desktop window is not a phone');
+    assert.equal(tm.timelineLayout({ width: 412, height: 915, coarse: true }), 'compact', 'a phone upright: the compact fallback');
+    assert.equal(tm.timelineLayout({ width: 915, height: 412, coarse: true }), 'full', 'a phone on its side: the full lanes');
+    assert.equal(tm.timelineLayout({ width: 1024, height: 1366, coarse: true }), 'full', 'a tablet: full');
+    assert.equal(tm.ROTATE_HINT, 'Rotate for timeline');
+    assert.equal(tm.shouldLockLandscape({ phone: true, standalone: true, fullscreen: false, canLock: true }), true);
+    assert.equal(tm.shouldLockLandscape({ phone: true, standalone: false, fullscreen: true, canLock: true }), true);
+    assert.equal(tm.shouldLockLandscape({ phone: true, standalone: false, fullscreen: false, canLock: true }), false, 'a browser tab never tries');
+    assert.equal(tm.shouldLockLandscape({ phone: false, standalone: true, fullscreen: true, canLock: true }), false, 'desktop never tries');
+    assert.equal(tm.shouldLockLandscape({ phone: true, standalone: true, fullscreen: false, canLock: false }), false);
+  });
+
+  test('timeline-model: every shipped example draws from the checker it runs on', { skip: !realWasm && 'needs the built wasm (site/web/wasm)' }, () => {
+    const dir = path.join(here, '..', 'examples');
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.beatscript'))) {
+      const text = fs.readFileSync(path.join(dir, f), 'utf8');
+      const r = facade.check(text);
+      if (!r.ok) continue;
+      assert.ok(r.timeline, `${f}: the report has a timeline`);
+      const m = tm.timelineModel(r, text);
+      assert.ok(m && m.bars >= 1, f);
+      for (const l of m.lanes) for (const b of l.blocks) {
+        assert.ok(b.start >= 0 && b.bars > 0 && b.start + b.bars <= m.bars + 1e-9, `${f}: ${l.id} block inside the drawing`);
+        assert.ok(b.label, `${f}: ${l.id} block has words`);
+      }
+      if (r.song_bars > 0) assert.equal(m.bars, Math.max(r.song_bars, m.bars));
+    }
+  });
+}

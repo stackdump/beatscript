@@ -58,6 +58,238 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": 28.8,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.harmony",
+          "target": "B",
+          "role": "harmony",
+          "inst": "warm-pad",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "A.hihat",
+          "target": "A",
+          "role": "hihat",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "B.melody",
+          "target": "B",
+          "role": "melody",
+          "inst": "pwm-lead",
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.master",
+          "target": "master",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "verse",
+          "play": 0,
+          "start": 0,
+          "bars": 4,
+          "line": 6,
+          "col": 11,
+          "end_line": 6,
+          "end_col": 17,
+          "span": {
+            "start": 171,
+            "end": 177,
+            "start16": 171,
+            "end16": 177
+          },
+          "text": "kick k",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "verse",
+          "play": 0,
+          "start": 0,
+          "bars": 4,
+          "line": 7,
+          "col": 11,
+          "end_line": 7,
+          "end_col": 41,
+          "span": {
+            "start": 188,
+            "end": 218,
+            "start16": 188,
+            "end16": 218
+          },
+          "text": "harmony chord(c) inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "bridge",
+          "play": 1,
+          "start": 4,
+          "bars": 8,
+          "line": 10,
+          "col": 11,
+          "end_line": 10,
+          "end_col": 17,
+          "span": {
+            "start": 255,
+            "end": 261,
+            "start16": 255,
+            "end16": 261
+          },
+          "text": "kick k",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "bridge",
+          "play": 1,
+          "start": 4,
+          "bars": 8,
+          "line": 10,
+          "col": 20,
+          "end_line": 10,
+          "end_col": 29,
+          "span": {
+            "start": 264,
+            "end": 273,
+            "start16": 264,
+            "end16": 273
+          },
+          "text": "hihat x*8",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "B.melody",
+          "section": "bridge",
+          "play": 1,
+          "start": 4,
+          "bars": 8,
+          "line": 11,
+          "col": 11,
+          "end_line": 11,
+          "end_col": 45,
+          "span": {
+            "start": 284,
+            "end": 318,
+            "start16": 284,
+            "end16": 318
+          },
+          "text": "melody <c4 e4 g4 e4> inst=pwm-lead",
+          "params": {
+            "inst": "pwm-lead"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "verse",
+          "play": 2,
+          "start": 12,
+          "bars": 4,
+          "line": 6,
+          "col": 11,
+          "end_line": 6,
+          "end_col": 17,
+          "span": {
+            "start": 171,
+            "end": 177,
+            "start16": 171,
+            "end16": 177
+          },
+          "text": "kick k",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "B.harmony",
+          "section": "verse",
+          "play": 2,
+          "start": 12,
+          "bars": 4,
+          "line": 7,
+          "col": 11,
+          "end_line": 7,
+          "end_col": 41,
+          "span": {
+            "start": 188,
+            "end": 218,
+            "start16": 188,
+            "end16": 218
+          },
+          "text": "harmony chord(c) inst=warm-pad",
+          "params": {
+            "inst": "warm-pad"
+          },
+          "placed": false
+        },
+        {
+          "lane": "A.hihat",
+          "section": "tag",
+          "play": 3,
+          "start": 16,
+          "bars": 4,
+          "line": 15,
+          "col": 11,
+          "end_line": 15,
+          "end_col": 24,
+          "span": {
+            "start": 404,
+            "end": 417,
+            "start16": 404,
+            "end16": 417
+          },
+          "text": "hihat x ~ x ~",
+          "params": {},
+          "placed": false
+        }
+      ],
+      "chips": [
+        {
+          "lane": "ctl.master",
+          "section": "bridge",
+          "play": 1,
+          "start": 8,
+          "line": 12,
+          "col": 3,
+          "end_line": 12,
+          "end_col": 52,
+          "span": {
+            "start": 321,
+            "end": 370,
+            "start16": 321,
+            "end16": 370
+          },
+          "text": "at bar 4: master: filter lp 500 -> 8000 over 4 bars",
+          "call": "filter"
+        }
+      ]
+    },
     "expanded_cid": "z4EBG9jEdNLJPBwCMQoZDwzTSERG4vS2cr61Dc1iJeE11WTS42G"
   },
   "fmt": {

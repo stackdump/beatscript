@@ -246,7 +246,7 @@ export class Assist {
       const i = first + k;
       return h('div', { class: `as-row${i === L.sel ? ' sel' : ''}`, role: 'option', 'aria-selected': String(i === L.sel), 'data-i': String(i) },
         h('i', { class: 'as-k' }, r.icon || ''),
-        h('span', { class: 'as-l', style: r.depth ? `padding-left:${r.depth * 12}px` : null }, r.label),
+        h('span', { class: 'as-l', style: r.depth ? { paddingLeft: `${r.depth * 12}px` } : null }, r.label),
         r.detail ? h('span', { class: 'as-d' }, r.detail) : null);
     }), ...(L.rows[L.sel] && L.rows[L.sel].doc ? [h('div', { class: L.kind === 'expansion' ? 'as-doc as-whole' : 'as-doc' })] : []));
     const doc = this.pop.querySelector('.as-doc');

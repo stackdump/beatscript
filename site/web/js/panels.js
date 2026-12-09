@@ -1,4 +1,4 @@
-// The panels: a drawer for compose, the MCP panel and sign-in, and small popovers for share, open and export.
+// The panels: a drawer for generate (the seeded generator, js/generate.js), the MCP panel and sign-in, and small popovers for share, open and export.
 // Built with DOM calls (no inline handlers, no innerHTML of anything from the server). Loaded when first asked for.
 
 import { h, shortCid, accountKind } from './util.js';
@@ -7,13 +7,9 @@ import { qrChoice } from './qr-model.js';
 import { SHARE_RIGHTS } from './rights.js';
 import { signIn, hasWallet, localKeyInfo, resetLocalKey } from './auth.js';
 import { prefGet, prefSet, prefRemove } from './prefs.js';
-// the seeded generator's genres (beatscript-api::generate::genres, beats' catalogue): one list, shared with the radio's genre knob
-import { SEEDED_GENRES } from './station-model.js';
 import { generateBody } from './generate.js';
 import { libraryBody } from './library.js';
 import { feedbackBody } from './feedback.js';
-
-const GENRES = ['ambient', 'dnb', 'dubstep', 'house', 'techno', 'trance', 'lofi', 'jazz', 'bossa', 'funk', 'hardcore', 'breakbeat', 'synthwave', 'garage'];
 
 export class Panels {
   constructor(app) {
@@ -26,16 +22,17 @@ export class Panels {
     app.on((type) => {
       if (this.current === 'mcp' && (type === 'session' || type === 'user')) this.render();
       if (this.current === 'phone' && type === 'user') { this.phoneStop(); this.render(); }
-      if ((this.current === 'compose' || this.current === 'user') && type === 'user') this.render();
-      if (this.current === 'compose' && (type === 'check' || type === 'program')) this.refreshFork();
+      if (this.current === 'user' && type === 'user') this.render();
       // the library changed (a mark, a removal, a sync): the list follows, without taking the focus
       if (this.current === 'marks' && (type === 'library' || type === 'user')) this.quietRender();
       if (this.current === 'marks' && type === 'library-status') this.libraryStatus();
+      // a new program under the generate panel (the landing's genre picker, Another one): its genre follows (generate.js)
+      if (this.current === 'generate' && type === 'program' && this.genFollow) this.genFollow();
     });
   }
 
   show(which) {
-    const tb = { generate: 'btn-generate', compose: 'btn-compose', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', feedback: 'btn-feedback', marks: 'btn-marks', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
+    const tb = { generate: 'btn-generate', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', feedback: 'btn-feedback', marks: 'btn-marks', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
     if (this.current === which) return this.close();
     this.close();
     this.current = which;
@@ -69,7 +66,8 @@ export class Panels {
     const inPanel = !ae || ae === document.body || this.el.drawer.contains(ae) || !!(this.app.pop && this.app.pop.contains(ae));
     this.el.drawer.hidden = true;
     this.popClose();
-    for (const b of ['btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-marks', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
+    this.moreOpen = null; // the next panel opens with its Details closed
+    for (const b of ['btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-marks', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
     const was = this.trigger;
     this.current = null;
     this.trigger = null;
@@ -94,9 +92,9 @@ export class Panels {
     if (w === 'export') return this.exportPanel();
     if (w === 'open') return this.open();
     const body = this.el['drawer-body'];
-    const title = { generate: 'Generate', compose: 'Compose', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', feedback: 'Feedback', marks: 'Drafts and marks', user: this.app.user ? 'Account' : 'Sign in' }[w];
+    const title = { generate: 'Generate', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', feedback: 'Feedback', marks: 'Drafts and marks', user: this.app.user ? 'Account' : 'Sign in' }[w];
     this.el['drawer-title'].textContent = title;
-    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'compose' ? this.composeBody() : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : w === 'feedback' ? feedbackBody(this) : w === 'marks' ? libraryBody(this) : this.userBody()));
+    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : w === 'feedback' ? feedbackBody(this) : w === 'marks' ? libraryBody(this) : this.userBody()));
     this.el.drawer.hidden = false;
     this.popClose();
     const first = body.querySelector('textarea:not(:disabled), input:not(:disabled), select:not(:disabled), button:not(:disabled)'); // a disabled control cannot take the focus
@@ -120,7 +118,7 @@ export class Panels {
     if (u) {
       out.push(h('p', { class: 'note' }, `Signed in with ${accountKind(u)}. Your account's key:`));
       out.push(h('pre', { class: 'acct-key', title: u.id }, u.id));
-      out.push(h('p', { class: 'note' }, 'You can compose, create MCP tokens and let an assistant drive this page.'));
+      out.push(h('p', { class: 'note' }, 'You can create MCP tokens and let an assistant drive this page.'));
       out.push(h('button', { type: 'button', class: 'tb', onclick: async () => { try { await app.api.logout(); } catch (e) { app.showError(e); } this.wipeToken(); app.user = null; app.updateUser(); this.render(); } }, 'Sign out'));
       if (u.kind === 'ed25519') {
         out.push(h('p', { class: 'note' }, 'Your identity is a key kept in this browser. Clearing site data loses it, and the account with it.'));
@@ -128,7 +126,7 @@ export class Panels {
       out.push(this.legalLinks());
       return out;
     }
-    out.push(h('p', { class: 'note' }, 'Anyone can read, play, share and open programs. Signing in is for composing with a model and for driving this page from an assistant over MCP. You prove who you are by signing a one-time message; no password and no email.'));
+    out.push(h('p', { class: 'note' }, 'Anyone can read, play, share and open programs without an account. Signing in keeps your drafts and links with you, and connects your phone to this page. There is no password and no email: a wallet or a key made in this browser is enough.'));
     const doSign = async (kind) => {
       status.replaceChildren();
       try {
@@ -144,7 +142,7 @@ export class Panels {
     out.push(wallet);
     if (!hasWallet()) out.push(h('p', { class: 'note' }, 'No wallet extension was found in this browser (an eth wallet such as MetaMask provides window.ethereum).'));
     out.push(h('button', { type: 'button', class: 'tb', onclick: () => doSign('ed25519') }, localKeyInfo() ? 'Sign in with this browser\'s key' : 'Make a browser key and sign in'));
-    out.push(h('p', { class: 'note' }, 'A browser key is an Ed25519 key made here and kept in this browser, where this page can use it to sign but nothing can read it out. It identifies you on this site only and is lost if you clear site data.'));
+    out.push(h('p', { class: 'note' }, 'A browser key is made here and stays in this browser. It works on this site only, and clearing site data loses it.'));
     const k = localKeyInfo();
     if (k) {
       out.push(h('p', { class: 'note' }, 'This browser\'s key: ', h('code', {}, `${k.slice(0, 10)}…${k.slice(-6)}`)));
@@ -160,172 +158,30 @@ export class Panels {
     return h('p', { class: 'note legal' }, h('a', { href: '/privacy', class: 'link' }, 'Privacy policy'), h('a', { href: '/delete-account', class: 'link' }, 'Delete your account and data'), h('a', { href: 'https://github.com/stackdump/beatscript', class: 'link', target: '_blank', rel: 'noopener' }, 'Source (code MIT, programs CC0)'));
   }
 
-  // ---- compose ----------------------------------------------------------------------------------------------------------
-
-  composeBody() {
-    const mode = this.composeMode();
-    const sw = h('div', { class: 'row', role: 'radiogroup', 'aria-label': 'Generator' },
-      ...[['model', 'model (LLM)'], ['seeded', 'seeded (no model)']].map(([v, label]) => {
-        const r = h('input', { type: 'radio', name: 'c-mode', value: v });
-        r.checked = mode === v;
-        r.addEventListener('change', () => { prefSet('composeMode', v); this.render(); });
-        return h('label', { class: 'check' }, r, h('span', {}, label));
-      }));
-    return [sw, ...(mode === 'seeded' ? this.seededBody() : this.modelBody())];
-  }
-
-  composeMode() {
-    return prefGet('composeMode') === 'seeded' ? 'seeded' : 'model';
-  }
-
-  /** The seeded generator: genre, BPM, key, length and a seed -> a whole program, the same every time. Runs in the
-   *  wasm (no sign-in, no cost); falls back to POST /api/generate on a module that predates it. */
-  seededBody() {
-    const app = this.app;
-    const out = [h('p', { class: 'note' }, 'A deterministic generator writes the track from a seed, using the genre\'s rhythms, chords and song structure. No model and no sign-in; the same inputs always give the same program and CID. The seed is in the header, so the track can be re-derived. It is stored as CC0 and plays at once.')];
-    const genre = h('select', { id: 'g-genre' }, ...SEEDED_GENRES.map((g) => h('option', { value: g }, g)));
-    genre.value = 'techno';
-    const bpm = h('input', { type: 'number', id: 'g-bpm', min: '40', max: '300', step: '1', placeholder: "genre's" });
-    const key = h('input', { type: 'text', id: 'g-key', placeholder: "genre's, e.g. am" });
-    const len = h('select', { id: 'g-len' }, ...['standard', 'short', 'long'].map((v) => h('option', { value: v }, v)));
-    const seed = h('input', { type: 'text', id: 'g-seed', placeholder: 'a number or a word', 'aria-label': 'Seed' });
-    seed.value = String(Math.floor(Math.random() * 100000));
-    const dice = h('button', { type: 'button', class: 'tb', title: 'A new random seed', 'aria-label': 'Roll a new seed' }, '🎲');
-    dice.addEventListener('click', () => { seed.value = String(Math.floor(Math.random() * 100000)); });
-    const status = h('div', { role: 'status' });
-    const go = h('button', { type: 'button', class: 'tb primary' }, 'Generate');
-    out.push(h('fieldset', { class: 'plain' },
-      h('div', { class: 'row' }, h('label', {}, 'Genre', genre), h('label', {}, 'BPM', bpm)),
-      h('div', { class: 'row' }, h('label', {}, 'Key', key), h('label', {}, 'Length', len)),
-      h('div', { class: 'row' }, h('label', {}, 'Seed', seed), dice),
-      go), status);
-    go.addEventListener('click', async () => {
-      const req = { genre: genre.value, length: len.value, seed: seed.value.trim() || '1' };
-      if (bpm.value) req.bpm = Number(bpm.value);
-      if (key.value.trim()) req.key = key.value.trim();
-      app.ensureAudio();
-      go.disabled = true;
-      try {
-        let r = app.beatscript && app.beatscript.generate ? app.beatscript.generate(req) : null;
-        let storedBy = null;
-        if (!r) { r = await app.api.generate(req); storedBy = 'server'; }
-        if (!r.ok && !r.text) throw new Error(r.error || 'the generator refused the request');
-        app.setProgram(r.text, { name: r.name || `${req.genre} ${req.seed}`, cid: r.cid });
-        if (r.ok && !storedBy) {
-          // stored like compose's: public, CC0. A failure to store is said, not fatal: the program is in the editor.
-          try { await app.api.putProgram(r.cid, r.text); storedBy = 'put'; } catch (e) { console.warn('beatscript: generate: not stored', e); }
-        }
-        if (storedBy) app.stored.add(r.cid);
-        status.replaceChildren(h('div', { class: r.ok ? 'okbox' : 'err' },
-          h('div', {}, h('b', {}, r.ok ? 'Generated. ' : 'Generated, but it does not check. '), `${r.generator || 'seeded'} · seed ${r.seed}`),
-          h('div', { class: 'note' }, 'CID ', h('code', {}, shortCid(r.cid || '', 8, 8)), storedBy ? ' · CC0-1.0, stored' : ' · not stored')));
-        if (r.ok) await app.play('load');
-      } catch (e) {
-        const d = describeError(e);
-        status.replaceChildren(h('div', { class: 'err' }, d.title, ...(d.lines.length ? [h('pre', {}, d.lines.join('\n'))] : [])));
-      } finally {
-        go.disabled = false;
-      }
-    });
-    return out;
-  }
-
-  modelBody() {
-    const app = this.app;
-    const info = app.info && app.info.compose;
-    const signedIn = !!app.user;
-    const notConfigured = info && info.configured === false;
-    const disabledAll = !signedIn || notConfigured || (info && info.enabled === false);
-    const out = [];
-    if (!signedIn) {
-      out.push(h('p', { class: 'note warn' }, 'Compose is for signed-in users: a model writes a BeatScript program for you, and it costs something to run. Sign in (a wallet or a key in this browser), then come back.'));
-      out.push(h('button', { type: 'button', class: 'tb primary', onclick: () => app.panel('user') }, 'Sign in'));
-    } else if (notConfigured) {
-      out.push(h('p', { class: 'note warn' }, 'Compose is not configured on this server (there is no model key).'));
-    } else if (info && info.enabled === false) {
-      out.push(h('p', { class: 'note warn' }, 'Compose is switched off for now.'));
-    } else {
-      out.push(h('p', { class: 'note' }, 'Describe a track. A model writes the program, the checker fixes it up to three times, and the result is stored as CC0 and plays at once.'));
-      out.push(h('p', { class: 'note' }, (app.info && app.info.notice) || 'Everything generated here is public: the program, its link and its audio are released under CC0-1.0, and the prompt goes to a third-party model.', ' ', h('a', { href: "/privacy#generated", class: "link", target: "_blank", rel: "noopener" }, 'Privacy and licence')));
-    }
-    const maxPrompt = String((info && info.limits && info.limits.max_prompt_chars) || 800);
-    const prompt = h('textarea', { id: 'c-prompt', maxlength: maxPrompt, placeholder: 'dark techno, 128, with an acid line that opens up', 'aria-label': 'What to compose' });
-    const genre = h('input', { type: 'text', id: 'c-genre', list: 'c-genres', placeholder: 'genre' });
-    const dl = h('datalist', { id: 'c-genres' }, ...GENRES.map((g) => h('option', { value: g })));
-    const bpm = h('input', { type: 'number', id: 'c-bpm', min: '40', max: '300', step: '1', placeholder: 'bpm' });
-    const key = h('input', { type: 'text', id: 'c-key', placeholder: 'key, e.g. am' });
-    const len = h('select', { id: 'c-len' }, ...['', 'short', 'medium', 'long'].map((v) => h('option', { value: v }, v || 'any length')));
-    this.fork = h('input', { type: 'checkbox', id: 'c-fork' });
-    this.forkLabel = h('label', { class: 'check' }, this.fork, h('span', {}, 'fork the current program'));
-    const status = h('div', { role: 'status' });
-    const go = h('button', { type: 'button', class: 'tb primary' }, 'Compose');
-    const fs = h('fieldset', { class: 'plain', disabled: disabledAll },
-      h('label', {}, 'Prompt', prompt),
-      h('div', { class: 'row' }, h('label', {}, 'Genre', genre, dl), h('label', {}, 'BPM', bpm)),
-      h('div', { class: 'row' }, h('label', {}, 'Key', key), h('label', {}, 'Length', len)),
-      this.forkLabel, go);
-    out.push(fs, status);
-    this.refreshFork();
-    go.addEventListener('click', async () => {
-      const req = { prompt: prompt.value.trim() };
-      if (!req.prompt) { status.replaceChildren(h('div', { class: 'err' }, 'Write a prompt first.')); return; }
-      if (genre.value.trim()) req.genre = genre.value.trim();
-      if (bpm.value) req.bpm = Number(bpm.value);
-      if (key.value.trim()) req.key = key.value.trim();
-      if (len.value) req.length = len.value;
-      if (this.fork.checked && !this.fork.disabled && app.cid) req.base_cid = app.cid;
-      app.ensureAudio(); // the click is the gesture the sound needs
-      go.disabled = true;
-      go.textContent = 'Composing…';
-      status.replaceChildren(h('p', { class: 'note' }, 'Asking the model, then checking what it wrote…'));
-      this.abort = new AbortController();
-      try {
-        const r = await app.api.compose(req, this.abort.signal);
-        const attempts = r.attempts || [];
-        app.stored.add(r.cid);
-        // the text as the model wrote it keeps its comments; they are not in the CID, so it checks to the same one
-        app.setProgram(r.text || r.program, { name: req.prompt.slice(0, 48), cid: r.cid });
-        if (r.program && (!app.report || app.report.cid !== r.cid)) app.setProgram(r.program, { name: req.prompt.slice(0, 48), cid: r.cid });
-        status.replaceChildren(h('div', { class: 'okbox' },
-          h('div', {}, h('b', {}, 'Composed. '), `${attempts.length} attempt${attempts.length === 1 ? '' : 's'}`, r.cost_usd != null ? ` · $${Number(r.cost_usd).toFixed(4)}` : '', ` · ${r.composedBy || r.model || ''}`),
-          h('div', { class: 'note' }, 'CID ', h('code', {}, shortCid(r.cid, 8, 8)), ` · ${r.license || 'CC0-1.0'}${r.forkedFrom ? ` · forked from ${shortCid(r.forkedFrom)}` : ''}`),
-          ...(attempts.length > 1 ? [h('pre', {}, attempts.map((a) => `attempt ${a.n}: ${a.ok ? 'ok' : `${a.errors} error(s)`}`).join('\n'))] : [])));
-        await app.play('load'); // the stream starts at once; the engine loads behind it
-      } catch (e) {
-        if (e.name === 'AbortError') return;
-        const d = describeError(e);
-        status.replaceChildren(h('div', { class: 'err' }, d.title, ...(d.lines.length ? [h('pre', {}, d.lines.join('\n'))] : [])));
-        if (e instanceof ApiError && e.code === 'auth_required') { app.user = null; app.updateUser(); }
-      } finally {
-        go.disabled = false;
-        go.textContent = 'Compose';
-        this.abort = null;
-      }
-    });
-    return out;
-  }
-
-  /** "Fork current" works when the current program's CID is stored on the server (an example, or one put or composed). */
-  refreshFork() {
-    if (!this.fork) return;
-    const app = this.app;
-    const cid = app.report && app.report.ok ? app.report.cid : null;
-    const stored = !!cid && (app.stored.has(cid) || app.examples.some((e) => e.cid === cid));
-    this.fork.disabled = !stored;
-    if (!stored) this.fork.checked = false;
-    this.forkLabel.title = stored ? 'The model edits this program instead of starting fresh' : 'Play the program once (or pick an example) so the server has it, then it can be forked';
-  }
-
   // ---- MCP ------------------------------------------------------------------------------------------------------------------
+
+  /**
+   * A `details` toggle, "Details", closed when a panel first opens: what a newcomer does not need (CIDs, session ids, key
+   * fingerprints, the other formats). `key` names it so a panel re-rendered under it (a reconnect, a sign-in) keeps it as it was
+   * left until the panel closes.
+   */
+  more(key, ...kids) {
+    const d = h('details', { class: 'more' }, h('summary', {}, 'Details'), h('div', { class: 'more-body' }, ...kids));
+    if (key) {
+      d.open = !!(this.moreOpen && this.moreOpen[key]);
+      d.addEventListener('toggle', () => { (this.moreOpen = this.moreOpen || {})[key] = d.open; });
+    }
+    return d;
+  }
 
   mcpBody() {
     const app = this.app;
     const out = [];
     const sid = app.session && app.session.id;
     const origin = (app.info && app.info.public_url) || location.origin;
+    // first the plain way in (Connect to Claude); the token, the connections and this tab's session id after it
     out.push(h('p', { class: 'note' }, 'An assistant (Claude Code, for one) can use this site over MCP: write, check and format programs, and drive this very page so you can listen while it works.'));
-    out.push(h('div', {}, h('div', { class: 'note' }, 'This page\'s session id'), h('pre', {}, sid || (app.session && app.session.error) || 'connecting…'),
-      h('p', { class: 'note' }, app.session && app.session.connected ? 'Connected: tools that target a session can reach this tab.' : 'Not connected yet.')));
+    out.push(this.connectClaudeView());
     const result = h('div', { role: 'status' });
     if (this.tokenView && app.user) result.append(this.tokenView); // a token already shown stays until the panel is closed
     const make = h('button', { type: 'button', class: 'tb primary', disabled: !app.user, onclick: async () => {
@@ -343,13 +199,30 @@ export class Panels {
       } finally { make.disabled = !app.user; }
     } }, 'Create an MCP token');
     out.push(make);
-    if (!app.user) out.push(h('p', { class: 'note warn' }, 'Sign in to make a token (the write tools, eval, load and compose, need one).'), h('button', { type: 'button', class: 'tb', onclick: () => app.panel('user') }, 'Sign in'));
+    if (!app.user) out.push(h('p', { class: 'note warn' }, 'Sign in to make a token (the write tools, eval, load and queue, need one).'), h('button', { type: 'button', class: 'tb', onclick: () => app.panel('user') }, 'Sign in'));
     else out.push(h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => { try { await app.api.revokeTokens(); this.wipeToken(); app.toast('All your MCP tokens and app connections are revoked.', 'ok'); if (this.reloadConnections) this.reloadConnections(); } catch (e) { app.showError(e); } } }, 'Revoke all my tokens'));
     out.push(result);
     out.push(h('p', { class: 'note' }, 'Or connect without a token: claude.ai and Claude Code sign in by OAuth. Add ', h('code', {}, `${origin.replace(/\/$/, '')}/mcp`), ' as a connector (or ', h('code', {}, `claude mcp add --transport http beatscript ${origin.replace(/\/$/, '')}/mcp`), ') and approve it here when asked.'));
     if (app.user) out.push(this.connectionsView());
     out.push(h('p', { class: 'note' }, 'Read-only tools (check, fmt, share, open, instruments, list_examples) need no token. Docs for assistants: ', h('a', { href: '/llms.txt', class: 'link' }, '/llms.txt'), '.'));
+    out.push(this.more('mcp', h('div', { class: 'note' }, 'This page\'s session id'), h('pre', { id: 'mcp-sid' }, sid || (app.session && app.session.error) || 'connecting…'),
+      h('p', { class: 'note' }, app.session && app.session.connected ? 'Connected: tools that target a session can reach this tab.' : 'Not connected yet.')));
     return out;
+  }
+
+  /** claude.ai's install link for an unlisted connector: opens "Add custom connector" prefilled with this site's /mcp. */
+  connectClaudeUrl() {
+    const mcp = `${location.origin.replace(/\/$/, '')}/mcp`;
+    return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=BeatScript&connectorUrl=${encodeURIComponent(mcp)}`;
+  }
+
+  connectClaudeView() {
+    const signedIn = !!this.app.user;
+    return h('div', { class: 'connect-claude' },
+      h('a', { class: 'tb primary', id: 'connect-claude', href: this.connectClaudeUrl(), target: '_blank', rel: 'noopener' }, 'Connect to Claude'),
+      h('p', { class: 'note' }, signedIn
+        ? 'After Add, approve the sign-in in this tab: the BeatScript account signed in here is the one Claude drives.'
+        : h('span', { class: 'warn' }, 'This tab is not signed in. Sign in first, then connect: Claude drives the account this tab is signed in to, and a different one fails with no_session.')));
   }
 
   /** The signed-in account's OAuth connections (each with Disconnect) and pasted tokens (when each was made). */
@@ -436,23 +309,32 @@ export class Panels {
   phoneBody() {
     const app = this.app;
     const out = [];
-    out.push(h('p', { class: 'note' }, 'Connect the BeatScript app on an Android phone: in the app open the menu, then beatscript.app › Scan to connect, and point it at the code (or scan it with the phone\'s camera, which opens the app). It is a pairing code, not an invite. Then this page (and an assistant over MCP) can send programs to the phone and play them there.'));
+    // first what it is for and the one action (Connect your phone, which shows its code); how pairing works, the booth's link and
+    // the keys' fingerprints are under Details
+    out.push(h('p', { class: 'note' }, 'Play tracks from this page on an Android phone, in the BeatScript app.'));
     if (app.info && app.info.android_beta) out.push(h('p', { class: 'note pair-beta' }, 'BeatScript for Android is in beta. ', h('button', { type: 'button', class: 'link', onclick: () => app.panel('beta') }, 'Join the Android beta →')));
     if (!app.user) {
-      out.push(h('p', { class: 'note warn' }, 'Sign in first: a phone is paired to your identity (a wallet or this browser\'s key).'), h('button', { type: 'button', class: 'tb primary', onclick: () => app.panel('user') }, 'Sign in'));
+      out.push(h('p', { class: 'note warn' }, 'Sign in first: the phone connects to the account signed in here.'), h('button', { type: 'button', class: 'tb primary', onclick: () => app.panel('user') }, 'Sign in'));
+      out.push(this.more('phone', h('p', { class: 'note' }, 'A phone is paired to your identity: a wallet, or this browser\'s key.')));
       return out;
     }
     const qrBox = h('div', { class: 'pair-qr', role: 'status' });
     const list = h('div', { class: 'pair-devices' });
-    const show = h('button', { type: 'button', class: 'tb primary', onclick: () => this.phoneOfferNew(qrBox, list) }, 'Show a pairing code');
+    const fps = h('div', { class: 'pair-fps' });
+    const booth = h('div', { class: 'stack pair-booth' });
+    const show = h('button', { type: 'button', class: 'tb primary', id: 'pair-show', onclick: () => this.phoneOfferNew(qrBox, list, fps, booth) }, 'Connect your phone');
     out.push(show, qrBox);
-    out.push(h('h3', {}, 'Paired phones'), list);
-    out.push(h('p', { class: 'note' }, 'The code works once and for two minutes. It carries no lasting secret: the phone makes its own key, and only its public half is kept here. Unpair here or on the phone at any time.'));
-    this.phoneList(list);
+    out.push(h('h3', {}, 'Your phones'), list);
+    out.push(this.more('phone',
+      h('p', { class: 'note' }, 'In the app open the menu, then beatscript.app › Scan to connect (or scan it with the phone\'s camera, which opens the app). Then this page, and an assistant over MCP, can send programs to the phone and play them there.'),
+      h('p', { class: 'note' }, 'The code works once and for two minutes. It carries no lasting secret: the phone makes its own key, and only its public half is kept here. Unpair here or on the phone at any time.'),
+      booth, fps));
+    this.phoneList(list, fps);
     return out;
   }
 
-  async phoneOfferNew(qrBox, list) {
+  /** Show a pairing code: its QR in `qrBox`, the same link for a booth in `booth` (under Details) while it lasts. */
+  async phoneOfferNew(qrBox, list, fps, booth) {
     this.phoneStop();
     try {
       const o = await this.app.api.pairNew();
@@ -461,8 +343,9 @@ export class Panels {
       // a booth (the desktop DJ app) has no camera: it pastes the same link (site/PAIRING.md "The booth")
       const linkRow = h('div', { class: 'linkrow' }, h('input', { type: 'text', readonly: true, value: o.url, 'aria-label': 'Pairing link', onfocus: (e) => e.target.select() }), h('button', { type: 'button', class: 'tb tb-sm', onclick: () => this.copy(o.url) }, 'Copy'));
       qrBox.replaceChildren(h('img', { src: o.qr, alt: 'Pairing QR code', width: '240', height: '240', class: 'qr' }),
-        h('div', { class: 'note' }, 'Pairing a booth? Paste this link into the DJ app:'), linkRow,
-        h('p', { class: 'note' }, 'Waiting for the device… ', left));
+        h('p', { class: 'note' }, 'In the BeatScript app open the menu, then beatscript.app › Scan to connect, and point the phone at this code. The phone\'s camera works too.'),
+        h('p', { class: 'note' }, 'Waiting for the phone… ', left));
+      if (booth) booth.replaceChildren(h('div', { class: 'note' }, 'Pairing a booth? Paste this link into the DJ app:'), linkRow);
       const ends = Date.now() + o.expires_in * 1000;
       const tick = async () => {
         if (this.phoneOffer !== o || this.current !== 'phone') return;
@@ -472,14 +355,17 @@ export class Panels {
         try { st = await this.app.api.pairState(o.pair_id); } catch { /* keep trying until it expires */ }
         if (st && st.state === 'paired') {
           const d = st.device || {};
-          qrBox.replaceChildren(h('div', { class: 'okbox' }, h('b', {}, `Paired: ${d.name || (d.kind === 'booth' ? 'a booth' : 'a phone')}`), h('div', { class: 'note' }, 'Its key fingerprint (the phone shows the same): ', h('code', {}, d.fingerprint || '?'))));
+          // its key fingerprint (the phone shows the same) is under Details, with the other phones'
+          qrBox.replaceChildren(h('div', { class: 'okbox' }, h('b', {}, `Connected: ${d.name || (d.kind === 'booth' ? 'a booth' : 'a phone')}`)));
+          if (booth) booth.replaceChildren();
           this.phoneOffer = null;
-          this.phoneList(list);
+          this.phoneList(list, fps);
           return;
         }
         if ((st && st.state !== 'waiting') || s === 0) {
           const why = st && st.state === 'used' ? 'That code was used up.' : 'That code expired.';
-          qrBox.replaceChildren(h('p', { class: 'note warn' }, `${why} Show a new one to try again.`));
+          qrBox.replaceChildren(h('p', { class: 'note warn' }, `${why} Press Connect your phone for a new one.`));
+          if (booth) booth.replaceChildren();
           this.phoneOffer = null;
           return;
         }
@@ -491,15 +377,18 @@ export class Panels {
     }
   }
 
-  async phoneList(list) {
+  /** The paired phones, each with Play this on the phone, Stop and Unpair; their key fingerprints go to `fps` (under Details). */
+  async phoneList(list, fps) {
     const app = this.app;
     clearTimeout(this.phoneListTimer);
     // while the panel is open the list follows the phones' connection state
-    this.phoneListTimer = setTimeout(() => { if (this.current === 'phone' && list.isConnected) this.phoneList(list); }, 4000);
+    this.phoneListTimer = setTimeout(() => { if (this.current === 'phone' && list.isConnected) this.phoneList(list, fps); }, 4000);
     let r;
     try { r = await app.api.devices(); } catch (e) { list.replaceChildren(h('div', { class: 'err' }, describeError(e).title)); return; }
     const ds = (r && r.devices) || [];
-    if (!ds.length) { list.replaceChildren(h('p', { class: 'note' }, 'None yet.')); return; }
+    const fpsSay = (rows) => { if (fps) fps.replaceChildren(...rows); };
+    if (!ds.length) { list.replaceChildren(h('p', { class: 'note' }, 'None yet.')); fpsSay([]); return; }
+    fpsSay([h('div', { class: 'note' }, 'Key fingerprints (each phone shows its own):'), ...ds.map((d) => h('div', { class: 'note' }, `${d.name} `, h('code', { title: 'key fingerprint' }, d.fingerprint)))]);
     list.replaceChildren(...ds.map((d) => {
       const st = d.state || {};
       const line = d.connected ? (st.playing ? `connected, playing${st.section ? ` (${st.section}, bar ${st.bar})` : ''}` : 'connected') : `not connected${d.last_seen ? ` (last seen ${d.last_seen})` : ''}`;
@@ -509,14 +398,14 @@ export class Panels {
           await app.api.pushDevice(d.id, body);
           app.toast(type === 'stop' ? `Stopped ${d.name}.` : `Sent to ${d.name}.`, 'ok');
         } catch (e) { app.showError(e); }
-        this.phoneList(list);
+        this.phoneList(list, fps);
       };
       return h('div', { class: 'pair-device' },
-        h('div', {}, h('b', {}, d.name), ' ', h('code', { title: 'key fingerprint' }, d.fingerprint)),
+        h('div', {}, h('b', {}, d.name)),
         h('div', { class: 'note' }, line),
         h('button', { type: 'button', class: 'tb tb-sm primary', disabled: !d.connected, onclick: () => push('eval') }, 'Play this on the phone'),
         h('button', { type: 'button', class: 'tb tb-sm', disabled: !d.connected, onclick: () => push('stop') }, 'Stop'),
-        h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => { try { await app.api.unpairDevice(d.id); app.toast(`Unpaired ${d.name}.`, 'ok'); } catch (e) { app.showError(e); } this.phoneList(list); } }, 'Unpair'));
+        h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => { try { await app.api.unpairDevice(d.id); app.toast(`Unpaired ${d.name}.`, 'ok'); } catch (e) { app.showError(e); } this.phoneList(list, fps); } }, 'Unpair'));
     }));
   }
 
@@ -542,7 +431,7 @@ export class Panels {
     }
   }
 
-  /** Export for a DAW: the MIDI file at once, the stems when the server has made them (it answers 202 till then). */
+  /** Export (for a DAW): the MIDI file at once, the stems when the server has made them (it answers 202 till then). */
   exportPanel() {
     const app = this.app;
     const text = app.editor.text;
@@ -635,19 +524,24 @@ export class Panels {
       const b = h('button', { type: 'button', class: 'tb', title, onclick: () => go(format, b) }, label);
       return b;
     };
+    // in front: the notes (MIDI) and the stems as WAV; the Opus and dry forms, and what the render keeps, under Details
     const btns = [
-      btn('MIDI', 'midi', 'A Standard MIDI File of the notes the render plays'),
-      btn('Stems (WAV)', 'stems', 'A zip: a 32-bit float WAV per part and per deck that add up to the master'),
+      btn('Download MIDI', 'midi', 'A Standard MIDI File of the notes the render plays'),
+      btn('Download stems', 'stems', 'A zip: a 32-bit float WAV per part and per deck that add up to the master'),
       btn('Stems (Opus)', 'stems-opus', 'The same zip with smaller Ogg Opus stems'),
       btn('Dry stems (WAV)', 'stems-dry', 'A zip: each part before its deck and the master, and every move it leaves out in manifest.json'),
       btn('Dry stems (Opus)', 'stems-dry-opus', 'The same dry zip with smaller Ogg Opus stems'),
     ];
-    const box = this.pop('Export for a DAW',
-      h('p', { class: 'note' }, 'The server renders this program and keeps it publicly under its CID (CC0-1.0 unless you shared it with other rights). The notes are the ones the render plays; each stem is its part as it sits in the mix, and the stems add up to the master. Stems take a minute or two for a long song.'),
-      h('p', { class: 'note' }, 'Dry stems: each part as its voices make it, with no level, filter, EQ, sends or master effects, so you mix it in the DAW; manifest.json lists every move left out, with bar times.'),
-      h('div', { class: 'btnrow' }, ...btns),
+    btns[0].classList.add('primary');
+    const box = this.pop('Export',
+      h('p', { class: 'note' }, 'Take this track into another music app. MIDI is the notes, a track per part; stems are an audio file per part, ready to mix. Stems take a minute or two for a long song. The track is saved publicly (CC0) to make the files.'),
+      h('div', { class: 'btnrow' }, btns[0], btns[1]),
       status,
       ready,
+      this.more(null,
+        h('p', { class: 'note' }, 'The server renders this program and keeps it publicly under its CID (CC0-1.0 unless you shared it with other rights). The notes are the ones the render plays; each stem is its part as it sits in the mix, and the stems add up to the master.'),
+        h('p', { class: 'note' }, 'Dry stems: each part as its voices make it, with no level, filter, EQ, sends or master effects, so you mix it in the DAW; manifest.json lists every move left out, with bar times.'),
+        h('div', { class: 'btnrow wrap' }, btns[2], btns[3], btns[4])),
       h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'tb', onclick: () => this.close() }, 'Close')));
     box.querySelector('button').focus({ preventScroll: true });
   }
@@ -701,7 +595,13 @@ export class Panels {
       let rep;
       try { rep = build(false); } catch { qrBox.replaceChildren(); return; }
       const c = qrChoice({ report: rep, origin, signedIn: !!app.user, shortStored: shortStored && this.lastShare && this.lastShare.cid === rep.cid });
-      if (!c.link) { qrBox.replaceChildren(h('div', { class: 'note' }, c.message)); return; }
+      if (!c.link) {
+        // too long for a code: the short link that fits is offered here, not only under Details
+        const mk = c.kind === 'short-pending' && shortBox.querySelector('button');
+        // (replaceChildren writes a null child as the text "null": only the nodes there are)
+        qrBox.replaceChildren(...[h('div', { class: 'note' }, c.message), mk ? h('button', { type: 'button', class: 'tb tb-sm', onclick: () => mk.click() }, 'Make a short link') : null].filter(Boolean));
+        return;
+      }
       qrBox.replaceChildren(h('div', { class: 'note' }, 'Drawing the QR code…'));
       try {
         const q = await app.api.qr(c.link);
@@ -712,7 +612,7 @@ export class Panels {
           h('img', { class: 'qrimg', src: q.qr, width: side, height: side, alt: `QR code for the link to this program (${c.chars} characters). Scan it with a phone camera to open the program in BeatScript.` }),
           h('div', { class: 'note' }, c.message));
       } catch (e) {
-        if (seq === qrSeq) qrBox.replaceChildren(h('div', { class: 'note' }, `No QR code: ${describeError(e).title}. The links above still work.`));
+        if (seq === qrSeq) qrBox.replaceChildren(h('div', { class: 'note' }, `No QR code: ${describeError(e).title}. Copy link still works.`));
       }
     };
     // The family tree of a program the server keeps: how many forks it has, where it came from, a link to /p/<CID>/tree.
@@ -757,19 +657,25 @@ export class Panels {
     paintShort();
     paintQR();
     if (this.lastShare && (app.stored.has(this.lastShare.cid) || app.examples.some((e) => e.cid === this.lastShare.cid))) paintTree(this.lastShare.cid);
-    const box = this.pop('Share this program', h('p', { class: 'note' }, 'The link carries the program and its CID; opening it checks that the text hashes to the CID before anything plays. The address bar now holds it too.'),
-      rows, qrBox, shortBox, treeBox, h('label', { class: 'check dim' }, notes, 'also carry my comments (as unverified notes; they are not part of the CID)'),
+    // in front: Copy link and the QR code, and the line on rights. The links themselves (the self-sealing one and its length, the
+    // one for posts), the short link, the family tree and the comments' box are under Details.
+    const copyBtn = h('button', { type: 'button', class: 'tb primary', id: 'sh-copy', onclick: () => this.copy(this.lastShare.url) }, 'Copy link');
+    const box = this.pop('Share this track', h('p', { class: 'note' }, 'The link opens this track in BeatScript. Send it, or scan the code with a phone.'),
+      h('div', { class: 'btnrow' }, copyBtn),
+      qrBox,
       // one line on rights, and the page that says the rest (beatscript-serve /authorship): never the whole text here
       h('p', { class: 'note rights' }, SHARE_RIGHTS.text, ' ', h('a', { href: SHARE_RIGHTS.href, class: 'link', target: '_blank', rel: 'noopener' }, SHARE_RIGHTS.link)),
-      h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'tb primary', onclick: () => this.copy(this.lastShare.url) }, 'Copy link'), h('button', { type: 'button', class: 'tb', onclick: () => this.close() }, 'Close')));
+      this.more(null, h('p', { class: 'note' }, 'The link carries the program and its CID; opening it checks that the text hashes to the CID before anything plays. The address bar now holds it too.'),
+        rows, shortBox, treeBox, h('label', { class: 'check dim' }, notes, 'also carry my comments (as unverified notes; they are not part of the CID)')),
+      h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'tb', onclick: () => this.close() }, 'Close')));
     // copy at once: the click that opened this is the gesture
     this.copy(this.lastShare.url);
-    box.querySelector('input').focus({ preventScroll: true });
+    copyBtn.focus({ preventScroll: true });
   }
 
   open() {
     const app = this.app;
-    const input = h('input', { type: 'text', id: 'open-in', placeholder: 'a BeatScript link (#CID.packed) or a bare CID', 'aria-label': 'Link or CID' });
+    const input = h('input', { type: 'text', id: 'open-in', placeholder: 'Paste a BeatScript link', 'aria-label': 'Link to open' });
     const go = async () => {
       const v = input.value.trim();
       if (!v) return;
@@ -778,8 +684,9 @@ export class Panels {
       await app.openAny(v);
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-    this.pop('Open a link or a CID', h('p', { class: 'note' }, 'A link is checked against its own CID and refused if they differ. A bare CID is fetched from this server and checked the same way. Nothing plays until you press play.'),
-      h('div', { class: 'linkrow' }, input, h('button', { type: 'button', class: 'tb primary', onclick: go }, 'Open')));
+    this.pop('Open a link', h('p', { class: 'note' }, 'Paste a link to a track. Nothing plays until you press play.'),
+      h('div', { class: 'linkrow' }, input, h('button', { type: 'button', class: 'tb primary', onclick: go }, 'Open')),
+      this.more(null, h('p', { class: 'note' }, 'A link is checked against its own CID and refused if they differ. A bare CID works too: it is fetched from this server and checked the same way.')));
     input.focus();
   }
 }

@@ -55,8 +55,9 @@ fn errors(src: &str) -> Vec<(String, String)> {
     check(src).diagnostics.into_iter().filter(|d| d.is_error()).map(|d| (d.span.text(src).to_string(), format!("{} {}", d.message, d.help.unwrap_or_default()))).collect()
 }
 
+/// What `seeded@2` prints: the calls these tests make are `gen@2` calls.
 fn generated(genre: &str, seed: &str, bpm: Option<f64>, key: &str) -> String {
-    beatscript_api::generate::generate(&beatscript_api::GenRequest { genre: genre.into(), seed: seed.into(), bpm, key: key.into(), ..Default::default() }).unwrap().text
+    beatscript_api::generate::generate_version(2, &beatscript_api::GenRequest { genre: genre.into(), seed: seed.into(), bpm, key: key.into(), ..Default::default() }).unwrap().text
 }
 
 #[test]
@@ -128,7 +129,7 @@ fn the_same_call_is_the_same_cid_and_resolves_to_the_same_pin() {
 #[test]
 fn every_version_is_callable_and_pinned() {
     beatscript_api::generate::install();
-    let calls = ["gen@1 techno seed=42", "gen@2 techno seed=42", "gen@1 dubstep seed=54876", "gen@2 trap seed=54877", "gen@2 house seed=sunrise bpm=124 key=am", "gen@2 dnb seed=7 length=short", "gen@1 lofi seed=3 key=f#m length=long", "gen@3 techno seed=42", "gen@3 house seed=sunrise bpm=124 key=am", "gen@3 acid seed=42", "gen@4 techno seed=42", "gen@4 acid seed=42"];
+    let calls = ["gen@1 techno seed=42", "gen@2 techno seed=42", "gen@1 dubstep seed=54876", "gen@2 trap seed=54877", "gen@2 house seed=sunrise bpm=124 key=am", "gen@2 dnb seed=7 length=short", "gen@1 lofi seed=3 key=f#m length=long", "gen@3 techno seed=42", "gen@3 house seed=sunrise bpm=124 key=am", "gen@3 acid seed=42", "gen@4 techno seed=42", "gen@4 acid seed=42", "gen@5 techno seed=42", "gen@5 house seed=sunrise bpm=124 key=am", "gen@5 jazz seed=7 length=short", "gen@5 trance seed=3 length=long"];
     let host = djlive::gen::Host::default();
     let got: String = calls.iter().map(|c| format!("{c} -> {}\n", djlive::gen::resolve_word(c, &host).unwrap_or_else(|d| panic!("{c}: {}", d.message)).cid)).collect();
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/gen-pins.txt");
@@ -143,8 +144,10 @@ fn every_version_is_callable_and_pinned() {
     assert!(djlive::gen::resolve_word("gen@2 techno seed=42", &host).unwrap().text.contains("#! generator: seeded@2"));
     let v3 = djlive::gen::resolve_word("gen@3 techno seed=42", &host).unwrap();
     assert!(v3.text.starts_with("#! beatscript 2\n") && v3.text.contains("#! generator: seeded@3"), "{}", v3.text);
-    let e = errors("let bed = gen@5 techno seed=1 section=drop part=bass\n");
-    assert!(e.iter().any(|(at, m)| at == "gen@5" && m.contains("gen@1, gen@2, gen@3, gen@4")), "{e:?}");
+    let v5 = djlive::gen::resolve_word("gen@5 techno seed=42", &host).unwrap();
+    assert!(v5.text.starts_with("#! beatscript 2\n") && v5.text.contains("#! generator: seeded@5"), "{}", v5.text);
+    let e = errors("let bed = gen@6 techno seed=1 section=drop part=bass\n");
+    assert!(e.iter().any(|(at, m)| at == "gen@6" && m.contains("gen@1, gen@2, gen@3, gen@4, gen@5")), "{e:?}");
 }
 
 /// `seeded@4` is `seeded@3` with the acid genre's bass on the 303: the acid genre's program differs from 3's only in its

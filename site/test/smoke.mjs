@@ -2,7 +2,7 @@
 // The browser smoke run of site/test/smoke.md: headless Chrome (a tiny CDP client, no npm) against a server.
 //
 //   node site/test/smoke.mjs                       start the mock server (real wasm if built), run everything
-//   node site/test/smoke.mjs --server http://127.0.0.1:18097   run against a real server instead (compose and
+//   node site/test/smoke.mjs --server http://127.0.0.1:18097   run against a real server instead (the
 //                                                     session steps that need the mock's test routes are skipped)
 //   node site/test/smoke.mjs --only 3,5            run only steps whose number is listed
 //   --mock-wasm                                       the mock server and the page both use the JS mock (?mock=1)
@@ -53,6 +53,8 @@ if (isMock) {
 console.log(`# server ${base} (${isMock ? 'mock' : 'real'})${MOCKWASM ? ', JS-mock wasm' : ''}${STRICT && isMock ? ', strict CSP' : ''}`);
 
 const page = await launch({ width: 1280, height: 800 });
+// every document records the CSP violations it sees (the server's policy, the mock's under --strict-csp): step 18 reads them
+await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI || ''} ${e.sourceFile || ''}:${e.lineNumber || ''}`));" });
 const T = (path2 = '') => `${base}/${path2}`;
 // a navigation that is always a real load (the same URL with a new fragment is not one)
 const fresh = async (u) => { await page.goto('about:blank'); await page.goto(u); };
@@ -91,6 +93,11 @@ try {
     check('the editor shows highlighted code (syntax spans from beatscript_highlight)', (await count('.ly-hl .c-keyword')) > 0 && (await count('.ly-hl [class^="c-"]')) > 10);
     check('examples are in the picker', (await count('#examples option')) > 2, `${await count('#examples option')} options`);
     check('a gutter with a number per line', (await count('.ed-gutter .gl')) === (await page.eval('__app.editor.text.split("\\n").length')));
+    // the top bar is short: the examples, generate, share and the menu; every other tool is in the menu
+    const seen = (ids) => page.eval(`${JSON.stringify(ids)}.map((id) => { const e = document.getElementById(id); return [id, !!e && e.getClientRects().length > 0]; })`);
+    const inBar = await seen(['examples', 'btn-generate', 'btn-share', 'btn-menu']);
+    const inMenu = await seen(['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
+    check('the top bar shows the examples, generate, share and the menu, and nothing else', inBar.every((x) => x[1]) && inMenu.every((x) => !x[1]), JSON.stringify(inBar.concat(inMenu).filter((x) => x[1])));
     await shot(1, 'load');
   }
 
@@ -242,8 +249,21 @@ try {
   // ---- 5. fmt, share, open ------------------------------------------------------------------------------------------------------------
   step = 5;
   if (want()) {
+    // right after a deploy's restart the server may answer /healthz before the page's module and /api/info do: wait for
+    // all three (and the module up in the page) before typing, so a cold server is not read as a broken share (the
+    // 4 s popover wait flaked here and rolled deploys back)
+    if (!isMock) {
+      for (let i = 0; i < 60; i++) {
+        try {
+          const ok = await Promise.all(['healthz', 'api/info', 'wasm/beatscript_bg.wasm'].map((p) => fetch(T(p), { method: p.startsWith('wasm') ? 'HEAD' : 'GET' }).then((r) => r.ok)));
+          if (ok.every(Boolean)) break;
+        } catch { /* restarting */ }
+        await sleep(1000);
+      }
+    }
     await page.goto(url());
     await ready();
+    await page.waitFor('__app.wasmOk === true', 30000).catch(() => null);
     await setText('#! btw 1\n#! name: tidy\ntempo   126  # speed\nkey  am\n\n\ndeck A:   kick x ~ x ~   |   snare ~ x ~ x\n');
     await sleep(400);
     await page.click('#btn-fmt');
@@ -262,8 +282,9 @@ try {
     await page.click('#btn-fmt');
     await sleep(200);
     check('and then says it is already in canonical form: what the server sends is what this button makes', (await text()) === formatted && /Already in canonical form/.test(await q('#toasts')), await q('#toasts'));
+    await page.waitFor('__app.report && __app.report.ok', 15000).catch(() => null);
     await page.click('#btn-share');
-    await page.waitFor('document.querySelector(".pop input")', 4000);
+    await page.waitFor('document.querySelector(".pop input")', 15000);
     const link = await page.eval('document.querySelector(".pop input").value');
     check('share shows a self-sealing link', /^https?:\/\/[^/]+\/#z[1-9A-HJ-NP-Za-km-z]{20,}\.[A-Za-z0-9_-]+$/.test(link), link.slice(0, 80));
     check('and puts it in the address bar', (await page.eval('location.hash')).startsWith('#z'));
@@ -303,23 +324,29 @@ try {
     }
   }
 
-  // ---- 6. compose, sign-in, MCP ---------------------------------------------------------------------------------------------------------
+  // ---- 6. generate (the seeded generator; compose is its Advanced now), sign-in, MCP (both in the menu) ------------------------
   step = 6;
   if (want()) {
     await page.goto(url());
     await ready();
-    await page.click('#btn-compose');
+    await page.click('#btn-generate');
     await page.waitFor('!document.getElementById("drawer").hidden', 3000);
-    check('signed out, the compose button says it needs a sign-in', (await page.eval('document.getElementById("btn-compose").title')) === 'Compose with a model (sign in)');
-    check('compose is visible but disabled until signed in, with the reason', (await page.eval('document.querySelector("#drawer-body fieldset").disabled')) === true && /signed-in|sign in/i.test(await q('#drawer-body')));
-    await shot(7, 'compose-signed-out');
+    check('the generate button names the seeded generator and needs no sign-in', /no model, no sign-in/.test(await page.eval('document.getElementById("btn-generate").title')), await page.eval('document.getElementById("btn-generate").title'));
+    check('generate has no prompt box and no model switch: the seeded generator only, with BPM and key under Advanced', (await page.eval('!document.querySelector("#drawer-body textarea") && !document.querySelector("#drawer-body input[name=c-mode]") && !!document.getElementById("gen-genre") && !!document.getElementById("gen-go") && !!document.querySelector("#gen-adv #gen-seed") && !!document.querySelector("#gen-adv #gen-bpm") && !!document.querySelector("#gen-adv #gen-key")')) === true);
+    check('signed out, generate is not disabled', (await page.eval('document.querySelector("#drawer-body fieldset").disabled')) === false);
+    await shot(7, 'generate-seeded');
+    // a seed typed under Advanced is the one Generate & play uses
+    await page.eval('(()=>{document.getElementById("gen-adv").open=true; const e=document.getElementById("gen-seed"); e.value="42"; e.dispatchEvent(new Event("input",{bubbles:true})); e.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    await page.eval('document.getElementById("gen-go").click()');
+    await page.waitFor('/seed 42$/.test(document.getElementById("gen-status").textContent) || document.querySelector("#gen-status .err")', 15000);
+    check('generate writes a program from the seed, puts it in the editor and says what plays', /^(Playing|Generated): .+, seed 42$/.test(await q('#gen-status')) && /^#! seed: 42$/m.test(await text()) && /tempo/.test(await text()), await q('#gen-status'));
+    await shot(9, 'generate-generated');
     await page.click('#btn-user');
     await page.waitFor('document.getElementById("drawer-title").textContent==="Sign in"', 3000);
     await shot(8, 'signin');
     await page.eval('[...document.querySelectorAll("#drawer-body button")].find(b=>/browser key/i.test(b.textContent)).click()');
     await page.waitFor('__app.user', 6000);
     check('sign in with a browser-local Ed25519 key', /ed25519:/.test(await page.eval('__app.user.id')));
-    check('the compose button stops asking to sign in once there is a session', (await page.eval('document.getElementById("btn-compose").title')) === 'Compose with a model');
     check('the key is kept in localStorage btw-ed25519-v1', (await page.eval('!!localStorage.getItem("btw-ed25519-v1")')) === true);
     const keyState = JSON.parse(await page.eval(`(async () => {
       const ls = localStorage.getItem('btw-ed25519-v1');
@@ -330,27 +357,6 @@ try {
     })()`, true));
     check('the private key is a non-extractable CryptoKey in IndexedDB: a script can use it to sign and cannot read it out', keyState.hasRec && keyState.extractable === false && keyState.type === 'private' && keyState.exp !== 'exported', JSON.stringify(keyState));
     check('and localStorage holds only its public half, no JWK', Object.keys(JSON.parse(keyState.ls)).join() === 'publicKeyHex' && JSON.parse(keyState.ls).publicKeyHex === keyState.pub && !/"d"|privateKey/.test(keyState.ls), keyState.ls);
-    await page.click('#btn-compose');
-    await page.waitFor('!document.querySelector("#drawer-body fieldset").disabled', 3000);
-    check('compose is enabled once signed in', true);
-    await page.eval('(()=>{const t=document.getElementById("c-prompt"); t.focus();})()');
-    await page.type('dark techno with an acid line');
-    await page.eval('[...document.querySelectorAll("#drawer-body button")].find(b=>b.textContent==="Compose").click()');
-    await page.waitFor('document.querySelector("#drawer-body .okbox")', 10000);
-    await page.waitFor('document.getElementById("btn-play").classList.contains("on")', 8000);
-    check('compose puts the program in the editor and starts the stream at once', (await page.eval('__app.driver.kind')) === 'stream' && (isMock ? /composed from/.test(await text()) : /section/.test(await text())), await page.eval('__app.driver.kind'));
-    await shot(9, 'compose-done');
-    check('fork-current is possible now that the program is stored', (await page.eval('!document.getElementById("c-fork").disabled')) === true);
-    if (isMock) for (const [prompt, expect] of [['FAIL', /unrepairable: see attempts/], ['LIMIT', /rate limited, try again in 38 s/], ['NOKEY', /compose is not configured/]]) {
-      await page.eval('(()=>{const t=document.getElementById("c-prompt"); t.value=""; t.focus();})()');
-      await page.type(prompt);
-      await page.eval('[...document.querySelectorAll("#drawer-body button")].find(b=>/^Compos/.test(b.textContent)).click()');
-      await page.waitFor(`document.querySelector("#drawer-body .err")`, 6000);
-      const msg = await q('#drawer-body .err');
-      check(`compose error "${prompt}" reads well`, expect.test(msg || ''), String(msg));
-      if (prompt === 'FAIL') { check('and lists the attempts with their diagnostics', /attempt 1/.test(msg) && /\d+:\d+ error:/.test(msg), String(msg)); await shot(10, 'compose-unrepairable'); }
-      await sleep(200);
-    }
     await page.eval('document.getElementById("btn-play").classList.contains("on") && document.getElementById("btn-play").click()');
     await page.click('#btn-mcp');
     await page.waitFor('document.getElementById("drawer-title").textContent==="MCP"', 3000);
@@ -360,6 +366,9 @@ try {
     await page.waitFor('document.querySelector("#drawer-body .okbox")', 4000);
     const tok = await q('#drawer-body .okbox pre');
     check('create MCP token shows the token once with the claude mcp add command', /^btw_/.test(tok || '') && /claude mcp add --transport http beatscript .*\/mcp --header "Authorization: Bearer btw_/.test(await q('#drawer-body .okbox')), String(tok));
+    const cc = await page.eval('(()=>{const a=document.getElementById("connect-claude");return a?JSON.stringify({href:a.href,target:a.target,rel:a.rel}):null})()');
+    const ccv = cc ? JSON.parse(cc) : {};
+    check('the MCP panel has a Connect to Claude link to the add-custom-connector dialog for this origin', ccv.href === 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=BeatScript&connectorUrl=' + encodeURIComponent((await page.eval('location.origin')) + '/mcp') && ccv.target === '_blank' && /noopener/.test(ccv.rel || ''), cc);
     await shot(11, 'mcp-token');
     await page.eval('__app.emit("session"); __app.emit("user"); 0'); // a reconnect or a sign-in event re-renders the open panel
     await sleep(150);
@@ -613,11 +622,12 @@ try {
     await page.eval(`__app.setProgram(${JSON.stringify(pub)}, { name: 'mine' })`);
     const rs2 = JSON.parse(await page.eval('JSON.stringify(__app.reportState())'));
     check('a public program is reported as before', rs2.withheld === false && rs2.text === pub && !!rs2.cid, JSON.stringify(rs2).slice(0, 200));
-    // streaming a public program the server does not have says that the server keeps it, once
-    await page.eval('window.__reqs.length = 0; document.getElementById("toasts").replaceChildren(); 0');
+    // streaming a public program the server does not have says that the server keeps it, once per visitor (as a visitor who
+    // has not been told yet: the preference cleared), in one line with a link to what that means
+    await page.eval('window.__reqs.length = 0; document.getElementById("toasts").replaceChildren(); localStorage.removeItem("beatscript.storeNoted"); __app._toldStored = false; 0');
     await page.eval('__app.play("eval").then(() => 0)', true);
     await page.waitFor('document.getElementById("btn-play").classList.contains("on")', 8000);
-    check('streaming a program the server does not have stores it and says so (public, CC0, found by its CID)', (await reqs()).some((r) => /^PUT \/api\/programs\/z/.test(r)) && /stored publicly as CC0-1\.0/.test(await q('#toasts')), await q('#toasts'));
+    check('streaming a program the server does not have stores it and says so (public, CC0), with a learn more link to /authorship', (await reqs()).some((r) => /^PUT \/api\/programs\/z/.test(r)) && /^Saved publicly \(CC0\) so the link works\. learn more$/.test((await q('#toasts')) || '') && (await page.eval('(()=>{const a=document.querySelector("#toasts .toast a"); return a ? a.getAttribute("href") : null})()')) === '/authorship', await q('#toasts'));
     await page.eval('__app.stop(); __app.setSourcePref("stream"); 0');
 
     // the key and the account
@@ -677,14 +687,16 @@ try {
       await ready();
       const unnamed = async () => page.eval(`[...document.querySelectorAll('button, a[href], input, select, textarea')].filter((e) => !e.closest('[hidden]') && e.type !== 'hidden' && !(e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') && document.getElementById(e.getAttribute('aria-labelledby')) && document.getElementById(e.getAttribute('aria-labelledby')).textContent) || (e.labels && [...e.labels].map((l) => l.textContent).join('')) || e.textContent || e.title || '').trim()).map((e) => e.outerHTML.slice(0, 90))`);
       let bad = await unnamed();
-      for (const b of ['btn-compose', 'btn-mcp', 'btn-user']) {
+      for (const b of ['btn-generate', 'btn-mcp', 'btn-user']) {
         await page.click(`#${b}`);
         await page.waitFor('!document.getElementById("drawer").hidden', 3000);
         bad = bad.concat(await unnamed());
         const inDrawer = await page.eval('document.getElementById("drawer").contains(document.activeElement)');
         await page.key('Escape');
         await sleep(150);
-        check(`${b}: the panel takes the focus when it opens, and Esc closes it and returns the focus to its button`, inDrawer && (await page.eval('document.getElementById("drawer").hidden')) && (await page.eval('document.activeElement && document.activeElement.id')) === b, `${inDrawer} ${await page.eval('document.activeElement && document.activeElement.id')}`);
+        // a tool in the menu (closed again) cannot take the focus back: the menu's button does
+        const back = (await page.eval(`!!document.getElementById(${JSON.stringify(b)}).closest('#tools-more')`)) ? 'btn-menu' : b;
+        check(`${b}: the panel takes the focus when it opens, and Esc closes it and returns the focus to its button (${back})`, inDrawer && (await page.eval('document.getElementById("drawer").hidden')) && (await page.eval('document.activeElement && document.activeElement.id')) === back, `${inDrawer} ${await page.eval('document.activeElement && document.activeElement.id')}`);
       }
       for (const b of ['btn-share', 'btn-open']) {
         await page.click(`#${b}`);
@@ -891,6 +903,11 @@ try {
     check('/radio answers the default station: its text and CID on the page', (await R('r.state.cid')) === (await q('#r-cid')) && (await q('#r-text')) === (await R('r.state.text')) && /station \{/.test(await q('#r-text')));
     check('the playlist shows the station ahead: track 0 first, then 1, 2, ... (seed-derived), with their render status', (await R('r.rows.length')) >= 3 && (await R('r.rows[0].key')) === 's:0' && (await R('r.rows[1].key')) === 's:1' && (await page.eval('document.querySelectorAll("#pl-rows li .c-r").length')) >= 3, JSON.stringify(await R('r.rows.map((x) => x.key)')));
     check('the playlist header names the station\'s family (genre, seed, step, forms)', /seed .* step .*seeded/.test(await q('#pl-family')), await q('#pl-family'));
+    check('a station row is titled by its genre and a name, with no form in it', (await R('r.rows.filter((x) => x.kind === "station").every((x) => /^[A-Z][^·]* · \\S/.test(x.title) && !/passacaglia|rondo|fugue|canon|cross|#/.test(x.title))')) === true, JSON.stringify(await R('r.rows.map((x) => x.title)')));
+    check('the playlist\'s details start closed: no render or from column, no add box', (await page.eval('!document.getElementById("pl-more").open && getComputedStyle(document.querySelector("#pl-rows li .c-r")).display === "none" && !document.getElementById("pl-add-in").checkVisibility()')) === true);
+    await tap('#pl-more > summary');
+    await page.waitFor('document.querySelector(".plist").classList.contains("more")', 3000).catch(() => {});
+    check('details opens them', (await page.eval('document.getElementById("pl-more").open && getComputedStyle(document.querySelector("#pl-rows li .c-r")).display !== "none" && document.getElementById("pl-add-in").checkVisibility()')) === true);
     await tap('#p-next');
     await page.waitFor('window.__radio.state.n === 1 && window.__radio.state.now && window.__radio.state.now.n === 1 && !window.__radio.waiting');
     check('next moves to position 1, and the URL says so', /[?&]n=1(&|$)/.test(await page.eval('location.search')) && (await page.eval('document.getElementById("r-n").value')) === '1');
@@ -942,7 +959,7 @@ try {
     await settled();
     await tap('#p-play');
     await page.waitFor('window.__radio.playing && window.__radio.item && window.__radio.item.kind === "track"', 15000);
-    check('play: track 0 sounds, and the transport and the readout say so', /#0/.test(await q('#p-title')) && (await page.eval('document.getElementById("p-play").getAttribute("aria-pressed")')) === 'true', await q('#p-title'));
+    check('play: track 0 sounds, and the transport and the readout say so', (await R('r.item && r.item.n')) === 0 && /^Techno · /.test(await q('#p-title')) && (await page.eval('document.getElementById("p-play").getAttribute("aria-pressed")')) === 'true', await q('#p-title'));
     let segued = true;
     try { await page.waitFor('window.__radio.item && window.__radio.item.kind === "segue"', 20000); } catch { segued = false; }
     check('when track 0 ends, the segue plays', segued, await q('#p-title'));
@@ -1107,9 +1124,33 @@ try {
     }
   }
 
+  // ---- 18. the Timeline and Blocks views under the site's CSP: their positions are set through the CSSOM, never a style="" -------------------
+  // (2026-12-05: the Timeline drew every block at left 0 width 0 on beatscript.app, its style attributes refused by style-src 'self')
+  step = 18;
+  if (want()) {
+    await page.goto(url());
+    await ready();
+    await page.eval("try { localStorage.removeItem('beatscript.editorView') } catch {}; true");
+    await page.eval('__app.loadExample("trance-138", { quiet: true })', true);
+    await page.waitFor('__app.report && __app.report.ok', 8000).catch(() => null);
+    await page.click('#view-timeline');
+    await page.waitFor('document.querySelectorAll("#tl .tl-blk").length > 0', 8000).catch(() => null);
+    await sleep(200);
+    const tl = await page.eval(`(()=>{ const b=[...document.querySelectorAll('#tl .tl-blk')]; return { n: b.length, placed: b.filter(e=>e.style.left && e.style.width && e.getBoundingClientRect().width > 1).length, lefts: new Set(b.map(e=>e.style.left)).size } })()`);
+    check('Timeline draws its blocks placed and sized (left and width set, not all at one spot)', tl.n > 0 && tl.placed === tl.n && tl.lefts > 1, JSON.stringify(tl));
+    await shot(18, 'timeline-csp');
+    await page.click('#view-blocks');
+    await sleep(400);
+    await page.click('#view-code');
+    await sleep(200);
+    const v = await page.eval('window.__csp || null');
+    check('Timeline and Blocks drew with no CSP violation', Array.isArray(v) && v.length === 0, JSON.stringify(v));
+    await page.eval("try { localStorage.removeItem('beatscript.editorView') } catch {}; true");
+  }
+
   // ---- 10. no console errors anywhere ----------------------------------------------------------------------------------------------------------------
   step = 10;
-  const errors = page.errors().filter((e) => !/wasm=off|switched off by/.test(e.text) && !/Failed to load resource.*\/api\/compose/.test(e.text) && !/Failed to load resource.*\/api\/programs\/z2222/.test(e.text)); // the compose error cases above answer 422/429/503 on purpose, and step 15 asks for a program that is not there
+  const errors = page.errors().filter((e) => !/wasm=off|switched off by/.test(e.text) && !/Failed to load resource.*\/api\/programs\/z2222/.test(e.text)); // step 15 asks for a program that is not there
   check('no console errors or exceptions', errors.length === 0, errors.map((e) => `${e.type}: ${e.text}`).join('\n         '));
 } catch (e) {
   console.error('SMOKE CRASHED at step', step, e);

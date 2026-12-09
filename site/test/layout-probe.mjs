@@ -38,8 +38,9 @@ if (!BASE) {
 const hasBlocks = BASE.startsWith('http://127.0.0.1') ? fs.existsSync(path.join(here, '..', 'web', 'blocks', 'pkg', 'beatscript_blocks.js')) : true;
 
 const MATRIX = [[360, 740], [412, 915], [768, 1024], [1080, 800], [1081, 800], [1280, 800], [1440, 900], [1920, 1080]];
-// the top bar's actions; Format is the code editor's own now, in its corner (blocks-browser 7h and mobile.mjs check it)
-const TOOLS = ['btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-compose', 'btn-mcp', 'btn-phone', 'btn-marks', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-user'];
+// the top bar's actions (generate and share in the bar, the rest in the menu); Format is the code editor's own now, in its
+// corner (blocks-browser 7h and mobile.mjs check it)
+const TOOLS = ['btn-generate', 'btn-share', 'btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp'];
 
 // the style guide's probe (BeatScript UI style guide & test rubric, "Automated probe"), as it is there
 const PROBE = `(() => {
@@ -76,7 +77,8 @@ const REACH = `(async () => {
 })()`;
 
 const PALETTE_TABS = ['Settings', 'Blocks', 'Deck', 'Parts', 'Patterns', 'Params', 'Mix', 'Notes'];
-const LONG_STATUS = 'render · rendering 100% · bar 128/128';
+// the longest status the bar shows: a render's progress (its detail, `render · rendering 100% · bar 128/128`, is the title)
+const LONG_STATUS = 'loading 100%';
 
 let failed = 0;
 const findings = [];

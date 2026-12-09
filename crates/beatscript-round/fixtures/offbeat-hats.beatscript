@@ -1,0 +1,14 @@
+#! beatscript 2
+# CC0. Open hats on the off-beats only, a soft kick and a held bass (docs/ROUNDTRIP.md, sections 14 and 15): the onsets
+# of the off-beats outweigh the beats, and an onset tracker can lock half a beat off. A beat tracker that has learned
+# where beats are (Beat This!, passed in as a beats file) is the way out.
+tempo 124
+
+let kick_p = x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~
+let hat_p = ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~
+let bass_p = a2^ ~ ~ ~ ~ ~ a2 ~ c3^ ~ ~ e2 ~ ~ g2^ ~
+let pad_p = chord(am)^ ~ ~ ~ ~ ~ ~ ~ chord(f)^ ~ ~ ~ ~ ~ ~ ~
+
+deck A: kick kick_p vel=50 | hihat hat_p
+deck B: bass bass_p inst=sub-bass len=1 | harmony pad_p inst=warm-pad
+end at bar 16

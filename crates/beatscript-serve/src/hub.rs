@@ -1,4 +1,4 @@
-//! P6: the hub (Go `internal/btwsite/server` pair.go, sessions.go, queue.go, device_compose.go, limiter.go).
+//! P6: the hub (Go `internal/btwsite/server` pair.go, sessions.go, queue.go, limiter.go).
 //!
 //! How MCP drives a browser or a paired phone. A page registers a session (`POST /api/session`), listens on its SSE
 //! stream and reports its state; a phone pairs by scanning a QR code (`POST /api/pair` → `POST /api/pair/claim`)
@@ -9,16 +9,15 @@
 //! Routes (Go's patterns; a wrong method falls through to the static site's answer, as Go's catch-all gives):
 //!   GET /pair · POST /api/pair · GET /api/pair/{id} · POST /api/pair/claim
 //!   GET /api/devices · DELETE /api/devices/{id} · POST /api/devices/{id}/push
-//!   GET|DELETE /api/device · GET /api/device/events (SSE) · POST /api/device/report|reply|compose
+//!   GET|DELETE /api/device · GET /api/device/events (SSE) · POST /api/device/report|reply
 //!   POST /api/session · GET /api/session/{id}/events (SSE) · POST /api/session/{id}/report|reply
 //!   GET /api/session/{id}/queue · POST /api/session/{id}/queue (the page's add, remove, move, clear) · POST /api/session/{id}/queue/next
 //!
 //! Flags: -queue-idle-minutes 30, -queue-max-auto 8, -queue-max-items 50, -queue-max-per-add 20, -moved-to,
-//! -site-id, -max-prompt-chars 800 (device compose's body cap), and beatscript-serve's own -sse-ping-ms 20000.
+//! -site-id, and beatscript-serve's own -sse-ping-ms 20000.
 //!
 //! The MCP side (P7) uses `Hub`'s methods: `push`, `state`, `sessions`, `queue`, `devices`, `device_session`
-//! (Go's `api.Hub`, `api.Queuer`, `api.Devices`), with the types in `hub::types`. Compose from a phone goes through
-//! P7's compose service (`compose::get()`, resolved per request); without one it answers as Go's unwired compose.
+//! (Go's `api.Hub`, `api.Queuer`, `api.Devices`), with the types in `hub::types`.
 
 #![allow(dead_code)] // the MCP-facing API (P7) is not called yet
 
@@ -45,7 +44,7 @@ use futures_util::StreamExt;
 use sha2::{Digest, Sha256};
 
 use crate::{go_body, ApiError, AppState};
-use gojson::{jstr, q, Bind, Kind, Node};
+use gojson::{jstr, q, Bind, Node};
 use pair::*;
 use state::{err_no_session, rfc3339, Clock, Core, QueueConfig, Subscription, MAX_REPORT_BYTES, MAX_STREAMS_PER_IP, NS};
 pub use types::*;
@@ -95,7 +94,6 @@ pub struct Hub {
     pub public_url: String,
     pub moved_to: String,
     max_program_bytes: usize,
-    max_prompt_chars: usize,
     sse_ping: Duration,
     session_ip: IpLimiter,
     pair_ip: IpLimiter,
@@ -110,7 +108,7 @@ fn limited(retry: u64, what: &str) -> ApiError {
 }
 
 impl Hub {
-    pub fn new(clock: Clock, queue_cfg: QueueConfig, pairing: Pairing, site_id: String, hosts: Vec<String>, public_url: &str, moved_to: &str, max_program_bytes: usize, max_prompt_chars: usize) -> Hub {
+    pub fn new(clock: Clock, queue_cfg: QueueConfig, pairing: Pairing, site_id: String, hosts: Vec<String>, public_url: &str, moved_to: &str, max_program_bytes: usize) -> Hub {
         Hub {
             core: Core::new(clock, queue_cfg),
             pair: Mutex::new(pairing),
@@ -119,7 +117,6 @@ impl Hub {
             public_url: public_url.trim_end_matches('/').to_string(),
             moved_to: moved_to.trim_end_matches('/').to_string(),
             max_program_bytes,
-            max_prompt_chars,
             sse_ping: Duration::from_secs(20),
             session_ip: IpLimiter::new(120, Duration::from_secs(3600)),
             pair_ip: IpLimiter::new(20, Duration::from_secs(60)),
@@ -232,11 +229,7 @@ impl Hub {
     /// `deviceHello`: what the phone learns of its pairing (a map: keys sorted).
     fn device_hello(&self, d: &Device) -> String {
         let addr = d.owner.split_once(':').map_or(d.owner.as_str(), |(_, a)| a);
-        // the account's capabilities and their signed grant (caps.rs), for the phone to decide what to show
-        let g = crate::caps::grant_json(&d.owner);
-        let caps = g.as_ref().map(|g| format!("\"caps\":{},", g["caps"])).unwrap_or_default();
-        let grant = g.as_ref().map(|g| format!(",\"grant\":{}", g["grant"])).unwrap_or_default();
-        let mut o = format!("{{\"address\":{},{caps}\"device_id\":{},\"events\":\"/api/device/events\",\"fingerprint\":{}{grant},\"kind\":{}", q(addr), q(&d.id), q(&key_fingerprint(&d.key)), q(d.kind));
+        let mut o = format!("{{\"address\":{},\"device_id\":{},\"events\":\"/api/device/events\",\"fingerprint\":{},\"kind\":{}", q(addr), q(&d.id), q(&key_fingerprint(&d.key)), q(d.kind));
         if !self.moved_to.is_empty() {
             o.push_str(&format!(",\"moved_to\":{}", q(&self.moved_to)));
         }
@@ -536,7 +529,7 @@ pub(crate) const PAIR_PAGE: &str = "<!doctype html>
 <body><main class=\"pair-page\">
 <h1>This is a pairing code for the BeatScript app</h1>
 <p>Open <b>BeatScript</b> on your Android phone, tap the menu, then <b>beatscript.app</b> and <b>Scan to connect</b>, and scan the code again from there.</p>
-<p>It is not an invite code: scan it with <b>Scan to connect</b>, not from Identity. It works once, for two minutes; if it has run out, press <b>Show a pairing code</b> under <b>mobile</b> on the page again.</p>
+<p>It works once, for two minutes; if it has run out, press <b>Show a pairing code</b> under <b>mobile</b> on the page again.</p>
 <p><a href=\"/\">Back to the site</a></p>
 </main>
 <footer class=\"rights\"><a href=\"/authorship\">Authorship and rights</a> &middot; <a href=\"https://github.com/stackdump/beatscript\">source</a> &middot; Code MIT &middot; programs CC0</footer>
@@ -1022,79 +1015,6 @@ fn clip(s: &str, n: usize) -> String {
     String::from_utf8_lossy(&s.as_bytes()[..n]).into_owned()
 }
 
-async fn device_compose(State(s): State<HS>, req: Request) -> Response<Body> {
-    let hub = s.hub.clone();
-    let prompt = if hub.max_prompt_chars == 0 { 800 } else { hub.max_prompt_chars };
-    let program = if hub.max_program_bytes == 0 { 16384 } else { hub.max_program_bytes };
-    let max = prompt * 6 + program * 6 + 4096;
-    let ip = peer_ip(&req);
-    let (d, b, _) = match s.device_from(req, max).await {
-        Ok(x) => x,
-        Err(e) => return err(e),
-    };
-    let ask = "send a JSON body like {\"prompt\":\"dark techno 128\"}";
-    let mut r = ComposeRequest::default();
-    let mut length: Option<String> = None;
-    let words = match gojson::decode_first(&b) {
-        Err(_) => Some("the body is not valid JSON".to_string()),
-        Ok(n) => {
-            let mut bd = Bind::new(&b);
-            bd.disallow_unknown = true;
-            let mut field = String::new();
-            bd.object(&n, "deviceComposeBody", "server.deviceComposeBody", &["prompt", "genre", "key", "length", "bpm", "base_cid", "current"], |bd, i, v| {
-                let before = bd.err.is_some();
-                match i {
-                    0 => bd.string(v, &mut r.prompt),
-                    1 => bd.string(v, &mut r.genre),
-                    2 => bd.string(v, &mut r.key),
-                    3 => bd.rawmsg(v, &mut length),
-                    4 => bd.float(v, &mut r.bpm),
-                    5 => bd.string(v, &mut r.base_cid),
-                    _ => bd.string(v, &mut r.current),
-                }
-                if !before && bd.err.is_some() {
-                    field = ["prompt", "genre", "key", "length", "bpm", "base_cid", "current"][i].to_string();
-                }
-            });
-            match bd.err {
-                None => None,
-                Some(m) if m.starts_with("json: unknown field") => Some(clip(&m[m.find("unknown field").unwrap()..], 80)),
-                Some(m) if m.starts_with("json: cannot unmarshal") => Some(format!("a field has the wrong type: {}", clip(&field, 40))),
-                Some(_) => Some("the body is not valid JSON".to_string()),
-            }
-        }
-    };
-    if let Some(w) = words {
-        return err(ApiError::new(400, "bad_request", format!("{ask}: {w}")));
-    }
-    if r.prompt.trim().is_empty() {
-        return err(ApiError::new(400, "bad_request", ask));
-    }
-    // lengthArg: absent or null, a string, or a number (as written)
-    r.length = match length.as_deref().map(|raw| gojson::unmarshal(raw.as_bytes()).map(|n| n.kind)) {
-        None => String::new(),
-        Some(Ok(Kind::Null)) => String::new(),
-        Some(Ok(Kind::Str(s))) => s,
-        Some(Ok(Kind::Num(n))) => n,
-        _ => return err(ApiError::new(400, "bad_request", "length is short, medium, long or a number of bars")),
-    };
-    // compose (P7) runs as the pairing owner: the web route's limits, kill switch and spend cap, the same account
-    let Some(c) = crate::compose::get() else {
-        return err(ApiError::new(503, "not_configured", "compose is not configured on this server"));
-    };
-    let req = crate::compose::prompt::Request { prompt: r.prompt, genre: r.genre, bpm: r.bpm, key: r.key, length: r.length, base_cid: r.base_cid, current: r.current };
-    match c.compose_async(d.owner.clone(), ip, req).await {
-        Ok(res) => {
-            // compose's own writer (encoding/json's floats and escaping); Go's writeJSON, no Cache-Control
-            Response::builder()
-                .header(header::CONTENT_TYPE, "application/json; charset=utf-8")
-                .body(go_body(crate::compose::gojson::line(&res.device_json())))
-                .unwrap()
-        }
-        Err(f) => f.response(false),
-    }
-}
-
 // ---------- the page: sessions and the queue ----------
 
 async fn session_create(State(s): State<HS>, req: Request) -> Response<Body> {
@@ -1379,7 +1299,7 @@ pub fn routes(app: &AppState) -> Router {
     });
     let hosts = beatscript_serve::playlists::Config::hosts_from(&cfg.public_url, &cfg.alt_origins, &cfg.legacy_hosts);
     let qc = QueueConfig::new(cfg.flag_num("queue-idle-minutes", 30), cfg.flag_num("queue-max-auto", 8), cfg.flag_num("queue-max-items", 50), cfg.flag_num("queue-max-per-add", 20));
-    let mut hub = Hub::new(Clock::system(), qc, pairing, site_id, hosts, &cfg.public_url, &cfg.flag("moved-to", ""), cfg.max_program_bytes, cfg.flag_num("max-prompt-chars", 800).max(0) as usize);
+    let mut hub = Hub::new(Clock::system(), qc, pairing, site_id, hosts, &cfg.public_url, &cfg.flag("moved-to", ""), cfg.max_program_bytes);
     hub.sse_ping = Duration::from_millis(cfg.flag_num("sse-ping-ms", 20000).max(1) as u64);
     let hub = Arc::new(hub);
     let _ = app.hub.set(hub.clone());
@@ -1399,7 +1319,7 @@ pub fn routes(app: &AppState) -> Router {
     let mut r = Router::new();
     for p in [
         "/pair", "/api/pair", "/api/pair/{id}", "/api/devices", "/api/devices/{id}", "/api/devices/{id}/push", "/api/device", "/api/device/events",
-        "/api/device/report", "/api/device/reply", "/api/device/compose", "/api/session", "/api/session/{id}/events", "/api/session/{id}/report",
+        "/api/device/report", "/api/device/reply", "/api/session", "/api/session/{id}/events", "/api/session/{id}/report",
         "/api/session/{id}/reply", "/api/session/{id}/queue", "/api/session/{id}/queue/next",
     ] {
         r = r.route(p, any(route));
@@ -1430,7 +1350,6 @@ async fn route(State(s): State<HS>, Path(params): Path<HashMap<String, String>>,
         (["api", "device", "events"], true, _, _) => device_events(st, req).await,
         (["api", "device", "report"], _, true, _) => device_report(st, req).await,
         (["api", "device", "reply"], _, true, _) => device_reply(st, req).await,
-        (["api", "device", "compose"], _, true, _) => device_compose(st, req).await,
         (["api", "session"], _, true, _) => session_create(st, req).await,
         (["api", "session", _, "events"], true, _, _) => session_events(st, Path(id), req).await,
         (["api", "session", _, "report"], _, true, _) => session_report(st, Path(id), req).await,
@@ -1442,6 +1361,21 @@ async fn route(State(s): State<HS>, Path(params): Path<HashMap<String, String>>,
     }
 }
 
+
+#[cfg(test)]
+mod pair_page_tests {
+    use super::PAIR_PAGE;
+
+    /// The page a pairing code opens in a browser says how to pair and nothing about invites, which the app no
+    /// longer has (removed 2026-12-06).
+    #[test]
+    fn the_pairing_page_says_how_to_pair_and_nothing_about_invites() {
+        assert!(PAIR_PAGE.contains("<b>Scan to connect</b>"));
+        assert!(PAIR_PAGE.contains("It works once, for two minutes"));
+        let lower = PAIR_PAGE.to_lowercase();
+        assert!(!lower.contains("invite") && !lower.contains("redeem") && !lower.contains("identity"), "{PAIR_PAGE}");
+    }
+}
 
 #[cfg(test)]
 mod booth_tests {

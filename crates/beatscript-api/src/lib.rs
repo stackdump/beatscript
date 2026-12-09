@@ -1,5 +1,5 @@
 //! beatscript-api: BeatScript as JSON, pure (no I/O, no clock), shared by the `beatscript` CLI and the `djweb` wasm module so they
-//! cannot disagree. See docs/BEATSCRIPT.md and site/DESIGN.md (beats-bitwrap-io, feat/btw-site).
+//! cannot disagree. See docs/BEATSCRIPT.md and site/DESIGN.md.
 //!
 //! Every function takes the program text (or a link) and answers a JSON string:
 //! [`check_json`], [`fmt_json`], [`open_json`], [`share_json`], [`generation_json`], [`nets_json`],
@@ -10,8 +10,10 @@
 
 pub mod cheatsheet;
 pub mod diff;
+pub mod flip;
 pub mod generate;
 pub mod generate_v1;
+pub mod generate_v5;
 pub mod highlight;
 pub mod known;
 pub mod report;
@@ -29,7 +31,7 @@ pub mod wheel;
 pub use cheatsheet::cheatsheet;
 pub use generate::{generate, generate_json, GenRequest, Generated};
 pub use highlight::{highlight_json, highlight_json_utf16};
-pub use report::{check_json, check_json_with, check_report, check_report_with, diagnostic_json, docs_json, expand_json, fmt_json, format_text, generation_json, instruments_json, nets_json, upgrade_text};
+pub use report::{check_json, check_json_with, check_report, check_report_with, diagnostic_json, docs_json, expand_json, fmt_json, format_text, generation_json, instruments_json, nets_json, speech_json, upgrade_text};
 pub use same::{same_as_json, same_as_json_pair, same_as_report};
 pub use share::{open_json, share_json, DEFAULT_ORIGIN};
 pub use snapshot::{web_env, WebEnv};

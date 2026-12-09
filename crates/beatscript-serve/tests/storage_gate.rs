@@ -73,7 +73,6 @@ const WRITERS: &[(&str, usize, &str)] = &[
     ("migrate.rs", 5, "migrate-rename: the backup archive (outside the data dir, create_new, 0600), and the render cache's links and .meta copies for a twin (render/ only); the twins themselves go through gate::write_twin"),
     ("authsvc.rs", 5, "session.secret, tokens.json (sign-in): no programs"),
     ("cards.rs", 3, "the share-card PNG cache, keyed by an admitted stored program's CID: images, no program text"),
-    ("compose/limits.rs", 5, "compose spend table and compose-<day>.jsonl (prompt hash and head, CID): no program text"),
     ("hub.rs", 2, "site.json: no programs"),
     ("hub/pair.rs", 3, "devices.json (paired phones' public keys): no programs"),
     ("log.rs", 5, "access-<day>.jsonl (method, path, status, size, hashed address): no bodies"),
@@ -84,9 +83,9 @@ const WRITERS: &[(&str, usize, &str)] = &[
     ("opendata.rs", 4, "dumps/: archives of the public CC0 programs already admitted to programs/ (gate.rs), and latest.json: no new program"),
     ("ontology/query.rs", 1, "the SPARQL worker's stdin (a pipe, not a file): nothing on disk"),
     ("beta.rs", 3, "beta-signups.json: Android beta requests (email, name, status): no programs"),
-    ("caps.rs", 5, "cap-signing.key (the grant signing seed) and caps.json (capability grants): no programs"),
     ("oauth.rs", 3, "oauth.json: OAuth clients, codes and tokens (hashed): no programs"),
     ("diagnostics.rs", 2, "diagnostics/lexicon-harvest.jsonl: lyric words, their phonemes and program CIDs, never program text or a caller (docs/beatscript/lexicon-harvest.md)"),
+    ("feedback.rs", 3, "feedback/<id>.json (dir 0700, files 0600): a bug report, request or note, optionally signed, kept 365 days, owner-read only (docs/FEEDBACK.md): never program text"),
 ];
 
 const WRITE_CALLS: &[&str] = &["fs::write(", "File::create(", "hard_link(", ".create(true)", ".create_new(true)", "File::options()", "fs::rename(", "write_all("];
@@ -172,9 +171,7 @@ fn every_write_route_is_gated() {
         "POST /api/marks",               // tests/playlists.rs marks_*: a mark or a draft names an admitted program, else it is skipped
         "POST /api/marks/sync",          // same
         "POST /api/drafts",              // same
-        "POST /api/compose",             // compose::put (gated; needs a model, so covered by the source test)
-        "POST /api/device/compose",      // same
-        "POST /api/generate",            // generate_and_store -> compose::put (gated), as /api/compose
+        "POST /api/generate",            // generate_and_store -> compose::put (gated)
     ];
     // routes with a body that store no program
     let not_programs = [

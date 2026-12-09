@@ -10,6 +10,7 @@ import { lineStarts, lineEnd, offsetOfLineCol, visualCol, lineOf, TAB } from './
 import { buildLayout, cellXY, pieces, hit, lineTop, rowsOf } from './wrap-model.js';
 import { spansToHtml, plainSpans } from './highlight.js';
 import { h } from './util.js';
+import { severityKind } from './errors.js';
 
 /** The hanging indent of a wrapped line's later rows, in columns (the CSS's --hang must say the same). 0: a
  *  <textarea> cannot render one the way the <pre> does (beatscript.css). */
@@ -312,7 +313,8 @@ export class Editor {
     const { lineH } = this.metrics;
     this.diagLayer.textContent = '';
     for (const r of this.rows) r.sev = '';
-    const sevRank = (s) => (s === 'error' ? 2 : 1);
+    // a note (severity info, note, hint, style: errors.js severityKind) is a quiet dotted line and no gutter mark; it is not a problem
+    const sevRank = (s) => ({ error: 2, warning: 1 }[s] || 0);
     for (const d of this.diags) {
       const l = d.line - 1;
       if (l < 0 || l >= starts.length) continue;
@@ -323,15 +325,16 @@ export class Editor {
       const c0 = visualCol(text, starts[l], a);
       let c1 = visualCol(text, starts[l], b);
       if (c1 <= c0) c1 = c0 + 1;
+      const kind = severityKind(d.severity);
       for (const p of pieces(this.wrap, l, c0, c1)) {
-        const sq = h('div', { class: `sq sq-${d.severity === 'warning' ? 'warn' : 'error'}` });
+        const sq = h('div', { class: `sq sq-${kind === 'warning' ? 'warn' : kind}` });
         sq.style.left = `${p.x}px`;
         sq.style.top = `${p.y + lineH - 3}px`;
         sq.style.width = `${p.w}px`;
         this.diagLayer.append(sq);
       }
       const row = this.rows[l];
-      if (row && sevRank(d.severity) > sevRank(row.sev)) row.sev = d.severity;
+      if (row && sevRank(kind) > sevRank(row.sev)) row.sev = kind;
     }
     for (const r of this.rows) {
       const want = r.sev === 'error' ? 'error' : r.sev ? 'warn' : '';
@@ -485,7 +488,7 @@ export class Editor {
       this.tip.classList.add('as-hover');
     } else {
       this.tip.classList.remove('as-hover');
-      this.tip.replaceChildren(h('strong', {}, `${d.line}:${d.col} ${d.severity || 'error'}`), h('span', {}, ` ${d.message}`), ...(d.help ? [h('em', {}, /^did you mean/i.test(d.help) ? d.help : `did you mean: ${d.help}`)] : []));
+      this.tip.replaceChildren(h('strong', { class: `sev-${severityKind(d.severity)}` }, `${d.line}:${d.col} ${d.severity || 'error'}`), h('span', {}, ` ${d.message}`), ...(d.help ? [h('em', {}, /^did you mean/i.test(d.help) ? d.help : `did you mean: ${d.help}`)] : []));
     }
     this.tip.hidden = false;
     const x = Math.min(Math.max(8, e.clientX - er.left + 12), Math.max(8, er.width - this.tip.offsetWidth - 8));

@@ -1,7 +1,7 @@
 //! Self-sealing links (`djlive::share`) as JSON, for any origin: the page's own
 //! `https://beatscript.app/#<CID>.<packed>` and the social form `/c/<CID>.<packed>` link unfurlers can fetch. Both pack
 //! the formatted text (the `#!` headers and the comments kept); the CID is the canonical text's. BeatScript links are
-//! made on beatscript.app only: there is no beats.bitwrap.io form (`beats_url` was dropped on 2026-11-22).
+//! made and opened on beatscript.app only: a link on the site's retired hosts is refused (`djlive::share::refuse_retired_host`).
 
 use djengine::json::{JsonObject, JsonValue};
 use djlive::compile::check_with;
@@ -120,6 +120,9 @@ fn failure(error: String, claimed: Option<String>, has_text: bool) -> String {
 /// (`claimed_cid`, `has_text: false`) for a caller with a store to look it up in.
 pub fn open_json(s: &str) -> String {
     let env = web_env().env();
+    if let Err(e) = djlive::share::refuse_retired_host(s) {
+        return failure(e, None, false);
+    }
     let norm = normalize(s);
     let link = match links::parse_link(&norm) {
         Ok(l) => l,

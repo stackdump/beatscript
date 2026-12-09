@@ -377,7 +377,7 @@ mod tests {
     use super::*;
 
     fn cfg(dir: &Path) -> AuthConfig {
-        AuthConfig { data: dir.to_path_buf(), secret_env: None, hosts: vec!["beatscript.app".into(), "btw.bitwrap.io".into()] }
+        AuthConfig { data: dir.to_path_buf(), secret_env: None, hosts: vec!["beatscript.app".into(), "www.beatscript.app".into()] }
     }
 
     #[test]
@@ -413,8 +413,8 @@ mod tests {
             "btw-pair/2 request\nsite: siteSITEsiteSITEsite01\ndevice: devDEVdevDEVdevDEVdev1\nmethod: POST\npath: /api/device/report\nts: 1795000000123\nbody: 322b23ab3358fa4126a2ade4d955c51d0cf9556f0d06deda98cc94530e2a4561"
         );
         assert_eq!(
-            Auth::request_message1("btw.bitwrap.io", "devDEVdevDEVdevDEVdev1", "POST", "/api/device/report", 1795000000123, body),
-            "btw-pair/1 request\nhost: btw.bitwrap.io\ndevice: devDEVdevDEVdevDEVdev1\nmethod: POST\npath: /api/device/report\nts: 1795000000123\nbody: 322b23ab3358fa4126a2ade4d955c51d0cf9556f0d06deda98cc94530e2a4561"
+            Auth::request_message1("beatscript.app", "devDEVdevDEVdevDEVdev1", "POST", "/api/device/report", 1795000000123, body),
+            "btw-pair/1 request\nhost: beatscript.app\ndevice: devDEVdevDEVdevDEVdev1\nmethod: POST\npath: /api/device/report\nts: 1795000000123\nbody: 322b23ab3358fa4126a2ade4d955c51d0cf9556f0d06deda98cc94530e2a4561"
         );
         let d = tempfile::tempdir().unwrap();
         std::fs::write(d.path().join("site.json"), r#"{"site_id":"siteSITEsiteSITEsite01","created":"x"}"#).unwrap();
@@ -422,7 +422,7 @@ mod tests {
         std::fs::write(d.path().join("devices.json"), format!(r#"[{{"id":"devDEVdevDEVdevDEVdev1","owner":"{owner}","name":"Pixel 9","key":"iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w","paired":"x"}}]"#)).unwrap();
         let a = Auth::new(cfg(d.path()));
         let now = 1795000000123;
-        for sig in ["bNVAImIzKyGYP5H1n5YlKRe5e-5E0s3U38_mw784QHBZBkuu2ajCF3D0dIhMDN5ep0MAC5N5757C7rXuBa0oBg", "xsa0SIF-PsNWEH0B_KtvhGtK1cjjaoqfzn4dbtY5NcHVa23CFU-aSj2Z7_rZQRSA_U2IqXVOePPAGIeVMhskCw"] {
+        for sig in ["bNVAImIzKyGYP5H1n5YlKRe5e-5E0s3U38_mw784QHBZBkuu2ajCF3D0dIhMDN5ep0MAC5N5757C7rXuBa0oBg", "9-_Qp1akcgxSGPdahKch6VIMebgVCkP6U7vIybexqeALm3zNLbJbmliLtOQP-W_X6XiV1BPX11MxeLP0MKkODg"] {
             let cred = format!("devDEVdevDEVdevDEVdev1.1795000000123.{sig}");
             let c = a.device_from(&cred, "POST", "/api/device/report", body, now).unwrap();
             assert_eq!(c.uid, owner);

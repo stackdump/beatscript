@@ -17,8 +17,8 @@
 #
 # The rename (btw -> beatscript, 2026-11-22) keeps its compatibility promises, and these check them: the old names
 # still answer, /docs/BTW.md and /examples/<n>.btw with the same bytes as /docs/BEATSCRIPT.md and <n>.beatscript, and
-# /.well-known/btw-site and btw-capabilities.json as before, /context/v1.jsonld byte for byte as published; the new
-# names answer too (/.well-known/beatscript-site, beatscript-capabilities.json, /context/beatscript-v1.jsonld; nginx's
+# /.well-known/btw-site as before, /context/v1.jsonld byte for byte as published; the new
+# names answer too (/.well-known/beatscript-site, /context/beatscript-v1.jsonld; nginx's
 # catch-all already sends them to beatscript-serve); /healthz says name beatscript and the exact version.
 #
 # curl retries a transport failure, and only that: no answer at all (exit 6 resolve, 7 connect, 28 timeout, 35 TLS,
@@ -55,7 +55,7 @@ for i in $(seq 1 30); do command curl -s -m 5 $U/healthz | grep -qF "\"version\"
 # (shown on stderr without `tee /dev/stderr`, which reopens a redirected stderr file and truncates the log)
 HZ=$(curl -s -m 10 $U/healthz); printf '%s\n' "$HZ" >&2
 printf '%s' "$HZ" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("version") == sys.argv[1], d; assert d.get("name") == "beatscript", d' "$V"; echo "/healthz: name beatscript, version $V"
-for p in /grammar /grammar.ebnf /.well-known/btw-capabilities.json /.well-known/beatscript-capabilities.json /.well-known/btw-site /.well-known/beatscript-site /docs/cheatsheet /authorship /authorship.md /phrasebook /phrasebook.txt /phrasebook.jsonld /docs/found-phrases /docs/found-phrases.md /docs/forms /docs/forms.md /themes /themes.txt /themes.jsonld /docs/embed /docs/embed.md /docs/sdk /docs/sdk.md /embed.js /js/embed-player.js /radio /js/station.js /js/station-model.js; do
+for p in /grammar /grammar.ebnf /.well-known/btw-site /.well-known/beatscript-site /docs/cheatsheet /authorship /authorship.md /phrasebook /phrasebook.txt /phrasebook.jsonld /docs/found-phrases /docs/found-phrases.md /docs/forms /docs/forms.md /themes /themes.txt /themes.jsonld /docs/embed /docs/embed.md /docs/sdk /docs/sdk.md /embed.js /js/embed-player.js /radio /js/station.js /js/station-model.js; do
   c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U$p); echo "$p $c"; test "$c" = 200
 done
 for p in /grammar.css /lineage.css /mcp.css /card/card.css /css/beatscript.css /docs/assets/docs.css /css/embed.css /css/station.css; do
@@ -274,6 +274,13 @@ curl -s -m 20 $U/llms.txt | grep -q "$U/docs/embed"; echo 'llms.txt lists /docs/
 curl -s -m 20 $U/docs/sdk.md | grep -q '^# Build your own'; echo '/docs/sdk.md is the sdk doc'
 curl -s -m 20 $U/sitemap.xml | grep -q "<loc>$U/docs/sdk</loc>"; echo 'sitemap lists /docs/sdk'
 curl -s -m 20 $U/llms.txt | grep -q "$U/docs/sdk"; echo 'llms.txt lists /docs/sdk'
+# Start here: a person's first page, the docs index's first card, linked from the cheat sheet's page
+for p in /docs/start-here /docs/start-here.md; do c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U$p); echo "$p $c"; test "$c" = 200; done
+curl -s -m 20 $U/docs/start-here.md | grep -q '^# Start here'; curl -s -m 20 $U/docs/start-here.md | grep -qF '`tempo 138`'; echo '/docs/start-here.md is Start here, with the tempo line'
+curl -s -m 20 $U/docs/ | grep -o '<li><a href="/docs/[a-z-]*"><strong>' | head -1 | grep -q '/docs/start-here"'; echo 'the docs index lists Start here first'
+curl -s -m 20 $U/docs/cheatsheet | grep -q 'href="/docs/start-here"'; echo '/docs/cheatsheet links Start here'
+curl -s -m 20 $U/sitemap.xml | grep -q "<loc>$U/docs/start-here</loc>"; echo 'sitemap lists /docs/start-here'
+curl -s -m 20 $U/llms.txt | grep -q "$U/docs/start-here"; echo 'llms.txt lists /docs/start-here'
 curl -s -m 20 $U/c/$EC | grep -q 'application/json+oembed'; curl -s -m 20 $U/c/$EC | grep -q 'name="twitter:player"'; echo "/c/$EC: oEmbed discovery and the player card"
 printf '%s' "$(mcp '{"jsonrpc":"2.0","id":11,"method":"tools/list","params":{}}')" | grep -q 'embed_url'; echo 'mcp share names embed_url'
 # --- 6665/6666: the lexicon harvest ---
@@ -330,8 +337,16 @@ for p in ("/js/app.js", "/wasm/beatscript_bg.wasm"):
     assert "cache-control: public, max-age=31536000, immutable" in h, (p, h)
 print("/sw.js lists", len(f), "files; their ?v= URLs are immutable")' "$U"
 c=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U/.well-known/assetlinks.json); echo "/.well-known/assetlinks.json $c"; case "$c" in '200 application/json'*) ;; *) echo 'assetlinks: want 200 application/json'; exit 1;; esac
-# live smoke: 5 = share (incl. the rights line linking /authorship), 13 = caret on the glyph, 14 = gutter rows
-CHROME=${CHROME:-/usr/bin/google-chrome} BEATSCRIPT_CHROME_ARGS=--disable-audio-output node site/test/smoke.mjs --server $U --only 5,13,14
+# live smoke: 5 = share (incl. the rights line linking /authorship), 13 = caret on the glyph, 14 = gutter rows,
+# 18 = the Timeline and Blocks views under the live CSP (a style="" refused by style-src 'self' fails it).
+# First the page's own assets must answer: right after the restart /healthz can be up before them, and step 5 then
+# read a cold server as a broken share popover (auto-rollbacks, 2026-12)
+for i in $(seq 1 30); do
+  ok=1; for p in / /api/info /js/app.js /wasm/beatscript_bg.wasm; do c=$(command curl -s -o /dev/null -m 10 -w '%{http_code}' $U$p || :); [ "$c" = 200 ] || ok=0; done
+  [ "$ok" = 1 ] && break; sleep 2
+done
+echo "the page's assets answer 200 (/ /api/info /js/app.js /wasm/beatscript_bg.wasm)"
+CHROME=${CHROME:-/usr/bin/google-chrome} BEATSCRIPT_CHROME_ARGS=--disable-audio-output node site/test/smoke.mjs --server $U --only 5,13,14,18
 # --- 6689/6690 reference programs ---
 curl -s -m 20 $U/docs/found-phrases.md | grep -q such-stuff-as-dreams-122-reference.beatscript; echo /docs/found-phrases.md names the such-stuff reference file
 curl -s -m 20 $U/docs/found-phrases.md | grep -q examples/beatscript/tyger-tyger-128.beatscript; echo /docs/found-phrases.md names the tyger reference file

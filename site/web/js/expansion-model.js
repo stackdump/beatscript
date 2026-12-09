@@ -8,7 +8,7 @@
 // state, as it is the VS Code extension's (editors/vscode/extension.js): the service answers what a reference stands for and
 // keeps nothing.
 
-import { offsetOf } from './assist-model.js';
+import { offsetOf, mergeEdits } from './assist-model.js';
 
 /** The service's commands (`executeCommandProvider.commands`): its code lenses and code actions name them. */
 export const TOGGLE = 'beatscript.expand.toggle';
@@ -223,4 +223,56 @@ export function popupRows(ref, shown) {
     { id: 'copy', label: 'Copy the expansion', detail: 'what eject writes' },
     { id: 'eject', label: `Eject \`${shortCall(ref.call)}\` into local text`, detail: 'proved' },
   ];
+}
+
+// ---- the whole program written out (the radio peek's "show expanded") ------------------------------------------------------
+
+/** How many references ejectAll ejects before it stops (a template's expansion has none left; this is a guard). */
+export const MAX_EJECTS = 64;
+
+/**
+ * Every reference of `text` ejected, one at a time, as the editor's eject does it: the language service makes each edit
+ * (`beatscript.eject`, which proves it) and its `# from: <call> -> <cid>` line stays above what it wrote. `ls` is the
+ * service (BeatscriptLs: `open(uri, text)` and `request(method, json)`); this module only applies its edits.
+ * -> {ok: true, text, ejected: [call]} (ejected empty: nothing to write out) or {ok: false, error, text, ejected}.
+ */
+export function ejectAll(text, ls, { uri = 'peek', max = MAX_EJECTS } = {}) {
+  let t = String(text || '');
+  const ejected = [];
+  if (!ls) return { ok: false, error: 'the language service is not loaded on this page', text: t, ejected };
+  const ask = (method, params) => JSON.parse(ls.request(method, JSON.stringify({ textDocument: { uri }, ...params })));
+  try {
+    for (let i = 0; ; i++) {
+      ls.open(uri, t);
+      const res = ask('beatscript/expand', {});
+      const refs = (res && res.references) || [];
+      if (!refs.length) {
+        const err = !ejected.length && res && res.errors && res.errors[0];
+        if (err) return { ok: false, error: String(err.message).split('\n')[0], text: t, ejected };
+        return { ok: true, text: t, ejected };
+      }
+      if (i >= max) return { ok: false, error: `stopped after ${max} references`, text: t, ejected };
+      const ref = refs[0];
+      const r = ask('workspace/executeCommand', { command: EJECT, arguments: [{ uri, position: ref.range.start, length: utf8Length(t) }] });
+      const edits = r && r.edit && r.edit.changes && r.edit.changes[uri];
+      if (!edits || !edits.length) return { ok: false, error: r && r.error ? `${shortCall(ref.call)} was not ejected: ${r.error.message || r.error}` : `${shortCall(ref.call)} could not be ejected`, text: t, ejected };
+      t = mergeEdits(t, edits).text;
+      ejected.push(ref.call);
+    }
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e).split('\n')[0], text: t, ejected };
+  } finally {
+    try { ls.close(uri); } catch { /* an older service keeps it */ }
+  }
+}
+
+/**
+ * The peek's "show expanded" button: {label, pressed, disabled, title}. `available`: the service is loaded; `expanded`:
+ * the written-out text is showing; `changed`: the listener edited the written-out text (going back to the short text
+ * would drop that, so it waits for apply, keep or back to station).
+ */
+export function expandButton({ available = false, expanded = false, changed = false } = {}) {
+  if (!available) return { label: 'show expanded', pressed: false, disabled: true, title: 'The written-out program needs the language service, which this page has not loaded' };
+  if (expanded) return { label: 'show short', pressed: true, disabled: !!changed, title: changed ? 'You changed the written-out text: apply or keep it, or go back to the station, first' : 'Back to the short text, with its gen@2, seed(...) and template(...) references' };
+  return { label: 'show expanded', pressed: false, disabled: false, title: 'Show the program written out: every gen@2, seed(...) and template(...) as the notes it makes, each under its # from line' };
 }

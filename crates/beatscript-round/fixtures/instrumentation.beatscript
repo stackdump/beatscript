@@ -1,0 +1,20 @@
+#! beatscript 2
+# CC0. Two passages that differ only in instrumentation: the same drums and pad, with and without the bass
+# (docs/ROUNDTRIP.md, section 12). The parts are first-beat's.
+tempo 124
+
+let kick_p = x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~
+let hat_p = ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~
+let bass_p = a2 ~ ~ a2 ~ ~ a2 ~ ~ ~ c3 ~ e2 ~ ~ ~
+
+section groove 8 bars {
+  deck A: kick kick_p | hihat hat_p
+  deck B: harmony chord(am) inst=warm-pad
+}
+
+section bassline 8 bars {
+  deck A: kick kick_p | hihat hat_p
+  deck B: bass bass_p inst=sub-bass | harmony chord(am) inst=warm-pad
+}
+
+arrange groove bassline groove bassline

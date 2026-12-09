@@ -520,13 +520,7 @@ impl OAuth {
             s.grants.retain(|x| !drop.contains(&x.id));
         }
         self.save(s);
-        let mut v = json!({"access_token": access, "token_type": "Bearer", "expires_in": ACCESS_TTL, "refresh_token": refresh, "scope": SCOPE, "resource": g.resource});
-        // the identity's capabilities (caps.rs), and the signed grant for a client that wants to show them
-        if let Some(cg) = crate::caps::grant_json(uid) {
-            v["caps"] = cg["caps"].clone();
-            v["cap_grant"] = cg["grant"].clone();
-        }
-        v
+        json!({"access_token": access, "token_type": "Bearer", "expires_in": ACCESS_TTL, "refresh_token": refresh, "scope": SCOPE, "resource": g.resource})
     }
 
     pub fn token(&self, ip: &str, f: &HashMap<String, String>) -> Result<Value, OErr> {
@@ -826,15 +820,6 @@ async fn handle(State((app, o)): State<(AppState, Arc<OAuth>)>, req: Request) ->
     match path.as_str() {
         "/.well-known/oauth-protected-resource" | "/.well-known/oauth-protected-resource/mcp" if get => json_resp(200, &o.protected_resource(), true),
         "/.well-known/oauth-authorization-server" if get => json_resp(200, &o.server_metadata(), true),
-        // the capabilities' keys, under the old name and the new one (the same document)
-        "/.well-known/btw-capabilities.json" | "/.well-known/beatscript-capabilities.json" if get => match crate::caps::get() {
-            Some(c) => {
-                let mut r = json_resp(200, &c.jwks(), true);
-                r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=300"));
-                r
-            }
-            None => oerr_resp(oerr(503, "temporarily_unavailable", "capabilities are not set up")),
-        },
         "/oauth/authorize.js" if get => Response::builder().header(header::CONTENT_TYPE, "text/javascript; charset=utf-8").header(header::CACHE_CONTROL, "no-cache").body(Body::from(PAGE_JS)).unwrap(),
         "/oauth/authorize.css" if get => Response::builder().header(header::CONTENT_TYPE, "text/css; charset=utf-8").header(header::CACHE_CONTROL, "no-cache").body(Body::from(PAGE_CSS)).unwrap(),
         "/oauth/authorize" if get => authorize_get(&app, &o, req).await,
@@ -908,8 +893,6 @@ pub fn routes(app: &AppState) -> Router {
         "/.well-known/oauth-protected-resource",
         "/.well-known/oauth-protected-resource/mcp",
         "/.well-known/oauth-authorization-server",
-        "/.well-known/btw-capabilities.json",
-        "/.well-known/beatscript-capabilities.json",
         "/oauth/authorize",
         "/oauth/authorize.js",
         "/oauth/authorize.css",

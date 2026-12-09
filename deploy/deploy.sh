@@ -8,7 +8,8 @@
 #   deploy/deploy.sh build        the wasm (site/web/wasm + gz/br sidecars), its vocals test, beatscript and beatscript-serve for
 #                                 x86_64 Linux (dist/), and site/web/docs (BEATSCRIPT.md, arrange.md, cheatsheet.md)
 #   deploy/deploy.sh host         APP_DIR on the host: a checkout of this repo, detached at PIN
-#   deploy/deploy.sh ship         copy the wasm, the docs and the binary there (site/bin/beatscript-serve-<sha7>)
+#   deploy/deploy.sh ship         copy the wasm, the docs and the binary there (site/bin/beatscript-serve-<sha7>), and fetch
+#                                 the spoken samples' pinned files into site/web/speech there (scripts/fetch-speech-web.sh)
 #   deploy/deploy.sh services     write this version's entry in ~/services (backup first; the entry it replaces is kept
 #                                 in STATE_DIR for rollback): dir APP_DIR, CMD "cd APP_DIR && ... -data DATA_DIR ..."
 #   deploy/deploy.sh restart      bring this version up; /healthz must report beatscript-serve-<sha7>
@@ -64,7 +65,7 @@
 # checkout and the wasm stay at the new pin: for a full return, deploy the previous pin.
 #
 # data/ is never copied, moved or read here: beatscript-serve is pointed at DATA_DIR by absolute path. The env file
-# (~/.env-services/beatscript -> btw-bitwrap: the Gemini key, the admin token, the session secret) stays on the host
+# (~/.env-services/beatscript -> btw-bitwrap: the admin token, the session secret) stays on the host
 # and is only ever sourced by ~/services.
 #
 # Environment (the defaults are the production values):
@@ -213,7 +214,7 @@ def build_cmd(old_cmd):
     app, data, binp, version, port, public = (os.environ[k] for k in ("APP", "DATA", "BIN", "VERSION", "PORT", "PUBLIC"))
     cmd = (f"cd {app} && systemd-run --user --scope --quiet --unit={UNIT[NEW]} -p MemoryHigh=1536M -p MemoryMax=2G ./{binp} "
            f"-addr 127.0.0.1:{port} -data {data} -log-dir {data}/log-rs -web site/web -examples site/examples "
-           f"-docs site/web/docs -docs-src site/docs-src -public-url {public} -legacy-hosts btw.bitwrap.io "
+           f"-docs site/web/docs -docs-src site/docs-src -public-url {public} "
            f"-render-concurrency 2 -render-max-bars 256 -render-max-seconds 600 -render-cache-mb 512 -version {version}")
     url, owners = re.search(r' -android-beta-url (\S+)', old_cmd), re.search(r' -beta-owners (\S+)', old_cmd)
     if url and owners:
@@ -459,6 +460,9 @@ ship() {
   if [ -f site/web/blocks/pkg/beatscript_blocks_bg.wasm ]; then r "mkdir -p \$HOME/$APP_DIR/site/web/blocks/pkg" && rsync -az --delete site/web/blocks/pkg/ "$HOST:$APP_DIR/site/web/blocks/pkg/"; fi
   rsync -az site/web/docs/ "$HOST:$APP_DIR/site/web/docs/"
   rsync -az dist/beatscript-serve-linux-x86_64 "$HOST:$APP_DIR/$BIN"
+  # the spoken samples' runtime, model and voices, fetched on the host at their pins (the checkout's script, at PIN), streamed at
+  # /speech/ (docs/beatscript/ext-say.md "In the browser"); kept between deploys, so only a new pin downloads anything
+  r "cd \$HOME/$APP_DIR && scripts/fetch-speech-web.sh site/web/speech && chmod -R a+rX site/web/speech"
   want=$(sha256sum dist/beatscript-serve-linux-x86_64 | awk '{print $1}')
   r "cd \$HOME/$APP_DIR && chmod 755 $BIN && chmod -R a+rX site/web/docs site/web/wasm && { [ ! -d site/web/blocks/pkg ] || chmod -R a+rX site/web/blocks/pkg; } && ./$BIN -h >/dev/null 2>&1; test \"\$(sha256sum $BIN | awk '{print \$1}')\" = $want && echo \"$BIN sha256 $want\""
 }

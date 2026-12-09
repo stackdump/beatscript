@@ -5,7 +5,8 @@
 //!
 //! Request: `{"station": "<program>", "n": 0, "count": 1, "segue": true, "check": false, "retune": {"tempo": "+1"},
 //! "locks": ["key"], "neighbours": false}`. Answer: `{"ok", "version", "station": {...}, "n", "tracks": [...],
-//! "segues": [...], "neighbours": [...], "retuned", "locks", "diagnostics"}`, or `{"ok": false, "error", "diagnostics"}`.
+//! "segues": [...], "neighbours": [...], "retuned", "locks", "diagnostics"}`, or `{"ok": false, "error", "diagnostics"}`. A track
+//! carries the station it is of and its `name` ([`track_name`]) beside djlive's fields.
 
 use djengine::json::{JsonObject, JsonValue};
 use djlive::station::{Station, KNOBS};
@@ -147,6 +148,13 @@ pub fn station_of(text: &str) -> Result<(Station, Station), (String, Vec<JsonVal
     Ok((s, filled))
 }
 
+/// The name the seeded generator gives a station track (`techno · Solar Colimit`): the `name` `generate` answers for
+/// `gen@N <genre> seed=<its seed>`, which is its genre and its seed's alone. A track's text is a reference, so the name is not
+/// in it; a player titles the track by it (the radio page: `Techno · Solar Colimit`).
+pub fn track_name(genre: &str, seed: u32) -> String {
+    djengine::gen::composer::generate_track_name(genre, f64::from(seed))
+}
+
 /// The answer to a request.
 pub fn station_answer(ask: &StationAsk) -> JsonValue {
     // (the station filled in with its from call's own tempo and key, its text as written)
@@ -182,8 +190,9 @@ pub fn station_answer(ask: &StationAsk) -> JsonValue {
     for t in &tracks {
         let mut j = t.to_json();
         if let JsonValue::Object(o) = &mut j {
-            // the track says which station it is of: the tuned one
+            // the track says which station it is of: the tuned one, and the name the generator gives its seed
             o.set("station", JsonValue::str(station.cid()));
+            o.set("name", JsonValue::str(track_name(&filled.genre, t.seed)));
             if ask.check {
                 o.set("check", checked(&t.text));
             }
@@ -220,7 +229,11 @@ pub fn station_answer(ask: &StationAsk) -> JsonValue {
             o.set("cid", JsonValue::str(s.cid()));
             let t = if filled.same_walk(&s) { s.tracks_on(ask.n, 1, &walk).map(|mut v| v.remove(0)) } else { s.track(ask.n) };
             if let Ok(t) = t {
-                o.set("track", t.to_json());
+                let mut tj = t.to_json();
+                if let JsonValue::Object(to) = &mut tj {
+                    to.set("name", JsonValue::str(track_name(&s.genre, t.seed)));
+                }
+                o.set("track", tj);
             }
             ns.push(JsonValue::Object(o));
         }

@@ -1,0 +1,34 @@
+#! beatscript 2
+#! name: spoken rave shouts at 140 (dry, chopped, vocoded)
+#! license: CC0-1.0
+# say: spoken samples made from their text by a speech model, ahead of playback (docs/beatscript/ext-say.md).
+# `sample NAME from say "words"` names the clip as `sample NAME from "sha256:..."` names a file, and `row: clip` places
+# it: dry, on a step pattern (each hit starts it again), cropped to its first beat for a chop, or as the vocoder's
+# modulator with deck B's saw chords as the carrier.
+tempo 140
+key am
+
+sample hands from say "hands up" voice=easton
+sample drop from say "here comes the drop" voice=azgorath seed=7
+sample noise from say "make some noise" voice=lottie
+
+deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ vel=60..80
+deck B: bass a1 ~ ~ a1 ~ ~ a1 ~ | harmony <i VI> inst=rave-organ
+
+section dry 2 bars {
+  # the shout as it was spoken, once a bar
+  row: clip hands x ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+}
+
+section chop 2 bars {
+  # its first beat, cut on a stutter pattern
+  row: clip noise x ~ x x ~ ~ x ~ x ~ x x ~ x ~ ~ crop=0..1
+}
+
+section vocode 2 bars {
+  # the demon's line is the vocoder's modulator; deck B's organ chords are the carrier
+  do vocoder set carrier=B insert=true mix=1 on=true
+  row: clip drop route=vocoder
+}
+
+arrange dry chop vocode

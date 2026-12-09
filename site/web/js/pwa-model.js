@@ -94,4 +94,4 @@ export function shouldPersist({ supported, persisted, asked, standalone, signedI
 }
 
 /** The notice the page shows while the network is gone, and what still works. */
-export const OFFLINE_TEXT = 'Offline. The editor, the engine and the examples you have opened still play; sharing, the stream, sign-in, compose and radio come back with the network.';
+export const OFFLINE_TEXT = 'Offline. The editor, the engine and the examples you have opened still play; sharing, the stream, sign-in and radio come back with the network.';

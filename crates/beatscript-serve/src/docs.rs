@@ -5,8 +5,8 @@
 //!
 //! Where the texts come from, as in Go: `-docs` holds the generated `BEATSCRIPT.md` and `cheatsheet.md` (either may be
 //! absent; the cheat-sheet then comes from `beatscript_api::cheatsheet()`, in-process, where Go asked its beatscript child).
-//! `api.md` and the two assets are embedded in the Go binary; here they are read from `-docs-src` (the Go
-//! package's directory, `internal/btwsite/docs` of a beats-bitwrap-io checkout), so the bytes are the same file.
+//! `api.md` and the two assets were embedded in the retired Go binary; here they are read from `-docs-src`
+//! (`site/docs-src` of this repo).
 //!
 //! The HTML is goldmark's (CommonMark + tables + strikethrough, auto heading ids, hard wraps, raw HTML omitted)
 //! as written by the Go package's own renderers, reproduced over pulldown-cmark's events: `Writer` below.
@@ -71,6 +71,12 @@ const RADIO_MD: &str = include_str!("../../../docs/beatscript/radio.md");
 const RADIO_PATH: &str = "/docs/radio";
 const RADIO_TITLE: &str = "Radio: stations";
 const RADIO_BLURB: &str = "Stations: endless, deterministic runs of tracks, each station one small program. Position N is always the same track; turn a knob (genre, seed, step, forms, tempo, key, length) and you move to a neighbouring station, at the same position.";
+/// Albums (docs/beatscript/album.md, `djlive::album`, `check`'s `album` object and the album page at `/p/<cid>`): `/docs/album`
+/// and its markdown, listed in the docs index, its JSON-LD, llms.txt and the sitemap. Built in, like radio.
+const ALBUM_MD: &str = include_str!("../../../docs/beatscript/album.md");
+const ALBUM_PATH: &str = "/docs/album";
+const ALBUM_TITLE: &str = "Albums";
+const ALBUM_BLURB: &str = "An album is a set with a title, an artist and notes: it plays its tracks in order, and it records where each one comes from (its exact version, what it was forked from, who or what made it, its sources and licence), each fact marked derived, on record, claimed or unknown.";
 /// Polish a mix: the listen loop (docs/beatscript/polish.md, the MCP `listen` tool's mix analysis, crates/beatscript-cli/src/mix.rs):
 /// `/docs/polish` and its markdown, listed in the docs index, its JSON-LD, llms.txt and the sitemap. Built in, like the forms.
 const POLISH_MD: &str = include_str!("../../../docs/beatscript/polish.md");
@@ -79,11 +85,31 @@ const POLISH_TITLE: &str = "Polish a mix";
 /// Drafts and marks: the listening prototyper's library (docs/beatscript/marks.md, the `/api/marks` routes in
 /// beatscript_serve::playlists::listen, the MCP `marks` tool): `/docs/marks` and its markdown, listed in the docs index, its
 /// JSON-LD, llms.txt and the sitemap. Built in, like the polish page.
+/// Audio on a deck: stems and recordings as notation (docs/beatscript/audio.md, djlive::audio): `/docs/audio` and its markdown,
+/// listed in the docs index, its JSON-LD, llms.txt and the sitemap. Built in, like the polish page.
+const AUDIO_MD: &str = include_str!("../../../docs/beatscript/audio.md");
+const AUDIO_PATH: &str = "/docs/audio";
+const AUDIO_TITLE: &str = "Audio on a deck";
+const AUDIO_BLURB: &str = "Stems and recordings as notation: an audio value named by content address, cue points that travel with the program, and a deck that plays it in a section with the stems it names, lowered to the booth's deck calls.";
 const MARKS_MD: &str = include_str!("../../../docs/beatscript/marks.md");
 const MARKS_PATH: &str = "/docs/marks";
 const MARKS_TITLE: &str = "Drafts and marks";
 const MARKS_BLURB: &str = "Build a few drafts, listen for a while, and press the heart (Mark this) where you want to change something: the mark opens the editor at that bar. The web editor and the Android app share them through your account; a private program's never leave its device.";
+/// Vocal flips: a beat made around a vocal (docs/beatscript/flip.md, beatscript_api::flip, the MCP `flip` tool and its resource):
+/// `/docs/flip` and its markdown, listed in the docs index, its JSON-LD, llms.txt and the sitemap. Built in, like the polish page.
+const FLIP_MD: &str = include_str!("../../../docs/beatscript/flip.md");
+const FLIP_PATH: &str = "/docs/flip";
+const FLIP_TITLE: &str = "Vocal flips";
+const FLIP_BLURB: &str = "A beat made around a vocal you provide: the beat in its key and tempo (or sped up, or screwed), arranged around its phrases with delay throws, stutters, washes and tape stops. Choosing the vocal and the style, the Camelot wheel, key lock or varispeed, hygiene, licensing, and the CC0 route on the formant voice.";
 const POLISH_BLURB: &str = "The listen loop: check, listen, change one line, listen again with compare. What listen measures (bands, clashes, true peak, loudness range, width), the delivery targets, the order of fixes and the BeatScript lines that make each one.";
+/// Start here: a person's first five minutes (docs/beatscript/start-here.md): press Play, change the tempo, hear it, then where
+/// to go next. The docs index's first card, ahead of the cheat sheet, whose page links it in one line at its top
+/// ([`START_LINE`]); `/docs/start-here` and its markdown, its JSON-LD, llms.txt and the sitemap. Built in, like the forms.
+/// The Android app's own Start here (its in-app docs) says the same with the app's controls.
+const START_MD: &str = include_str!("../../../docs/beatscript/start-here.md");
+/// The line the cheat sheet's page has under its title. Only the page: `/docs/cheatsheet.md` is the compact grammar a model
+/// reads (generated from BEATSCRIPT.md, under its 32 KB cap), and stays as it is generated.
+const START_LINE: &str = "New to BeatScript? [Start here](/docs/start-here): press Play, change one number, hear it.";
 
 /// Who authored a program and what rights it has (docs/AUTHORSHIP.md, `beatscript_serve::rights`): `/authorship` and
 /// `/authorship.md`, listed in the docs index, its JSON-LD and llms.txt.
@@ -136,11 +162,12 @@ struct Page {
     blurb: &'static str,
 }
 
-const PAGES: [Page; 4] = [
-    Page { slug: "cheatsheet", raw: "/docs/cheatsheet.md", title: "Cheat sheet", blurb: "The language on one page: the compact grammar, the same text the compose prompt uses. Read this first." },
+const PAGES: [Page; 5] = [
+    Page { slug: "start-here", raw: "/docs/start-here.md", title: "Start here", blurb: "New to BeatScript? Press Play, change one number and hear the change. Then where to go next." },
+    Page { slug: "cheatsheet", raw: "/docs/cheatsheet.md", title: "Cheat sheet", blurb: "The language on one page: the compact grammar." },
     Page { slug: "language", raw: "/docs/BEATSCRIPT.md", title: "Language reference", blurb: "Grammar (EBNF), mini-notation, control lines, evolve, canonical form and share links." },
     Page { slug: "arrange", raw: "/docs/arrange.md", title: "Arrange mutations", blurb: "`arrange { }`: mutations between sections that rewrite patterns as the song goes, deterministic and seeded by the program's CID." },
-    Page { slug: "api", raw: "/docs/api.md", title: "API reference", blurb: "Every HTTP route, sign-in and tokens, compose, render streaming, sessions and the MCP tools, with examples." },
+    Page { slug: "api", raw: "/docs/api.md", title: "API reference", blurb: "Every HTTP route, sign-in and tokens, the seeded generator, render streaming, sessions and the MCP tools, with examples." },
 ];
 
 /// JSON safe inside a `<script>` element: `<`, `>` and `&` written as `<` `>` `&` (they only occur
@@ -234,8 +261,8 @@ fn heading_id(text: &str, seen: &mut HashMap<String, ()>) -> String {
     }
 }
 
-/// `^(?:https?://[^/#?]+)?/docs/(BEATSCRIPT|BTW|cheatsheet|api|arrange)\.md(#[^\s]*)?$` → `/docs/<slug><#frag>` (BTW.md is the
-/// language reference's name before the rename).
+/// `^(?:https?://[^/#?]+)?/docs/(BEATSCRIPT|BTW|cheatsheet|api|arrange|start-here)\.md(#[^\s]*)?$` → `/docs/<slug><#frag>` (BTW.md
+/// is the language reference's name before the rename).
 fn rewrite_doc_link(dest: &str) -> Option<String> {
     let mut rest = dest;
     for scheme in ["https://", "http://"] {
@@ -255,6 +282,7 @@ fn rewrite_doc_link(dest: &str) -> Option<String> {
         "cheatsheet" => "cheatsheet",
         "api" => "api",
         "arrange" => "arrange",
+        "start-here" => "start-here",
         _ => return None,
     };
     if !(tail.is_empty() || (tail.starts_with('#') && !tail.chars().any(char::is_whitespace))) {
@@ -683,11 +711,11 @@ impl Docs {
         std::fs::read(self.src_dir.as_ref()?.join(rel)).ok()
     }
 
-    /// api.md with the site's origin filled in (Go: at Mount). The file writes https://beatscript.app (older copies
-    /// https://btw.bitwrap.io); either becomes this server's -public-url.
+    /// api.md with the site's origin filled in (Go: at Mount). The file writes https://beatscript.app, which becomes this
+    /// server's -public-url.
     fn api_md(&self) -> Option<String> {
         let b = self.src("api.md")?;
-        Some(String::from_utf8_lossy(&b).replace("https://btw.bitwrap.io", &self.public).replace("https://beatscript.app", &self.public))
+        Some(String::from_utf8_lossy(&b).replace("https://beatscript.app", &self.public))
     }
 
     /// `-docs`/cheatsheet.md, else the engine's own (`beatscript_api::cheatsheet`, cached ten minutes as Go caches its beatscript's).
@@ -711,7 +739,9 @@ impl Docs {
 
     fn page_src(&self, slug: &str) -> Option<String> {
         match slug {
-            "cheatsheet" => self.cheatsheet(),
+            "start-here" => Some(START_MD.to_string()),
+            // the page (not the markdown) says where a newcomer starts, in one line under its title
+            "cheatsheet" => self.cheatsheet().map(|s| with_start_line(&s)),
             "language" => self.read_doc("BEATSCRIPT.md"),
             "arrange" => self.read_doc("arrange.md"),
             "api" => self.api_md(),
@@ -754,8 +784,11 @@ impl Docs {
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}/docs/open-data"), "name": "Open data", "url": format!("{p}/docs/open-data"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}/docs/open-data.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{FOUND_PATH}"), "name": FOUND_TITLE, "description": FOUND_BLURB, "url": format!("{p}{FOUND_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{FOUND_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{FORMS_PATH}"), "name": FORMS_TITLE, "description": FORMS_BLURB, "url": format!("{p}{FORMS_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{FORMS_PATH}.md"), "encodingFormat": "text/markdown"}}));
+        parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{ALBUM_PATH}"), "name": ALBUM_TITLE, "description": ALBUM_BLURB, "url": format!("{p}{ALBUM_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{ALBUM_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{RADIO_PATH}"), "name": RADIO_TITLE, "description": RADIO_BLURB, "url": format!("{p}{RADIO_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{RADIO_PATH}.md"), "encodingFormat": "text/markdown"}}));
+        parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{FLIP_PATH}"), "name": FLIP_TITLE, "description": FLIP_BLURB, "url": format!("{p}{FLIP_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{FLIP_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{POLISH_PATH}"), "name": POLISH_TITLE, "description": POLISH_BLURB, "url": format!("{p}{POLISH_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{POLISH_PATH}.md"), "encodingFormat": "text/markdown"}}));
+        parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{AUDIO_PATH}"), "name": AUDIO_TITLE, "description": AUDIO_BLURB, "url": format!("{p}{AUDIO_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{AUDIO_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{MARKS_PATH}"), "name": MARKS_TITLE, "description": MARKS_BLURB, "url": format!("{p}{MARKS_PATH}"), "about": [format!("{p}/ontology/ns#Draft"), format!("{p}/ontology/ns#Mark")], "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{MARKS_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{EMBED_PATH}"), "name": EMBED_TITLE, "description": EMBED_BLURB, "url": format!("{p}{EMBED_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{EMBED_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{SDK_PATH}"), "name": SDK_TITLE, "description": SDK_BLURB, "url": format!("{p}{SDK_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{SDK_PATH}.md"), "encodingFormat": "text/markdown"}, "about": {"@id": format!("{p}/ontology/concept/product-beatscript-sdk")}}));
@@ -779,8 +812,11 @@ impl Docs {
         b.push_str("<li><a href=\"/docs/forms\">Forms</a>: arrange shapes from classical music (quodlibet, passacaglia, canon, rondo, fugue, theme and variations), each a template built from public-domain themes</li>\n");
         b.push_str("<li><a href=\"/themes\">Theme library</a>: melodies, basses and figures composed and published before 1929, CC0, as BeatScript bars in a stated key, to borrow and morph</li>\n");
         b.push_str("<li><a href=\"/docs/found-phrases\">Found phrases</a>: borrowing public-domain text for its shape: a line chosen for its meter, matched to the groove, buried and spotlit. The technique behind the phrasebook and the phrase templates</li>\n");
+        b.push_str("<li><a href=\"/docs/album\">Albums</a>: a set with a title, an artist and notes, played in order, with each track's provenance: its exact version, what it was forked from, who or what made it, its sources and licence</li>\n");
         b.push_str("<li><a href=\"/docs/radio\">Radio: stations</a>: endless, deterministic stations, each one small program: position N is always the same track, and a knob turned moves you to a neighbouring station at the same position</li>\n");
+        b.push_str("<li><a href=\"/docs/flip\">Vocal flips</a>: a beat made around a vocal you provide, in its key and tempo (or sped up, or screwed), arranged around its phrases with phrase-end throws, stutters, washes and tape stops; the CC0 route on the formant voice</li>\n");
         b.push_str("<li><a href=\"/docs/polish\">Polish a mix</a>: the listen loop: check, listen, change one line, listen again with compare; what listen measures, the delivery targets, the order of fixes and the lines that make them</li>\n");
+        b.push_str("<li><a href=\"/docs/audio\">Audio on a deck</a>: stems and recordings as notation: an audio value by content address, cue points that travel with the program, and a deck that plays it in a section with the stems it names</li>\n");
         b.push_str("<li><a href=\"/docs/marks\">Drafts and marks</a>: what you built and the spots you marked while listening, shared by the web editor and the Android app through your account; a mark opens the editor at its bar</li>\n");
         b.push_str("<li><a href=\"/docs/embed\">Embed a program</a>: one embed config for every surface: the player and the studio (the editor as an MCP server inside a Claude artifact or any page), iframe, the &lt;beatscript-player&gt; element, oEmbed, link previews that play, a README card, Jupyter, VS Code, plain audio</li>\n");
         b.push_str("<li><a href=\"/docs/sdk\">Build your own</a>: what you can build on and how each part is versioned: the player and embed, the MCP server, the engine crates (and the FFI the apps use) and the language service outside the studio</li>\n");
@@ -790,7 +826,7 @@ impl Docs {
         b.push_str("<li><a href=\"/ontology/\">Ontology</a>: the BeatScript ontology, the vocabulary behind BeatScript (genres, grooves, rhythms, sections, the engine, the language's own terms), as Turtle, JSON-LD, SPARQL and MCP. Derived from the bitwrap ontology 0.2.0, it evolves on its own</li>\n");
         b.push_str("<li><a href=\"/\">The editor</a></li>\n</ul>\n");
         b.push_str(&format!("<script type=\"application/ld+json\">{}</script>\n", script_json(&self.index_ld(&nav))));
-        Bytes::from(shell("Docs", "BeatScript docs: the cheat sheet, the language reference and the API reference.", &format!("{}/docs/", self.public), "", "", &nav, &[], &b))
+        Bytes::from(shell("Docs", "BeatScript docs: start here, the cheat sheet, the language reference and the API reference.", &format!("{}/docs/", self.public), "", "", &nav, &[], &b))
     }
 
     /// The answer for `path`, None when it is not a docs route.
@@ -830,6 +866,13 @@ impl Docs {
                 let html = shell(FOUND_TITLE, FOUND_BLURB, &format!("{}{FOUND_PATH}", self.public), "/docs/found-phrases.md", "found-phrases", &nav, &r.toc, &r.body);
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
+            "/docs/album.md" => body(MD, Some(ALBUM_MD.to_string())),
+            "/docs/album" => {
+                let r = render_markdown(ALBUM_MD);
+                let nav = self.installed();
+                let html = shell(ALBUM_TITLE, ALBUM_BLURB, &format!("{}{ALBUM_PATH}", self.public), "/docs/album.md", "album", &nav, &r.toc, &r.body);
+                Some(Answer::Body(HTML, Bytes::from(html), None, true))
+            }
             "/docs/radio.md" => body(MD, Some(RADIO_MD.to_string())),
             "/docs/radio" => {
                 let r = render_markdown(RADIO_MD);
@@ -837,11 +880,25 @@ impl Docs {
                 let html = shell(RADIO_TITLE, RADIO_BLURB, &format!("{}{RADIO_PATH}", self.public), "/docs/radio.md", "radio", &nav, &r.toc, &r.body);
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
+            "/docs/audio.md" => body(MD, Some(AUDIO_MD.to_string())),
+            "/docs/audio" => {
+                let r = render_markdown(AUDIO_MD);
+                let nav = self.installed();
+                let html = shell(AUDIO_TITLE, AUDIO_BLURB, &format!("{}{AUDIO_PATH}", self.public), "/docs/audio.md", "audio", &nav, &r.toc, &r.body);
+                Some(Answer::Body(HTML, Bytes::from(html), None, true))
+            }
             "/docs/marks.md" => body(MD, Some(MARKS_MD.to_string())),
             "/docs/marks" => {
                 let r = render_markdown(MARKS_MD);
                 let nav = self.installed();
                 let html = shell(MARKS_TITLE, MARKS_BLURB, &format!("{}{MARKS_PATH}", self.public), "/docs/marks.md", "marks", &nav, &r.toc, &r.body);
+                Some(Answer::Body(HTML, Bytes::from(html), None, true))
+            }
+            "/docs/flip.md" => body(MD, Some(FLIP_MD.to_string())),
+            "/docs/flip" => {
+                let r = render_markdown(FLIP_MD);
+                let nav = self.installed();
+                let html = shell(FLIP_TITLE, FLIP_BLURB, &format!("{}{FLIP_PATH}", self.public), "/docs/flip.md", "flip", &nav, &r.toc, &r.body);
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
             "/docs/polish.md" => body(MD, Some(POLISH_MD.to_string())),
@@ -900,6 +957,7 @@ impl Docs {
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
             "/docs/cheatsheet.md" => body(MD, self.cheatsheet()),
+            "/docs/start-here.md" => body(MD, Some(START_MD.to_string())),
             "/docs/api.md" => body(MD, self.api_md()),
             "/docs/assets/docs.css" => Some(self.src("assets/docs.css").map_or(Answer::NotInstalled, |b| Answer::Body("text/css; charset=utf-8", Bytes::from(b), None, true))),
             "/docs/assets/docs.js" => Some(self.src("assets/docs.js").map_or(Answer::NotInstalled, |b| Answer::Body("text/javascript; charset=utf-8", Bytes::from(b), None, true))),
@@ -963,7 +1021,7 @@ impl Docs {
         matches!(
             path,
             "/llms.txt" | "/llms-full.txt" | "/docs/BEATSCRIPT.md" | "/docs/BTW.md" | "/docs/cheatsheet.md" | "/docs/api.md" | "/docs/assets/docs.css" | "/docs/assets/docs.js" | "/docs/" | "/docs/cheatsheet" | "/docs/language" | "/docs/api" | "/docs/arrange.md" | "/docs/arrange" | "/schema" | "/schema.jsonld" | "/schema.md" | "/docs/open-data" | "/docs/open-data.md" | "/grammar" | "/grammar.ebnf" | "/grammar.css" | "/lineage.css" | "/mcp.css" | "/authorship" | "/authorship.md" | "/phrasebook" | "/docs/found-phrases" | "/docs/found-phrases.md" | "/docs/forms" | "/docs/forms.md" | "/themes"
-                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/polish" | "/docs/polish.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md"
+                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/album" | "/docs/album.md" | "/docs/polish" | "/docs/polish.md" | "/docs/flip" | "/docs/flip.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md" | "/docs/audio" | "/docs/audio.md"
         )
     }
 
@@ -975,31 +1033,35 @@ impl Docs {
         b.push_str("# BeatScript\n\n");
         b.push_str("> BeatScript: AI-assisted algorithmic composition. BeatScript is also the name of its small, total, deterministic language for writing whole music tracks as text. Programs compile to Petri nets, play in the browser, in the djrust desktop app and in the BeatScript Android app, and are content-addressed: the same canonical text always has the same CID. Programs are CC0 by default and remixable by fork.\n\n");
         b.push_str("Key facts:\n");
-        b.push_str(&format!("- Everything generated here is public: programs, share links, cards and rendered audio are stored publicly under CC0-1.0, and a compose prompt goes to a third-party model. Never put anything private in a prompt. Terms: {p}/privacy.\n"));
+        b.push_str(&format!("- Everything stored here is public: programs, share links, cards and rendered audio are stored publicly under CC0-1.0. Terms: {p}/privacy.\n"));
         b.push_str(&format!("- Who authored a program and what rights it has (CC0, prompts and authorship, lineage, private work), in plain language: {p}{AUTHORSHIP_PATH}.\n"));
         b.push_str(&format!("- Source: {} (MIT); programs CC0. Feature requests welcome as issues; no outside code or pull requests.\n", beatscript_serve::rights::SOURCE_URL));
         b.push_str("- One line per deck (`deck A: kick x ~ x ~ | snare ~ x ~ x`), parts joined with `|`, 16 steps a bar. Mini-notation: `x` hit, `~` rest, `[..]` group, `<..>` per-bar alternation, `c2!` accent, `e2^` slide, `chord(am)`, `e(5,8)` euclid.\n");
         b.push_str("- Structure: `let`, `def` (no recursion), `repeat N`, `section NAME N bars { ... }`, `arrange`, `end after`, `loop`.\n");
-        b.push_str("- Control lines: ramps `a -> b over N bars`, `at bar N:`, `every N bars:`, `before <section> N bars:`, `do <noun> <verb>`. Seeded transforms (`rotate`, `transpose`, `degrade`, `humanize`); `evolve every N bars { ... }` with a reported tail and period.\n");
+        b.push_str("- Control lines: ramps `a -> b over N bars`, `at bar N:`, `every N bars:`, `before <section> N bars:`, `do <noun> <verb>`. A part line may take `at bar N for M bars:` inside a section (a placed part); `row: clip NAME crop=A..B route=vocoder` plays a declared sample on the loop row; `deck A: mute|unmute|solo ROLE` mutes one part. Seeded transforms (`rotate`, `transpose`, `degrade`, `humanize`); `evolve every N bars { ... }` with a reported tail and period.\n");
         b.push_str(&format!("- Only instruments from {p}/api/instruments. Always run check (the MCP tool, or POST {p}/api/check) and fix every line:column error before playing: a program with an error is refused whole.\n"));
         b.push_str(&format!("- Share link: {p}/#<CID>.<base64url(deflate(formatted text))>: the program as `fmt` prints it, its `#!` header lines and comments kept. The CID is of the canonical text, so formatting and comments never change it (they travel unsealed).\n\n"));
         b.push_str("## Docs\n");
         if self.read_doc("BEATSCRIPT.md").is_some() {
-            b.push_str(&format!("- [BEATSCRIPT.md]({p}/docs/BEATSCRIPT.md): the language reference: its two halves (structure, the track's own source, and engine calls, pinned and versioned), grammar (EBNF), mini-notation, control lines, evolve, canonical form, share links\n"));
+            b.push_str(&format!("- [BEATSCRIPT.md]({p}/docs/BEATSCRIPT.md): the language reference: its two halves (structure, the track's own source, and engine calls, pinned and versioned), grammar (EBNF), mini-notation, control lines, placed parts, audio placements, part mute and the timeline report, evolve, canonical form, share links\n"));
         }
         if self.cheatsheet().is_some() {
-            b.push_str(&format!("- [cheatsheet.md]({p}/docs/cheatsheet.md): the compact grammar, the same text the compose prompt uses; read this first\n"));
+            b.push_str(&format!("- [cheatsheet.md]({p}/docs/cheatsheet.md): the compact grammar; read this first\n"));
         }
+        b.push_str(&format!("- [Start here]({p}/docs/start-here.md): the page for a person new to BeatScript, not for writing programs: press Play on beatscript.app, change one number (the tempo) and hear it, then where to go next ([page]({p}/docs/start-here))\n"));
         b.push_str(&format!("- [Found phrases]({p}{FOUND_PATH}.md): the technique for sung lines: borrow public-domain text for its shape, pick a line for its meter (trochees chant on the kick, iambs lilt on the offbeat, anapests and dactyls want a triplet feel, shanties call and respond), keep the vocal low, cycle it buried and spotlit, cross it onto the drums with xfer, fix pronunciation with phoneme escapes ([page]({p}{FOUND_PATH}))\n"));
         b.push_str(&format!("- [Forms]({p}{FORMS_PATH}.md): arrange shapes from classical music: quodlibet (themes take turns and cross-morph), passacaglia (a fixed ground under cumulative variations), canon (a theme chasing its own copy), rondo (a refrain returning mutated), fugue (a subject re-entering transposed), theme and variations (one source, a transform a section); each a template built from public-domain themes, `arrange from template(quodlibet, @psalm42_deep_calleth)` ([page]({p}{FORMS_PATH}))\n"));
+        b.push_str(&format!("- [Albums]({p}{ALBUM_PATH}.md): `album \"TITLE\" by \"ARTIST\" {{ note \"...\"  play <cid> \"a note\" }}` is a set with a head, played in order (no gap); title, artist and notes are in its CID, so an edited note is a new version; `check` gives its `album` object, each track's provenance marked derived, record, claim or unknown; it is public only when every track is a public Creative Commons program, and its page at /p/<cid> is a schema.org MusicAlbum ([page]({p}{ALBUM_PATH}))\n"));
         b.push_str(&format!("- [Radio: stations]({p}{RADIO_PATH}.md): a station is one small program (`station {{ from gen@2 techno seed=42; next seed=~; forms seeded passacaglia }}`) naming an endless, deterministic run of tracks: position N is always the same track (the same CID), the walk steps the seed (`seed=+N` counts on, `seed=~` draws from the CID of the track before), the forms take turns, and the segue from N to N+1 is the cross form of their seeds; a listener turns knobs (genre, seed, step, forms, tempo, key, length) and keeps N; the MCP `station` tool and POST {p}/api/station answer it ([page]({p}{RADIO_PATH}))\n"));
+        b.push_str(&format!("- [Vocal flips]({p}{FLIP_PATH}.md): a beat made around a vocal the user provides (their stems by content address, private; or typed lyrics on the formant voice, CC0) with the MCP `flip` tool or `beatscript flip`: the beat in the vocal's key and tempo, a half- or double-time grid, a club edit's lift or a 0.8x screw with the key shift computed, the phrases from `beatscript phrases`, phrase-end delay throws, stutters, washes and tape stops; how to choose the vocal and the style, the Camelot wheel (an adjacent key still rubs under a vocal), key lock or varispeed, hygiene and licensing ([page]({p}{FLIP_PATH}))\n"));
         b.push_str(&format!("- [Polish a mix]({p}{POLISH_PATH}.md): the loop for polishing a mix with the MCP `listen` tool: check, listen, change one line, listen again with `compare` (the previous version's CID or text: deltas, and the warnings fixed and introduced); what it measures per part and on the master (bands, centroid, width, correlation, crest; true peak, PLR, short-term max, loudness range), clashes between parts, delivery `targets` (streaming -14 LUFS / -1 dBTP, apple, broadcast, club), the order of fixes (not heard, clipping, clashes, balance, loudness, width) and the lines that make each one (`level`, `vel=`, `mix {{ B eq low -6 }}`, `duck B under A.kick 6db`, `filter hp`, `drive`), and what the language cannot do yet ([page]({p}{POLISH_PATH}))\n"));
+        b.push_str(&format!("- [Audio on a deck]({p}{AUDIO_PATH}.md): stems and recordings as notation: `let eden = stems \"sha256:…\" bpm 133.47 key dm` (an audio value, by content address only, private unless licensed), `cue eden.verse at 86.077s` (cue points that travel with the program), `deck A: eden vocals @verse` in a section (the deck plays it from the section's first bar with the stems it names, rests where nothing names it), lowered to the booth's deck calls ([page]({p}{AUDIO_PATH}))\n"));
         b.push_str(&format!("- [Drafts and marks]({p}{MARKS_PATH}.md): the listening prototyper's library: drafts (the programs you built, one per title, newest first) and marks (the heart, Mark this: a program CID with the bar and beat that sounded, when, the source and from where), kept by your account for the web editor and the Android app (`POST {p}/api/marks/sync`, offline first, Creative Commons programs only: a private program's stay on its device); a mark opens `{p}/?cid=<cid>#bar=<bar>`; the MCP `marks` tool reads them ([page]({p}{MARKS_PATH}))\n"));
         b.push_str(&format!("- [Embed a program]({p}{EMBED_PATH}.md): one embed config ({p}/embed-config.schema.json) for every surface: <beatscript-track> and <beatscript-studio> (the editor as an MCP server inside a Claude artifact or any page: check, fmt, expand, generate, share and the rest offline, compose and store through the artifact's capabilities), an iframe of {p}/embed/<CID> (?compact=1, ?theme=light), the <beatscript-player cid=…> element ({p}/embed.js), oEmbed ({p}/oembed?url=<a /p/ or /c/ link>&format=json), /c/<CID> cards that play (twitter:player, og:audio), a README card ({p}/card/<CID>.svg), Jupyter, VS Code, Obsidian, and the rendered audio ({p}/api/render/<CID>?format=opus); per target, whether the engine runs and what it gets instead; the MCP embed tool writes each one ([page]({p}{EMBED_PATH}))\n"));
         b.push_str(&format!("- [Build your own]({p}{SDK_PATH}.md): the supported surfaces and how each is versioned (the language and its CIDs, the JSON reports, the embed config, the npm player and studio pinned by exact version and SRI, the MCP server and HTTP API, the ontology release, the engine crates as a git dependency pinned by rev); MIT code, CC0 programs and output; the engine crates for native builders (djlive, beatscript-api, beatscriptls, djengine, djhost and its features audio, sf2, midi, decode, network, off by default) and the UniFFI crate the Android and iPad apps use; check, fmt, expand and highlight outside the studio: the `beatscript` CLI, `beatscript lsp`, the MCP, `<beatscript-studio>`'s tools, the wasm module's exports, Rust and HTTP ([page]({p}{SDK_PATH}))\n"));
         b.push_str(&format!("- [Stage view]({p}/docs/api#stage-view): {p}/?view=stage&cid=<CID> (or &example=<name>, or a share link's #...) shows a program on a projector or second screen: full screen (a button and F; Esc leaves it and never stops the music), read-only, large high-contrast type that follows the system's light or dark theme and prefers-contrast, the firing markers and the follow-scroll on, and for a `set {{ }}` the tracklist line (`2/5  now <track>  ·  next <track>`); record mode (?record=1, the demo video) is the same page without the person\n"));
         b.push_str(&format!("- [Instruments]({p}/api/instruments): the voices, families, drum kits and palettes a program may name (JSON)\n"));
-        b.push_str(&format!("- [API reference]({p}/docs/api.md): every HTTP route, sign-in and tokens, compose, render streaming, sessions, the MCP tools with examples\n"));
+        b.push_str(&format!("- [API reference]({p}/docs/api.md): every HTTP route, sign-in and tokens, the seeded generator, render streaming, sessions, the MCP tools with examples\n"));
         b.push_str(&format!("- [Ontology]({p}/ontology/): the BeatScript ontology, the vocabulary behind BeatScript (genres, grooves, rhythms, sections, the engine concepts and the language's own grammar, voices, controls and MCP tools) as Turtle, JSON-LD, SPARQL ({p}/ontology/sparql) and a read-only MCP server ({p}/ontology/mcp); term IRIs under {p}/ontology/ns#. Derived from the bitwrap ontology 0.2.0 (each term linked to its bitwrap IRI by prov:wasDerivedFrom), it evolves on its own\n"));
         b.push_str(&format!("- [llms-full.txt]({p}/llms-full.txt): this file with the cheat-sheet, the grammar and an example program inlined\n"));
         b.push_str(&format!("- [Grammar]({p}/grammar): every production as a railroad diagram; [grammar.ebnf]({p}/grammar.ebnf) is the language's one grammar (EBNF), held to the parser both ways\n"));
@@ -1042,7 +1104,6 @@ impl Docs {
         b.push('\n');
         b.push_str("## API\n");
         b.push_str(&format!("- [MCP server]({p}/mcp): streamable HTTP; tools check, fmt, eval, load, get, share, open, render, record, list_examples, instruments, stop, devices, queue (an up-next list that never composes); writes need a bearer token. There is no compose tool: write the program yourself (cheat-sheet, list_examples, instruments, then check until ok)\n"));
-        b.push_str(&format!("- [Compose]({p}/docs/api.md#compose): POST {p}/api/compose writes a program from a prompt for the web app (signed in, rate limited, capped; not an MCP tool)\n"));
         b.push_str(&format!("- [Render]({p}/docs/api.md#render): GET {p}/api/render/<CID>?format=opus|wav streams the offline render as it renders\n"));
         b.push_str(&format!("- [Linked data]({p}/docs/api.md#linked-data-json-ld): the versioned JSON-LD @context ({p}/context/beatscript-v1.jsonld, the BeatScript vocabulary under {p}/schema#; BeatScript 1 documents name the first one, {p}/context/v1.jsonld) and a program's JSON-LD document ({p}/c/<CID>.jsonld)\n"));
         b.push_str(&format!("- [Share links]({p}/docs/api.md#share-links): the link format, and how to open one safely\n"));
@@ -1069,6 +1130,14 @@ impl Docs {
             b.push_str(&format!("\n---\n\nExample program {} (CC0-1.0, {p}/examples/{name}.beatscript):\n\n```beatscript\n{}\n```\n", crate::site::go_quote(&name), text.trim_end_matches('\n')));
         }
         b
+    }
+}
+
+/// The cheat sheet with [`START_LINE`] under its title (the first `# ` line), for its page.
+fn with_start_line(cs: &str) -> String {
+    match cs.find('\n').filter(|_| cs.starts_with("# ")) {
+        Some(i) => format!("{}\n\n{START_LINE}\n\n{}", &cs[..i], cs[i..].trim_start_matches('\n')),
+        None => format!("{START_LINE}\n\n{cs}"),
     }
 }
 
@@ -1281,7 +1350,7 @@ mod tests {
         std::fs::write(src.join("assets/docs.css"), "body{}").unwrap();
         let d = Docs::new(Some(dir.clone()), Some(src), "https://beatscript.app");
         let ex = Examples { list: Vec::new(), text: HashMap::new() };
-        let routes = ["/docs/", "/docs/cheatsheet", "/docs/language", "/docs/arrange", "/docs/api", "/schema", "/docs/open-data", "/grammar", "/authorship", "/phrasebook", FOUND_PATH, FORMS_PATH, RADIO_PATH, SDK_PATH, "/themes"];
+        let routes = ["/docs/", "/docs/start-here", "/docs/cheatsheet", "/docs/language", "/docs/arrange", "/docs/api", "/schema", "/docs/open-data", "/grammar", "/authorship", "/phrasebook", FOUND_PATH, FORMS_PATH, RADIO_PATH, SDK_PATH, "/themes"];
         let mut sheets = std::collections::BTreeSet::new();
         for path in routes {
             assert!(d.is_route(path), "{path}");
@@ -1445,6 +1514,82 @@ mod tests {
         }
     }
 
+    /// One page for a person's first five minutes (docs/beatscript/start-here.md), many views: the page and its markdown, the
+    /// docs index's first card (ahead of the cheat sheet) and its JSON-LD, llms.txt and the sitemap, with no inline style; the
+    /// cheat sheet's page links it in one line at its top (its markdown, the compact grammar a model reads, does not). The page
+    /// says the curated track's own tempo line and the editor's own labels, so neither drifts from it, and its words are plain:
+    /// no first person, no exclamation mark.
+    #[test]
+    fn the_start_here_page_is_one_doc_in_many_views() {
+        let d = Docs::new(None, None, "https://beatscript.app");
+        let ex = Examples { list: Vec::new(), text: HashMap::new() };
+        let Some(Answer::Body(ct, b, _, _)) = d.answer("/docs/start-here", &ex) else { panic!("/docs/start-here is not served") };
+        assert!(ct.starts_with("text/html"));
+        let html = String::from_utf8_lossy(&b);
+        assert!(inline_styles(&html).is_empty(), "{:?}", inline_styles(&html));
+        assert!(html.contains("<title>Start here · BeatScript docs</title>") && html.contains("<link rel=\"canonical\" href=\"https://beatscript.app/docs/start-here\">"));
+        assert!(html.contains("<link rel=\"alternate\" type=\"text/markdown\" href=\"/docs/start-here.md\""));
+        // its links to the other pages are the pages, not their markdown
+        assert!(html.contains("<a href=\"/docs/cheatsheet\">Cheat sheet</a>") && html.contains("<a href=\"/docs/language\">Language reference</a>"), "{html}");
+        assert!(d.is_route("/docs/start-here") && d.is_route("/docs/start-here.md"));
+        let r = d.respond(&Method::GET, &HeaderMap::new(), "/docs/start-here.md", &ex).expect("the markdown is a route");
+        assert_eq!(r.status(), 200);
+        assert!(r.headers()[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/markdown"));
+        assert!(matches!(d.answer("/docs/start-here.md", &ex), Some(Answer::Body(_, b, ..)) if b == START_MD.as_bytes()));
+        // the index: its first card, ahead of the cheat sheet (the engine's own cheat sheet is installed everywhere)
+        let index = String::from_utf8_lossy(&d.render_index()).to_string();
+        let card = |slug: &str| index.find(&format!("<li><a href=\"/docs/{slug}\"><strong>")).unwrap_or_else(|| panic!("no {slug} card"));
+        assert!(card("start-here") < card("cheatsheet"), "Start here is not the first card");
+        assert!(index[..card("start-here")].matches("<li>").count() == 0, "a card ahead of Start here");
+        assert!(index.contains("\"@id\":\"https://beatscript.app/docs/start-here\""), "the index's JSON-LD");
+        assert!(rewrite_doc_link("https://beatscript.app/docs/start-here.md").as_deref() == Some("/docs/start-here"));
+        let l = d.llms_txt(&ex);
+        assert!(l.contains("https://beatscript.app/docs/start-here.md") && l.contains("https://beatscript.app/docs/start-here)"), "llms.txt lacks the page");
+        assert!(beatscript_serve::opendata::sitemap("https://beatscript.app", &[]).contains("<loc>https://beatscript.app/docs/start-here</loc>"));
+        // the cheat sheet's page: the line, right under its title; its markdown: as generated
+        let Some(Answer::Body(_, b, _, _)) = d.answer("/docs/cheatsheet", &ex) else { panic!("/docs/cheatsheet is not served") };
+        let cs = String::from_utf8_lossy(&b).to_string();
+        let main = &cs[cs.find("<main").unwrap()..];
+        let h1 = main.find("</h1>").expect("the cheat sheet's title");
+        let link = main.find("<a href=\"/docs/start-here\">Start here</a>").expect("the cheat sheet's page does not link Start here");
+        assert!(link > h1 && main[h1..link].matches("<p>").count() == 1, "the line is not the first under the title");
+        assert!(!d.cheatsheet().unwrap().contains("start-here"), "the markdown is the compact grammar, as generated");
+        assert_eq!(d.cheatsheet(), Some(beatscript_api::cheatsheet()));
+        // the page says what the curated track and the editor say
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = |rel: &str| std::fs::read_to_string(root.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        let track = read("site/examples/trance-138-radio-edit.beatscript");
+        let tempo = track.lines().find(|l| l.starts_with("tempo ")).expect("the curated track's tempo line");
+        assert!(START_MD.contains(&format!("`{tempo}`")), "the page does not say the curated track's `{tempo}`");
+        let n = tempo.trim_start_matches("tempo ").trim();
+        assert!(START_MD.contains(&format!("Change `{n}` to `150`")), "the page changes the tempo it names");
+        assert!(read("site/web/js/landing-track.js").contains("trance-138-radio-edit"), "the landing no longer plays the curated track");
+        for (file, label) in [
+            ("site/web/js/landing.js", "'Play'"),
+            ("site/web/js/landing.js", "'See the code'"),
+            ("site/web/js/landing.js", "'Another one'"),
+            ("site/web/index.html", "<span class=\"lbl\">hide code</span>"),
+            ("site/web/index.html", "<span class=\"lbl\">generate</span>"),
+            ("site/web/index.html", "<option value=\"\">examples</option>"),
+            ("site/web/js/generate.js", "'Generate & play'"),
+            ("site/web/js/examples-model.js", "tracks: 'Tracks', learn: 'Learn the language'"),
+            ("site/web/js/app.js", "this.play('eval')"),
+        ] {
+            assert!(read(file).contains(label), "{file} no longer has {label}: say the page's control as the editor does");
+        }
+        for said in ["**Play**", "**See the code**", "**Another one**", "**hide code**", "**generate**", "**Generate & play**", "**examples**", "**Tracks**", "**Learn the language**", "**Ctrl+Enter**", "**Radio**"] {
+            assert!(START_MD.contains(said), "the page does not say {said}");
+        }
+        assert!(root.join("site/examples/first-beat.beatscript").is_file(), "the page names first-beat");
+        // plain words: no first person, no exclamation mark, no line a renderer breaks (each paragraph is one line)
+        let prose = visible_md(START_MD);
+        assert!(!prose.contains('!'), "an exclamation mark");
+        for w in prose.split(|c: char| !c.is_ascii_alphabetic() && c != '\'').filter(|w| !w.is_empty()) {
+            assert!(!["I", "I'm", "we", "We", "our", "Our", "us", "me", "my", "My"].contains(&w), "first person: {w}");
+        }
+        assert!(!html.contains("<br>"), "a hard-wrapped line in the page: write each paragraph on one line");
+    }
+
     /// One doc (docs/beatscript/embed.md), many views: the page and its markdown, the docs index and its JSON-LD, llms.txt and
     /// the sitemap, with no inline style; and the page names what cards/embed.rs serves.
     #[test]
@@ -1528,6 +1673,29 @@ mod tests {
         assert!(st["description"].as_str().unwrap_or("").contains("https://beatscript.app/docs/radio.md"));
     }
 
+    /// One doc (docs/beatscript/audio.md), many views: the page and its markdown, the docs index and its JSON-LD, llms.txt and
+    /// the sitemap; it carries no private content address (a stand-in only).
+    #[test]
+    fn the_audio_page_is_one_doc_in_many_views() {
+        let d = Docs::new(None, None, "https://beatscript.app");
+        let ex = Examples { list: Vec::new(), text: HashMap::new() };
+        let Some(Answer::Body(ct, b, _, _)) = d.answer(AUDIO_PATH, &ex) else { panic!("{AUDIO_PATH} is not served") };
+        assert!(ct.starts_with("text/html"));
+        let html = String::from_utf8_lossy(&b);
+        assert!(inline_styles(&html).is_empty(), "{:?}", inline_styles(&html));
+        assert!(html.contains("<link rel=\"canonical\" href=\"https://beatscript.app/docs/audio\">"));
+        assert!(d.is_route("/docs/audio") && d.is_route("/docs/audio.md"));
+        assert!(beatscript_serve::opendata::sitemap("https://beatscript.app", &[]).contains("<loc>https://beatscript.app/docs/audio</loc>"));
+        let l = d.llms_txt(&ex);
+        assert!(l.contains("https://beatscript.app/docs/audio.md"), "llms.txt lacks the audio page");
+        let index = String::from_utf8_lossy(&d.render_index()).to_string();
+        assert!(index.contains("<a href=\"/docs/audio\">Audio on a deck</a>") && index.contains("\"@id\":\"https://beatscript.app/docs/audio\""));
+        for said in ["let eden = stems", "cue eden.verse at 86.077s", "deck A: eden vocals @verse", "keylock", "beatscript phrases", "stem_select"] {
+            assert!(AUDIO_MD.contains(said), "the page does not say {said}");
+        }
+        assert!(!AUDIO_MD.contains("1b11ca92"), "a private asset's address");
+    }
+
     /// One doc (docs/beatscript/polish.md), many views: the page and its markdown, the docs index and its JSON-LD, llms.txt and the
     /// sitemap, with no inline style; the listen tool's description and the MCP instructions' authoring loop point at it.
     #[test]
@@ -1555,6 +1723,38 @@ mod tests {
         // the page names every line it tells you to write, and what the language lacks
         for said in ["duck B under A.kick 6db", "mix { B eq low -6 }", "filter hp 150", "master: drive", "vel=", "no pan or width control", "a limiter and a compressor", "docs/ROADMAP.md"] {
             assert!(POLISH_MD.contains(said), "the page does not say {said}");
+        }
+    }
+
+    /// One doc (docs/beatscript/flip.md), many views: the page and its markdown, the docs index and its JSON-LD, llms.txt and the
+    /// sitemap; the `flip` tool's description and the MCP resource name it, and the guide is the page's text.
+    #[test]
+    fn the_flip_page_is_one_doc_in_many_views() {
+        let d = Docs::new(None, None, "https://beatscript.app");
+        let ex = Examples { list: Vec::new(), text: HashMap::new() };
+        let Some(Answer::Body(ct, b, _, _)) = d.answer(FLIP_PATH, &ex) else { panic!("{FLIP_PATH} is not served") };
+        assert!(ct.starts_with("text/html"));
+        let html = String::from_utf8_lossy(&b);
+        assert!(inline_styles(&html).is_empty(), "{:?}", inline_styles(&html));
+        assert!(html.contains("<link rel=\"canonical\" href=\"https://beatscript.app/docs/flip\">"));
+        assert!(d.is_route("/docs/flip") && d.is_route("/docs/flip.md"));
+        assert_eq!(d.respond(&Method::GET, &HeaderMap::new(), "/docs/flip.md", &ex).expect("the markdown is a route").status(), 200);
+        assert!(beatscript_serve::opendata::sitemap("https://beatscript.app", &[]).contains("<loc>https://beatscript.app/docs/flip</loc>"));
+        let l = d.llms_txt(&ex);
+        assert!(l.contains("https://beatscript.app/docs/flip.md") && l.contains("https://beatscript.app/docs/flip)"), "llms.txt lacks the flip page");
+        let index = String::from_utf8_lossy(&d.render_index()).to_string();
+        assert!(index.contains("<a href=\"/docs/flip\">Vocal flips</a>"));
+        assert!(index.contains("\"@id\":\"https://beatscript.app/docs/flip\""), "the index's JSON-LD");
+        let tools = crate::mcp::tools::tool_list("https://beatscript.app", 16384, 60, 30, (50, 20, 30, 8, 30));
+        let t = tools.iter().find(|t| t["name"] == "flip").expect("the flip tool");
+        let desc = t["description"].as_str().unwrap_or("");
+        assert!(desc.contains("https://beatscript.app/docs/flip.md") && desc.contains(crate::mcp::tools::FLIP_RESOURCE));
+        assert_eq!(crate::mcp::tools::FLIP_GUIDE, FLIP_MD);
+        assert!(crate::mcp::text::INSTRUCTIONS.contains("%[1]s/docs/flip.md"), "the authoring loop names the page");
+        // the guide covers what it promises (Matt's brief: choosing vocals and styles, the wheel, key lock or varispeed, the
+        // effects, hygiene, licensing, worked examples from the booth programs)
+        for said in ["Choosing the vocal", "Camelot", "Key lock or varispeed", "delay throw", "tape_stop", "spin_back", "occasional colour", "Start clean", "stays private", "formant voice", "Crank Trap", "Crank That (Chopped and Screwed)", "Garden Rush"] {
+            assert!(FLIP_MD.contains(said), "the page does not say {said}");
         }
     }
 
@@ -1648,7 +1848,7 @@ mod tests {
     }
 
     /// Every standalone "btw" (any case) in `text`, with what is around it: a word, not part of a name, a path, a host
-    /// or an identifier (`btw.bitwrap.io`, `css/beatscript.css`, `btw_...`, `data-beatscript`, `djapp_btw`, `#! btw 1` all pass).
+    /// or an identifier (`btw.example.org`, `css/beatscript.css`, `btw_...`, `data-beatscript`, `djapp_btw`, `#! btw 1` all pass).
     fn standalone_btw(where_: &str, text: &str) -> Vec<String> {
         let joined = |c: char| c.is_ascii_alphanumeric() || "_./:#$`'-".contains(c);
         let lower = text.to_ascii_lowercase();
@@ -1657,7 +1857,7 @@ mod tests {
             let before = text[..i].chars().next_back();
             let mut rest = text[i + 3..].chars();
             let after = rest.next();
-            // a following '.' joins only a host or a file name (btw.bitwrap.io, beatscript.css), not a sentence's end
+            // a following '.' joins only a host or a file name (btw.example.org, beatscript.css), not a sentence's end
             let after_joins = match after {
                 Some('.') => rest.next().is_some_and(|c| c.is_ascii_alphanumeric()),
                 a => a.is_some_and(joined),
@@ -1755,7 +1955,7 @@ mod tests {
         let d = Docs::new(Some(dir.clone()), src.is_dir().then_some(src.clone()), "https://beatscript.app");
         let ex = Examples { list: Vec::new(), text: HashMap::new() };
         let mut hits = Vec::new();
-        for path in ["/docs/", "/docs/cheatsheet", "/docs/language", "/docs/arrange", "/docs/api", "/schema", "/docs/open-data", "/grammar", AUTHORSHIP_PATH, "/phrasebook", FOUND_PATH, FORMS_PATH, RADIO_PATH, SDK_PATH, "/themes"] {
+        for path in ["/docs/", "/docs/start-here", "/docs/cheatsheet", "/docs/language", "/docs/arrange", "/docs/api", "/schema", "/docs/open-data", "/grammar", AUTHORSHIP_PATH, "/phrasebook", FOUND_PATH, FORMS_PATH, RADIO_PATH, SDK_PATH, "/themes"] {
             match d.answer(path, &ex) {
                 Some(Answer::Body(_, b, _, _)) => hits.extend(standalone_btw(path, &visible_html(&String::from_utf8_lossy(&b)))),
                 _ => assert!(path == "/docs/api" && !src.is_dir(), "{path} is not served"),
@@ -1779,7 +1979,7 @@ mod tests {
         assert_eq!(hits, Vec::<String>::new(), "say BeatScript where a person reads it (identifiers and code may keep btw)");
         // the check sees what it should, and leaves code and identifiers alone
         assert_eq!(standalone_btw("t", &visible_html("<title>btw</title><p>a <code>#! btw 1</code> line in <a href=\"/css/btw.css\">btw.css</a>, BTW.</p>")).len(), 2);
-        assert!(standalone_btw("t", &visible_md("the `btw` command, [a link](https://btw.bitwrap.io/x), data-btw\n```\nbtw jsonld\n```\n")).is_empty());
+        assert!(standalone_btw("t", &visible_md("the `btw` command, [a link](https://btw.example.org/x), data-btw\n```\nbtw jsonld\n```\n")).is_empty());
     }
 
     /// The language reference answers under its name before the rename, /docs/BTW.md, with the same bytes: the MCP

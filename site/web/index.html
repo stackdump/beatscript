@@ -30,29 +30,44 @@
       <select id="examples" aria-label="Examples"><option value="">examples</option></select>
     </label>
     <span class="spacer"></span>
+    <!-- the bar: generate and share (with the examples picker and the menu); on a narrow bar js/fit.js moves them to the menu -->
     <div class="tools" id="tools">
+    <button type="button" class="tb" id="btn-generate" title="Generate: a whole track from a genre and a seed, played at once; no model, no sign-in (G)" aria-expanded="false" aria-controls="drawer" aria-keyshortcuts="g"><span class="gl-ic" aria-hidden="true">✦</span><span class="lbl">generate</span></button>
     <button type="button" class="tb" id="btn-share" title="Share: a link that seals its own text"><span class="gl-ic" aria-hidden="true">↗</span><span class="lbl">share</span></button>
+    </div>
+    <button type="button" class="tb tb-menu" id="btn-menu" aria-expanded="false" aria-controls="tools-more" aria-haspopup="true" title="Menu: open, export, marks, sign in, the docs and the rest"><span class="gl-ic" aria-hidden="true">☰</span><span class="lbl-m">menu</span></button>
+    <!-- the menu: every other tool, in groups; its first group is the bar's tools that do not fit (js/fit.js moves them there) -->
+    <div class="tools-more" id="tools-more">
+    <div class="tm-group tm-bar" id="tools-moved"></div>
+    <div class="tm-group">
     <button type="button" class="tb" id="btn-open" title="Open a link or a CID"><span class="gl-ic" aria-hidden="true">⤓</span><span class="lbl">open</span></button>
     <button type="button" class="tb" id="btn-export" title="Export for a DAW: MIDI or stems"><span class="gl-ic" aria-hidden="true">⇩</span><span class="lbl">export</span></button>
-    <button type="button" class="tb" id="btn-generate" title="Generate: a whole track from a genre and a seed, no model, no sign-in (G)" aria-expanded="false" aria-controls="drawer" aria-keyshortcuts="g"><span class="gl-ic" aria-hidden="true">✦</span><span class="lbl">generate</span></button>
-    <button type="button" class="tb" id="btn-compose" title="Compose with a model (sign in)" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">✦</span><span class="lbl">compose</span></button>
-    <button type="button" class="tb" id="btn-mcp" title="MCP: let an assistant drive this page" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">⌘</span><span class="lbl">mcp</span></button>
+    <button type="button" class="tb" id="btn-marks" title="Drafts and marks: what you built and the spots you marked while listening" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">&#x2665;</span><span class="lbl">marks</span></button>
+    </div>
+    <div class="tm-group">
+    <button type="button" class="tb" id="btn-user" title="Sign in" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">◉</span><span class="lbl" id="user-lbl">sign in</span></button>
     <button type="button" class="tb" id="btn-phone" title="Mobile: connect the BeatScript app on your phone: scan this QR code" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">▯</span><span class="lbl">mobile</span></button>
     <button type="button" class="tb" id="btn-beta" hidden title="Join the Android beta of BeatScript" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">▸</span><span class="lbl">android beta</span></button>
-    <button type="button" class="tb" id="btn-marks" title="Drafts and marks: what you built and the spots you marked while listening" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">&#x2665;</span><span class="lbl">marks</span></button>
-    <a class="tb" id="lnk-docs" href="/docs/cheatsheet" target="_blank" rel="noopener" title="The language on one page, and the full docs (opens in a new tab)"><span class="gl-ic" aria-hidden="true">?</span><span class="lbl">docs</span></a>
-    <a class="tb" id="lnk-grammar" href="/grammar" target="_blank" rel="noopener" title="The grammar, every production as a railroad diagram (opens in a new tab)"><span class="gl-ic" aria-hidden="true">&#x2261;</span><span class="lbl">grammar</span></a>
-    <a class="tb" id="lnk-radio" href="/radio" title="Radio: endless stations, position N always the same track"><span class="gl-ic" aria-hidden="true">&#x25CE;</span><span class="lbl">radio</span></a>
-    <button type="button" class="tb" id="btn-user" title="Sign in" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">◉</span><span class="lbl" id="user-lbl">sign in</span></button>
     </div>
-    <button type="button" class="tb tb-menu" id="btn-menu" aria-expanded="false" aria-controls="tools-more" aria-haspopup="true" title="More: the tools that do not fit the bar"><span class="gl-ic" aria-hidden="true">☰</span><span class="lbl-m">menu</span></button>
-    <!-- the tools that do not fit the bar, moved here by js/fit.js lowest priority first (the same elements) -->
-    <div class="tools-more" id="tools-more"></div>
+    <div class="tm-group" role="group" aria-labelledby="tm-docs-h">
+    <span class="tm-h" id="tm-docs-h">docs</span>
+    <a class="tb" id="lnk-start" href="/docs/start-here" target="_blank" rel="noopener" title="Start here: from the first sound to your own track (opens in a new tab)"><span class="gl-ic" aria-hidden="true">&#x2192;</span><span class="lbl">start here</span></a>
+    <a class="tb" id="lnk-docs" href="/docs/cheatsheet" target="_blank" rel="noopener" title="The language on one page, and the full docs (opens in a new tab)"><span class="gl-ic" aria-hidden="true">?</span><span class="lbl">cheat sheet</span></a>
+    <a class="tb" id="lnk-grammar" href="/grammar" target="_blank" rel="noopener" title="The grammar, every production as a railroad diagram (opens in a new tab)"><span class="gl-ic" aria-hidden="true">&#x2261;</span><span class="lbl">grammar</span></a>
+    </div>
+    <div class="tm-group">
+    <a class="tb" id="lnk-radio" href="/radio" title="Radio: endless stations, position N always the same track"><span class="gl-ic" aria-hidden="true">&#x25CE;</span><span class="lbl">radio</span></a>
+    </div>
+    <div class="tm-group" role="group" aria-labelledby="tm-dev-h">
+    <span class="tm-h" id="tm-dev-h">for developers</span>
+    <button type="button" class="tb" id="btn-mcp" title="MCP: let an assistant drive this page" aria-expanded="false" aria-controls="drawer"><span class="gl-ic" aria-hidden="true">⌘</span><span class="lbl">mcp</span></button>
+    </div>
+    </div>
   </header>
 
   <div class="hdr" id="hdr">
     <span class="h-name" id="h-name" title="program name"></span>
-    <span class="h-sec" id="h-sec"><span class="h-arrow" aria-hidden="true">▸</span> <span id="h-sec-txt">not playing</span></span>
+    <span class="h-sec" id="h-sec"><span class="h-arrow" aria-hidden="true">▸</span> <span id="h-sec-txt">stopped</span></span>
     <span class="h-bar" id="h-bar" hidden></span>
     <span class="h-phrase" id="h-phrase" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
     <span class="h-gen" id="h-gen" hidden></span>
@@ -61,8 +76,11 @@
     <div class="seg view-seg" id="view-seg" role="group" aria-label="Editor view">
       <button type="button" id="view-code" aria-pressed="true" title="Code: the program as text">Code</button>
       <button type="button" id="view-blocks" aria-pressed="false" title="Blocks: the same program as pieces to drag and tap (the text and its CID stay the same)">Blocks</button>
+      <button type="button" id="view-timeline" aria-pressed="false" title="Timeline: the program's sections and lanes, and where it is playing (read-only)">Timeline</button>
     </div>
     <button type="button" class="tb tb-sm" id="btn-follow" aria-pressed="true" title="Follow: the editor scrolls with the song (L)"><span class="gl-ic" aria-hidden="true">⇣</span><span class="lbl">follow</span> <kbd>L</kbd></button>
+    <!-- back to the landing's player (js/landing.js); shown in the code view. On a phone only its glyph, so the row fits -->
+    <button type="button" class="tb tb-sm" id="btn-hide-code" hidden title="Hide the code and show the player" aria-label="Hide code"><span class="gl-ic" aria-hidden="true">✕</span><span class="lbl">hide code</span></button>
     <div class="h-prog" id="h-prog" aria-hidden="true"><i id="h-prog-fill"></i></div>
   </div>
 
@@ -71,6 +89,7 @@
   <main class="stage">
     <div class="ed" id="ed"><div class="ed-tools" id="ed-tools" role="toolbar" aria-label="Code"><button type="button" class="tb tb-sm" id="btn-fmt" title="Format: the canonical text (the code view's; Blocks always is)"><span class="gl-ic" aria-hidden="true">{ }</span><span class="lbl">fmt</span></button></div></div>
     <div class="blk" id="blk" hidden></div>
+    <div class="tl" id="tl" hidden></div>
     <p class="sr" id="blk-help">The program as blocks, one piece per statement. Drag a piece to move it: it snaps only where the grammar lets it go. Tap a drum step in a pattern's grid to turn it on or off; tap a step of a bass, melody, harmony or arp part to choose a rest, the key's root, a scale degree or a note, with a line saying where its pitch comes from. Tap a piece's text to edit it. Command or Control plus Enter evaluates, Command or Control plus Z undoes, the arrow keys pan, Command or Control plus plus or minus zooms. Pinch to zoom on a touch screen.</p>
     <p class="sr" id="ed-help">Edit the program. Command or Control plus Enter evaluates it, Escape or Command plus period stops it. Tab indents; press Escape and then Tab to leave the editor. With the caret on a number, a note or a chord numeral, Alt plus Up or Down arrow changes it by one step (with Shift, by ten), and Alt plus Page Up or Page Down moves both ends of a range; its new value is read out. With the caret on a reference (a gen call, a seed, a stored program's part or a template), Alt plus E shows or hides its expansion and Alt plus Shift plus E every reference's; Alt plus Enter lists copying it, ejecting it into local text and opening the whole.</p>
     <section class="problems" id="problems" aria-label="Problems">
@@ -91,21 +110,29 @@
     </button>
     <button type="button" class="tb tb-sm t-mark" id="btn-mark" hidden aria-label="Mark this" title="Mark this (M): keep this spot, the program and the bar, to change later. Menu › marks opens it in the editor."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.2 2.3 8.6A3.4 3.4 0 0 1 8 4a3.4 3.4 0 0 1 5.7 4.6z"/></svg></button>
     <span class="t-hint" id="t-hint"><kbd id="k-mod">⌘</kbd><kbd>↵</kbd> eval <kbd>Esc</kbd> stop</span>
-    <div class="seg" id="t-source" role="group" aria-label="Sound source">
-      <button type="button" aria-pressed="false" data-src="engine" id="src-engine" title="Live engine in this page: edits land on the next bar">engine</button>
-      <button type="button" aria-pressed="false" data-src="stream" id="src-stream" title="The server's render, streamed">stream</button>
-      <button type="button" aria-pressed="false" data-src="render" id="src-render" title="Render the whole track in this browser first, then play it as one audio file">render</button>
-    </div>
-    <label class="t-source-pick" id="t-source-pick"><span class="sr">Sound source</span>
-      <select id="t-source-sel" aria-label="Sound source"><option value="engine">engine</option><option value="stream">stream</option><option value="render">render</option></select>
-    </label>
     <span class="rd-ctl" id="rd-ctl" hidden>
       <button type="button" class="tb tb-sm rd-pause" id="rd-pause" aria-label="Pause" title="Pause the render"><svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10"/><rect x="9" y="3" width="3" height="10"/></svg><svg class="ic-resume" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg></button>
       <input type="range" class="rd-seek" id="rd-seek" min="0" max="1" step="0.01" value="0" aria-label="Position in the render">
       <label class="rd-loop" title="Loop the render"><input type="checkbox" id="rd-loop"> loop</label>
     </span>
+    <!-- the status is one word (playing, loading, stopped); what the sound is doing in detail is its title and the settings' line -->
     <span class="t-status" id="t-status" role="status"><i class="st-ic" aria-hidden="true"></i><span class="st-long" id="st-long"></span><span class="st-short" id="st-short"></span></span>
-    <button type="button" class="t-prob" id="t-prob" aria-expanded="false" aria-controls="pr-list" aria-label="Problems" title="Problems"><span class="pr-dot" id="t-prob-dot"></span><span class="t-prob-n" id="t-prob-n"></span></button>
+    <!-- the sound settings (a gear): where the sound comes from, auto by default (app.js sourcePref), and what it is doing -->
+    <span class="t-set-wrap" id="t-set-wrap">
+      <button type="button" class="tb tb-sm t-gear" id="btn-sound" aria-expanded="false" aria-controls="t-set" aria-label="Sound settings" title="Sound settings: where the sound comes from"><svg viewBox="0 0 16 16" aria-hidden="true"><mask id="gear-hole"><rect width="16" height="16" fill="#fff"/><circle cx="8" cy="8" r="2.1" fill="#000"/></mask><g mask="url(#gear-hole)"><circle cx="8" cy="8" r="4.9"/><rect x="6.8" y="0.9" width="2.4" height="14.2" rx="0.6"/><rect x="6.8" y="0.9" width="2.4" height="14.2" rx="0.6" transform="rotate(45 8 8)"/><rect x="6.8" y="0.9" width="2.4" height="14.2" rx="0.6" transform="rotate(90 8 8)"/><rect x="6.8" y="0.9" width="2.4" height="14.2" rx="0.6" transform="rotate(135 8 8)"/></g></svg></button>
+      <span class="t-set" id="t-set" role="group" aria-labelledby="t-set-h" hidden>
+        <span class="t-set-h" id="t-set-h">Sound source</span>
+        <span class="seg" id="t-source" role="group" aria-labelledby="t-set-h">
+          <button type="button" aria-pressed="true" data-src="auto" id="src-auto" title="Auto: a track starts on the server's stream (it starts sooner), an edit plays on the engine in this page (it lands on the next bar)">auto</button>
+          <button type="button" aria-pressed="false" data-src="engine" id="src-engine" title="Live engine in this page: edits land on the next bar">engine</button>
+          <button type="button" aria-pressed="false" data-src="stream" id="src-stream" title="The server's render, streamed">stream</button>
+          <button type="button" aria-pressed="false" data-src="render" id="src-render" title="Render the whole track in this browser first, then play it as one audio file">render</button>
+        </span>
+        <span class="t-set-note" id="t-src-note"></span>
+        <span class="t-detail" id="t-detail"></span>
+      </span>
+    </span>
+    <button type="button" class="t-prob" id="t-prob" hidden aria-expanded="false" aria-controls="pr-list" aria-label="Problems" title="Problems"><span class="pr-dot" id="t-prob-dot"></span><span class="t-prob-i" aria-hidden="true">ⓘ</span><span class="t-prob-n" id="t-prob-n"></span></button>
     <span class="spacer"></span>
     <span class="t-bpm" id="t-bpm" title="tempo"></span>
     <label class="t-level" title="Volume"><span class="lv-lbl" aria-hidden="true">Volume</span>

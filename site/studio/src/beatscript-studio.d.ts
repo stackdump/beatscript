@@ -40,8 +40,8 @@ export interface StudioReport {
   notes: StudioNote[];
   /** The names of the tools available here. */
   tools: string[];
-  /** The buttons shown: the toolbar's, and 'dictate' (in the compose panel) and 'speak' (on the status line) where the
-   *  dictation and tts capabilities resolved. */
+  /** The buttons shown: the toolbar's, and 'speak' (on the status line) where the
+   *  tts capability resolved. */
   buttons: string[];
   config: Record<string, unknown>;
   sec: string;

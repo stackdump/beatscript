@@ -29,6 +29,9 @@ use djhost::deck::offline::{arrangement_conductor, stand_on_start, ArrangeRender
 use djlive::ast::Deck;
 use djlive::compile::{Compiled, DeckIr};
 
+/// Spoken samples (`sample NAME from say`): their clips and their input strips (docs/beatscript/ext-say.md).
+#[path = "speech.rs"]
+pub mod speech;
 /// The browser engine's reading of the control calls (site/web/js/engine-calls.js `mapCall`), on this render's engine.
 #[path = "browser.rs"]
 pub mod browser;
@@ -407,6 +410,9 @@ pub struct Controls {
     pub browser: browser::Browser,
     /// Whether the Wheel is added to the master (the stems' passes leave it out of a deck's or a part's stem).
     pub wheel: bool,
+    /// The spoken samples' timelines, heard and the vocoder's (speech.rs), made before the first block: the engine gets their
+    /// input strips. None: the program has none, or this render does not play them.
+    pub speech: Option<(Vec<f32>, Vec<f32>)>,
 }
 
 /// The calls a render plays as calls ([`Move::Call`]): the nouns the arrangement format has no op for, which the browser's
@@ -445,6 +451,7 @@ fn heard(ctl: &djlive::compile::Control, moves: &djhost::offline_moves::ProgramM
             "mixer" => ["volume", "low", "mid", "high", "mute", "master", "crossfader", "gain", "filter"].iter().any(|k| p.get(k).is_some()),
             "deck" => matches!(action, Some("play" | "stop" | "pause")),
             "inserts" | "wheel" => true,
+            "speech" => cfg!(feature = "speech"),
             "fx" => browser::map_call("fx", p).ignored.is_none(),
             "vocoder" => browser::map_call("vocoder", p).ignored.is_none(),
             "moves" => moves.plays(&ctl.key),
@@ -481,7 +488,7 @@ impl Controls {
         let mut moves: Vec<(i64, u8, usize, Move)> = Vec::new();
         let browser = browser::Browser::new(sr);
         if c.controls.is_empty() {
-            return Controls { moves, next: 0, unheard: Vec::new(), macro_lines: BTreeMap::new(), bpm, sr, macros: Vec::new(), deferred: Vec::new(), perform: None, browser, wheel: true };
+            return Controls { moves, next: 0, unheard: Vec::new(), macro_lines: BTreeMap::new(), bpm, sr, macros: Vec::new(), deferred: Vec::new(), perform: None, browser, wheel: true, speech: None };
         }
         // the mixer and the transport, `duck` and `mix`: the arrangement's events, as the desktop's render makes them
         let (arr, left_out) = djhost::beatscript_render::control_events(c, bpm, beats, true);
@@ -534,7 +541,7 @@ impl Controls {
             let text = ctl.span.text(&c.source).lines().next().unwrap_or("").trim().to_string();
             macro_lines.insert(ctl.key.clone(), (line, text));
         }
-        Controls { moves, next: 0, unheard, macro_lines, bpm, sr, macros: Vec::new(), deferred: Vec::new(), perform, browser, wheel: true }
+        Controls { moves, next: 0, unheard, macro_lines, bpm, sr, macros: Vec::new(), deferred: Vec::new(), perform, browser, wheel: true, speech: None }
     }
 
     /// The dry stems' timeline (export.rs): only the moves that start or stop a deck are kept, so every note the mix plays is
@@ -912,6 +919,16 @@ pub fn render_compiled(c: &Compiled, check_ms: f64, o: &Options, pcm: &mut dyn W
     // the control lines: levels, mixer moves and ramps (the desktop's arrangement events), inserts and their ramps (the net)
     let mut ctls = Controls::new(c, plan.program_bars, sr);
     let mut notes = plan.notes.clone();
+    // the spoken samples: every clip made (or read from the cache) and laid out now, before the first block (speech.rs)
+    if !c.speech.is_empty() {
+        #[cfg(feature = "speech")]
+        {
+            let clips = speech::clips(c, o.sr).map_err(|m| RenderError::new("speech", m))?;
+            ctls.speech = Some(speech::timelines(c, f64::from(plan.program_bars) * 4.0, bpm, sr, want as usize, &clips));
+        }
+        #[cfg(not(feature = "speech"))]
+        notes.insert(0, format!("not in this render: {} spoken sample{} (`sample NAME from say`): this build has no speech model (beatscript-cli's `speech` feature)", c.speech.len(), if c.speech.len() == 1 { "" } else { "s" }));
+    }
     if !ctls.unheard.is_empty() {
         let n = ctls.unheard.len();
         let mut shown: Vec<String> = ctls.unheard.iter().take(3).cloned().collect();
@@ -985,10 +1002,17 @@ pub fn drive(c: &Compiled, plan: &Plan, sr: f64, want: i64, ctls: &mut Controls,
     let (decks, playing) = secs.start();
     let mut arr = Arrangement::new(bpm, decks, Vec::new());
     arr.start.playing = Some(playing);
+    if ctls.speech.is_some() {
+        for label in [speech::STRIP, speech::VOX_STRIP] {
+            arr.start.inputs.push(djengine::session::arrange_start::StartInput { label: label.to_string(), history_beats: None, file: None, file_start: 0 });
+        }
+    }
     let opts = ArrangeRenderOptions { sample_rate: sr, ..Default::default() };
     let mut cond = arrangement_conductor(&arr, &opts);
     d.built();
     let _refused = stand_on_start(&mut cond, &arr, None, None);
+    // the spoken samples' strips, fed a fixed lead ahead of the engine from here on
+    let mut speech = ctls.speech.take().map(|(dry, vox)| speech::Feeds::start(cond.engine_mut(), dry, vox, sr));
     // the first section's sounds, once its nets are in (the page's `sound` ops come after the loads they follow)
     for (deck, role, opt) in secs.start_sounds() {
         ctls.browser.sound(cond.engine_mut(), &deck, &role, &opt);
@@ -1035,6 +1059,9 @@ pub fn drive(c: &Compiled, plan: &Plan, sr: f64, want: i64, ctls: &mut Controls,
         }
         if let Some(f) = ctls.peek(frame, cond.engine()) {
             n = n.min((f - frame).max(1) as usize);
+        }
+        if let Some(f) = speech.as_mut() {
+            f.feed(n);
         }
         let (l, r) = cond.step_frames(n);
         if ctls.wheel && ctls.browser.wheel_used() {

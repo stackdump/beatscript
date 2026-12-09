@@ -65,14 +65,14 @@ export const SCHEMA = deepFreeze({
     features: {
       type: 'array',
       uniqueItems: true,
-      items: { enum: ['highlight', 'editor', 'mixer', 'knobs', 'download', 'share', 'compose'] },
-      description: 'What the surface shows. highlight: the program, highlighted, with Copy. editor: the text is editable and re-checked as it is typed (studio). mixer: deck levels and mutes. knobs: the program\'s control-deck knobs as sliders. download: save the .beatscript text and a WAV. share: the self-sealing link and the CID. compose: ask a model for a program or a change (needs the sample capability). Defaults by kind: player [share], studio [highlight, editor, share, download, compose], card [share], audio [download].',
+      items: { enum: ['highlight', 'editor', 'mixer', 'knobs', 'download', 'share'] },
+      description: 'What the surface shows. highlight: the program, highlighted, with Copy. editor: the text is editable and re-checked as it is typed (studio). mixer: deck levels and mutes. knobs: the program\'s control-deck knobs as sliders. download: save the .beatscript text and a WAV. share: the self-sealing link and the CID. Defaults by kind: player [share], studio [highlight, editor, share, download], card [share], audio [download].',
     },
     capabilities: {
       type: 'array',
       uniqueItems: true,
-      items: { enum: ['sample', 'mcp', 'db', 'downloads', 'room', 'dictation', 'tts'] },
-      description: 'Host capabilities to use when the host allows them (a Claude artifact\'s claude.use()); anything else works without them. sample: compose and repair ask Claude. mcp: store, share, render and queue through the viewer\'s BeatScript connector. db: a library of programs and playlists. downloads: save WAV and .beatscript. room: a live jam with everyone who has the page open. dictation: speak a compose prompt. tts: read the problems aloud. Defaults by kind: player [downloads], studio [sample, mcp, db, downloads], card and audio [].',
+      items: { enum: ['mcp', 'db', 'downloads', 'room', 'tts'] },
+      description: 'Host capabilities to use when the host allows them (a Claude artifact\'s claude.use()); anything else works without them. mcp: store, share, render and queue through the viewer\'s BeatScript connector. db: a library of programs and playlists. downloads: save WAV and .beatscript. room: a live jam with everyone who has the page open. tts: read the problems aloud. Defaults by kind: player [downloads], studio [mcp, db, downloads], card and audio [].',
     },
     theme: { enum: ['dark', 'light', 'auto'], default: 'dark', description: 'auto follows prefers-color-scheme.' },
     compact: { type: 'boolean', default: false, description: 'The small form: an 80-pixel player, a studio without the side panel.' },
@@ -107,7 +107,7 @@ const COUNT_DEFAULT = P.source.properties.count.default;
 // In FEATURES and CAPABILITIES order, as normalize gives them.
 const DEFAULTS = {
   player: { audio: 'live', features: ['share'], capabilities: ['downloads'] },
-  studio: { audio: 'live', features: ['highlight', 'editor', 'download', 'share', 'compose'], capabilities: ['sample', 'mcp', 'db', 'downloads'] },
+  studio: { audio: 'live', features: ['highlight', 'editor', 'download', 'share'], capabilities: ['mcp', 'db', 'downloads'] },
   card: { audio: 'url', features: ['share'], capabilities: [] },
   audio: { audio: 'inline', features: ['download'], capabilities: [] },
 };
@@ -485,8 +485,8 @@ export const NO_WASM_STUDIO = 'this page does not allow WebAssembly (\'wasm-unsa
  * capability is used): what is left is the text, shown (the player's highlight, uncoloured), edited and saved as .beatscript.
  */
 const ENGINELESS = { player: ['highlight'], studio: ['highlight', 'editor', 'download'] };
-/** The features only <beatscript-studio> has (the player has no editor, mixer, knobs or compose). */
-const STUDIO_ONLY = ['editor', 'mixer', 'knobs', 'compose'];
+/** The features only <beatscript-studio> has (the player has no editor, mixer or knobs). */
+const STUDIO_ONLY = ['editor', 'mixer', 'knobs'];
 const NOT_BUILT = new Map([['mixer', 'there is no mixer yet'], ['knobs', 'there are no knobs yet']]);
 
 /**
@@ -520,10 +520,6 @@ export function resolve(config, host = {}) {
       return false;
     }
     if (NOT_BUILT.has(f)) { note(f, 'unsupported', NOT_BUILT.get(f)); return false; }
-    if (f === 'compose' && !usable('sample')) {
-      note(f, 'unsupported', 'compose needs Claude: the sample capability in a Claude artifact');
-      return false;
-    }
     if (f === 'download' && !usable('downloads')) note(f, 'degraded', 'download falls back to a plain browser download');
     return true;
   });

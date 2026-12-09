@@ -74,6 +74,19 @@
     ]
   },
   {
+    "name": "trance-138-radio-edit",
+    "title": "trance 138, radio edit",
+    "description": "The trance-138 example arranged to open on its drop: kick, clap, sub bass, arp, pad and the lead from the first bar, then the breakdown, the drop again and the outro. The track a new visitor hears first.",
+    "bpm": 138,
+    "bars": 72,
+    "license": "CC0-1.0",
+    "tags": [
+      "trance",
+      "song",
+      "landing"
+    ]
+  },
+  {
     "name": "hand-dubstep-140-v2",
     "title": "hand-dubstep 140, v2",
     "description": "The first whole-track dubstep program, and the shortest one here: six sections in 64 bars. A riser opens over eight bars and lands on the drop; a wobble-lead bass sits under a filter that opens and shuts once a bar.",

@@ -42,8 +42,8 @@ versioned, the engine crates for a native app, and the language service outside 
 | `source.n` | 0 or more | `0` | with `station`: the position to start at |
 | `source.count` | 1 to 64 | `8` | with `station`: how many tracks to queue |
 | `audio` | `live`, `render`, `inline`, `url` | by kind | how it sounds |
-| `features` | `highlight`, `editor`, `mixer`, `knobs`, `download`, `share`, `compose` | by kind | what the surface shows |
-| `capabilities` | `sample`, `mcp`, `db`, `downloads`, `room`, `dictation`, `tts` | by kind | the host capabilities it may use, where the host allows them |
+| `features` | `highlight`, `editor`, `mixer`, `knobs`, `download`, `share` | by kind | what the surface shows |
+| `capabilities` | `mcp`, `db`, `downloads`, `room`, `tts` | by kind | the host capabilities it may use, where the host allows them |
 | `theme` | `dark`, `light`, `auto` | `dark` | `auto` follows the reader's colour scheme |
 | `compact` | `true`, `false` | `false` | the small form: an 80-pixel player, a studio without its side panel |
 | `width`, `height` | CSS pixels: width 80 to 4096, height 40 to 4096 | the surface's own | where the host needs a size: an iframe, oEmbed |
@@ -61,7 +61,7 @@ The three fields whose default depends on the kind:
 | kind | `audio` | `features` | `capabilities` |
 |---|---|---|---|
 | `player` | `live` | `share` | `downloads` |
-| `studio` | `live` | `highlight`, `editor`, `download`, `share`, `compose` | `sample`, `mcp`, `db`, `downloads` |
+| `studio` | `live` | `highlight`, `editor`, `download`, `share` | `mcp`, `db`, `downloads` |
 | `card` | `url` | `share` | none |
 | `audio` | `inline` | `download` | none |
 
@@ -72,11 +72,10 @@ What the values mean:
   no engine; a stored program only). `url`: the site's render by URL (an `<audio src>`, a feed's enclosure).
 - `features`. `highlight`: the program, coloured as the editor colours it, with Copy. `editor`: the text is editable
   and re-checked as it is typed. `mixer`: deck levels and mutes. `knobs`: the program's control-deck knobs as sliders.
-  `download`: save the `.beatscript` text and a WAV. `share`: the self-sealing link and the CID. `compose`: ask Claude for a
-  program or a change (it needs `sample`).
-- `capabilities`. `sample`: compose and repair ask Claude. `mcp`: store, render and queue through the viewer's
+  `download`: save the `.beatscript` text and a WAV. `share`: the self-sealing link and the CID.
+- `capabilities`. `mcp`: store, render and queue through the viewer's
   BeatScript connector. `db`: a private library of programs. `downloads`: save a WAV and the `.beatscript`. `room`: a live jam
-  with everyone who has the page open. `dictation`: speak a compose prompt. `tts`: read the problems aloud.
+  with everyone who has the page open. `tts`: read the problems aloud.
 
 ### Three ways to give it
 
@@ -91,7 +90,7 @@ As JSON in a child script, which needs no quoting:
 ```html
 <beatscript-studio>
   <script type="application/json" class="beatscript-config">
-    { "capabilities": ["sample", "mcp", "downloads"], "bridge": true }
+    { "capabilities": ["mcp", "downloads"], "bridge": true }
   </script>
   <script type="text/beatscript">
 tempo 120
@@ -133,7 +132,6 @@ clipboard, and which capabilities `claude.use()` grants (a capability with no an
 drops whatever the host cannot do and keeps a note for each change: what changed, whether it still `works`, is
 `degraded` or is `unsupported`, and a sentence that says so:
 
-- "compose needs Claude: the sample capability in a Claude artifact"
 - "the mcp capability is not available here"
 - "download falls back to a plain browser download"
 - "there are no knobs yet"
@@ -161,7 +159,7 @@ gives them beside its snippet.
 
 `<beatscript-studio>` offers its tools the way an MCP server does: each has a name, a title, a description, an input
 schema and annotations, and a call answers an MCP `CallToolResult` (`content`, `structuredContent`, `isError`). The
-page, the model through `sample`, or a parent frame can call them.
+page, an assistant over the bridge, or a parent frame can call them.
 
 The local tools run on the wasm engine in the page. They need no network, no sign-in and no capability, so they work
 offline. Their names and arguments are those of the site's MCP tools:
@@ -184,8 +182,6 @@ not, `why`:
 
 | tool | needs | what it does |
 |---|---|---|
-| `compose` | `sample` | ask Claude for a program or a change; the answer is checked here and its problems sent back at most twice |
-| `repair` | `sample` | send a program and its problems to Claude until it checks, at most twice |
 | `store` | `mcp` | store a program that checks, publicly, through the viewer's connector (its `share`) |
 | `render` | `mcp` | the site's render of a text or a CID (its `render`); a text is stored publicly to render it |
 | `queue` | `mcp` | the "up next" list on one of the viewer's BeatScript tabs (its `queue`) |
@@ -261,7 +257,6 @@ studio's defaults and a jam room, the Artifact tool's `capabilities` are:
 
 ```json
 {
-  "sample": {},
   "mcp": { "servers": [{ "server": "Beatscript", "tools": ["share", "render", "queue"] }] },
   "db": {},
   "user": {},
@@ -270,7 +265,7 @@ studio's defaults and a jam room, the Artifact tool's `capabilities` are:
 }
 ```
 
-`sample` lets compose and repair ask Claude. `mcp` names the viewer's BeatScript connector, "Beatscript", and the three
+`mcp` names the viewer's BeatScript connector, "Beatscript", and the three
 of its tools the studio calls. `db` keeps the library, and `user` says whose library it is. `downloads` saves files.
 `room` is the live jam: a jam is sent on the `program` topic, which this opens to the page's contributors (a topic that
 is not declared is for its editors only; viewers receive but do not send). Leave out what you do not want: the tools that need it then say they are not available, and the

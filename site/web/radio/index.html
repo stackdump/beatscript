@@ -30,6 +30,11 @@
 
 <section class="deck" id="deck" aria-label="Player">
   <div class="chrome-bar"><span class="chrome-title">BEATSCRIPT · RADIO</span><span class="chrome-led" id="p-led" aria-hidden="true"></span></div>
+  <div class="genre-bar" role="group" aria-label="Genre: pick one and it plays next, at the same position">
+    <label class="g-pick" for="p-genre" title="Pick a genre: the station changes to it at once, at the same position, with a bridge between"><span class="g-lbl">Genre</span><select id="p-genre" disabled></select></label>
+    <button type="button" class="pbtn g-lock lock" id="p-genre-lock" aria-pressed="false" aria-label="Lock genre" title="Lock genre: Scan and Next genre leave it alone"><span class="lock-ic" aria-hidden="true"></span></button>
+    <button type="button" class="pbtn g-next" id="p-genre-next" disabled aria-label="Next genre" title="Next genre"><span aria-hidden="true">⤮</span> next<span class="g-next-word">genre</span></button>
+  </div>
   <div class="deck-body">
     <div class="lcd" id="p-lcd">
       <div class="lcd-row lcd-top">
@@ -60,6 +65,7 @@
   <div class="peek-body">
     <textarea id="peek-text" spellcheck="false" autocomplete="off" aria-label="The playing program's text: edit it and apply to hear the change on the next bar"></textarea>
     <div class="peek-row">
+      <button type="button" class="pbtn" id="peek-expand" aria-pressed="false" disabled title="Show the program written out">show expanded</button>
       <button type="button" class="pbtn primary" id="peek-apply" title="Apply on the next bar (Ctrl/Cmd+Enter)">apply</button>
       <button type="button" class="pbtn" id="peek-revert" title="Back to the track as the station or the queue has it">back to station</button>
       <button type="button" class="pbtn" id="peek-keep" title="Keep your version: a link to it, and it goes on playing">keep my version</button>
@@ -73,15 +79,17 @@
   <div class="chrome-bar"><span class="chrome-title">PLAYLIST</span><span class="family" id="pl-family" title="The station: its genre, seed, step and forms"></span></div>
   <div class="plist-tools" role="group" aria-label="The station">
     <button type="button" class="pbtn" id="pl-like" title="More like this: the station one seed along, every other knob as it is">more like this</button>
-    <button type="button" class="pbtn" id="pl-scan" title="A notch along a knob that is not locked">scan</button>
-    <label class="gsel" title="Retune the station to another genre: the position stays">genre <select id="pl-genre" aria-label="Genre" disabled></select></label>
+    <button type="button" class="pbtn" id="pl-scan" title="Scan nearby: the station next door, a notch along a knob that is not locked (seed, step, forms, tempo, key or length; never the genre)">scan nearby</button>
     <span class="locks" id="pl-locks" role="group" aria-label="Locks"></span>
   </div>
   <div class="plist-head" aria-hidden="true"><span class="c-n">#</span><span class="c-t">title</span><span class="c-g">genre</span><span class="c-b">bpm</span><span class="c-d">time</span><span class="c-r">render</span><span class="c-s">from</span></div>
   <ol class="rows" id="pl-rows" role="listbox" aria-label="Playlist: up next, then the station" aria-describedby="pl-help" tabindex="0"></ol>
   <p class="sr" id="pl-help">Arrow keys choose a row, Enter plays it, Delete removes a queued row, Alt with an arrow moves it.</p>
   <div class="plist-foot">
-    <form class="add" id="pl-add"><input type="text" id="pl-add-in" placeholder="add a CID, a share link or an example" autocomplete="off" spellcheck="false" aria-label="Add to the queue: a CID, a share link or an example name"><button type="submit" class="pbtn">+ add</button></form>
+    <details class="pl-more" id="pl-more">
+      <summary class="pbtn" title="Show each row's render and where it plays from, the forms, and a box to add a track by CID, share link or example name">details</summary>
+      <form class="add" id="pl-add"><input type="text" id="pl-add-in" placeholder="add a CID, a share link or an example" autocomplete="off" spellcheck="false" aria-label="Add to the queue: a CID, a share link or an example name"><button type="submit" class="pbtn">+ add</button></form>
+    </details>
     <span class="foot-btns"><button type="button" class="pbtn" id="pl-up" aria-label="Move the chosen row up">▲</button><button type="button" class="pbtn" id="pl-down" aria-label="Move the chosen row down">▼</button><button type="button" class="pbtn" id="pl-rm" aria-label="Remove the chosen row">− rem</button><button type="button" class="pbtn" id="pl-clear">clear queue</button></span>
     <span class="pl-total" id="pl-total"></span>
   </div>
@@ -90,7 +98,7 @@
 
 <details class="tuner fold">
   <summary><span id="r-tune-h">Tune the station</span></summary>
-  <p class="note">Set a knob and press Tune, or turn one a notch with − and +. A lock holds a knob where it is: Scan and the notches leave it alone. Whatever you turn, the position stays.</p>
+  <p class="note">The genre changes as soon as you pick one, here or at the top of the player. For the other knobs, set one and press Tune, or turn it a notch with − and +. A lock holds a knob where it is: Scan, Next genre and the notches leave it alone. Whatever you turn, the position stays.</p>
   <div class="pos" role="group" aria-label="Position">
     <label class="pos-n">Position <input type="number" id="r-n" min="0" step="1" value="0" inputmode="numeric"></label>
     <label class="check"><input type="checkbox" id="r-segues" checked> <span>segues between tracks</span></label>

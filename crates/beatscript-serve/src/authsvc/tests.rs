@@ -23,7 +23,7 @@ fn harness_with(public_url: &str, alt: &str) -> H {
         secret_env: "0123456789abcdef0123456789abcdef".into(),
         public_url: public_url.into(),
         alt_origins: alt.into(),
-        legacy_hosts: "btw.bitwrap.io".into(),
+        legacy_hosts: "legacy.example".into(),
         now: Box::new(move || UNIX_EPOCH + Duration::from_millis(c.load(Ordering::SeqCst) as u64)),
     })
     .unwrap();
@@ -31,7 +31,7 @@ fn harness_with(public_url: &str, alt: &str) -> H {
 }
 
 fn harness() -> H {
-    harness_with("https://btw.bitwrap.io", "")
+    harness_with("https://beatscript.app", "")
 }
 
 impl H {
@@ -101,7 +101,7 @@ fn login_eth(h: &H, seed: u8) -> (String, String) {
 fn challenge_shape() {
     let h = harness();
     let (n, m, e) = h.challenge();
-    assert_eq!(m, format!("btw.bitwrap.io sign-in\nnonce: {n}\nissued: 2026-11-17T12:00:00Z\nexpires: 2026-11-17T12:05:00Z"));
+    assert_eq!(m, format!("beatscript.app sign-in\nnonce: {n}\nissued: 2026-11-17T12:00:00Z\nexpires: 2026-11-17T12:05:00Z"));
     assert_eq!(e, "2026-11-17T12:05:00Z");
     assert_eq!(n.len(), 32);
     assert_ne!(h.challenge().0, n, "nonces repeat");
@@ -357,14 +357,14 @@ fn cross_site_requests_are_refused() {
     let (st, _, c, _) = parts(h.svc.login(&evil, "ip", &login_body("ed25519", &p, &ed_sign(&k, &m), &n)));
     assert_eq!((st, c.len()), (403, 0));
     // the refusal comes first: the nonce is not burned
-    let same = hdrs(&[("origin", "https://btw.bitwrap.io")]);
+    let same = hdrs(&[("origin", "https://beatscript.app")]);
     let (st, _, c, _) = parts(h.svc.login(&same, "ip", &login_body("ed25519", &p, &ed_sign(&k, &m), &n)));
     assert_eq!(st, 200);
     let ck = session(&c).unwrap();
     for mods in [
         vec![("origin", "null")],
-        vec![("origin", "https://beats.bitwrap.io")],
-        vec![("origin", "https://btw.bitwrap.io:8443")],
+        vec![("origin", "https://other.example")],
+        vec![("origin", "https://beatscript.app:8443")],
         vec![("sec-fetch-site", "cross-site")],
         vec![("sec-fetch-site", "same-site")],
         vec![("origin", "::::")],
@@ -388,7 +388,7 @@ fn cross_site_requests_are_refused() {
     }
     assert_eq!(h.svc.token_count(&format!("ed25519:{p}")), 0, "a cross-site request minted a token");
     for mods in [
-        vec![("origin", "https://btw.bitwrap.io")],
+        vec![("origin", "https://beatscript.app")],
         vec![("origin", "http://example.com")],
         vec![("sec-fetch-site", "same-origin")],
         vec![],
@@ -410,7 +410,7 @@ fn alt_origins_pass_legacy_hosts_do_not() {
     let h = harness_with("https://beatscript.app", "https://beatscript.example/, junk");
     assert!(!h.svc.cross_site(&hdrs(&[("origin", "https://BeatScript.example")])));
     assert!(!h.svc.cross_site(&hdrs(&[("origin", "https://beatscript.app")])));
-    assert!(h.svc.cross_site(&hdrs(&[("origin", "https://btw.bitwrap.io")])));
+    assert!(h.svc.cross_site(&hdrs(&[("origin", "https://legacy.example")])));
 }
 
 /// sec1_test.go TestTokenStoreFailureDoesNotEchoThePath.
@@ -480,7 +480,7 @@ fn require_user_answers_go_401() {
     let r = h.svc.require_user(&HeaderMap::new()).unwrap_err();
     let (st, e, _, v) = parts(Reply::Raw(r));
     assert_eq!((st, e.as_str()), (401, "auth_required"));
-    assert_eq!(v["error"]["message"], "authentication required: sign in at https://btw.bitwrap.io (wallet or browser key), press \"MCP token\", and send it as `Authorization: Bearer btw_…`");
+    assert_eq!(v["error"]["message"], "authentication required: sign in at https://beatscript.app (wallet or browser key), press \"MCP token\", and send it as `Authorization: Bearer btw_…`");
     let (a, ck) = login_eth(&h, 80);
     assert_eq!(h.svc.require_user(&with_cookie(&ck)).unwrap().id, format!("eip155:{a}"));
     assert_eq!(h.svc.require_caller(&with_cookie(&ck), "PUT", "/x", b"").unwrap().uid, format!("eip155:{a}"));

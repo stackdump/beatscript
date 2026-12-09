@@ -41,9 +41,10 @@ pub fn rehome(iri: &str) -> std::borrow::Cow<'_, str> {
         None => std::borrow::Cow::Borrowed(iri),
     }
 }
-/// The `djrust:` prefix of the published v1 `@context` ([`CONTEXT_URL`]), kept as it was because v1 is immutable. No
+/// The `djrust:` prefix of the published v1 `@context` ([`CONTEXT_URL`]). It named a namespace under the site's old host
+/// until 2026-12-05, when it moved under beatscript.app (beatscript.app is the only host); v1 is otherwise unchanged. No
 /// document names v1 now: their properties are the BeatScript context's `bs:` terms ([`DOCUMENT_CONTEXT_URL`]).
-const DJRUST_NS: &str = "https://beats.bitwrap.io/ns/djrust#";
+const DJRUST_NS: &str = "https://beatscript.app/ns/djrust#";
 /// The class of a Euclidean rhythm, as the published ontology names it.
 pub const EUCLID_CLASS: &str = "https://beatscript.app/ontology/ns#EuclideanRhythm";
 

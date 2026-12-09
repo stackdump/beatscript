@@ -23,7 +23,7 @@ test('the text is cleaned as the server cleans it', () => {
 test('the signed message is five fixed lines and binds the kind, the cid, the time and the text', async () => {
   const m = await feedbackMessage({ kind: 'bug', cid: undefined, ts: 5, text: 'hi' });
   const sha = crypto.createHash('sha256').update('hi').digest('hex');
-  assert.equal(m, `beatscript.app feedback v1\nkind: bug\ncid: -\nts: 5\ntext-sha256: ${sha}`);
+  assert.equal(m, `beatscript feedback v1\nkind: bug\ncid: -\nts: 5\ntext-sha256: ${sha}`);
   assert.notEqual(await feedbackMessage({ kind: 'bug', cid: 'zQ', ts: 5, text: 'hi' }), m);
 });
 

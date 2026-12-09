@@ -52,6 +52,8 @@ const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// The share page's styles, served at `/card/card.css` (the site's CSP is `style-src 'self'`: no inline `<style>`).
 const CARD_CSS: &str = include_str!("cards/card.css");
+/// An album page's cover script (cards/album.js): each track's waveform from its render, drawn in the album's order.
+const ALBUM_JS: &str = include_str!("cards/album.js");
 const GO_JS: &str = "(function () {\n  var a = document.getElementById('open');\n  var h = a && a.getAttribute('href');\n  if (h) { location.replace(h); }\n})();\n";
 
 // ---------- errors as Go's card service and server answer them ----------
@@ -265,6 +267,8 @@ struct Report {
     seconds: Option<f64>,
     song_bars: i64,
     sections: Vec<Section>,
+    /// An album's `album` object (djlive::album): its head, tracks and their provenance. None for any other program.
+    album: Option<Value>,
 }
 
 impl Report {
@@ -283,6 +287,7 @@ impl Report {
                 .as_array()
                 .map(|a| a.iter().map(|s| Section { name: s["name"].as_str().unwrap_or("").into(), start: s["start"].as_i64().unwrap_or(0), bars: s["bars"].as_i64().unwrap_or(0) }).collect())
                 .unwrap_or_default(),
+            album: v.get("album").filter(|a| a.is_object()).cloned(),
         }
     }
 }
@@ -885,7 +890,7 @@ fn generic_content(site: &str) -> Content {
 /// the rights terms too), its types in that vocabulary, its IRI `https://beatscript.app/p/<cid>`, and its parent by CID
 /// (`forkedFrom`, as the program block says it) and by IRI (`isBasedOn`). BeatScript data lives on beatscript.app only
 /// (2026-11-22): until then a BeatScript 1 program's document named the first context, the djrust: types and an IRI
-/// under beats.bitwrap.io. The CID is the text's, so no CID moved with it; `cid` says which text the document is of.
+/// under the site's old host. The CID is the text's, so no CID moved with it; `cid` says which text the document is of.
 fn ld_document(origin: &str, p: &Prog) -> Value {
     let r = p.report.clone().unwrap();
     // keys in sorted order: encoding/json writes a map sorted
@@ -941,6 +946,177 @@ fn ld_document(origin: &str, p: &Prog) -> Value {
     }
     d.insert("usageInfo", json!(beatscript_serve::rights::url(origin)));
     Value::Object(d.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+/// What the store records of a track of an album, for its provenance: (made by, how that is known, the facts), each fact
+/// with how it is known (`record`: the store's file says so; `claim`: a field a person filled in, which proves nothing about
+/// who wrote it). A track not stored here (an example, or not here at all) has no record beyond the album's own.
+fn track_record(store: &crate::store::Store, t: &Value) -> (String, &'static str, Vec<Value>) {
+    let cid = t["cid"].as_str().unwrap_or("");
+    let by = t["made"]["by"].as_str().unwrap_or("unknown").to_string();
+    let mut facts = Vec::new();
+    if by == "generator" {
+        return (by, "derived", facts);
+    }
+    if store.is_example(cid) {
+        facts.push(json!({"fact": "an example of this site", "how": "record"}));
+        return ("unknown".into(), "unknown", facts);
+    }
+    let Some(m) = store.file_meta(cid) else { return (by, "unknown", facts) };
+    let s = |k: &str| m.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
+    if let Some(d) = s("created") {
+        facts.push(json!({"fact": "stored", "value": d, "how": "record"}));
+    }
+    if let Some(f) = s("forked_from") {
+        facts.push(json!({"fact": "forked from", "value": f, "how": "record"}));
+    }
+    if let Some(a) = s("author") {
+        facts.push(json!({"fact": "author", "value": a, "how": "claim"}));
+    }
+    for c in m.get("credits").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).filter(|c| !c.trim().is_empty()) {
+        facts.push(json!({"fact": "credit", "value": c, "how": "claim"}));
+    }
+    let model = s("composed_by");
+    if let Some(mo) = &model {
+        facts.push(json!({"fact": "composed by", "value": mo, "how": "record"}));
+    }
+    // a model composed it (the store's compose flow recorded which); a fork of a model's or a generator's program that no
+    // model composed is mixed; an author or a credit is a person's claim; else nothing says
+    let parent_made = s("forked_from").and_then(|f| store.file_meta(&f)).map(|pm| pm.get("composed_by").and_then(Value::as_str).is_some_and(|v| !v.trim().is_empty()));
+    let (by, how) = if model.is_some() {
+        ("model", "record")
+    } else if parent_made == Some(true) {
+        ("mixed", "record")
+    } else if s("author").is_some() || facts.iter().any(|f| f["fact"] == "credit") {
+        ("person", "claim")
+    } else {
+        ("unknown", "unknown")
+    };
+    (by.into(), how, facts)
+}
+
+/// An album's JSON-LD on top of its program document: schema.org MusicAlbum (its name, `byArtist`, `description`,
+/// `numTracks` and `track` as an ordered ItemList), each track with its CID, licence, note and provenance in PROV terms
+/// (`prov:wasDerivedFrom`, `prov:wasAttributedTo`, `prov:wasGeneratedBy`) where they fit, and every fact also listed in
+/// `provenance` with how it is known: derived, record, claim, unknown.
+fn album_ld(d: &mut serde_json::Map<String, Value>, a: &Value, store: &crate::store::Store) {
+    const PROV: &str = "http://www.w3.org/ns/prov#";
+    d.insert("@type".into(), json!(["Program", "MusicAlbum"]));
+    if let Some(t) = a["title"].as_str() {
+        d.insert("name".into(), json!(t));
+    }
+    if let Some(by) = a["artist"].as_str() {
+        d.insert("byArtist".into(), json!({"@type": "MusicGroup", "name": by}));
+    }
+    if let Some(n) = a["note"].as_str() {
+        d.insert("description".into(), json!(n));
+    }
+    let tracks = a["tracks"].as_array().cloned().unwrap_or_default();
+    d.insert("numTracks".into(), json!(tracks.len()));
+    let mut items = Vec::new();
+    for t in &tracks {
+        let cid = t["cid"].as_str().unwrap_or("");
+        let mut it = serde_json::Map::new();
+        it.insert("@id".into(), json!(program_iri(cid)));
+        it.insert("@type".into(), json!(["Program", "MusicComposition"]));
+        it.insert("identifier".into(), json!(cid));
+        if let Some(n) = t["title"].as_str() {
+            it.insert("name".into(), json!(n));
+        }
+        if let Some(n) = t["note"].as_str() {
+            it.insert("description".into(), json!(n));
+        }
+        let lic = t["license"]["id"].as_str();
+        if let Some(u) = lic.and_then(djlive::progld::license_iri) {
+            it.insert("license".into(), json!(u));
+        }
+        let (by, how, mut facts) = track_record(store, t);
+        facts.insert(0, json!({"fact": "version", "value": cid, "how": "derived"}));
+        facts.push(json!({"fact": "licence", "value": lic.unwrap_or("unknown"), "how": t["license"]["how"].as_str().unwrap_or("unknown")}));
+        facts.push(json!({"fact": "made by", "value": by, "how": how}));
+        if let Some(call) = t["made"]["call"].as_str() {
+            it.insert(format!("{PROV}wasGeneratedBy"), json!({"@type": "SoftwareApplication", "name": t["made"]["generator"].as_str().unwrap_or("generator"), "description": call}));
+        }
+        for f in &facts {
+            match (f["fact"].as_str(), f["value"].as_str()) {
+                (Some("forked from"), Some(v)) => {
+                    it.insert(format!("{PROV}wasDerivedFrom"), json!({"@id": program_iri(v)}));
+                }
+                (Some("author"), Some(v)) => {
+                    it.insert(format!("{PROV}wasAttributedTo"), json!({"name": v, "description": "a claim: the key or name that shared it"}));
+                }
+                (Some("stored"), Some(v)) => {
+                    it.insert("dateCreated".into(), json!(v));
+                }
+                _ => {}
+            }
+        }
+        for s in t["sources"].as_array().into_iter().flatten() {
+            facts.push(json!({"fact": format!("source ({})", s["kind"].as_str().unwrap_or("?")), "value": s["name"], "license": s["license"], "how": "derived"}));
+        }
+        if t["here"] == false {
+            facts.push(json!({"fact": "here", "value": "not on this site", "how": "record"}));
+        }
+        it.insert("provenance".into(), Value::Array(facts));
+        items.push(json!({"@type": "ListItem", "position": t["n"], "item": Value::Object(it)}));
+    }
+    d.insert("track".into(), json!({"@type": "ItemList", "itemListOrder": "https://schema.org/ItemListOrderAscending", "numberOfItems": tracks.len(), "itemListElement": items}));
+    d.insert("licenses".into(), a["licenses"].clone());
+    // the album's own lineage, as its text claims it (`#! forked-from:` of an earlier version)
+    for c in a["claims"].as_array().into_iter().flatten() {
+        if c["key"] == "forked-from" {
+            if let Some(v) = c["value"].as_str() {
+                d.insert(format!("{PROV}wasRevisionOf"), json!({"@id": program_iri(v), "description": "a claim of the album's text"}));
+            }
+        }
+    }
+}
+
+/// The album section of a page (its cover drawn from the tracks' renders by /card/album.js, its note, its tracks with what is
+/// known of each and how), and the page stays: the album script in place of the hop into the editor.
+fn with_album(html: &str, a: &Value, ld: &serde_json::Map<String, Value>) -> String {
+    let e = |v: &Value| esc(v.as_str().unwrap_or(""));
+    let tracks = a["tracks"].as_array().cloned().unwrap_or_default();
+    let cids: Vec<&str> = tracks.iter().filter(|t| t["here"] == true).filter_map(|t| t["cid"].as_str()).collect();
+    let mut s = String::from("<section class=\"album\">\n");
+    s.push_str(&format!("<canvas id=\"album-cover\" width=\"600\" height=\"600\" data-cids=\"{}\" aria-label=\"the cover: each track's waveform, in order\"></canvas>\n", esc(&cids.join(" "))));
+    s.push_str(&format!("<h2>{}</h2>\n", e(&a["title"])));
+    if a["artist"].is_string() {
+        s.push_str(&format!("<p>by {}</p>\n", e(&a["artist"])));
+    }
+    if a["note"].is_string() {
+        s.push_str(&format!("<p>{}</p>\n", e(&a["note"])));
+    }
+    let items = ld.get("track").and_then(|t| t.get("itemListElement")).and_then(Value::as_array).cloned().unwrap_or_default();
+    s.push_str("<ol class=\"tracks\">\n");
+    for (t, li) in tracks.iter().zip(items.iter()) {
+        let cid = t["cid"].as_str().unwrap_or("");
+        let title = t["title"].as_str().map(esc).unwrap_or_else(|| esc(&lex::short_cid(cid)));
+        s.push_str(&format!("<li><a href=\"/p/{}\">{title}</a>", esc_url(cid)));
+        if t["note"].is_string() {
+            s.push_str(&format!(" <span>{}</span>", e(&t["note"])));
+        }
+        let facts: Vec<String> = li["item"]["provenance"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|f| f["fact"] != "version")
+            .map(|f| {
+                let v = match &f["value"] {
+                    Value::String(v) => v.clone(),
+                    Value::Null => String::new(),
+                    o => o.to_string(),
+                };
+                format!("<b>{}</b> {} ({})", esc(f["fact"].as_str().unwrap_or("")), esc(&v), esc(f["how"].as_str().unwrap_or("")))
+            })
+            .collect();
+        s.push_str(&format!("<span class=\"facts\">{}</span></li>\n", facts.join(" · ")));
+    }
+    s.push_str("</ol>\n");
+    let lic: Vec<String> = a["licenses"].as_array().into_iter().flatten().filter_map(Value::as_str).map(esc).collect();
+    s.push_str(&format!("<p>Licences of the tracks: {}{}</p>\n", lic.join(", "), if lic.len() > 1 { " (mixed: each track keeps its own)" } else { "" }));
+    s.push_str("</section>\n");
+    html.replacen("</main>", &format!("{s}</main>"), 1).replacen("<script src=\"/card/go.js\" defer></script>", "<script src=\"/card/album.js\" defer></script>", 1)
 }
 
 /// A program's IRI in its JSON-LD document (`@id`, and `isBasedOn` of its forks): its page, the same name the program
@@ -1234,6 +1410,12 @@ async fn serve_card(State(c): State<Arc<Cards>>, req: Request) -> Response<Body>
         h.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=86400"));
         return written(req.method(), h, CARD_CSS.as_bytes().to_vec());
     }
+    if name == "album.js" {
+        let mut h = HeaderMap::new();
+        h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/javascript; charset=utf-8"));
+        h.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=86400"));
+        return written(req.method(), h, ALBUM_JS.as_bytes().to_vec());
+    }
     if name == "go.js" {
         let mut h = HeaderMap::new();
         h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/javascript; charset=utf-8"));
@@ -1364,6 +1546,15 @@ async fn serve_page(State(c): State<Arc<Cards>>, req: Request) -> Response<Body>
                 d.open = format!("/#{}", p.cid);
             }
             doc = Some(ld_document(&origin, &p));
+            // an album is a schema.org MusicAlbum, with each track's provenance (album_ld)
+            if let (Some(a), Some(Value::Object(m))) = (p.report.as_ref().and_then(|r| r.album.clone()), doc.as_mut()) {
+                album_ld(m, &a, &c.app.store);
+                d.og_type = "music.album";
+                d.title = a["title"].as_str().map_or(d.title.clone(), |t| lex::clean_text(t, 120));
+                if let Some(n) = a["note"].as_str() {
+                    d.desc = lex::clean_text(n, 200);
+                }
+            }
             d.alternates = Some(alternates_html(&origin, &p.cid, &p.meta.license));
             // a program that embeds says so (oEmbed discovery: cards/embed.rs)
             if embed::embeddable(&p) {
@@ -1446,6 +1637,10 @@ async fn serve_page(State(c): State<Arc<Cards>>, req: Request) -> Response<Body>
         h.insert(header::LINK, HeaderValue::from_str(&format!("<{origin}/c/{}.jsonld>; rel=\"describedby\"; type=\"application/ld+json\", {}", p.cid, alternates_link(&origin, &p.cid))).unwrap());
     }
     let mut html = page_html(&d);
+    // an album's page is the album: its cover, notes and tracks, and it stays (no hop into the editor)
+    if let (Some(Value::Object(ld)), Some(a)) = (&doc, p.report.as_ref().and_then(|r| r.album.as_ref())) {
+        html = with_album(&html, a, ld);
+    }
     // a public program's page names its forks and links its family tree (beatscript_serve::lineage)
     if let (Some(_), Some(l)) = (&doc, beatscript_serve::lineage::installed()) {
         let cid = p.cid.clone();
@@ -1629,6 +1824,7 @@ fn go_check_report(v: &Value) -> Value {
     m.insert("uses_assets".into(), json!(v["uses_assets"] == true));
     m.insert("restricted".into(), json!(v["restricted"] == true));
     m.insert("seconds".into(), num(&v["seconds"]));
+    crate::public::album(&mut m, v);
     Value::Object(m)
 }
 
@@ -1942,7 +2138,8 @@ mod tests {
     }
 
     /// The perceptual parity rule of bench/contract.py (PNG_MEAN 0.15, PNG_BIG 0.0005), against Go's own generic card
-    /// (btwsite/testdata/cards/samples/, drawn by the Go card tests under the site name "btw.bitwrap.io").
+    /// (btwsite/testdata/cards/samples/, drawn by the Go card tests under the site's old name). The name below is the text
+    /// baked into those golden pixels, so the same text is drawn here: a fixture, not a host anything answers for.
     #[test]
     fn generic_card_matches_go_perceptually() {
         for (v, go) in [(Variant::Wide, &include_bytes!("../testdata/cards/default.png")[..]), (Variant::Square, &include_bytes!("../testdata/cards/default.square.png")[..])] {
@@ -2150,6 +2347,51 @@ mod tests {
         assert!(a.contains(r#"<link rel="license" href="https://creativecommons.org/licenses/by/4.0/">"#));
         assert!(alternates_html("https://beatscript.app", "zX", "").contains("publicdomain/zero/1.0/"));
         assert!(alternates_html("https://beatscript.app", "zX", "all-rights-reserved").contains("rightsstatements.org/vocab/InC/1.0/"));
+    }
+
+    /// An album's JSON-LD is a schema.org MusicAlbum whose tracks are an ordered ItemList, each with its provenance marked
+    /// how it is known (a stored record's model is a record, an author a claim, a forked-from a prov:wasDerivedFrom), and its
+    /// page has the album section and the cover script in place of the hop into the editor.
+    #[test]
+    fn an_album_is_a_music_album_with_each_tracks_provenance() {
+        let d = tempfile::tempdir().unwrap();
+        let (st, _) = crate::store::Store::open(d.path(), None, false).unwrap();
+        let (a1, a2, a3) = ("z4EBG9jTrackXAAAAAAAAA1", "z4EBG9jTrackXAAAAAAAAA2", "z4EBG9jParentAAAAAAAAA");
+        let put = |cid: &str, meta: Value| std::fs::write(d.path().join(format!("{cid}.json")), json!({"cid": cid, "text": "", "meta": meta}).to_string()).unwrap();
+        put(a1, json!({"license": "CC0-1.0", "visibility": "public", "composed_by": "a model", "created": "2026-12-01T00:00:00Z"}));
+        put(a2, json!({"license": "CC-BY-4.0", "visibility": "public", "author": "ann", "forked_from": a3, "created": "2026-12-02T00:00:00Z"}));
+        put(a3, json!({"license": "CC0-1.0", "visibility": "public", "composed_by": "a model"}));
+        let album = json!({"title": "First Light", "artist": "Night Bus", "note": "two tracks", "licenses": ["CC-BY-4.0", "CC0-1.0"],
+            "claims": [{"key": "forked-from", "value": "z4EBG9jOlderAlbum", "how": "claim"}],
+            "tracks": [
+                {"n": 1, "cid": a1, "title": "one", "note": "the first", "here": true, "made": {"by": "unknown", "how": "unknown"}, "license": {"id": "CC0-1.0", "how": "record"}, "sources": []},
+                {"n": 2, "cid": a2, "title": "two <b>", "here": true, "made": {"by": "unknown", "how": "unknown"}, "license": {"id": "CC-BY-4.0", "how": "record"}, "sources": [{"kind": "voice", "name": "klatt", "license": "CC0-1.0"}]},
+            ]});
+        let mut m = Map::new();
+        album_ld(&mut m, &album, &st);
+        assert_eq!(m["@type"], json!(["Program", "MusicAlbum"]));
+        assert_eq!(m["byArtist"]["name"], "Night Bus");
+        assert_eq!(m["numTracks"], 2);
+        assert_eq!(m["http://www.w3.org/ns/prov#wasRevisionOf"]["@id"], json!(program_iri("z4EBG9jOlderAlbum")));
+        let items = m["track"]["itemListElement"].as_array().unwrap();
+        assert_eq!(items[0]["position"], 1);
+        let fact = |i: usize, f: &str| items[i]["item"]["provenance"].as_array().unwrap().iter().find(|x| x["fact"] == f).cloned().unwrap_or(Value::Null);
+        assert_eq!(fact(0, "made by"), json!({"fact": "made by", "value": "model", "how": "record"}));
+        assert_eq!(fact(0, "version")["value"], a1);
+        assert_eq!(fact(1, "made by")["value"], "mixed", "a fork of a model's program that no model composed");
+        assert_eq!(fact(1, "author")["how"], "claim", "an author field is a claim, not proof");
+        assert_eq!(items[1]["item"]["http://www.w3.org/ns/prov#wasDerivedFrom"]["@id"], json!(program_iri(a3)));
+        assert_eq!(items[1]["item"]["dateCreated"], "2026-12-02T00:00:00Z");
+        assert_eq!(items[0]["item"]["description"], "the first");
+        // an unknown track stays unknown
+        let lone = json!({"n": 1, "cid": "z4EBG9jNotStoredHere", "here": false, "made": {"by": "unknown", "how": "unknown"}, "license": {"id": null, "how": "unknown"}});
+        assert_eq!(track_record(&st, &lone).0, "unknown");
+        let page = "<main>\n</main>\n<script src=\"/card/go.js\" defer></script>";
+        let html = with_album(page, &album, &m);
+        assert!(html.contains("<canvas id=\"album-cover\"") && html.contains(&format!("data-cids=\"{a1} {a2}\"")));
+        assert!(html.contains("<script src=\"/card/album.js\" defer></script>") && !html.contains("go.js"), "an album's page stays");
+        assert!(html.contains("two &lt;b&gt;") && !html.contains("two <b>"), "titles are escaped");
+        assert!(html.contains("mixed: each track keeps its own"));
     }
 }
 

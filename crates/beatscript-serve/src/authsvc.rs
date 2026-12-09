@@ -726,29 +726,7 @@ async fn h_logout(State((a, _)): State<St>, req: Request) -> Response<Body> {
 }
 
 async fn h_me(State((a, _)): State<St>, req: Request) -> Response<Body> {
-    let mut r = a.me(req.headers());
-    // the identity's capabilities (caps.rs): what the page may show; the server still checks on every LLM route
-    if let Reply::Json(v, _) = &mut r {
-        if let Some(id) = v["user"]["id"].as_str().map(str::to_string) {
-            if let Some(c) = crate::caps::get() {
-                v["caps"] = json!(c.caps_for(&id));
-            }
-        }
-    }
-    r.response()
-}
-
-/// `GET /api/auth/grant`: the signed capability grant (caps.rs) of the caller: the cookie, a `btw_` token, or a
-/// paired phone (`BtwDevice`, signed over `GET /api/auth/grant` and an empty body).
-async fn h_grant(State((a, _)): State<St>, req: Request) -> Response<Body> {
-    let c = match a.require_caller(req.headers(), "GET", "/api/auth/grant", b"") {
-        Ok(c) => c,
-        Err(r) => return r,
-    };
-    match crate::caps::grant_json(&c.uid) {
-        Some(v) => Reply::json(v).response(),
-        None => Reply::err(503, "not_configured", "capabilities are not set up on this server").response(),
-    }
+    a.me(req.headers()).response()
 }
 
 async fn h_token_create(State((a, _)): State<St>, req: Request) -> Response<Body> {
@@ -781,7 +759,6 @@ async fn h_route(State(st): State<St>, req: Request) -> Response<Body> {
         "/api/auth/login" if post => h_login(State(st), req).await,
         "/api/auth/logout" if post => h_logout(State(st), req).await,
         "/api/auth/me" if get => h_me(State(st), req).await,
-        "/api/auth/grant" if get => h_grant(State(st), req).await,
         "/api/auth/token" if post => h_token_create(State(st), req).await,
         "/api/auth/token" if req.method() == Method::DELETE => h_token_revoke(State(st), req).await,
         _ => other(&st.1, &req),
@@ -792,7 +769,7 @@ pub fn routes(app: &AppState) -> Router {
     let svc = Arc::new(AuthSvc::new(app));
     let _ = app.authsvc.set(svc.clone());
     let mut r = Router::new();
-    for p in ["/api/auth/challenge", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/grant", "/api/auth/token"] {
+    for p in ["/api/auth/challenge", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/token"] {
         r = r.route(p, any(h_route));
     }
     r.with_state((svc, app.clone()))

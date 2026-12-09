@@ -1,5 +1,5 @@
 //! Playlists for beatscript.app: `/api/playlists/*`. The contract (routes, auth, sync rules, limits, nginx) is
-//! `docs/RUST-SERVER.md` § "Playlists" in beats-bitwrap-io; the browser side is `site/web/js/playlists*.js`.
+//! `docs/RUST-SERVER.md` § "Playlists"; the browser side is `site/web/js/playlists*.js`.
 //!
 //! - `auth`: the Go server's account session (cookie, bearer token, paired phone), verified against its files.
 //! - `model`: the playlist, its validation and its version hash.

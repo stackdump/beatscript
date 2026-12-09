@@ -1,0 +1,14 @@
+#! beatscript 2
+# CC0. A tempo that moves (docs/ROUNDTRIP.md, section 15): 8 bars at 120, a ramp (linear in beats, extension F3) to 132
+# over the next 8, then 132 to the end. The recovery must find the curve and the bar lines on it.
+tempo 120
+at bar 8: tempo 120 -> 132 over 8 bars
+
+let kick_p = x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~
+let snare_p = ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~
+let hat_p = x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~
+let bass_p = a2 ~ ~ a2 ~ ~ a2 ~ ~ ~ c3 ~ e2 ~ ~ ~
+
+deck A: kick kick_p | snare snare_p | hihat hat_p vel=60..90
+deck B: bass bass_p inst=sub-bass | harmony <chord(am) chord(f)> inst=warm-pad
+end at bar 32

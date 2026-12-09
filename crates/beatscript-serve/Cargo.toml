@@ -1,13 +1,20 @@
 [package]
 name = "beatscript-serve"
-description = "Prototype of the beatscript.app server in Rust: the render route (GET/HEAD /api/render/<cid>[.<packed>]?format=opus|wav and /status, the djrust engine in-process, Ogg Opus encoded natively (no ffmpeg), streamed as it renders) and /api/playlists. docs/RUST-SERVER.md in beats-bitwrap-io is the plan."
+description = "Prototype of the beatscript.app server in Rust: the render route (GET/HEAD /api/render/<cid>[.<packed>]?format=opus|wav and /status, the djrust engine in-process, Ogg Opus encoded natively (no ffmpeg), streamed as it renders) and /api/playlists. docs/RUST-SERVER.md is the plan."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = []
+# spoken samples in the render this links (beatscript-cli src/speech.rs): the speech runtime, off by default
+# (scripts/check-public-build.sh); the reference renderer of canonical clips is a server built with it (docs/beatscript/ext-say.md)
+speech = ["dep:beatscript-speech"]
+
 [dependencies]
+beatscript-speech = { workspace = true, optional = true }
 # with the Wheel (its `wheel` feature): the render this links (beatscript-cli src/render.rs, src/browser.rs) plays `wheel` lines
 beatscript-api = { path = "../beatscript-api", features = ["wheel"] }
 # private pushes to a paired phone: sealed for its key, relayed in memory (hub/private.rs)
@@ -54,8 +61,6 @@ miniz_oxide = { version = "0.8", default-features = false, features = ["with-all
 # sign-in (P4, authsvc): EIP-191 personal_sign is a secp256k1 recovery over a Keccak-256 digest
 k256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
 sha3 = "0.10"
-# compose: Gemini over HTTPS (rustls with ring, webpki roots; blocking, on a compose thread)
-ureq = "3"
 # /ontology/ (ontology.rs): the BeatScript ontology (forked from the bitwrap ontology 0.2.0), its query side and, in
 # tests, its release builder (src/ontology/fork.rs: the Turtle, RDF/XML and JSON-LD serializers). Oxigraph is the
 # engine ontology.bitwrap.io runs (MIT OR Apache-2.0); in-memory store only, no RocksDB. regex: the public-query

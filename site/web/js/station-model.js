@@ -13,11 +13,21 @@
 //
 // Pure: no DOM, no clock, no network. A CID is whatever `cidOf(text)` the caller passes (the module's check, or the mock's).
 
-import { CID_RE, MAX_LOAD_TEXT } from './util.js';
+import { CID_RE, MAX_LOAD_TEXT, cleanName } from './util.js';
 
 export const VERSION = 'stations/1';
 /** The seeded generator's genres (beatscript-api::generate::genres, beats' catalogue): the genre knob's values. */
 export const SEEDED_GENRES = ['techno', 'house', 'jazz', 'ambient', 'dnb', 'edm', 'speedcore', 'dubstep', 'country', 'blues', 'synthwave', 'trance', 'lofi', 'reggae', 'funk', 'bossa', 'trap', 'garage', 'metal'];
+/** Genres whose names are not a word to capitalise. */
+const GENRE_WORDS = Object.freeze({ dnb: 'Drum and bass', edm: 'EDM', lofi: 'Lo-fi', bossa: 'Bossa nova' });
+
+/** A genre as a person reads it: `trance` -> `Trance`, `dnb` -> `Drum and bass`; '' for none. (The landing and the
+ * generator say a genre this way, and the radio's track titles: `Techno · Solar Colimit`.) */
+export function genreLabel(genre) {
+  const g = cleanName(genre, 40).toLowerCase();
+  if (!g) return '';
+  return GENRE_WORDS[g] || g[0].toUpperCase() + g.slice(1);
+}
 /** The knobs, in the order the page shows them. */
 export const KNOBS = ['genre', 'seed', 'step', 'forms', 'tempo', 'key', 'length'];
 /** `seeded` is the generator's own arrangement; the other six are the seed-taking forms. */
@@ -590,6 +600,45 @@ export function scanRequest(state, opts = {}) {
   if (!pick) return { ok: false, error: 'every knob that turns is locked: unlock one to scan' };
   const r = retuneRequest(state, { [pick.knob]: pick.dir }, opts);
   return r.ok ? { ...r, pick } : r;
+}
+
+// ---- the genre picker -------------------------------------------------------------------------------------------------------------
+
+/**
+ * "Next genre": where the shuffle goes from the station's genre. Picked from the station's CID and N (never Math.random),
+ * so the same station at the same position always goes to the same genre; never the genre it is on. null when nothing
+ * else is left.
+ */
+export function nextGenre(genre, cid, n, genres = SEEDED_GENRES) {
+  const rest = genres.filter((g) => g !== genre);
+  if (!rest.length) return null;
+  return rest[fnv1a32(`genre|${cid || ''}#${n}`) % rest.length];
+}
+
+/**
+ * What the player's genre picker shows (the radio's first control on a phone): the station's genre, the genres to pick
+ * from (the seeded generator's, and the station's own if it is another), whether a pick can be made now and why not, the
+ * lock beside it, and where "next genre" goes. A pick retunes at once (no Tune press) and keeps the position.
+ */
+export function genreBar(state, { waiting = false } = {}) {
+  const k = state && state.knobs;
+  const value = (k && k.genre) || '';
+  const locked = !!(state && Array.isArray(state.locks) && state.locks.includes('genre'));
+  const options = value && !SEEDED_GENRES.includes(value) ? [value, ...SEEDED_GENRES] : [...SEEDED_GENRES];
+  const why = !k || !state.cid ? 'tuning in' : locked ? 'the genre is locked: unlock it to change it' : waiting ? 'retuning' : '';
+  const next = k && state.cid ? nextGenre(value, state.cid, state.n) : null;
+  return {
+    value,
+    label: value || '…',
+    options,
+    locked,
+    disabled: !!why,
+    why,
+    next,
+    nextDisabled: !!why || !next,
+    nextTitle: why || (next ? `Next genre: ${next} (the same position)` : 'no other genre'),
+    lockLabel: locked ? 'Unlock genre' : 'Lock genre',
+  };
 }
 
 // ---- the share URL ---------------------------------------------------------------------------------------------------------------

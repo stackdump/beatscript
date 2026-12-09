@@ -10,6 +10,10 @@ publish.workspace = true
 [dependencies]
 beatscript-api = { path = "../beatscript-api" }
 djengine.workspace = true
+# the desktop's offline render (djhost::beatscript_render), which follows a tempo curve (F3); `beatscript render` runs at
+# the program's first tempo. Used only for programs whose tempo moves (docs/ROUNDTRIP.md, section 15).
+djhost.workspace = true
+djlive.workspace = true
 
 [[bin]]
 name = "beatscript-round"

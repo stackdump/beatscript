@@ -73,6 +73,11 @@ pub trait Registry {
     fn engine_name(&self) -> &str {
         "this engine"
     }
+    /// The host is the desktop booth (djapp): it makes and plays the desktop-only parts of the language, generated samples
+    /// (`sample NAME from ace ...`, ace.rs). Every other host checks them and says at the line that they need the booth.
+    fn desktop_booth(&self) -> bool {
+        false
+    }
 }
 
 /// The engine's sound names.
@@ -126,6 +131,12 @@ pub trait Snippets {
     fn resolve(&self, query: &str) -> Result<(String, String), String>;
     /// The name a program is saved under, to show a person which track is which (None: not known here).
     fn label(&self, _cid: &str) -> Option<String> {
+        None
+    }
+    /// The licence the host has on record for a program (its SPDX id: `CC0-1.0`, `CC-BY-4.0`, `all-rights-reserved`), and
+    /// whether that record says it is public: what an album says of each track (set.rs). None: not known here, which an
+    /// album reports as unknown (never as CC0).
+    fn license(&self, _cid: &str) -> Option<(String, bool)> {
         None
     }
 }
@@ -227,7 +238,8 @@ pub struct StaticVoices {
 impl Default for StaticVoices {
     fn default() -> Self {
         StaticVoices {
-            formant: ["robot", "robot-choir", "android", "choir-aah", "choir-ooh", "soprano", "bass-choir", "talkbox"].map(str::to_string).to_vec(),
+            // The engine's factory voices, in its order: a preset added to djrust is a voice here without an edit.
+            formant: djengine::fx::formant::PRESETS.iter().map(|p| p.name.to_string()).collect(),
             neural: ["alto", "tenor", "baritone", "bass"].map(str::to_string).to_vec(),
             installed: false,
             default: None,
@@ -266,11 +278,17 @@ impl Voices for StaticVoices {
 #[derive(Clone, Debug, Default)]
 pub struct StaticSnippets {
     pub items: Vec<(String, String, String)>,
+    /// What the host has on record of a program's licence: (CID, SPDX id, public). Empty: nothing on record.
+    pub licenses: Vec<(String, String, bool)>,
 }
 
 impl Snippets for StaticSnippets {
     fn label(&self, cid: &str) -> Option<String> {
         self.items.iter().find(|(_, c, _)| c == cid).map(|(n, _, _)| n.clone())
+    }
+
+    fn license(&self, cid: &str) -> Option<(String, bool)> {
+        self.licenses.iter().find(|(c, _, _)| c == cid).map(|(_, l, p)| (l.clone(), *p))
     }
 
     fn resolve(&self, query: &str) -> Result<(String, String), String> {

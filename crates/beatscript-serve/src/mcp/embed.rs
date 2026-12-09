@@ -19,8 +19,8 @@ const STUDIO_LOCK: &str = include_str!("studio-cdn.lock.json");
 const JSDELIVR: &str = "https://cdn.jsdelivr.net/npm/";
 pub const DEFAULT_SITE: &str = "https://beatscript.app";
 pub const KINDS: [&str; 4] = ["player", "studio", "card", "audio"];
-pub const FEATURES: [&str; 7] = ["highlight", "editor", "mixer", "knobs", "download", "share", "compose"];
-pub const CAPABILITIES: [&str; 7] = ["sample", "mcp", "db", "downloads", "room", "dictation", "tts"];
+pub const FEATURES: [&str; 6] = ["highlight", "editor", "mixer", "knobs", "download", "share"];
+pub const CAPABILITIES: [&str; 5] = ["mcp", "db", "downloads", "room", "tts"];
 /// The upstream tools of the viewer's BeatScript connector that the studio calls.
 const CONNECTOR_TOOLS: [&str; 3] = ["share", "render", "queue"];
 const N_DEFAULT: i64 = 0;
@@ -90,7 +90,7 @@ impl Config {
 /// The audio, features and capabilities a kind has when the config does not say (an unknown kind gives the player's).
 pub fn defaults_for(kind: &str) -> (&'static str, &'static [&'static str], &'static [&'static str]) {
     match kind {
-        "studio" => ("live", &["highlight", "editor", "download", "share", "compose"], &["sample", "mcp", "db", "downloads"]),
+        "studio" => ("live", &["highlight", "editor", "download", "share"], &["mcp", "db", "downloads"]),
         "card" => ("url", &["share"], &[]),
         "audio" => ("inline", &["download"], &[]),
         _ => ("live", &["share"], &["downloads"]),
@@ -992,7 +992,7 @@ pub fn tool_def(p: &str, max_prog: usize) -> Value {
     let desc = format!(
         "A program (or a set, or a station) embedded anywhere, from one embed config ({p}/embed-config.schema.json, the same config the <beatscript-track> player and the <beatscript-studio> editor read): give a target and a config, and get the snippet or page for it, whether the config works there, is degraded or is unsupported, and one-sentence notes on what the target cannot do and what it does instead. Use the snippet as it is. \
 Targets: {targets}. kind is player, studio (the whole editor as an MCP server inside the page: check, fmt, expand, generate, highlight, share, open, instruments, cheatsheet run offline on the wasm engine), card or audio; source is text, cid, set or station; audio is live, render, inline or url; features and capabilities are lists. \
-With target artifact the answer is two text blocks, a JSON summary and the page: publish the page as an HTML page (an Artifact) exactly as it is, and declare the summary's capabilities (sample, mcp with the Beatscript connector's share, render and queue, db and user, downloads, room) when you publish it. Kind player or audio on target artifact is the artifact tool's page: kind audio (or audio inline) carries the site's render of a stored program in the page (a render not cached yet is limited as render's are), kind player plays it with the pinned player; kind studio loads @stackdump/beatscript-studio from cdn.jsdelivr.net at an exact version with Subresource Integrity. \
+With target artifact the answer is two text blocks, a JSON summary and the page: publish the page as an HTML page (an Artifact) exactly as it is, and declare the summary's capabilities (mcp with the Beatscript connector's share, render and queue, db and user, downloads, room) when you publish it. Kind player or audio on target artifact is the artifact tool's page: kind audio (or audio inline) carries the site's render of a stored program in the page (a render not cached yet is limited as render's are), kind player plays it with the pinned player; kind studio loads @stackdump/beatscript-studio from cdn.jsdelivr.net at an exact version with Subresource Integrity. \
 markdown (a GitHub README) gets an SVG card ({p}/card/<CID>.svg) and an audio link; iframe, oembed, preview, audio, rss and obsidian need a program the site stores (share it signed in, or render it); android is the self-sealing /p# link the app opens. \
 Give the program as text, cid or example (or in the config's source). No sign-in, and it stores nothing unless store (artifact, player or audio only); billed as a check. Text at most {max_prog} bytes. See {p}/docs/embed; to build your own interface instead (the engine crates for native apps, the language service outside the studio, what is versioned), {p}/docs/sdk.",
         targets = ids.join(", "),
@@ -1175,7 +1175,7 @@ impl Tools {
             let mut notes: Vec<String> = cfg.warnings.iter().filter(|w| !(sum["audio"] == "inline" && w.starts_with("inline audio needs"))).cloned().collect();
             let mut works = "works";
             for f in cfg.features() {
-                if ["editor", "mixer", "knobs", "compose"].contains(&f) {
+                if ["editor", "mixer", "knobs"].contains(&f) {
                     notes.push(format!("{f} needs kind studio"));
                     works = "degraded";
                 }
@@ -1351,7 +1351,7 @@ mod tests {
 [{"source":{"set":[{"title":"x"},{"text":1}]}},[["/source/set/0","needs text or cid"],["/source/set/1/text","must be a string"]],[]]
 [{"features":["editor","share","editor"]},[["/features","has \"editor\" twice"]],[]]
 [{"features":"share"},[["/features","must be an array"]],[]]
-[{"capabilities":["x","mcp"]},[["/capabilities/0","must be one of sample, mcp, db, downloads, room, dictation, tts"]],[]]
+[{"capabilities":["x","mcp"]},[["/capabilities/0","must be one of mcp, db, downloads, room, tts"]],[]]
 [{"theme":"blue","compact":"yes","width":79,"height":4097,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","site":"http://x","bridge":1},[["/bridge","must be true or false"],["/compact","must be true or false"],["/height","must be at most 4096"],["/site","must start with https://"],["/theme","must be one of dark, light, auto"],["/title","must be at most 80 characters"],["/width","must be at least 80"]],[]]
 [{"pin":{"version":"latest","sri":"no","x":1}},[["/pin/sri","must be true or false"],["/pin/version","is not a version such as 1.2.3"],["/pin/x","is not a known key"]],[]]
 [{"source":{"text":"a","cid":"z4EBG9izEDKtK6ErJfgHcqL5VTiaPVyz3BvCzju4znbxpQjCNDi","n":3},"audio":"inline","bridge":true},null,["n and count apply only to a station","inline audio needs a stored program: a cid alone","bridge applies only to the studio"]]
@@ -1422,7 +1422,7 @@ mod tests {
         assert_eq!(attr(page, "beatscript-studio", "text").as_deref(), Some(TEXT), "the program round-trips");
         assert!(page.contains("<title>Four on the floor</title>"));
         assert_eq!(a["capabilities"], artifact_capabilities(&c, "Beatscript"));
-        assert_eq!(a["capabilities"], json!({"sample": {}, "mcp": {"servers": [{"server": "Beatscript", "tools": ["share", "render", "queue"]}]}, "db": {}, "user": {}, "downloads": true}));
+        assert_eq!(a["capabilities"], json!({"mcp": {"servers": [{"server": "Beatscript", "tools": ["share", "render", "queue"]}]}, "db": {}, "user": {}, "downloads": true}));
         assert_eq!(a["engine"], true);
         assert_eq!(a["works"], if l.placeholder { "degraded" } else { "works" }, "{a}");
         // the web snippet is the same tags and element

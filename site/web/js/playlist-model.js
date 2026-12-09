@@ -12,6 +12,13 @@
 //
 // renderToStart picks the one render worth starting: the next row that would play from a render, and only while someone
 // is listening (the queue's presence rule: no render is paid for when nobody is there to hear it).
+//
+// A station track is titled by its genre and the name the generator gives its seed ("Techno · Solar Colimit"): trackTitle,
+// segueTitle. Its form (passacaglia, rondo, fugue, ...) is in the row's `form`, which the page shows only in the playlist's
+// details.
+
+import { cleanName } from './util.js';
+import { genreLabel } from './station-model.js';
 
 /** A row's render states. `queued`: this page asked for it and the server has not started it yet. */
 export const RENDER_STATES = Object.freeze(['none', 'queued', 'rendering', 'ready', 'failed']);
@@ -206,7 +213,7 @@ export function playlistRows({ now = null, queue = [], station = [], stationInfo
   if (now) {
     const mm = m(now.cid);
     push({ key: now.key || 'now', kind: now.kind || 'track', current: true, cid: now.cid || null, n: now.n, id: now.id || null,
-      title: now.title || mm.title || '', genre: now.genre || mm.genre || '', bpm: now.bpm || mm.bpm || null, seconds: now.seconds || mm.seconds || null,
+      title: now.title || mm.title || '', form: now.form || '', genre: now.genre || mm.genre || '', bpm: now.bpm || mm.bpm || null, seconds: now.seconds || mm.seconds || null,
       render: now.source === 'render' ? { state: 'ready', url: now.url } : undefined });
   }
   for (const it of queue || []) {
@@ -217,12 +224,47 @@ export function playlistRows({ now = null, queue = [], station = [], stationInfo
   for (const t of station || []) {
     const mm = m(t.cid);
     push({ key: `s:${t.n}`, kind: 'station', current: false, cid: t.cid || null, n: t.n,
-      title: mm.title || stationTitle(stationInfo, t), genre: stationInfo.genre || mm.genre || '', bpm: stationInfo.tempo || mm.bpm || null, seconds: mm.seconds || null });
+      title: mm.title || trackTitle(stationInfo, t), form: trackForm(t), genre: stationInfo.genre || mm.genre || '', bpm: stationInfo.tempo || mm.bpm || null, seconds: mm.seconds || null });
   }
   return rows;
 }
 
-/** A station track's title: the station's name, its position and form ("techno radio #7 · fugue"). */
+/**
+ * A station track's title on the radio page: its genre and the name the generator gives its seed (the station answer's
+ * `name`, "techno · Solar Colimit" -> "Techno · Solar Colimit"), else its genre and position ("Techno · track 7", from an
+ * answer without names). `info.genre`: the station's genre. No form in it: see trackForm.
+ */
+export function trackTitle(info, t) {
+  const genre = (info && info.genre) || '';
+  const what = trackName(genre, t && t.name) || `track ${t && Number.isInteger(t.n) ? t.n : '?'}`;
+  const g = genreLabel(genre);
+  return g ? `${g} · ${what}` : what;
+}
+
+/** A segue's title: the track it leads into, "Techno · segue into Solar Colimit" (`next`: that track, if known), else
+ * "Techno · segue into track 8". */
+export function segueTitle(info, s, next) {
+  const genre = (info && info.genre) || '';
+  const into = trackName(genre, next && next.name) || `track ${s && Number.isInteger(s.to) ? s.to : '?'}`;
+  const g = genreLabel(genre);
+  return `${g ? `${g} · ` : ''}segue into ${into}`;
+}
+
+/** The generator's name for a track without its genre ("techno · Solar Colimit" -> "Solar Colimit"), cleaned as a title
+ * is (control and invisible characters out, at most 80); '' for none. */
+export function trackName(genre, name) {
+  const s = cleanName(name || '');
+  const g = cleanName(genre || '', 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return (g ? s.replace(new RegExp(`^${g}\\s*·\\s*`, 'i'), '') : s).trim();
+}
+
+/** What a station track's form is for the playlist's details: `fugue`, `rondo`, ...; '' for the generator's own (`seeded`). */
+export function trackForm(t) {
+  return t && t.form && t.form !== 'seeded' ? String(t.form) : '';
+}
+
+/** A station track's title in the player package's `<beatscript-radio>`: the station's name, its position and form
+ * ("techno radio #7 · fugue"). The radio page says trackTitle. */
 export function stationTitle(info, t) {
   const name = (info && info.name) || 'station';
   return `${name} #${t.n}${t.form && t.form !== 'seeded' ? ` · ${t.form}` : ''}`;

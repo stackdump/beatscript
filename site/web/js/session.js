@@ -126,11 +126,14 @@ export class SessionLink {
       } else if (type === 'stop') {
         app.stop();
       } else if (type === 'eval') {
+        // what an assistant sends is code to read: the page shows the code view (not the landing's player)
+        if (app.showCode) app.showCode({ remember: false });
         if (typeof ev.text === 'string') app.setProgram(ev.text, { name: 'from a client' });
         app.toast('An assistant sent a program to this page.', 'info');
         if (ev.play === true || app.isPlaying()) await app.play('eval');
       } else if (type === 'load') {
         const extra = ev.extra && typeof ev.extra === 'object' ? ev.extra : {};
+        if (app.showCode) app.showCode({ remember: false });
         if (str(ev.cid)) await app.loadByCid(ev.cid);
         else if (str(extra.example)) await app.loadExample(extra.example);
         else if (str(extra.url)) await app.openAny(extra.url);

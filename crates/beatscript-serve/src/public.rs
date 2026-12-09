@@ -13,7 +13,7 @@
 //! Go's structs and written back as encoding/json writes them (`api.CheckReport` and friends: field order, omitempty,
 //! diagnostics clipped), with beatscript.Client's limits: 4 calls at once (shared with the render route's checks), per
 //! caller address 2 in flight and a bank of 30 s of checker time refilled at 0.5 s/s, 10 s per call, 256 KiB of
-//! program text, 4 MiB of answer. MCP and compose (P7) use it through `app.checker`.
+//! program text, 4 MiB of answer. MCP uses it through `app.checker`.
 
 mod gojson;
 pub mod qr;
@@ -50,7 +50,7 @@ const MAX_STDIN: usize = 256 << 10;
 const MAX_STDOUT: usize = 4 << 20;
 const MAX_DIAGNOSTICS: usize = 200;
 
-const PUBLIC_NOTICE: &str = "Everything generated here is published: the program, its CID, share link and rendered audio are stored publicly and released under CC0-1.0 (public domain), and anyone with the link can play, copy and reuse them. The prompt goes to a third-party model provider. Do not put anything private in a prompt.";
+const PUBLIC_NOTICE: &str = "Everything stored here is published: the program, its CID, share link and rendered audio are stored publicly and released under CC0-1.0 (public domain), and anyone with the link can play, copy and reuse them.";
 const CONTENT_LICENSE: &str = "CC0-1.0";
 
 // ---------- the checker ----------
@@ -62,7 +62,7 @@ struct OwnerState {
     refs: usize,
 }
 
-/// The in-process checker (check, fmt, same_as, share, open, instruments), shared with MCP and compose (P7).
+/// The in-process checker (check, fmt, same_as, share, open, instruments), shared with MCP.
 /// Every call names its owner: the caller's address (`client_ip`), or "" for work no one is charged for.
 pub struct Checker {
     slots: Arc<Semaphore>,
@@ -86,7 +86,7 @@ fn busy() -> ApiError {
     ApiError::new(503, "busy", "the checker is busy; try again in a moment").retry(2)
 }
 
-#[allow(dead_code)] // same_as, cheatsheet: for MCP and compose (P7)
+#[allow(dead_code)] // same_as, cheatsheet: for MCP
 impl Checker {
     /// `slots` is the process's checker concurrency (beatscript's MaxConcurrent, 4): `App::check_slots`.
     pub fn new(slots: Arc<Semaphore>) -> Checker {
@@ -413,9 +413,19 @@ pub fn shape_check(v: &Value) -> Value {
     if let Some(a) = v.get("docs").and_then(Value::as_array).filter(|a| !a.is_empty()) {
         m.insert("docs".into(), Value::Array(a.clone()));
     }
+    timeline(&mut m, v);
     station(&mut m, v);
+    album(&mut m, v);
     references(&mut m, v);
     Value::Object(m)
+}
+
+/// The program as lanes, blocks and chips (djlive timeline.rs), as beatscript-api wrote it: every checked program has one (a program with
+/// no placed part, audio placement or part mute has only the lanes of its decks). The MCP check's shape keeps it too.
+pub fn timeline(m: &mut Map<String, Value>, v: &Value) {
+    if let Some(t) = v.get("timeline").filter(|t| t.is_object()) {
+        m.insert("timeline".into(), t.clone());
+    }
 }
 
 /// A station program's report (beatscript-api's `station`: its knobs, where its walk starts, the first chapter's tracks and the first
@@ -423,6 +433,14 @@ pub fn shape_check(v: &Value) -> Value {
 pub fn station(m: &mut Map<String, Value>, v: &Value) {
     if let Some(s) = v.get("station").filter(|s| s.is_object()) {
         m.insert("station".into(), s.clone());
+    }
+}
+
+/// An album's report (djlive::album: its head, its tracks with their provenance, its licences, whether it may be shared), as
+/// beatscript-api wrote it; absent for any other program. The MCP check's shape keeps it too.
+pub fn album(m: &mut Map<String, Value>, v: &Value) {
+    if let Some(a) = v.get("album").filter(|a| a.is_object()) {
+        m.insert("album".into(), a.clone());
     }
 }
 
@@ -639,45 +657,6 @@ fn answer(r: Result<Response<Body>, Response<Body>>) -> Response<Body> {
 
 // ---------- P2 ----------
 
-/// What /api/info says of compose: `compose.Service.Status`, from the same flags, files and environment (P7 owns
-/// the service; this reads its switch and its day's spend record as Go does on every request).
-fn compose_status(cfg: &crate::Config) -> (bool, bool, String, String) {
-    let name = cfg.flag("model", "").trim().to_string();
-    let key = std::env::var("GEMINI_API_KEY").unwrap_or_default();
-    let (configured, model) = if name.eq_ignore_ascii_case("fake") {
-        (true, "fake".to_string())
-    } else if !key.trim().is_empty() {
-        (true, if name.is_empty() { "gemini-3.8-flash".into() } else { name })
-    } else {
-        (false, if name.is_empty() { "gemini-3.8-flash".into() } else { name })
-    };
-    let enabled_flag = !matches!(cfg.flag("compose-enabled", "true").trim().to_lowercase().as_str(), "0" | "false" | "no" | "off" | "f");
-    let file_off = cfg.data.join("compose.off").exists();
-    let enabled = enabled_flag && !file_off;
-    let cap = cfg.flag_f64("daily-spend-usd", 2.0);
-    let day = &store::rfc3339_now()[..10];
-    let (spent, broke) = match std::fs::read(cfg.data.join("spend").join(format!("{day}.json"))) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (0.0, false),
-        Err(_) => (0.0, true),
-        Ok(b) => match serde_json::from_slice::<Value>(&b) {
-            Ok(v) if v.is_object() => (v["usd"].as_f64().unwrap_or(0.0), false),
-            _ => (0.0, true),
-        },
-    };
-    let reason = if !configured {
-        "compose is not available on this site right now"
-    } else if !enabled {
-        "compose is switched off for now"
-    } else if broke {
-        "compose is closed for now"
-    } else if cap >= 0.0 && spent >= cap {
-        "today's compose budget is used up; it resets at 00:00 UTC"
-    } else {
-        ""
-    };
-    (enabled, configured, model, reason.to_string())
-}
-
 fn site_doc(st: &Pub) -> Value {
     let cfg = st.cfg();
     let mut origins = vec![json!(st.public_url)];
@@ -701,34 +680,11 @@ fn parse_origins(list: &str) -> Vec<String> {
 
 async fn info(State(st): St) -> Response<Body> {
     let cfg = st.cfg();
-    // Go: `s.composer.Status()` (the live service: its kill switch, spend record and in-memory "cap hit today"),
-    // with only the public reason shown; the file-based reading is for a start where compose is not up
-    let (enabled, configured, model, reason, limits) = match crate::compose::get() {
-        Some(c) => {
-            let cs = c.status();
-            let mut reason = cs["public_reason"].as_str().unwrap_or("").to_string();
-            if reason.is_empty() && cs["reason"].as_str().is_some_and(|r| !r.is_empty()) {
-                reason = "compose is not available right now".into();
-            }
-            let lim = (cs["user_per_hour"].clone(), cs["user_per_day"].clone(), cs["ip_per_day"].clone(), cs["daily_cap_usd"].clone());
-            (cs["enabled"].as_bool().unwrap_or(false), cs["configured"].as_bool().unwrap_or(false), cs["model"].as_str().unwrap_or("").to_string(), reason, Some(lim))
-        }
-        None => {
-            let (e, c, m, r) = compose_status(cfg);
-            (e, c, m, r, None)
-        }
-    };
-    let (uh, ud, ipd, cap) = limits.unwrap_or_else(|| {
-        (json!(cfg.flag_num("compose-user-hour", 10)), json!(cfg.flag_num("compose-user-day", 50)), json!(cfg.flag_num("compose-ip-day", 40)), json!(cfg.flag_f64("daily-spend-usd", 2.0)))
-    });
     let max_prog = cfg.max_program_bytes;
     let v = json!({
         "name": "beatscript", "version": cfg.version, "public_url": st.public_url,
         "android_beta": crate::beta::get(&st.app).enabled(), "site": site_doc(&st), "license": CONTENT_LICENSE,
-        "notice": PUBLIC_NOTICE, "model": model,
-        "compose": {"enabled": enabled, "configured": configured, "reason": reason, "limits": {
-            "user_per_hour": uh, "user_per_day": ud, "ip_per_day": ipd, "daily_cap_usd": cap,
-            "max_prompt_chars": cfg.flag_num("max-prompt-chars", 800), "max_program_bytes": max_prog}},
+        "notice": PUBLIC_NOTICE,
         "render": {"formats": ["opus", "wav"], "default_format": "opus", "sample_rates": [44100, 48000],
             "max_bars": cfg.render_max_bars, "concurrency": cfg.render_concurrency, "ip_per_hour": cfg.render_ip_hour},
         "auth": {"kinds": ["eth", "ed25519"], "cookie": "btw_session", "token_prefix": "btw_"},
@@ -752,9 +708,8 @@ fn json_valid(b: &[u8]) -> bool {
 }
 
 /// The Android App Links statement (`/.well-known/assetlinks.json`), the one list of fingerprints in the repo: every key an
-/// `app.beatscript` install can be signed with (the CDN build's release key and the Play-managed keys). Embedded, so every
-/// host this server answers for (beatscript.app, btw.bitwrap.io, beats.bitwrap.io, whichever vhost nginx proxies here)
-/// serves it itself: 200, `application/json`, never a redirect. Play's "Domain ownership not verified" came of a file
+/// `app.beatscript` install can be signed with (the CDN build's release key and the Play-managed keys). Embedded, so whatever
+/// Host it is asked for (beatscript.app, or any vhost nginx proxies here), it serves it itself: 200, `application/json`, never a redirect. Play's "Domain ownership not verified" came of a file
 /// that lived outside the repo with one fingerprint.
 const ASSETLINKS: &[u8] = include_bytes!("public/assetlinks.json");
 
@@ -795,11 +750,12 @@ async fn instruments(State(st): St, req: Request) -> Response<Body> {
 }
 
 // the linked-data contexts (ld/)
-/// The first context (`/context/v1.jsonld`, the djrust: terms), published immutable: served byte for byte, with its ETag,
-/// for the documents made before 2026-11-23 that name it. No document names it now: every program's names the BeatScript
-/// context, whatever the version of its text.
+/// The first context (`/context/v1.jsonld`, the djrust: terms): served byte for byte, with its ETag, for the documents made
+/// before 2026-11-23 that name it. No document names it now: every program's names the BeatScript context, whatever the
+/// version of its text. Its one change since it was published: the `djrust:` namespace moved under beatscript.app
+/// (2026-12-05), so its ETag moved too.
 const CONTEXT_V1: &[u8] = include_bytes!("public/btw-context-v1.jsonld");
-const CONTEXT_V1_ETAG: &str = "\"btw-context-v1\"";
+const CONTEXT_V1_ETAG: &str = "\"context-v1-r2\"";
 /// The BeatScript context (`/context/beatscript-v1.jsonld`): the v1 terms and the program block's in the BeatScript
 /// vocabulary (`https://beatscript.app/schema#`, the one `/schema` defines), named by every program's
 /// documents (its `bw:` is the BeatScript ontology, beatscript.app/ontology/ns#). Immutable too: a change to its terms is a new file and URL. `/context.jsonld` and `/context` answer it.
@@ -1546,6 +1502,22 @@ mod tests {
         // a refused link has no text
         let bad = shape_open(&serde_json::from_str(&beatscript_api::open_json("zabc.AAAA")).unwrap());
         assert!(bad.get("text").is_none(), "{bad}");
+    }
+
+    /// The timeline report reaches a client: `/api/check` and the MCP `check` answer through these shapes, which keep `timeline`
+    /// (lanes with their blocks and chips, each with its line/col span) for a program with a placed part and for one without.
+    #[test]
+    fn the_shapes_keep_the_timeline() {
+        let text = "tempo 120\nsection drop 8 bars {\n  deck A: kick x ~ x ~\n  at bar 4 for 2 bars: deck B: bass a1 ~ ~ ~\n}\narrange drop\n";
+        let raw: Value = serde_json::from_str(&beatscript_api::check_json(text)).unwrap();
+        for rep in [shape_check(&raw), crate::compose::engine::go_check_report(&raw)] {
+            let lanes = rep["timeline"]["lanes"].as_array().unwrap_or_else(|| panic!("{rep}"));
+            assert!(lanes.iter().any(|l| l["id"] == "B.bass"), "{rep}");
+        }
+        let bare: Value = serde_json::from_str(&beatscript_api::check_json("tempo 120\ndeck A: kick x ~ x ~\n")).unwrap();
+        for rep in [shape_check(&bare), crate::compose::engine::go_check_report(&bare)] {
+            assert!(rep["timeline"]["lanes"].is_array(), "{rep}");
+        }
     }
 
     /// Doc comments (project-datum 6662) reach a client: `/api/check` and the MCP `check` answer through these shapes,

@@ -1,0 +1,15 @@
+#! beatscript 2
+# CC0. Tonal parts whose rhythm is not one note a step (docs/ROUNDTRIP.md, section 14): a bass with rests and held
+# notes (`^` holds a note to the next, the rest are one step), a pad that holds two chords a bar, and a plucked riff
+# that retriggers between them.
+tempo 124
+
+let kick_p = x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~
+let hat_p = x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~
+let bass_p = a2^ ~ ~ ~ ~ ~ a2 ~ c3^ ~ ~ e2 ~ ~ g2^ ~
+let pad_p = chord(am)^ ~ ~ ~ ~ ~ ~ ~ chord(f)^ ~ ~ ~ ~ ~ ~ ~
+let riff_p = ~ ~ e4 ~ ~ e4 ~ ~ ~ ~ a4 ~ ~ e4 ~ ~
+
+deck A: kick kick_p | hihat hat_p
+deck B: bass bass_p inst=sub-bass len=1 | harmony pad_p inst=warm-pad | melody riff_p inst=bright-pluck len=1
+end at bar 16

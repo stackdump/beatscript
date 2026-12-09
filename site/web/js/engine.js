@@ -313,6 +313,8 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
             send(op);
             return;
         }
+        // a spoken sample's play or stop is an event, not a knob: never deduped
+        if (op.type === 'speech') { send(op); return; }
         // a knob that has not moved is not sent again (a ramp calls on every pass)
         if (dedupe) {
             let key = `${op.type}:${op.deck || ''}:${op.name || ''}`;
@@ -400,6 +402,16 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         get info() { return readyInfo; },
         stats,
         composer: comp.kind,
+
+        /**
+         * Spoken samples for the worklet (js/speech.js): `{name: Float32Array}` at this context's rate. The buffers are
+         * transferred (the caller keeps its own copy if it needs one).
+         */
+        speechClips(clips) {
+            if (disposed || !clips) return;
+            const transfer = Object.values(clips).filter((x) => x instanceof Float32Array).map((x) => x.buffer);
+            sendNow({ type: 'speechClips', clips }, transfer);
+        },
 
         /** The commands `BeatscriptRun.service()` / `stop()` return, parsed. */
         apply(commands) {

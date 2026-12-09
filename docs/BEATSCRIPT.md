@@ -104,7 +104,7 @@ of a BeatScript 2 program means what it meant before, and plays the same.
   `/context/v1.jsonld`.
 - **The generators.** `gen@1` and `gen@2` print what they always printed, byte for byte (BeatScript 1, so their pins hold);
   `gen@3` is `gen@2`'s program written in BeatScript 2, its version line first; `gen@4` is `gen@3`'s with the acid genre's
-  bass on the 303 (`inst=acid-bass`).
+  bass on the 303 (`inst=acid-bass`); `gen@5`, the default, writes each genre's conventions out (below, "Call the generator: `gen@v`").
 
 ## Two halves: structure and engine
 
@@ -215,7 +215,7 @@ line end ends a statement (except before `|`).
 program     = { line } ;
 line        = [ statement ] NEWLINE ;                         (* a comment is "#" to the end of the line; it is not a token *)
 statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop
-            | evolve | wire | assert | sample | cue | use | set | station ;
+            | evolve | wire | assert | sample | cue | use | set | album | station ;
 
 (* == Settings == *)
 setting     = "tempo" tempo
@@ -224,11 +224,18 @@ setting     = "tempo" tempo
 tempo       = arith [ "->" arith "over" dur [ shape ] ] ;     (* tempo 126   tempo 100 -> 130 over 8 bars exp *)
 
 (* == Lines: when, where, what == *)
-headed      = "deck" deck ":" parts [ guard ]                (* a deck's parts: no time word before them *)
+headed      = "deck" deck ":" parts [ guard ]
+            | "at" pos [ "for" dur ] ":" "deck" deck ":" parts [ guard ]   (* a placed part, in a section *)
+            | [ timing ":" ] "deck" deck ":" play           (* a deck plays an audio value: from the section's first bar, or at bar N [for M bars] *)
+            | [ timing ":" ] "row" ":" "clip" NAME [ hits ] { cparam } [ cguard ]   (* an audio placement on the loop row *)
             | [ timing ":" ] [ target ":" ] control [ cguard ]
             | [ timing ":" ] "control" ":" ( engine | do | duck | mix ) [ cguard ]   (* the control deck *)
             | [ timing ":" ] ( invoke | duck | mix ) [ cguard ] ;   (* a def's call, a duck and a mix name their decks themselves *)
 timing      = when [ "for" dur ] | "for" dur ;
+cparam      = "crop" "=" arith ".." arith                     (* source beats: crop=32..64 *)
+            | "gain" "=" arith
+            | "fade" "=" ( "off" | "beat" | "bar" | DECIMAL "ms" )
+            | "route" "=" "vocoder" [ ":" INT ] ;             (* the vocoder's modulator; vocoder:2 .. 4 *)
 when        = "every" dur [ "from" ( arith | pos ) ]          (* every 16 bars   every 2 beats   every 4 bars from 8 *)
             | "on" "phrase"                                   (* every 8 bars: a phrase *)
             | "on" "next" "bar"
@@ -243,6 +250,9 @@ cguard      = "when" cexpr ;                                  (* a control line'
 target      = "deck" deck | "master" ;
 deck        = "A" | "B" | PARAM ;                              (* PARAM: in a def body, filled in when it is called *)
 control     = action | engine | do | sing ;
+
+play        = NAME [ stems ] [ CUEREF ] | NAME CUEREF stems ;  (* eden vocals @verse: an audio value, the stems that sound (all with none), from a cue point (the top with none) *)
+stems       = STEM { "+" STEM } ;                             (* drums+bass: each once *)
 
 (* == Parts == *)
 parts       = pitem { "|" pitem } ;                           (* only after "deck X:" and with no time word *)
@@ -302,7 +312,7 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
-            | ( "mute" | "unmute" | "solo" ) STEM                (* deck X: one of its stems; solo mutes the other three [booth] *)
+            | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
             | "loop" ( arith "beats" | "off" )                  (* deck X: a slip loop, `for` lets go [booth] *)
             | "jump" ( arith ( "beats" | "bars" ) | NAME "." NAME ) ;   (* deck X: a beat jump, back when negative; or to a cue point [booth] *)
 STEM        = "drums" | "bass" | "vocals" | "other" ;          (* a net deck's: its drum roles, bass, the melody (the lead), the rest *)
@@ -356,7 +366,10 @@ input       = "knob" "(" INT ")" | "pad" "(" INT ")" | "fader" "(" deck ")"   (*
             | "held" "(" "key" ")" | "held" "(" PITCH ")" ;    (* PITCH: a note with its octave, c4 *)
 
 (* == Structure: lets, defs, sections, the arrangement == *)
-let         = "let" NAME "=" ( sexpr | arith | ref | TOKEN { TOKEN } ) ;   (* one token is a value; more tokens are a pattern *)
+let         = "let" NAME "=" ( audio | sexpr | arith | ref | TOKEN { TOKEN } ) ;   (* one token is a value; more tokens are a pattern *)
+audio       = ( "stems" | "audio" ) ASSET { "bpm" arith | "key" KEY | "offset" secs | "keylock" | "license" license } ;
+                                                              (* an audio value: a stems set's manifest or one file, by content address only; its tempo, key, where its bar 0 is, played key-locked; restricted-private with no license *)
+secs        = DECIMAL "s" ;                                   (* glued: 86.077s *)
 def         = "def" NAME "(" [ NAME { "," NAME } ] ")"
               [ "in" ":" type { "," type } ] [ "out" ":" type { "," type } ]
               "{" { def_line } "}" ;                          (* $NAME inside, filled in when it is called *)
@@ -450,8 +463,9 @@ lfactor     = NUMBER | ldeck | "(" levelexpr ")" ;
 
 (* == Sets, samples, imports == *)
 set         = "set" "{" { NEWLINE } { ( set_play | set_mix | set_next ) NEWLINE { NEWLINE } } "}" ;   (* programs of programs: an item a line *)
-set_play    = "play" ( NAME | STRING | gen ) [ "until" until_when ] ;   (* a saved program, its CID in the canonical text, or a generator call [host] *)
-set_next    = "next" step [ "until" until_when ] ;            (* the track before it, a generator call, with its seed stepped [host] *)
+set_play    = "play" ( NAME | STRING | gen ) [ "until" until_when ] [ STRING ] ;   (* a program or a call; a note [host] *)
+set_next    = "next" step [ "until" until_when ] [ STRING ] ;   (* the call before, seed stepped [host] *)
+album       = "album" STRING [ "by" STRING ] "{" { NEWLINE } [ "note" STRING NEWLINE { NEWLINE } ] { ( set_play | set_mix | set_next ) NEWLINE { NEWLINE } } "}" ;   (* a set with a head: title, artist, notes [host] *)
 until_when  = TIME | "bar" INT | NAME | "after" NAME ;        (* a time, a bar of the track, a section's start or end *)
 set_mix     = "mix" INT ( "bar" | "bars" ) "with" TRANSITION [ "," "tempo" NUMBER "->" NUMBER ] ;
 TIME        = DECIMAL UNIT { DECIMAL UNIT } ;                 (* units glued: 20m  90s  1h  3m30s *)
@@ -463,9 +477,15 @@ station_line = "from" gen | "next" step | "forms" NAME { NAME } ;   (* the first
 step        = "seed" "=" ( "+" INT | "~" ) ;                 (* seed=+1 counts on; seed=~ draws from a hash of the track before's CID *)
 import      = "import" ( NAME | STRING ) ;                    (* a snippet's name in quotes, or its CID [host] *)
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
-            | "loop" STRING "as" NAME [ "else" NAME ] ;       (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "loop" STRING "as" NAME [ "else" NAME ]         (* restricted sounds: a local file, an Apple Loop by its hash *)
+            | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) }    (* spoken: seed= voice= (ext-say.md) [host] *)
+            | "sample" NAME "from" "ace" ( ace_mode ace_src [ STRING ] | STRING ) { NAME "=" ( STRING | INT | DECIMAL | INT ".." INT | NAME ) } [ "else" NAME ] ;   (* ext-ace.md [booth] *)
+ace_mode    = "remix" | "repaint" | "retake" | "rewrite" | "lego" | "complete" | "extract" ;
+ace_src     = NAME | "section" NAME | "deck" NAME ;
+hits        = hit { hit } ;                                     (* a spoken sample's hits *)
+hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
-cue         = "cue" NAME "." NAME "at" pos ;                   (* cue tune.drop at bar 32 beat 2: a named place in a sample [booth] *)
+cue         = "cue" NAME "." NAME "at" ( pos | secs ) ;      (* cue tune.drop at bar 32 beat 2: a named place in a sample or an audio value, bars of its grid or seconds into the file: cue eden.verse at 86.077s [booth] *)
 use         = "use" "restricted"                                (* the program is private: it may use restricted assets *)
             | "use" use_source "as" NAME ;                        (* a name for a source, written out where it is used (docs/beatscript/ext-roles.md) *)
 use_source  = stored                                            (* <cid>.drop: a section; <cid>.drop.bass: a line; <cid>: a source for a role *)
@@ -479,9 +499,9 @@ use_source  = stored                                            (* <cid>.drop: a
 <!-- /grammar.ebnf -->
 
 `NAME` is a lower-case word (letters, digits, `_`, and `-` between letters), `WORD` any word. `INT` is a whole number
-(arithmetic that comes to one is fine: `repeat 2 + 1`); `NUMBER` also takes a fraction and the `k` / `%` marks, and
+(or arithmetic that comes to one: `repeat 2 + 1`); `NUMBER` also takes a fraction and the `k` / `%` marks, and
 `DECIMAL` is a number with no mark, before a glued unit (`UNIT`: `6db`, `5ms`, `2s`, `3m30s`, `1h30m`; `hz` after a
-filter's cutoff, `filter lp 300hz`, is the number and nothing else; the hours of `1h` are read only after a set's
+filter's cutoff, `filter lp 300hz`, adds nothing; the hours of `1h` are read only after a set's
 `until`). `NOTE`, `PITCH` (a note with its octave), `KEY`, `CHORD` and `ROMAN` are pitch words read as one token
 (`f#2`, `c4`, `d:dorian`, `am7`, `ii°`); `SDEG` a written degree in `deg( )` (`b3`, `#4`); `PARAM` a def's or a
 repeat's `$name`; `SUGAR` a control noun said without `do`; `STRING` a double-quoted string; `TOKEN` any token; `GLOB` a
@@ -516,7 +536,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 
 | action | no target | `deck A:` / `deck B:` | `master:` | `control:` |
 |---|---|---|---|---|
-| a part line (`kick x ~ x ~`) | — | yes (no time word) | — | — |
+| a part line (`kick x ~ x ~`) | — | yes (a time word only as `at bar N [for M bars]:`, inside a section: a placed part) | — | — |
 | `swap pairs`, `move`, `load pair`, `queue`, `crossfader` | yes | — | — | yes |
 | `load SPEC`, `play`, `stop`, `sync`, `mute`, `unmute` | — | yes | — | — |
 | `mute STEM`, `unmute STEM`, `solo STEM`, `loop`, `jump` (the DJ tier) | — | yes | — | — |
@@ -557,7 +577,7 @@ bass c2~3 e2            elongate: c2 ~ ~, the step takes three slots
 hihat x*8?              a bare ? is ?0.5
 ```
 
-- `*n` plays its term `n` times in its slot (`n` is 1 to 64, and may be `(arithmetic)`). `<a b>*2` is `a b` inside one
+- `*n` plays its term `n` times in its slot (`n` is 1 to 64, or `(arithmetic)`). `<a b>*2` is `a b` inside one
   bar (the alternation advances twice).
 - A pattern with an alternation is as many bars long as it needs (the least common multiple of the deck's
   alternations, at most 64 bars); the net is that long and loops. A cycle of its own (`hihat/12`) or chance lengthens
@@ -596,7 +616,7 @@ hihat x*8?              a bare ? is ?0.5
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
 
-A **range** `a..b` is *any value from a to b*, only ever for a parameter of a part. A **ramp** `a -> b` is
+A **range** `a..b` is *any value from a to b*, only for a parameter of a part. A **ramp** `a -> b` is
 *moving from a to b*, only for a control change, with `over N bars` (or beats).
 
 ### Settings
@@ -629,6 +649,8 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `swap pairs with echo_out` | `autodj {action: set, style: echo}`, then `autodj {action: next}`: the loop-set pair steps to the next group on the next bar line, with that move across the handover (`filter_exit` → style `filter`, `echo_out` → `echo`, `loop_roll` → `roll`; none: `auto`) |
 | `move bass_swap on B over 8 bars` | `moves {action: arm, kind: bass_swap, deck: B, bars: 8}` |
 | `load pair dnb:2602 group 2` | `loopsets {action: load_pair, spec: dnb:2602, group: 2}` |
+| `deck A: mute kick` | `deck {action: mute_part, deck: A, role: kick, on: true}` (a part's role; `unmute kick`: `on: false`; `solo kick`: `on: false, solo: true`, only that role sounds) |
+| `row: clip vox_a crop=32..64 route=vocoder` | `loops {action: library_load, asset: sha256:…}`, `clips {action: crop, asset, from: 32, to: 64}`, `clips {action: quantize, asset, beats: 4}`, `clips {action: gain …}`, `clips {action: fade …}`, `vocoder {action: set, instance: 0, modulator: clip:sha256:…, on: true}`, then `clips {action: play, asset}` |
 | `deck B: load techno:42` | `deck {action: load, deck: B, spec: techno:42}` |
 | `queue play` / `queue jump 3` | `queue {action: play}` / `queue {action: jump, n: 3}` |
 | `deck A: play` / `stop` / `sync` | `deck {action: play, deck: A}` / `stop` / `sync` |
@@ -680,7 +702,7 @@ Any line can have a time word, then the target, then what it does: `at bar 16 fo
 | `on phrase:` | on bars 8, 16, 24 ...: every phrase |
 | `on next phrase [8\|16\|32]:` | once, on the first bar that is a multiple of 8 (or 16, 32) |
 | `at bar 32:` | once, on bar 32 (in a `section`: bar 0 is its first bar, so `at bar 4` is the fifth) |
-| `at bar 16 beat 3:` | once, on the last quarter of bar 16. Beats count from 0 like bars: `beat 0` is the bar line, `beat 4` is an error (write `at bar 17`) |
+| `at bar 16 beat 3:` | once, on the last quarter of bar 16 (beats count from 0: `beat 4` is an error, write `at bar 17`) |
 | `after drop:` | once, on the bar the section `drop` ends on |
 | `before drop 4 bars:` | once, four bars ahead of the section: the roll that leads into a drop (`before drop 2 beats:` is a half bar ahead) |
 | `for 4 bars` / `for 2 beats` | after any of the above: the effect is **put back** after that long (`for 4 bars:` alone is now) |
@@ -815,7 +837,7 @@ one, and its linked data says the same, so a host that is no booth can say what 
   go; `for` lets go when its time is up (a slip loop, docs/dj-language.md).
 - **Beat jumps.** `jump N beats` or `jump N bars` moves the deck along its music, keeping its place in the beat; negative is
   back. `jump 0 beats` is an error.
-- **Cue points.** `cue SAMPLE.NAME at bar N [beat B]` names a place in a sample the program declares, once, at the top; a program's
+- **Cue points.** `cue SAMPLE.NAME at bar N [beat B]` (or `at 86.077s`, seconds into the file) names a place in a sample or an audio value (see "Audio on a deck") the program declares, once, at the top; a program's
   own cue points are its sections. `jump SAMPLE.NAME` goes to one, and is refused for now with what to write instead: where a cue is
   in the deck's music needs the sample's beat grid, `grid=beatgrid@N` (taste call 5), which waits for its determinism proof.
 - `for N bars` puts each back: a stem's roles come back on, a loop lets go; a jump has no off.
@@ -872,7 +894,7 @@ wheel pause
 ```
 
 A wheel line takes a time head like any other (`at bar 16: wheel play`). The browser engine on beatscript.app plays the
-wheel too, the same instrument as the booth: the wheel goes into the master after the decks, so `master:` filter, reverb
+wheel too, the same instrument as the booth: it goes into the master after the decks, so `master:` filter, reverb
 and level reach it.
 
 ## Functions and structure
@@ -900,11 +922,11 @@ section drop 16 bars {                             # lines in it count from its 
 arrange intro build drop breakdown drop2 outro
 ```
 
-- **`let name = ...`** at the top. One token (`8`, `c2`, `am`) is a value put in place of every later use of
+- **`let name = ...`** at the top. One token (`8`, `c2`, `am`) is a value that replaces every later use of
   the name (so `at bar late:` and `bass root` work, and the canonical text shows the value). More tokens are a
   pattern, used as `bass kicks`, in `<a b>` alternations, in `[a, b]` stacks and as the pattern a transform
-  takes. **Arithmetic** that is the whole value is a number: `let n = 2 * 4` is 8 (an earlier scalar may be used in
-  it: `let m = n + 1`); `let r = 3*2` is the number 6, the degree 3 twice is `let r = [3 3]`. A section expression
+  takes. **Arithmetic** that is the whole value is a number: `let n = 2 * 4` is 8 (it may use an earlier
+  scalar: `let m = n + 1`); `let r = 3*2` is the number 6, the degree 3 twice is `let r = [3 3]`. A section expression
   names a composition (`let verse = stack(groove, wash)`). A name cannot be a
   word of the language, a note, a chord, a key or a Roman numeral (`let kick`, `let a` and `let vi` are errors).
 - **`def name(a, b) { ... }`** is a macro: its body is lines, and `$a` is where an argument goes. A call
@@ -914,7 +936,7 @@ arrange intro build drop breakdown drop2 outro
   may declare a **boundary** (`def walker(oct) in: chords, key out: bass { ... }`) and be glued to others with `wire`:
   typed ports, below.
 - **`repeat N { ... }`** with `N` written out (1 to 64). `repeat 8 every 2 bars { ... }` shifts copy `i` by
-  `i * 2` bars; `$i` and `$n` are the index and the count, and are put in place before an expression is read
+  `i * 2` bars; `$i` and `$n` are the index and the count, substituted before an expression is read
   (`at bar $i * 2 + 1`). Written out, a program is at most 4096 lines ("Bounds on the text"). A def's body may have a
   `repeat` of its own: its `$i` and `$n` are the repeat's.
 - **`when` guards** end a line (`drop(A, 8) when $i != 0`, `deck A: kick x ~ x ~ when $i % 4 == 3`): the line is kept
@@ -922,11 +944,11 @@ arrange intro build drop breakdown drop2 outro
   def's `$params` ("Guards", above).
 - **`section name N bars { ... }`** and **`arrange a b c`**: the song is the sections in that order (a section
   may be named twice; without `arrange`, in the order written). A section is 1 to 256 bars, and its body is
-  statements, one to a line (`{` ends the line it is on; a block of a `def` or `repeat` may be on one line, a section's
+  statements, one to a line (`{` ends its line; a `def` or `repeat` block may be on one line, a section's
   may not). Lines outside every section apply to the whole
   song, a section's own part of the same role wins, and a deck a section does not use is stopped there. After the last
   section the last nets play on. `section` and `arrange` belong at the top, not inside another block. `arrange` also takes `stack(...)`,
-  `then(...)` and `silence` ("Composition: stack and then"). A section may open with a `key` of its own and may set a
+  `then(...)` and `silence` ("Composition: stack and then"). A section may open with its own `key` and may set a
   `tempo`.
 - **`import "name"`** or `import zQm...` brings the **lets and defs** of a saved program, with the ports of its defs
   and its `wire` lines (not its sections, its composition lets or its assertions). The canonical text
@@ -1398,14 +1420,28 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
 - **Params**: the genre, then `seed=` (a whole number or a word; a call always says its seed), `bpm=` (40 to 300), `key=`,
   `length=` (short, standard or long), and which piece: `section=` (one of the program's sections) and `part=` (a role).
   `seed=42` and `seed = 42` are one call.
-- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, `gen@3` is `seeded@3` and `gen@4` is `seeded@4` (a generated
+- **A loop, not a call**: ✦generate, `POST /api/generate`, MCP `generate` and the phone's generator also take the length
+  `loop`, a program made to repeat seamlessly: the standard song for the same genre and seed with its intro and outro left
+  out, each section once in the blueprint's order (so the last flows back into the first), every section setting its own
+  filter and reverb (so the pass after the wrap sounds as the first), main sections 16 bars and the others 8, and the arrange
+  ending in `loop` (`#! length: loop` in the header; BeatScript 2, generator 3 and later). A call has no `length=loop`: the
+  loop's sections are the standard song's, so its parts are named by the standard song's calls.
+- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@5`, `seeded@5` (a generated
   program's `#! generator:` line). A bare `gen` is `gen@2`, and the canonical text writes the version, so it is in the CID (a
   `#! seeds:` line is a comment, and is not). Every version stays callable: a generator that would print another program for the
   same inputs is a new version, and the old one is kept as it was. `gen@3` is `gen@2`'s program in BeatScript 2 (its version
   line first, "Versions"); `gen@4` is `gen@3`'s program with the acid genre's bass on the 303 (`inst=acid-bass`, where 3 had
   no acid voice to pick and wrote `sub-bass`), every other genre's the same but its `#! generator:` line; `gen@1` and `gen@2`
-  still print BeatScript 1, byte for byte. The tests pin what a sample of calls
-  resolves to.
+  still print BeatScript 1, byte for byte. `gen@5` (the default from 2026-12-05) is a new generator, written to read and sound
+  like the programs assistants write with check and listen: each genre's own drum patterns written out (a house four on the
+  floor and offbeat hats, a dnb two-step, a one drop, a trap half-time), a bass figure that leaves the kick its beat, chords
+  from a bank of the genre's progressions that start at home (a 12-bar blues, ii-V-I in jazz and bossa, no rotated
+  progressions), held pads and comping stabs with `voice-lead=on`, a four-bar hook built as a motif, its sequence and an
+  answer that comes home, a song's sections (intro, verse or groove, build, drop or chorus, breakdown or bridge, outro) with
+  filter sweeps and level ramps between them, and a master level and `master: drive` fitted to each genre with listen
+  (it lands near -14 LUFS with its true peak under -1 dBTP). It never transposes by
+  semitones, writes no `markov` or `def`, and keeps a pentatonic or blues key's hook on that scale's notes. The tests pin
+  what a sample of calls resolves to.
 - **It fits the program**: unless the call says its own `bpm=` or `key=`, it is generated at the program's `tempo` and in its
   `key`, so two seeds crossed with `morph` or `xfer` never clash. `check` says so at the call, with the CID: `gen@2 techno seed=42
   section=drop part=bass -> z4EB... (seeded@2): generated in the program's key am and at its tempo 124`. The fitting is part of
@@ -1577,6 +1613,149 @@ use template(passacaglia, ground=walk) as episode_form   a form, for a role: tem
   the MCP `expand`, the editor) writes the line out under `# from: <source> -> <CID>`, and a name in a role or a phrase's place
   as its source. A program's JSON-LD and lineage say it is based on what it uses (`isBasedOn`: a stored program's CID, the
   call, the library). Long note: `docs/beatscript/ext-roles.md`, "Name a source".
+
+## The timeline extensions
+
+Three additions to the language, and one derived report, for a view that draws a program as lanes against bars (the booth's
+Timeline, a phone's read-only view). The timeline is a view of the program, not a second format: every edit a view makes is a text
+patch, and a program that uses none of this keeps its text, its CID and its audio. They are part of BeatScript 2: no version line
+of their own.
+
+### Placed parts: `at bar N for M bars: deck A: parts`
+
+```text
+section drop 16 bars {
+  deck A: kick x ~ ~ ~ | snare ~ ~ x ~
+  at bar 0 for 8 bars: deck B: bass acid_b inst=acid
+  at bar 8 for 8 bars: deck B: bass acid_a inst=acid
+}
+```
+
+A part line may take `at POS [for DUR]:` before its deck, inside a section. The parts play over that span of the section: from
+`POS` (a bar of the **section**, counted from 0, as a control line's `at bar` counts) for `DUR` (to the section's end with no
+`for`).
+
+- **Whole bars, inside a section.** `at bar 2 beat 3:` and `for 3 beats` are errors on a part, as is a placed part outside every
+  section. The span must fit: `at bar 12 for 8 bars:` in a 16-bar section says the most that fits.
+- **A placed part plays as if it had been there from the section's first bar, and is heard only over its span.** An alternation
+  `<a b>` keeps the phase it would have had; cutting a span does not shift the music.
+- **Lowering.** The section is cut at every edge a placement says into stretches of the **same section** (the stretches of a
+  stack are the same mechanism: `chain` and `phase`), each carrying the lines live in it. `song_bars`, `sections` and `plays` of the
+  check report are unchanged, and a program with no placed part is not cut at all. The cuts are the literal edges of the text, a
+  finite split, no recursion.
+- **One role at a time.** Two parts of one role on one deck that are live in the same bars are two parts of one role, which a deck
+  cannot play: the later line plays over the overlap and `check` warns.
+- **A section that plays alone.** A section with a placed part cannot be stacked with another or hold an `evolve`: a stack cuts the
+  song itself. `check` says so at the line.
+- The other time words (`every`, `after`, `before`, `on next phrase`) still cannot hold a part: a pattern plays all the time.
+
+### Audio placements: `row: clip NAME`
+
+```text
+use restricted
+sample vox_a from "sha256:9f2c…" license restricted-private else bright-pluck
+section chant 8 bars {
+  at bar 0 for 8 bars: row: clip vox_a crop=32..64 route=vocoder
+}
+```
+
+`row: clip NAME [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]` plays a `sample` or `loop` of the program on the booth's loop row.
+`row:` is a head beside `master:` and `control:`; the line takes the time words of any control line (`at bar N for M bars:`; with
+none it starts with its section and plays to its end, and a `for` puts the clip away at its end). `NAME` is declared: the program
+names audio by its content address only, never by path (BTW-ASSETS.md), so the rights are the sample's: a `row: clip` of a
+`restricted-private` sample needs `use restricted` and the program is private, and `btw fork {substitute: true}` drops the swapped
+sample's `row: clip` lines with its `sample` line.
+
+- `crop=A..B`: whole source beats, the end after the start (32 beats are 8 bars of 4/4). Default the whole sample.
+- `gain=G`: 0 to 4. `fade=`: `off`, `beat`, `bar` or milliseconds (`10ms`), the clip's own fade.
+- `route=vocoder` (or `vocoder:2` to `vocoder:4`): the clip is that vocoder's **modulator** for the span, and the vocoder is let go
+  when it ends. A **clip name is accepted wherever `vocoder modulator=clip:` takes an id**: `do vocoder set modulator=clip:vox_a`
+  resolves to the sample's asset.
+- Two `row: clip` of one name that overlap are one clip slot twice: an error at the later line. End to end is fine, and two samples
+  may sound together.
+- It lowers to registry calls (the table under "Control"): the loop onto the row, its crop, `quantize` to the bar, gain and fade,
+  the vocoder, and the new registry verbs **`clips play asset=…`** and **`clips stop asset=…`** (the clip made from that file, started
+  and stopped on a bar line). The browser and the offline render have no loop row: the line checks, and `check` warns that it
+  is not played there, as for any booth-only call.
+
+**Generated samples, desktop booth only** (docs/beatscript/ext-ace.md): `sample NAME from ace [MODE SOURCE]
+["PROMPT"] {param} [else NAME]` names a clip a music model (ACE-Step, in a worker on the desktop) makes ahead of playback: from a
+prompt (`make`), or `remix`, `repaint`, `retake`, `rewrite`, `lego`, `complete`, `extract` of a sample declared above, a `section`
+or a `deck`. Params: `lyrics=` (`/` breaks a line), `key=`, `bars=`, `seed=`, `takes=`, `take=`, `strength=`, `range=`, `stem=`,
+`every=` with `cap=`, `ask=`, `swap=bar|phrase`, `pin="sha256:..."`. `row: clip NAME` places it like any sample and lowers to `ace
+{action: play, sample, request, take, swap, ...}`; a clip not ready plays its `else` or silence. Every other host checks it and
+warns ``"`ace` needs the desktop booth"`` at the line. A program with one is private (`use restricted`).
+
+**Spoken samples** (docs/beatscript/ext-say.md): `sample NAME from say "TEXT" [seed=N] [voice=V]` names a
+short spoken clip a speech model (Phonon 31M, Apache-2.0, fetched on demand) makes from its text ahead of playback; the canonical
+form writes both params (`seed=1 voice=easton` by default). `row: clip NAME` places it like a file, with the same params, and may
+add a step pattern after the name (`row: clip hey x ~ x x crop=0..1`): each hit starts the clip again. `crop=` counts beats of
+the clip at the program's tempo; `route=vocoder` makes it the vocoder's modulator (not heard dry). It lowers to `speech
+{action: play, sample, text, voice, seed, crop?, gain?, fade?, bars?, route?}` and `speech {action: stop, sample}`. A spoken sample
+is no asset. The browser plays it dry (the voice model loads only for a program that speaks, once, and every browser makes the
+same clip); the offline render plays it when built with the `speech` feature, the vocoder route too; the booth does not yet.
+
+### Part mute: `deck A: mute|unmute|solo ROLE`
+
+`mute`, `unmute` and `solo` on a deck take a **part's role** (`kick`, `snare`, `hihat`, `clap`, `bass`, `melody`, `harmony`,
+`arp`) as well as a stem. The line lowers to one registry verb: `deck {action: mute_part, deck, role, on, solo?}`. `mute` is
+`on: true`, `unmute` is `on: false`, and `solo ROLE` plays only that role and mutes the deck's other parts (`on: false, solo: true`).
+`for N bars` puts it back (a mute is unmuted; a solo lets the other parts sound again). A stem's name keeps its lowering, so `mute
+bass` is the stem `bass`, which is the bass role as before.
+
+### The `timeline` report
+
+`check` gains a `timeline` beside `arrange` and `sections`: it is **derived** (no CID, net or audio moves for it) and says what a
+view draws.
+
+```text
+lanes   [{id, target, role, inst, route, kind}]    id "B.bass", "row.vox_a", "ctl.master"; kind part | audio | control
+blocks  [{lane, section, play, start, bars, line, col, end_line, end_col, span{start,end,start16,end16},
+          text | let, params, placed, sample?, crop?}]
+chips   [{lane, section, play, start, bars?, every?, line, col, end_line, end_col, span, text, call}]
+```
+
+Bars are the song's, counted from 0. A **block** is a part of a deck (or a `row: clip`) over its bars, one block however many
+stretches the lowering cut its section into; `text` is the text it was written as (`let` is the call of a `let` or `def` that
+made it); `line` and `col` count from 1 and `span` is the byte range (and its UTF-16 range) of that text, so a view edits by
+patching exactly that span. A **chip** is a control line (a filter ramp, a call, a mute, a vocoder state) with its start bar and its
+length when it has a `for`. `play` is the index of the play of the arrangement a block belongs to (a section played twice is two).
+
+## Audio on a deck
+
+A deck plays a recording (a stems set, or one file) the way it plays a net: the program names it once, names places in it, and
+the sections say what plays where. Design and the whole reference: [`docs/beatscript/audio.md`](beatscript/audio.md), served at
+[beatscript.app/docs/audio](https://beatscript.app/docs/audio).
+
+```text
+use restricted
+let eden = stems "sha256:0e5f…" bpm 133.47 key dm     # an audio value, by content address only
+cue eden.verse at 86.077s                             # a named place: seconds, or `at bar 40` of its grid
+section groove 16 bars {
+  deck A: eden vocals @verse                          # from the section's first bar: these stems, from that cue
+  at bar 8: deck A: eden vocals+other @hook
+}
+```
+
+- **`let NAME = stems "sha256:…"`** (a stems set's manifest) or **`audio "sha256:…"`** (one file), then any of `bpm N` (the source's
+  tempo and the grid of its cues), `key K`, `offset 0.12s` (where its bar 0 is), `keylock` (played at the program's tempo by a
+  stretch that keeps its pitch) and `license TAG`. A path is an error. With no `license` it is `restricted-private`, as `do deck file
+  asset=` is: the program needs `use restricted` and stays private.
+- **`cue NAME.PLACE at 86.077s`** or **`at bar N [beat B]`** of the source's grid (needs its `bpm`; bars from 0): the DJ tier's cue point,
+  which now takes seconds and audio values. Cue points travel with the program.
+- **`deck A: NAME [STEM{+STEM}] [@PLACE]`**: the deck plays it, from the section's first bar or the line's own `at bar N [for M bars]`
+  (no other time word). The stems are `drums`, `bass`, `other`, `vocals`; none named is all four; on an `audio` value none may be named.
+  Every entry of the section starts again at the cue; a deck that plays audio pauses at the first bar of a section that names none for
+  it, and where a `for` ends. A deck that plays audio plays no parts in the program.
+- **Lowering**: deck calls of the registry at the line's time: `deck stems`/`deck file` (the first value when the program starts, and
+  wherever the deck's value changes, which `check` warns of: a decode can take more than a bar), `deck tempo` (or `key lock` and `key
+  tempo` with `keylock`) when the program's tempo is not the value's, then `deck seek`, `deck stem_select` (the first stem alone,
+  the rest `add=true`, `quant=now`) and `deck play`; `deck pause` where the deck rests. The timeline report draws each audio line as a
+  block on an audio lane (`A.eden`), never the calls. The browser and the offline render have no sample deck: the program checks
+  there and `check` says the calls are not played.
+- **Finding cue points**: `beatscript phrases FILE.wav --name eden [--bpm B --downbeat S]` prints a recording's phrases (from its
+  loudness on its beat grid: a quiet start, 8-bar phrases, dips, the most repeated phrase as `hook`) as `cue` lines to paste in;
+  `djengine::phrases` is the function, for a booth's grid as well.
 
 ## The language extensions
 
@@ -2073,7 +2252,7 @@ section answer 4 bars {
   bar), and an edited melody under it is another control, so it sings again. `for N bars` is refused. A `when` guard
   after it is decided while the program plays.
 - **The voice:** a formant preset (`robot`, `robot-choir`, `android`, `choir-aah`, `choir-ooh`, `soprano`,
-  `bass-choir`, `talkbox`) or a neural name (`alto`, `tenor`, `baritone`, `bass`). **No neural engine is built yet**
+  `bass-choir`, `talkbox`, `klatt`, `klatt-robot`) or a neural name (`alto`, `tenor`, `baritone`, `bass`). **No neural engine is built yet**
   (`djhost::vocals::NEURAL_ENGINE_BUILT` is `false`): a neural voice is valid, `check` warns "the neural voice is not
   installed: falling back to the formant voice", the line plays on `robot`, and the canonical text keeps `voice=alto`.
 
@@ -2629,6 +2808,16 @@ meeting settled:
   section ends on the set's clock (or where the track ends, for a line outside a section), and a `duck` with no `for` is put back
   when its track ends.
 
+## Albums
+
+**Albums:** `album "TITLE" by "ARTIST" { note "..."  play <cid> "a note"  ... }` is a set with a head: it plays its tracks in
+order as a set does (no gap; a `mix` where one is written), and its title, artist and notes are canonical, so an edited note
+is a new version with its own CID. A track's note is a string at the end of its `play` or `next` line (a set's tracks may
+carry one too). `check` gives an `album` object: each track's exact version (CID), its note, where it plays, its licence and
+sources, and how each fact is known (`derived`, `record`, `claim`, `unknown`). A track this host does not have is played on
+without, with a warning, and still pinned. An album is public only when every track is a public Creative Commons program;
+otherwise `check` says it is private, by track number, and the store refuses it: https://beatscript.app/docs/album.md
+
 ## Radio: stations
 
 A **station** is an endless, deterministic program of programs: position N of a station is always the same track. A station is
@@ -2736,7 +2925,7 @@ voice; `acid-bass` and `acid` are a voice of their own, `acid-lead` is the gener
 | `route=td3` | `td3` | a tonal part also fills the TD-3 editor's sixteen steps (note, octave shift, accent, slide, rest) once its net lands; `do td3 write confirm=true` sends it (a dry run unless confirmed) |
 
 A `sing` line (see "Sung lyrics") takes `voice=` from the same host: the formant presets (`robot`, `robot-choir`,
-`android`, `choir-aah`, `choir-ooh`, `soprano`, `bass-choir`, `talkbox`) and the neural names (`alto`, `tenor`,
+`android`, `choir-aah`, `choir-ooh`, `soprano`, `bass-choir`, `talkbox`, `klatt`, `klatt-robot`) and the neural names (`alto`, `tenor`,
 `baritone`, `bass`); the neural engine is not built, so a neural name plays on `robot` and `check` says so.
 
 `master: resonance 0.7` / `deck A: resonance 0.2 -> 0.8 over 4 bars` set the filter insert's resonance
@@ -3061,8 +3250,8 @@ canonical text with the `#!` header lines, the comments and one blank line betwe
 opens as it was written. The CID is still the canonical text's: the header lines and comments are in neither the
 CID nor the signature, and come along **unsealed** (open says so). `sig` is the author's wallet signature over the
 CID, carried as given (the wallet makes and checks it). The site's links are on `https://beatscript.app` unless
-another origin is named. BeatScript links are made on beatscript.app only: a link made on an older host
-(`btw.bitwrap.io`, `beats.bitwrap.io/p#`) still opens, since only the part after `#` is read, and none is made there. The
+another origin is named. BeatScript links are made and opened on beatscript.app only: a link on the site's old hosts is refused
+(its fragment alone, the part after `#`, still opens). The
 engine's form (second line, what the apps and the booth make) packs the canonical text; there `~notes` carries the
 comments, shown as **unverified**. `btw open <url or CID>` decodes it, parses and canonicalises the text, recompiles it and
 recomputes the CID, and **refuses** a link whose CID is not its text's (`refused: the link says z... but its text
@@ -3564,8 +3753,6 @@ What the language does not do, as honestly as the long notes say it. (Each featu
 - A very long *chain* costs a stretch at a time, a very long *net* (above 64 bars) is not possible.
 - A link's signature is carried, not checked: the wallet's to make and check.
 - A per-part filter or resonance: parts share their deck's insert.
-- On the web (beats-bitwrap-io `/p`): the page decodes a link and checks its CID; playing it needs BeatScript compiled to
-  wasm, which `djlive` is ready for (pure, no I/O) but nothing has built yet.
 
 **The offline render** of `djctl btw render` and `btw test` carries the nets, the tempo curve, `duck`, `mix` and a
 performance's mixer calls, and nothing else of the control lines: no filter, insert, `do` call, ramp, lfo, `move`, `load`,

@@ -67,11 +67,10 @@ mod beta; // the Android beta sign-up (off unless -android-beta-url)
 mod feedback; // user feedback (bug, request, other): optionally signed, stored privately
 mod public; // P2 + P3: info, site doc, assetlinks, instruments, context, programs, check, fmt, share, open, qr
 mod authsvc; // P4: /api/auth/*
-mod caps; // capabilities: caps.json, the signed grant (/.well-known/btw-capabilities.json, beatscript-capabilities.json)
 mod oauth; // MCP authorization: OAuth 2.1 (/.well-known/oauth-*, /oauth/*)
 mod cards; // P5: PUT /api/shares, /p/<cid>, /c/*, /card/*
 mod hub; // P6: pairing, devices, sessions (SSE), the up-next queue
-mod compose; // P7: POST /api/compose, /api/admin/*
+mod compose; // the program store (put, stored, meta), the in-process checker, /api/admin/*
 mod mcp; // P7: /mcp
 mod opensite; // open data: sitemap, feeds, dumps (beatscript_serve::opendata)
 mod ontology; // /ontology/: the BeatScript ontology (derived from bitwrap 0.2.0), its release, SPARQL and MCP
@@ -214,9 +213,6 @@ impl Config {
     pub fn flag_num(&self, k: &str, d: i64) -> i64 {
         self.flag(k, &d.to_string()).trim().parse().unwrap_or(d)
     }
-    pub fn flag_f64(&self, k: &str, d: f64) -> f64 {
-        self.flag(k, &d.to_string()).trim().parse().unwrap_or(d)
-    }
     pub fn flag_bool(&self, k: &str, d: bool) -> bool {
         matches!(self.flag(k, if d { "true" } else { "false" }).trim(), "true" | "1" | "yes" | "TRUE" | "True")
     }
@@ -288,7 +284,7 @@ fn config_from(args: Vec<String>) -> Result<Config, String> {
         max_program_bytes: num("max-program-bytes", "16384")? as usize,
         data: data.clone(),
         alt_origins: get("alt-origins", ""),
-        legacy_hosts: get("legacy-hosts", "btw.bitwrap.io"),
+        legacy_hosts: get("legacy-hosts", ""),
         playlist_limits: beatscript_serve::playlists::model::Limits {
             max_playlists: num("playlists-max", "100")? as usize,
             max_items: num("playlists-max-items", "500")? as usize,
@@ -365,6 +361,16 @@ impl djlive::env::Snippets for StoreSnippets {
             Some(p) => Ok((p.cid, p.text)),
             None => Err(djlive::env::not_here(query)),
         }
+    }
+
+    /// The name a stored program was saved under (an album's track title).
+    fn label(&self, cid: &str) -> Option<String> {
+        store::record(&self.0.store, cid).map(|r| r.0).filter(|n| !n.is_empty())
+    }
+
+    /// The store's record of a program's licence and whether it is public (an album's tracks, djlive::album).
+    fn license(&self, cid: &str) -> Option<(String, bool)> {
+        store::record(&self.0.store, cid).and_then(|r| Some((r.1?, r.2)))
     }
 }
 
@@ -779,11 +785,11 @@ fn add_site(h: &mut HeaderMap, app: &App, path: &str) {
         h.insert("strict-transport-security", HeaderValue::from_static("max-age=31536000"));
     }
     // licenseHeaders: what the site stores and serves publicly (CC0)
-    if path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path == "/api/compose" || path == "/api/device/compose" || path.starts_with("/c/") {
+    if path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path.starts_with("/c/") {
         h.insert("x-content-license", HeaderValue::from_static("CC0-1.0"));
     }
     // Go's middleware sets these Links before the handler runs, so a handler's own `Link` (h.Set) replaces them
-    if (path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path == "/api/compose" || path == "/api/device/compose" || path.starts_with("/c/")) && !h.contains_key(header::LINK) {
+    if (path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path.starts_with("/c/")) && !h.contains_key(header::LINK) {
         h.append(header::LINK, HeaderValue::from_str(&format!("<{}/privacy>; rel=\"privacy-policy\"", app.cfg.public_url)).unwrap());
         h.append(header::LINK, HeaderValue::from_static("<https://creativecommons.org/publicdomain/zero/1.0/>; rel=\"license\""));
     }
@@ -807,6 +813,58 @@ fn sorted(mut r: Response<Body>) -> Response<Body> {
 async fn healthz(State(app): State<AppState>) -> Response<Body> {
     let body = go_json(&json!({"name": "beatscript", "ok": true, "version": app.cfg.version})) + "\n";
     Response::builder().header(header::CACHE_CONTROL, "no-store").header(header::CONTENT_TYPE, "application/json; charset=utf-8").body(Body::from(body)).unwrap()
+}
+
+/// Whether `path` (below /speech/) is plain path segments: letters, digits, `-`, `_` and `.`, never `.` or `..` alone.
+fn speech_path_ok(path: &str) -> bool {
+    !path.is_empty()
+        && path.len() <= 200
+        && path.split('/').all(|s| !s.is_empty() && s != "." && s != ".." && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)))
+}
+
+/// `GET /speech/<path>`: the spoken samples' runtime, model and voices for the page (site/web/js/speech-worker.js), from
+/// `<web>/speech/`, where scripts/fetch-speech-web.sh puts each file at its pinned revision (the worker checks every file's
+/// SHA-256 again). Streamed, because the model is 64.5 MB and the static site reads a file whole; immutable, because every
+/// path names its version or revision. Nothing here is fetched unless a program speaks.
+async fn handle_speech(State(app): State<AppState>, axum::extract::Path(path): axum::extract::Path<String>) -> Response<Body> {
+    use tokio::io::AsyncReadExt;
+    let none = || Response::builder().status(StatusCode::NOT_FOUND).header(header::CACHE_CONTROL, "no-store").body(Body::from("not found\n")).unwrap();
+    let Some(web) = app.cfg.web.as_ref() else { return none() };
+    if !speech_path_ok(&path) {
+        return none();
+    }
+    let full = web.join("speech").join(&path);
+    let Ok(file) = tokio::fs::File::open(&full).await else { return none() };
+    let Ok(meta) = file.metadata().await else { return none() };
+    if !meta.is_file() {
+        return none();
+    }
+    let ctype = match full.extension().and_then(|e| e.to_str()) {
+        Some("js") => "text/javascript; charset=utf-8",
+        Some("wasm") => "application/wasm",
+        Some("json") => "application/json",
+        Some("md" | "txt") => "text/plain; charset=utf-8",
+        None if path.ends_with("LICENSE") => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    };
+    let stream = futures_util::stream::unfold(Some(file), |f| async move {
+        let mut f = f?;
+        let mut buf = vec![0u8; 256 * 1024];
+        match f.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<Bytes, std::io::Error>(Bytes::from(buf)), Some(f)))
+            }
+            Err(e) => Some((Err(e), None)),
+        }
+    });
+    Response::builder()
+        .header(header::CONTENT_TYPE, ctype)
+        .header(header::CONTENT_LENGTH, meta.len())
+        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        .body(Body::from_stream(stream))
+        .unwrap()
 }
 
 /// Everything that is not a render route: the docs, the examples, a Go route (to `-fallback`), else the static site.
@@ -1036,13 +1094,6 @@ async fn main() {
     // an `import` (and a borrowed part) of a CID is resolved from the programs this site keeps, in every check it makes: the
     // check, share, open, render and the storage gate. Only public Creative Commons programs and the examples are in the store.
     beatscript_api::known::set_source(Arc::new(StoreSnippets(app.clone())));
-    match caps::Caps::open(&cfg.data, &cfg.public_url) {
-        Ok(c) => caps::init(Arc::new(c)),
-        Err(e) => {
-            eprintln!("beatscript-serve: caps: {e}");
-            std::process::exit(1);
-        }
-    }
     // the phase modules, in dependency order: each may read what the earlier ones put on App
     let phases: Router = Router::new()
         .merge(public::routes(&app))
@@ -1089,6 +1140,7 @@ async fn main() {
         .route("/healthz", get(healthz).fallback(dispatch))
         .route("/api/render/{cid}", get(handle_render).fallback(dispatch))
         .route("/api/render/{cid}/status", get(handle_status).fallback(dispatch))
+        .route("/speech/{*path}", get(handle_speech).fallback(dispatch))
         .fallback(dispatch)
         .with_state(app.clone())
         .merge(beatscript_serve::playlists::router(playlists))
@@ -1212,14 +1264,14 @@ mod surface_tests {
             assert_eq!((s, h(&hs, "etag"), &b2), (200, "\"beatscript-context-v1\"", &b), "{p} answers the BeatScript context");
             let (s, ..) = call(&r, "GET", p, &[("if-none-match", "\"beatscript-context-v1\"")], "").await;
             assert_eq!(s, 304, "{p}");
-            let (s, ..) = call(&r, "GET", p, &[("if-none-match", "\"btw-context-v1\"")], "").await;
+            let (s, ..) = call(&r, "GET", p, &[("if-none-match", "\"context-v1-r2\"")], "").await;
             assert_eq!(s, 200, "{p}: the old ETag is not this file's");
         }
         // the alias: the first context, byte for byte, with its own ETag
         let (s, hs, b) = call(&r, "GET", "/context/v1.jsonld", &[], "").await;
-        assert_eq!((s, h(&hs, "etag"), h(&hs, "cache-control")), (200, "\"btw-context-v1\"", "public, max-age=31536000, immutable"));
+        assert_eq!((s, h(&hs, "etag"), h(&hs, "cache-control")), (200, "\"context-v1-r2\"", "public, max-age=31536000, immutable"));
         assert_eq!(&b[..], include_bytes!("../../../docs/btw-context-v1.jsonld"));
-        let (s, ..) = call(&r, "GET", "/context/v1.jsonld", &[("if-none-match", "\"btw-context-v1\"")], "").await;
+        let (s, ..) = call(&r, "GET", "/context/v1.jsonld", &[("if-none-match", "\"context-v1-r2\"")], "").await;
         assert_eq!(s, 304);
         let (s, hs, _) = call(&r, "OPTIONS", "/context/beatscript-v1.jsonld", &[], "").await;
         assert_eq!((s, h(&hs, "access-control-allow-origin")), (204, "*"));
@@ -1329,10 +1381,6 @@ mod surface_tests {
         assert_eq!((v["proto"].as_str(), v["pair"][0].as_str()), (Some("btw-site/1"), Some("btw-pair/2")), "the wire strings are kept");
         let (_, hs, _) = call(&r, "GET", "/.well-known/beatscript-site", &[("origin", "https://elsewhere.example")], "").await;
         assert_eq!(h(&hs, "access-control-allow-origin"), "*");
-        let (s, _, a) = call(&r, "GET", "/.well-known/btw-capabilities.json", &[], "").await;
-        let (s2, _, b) = call(&r, "GET", "/.well-known/beatscript-capabilities.json", &[], "").await;
-        assert_eq!((s, &a), (s2, &b));
-        assert_ne!(s, 404);
         // the name is beatscript
         let (_, _, b) = call(&r, "GET", "/healthz", &[], "").await;
         assert_eq!(serde_json::from_slice::<Value>(&b).unwrap()["name"], "beatscript");

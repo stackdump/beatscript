@@ -1,0 +1,1533 @@
+//! `seeded@5`: the seeded generator, writing the way the tracks Claude composes on beatscript.app are written (a check, a
+//! listen and an edit at a time), so that a seed is a song a newcomer hears as music on the first play: a groove the genre
+//! is known by, chords that start at home and come back to it, a four-bar hook, a song's sections, and a mix that meets the
+//! streaming target.
+//!
+//! What it does, and why (the gap report that chose it is in the 2026-12-05 entry of CHANGELOG.md):
+//!
+//! - **Conventions, not dice, for the groove.** Each genre has its drum patterns written out as sixteen steps (four on the
+//!   floor and an offbeat hat for house; the two-step for drum and bass; the one drop for reggae; the ride's swing for jazz),
+//!   its bass figure (an offbeat pump, a rolling sixteenth, an 808 that follows the kick, a walking line, a boogie), its chord
+//!   style (a held pad, piano stabs, a skank, a comp) and its voices. The seed picks among a few conventional choices.
+//! - **Harmony that starts at home.** A progression from a short list of the ones the genre is known by (i VI III VII,
+//!   I V vi IV, the twelve-bar blues, ii V I), always from the tonic, as Roman numerals (sevenths where the genre has them),
+//!   so a `key` line moves the whole song. A pad holds its chord for the bar (`len=16`).
+//! - **A hook.** A motif of one bar on a rhythm cell, its strong steps on chord tones, sequenced onto the next chords
+//!   (the same shape on each), answered in the last bar by a long note that leads home; generated eight ways from the seed
+//!   and scored (steps over leaps, a range a voice can sing, an arch), the best kept. Two phrases are call and response;
+//!   a twelve-bar blues is A A B.
+//! - **A song's sections**: intro, groove, build, drop, breakdown, build, second drop, outro for the club genres; intro,
+//!   verse, chorus, bridge for the song genres; a head and a bridge for jazz. Each section adds or takes away parts (the
+//!   energy curve), sweeps the master filter where a DJ would (the intro opens, the build rises with a snare roll, the
+//!   breakdown closes, the outro fades), and sets the whole master state and both decks' levels, so a `loop` wraps cleanly.
+//! - **The bass and the kick share the low end by taking turns**: in the four-on-the-floor genres the bass plays between
+//!   the kicks.
+//! - **A mix calibrated with listen**: each genre's velocities, master level and master drive were tuned offline against
+//!   the listen tool's streaming target (-14 LUFS, -1 dBTP), so a seed starts with no clipping and fewer warnings than the
+//!   median Claude-authored track.
+//!
+//! Left out on purpose: `markov` (a random walk reads and sounds like an experiment), a semitone `transpose` in an `evolve`
+//! (it leaves the key), `degrade` on a pitched part (its draws follow the pitch, so a `key` line would change the rhythm),
+//! `def`s (a newcomer reads a section top to bottom), and macros and vocals (left for a later version: taste calls).
+//!
+//! Pure: no clock and no I/O, so the same request is the same text and the same CID; the body is canonical (`fmt` keeps it).
+
+use std::fmt::Write as _;
+
+use djengine::gen::composer::generate_track_name;
+use djengine::gen::tables::BeatsTables;
+use djengine::rng::Mulberry32;
+use djlive::scale::{Quality, Roman};
+
+use crate::generate::{genres, seed_value, GenRequest, Generated, GENERATOR, LOOP_LENGTH};
+use crate::snapshot::web_env;
+
+/// The version this module prints.
+pub const VERSION: u32 = 5;
+
+// ---------- the seed ----------
+
+struct Rng(Mulberry32);
+
+impl Rng {
+    fn int(&mut self, n: usize) -> usize {
+        if n <= 1 {
+            0
+        } else {
+            self.0.next_int(n)
+        }
+    }
+    fn chance(&mut self, p: f64) -> bool {
+        self.0.next() < p
+    }
+    fn pick<T: Copy>(&mut self, v: &[T]) -> T {
+        v[self.int(v.len())]
+    }
+}
+
+// ---------- keys ----------
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Mode {
+    Major,
+    Minor,
+    Dorian,
+    Mixolydian,
+    Phrygian,
+    Harmonic,
+}
+
+impl Mode {
+    fn scale(self) -> [i64; 7] {
+        match self {
+            Mode::Major => [0, 2, 4, 5, 7, 9, 11],
+            Mode::Minor => [0, 2, 3, 5, 7, 8, 10],
+            Mode::Dorian => [0, 2, 3, 5, 7, 9, 10],
+            Mode::Mixolydian => [0, 2, 4, 5, 7, 9, 10],
+            Mode::Phrygian => [0, 1, 3, 5, 7, 8, 10],
+            Mode::Harmonic => [0, 2, 3, 5, 7, 8, 11],
+        }
+    }
+    fn suffix(self) -> &'static str {
+        match self {
+            Mode::Major => "",
+            Mode::Minor => "m",
+            Mode::Dorian => ":dorian",
+            Mode::Mixolydian => ":mixolydian",
+            Mode::Phrygian => ":phrygian",
+            Mode::Harmonic => ":harmonic",
+        }
+    }
+    fn minorish(self) -> bool {
+        self.scale()[2] == 3
+    }
+}
+
+/// The key the program writes. A pentatonic or blues key is written as the seven-note key it comes from (so every degree
+/// and numeral counts in seven notes, as a newcomer counts them), and the hook keeps to the five notes.
+#[derive(Clone, Debug)]
+struct Key {
+    pc: i64,
+    mode: Mode,
+    text: String,
+    /// The degrees (1..=7) the hook keeps to, for a pentatonic or blues key.
+    pent: Option<&'static [i64]>,
+}
+
+const SHARPS: [&str; 12] = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
+const FLATS: [&str; 12] = ["c", "db", "d", "eb", "e", "f", "gb", "g", "ab", "a", "bb", "b"];
+const MAJOR_PENT: [i64; 5] = [1, 2, 3, 5, 6];
+const MINOR_PENT: [i64; 5] = [1, 3, 4, 5, 7];
+
+fn mode_word(word: &str) -> Option<(Mode, Option<&'static [i64]>)> {
+    Some(match word {
+        "" | "major" => (Mode::Major, None),
+        "m" | "minor" => (Mode::Minor, None),
+        "dorian" => (Mode::Dorian, None),
+        "mixolydian" => (Mode::Mixolydian, None),
+        "phrygian" => (Mode::Phrygian, None),
+        "harmonic" => (Mode::Harmonic, None),
+        "pent" => (Mode::Major, Some(&MAJOR_PENT)),
+        "minpent" => (Mode::Minor, Some(&MINOR_PENT)),
+        "blues" => (Mode::Dorian, Some(&MINOR_PENT)),
+        _ => return None,
+    })
+}
+
+fn table_mode(scale: &str) -> &'static str {
+    match scale {
+        "MinorScale" => "m",
+        "DorianScale" => "dorian",
+        "MixolydianScale" => "mixolydian",
+        "PhrygianScale" => "phrygian",
+        "HarmonicMinScale" => "harmonic",
+        "PentatonicScale" => "pent",
+        "MinPentatonicScale" => "minpent",
+        "BluesScale" => "blues",
+        _ => "",
+    }
+}
+
+fn tonic(t: &str) -> Option<(i64, bool)> {
+    let base = match t.as_bytes().first()? {
+        b'c' => 0,
+        b'd' => 2,
+        b'e' => 4,
+        b'f' => 5,
+        b'g' => 7,
+        b'a' => 9,
+        b'b' => 11,
+        _ => return None,
+    };
+    match &t[1..] {
+        "" => Some((base, false)),
+        "#" => Some(((base + 1) % 12, false)),
+        "b" => Some(((base + 11) % 12, true)),
+        _ => None,
+    }
+}
+
+fn make_key(pc: i64, word: &str, flats: bool) -> Option<Key> {
+    let (mode, pent) = mode_word(word)?;
+    let names = if flats || (mode == Mode::Major && matches!(pc, 1 | 3 | 8 | 10)) { &FLATS } else { &SHARPS };
+    Some(Key { pc, mode, text: format!("{}{}", names[pc as usize], mode.suffix()), pent })
+}
+
+/// `am`, `c`, `f#m`, `bb:dorian`, `c:pent` -> the key; None when it is not one.
+fn parse_key(s: &str) -> Option<Key> {
+    let s = s.trim().to_lowercase();
+    if s.is_empty() {
+        return None;
+    }
+    if let Some((t, m)) = s.split_once(':') {
+        let (pc, flats) = tonic(t)?;
+        return make_key(pc, m, flats);
+    }
+    if let Some((pc, flats)) = tonic(&s) {
+        return make_key(pc, "", flats);
+    }
+    let (pc, flats) = tonic(s.strip_suffix('m')?)?;
+    make_key(pc, "m", flats)
+}
+
+// ---------- chords ----------
+
+/// A chord of the progression: its root as a scale degree (0..=6) and the numeral the program writes.
+#[derive(Clone, Debug)]
+struct Chord {
+    root: i64,
+    text: String,
+}
+
+/// The key's own chord on degree `d` (0-based), a triad or (with `seventh`) a seventh chord, as its numeral.
+fn diatonic(key: &Key, d: i64, seventh: bool) -> Chord {
+    let sc = key.mode.scale();
+    let at = |i: i64| sc[i.rem_euclid(7) as usize] + 12 * i.div_euclid(7);
+    let r = at(d);
+    let (third, fifth, sev) = (at(d + 2) - r, at(d + 4) - r, at(d + 6) - r);
+    let (upper, quality) = match (third, fifth, seventh, sev) {
+        (3, 7, true, 10) => (false, Quality::Seventh),
+        (4, 7, true, 11) => (true, Quality::Maj7),
+        (4, 7, true, 10) => (true, Quality::Seventh),
+        (3, 6, true, 10) => (false, Quality::HalfDim),
+        (3, 6, true, 9) => (false, Quality::Dim7),
+        (3, 6, _, _) => (false, Quality::Dim),
+        (4, 8, _, _) => (true, Quality::Aug),
+        (t, _, _, _) => (t == 4, Quality::Triad),
+    };
+    Chord { root: d.rem_euclid(7), text: Roman { acc: 0, degree: d.rem_euclid(7) as u8 + 1, upper, quality, inversion: None }.text() }
+}
+
+fn explicit(c: &(i64, bool, Quality)) -> Chord {
+    Chord { root: c.0, text: Roman { acc: 0, degree: c.0 as u8 + 1, upper: c.1, quality: c.2, inversion: None }.text() }
+}
+
+/// The progressions a genre picks from, by the key's scale, from the tonic (degrees 0-based).
+const MINOR_BANK: [&[i64]; 8] = [
+    &[0, 5, 2, 6], // i VI III VII
+    &[0, 6, 5, 6], // i VII VI VII
+    &[0, 3, 6, 2], // i iv VII III
+    &[0, 5, 3, 4], // i VI iv v
+    &[0, 3, 5, 4], // i iv VI v
+    &[0, 5],       // i VI
+    &[0, 6],       // i VII
+    &[0, 3],       // i iv
+];
+const MAJOR_BANK: [&[i64]; 8] = [
+    &[0, 4, 5, 3], // I V vi IV
+    &[0, 5, 3, 4], // I vi IV V
+    &[0, 3, 4, 3], // I IV V IV
+    &[0, 3, 0, 4], // I IV I V
+    &[0, 3, 5, 4], // I IV vi V
+    &[0, 4],       // I V
+    &[0, 3],       // I IV
+    &[0, 5, 1, 4], // I vi ii V
+];
+const DORIAN_BANK: [&[i64]; 4] = [&[0, 3], &[0, 2, 3, 3], &[0, 6, 3, 6], &[0, 3, 0, 4]];
+const MIXO_BANK: [&[i64]; 3] = [&[0, 6, 3, 3], &[0, 3], &[0, 6]];
+const PHRYG_BANK: [&[i64]; 3] = [&[0, 1, 0, 6], &[0, 5, 6, 1], &[0, 1]];
+
+type Explicit = &'static [(i64, bool, Quality)];
+const S: Quality = Quality::Seventh;
+const M7: Quality = Quality::Maj7;
+const HD: Quality = Quality::HalfDim;
+
+const BLUES: [Explicit; 1] = [&[(0, true, S), (0, true, S), (0, true, S), (0, true, S), (3, true, S), (3, true, S), (0, true, S), (0, true, S), (4, true, S), (3, true, S), (0, true, S), (4, true, S)]];
+const JAZZ_MINOR: [Explicit; 2] = [&[(1, false, HD), (4, true, S), (0, false, S), (0, false, S)], &[(0, false, S), (5, false, HD), (1, false, HD), (4, true, S)]];
+const JAZZ_MAJOR: [Explicit; 2] = [&[(1, false, S), (4, true, S), (0, true, M7), (0, true, M7)], &[(0, true, M7), (5, false, S), (1, false, S), (4, true, S)]];
+const BOSSA_MINOR: [Explicit; 2] = [&[(0, false, S), (3, false, S), (1, false, HD), (4, true, S)], &[(0, false, S), (0, false, S), (3, false, S), (4, true, S)]];
+const BOSSA_MAJOR: [Explicit; 2] = [&[(0, true, M7), (5, false, S), (1, false, S), (4, true, S)], &[(0, true, M7), (3, true, M7), (2, false, S), (5, false, S)]];
+const FUNK_MAJOR: [Explicit; 2] = [&[(0, true, S), (0, true, S), (3, true, S), (3, true, S)], &[(0, true, S), (6, true, Quality::Triad), (3, true, S), (0, true, S)]];
+const FUNK_MINOR: [Explicit; 2] = [&[(0, false, S), (0, false, S), (3, true, S), (3, true, S)], &[(0, false, S), (3, true, S), (0, false, S), (6, true, Quality::Triad)]];
+
+// ---------- genres ----------
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Family {
+    /// Four on the floor (or the club's two-step): intro, groove, build, drop, breakdown, build, drop 2, outro.
+    Club,
+    /// Drum and bass, dubstep, speedcore: the drop is the song; intro, build, drop, breakdown, build, drop 2, outro.
+    Break,
+    /// Verse and chorus: intro, verse, chorus, verse, chorus, bridge, chorus 2, outro.
+    Song,
+    /// The twelve-bar blues: verses and choruses of twelve bars.
+    Blues,
+    /// Jazz and bossa: a head (the hook), its repeat, a bridge, the head, a solo chorus, the head.
+    Jazz,
+    /// Ambient: intro, verse, chorus, breakdown, chorus 2, outro, the drums barely there.
+    Chill,
+}
+
+#[derive(Clone, Copy)]
+struct Vel {
+    kick: (i64, i64),
+    beat: (i64, i64),
+    hats: (i64, i64),
+    bass: (i64, i64),
+    pad: (i64, i64),
+    comp: (i64, i64),
+    lead: (i64, i64),
+    arp: (i64, i64),
+}
+
+const VEL: Vel = Vel { kick: (98, 108), beat: (80, 94), hats: (44, 64), bass: (98, 112), pad: (56, 68), comp: (62, 76), lead: (82, 96), arp: (42, 56) };
+
+/// A genre as this generator writes it: its conventions, written out.
+#[derive(Clone, Copy)]
+struct Style {
+    family: Family,
+    kit: &'static str,
+    /// The kick, the backbeat (on `beat_role`), the hats and the drop's hats: sixteen steps, `x` a hit, `.` a rest, `g` a
+    /// ghost, `a` an accent, `r` two hits in a step and `t` three. Empty: no such part.
+    kick: &'static str,
+    beat_role: &'static str,
+    beat: &'static str,
+    fill: &'static str,
+    hats: &'static str,
+    hats2: &'static str,
+    /// Bass figures for the drop, one is picked (sixteen tokens: `R` the root, `T` the third, `F` the fifth, `S` the
+    /// sixth, `V` the seventh, `O` the octave, `N` a step below the next chord's root, `~` a rest; `!` an accent, `^` a
+    /// slide); and the plainer one for the verse, the intro and the outro.
+    bass: &'static [&'static str],
+    bass_simple: &'static str,
+    bass_voice: &'static [&'static str],
+    /// The bass an octave higher (an electric bass, a 303).
+    bass_up: i64,
+    bass_len: i64,
+    /// The chords (the pad, the comping, the arp) an octave higher: drum and bass's, out of the snare's low band.
+    pad_up: i64,
+    pad_voice: &'static [&'static str],
+    /// A rhythm for the chords (`c` a chord), one is picked; none: the pad plays the chords everywhere.
+    comp: &'static [&'static str],
+    comp_voice: &'static [&'static str],
+    comp_len: i64,
+    lead_voice: &'static [&'static str],
+    alt_voice: &'static [&'static str],
+    lead_len: i64,
+    arp_voice: &'static [&'static str],
+    sevenths: bool,
+    /// The mode of the genre's own key when the request names none (`m`, `dorian`, ...); empty: the genre table's.
+    home: &'static str,
+    minor: &'static [usize],
+    major: &'static [usize],
+    explicit_minor: &'static [Explicit],
+    explicit_major: &'static [Explicit],
+    bars_per_chord: usize,
+    cells: &'static [&'static str],
+    vel: Vel,
+    /// The master fader, set so the genre lands near -14 LUFS with its true peak under -1 dBTP (calibrated with listen).
+    master: f64,
+    /// The master's drive (0: none): it rounds the peaks of a genre whose loudness its true peak holds back, so the level
+    /// can reach the target (BeatScript has no limiter).
+    drive: f64,
+}
+
+const CELLS: [&str; 8] = ["x..x..x...x.x...", "x.x.x...x.x.....", "..x...x...x.x...", "x...x..x..x.....", "x.....x.x...x...", "x..x..x.x.......", "x.x...x...x.x...", "..x.x...x.x.x..."];
+const CELLS_TRANCE: [&str; 4] = ["x..x..x..x..x.x.", "x.x..x.x..x.x...", "x..x..x...x.x...", "x..x..x..x..x..."];
+const CELLS_STAB: [&str; 4] = ["x..x..x.........", "x.....x...x.....", "..x..x....x..x..", "x..x......x....."];
+const CELLS_SLOW: [&str; 5] = ["x.....x.x.......", "x..x....x..x....", "..x..x....x.....", "x.......x...x...", "x.....x...x....."];
+const CELLS_AMBIENT: [&str; 3] = ["x.......x.......", "x...........x...", "x.....x........."];
+const CELLS_FUNK: [&str; 4] = ["x..x..x...x.x...", "..x..x.x..x.....", "x.x...x.x..x....", "x..x..x.x......."];
+
+const NO: &[&str] = &[];
+const FOUR: &str = "x...x...x...x...";
+const BACKBEAT: &str = "....x.......x...";
+const BACKBEAT_FILL: &str = "....x.......x.xx";
+const OFFHATS: &str = "..x...x...x...x.";
+const EIGHTHS: &str = "x.x.x.x.x.x.x.x.";
+const SIXTEENTHS: &str = "xxxxxxxxxxxxxxxx";
+const BUSY: &str = "x.xxx.xxx.xxx.xx";
+
+const BASE: Style = Style {
+    family: Family::Club,
+    kit: "drums-v8",
+    kick: FOUR,
+    beat_role: "clap",
+    beat: BACKBEAT,
+    fill: BACKBEAT_FILL,
+    hats: OFFHATS,
+    hats2: BUSY,
+    bass: &["~ ~ R ~ ~ ~ R ~ ~ ~ R ~ ~ ~ O ~", "~ ~ R ~ ~ ~ R ~ ~ ~ R ~ ~ R O ~", "~ ~ R R ~ ~ R ~ ~ ~ R R ~ ~ O ~"],
+    bass_simple: "~ ~ R ~ ~ ~ R ~ ~ ~ R ~ ~ ~ R ~",
+    bass_voice: &["sub-bass", "bass"],
+    bass_up: 0,
+    bass_len: 2,
+    pad_up: 0,
+    pad_voice: &["warm-pad", "pad"],
+    comp: NO,
+    comp_voice: NO,
+    comp_len: 2,
+    lead_voice: &["bright-pluck", "pluck"],
+    alt_voice: &["vibes", "electric-piano"],
+    lead_len: 2,
+    arp_voice: NO,
+    sevenths: false,
+    home: "",
+    minor: &[0, 1, 2],
+    major: &[0, 1],
+    explicit_minor: &[],
+    explicit_major: &[],
+    bars_per_chord: 1,
+    cells: &CELLS,
+    vel: VEL,
+    master: 1.0,
+    drive: 0.5,
+};
+
+fn style(genre: &str) -> Style {
+    match genre {
+        "house" => Style {
+            comp: &["c..c..c...c..c..", "..c...c...c...c.", "...c..c....c..c."],
+            comp_voice: &["piano", "electric-piano", "organ"],
+            sevenths: true,
+            minor: &[0, 2, 1, 4],
+            lead_voice: &["bright-pluck", "pluck", "vibes"],
+            ..BASE
+        },
+        "deephouse" => Style {
+            bass: &["~ ~ ~ R ~ ~ R ~ ~ ~ ~ R ~ ~ O ~", "~ ~ R ~ ~ R ~ ~ ~ ~ R ~ ~ R ~ ~", "~ ~ R ~ ~ ~ R ~ ~ ~ R ~ ~ F O ~"],
+            bass_voice: &["sub-bass"],
+            hats2: EIGHTHS,
+            comp: &["...c..c....c..c.", "..c.......c.....", "c..c......c....."],
+            comp_voice: &["electric-piano"],
+            comp_len: 3,
+            pad_voice: &["warm-pad", "glass-pad"],
+            lead_voice: &["vibes", "electric-piano", "kalimba"],
+            alt_voice: &["music-box", "vibes"],
+            sevenths: true,
+            ..BASE
+        },
+        "techno" => Style {
+            hats2: SIXTEENTHS,
+            bass: &["~ R R ~ ~ R R ~ ~ R R ~ ~ R R ~", "~ ~ R R ~ ~ R R ~ ~ R R ~ ~ R R", "~ R ~ R ~ R ~ R ~ R ~ R ~ R ~ R"],
+            bass_voice: &["fm-bass", "sub-bass"],
+            pad_voice: &["dark-pad"],
+            lead_voice: &["edm-stab", "rave-stab", "muted-pluck"],
+            alt_voice: &["fm-bell", "muted-pluck"],
+            // a minor key, i VII (the table's major key makes the ontology's 1 7 a diminished vii°)
+            home: "m",
+            minor: &[6, 1],
+            major: &[5, 6],
+            cells: &CELLS_STAB,
+            ..BASE
+        },
+        "acid" => Style {
+            bass: &["R R! O R^ R R R! F R R^ O R R! R F^ R", "R ~ R! R^ O ~ R R ~ R! F^ R ~ O R ~", "R R O! R R^ F R R! R R O R^ R F! R"],
+            bass_simple: "R ~ R ~ R ~ R ~ R ~ R ~ R ~ R ~",
+            bass_voice: &["acid-bass"],
+            bass_up: 1,
+            pad_voice: &["dark-pad"],
+            lead_voice: &["square-lead", "muted-pluck"],
+            alt_voice: &["fm-bell"],
+            minor: &[5, 6, 7],
+            major: &[5, 6],
+            cells: &CELLS_STAB,
+            master: 0.9,
+            drive: 0.0,
+            ..BASE
+        },
+        "trance" => Style {
+            hats2: SIXTEENTHS,
+            bass: &["~ R R R ~ R R R ~ R R R ~ R R R", "~ R R ~ ~ R R ~ ~ R R ~ ~ R R ~"],
+            bass_voice: &["fm-bass", "sub-bass"],
+            pad_voice: &["strings", "warm-pad"],
+            lead_voice: &["trance-lead"],
+            alt_voice: &["fm-bell", "bright-pluck"],
+            arp_voice: &["muted-pluck", "edm-pluck"],
+            minor: &[0, 1, 3],
+            cells: &CELLS_TRANCE,
+            ..BASE
+        },
+        "edm" => Style {
+            bass: &["~ ~ R ~ ~ ~ R ~ ~ ~ R ~ ~ ~ O ~", "~ ~ R R ~ ~ R R ~ ~ R R ~ ~ O O"],
+            bass_voice: &["fm-bass", "sub-bass"],
+            comp: &["c..c..c...c..c..", "c..c..c.c..c..c."],
+            comp_voice: &["edm-stab", "rave-stab"],
+            lead_voice: &["edm-pluck", "bright-pluck"],
+            arp_voice: &["muted-pluck"],
+            minor: &[0, 1, 3],
+            ..BASE
+        },
+        "electro" => Style {
+            kit: "drums-808",
+            kick: "x......x..x.....",
+            beat_role: "snare",
+            hats: EIGHTHS,
+            hats2: SIXTEENTHS,
+            bass: &["R ~ ~ R ~ ~ R ~ ~ ~ R ~ O ~ R ~", "R ~ ~ ~ R ~ ~ R ~ ~ O ~ R ~ ~ ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ R ~ ~ R ~ ~ ~ ~ ~",
+            bass_voice: &["fm-bass", "bass"],
+            pad_voice: &["pad", "dark-pad"],
+            lead_voice: &["square-lead", "sync-lead", "pwm-lead"],
+            arp_voice: &["muted-pluck"],
+            minor: &[1, 0, 2],
+            ..BASE
+        },
+        "italo" => Style {
+            kit: "drums",
+            bass: &["R ~ O ~ R ~ O ~ R ~ O ~ R ~ O ~", "~ ~ O ~ R ~ O ~ ~ ~ O ~ R ~ O ~"],
+            bass_simple: "R ~ ~ ~ R ~ ~ ~ R ~ ~ ~ R ~ ~ ~",
+            bass_voice: &["bass", "fm-bass"],
+            pad_voice: &["strings", "warm-pad"],
+            lead_voice: &["pwm-lead", "square-lead", "duo-lead"],
+            arp_voice: &["muted-pluck", "bright-pluck"],
+            minor: &[0, 2, 3],
+            ..BASE
+        },
+        "synthwave" => Style {
+            family: Family::Song,
+            kit: "drums",
+            kick: "x.......x.x.....",
+            beat_role: "snare",
+            hats: EIGHTHS,
+            hats2: SIXTEENTHS,
+            bass: &["R ~ R ~ R ~ R ~ R ~ R ~ R ~ R ~", "R ~ O ~ R ~ O ~ R ~ O ~ R ~ O ~", "R R R R R R R R R R R R R R R R"],
+            bass_simple: "R ~ ~ ~ R ~ ~ ~ R ~ ~ ~ R ~ ~ ~",
+            bass_voice: &["bass", "fm-bass"],
+            pad_voice: &["warm-pad", "strings", "dark-pad"],
+            lead_voice: &["pwm-lead", "duo-lead", "tape-lead"],
+            alt_voice: &["fm-bell", "electric-piano"],
+            arp_voice: &["muted-pluck"],
+            minor: &[0, 1, 2],
+            ..BASE
+        },
+        "garage" => Style {
+            kick: "x.........x.....",
+            bass: &["~ ~ ~ R ~ ~ R ~ ~ ~ ~ ~ ~ R ~ ~", "R ~ ~ ~ ~ ~ ~ R ~ ~ ~ ~ ~ R ~ ~"],
+            bass_simple: "~ ~ ~ R ~ ~ ~ ~ ~ ~ ~ R ~ ~ ~ ~",
+            bass_voice: &["sub-bass"],
+            comp: &["..c..c....c..c..", "c..c......c.c..."],
+            comp_voice: &["organ", "electric-piano"],
+            lead_voice: &["vibes", "pluck"],
+            sevenths: true,
+            ..BASE
+        },
+        "dnb" => Style {
+            family: Family::Break,
+            kit: "drums-breakbeat",
+            kick: "x.........x.....",
+            beat_role: "snare",
+            hats: EIGHTHS,
+            bass: &["R ~ ~ ~ ~ ~ ~ ~ ~ ~ R ~ ~ ~ ~ ~", "R ~ ~ ~ ~ ~ R ~ ~ ~ ~ ~ F ~ ~ ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~",
+            bass_voice: &["drop-bass", "sub-bass"],
+            bass_len: 6,
+            pad_up: 1,
+            pad_voice: &["warm-pad", "strings", "glass-pad"],
+            lead_voice: &["bright-pluck", "fm-bell"],
+            alt_voice: &["music-box", "vibes"],
+            minor: &[0, 1, 3],
+            master: 0.9,
+            drive: 0.0,
+            ..BASE
+        },
+        "dubstep" => Style {
+            family: Family::Break,
+            kit: "drums",
+            kick: "x.........x.....",
+            beat_role: "snare",
+            beat: "........x.......",
+            fill: "........x...x.xx",
+            hats: EIGHTHS,
+            hats2: "x.x.x.xxx.x.x.xx",
+            bass: &["R ~ ~ ~ ~ ~ R ~ ~ ~ R ~ R ~ ~ ~", "R ~ ~ ~ R ~ ~ ~ ~ ~ R ~ ~ ~ O ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ ~ R ~ ~ ~ ~ ~ ~ ~",
+            bass_voice: &["drop-bass", "fm-bass"],
+            bass_len: 3,
+            pad_voice: &["dark-pad"],
+            lead_voice: &["fm-bell", "music-box", "bright-pluck"],
+            minor: &[0, 1, 3],
+            master: 0.9,
+            drive: 0.0,
+            ..BASE
+        },
+        "trap" => Style {
+            family: Family::Song,
+            kit: "drums-808",
+            kick: "x......x..x.....",
+            beat: "........x.......",
+            fill: "........x.....xx",
+            hats: EIGHTHS,
+            hats2: "x.x.x.t.x.x.r.x.",
+            bass: &["R! ~ ~ ~ ~ ~ ~ R ~ ~ R ~ ~ ~ ~ ~", "R! ~ ~ ~ ~ ~ ~ R ~ ~ O^ ~ ~ ~ F ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ ~ ~ ~ R ~ ~ ~ ~ ~",
+            bass_voice: &["sub-bass", "drop-bass"],
+            bass_len: 4,
+            pad_voice: &["dark-pad"],
+            lead_voice: &["fm-bell", "music-box", "piano"],
+            alt_voice: &["flute", "kalimba"],
+            minor: &[0, 1, 3],
+            master: 0.9,
+            drive: 0.0,
+            ..BASE
+        },
+        "speedcore" => Style {
+            kit: "drums",
+            bass_voice: &["drop-bass"],
+            bass: &["~ ~ R ~ ~ ~ R ~ ~ ~ R ~ ~ ~ R ~"],
+            pad_voice: &["dark-pad"],
+            lead_voice: &["hoover", "square-lead"],
+            alt_voice: &["fm-bell"],
+            minor: &[0, 1],
+            master: 0.9,
+            drive: 0.0,
+            ..BASE
+        },
+        "metal" => Style {
+            family: Family::Song,
+            kit: "drums",
+            kick: "x.....x.x.......",
+            beat_role: "snare",
+            hats: "x...x...x...x...",
+            hats2: EIGHTHS,
+            bass: &["R ~ R ~ R ~ R ~ R ~ R ~ R ~ R ~", "R R R ~ R R R ~ R R R ~ R ~ R ~"],
+            bass_simple: "R ~ ~ ~ R ~ ~ ~ R ~ ~ ~ R ~ ~ ~",
+            bass_voice: &["bass", "drop-bass"],
+            comp: &["c.c.c.c.c.c.c.c.", "c.cc.cc.c.cc.c.."],
+            comp_voice: &["distorted-guitar"],
+            pad_voice: &["dark-pad", "strings"],
+            lead_voice: &["distorted-lead", "electric-guitar"],
+            alt_voice: &["electric-guitar", "strings"],
+            minor: &[1, 0],
+            master: 0.9,
+            drive: 0.0,
+            ..BASE
+        },
+        "country" => Style {
+            family: Family::Song,
+            kit: "drums",
+            kick: "x.......x.......",
+            beat_role: "snare",
+            hats: EIGHTHS,
+            hats2: EIGHTHS,
+            bass: &["R ~ ~ ~ ~ ~ ~ ~ F ~ ~ ~ ~ ~ ~ ~", "R ~ ~ ~ ~ ~ ~ ~ F ~ ~ ~ ~ ~ N ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ ~ F ~ ~ ~ ~ ~ ~ ~",
+            bass_voice: &["bass"],
+            bass_len: 4,
+            comp: &["....c.......c...", "c.c.c.c.c.c.c.c."],
+            comp_voice: &["acoustic-guitar", "piano"],
+            pad_voice: &["strings", "organ"],
+            lead_voice: &["electric-guitar", "piano"],
+            alt_voice: &["strings", "flute"],
+            major: &[2, 3, 0],
+            minor: &[0, 1],
+            ..BASE
+        },
+        "blues" => Style {
+            family: Family::Blues,
+            kit: "drums",
+            kick: "x.......x.......",
+            beat_role: "snare",
+            hats: EIGHTHS,
+            hats2: EIGHTHS,
+            bass: &["R ~ R ~ F ~ F ~ S ~ S ~ F ~ F ~", "R ~ T ~ F ~ S ~ V ~ S ~ F ~ T ~"],
+            bass_simple: "R ~ ~ ~ F ~ ~ ~ R ~ ~ ~ F ~ ~ ~",
+            bass_voice: &["bass"],
+            comp: &["....c.......c...", "c.....c.c......."],
+            comp_voice: &["piano", "organ"],
+            comp_len: 3,
+            pad_voice: &["organ"],
+            lead_voice: &["sax", "electric-guitar", "trumpet"],
+            alt_voice: &["piano", "organ"],
+            lead_len: 3,
+            explicit_minor: &BLUES,
+            explicit_major: &BLUES,
+            cells: &CELLS_SLOW,
+            ..BASE
+        },
+        "funk" => Style {
+            family: Family::Song,
+            kit: "drums-breakbeat",
+            kick: "x......x..x.....",
+            beat_role: "snare",
+            beat: "....x..g.g..x..g",
+            fill: "....x..g.g..x.xx",
+            hats: SIXTEENTHS,
+            hats2: SIXTEENTHS,
+            bass: &["R ~ ~ O ~ ~ R ~ ~ R ~ ~ O ~ F ~", "R ~ ~ R ~ ~ O ~ ~ ~ R ~ O ~ F^ ~", "R ~ O ~ ~ R ~ O ~ ~ R ~ ~ F O ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ R ~ ~ ~ R ~ ~ ~ ~ ~",
+            bass_voice: &["bass"],
+            comp: &["..c..c....c..c..", "c..c...c..c.c..."],
+            comp_voice: &["clavinet", "electric-guitar"],
+            comp_len: 1,
+            pad_voice: &["organ", "strings"],
+            lead_voice: &["brass", "sax", "trumpet"],
+            alt_voice: &["electric-piano", "organ"],
+            explicit_minor: &FUNK_MINOR,
+            explicit_major: &FUNK_MAJOR,
+            cells: &CELLS_FUNK,
+            master: 0.9,
+            drive: 0.0,
+            ..BASE
+        },
+        "reggae" => Style {
+            family: Family::Song,
+            kit: "drums-cr78",
+            kick: "........x.......",
+            beat_role: "snare",
+            beat: "........x.......",
+            fill: "........x...x.xx",
+            hats: EIGHTHS,
+            hats2: EIGHTHS,
+            bass: &["~ ~ ~ ~ R ~ ~ R ~ ~ F ~ O ~ ~ ~", "R ~ ~ ~ ~ ~ R ~ F ~ ~ ~ O ~ F ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ ~ F ~ ~ ~ ~ ~ ~ ~",
+            bass_voice: &["bass", "sub-bass"],
+            bass_len: 3,
+            comp: &["....c.......c...", "..c...c...c...c."],
+            comp_voice: &["organ", "electric-guitar", "piano"],
+            pad_voice: &["organ"],
+            lead_voice: &["flute", "sax", "trumpet", "kalimba"],
+            alt_voice: &["organ", "vibes"],
+            vel: Vel { kick: (92, 102), beat: (74, 88), comp: (72, 86), pad: (64, 76), bass: (104, 116), ..VEL },
+            major: &[3, 6, 0],
+            minor: &[7, 6],
+            master: 1.0,
+            drive: 0.7,
+            ..BASE
+        },
+        "jazz" => Style {
+            family: Family::Jazz,
+            kit: "drums",
+            kick: "x...x...x...x...",
+            beat_role: "snare",
+            beat: "......g.......g.",
+            fill: "......g.....g.gg",
+            hats: "x...x.x.x...x.x.",
+            hats2: "x...x.x.x...x.x.",
+            bass: &["R ~ ~ ~ T ~ ~ ~ F ~ ~ ~ N ~ ~ ~", "R ~ ~ ~ F ~ ~ ~ S ~ ~ ~ N ~ ~ ~", "R ~ ~ ~ O ~ ~ ~ F ~ ~ ~ N ~ ~ ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ ~ F ~ ~ ~ ~ ~ ~ ~",
+            bass_voice: &["bass"],
+            bass_len: 4,
+            comp: &["c.....c.........", "...c......c.....", "c.......c..c...."],
+            comp_voice: &["piano", "electric-piano"],
+            comp_len: 4,
+            pad_voice: &["strings", "warm-pad"],
+            lead_voice: &["sax", "trumpet", "vibes", "flute"],
+            alt_voice: &["piano", "vibes"],
+            lead_len: 3,
+            explicit_minor: &JAZZ_MINOR,
+            explicit_major: &JAZZ_MAJOR,
+            cells: &CELLS_SLOW,
+            vel: Vel { kick: (36, 48), beat: (30, 44), hats: (50, 72), ..VEL },
+            ..BASE
+        },
+        "bossa" => Style {
+            family: Family::Jazz,
+            kit: "drums-cr78",
+            kick: "x.....x.x.....x.",
+            beat_role: "snare",
+            beat: "x..x..x...x..x..",
+            fill: "x..x..x...x..xxx",
+            hats: EIGHTHS,
+            hats2: SIXTEENTHS,
+            bass: &["R ~ ~ ~ ~ ~ F ~ R ~ ~ ~ ~ ~ F ~", "R ~ ~ ~ ~ ~ F ~ F ~ ~ ~ ~ ~ R ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ ~ F ~ ~ ~ ~ ~ ~ ~",
+            bass_voice: &["bass"],
+            bass_len: 4,
+            comp: &["c..c..c...c.c...", "c..c..c...c..c.."],
+            comp_voice: &["acoustic-guitar"],
+            pad_voice: &["strings"],
+            lead_voice: &["flute", "sax", "vibes"],
+            alt_voice: &["electric-piano", "vibes"],
+            lead_len: 3,
+            explicit_minor: &BOSSA_MINOR,
+            explicit_major: &BOSSA_MAJOR,
+            cells: &CELLS_SLOW,
+            vel: Vel { kick: (66, 80), beat: (48, 62), hats: (30, 46), comp: (70, 84), pad: (62, 74), ..VEL },
+            ..BASE
+        },
+        "lofi" => Style {
+            family: Family::Song,
+            kit: "drums-lofi",
+            kick: "x.........x.....",
+            beat_role: "snare",
+            hats: EIGHTHS,
+            hats2: EIGHTHS,
+            bass: &["R ~ ~ ~ ~ ~ ~ R ~ ~ F ~ ~ ~ ~ ~", "R ~ ~ ~ ~ ~ ~ ~ R ~ ~ F ~ ~ ~ ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ ~ R ~ ~ ~ ~ ~ ~ ~",
+            bass_voice: &["bass", "sub-bass"],
+            bass_len: 4,
+            comp: &["c.......c.......", "c.........c....."],
+            comp_voice: &["electric-piano", "piano"],
+            comp_len: 7,
+            pad_voice: &["warm-pad"],
+            lead_voice: &["vibes", "kalimba", "flute"],
+            alt_voice: &["music-box", "electric-piano"],
+            sevenths: true,
+            minor: &[2, 0, 4],
+            major: &[7, 1],
+            cells: &CELLS_SLOW,
+            vel: Vel { kick: (92, 102), beat: (74, 88), hats: (36, 54), pad: (64, 76), comp: (70, 84), ..VEL },
+            master: 1.0,
+            drive: 0.7,
+            ..BASE
+        },
+        "ambient" => Style {
+            family: Family::Chill,
+            kit: "drums",
+            kick: "",
+            beat: "",
+            fill: "",
+            hats: OFFHATS,
+            hats2: OFFHATS,
+            bass: &["R ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~"],
+            bass_simple: "R ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~",
+            bass_voice: &["sub-bass"],
+            bass_len: 16,
+            pad_voice: &["am-pad", "glass-pad", "warm-pad"],
+            lead_voice: &["music-box", "kalimba", "fm-bell"],
+            alt_voice: &["vibes", "kalimba"],
+            lead_len: 6,
+            arp_voice: &["kalimba", "bright-pluck"],
+            major: &[6, 0, 1],
+            minor: &[5, 0],
+            bars_per_chord: 2,
+            cells: &CELLS_AMBIENT,
+            vel: Vel { hats: (26, 40), bass: (104, 116), pad: (74, 88), lead: (90, 104), arp: (50, 62), ..VEL },
+            master: 1.0,
+            drive: 0.7,
+            ..BASE
+        },
+        _ => BASE,
+    }
+}
+
+// ---------- the parts ----------
+
+/// Sixteen steps of a drum pattern, as the program writes them.
+fn drum_steps(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'x' => "x",
+            'g' => "x.",
+            'a' => "x!",
+            'r' => "[x x]",
+            't' => "[x x x]",
+            _ => "~",
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Where a chord's root sits in the bass: degrees counted from the tonic an octave up, so the roots stay within a fifth
+/// either side of it (VI and VII below, ii to iv above).
+fn bass_base(root: i64) -> i64 {
+    if root <= 3 {
+        root + 7
+    } else {
+        root
+    }
+}
+
+/// One bar of a bass figure over `chord`, `next` the chord after it.
+fn bass_bar(fig: &str, chord: &Chord, next: &Chord) -> String {
+    let base = bass_base(chord.root);
+    let terms: Vec<String> = fig
+        .split_whitespace()
+        .map(|t| {
+            let (head, marks) = t.split_at(1);
+            let off = match head {
+                "R" => 0,
+                "T" => 2,
+                "F" => 4,
+                "S" => 5,
+                "V" => 6,
+                "O" => 7,
+                "N" => bass_base(next.root) - 1 - base,
+                _ => return "~".to_string(),
+            };
+            format!("{}{marks}", (base + off).max(0) + 1)
+        })
+        .collect();
+    format!("[{}]", terms.join(" "))
+}
+
+/// One bar of the chord rhythm `fig` (`c` a hit) on `chord`.
+fn comp_bar(fig: &str, chord: &Chord) -> String {
+    let terms: Vec<&str> = fig.chars().map(|c| if c == 'c' { chord.text.as_str() } else { "~" }).collect();
+    format!("[{}]", terms.join(" "))
+}
+
+// ---------- the hook ----------
+
+/// The hook's lowest and highest degree (0-based: 0 is the tonic, 7 the tonic an octave up).
+const HOOK_LO: i64 = 0;
+const HOOK_HI: i64 = 8;
+
+fn chord_tone(d: i64, c: &Chord) -> bool {
+    (d - c.root).rem_euclid(7) % 2 == 0 && (d - c.root).rem_euclid(7) <= 4
+}
+
+fn allowed(d: i64, key: &Key) -> bool {
+    key.pent.is_none_or(|p| p.contains(&(d.rem_euclid(7) + 1)))
+}
+
+/// The chord tones of `c` in the hook's range that the key's hook may use, nearest `from` first.
+fn tones_near(c: &Chord, key: &Key, from: i64) -> Vec<i64> {
+    let mut v: Vec<i64> = (HOOK_LO..=HOOK_HI).filter(|d| chord_tone(*d, c) && allowed(*d, key)).collect();
+    if v.is_empty() {
+        v = (HOOK_LO..=HOOK_HI).filter(|d| chord_tone(*d, c)).collect();
+    }
+    v.sort_by_key(|d| ((d - from).abs(), *d));
+    v
+}
+
+fn snap(d: i64, key: &Key) -> i64 {
+    if allowed(d, key) {
+        return d;
+    }
+    for k in 1..4 {
+        for c in [d - k, d + k] {
+            if (HOOK_LO..=HOOK_HI).contains(&c) && allowed(c, key) {
+                return c;
+            }
+        }
+    }
+    d
+}
+
+fn hits(cell: &str) -> Vec<usize> {
+    cell.char_indices().filter(|(_, c)| *c == 'x').map(|(i, _)| i).collect()
+}
+
+/// A bar of the hook: (step, degree 0-based).
+type Bar = Vec<(usize, i64)>;
+
+/// The motif: a bar on `cell` over `c`, strong steps on chord tones, the rest stepping between them.
+fn motif(rng: &mut Rng, cell: &str, c: &Chord, key: &Key) -> Bar {
+    let steps = hits(cell);
+    let start_opts: Vec<i64> = tones_near(c, key, 4).into_iter().filter(|d| (2..=5).contains(d)).collect();
+    let mut cur = if start_opts.is_empty() { 4 } else { start_opts[rng.int(start_opts.len().min(3))] };
+    let mut dir: i64 = if rng.chance(0.6) { 1 } else { -1 };
+    let mut out = vec![(steps[0], cur)];
+    for (i, &s) in steps.iter().enumerate().skip(1) {
+        if i == steps.len() / 2 && rng.chance(0.6) {
+            dir = -dir;
+        }
+        let next = if s % 4 == 0 {
+            // a strong step: the next chord tone the way the line is going (else the nearest other one, and turn)
+            let others: Vec<i64> = tones_near(c, key, cur).into_iter().filter(|d| *d != cur).collect();
+            match others.iter().find(|d| (**d - cur) * dir > 0) {
+                Some(d) if rng.chance(0.85) => *d,
+                _ => match others.first() {
+                    Some(d) => {
+                        dir = if *d > cur { 1 } else { -1 };
+                        *d
+                    }
+                    None => cur,
+                },
+            }
+        } else {
+            let r = rng.0.next();
+            if r < 0.65 {
+                snap(cur + dir, key)
+            } else if r < 0.85 {
+                snap(cur + 2 * dir, key)
+            } else {
+                cur
+            }
+        };
+        let next = if next < HOOK_LO || next > HOOK_HI {
+            dir = -dir;
+            snap((cur + dir).clamp(HOOK_LO, HOOK_HI), key)
+        } else {
+            next
+        };
+        out.push((s, next));
+        cur = next;
+    }
+    out
+}
+
+/// `m` moved onto chord `to` (from `from`): the same shape on the new root, the octave that sits nearest `prev`.
+fn sequence(m: &Bar, from: &Chord, to: &Chord, prev: i64, key: &Key) -> Bar {
+    let mut shift = (to.root - from.root).rem_euclid(7);
+    if shift > 3 {
+        shift -= 7;
+    }
+    // the shape kept whole: in the hook's range if an octave fits, else up to a third over its top (a phrase may peak
+    // there), and only then pressed into the range
+    let mut best: Option<(i64, Bar)> = None;
+    for top in [HOOK_HI, HOOK_HI + 2] {
+        for oct in [-7, 0, 7] {
+            let bar: Bar = m.iter().map(|(s, d)| (*s, d + shift + oct)).collect();
+            if bar.iter().any(|(_, d)| *d < HOOK_LO || *d > top) {
+                continue;
+            }
+            let dist = (bar[0].1 - prev).abs();
+            if best.as_ref().is_none_or(|(b, _)| dist < *b) {
+                best = Some((dist, bar));
+            }
+        }
+        if best.is_some() {
+            break;
+        }
+    }
+    let bar = best.map(|(_, b)| b).unwrap_or_else(|| m.iter().map(|(s, d)| (*s, (d + shift).clamp(HOOK_LO, HOOK_HI))).collect());
+    bar.into_iter().map(|(s, d)| (s, if s % 4 == 0 { d } else { snap(d, key) })).collect()
+}
+
+/// The answer bar over `c`: the motif's first half on `c`, then one long note that leads home (`home`: the chord tone
+/// nearest the tonic; else nearest the fifth, a question).
+fn answer(m: &Bar, from: &Chord, c: &Chord, prev: i64, key: &Key, home: bool) -> Bar {
+    let seq = sequence(m, from, c, prev, key);
+    let mut bar: Bar = seq.into_iter().filter(|(s, _)| *s < 8).collect();
+    let last = bar.last().map_or(prev, |(_, d)| *d);
+    let target = if home { [0, 7] } else { [4, 4] };
+    let mut tones = tones_near(c, key, last);
+    tones.sort_by_key(|d| (target.iter().map(|t| (d - t).abs()).min().unwrap_or(0), (d - last).abs()));
+    let end = tones.first().copied().unwrap_or(last);
+    let at = if bar.last().is_some_and(|(s, _)| *s >= 6) { 12 } else { 8 };
+    bar.push((at, end));
+    bar
+}
+
+fn phrase(rng: &mut Rng, chords: &[Chord], cell: &str, key: &Key, m: Option<(&Bar, &Chord)>, home: bool, prev: i64) -> (Bar, Vec<Bar>) {
+    let (mot, from) = match m {
+        Some((b, c)) => (b.clone(), c.clone()),
+        None => (motif(rng, cell, &chords[0], key), chords[0].clone()),
+    };
+    let mut bars = Vec::new();
+    let mut last = prev;
+    for (i, c) in chords.iter().enumerate() {
+        let bar = if i + 1 == chords.len() { answer(&mot, &from, c, last, key, home) } else { sequence(&mot, &from, c, last, key) };
+        last = bar.last().map_or(last, |(_, d)| *d);
+        bars.push(bar);
+    }
+    // the third bar reaches up at its end, the tension before the answer
+    if chords.len() == 4 && rng.chance(0.5) {
+        if let Some((s, d)) = bars[2].last().copied() {
+            if let Some(up) = tones_near(&chords[2], key, d).into_iter().find(|t| *t > d && *t - d <= 3) {
+                let n = bars[2].len();
+                bars[2][n - 1] = (s, up);
+            }
+        }
+    }
+    (mot, bars)
+}
+
+fn score(bars: &[Bar]) -> f64 {
+    let notes: Vec<i64> = bars.iter().flat_map(|b| b.iter().map(|(_, d)| *d)).collect();
+    if notes.len() < 2 {
+        return -10.0;
+    }
+    let iv: Vec<i64> = notes.windows(2).map(|w| w[1] - w[0]).collect();
+    let n = iv.len() as f64;
+    let steps = iv.iter().filter(|d| (1..=2).contains(&d.abs())).count() as f64 / n;
+    let repeats = iv.iter().filter(|d| **d == 0).count() as f64 / n;
+    let leaps = iv.iter().filter(|d| d.abs() > 4).count() as f64;
+    let span = notes.iter().max().unwrap() - notes.iter().min().unwrap();
+    let mut distinct = notes.clone();
+    distinct.sort_unstable();
+    distinct.dedup();
+    let peak = notes.iter().max().unwrap();
+    let peak_late = bars[0].iter().all(|(_, d)| d < peak);
+    3.0 * steps - 4.0 * (repeats - 0.2).max(0.0) - 0.8 * leaps - 0.4 * ((span - 8).max(0) as f64) + if peak_late { 0.5 } else { 0.0 } + if distinct.len() >= 4 { 0.5 } else { 0.0 }
+}
+
+/// The hook over the bars' chords (four, eight or twelve bars): eight candidates from the seed, the best by [`score`].
+fn hook(rng: &mut Rng, bar_chords: &[Chord], cells: &[&str], key: &Key) -> Vec<Bar> {
+    let mut best: Option<(f64, Vec<Bar>)> = None;
+    for _ in 0..8 {
+        let cell = rng.pick(cells);
+        let mut bars: Vec<Bar> = Vec::new();
+        let phrases = bar_chords.len() / 4;
+        let mut a: Option<(Bar, Chord)> = None;
+        let mut prev = 4;
+        for p in 0..phrases {
+            let chords = &bar_chords[p * 4..p * 4 + 4];
+            let last = p + 1 == phrases;
+            // two phrases: call and response on one motif; three (the blues): A A B
+            let fresh = a.is_none() || (phrases == 3 && p == 2);
+            let (m, pb) = if fresh {
+                phrase(rng, chords, cell, key, None, last || phrases == 1, prev)
+            } else {
+                let (am, ac) = a.as_ref().unwrap();
+                phrase(rng, chords, cell, key, Some((am, ac)), last, prev)
+            };
+            if a.is_none() {
+                a = Some((m, chords[0].clone()));
+            }
+            prev = pb.last().and_then(|b| b.last()).map_or(prev, |(_, d)| *d);
+            bars.extend(pb);
+        }
+        let s = score(&bars);
+        if best.as_ref().is_none_or(|(b, _)| s > *b) {
+            best = Some((s, bars));
+        }
+    }
+    best.map(|(_, b)| b).unwrap_or_default()
+}
+
+fn hook_bar_text(bar: &Bar) -> String {
+    let mut t = vec!["~".to_string(); 16];
+    for (s, d) in bar {
+        t[*s] = (d + 1).to_string();
+    }
+    t.join(" ")
+}
+
+// ---------- the form ----------
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    Intro,
+    Verse,
+    Build,
+    Drop,
+    Break,
+    Drop2,
+    Outro,
+}
+
+/// The sections, in the order the arrange plays them: (name, kind, bars).
+fn form(family: Family, length: &str) -> Vec<(&'static str, Kind, i64)> {
+    use Kind::*;
+    let s = |v: &[(&'static str, Kind, i64)]| v.to_vec();
+    match (family, length) {
+        (Family::Club, "short") => s(&[("intro", Intro, 8), ("buildup", Build, 8), ("drop", Drop, 16), ("outro", Outro, 8)]),
+        (Family::Club, "long") => s(&[("intro", Intro, 16), ("groove", Verse, 16), ("buildup", Build, 8), ("drop", Drop, 16), ("breakdown", Break, 16), ("buildup", Build, 8), ("drop2", Drop2, 32), ("outro", Outro, 16)]),
+        (Family::Club, "loop") => s(&[("groove", Verse, 16), ("buildup", Build, 8), ("drop", Drop, 16), ("breakdown", Break, 8)]),
+        (Family::Club, _) => s(&[("intro", Intro, 8), ("groove", Verse, 16), ("buildup", Build, 8), ("drop", Drop, 16), ("breakdown", Break, 8), ("buildup", Build, 8), ("drop2", Drop2, 16), ("outro", Outro, 8)]),
+        (Family::Break, "short") => s(&[("intro", Intro, 8), ("buildup", Build, 8), ("drop", Drop, 16), ("outro", Outro, 8)]),
+        (Family::Break, "long") => s(&[("intro", Intro, 16), ("buildup", Build, 8), ("drop", Drop, 32), ("breakdown", Break, 16), ("buildup", Build, 8), ("drop2", Drop2, 32), ("outro", Outro, 16)]),
+        (Family::Break, "loop") => s(&[("buildup", Build, 8), ("drop", Drop, 16), ("breakdown", Break, 8)]),
+        (Family::Break, _) => s(&[("intro", Intro, 8), ("buildup", Build, 8), ("drop", Drop, 16), ("breakdown", Break, 8), ("buildup", Build, 8), ("drop2", Drop2, 16), ("outro", Outro, 8)]),
+        (Family::Song, "short") => s(&[("intro", Intro, 8), ("verse", Verse, 16), ("chorus", Drop, 8), ("outro", Outro, 8)]),
+        (Family::Song, "long") => s(&[("intro", Intro, 8), ("verse", Verse, 16), ("chorus", Drop, 8), ("verse", Verse, 16), ("chorus", Drop, 8), ("bridge", Break, 8), ("chorus", Drop, 8), ("chorus2", Drop2, 16), ("outro", Outro, 8)]),
+        (Family::Song, "loop") => s(&[("verse", Verse, 16), ("chorus", Drop, 8)]),
+        (Family::Song, _) => s(&[("intro", Intro, 8), ("verse", Verse, 16), ("chorus", Drop, 8), ("verse", Verse, 16), ("chorus", Drop, 8), ("bridge", Break, 8), ("chorus2", Drop2, 16), ("outro", Outro, 8)]),
+        (Family::Blues, "short") => s(&[("intro", Intro, 4), ("verse", Verse, 12), ("chorus", Drop, 12), ("outro", Outro, 4)]),
+        (Family::Blues, "long") => s(&[("intro", Intro, 4), ("verse", Verse, 12), ("chorus", Drop, 12), ("verse", Verse, 12), ("chorus", Drop, 12), ("chorus2", Drop2, 12), ("chorus2", Drop2, 12), ("outro", Outro, 4)]),
+        (Family::Blues, "loop") => s(&[("verse", Verse, 12), ("chorus", Drop, 12)]),
+        (Family::Blues, _) => s(&[("intro", Intro, 4), ("verse", Verse, 12), ("chorus", Drop, 12), ("verse", Verse, 12), ("chorus2", Drop2, 12), ("outro", Outro, 4)]),
+        (Family::Jazz, "short") => s(&[("intro", Intro, 8), ("head", Drop, 8), ("head", Drop, 8), ("outro", Outro, 8)]),
+        (Family::Jazz, "long") => s(&[("intro", Intro, 8), ("head", Drop, 8), ("head", Drop, 8), ("bridge", Verse, 8), ("head", Drop, 8), ("solo", Drop2, 16), ("solo", Drop2, 16), ("head", Drop, 8), ("outro", Outro, 8)]),
+        (Family::Jazz, "loop") => s(&[("head", Drop, 8), ("bridge", Verse, 8)]),
+        (Family::Jazz, _) => s(&[("intro", Intro, 8), ("head", Drop, 8), ("head", Drop, 8), ("bridge", Verse, 8), ("head", Drop, 8), ("solo", Drop2, 16), ("head", Drop, 8), ("outro", Outro, 8)]),
+        (Family::Chill, "short") => s(&[("intro", Intro, 8), ("chorus", Drop, 16), ("outro", Outro, 8)]),
+        (Family::Chill, "long") => s(&[("intro", Intro, 16), ("verse", Verse, 16), ("chorus", Drop, 16), ("breakdown", Break, 16), ("verse", Verse, 16), ("chorus2", Drop2, 16), ("outro", Outro, 16)]),
+        (Family::Chill, "loop") => s(&[("verse", Verse, 16), ("chorus", Drop, 16), ("breakdown", Break, 8)]),
+        (Family::Chill, _) => s(&[("intro", Intro, 8), ("verse", Verse, 16), ("chorus", Drop, 16), ("breakdown", Break, 8), ("chorus2", Drop2, 16), ("outro", Outro, 8)]),
+    }
+}
+
+// ---------- printing ----------
+
+struct Part {
+    role: &'static str,
+    pat: String,
+    params: Vec<(&'static str, String)>,
+}
+
+impl Part {
+    fn new(role: &'static str, pat: impl Into<String>) -> Part {
+        Part { role, pat: pat.into(), params: Vec::new() }
+    }
+    fn p(mut self, k: &'static str, v: impl Into<String>) -> Part {
+        self.params.push((k, v.into()));
+        self
+    }
+    fn vel(self, v: (i64, i64)) -> Part {
+        self.p("vel", format!("{}..{}", v.0, v.1))
+    }
+    fn text(&self) -> String {
+        let mut ps = self.params.clone();
+        ps.sort_by(|a, b| a.0.cmp(b.0));
+        let mut s = format!("{} {}", self.role, self.pat);
+        for (k, v) in ps {
+            let _ = write!(s, " {k}={v}");
+        }
+        s
+    }
+}
+
+fn shift(v: (i64, i64), by: i64) -> (i64, i64) {
+    ((v.0 + by).clamp(1, 127), (v.1 + by).clamp(1, 127))
+}
+
+fn lvl(v: f64) -> String {
+    let r = (v * 100.0).round() / 100.0;
+    if r.fract() == 0.0 {
+        format!("{}", r as i64)
+    } else {
+        format!("{r}")
+    }
+}
+
+fn voice(rng: &mut Rng, cands: &[&'static str], fallback: &'static str) -> &'static str {
+    let ok: Vec<&'static str> = cands.iter().copied().filter(|v| web_env().catalog.voices.iter().any(|x| x == v)).collect();
+    if ok.is_empty() {
+        fallback
+    } else {
+        rng.pick(&ok)
+    }
+}
+
+/// What `seeded@5` prints for `req`.
+pub fn generate(req: &GenRequest) -> Result<Generated, String> {
+    let t = BeatsTables::shared();
+    let genre = if req.genre.trim().is_empty() { "techno".to_string() } else { req.genre.trim().to_lowercase() };
+    let def = t.genres.get(&genre).filter(|d| !d.kick.is_empty()).ok_or_else(|| format!("unknown genre {genre:?}; one of: {}", genres().join(", ")))?;
+    let seed_text = if req.seed.trim().is_empty() { "1".to_string() } else { req.seed.trim().to_string() };
+    let sv = seed_value(&seed_text);
+    let length = match req.length.trim() {
+        "" | "standard" | "medium" => "standard",
+        "short" | "minimal" => "short",
+        "long" | "extended" => "long",
+        "loop" => LOOP_LENGTH,
+        other => return Err(format!("unknown length {other:?}; one of: short, standard, long, loop")),
+    };
+    let loop_form = length == LOOP_LENGTH;
+    let looped = match req.ending.trim() {
+        "" if loop_form => true,
+        "end" if loop_form => return Err("length=loop always ends in `loop`; leave ending out (or say loop)".to_string()),
+        "" | "end" => false,
+        "loop" => true,
+        other => return Err(format!("unknown ending {other:?}; one of: end, loop")),
+    };
+    let bpm = req.bpm.unwrap_or(def.bpm);
+    if !(40.0..=300.0).contains(&bpm) {
+        return Err(format!("bpm {bpm} is out of range (40..300)"));
+    }
+    let st = style(&genre);
+    let key = if req.key.trim().is_empty() {
+        let pc = def.root_note.rem_euclid(12);
+        let mode = if st.home.is_empty() { table_mode(&def.scale_name) } else { st.home };
+        make_key(pc, mode, false).expect("a table mode is a mode")
+    } else {
+        parse_key(&req.key).ok_or_else(|| format!("{:?} is not a key (write am, c, f#m, d:dorian)", req.key))?
+    };
+    let swing = (def.swing / 100.0).clamp(0.0, 0.6);
+    let mut rng = Rng(Mulberry32::new(sv as f64));
+
+    // ---- harmony: a progression the genre is known by, from the tonic
+    let explicit_set = if key.mode.minorish() { st.explicit_minor } else { st.explicit_major };
+    let prog: Vec<Chord> = if !explicit_set.is_empty() {
+        rng.pick(explicit_set).iter().map(explicit).collect()
+    } else {
+        let degrees: &[i64] = match key.mode {
+            Mode::Dorian => rng.pick(&DORIAN_BANK),
+            Mode::Mixolydian => rng.pick(&MIXO_BANK),
+            Mode::Phrygian => rng.pick(&PHRYG_BANK),
+            Mode::Major => MAJOR_BANK[rng.pick(st.major)],
+            Mode::Minor | Mode::Harmonic => MINOR_BANK[rng.pick(st.minor)],
+        };
+        degrees.iter().map(|d| diatonic(&key, *d, st.sevenths)).collect()
+    };
+    let mut bar_chords: Vec<Chord> = prog.iter().flat_map(|c| std::iter::repeat_n(c.clone(), st.bars_per_chord)).collect();
+    while bar_chords.len() % 4 != 0 {
+        let again = bar_chords.clone();
+        bar_chords.extend(again);
+    }
+
+    // ---- the parts' material
+    let bass_fig = rng.pick(st.bass);
+    let comp_fig = if st.comp.is_empty() { None } else { Some(rng.pick(st.comp)) };
+    let v_bass = voice(&mut rng, st.bass_voice, "sub-bass");
+    let v_pad = voice(&mut rng, st.pad_voice, "pad");
+    let v_comp = if st.comp.is_empty() { v_pad } else { voice(&mut rng, st.comp_voice, "piano") };
+    let v_lead = voice(&mut rng, st.lead_voice, "lead");
+    let v_alt = voice(&mut rng, st.alt_voice, "vibes");
+    let v_arp = if st.arp_voice.is_empty() { None } else { Some(voice(&mut rng, st.arp_voice, "muted-pluck")) };
+    let arp_mode = if rng.chance(0.5) { "up" } else { "updown" };
+    let hook_bars = hook(&mut rng, &bar_chords, st.cells, &key);
+    let verse_seed = 1 + rng.int(98) as i64;
+    let hook_max = hook_bars.iter().flat_map(|b| b.iter().map(|(_, d)| *d)).max().unwrap_or(0);
+
+    // registers: the bass's tonic in F1..E2 (the 303 an octave up), the pad's in F3..E4, the hook's from C4..B4 up to the
+    // ninth above
+    let bass_oct = if key.pc >= 5 { 0 } else { 1 } + st.bass_up;
+    let pad_oct = if key.pc >= 5 { 3 } else { 4 } + st.pad_up;
+    let lead_oct = 4;
+
+    // ---- print
+    let mut b = String::new();
+    let ln = |b: &mut String, s: &str| {
+        b.push_str(s);
+        b.push('\n');
+    };
+    ln(&mut b, &format!("tempo {}", lvl(bpm)));
+    ln(&mut b, &format!("key {}", key.text));
+    if swing > 0.0 {
+        ln(&mut b, &format!("swing {}", lvl(swing)));
+    }
+    let has = |p: &str| !p.is_empty();
+    let kick_name = if st.kick == FOUR { "four" } else { "kicks" };
+    if has(st.kick) {
+        ln(&mut b, &format!("let {kick_name} = {}", drum_steps(st.kick)));
+    }
+    if has(st.beat) {
+        ln(&mut b, &format!("let backbeat = {}", drum_steps(st.beat)));
+        ln(&mut b, &format!("let fillbar = {}", drum_steps(st.fill)));
+        ln(&mut b, "let beats = <backbeat backbeat backbeat backbeat backbeat backbeat backbeat fillbar>");
+    }
+    ln(&mut b, &format!("let hats = {}", drum_steps(st.hats)));
+    if st.hats2 != st.hats {
+        ln(&mut b, &format!("let hats2 = {}", drum_steps(st.hats2)));
+    }
+    let hats2 = if st.hats2 != st.hats { "hats2" } else { "hats" };
+    let builds = form(st.family, length).iter().any(|s| s.1 == Kind::Build);
+    if builds {
+        ln(&mut b, "let roll = <x*2 x*2 x*4 x*4 x*8 x*8 x*16 x*16>");
+    }
+    let chord_bars: Vec<&str> = bar_chords.iter().map(|c| c.text.as_str()).collect();
+    ln(&mut b, &format!("let chords = <{}>", chord_bars.join(" ")));
+    if let Some(f) = comp_fig {
+        ln(&mut b, &format!("let comp = <{}>", bar_chords.iter().map(|c| comp_bar(f, c)).collect::<Vec<_>>().join(" ")));
+    }
+    if v_arp.is_some() {
+        ln(&mut b, &format!("let arps = <{}>", bar_chords.iter().map(|c| format!("arp({}, {arp_mode}, 16)", c.text)).collect::<Vec<_>>().join(" ")));
+    }
+    let n = bar_chords.len();
+    let line = |fig: &str| -> String { (0..n).map(|i| bass_bar(fig, &bar_chords[i], &bar_chords[(i + 1) % n])).collect::<Vec<_>>().join(" ") };
+    ln(&mut b, &format!("let bassline = <{}>", line(bass_fig)));
+    if st.bass_simple != bass_fig {
+        ln(&mut b, &format!("let bass_low = <{}>", line(st.bass_simple)));
+    }
+    let bass_low = if st.bass_simple != bass_fig { "bass_low" } else { "bassline" };
+    let motif_name = if hook_bars.len() == 4 {
+        for (i, bar) in hook_bars.iter().enumerate() {
+            ln(&mut b, &format!("let hook{} = {}", i + 1, hook_bar_text(bar)));
+        }
+        ln(&mut b, "let hook = <hook1 hook2 hook3 hook4>");
+        "hook1"
+    } else {
+        ln(&mut b, &format!("let motif = {}", hook_bar_text(&hook_bars[0])));
+        ln(&mut b, &format!("let hook = <{}>", hook_bars.iter().map(|bar| format!("[{}]", hook_bar_text(bar))).collect::<Vec<_>>().join(" ")));
+        "motif"
+    };
+    // a verse's melody under the chorus's: the hook thinned (each bar keeps its first and last notes and about half of the
+    // rest), written out, so it moves with the key as every other pitched line does
+    let verse_melody = !matches!(st.family, Family::Club | Family::Jazz) && form(st.family, length).iter().any(|s| s.1 == Kind::Verse);
+    if verse_melody {
+        let mut thin = Rng(Mulberry32::new(verse_seed as f64));
+        let bars: Vec<String> = hook_bars
+            .iter()
+            .map(|bar| {
+                let kept: Bar = bar.iter().enumerate().filter(|(i, _)| *i == 0 || *i + 1 == bar.len() || thin.chance(0.5)).map(|(_, n)| *n).collect();
+                format!("[{}]", hook_bar_text(&kept))
+            })
+            .collect();
+        ln(&mut b, &format!("let verse_hook = <{}>", bars.join(" ")));
+    }
+    ln(&mut b, &format!("master: level {}", lvl(st.master)));
+    if st.drive > 0.0 {
+        ln(&mut b, &format!("master: drive {}", lvl(st.drive)));
+    }
+
+    // the parts, as each section uses them
+    let vel = st.vel;
+    let kit = st.kit;
+    let kick = |v: (i64, i64)| Part::new("kick", kick_name).p("kit", kit).vel(v);
+    let beat = |pat: &str, v: (i64, i64)| Part::new(st.beat_role, pat).p("kit", kit).vel(v);
+    let hat = |pat: &str, v: (i64, i64)| Part::new("hihat", pat).p("kit", kit).vel(v);
+    let bass = |pat: &str, v: (i64, i64)| {
+        let p = Part::new("bass", pat).p("inst", v_bass).p("oct", bass_oct.to_string()).vel(v);
+        if st.bass_len != 2 {
+            p.p("len", st.bass_len.to_string())
+        } else {
+            p
+        }
+    };
+    let pad = |v: (i64, i64)| Part::new("harmony", "chords").p("inst", v_pad).p("len", "16").p("oct", pad_oct.to_string()).p("voice-lead", "on").vel(v);
+    let comp = |v: (i64, i64)| {
+        let p = Part::new("harmony", "comp").p("inst", v_comp).p("oct", pad_oct.to_string()).p("voice-lead", "on").vel(v);
+        if st.comp_len != 2 {
+            p.p("len", st.comp_len.to_string())
+        } else {
+            p
+        }
+    };
+    let lead = |pat: String, inst: &'static str, v: (i64, i64)| {
+        let p = Part::new("melody", pat).p("inst", inst).p("oct", lead_oct.to_string()).vel(v);
+        if st.lead_len != 2 {
+            p.p("len", st.lead_len.to_string())
+        } else {
+            p
+        }
+    };
+    let arp = |v: (i64, i64)| v_arp.map(|a| Part::new("arp", "arps").p("inst", a).p("oct", pad_oct.to_string()).vel(v));
+    let harmony = |main: bool| if main && comp_fig.is_some() { comp(vel.comp) } else { pad(vel.pad) };
+    let drums_full = st.family != Family::Chill;
+    let club = matches!(st.family, Family::Club);
+
+    let sections = form(st.family, length);
+    let mut printed: Vec<&str> = Vec::new();
+    let mut order: Vec<&str> = Vec::new();
+    let wet = if st.family == Family::Chill { 0.2 } else { 0.0 };
+    for (name, kind, bars) in &sections {
+        order.push(name);
+        if printed.contains(name) {
+            continue;
+        }
+        printed.push(name);
+        ln(&mut b, &format!("section {name} {bars} bars {{"));
+        let (filter, reverb) = match kind {
+            Kind::Intro => (format!("lp 500 -> 8000 over {bars} bars exp"), 0.3),
+            Kind::Verse => ("off".to_string(), 0.2),
+            Kind::Build => (format!("hp 100 -> 1200 over {bars} bars exp"), 0.3),
+            Kind::Drop | Kind::Drop2 => ("off".to_string(), 0.18),
+            Kind::Break => (format!("lp 5000 -> 1800 over {bars} bars"), 0.45),
+            Kind::Outro => (format!("lp 8000 -> 500 over {bars} bars"), 0.35),
+        };
+        ln(&mut b, &format!("  master: filter {filter}"));
+        ln(&mut b, &format!("  master: reverb {}", lvl(reverb + wet)));
+        let mut a: Vec<Part> = Vec::new();
+        let mut m: Vec<Part> = Vec::new();
+        let kicks = has(st.kick);
+        let beats = has(st.beat);
+        match kind {
+            Kind::Intro => {
+                if kicks && club {
+                    a.push(kick(shift(vel.kick, -8)));
+                }
+                if drums_full {
+                    a.push(hat("hats", shift(vel.hats, -8)));
+                }
+                if matches!(st.family, Family::Song | Family::Blues | Family::Jazz) {
+                    m.push(bass(bass_low, shift(vel.bass, -8)));
+                    m.push(harmony(true));
+                } else {
+                    m.push(pad(vel.pad));
+                }
+            }
+            Kind::Verse => {
+                if drums_full {
+                    if kicks {
+                        a.push(kick(vel.kick));
+                    }
+                    if beats {
+                        a.push(beat("backbeat", vel.beat));
+                    }
+                    a.push(hat("hats", vel.hats));
+                } else {
+                    a.push(hat("hats", vel.hats));
+                }
+                m.push(bass(if club { bass_low } else { "bassline" }, vel.bass));
+                m.push(harmony(true));
+                if st.family == Family::Jazz {
+                    // the bridge: the motif slowed, on the other voice
+                    m.push(lead(format!("slow({motif_name}, 2)"), v_alt, shift(vel.lead, -6)));
+                } else if !club {
+                    // a verse: the hook thinned, on the other voice, under the chorus's
+                    m.push(lead("verse_hook".to_string(), v_alt, shift(vel.lead, -12)));
+                }
+            }
+            Kind::Build => {
+                if kicks && club {
+                    a.push(kick(shift(vel.kick, -6)));
+                }
+                a.push(Part::new("snare", "roll").p("kit", kit).vel((50, 96)));
+                a.push(hat(hats2, shift(vel.hats, -4)));
+                m.push(pad(vel.pad));
+                m.push(lead("hook".to_string(), v_lead, shift(vel.lead, -14)));
+            }
+            Kind::Drop | Kind::Drop2 => {
+                if drums_full {
+                    if kicks {
+                        a.push(kick(vel.kick));
+                    }
+                    if beats {
+                        a.push(beat("beats", vel.beat));
+                    }
+                    a.push(hat(if *kind == Kind::Drop2 { hats2 } else { "hats" }, vel.hats));
+                } else if *kind == Kind::Drop2 || st.family == Family::Chill {
+                    a.push(hat("hats", vel.hats));
+                }
+                m.push(bass("bassline", vel.bass));
+                m.push(harmony(true));
+                let up = *kind == Kind::Drop2 && hook_max <= 7;
+                let (pat, inst) = if *kind == Kind::Drop2 && st.family == Family::Jazz {
+                    ("hook".to_string(), v_alt)
+                } else if up {
+                    ("octave(hook, 1)".to_string(), v_lead)
+                } else {
+                    ("hook".to_string(), v_lead)
+                };
+                m.push(lead(pat, inst, if up { shift(vel.lead, -4) } else { vel.lead }));
+                if let Some(p) = arp(vel.arp) {
+                    m.push(p);
+                }
+            }
+            Kind::Break => {
+                if matches!(st.family, Family::Song) {
+                    a.push(hat("hats", shift(vel.hats, -8)));
+                    if beats {
+                        a.push(beat("backbeat", shift(vel.beat, -12)));
+                    }
+                    m.push(bass(bass_low, shift(vel.bass, -8)));
+                }
+                m.push(pad(shift(vel.pad, 4)));
+                m.push(lead(format!("slow({motif_name}, 2)"), v_alt, shift(vel.lead, -10)));
+            }
+            Kind::Outro => {
+                if drums_full {
+                    if kicks {
+                        a.push(kick(shift(vel.kick, -6)));
+                    }
+                    a.push(hat("hats", shift(vel.hats, -6)));
+                }
+                if st.family != Family::Chill {
+                    m.push(bass(bass_low, shift(vel.bass, -8)));
+                }
+                m.push(harmony(st.family == Family::Jazz || st.family == Family::Blues));
+                if st.family == Family::Chill {
+                    m.push(lead(format!("slow({motif_name}, 2)"), v_alt, shift(vel.lead, -14)));
+                }
+            }
+        }
+        if !a.is_empty() {
+            ln(&mut b, &format!("  deck A: {}", a.iter().map(Part::text).collect::<Vec<_>>().join(" | ")));
+        }
+        if !m.is_empty() {
+            ln(&mut b, &format!("  deck B: {}", m.iter().map(Part::text).collect::<Vec<_>>().join(" | ")));
+        }
+        let (la, lb) = match kind {
+            Kind::Intro => ("0.85".to_string(), format!("0.7 -> 0.9 over {bars} bars")),
+            Kind::Verse => ("0.95".to_string(), "0.85".to_string()),
+            Kind::Build => (format!("0.8 -> 1 over {bars} bars"), "0.85".to_string()),
+            Kind::Drop | Kind::Drop2 => ("1".to_string(), "0.9".to_string()),
+            Kind::Break => ("0.7".to_string(), "0.9".to_string()),
+            Kind::Outro => (format!("0.9 -> 0.3 over {bars} bars"), format!("0.85 -> 0.3 over {bars} bars")),
+        };
+        ln(&mut b, &format!("  deck A: level {la}"));
+        ln(&mut b, &format!("  deck B: level {lb}"));
+        ln(&mut b, "}");
+    }
+    ln(&mut b, &format!("arrange {}", order.join(" ")));
+    if looped {
+        ln(&mut b, "loop");
+    }
+
+    let name = generate_track_name(&genre, sv as f64);
+    let mut text = String::new();
+    let _ = writeln!(text, "{}", djlive::version::LINE);
+    let _ = writeln!(text, "#! name: {name}");
+    let _ = writeln!(text, "#! generator: {GENERATOR}@{VERSION}");
+    let _ = writeln!(text, "#! seed: {seed_text}");
+    let _ = writeln!(text, "#! genre: {genre}");
+    let _ = writeln!(text, "#! length: {length}");
+    text.push_str(&b);
+    Ok(Generated { text, body: b, name, genre, seed: seed_text, seed_value: sv, bpm, key: key.text, length: length.to_string() })
+}

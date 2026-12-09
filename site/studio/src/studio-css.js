@@ -38,7 +38,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .bar select.set { background: var(--btn); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font-size: 13px; max-width: 220px; }
 .name { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 80px; }
 
-/* ---- the panel under the toolbar: share, open, generate, compose, library, help ---- */
+/* ---- the panel under the toolbar: share, open, generate, library, help ---- */
 .panel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; background: var(--panel-2); border-bottom: 1px solid var(--line-2); font-size: 13px; }
 .panel input[type=text], .panel select, .panel textarea { background: var(--stage); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; color: var(--ink); min-width: 0; }
 .panel input.grow, .panel textarea.grow { flex: 1 1 200px; }
@@ -48,8 +48,6 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .panel li button { background: none; border: 0; padding: 3px 0; color: var(--link); cursor: pointer; text-align: left; }
 .panel .msg { color: var(--dim); width: 100%; }
 .panel .msg.err { color: var(--red); }
-.panel .guess { width: 100%; color: var(--dim); font-style: italic; }
-.panel .guess:empty { display: none; }
 
 /* ---- the lines under the editor ---- */
 .problems { list-style: none; margin: 0; padding: 0; max-height: 132px; overflow: auto; background: var(--panel-2); border-top: 1px solid var(--line-2); }
@@ -91,8 +89,10 @@ a.dl { color: var(--link); font-size: 12.5px; }
 .sq { position: absolute; height: 3px; background-repeat: repeat-x; background-size: 6px 3px; }
 .sq-error { background-image: linear-gradient(135deg, transparent 40%, var(--red) 40% 60%, transparent 60%), linear-gradient(45deg, transparent 40%, var(--red) 40% 60%, transparent 60%); background-size: 3px 3px, 3px 3px; background-position: 0 0, 3px 0; }
 .sq-warn { background-image: linear-gradient(135deg, transparent 40%, var(--warn) 40% 60%, transparent 60%), linear-gradient(45deg, transparent 40%, var(--warn) 40% 60%, transparent 60%); background-size: 3px 3px, 3px 3px; background-position: 0 0, 3px 0; }
+.sq-info { height: 2px; background-image: radial-gradient(circle, var(--teal) 0 0.8px, transparent 1px); background-size: 4px 2px; opacity: .7; }
 .ed-tip { position: absolute; z-index: 20; max-width: min(520px, 90%); background: var(--panel); border: 1px solid var(--line-2); border-radius: 4px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 6px 22px rgba(0,0,0,.45); pointer-events: none; }
 .ed-tip strong { color: var(--red); font-weight: 600; margin-right: 4px; }
+.ed-tip strong.sev-warning { color: var(--warn); } .ed-tip strong.sev-info { color: var(--teal); }
 .ed-tip em { display: block; font-style: normal; color: var(--amber-2); margin-top: 3px; font-family: var(--mono); font-size: 12px; }
 .ed-edges { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
 

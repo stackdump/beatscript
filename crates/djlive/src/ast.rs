@@ -43,6 +43,13 @@ pub enum StmtKind {
     /// `sample harp from "..." license restricted-private else bright-pluck`, `loop "name" as NAME`: a local file or an
     /// Apple Loop the program names by its hash (assets.rs).
     Sample(SampleDecl),
+    /// `sample hey from say "hands up" seed=1 voice=easton`: a spoken sample, made from its text by a speech model ahead of
+    /// playback (say.rs, docs/beatscript/ext-say.md). A sample like the others to `row: clip`; never a file, never an asset.
+    Say(SayDecl),
+    /// `sample hook from ace "happy rave" lyrics="hands up / all night" bars=8 seed=11`: generated audio, made by a music model
+    /// (ACE-Step) on the desktop booth ahead of playback (ace.rs, docs/beatscript/ext-ace.md). Placed with `row: clip` as any
+    /// sample; private, never shared.
+    Ace(AceDecl),
     /// `use restricted`: the program says it is private and may use restricted assets.
     UseRestricted,
     /// `cue tune.drop at bar 32 beat 2`: a named position in a sample (the DJ tier, docs/dj-language.md).
@@ -289,10 +296,24 @@ pub struct SectionBlock {
     pub quiet: Vec<String>,
 }
 
-/// `set { ... }`: tracks and the mixes between them, in order.
+/// `set { ... }`: tracks and the mixes between them, in order. `album "Title" by "Artist" { ... }` is the same block with
+/// its head (set.rs, docs/beatscript/album.md): a set that says what it is called, by whom, and why.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SetBlock {
     pub items: Vec<SetItem>,
+    /// `album "Title" [by "Artist"]` and its `note "..."` line: None for a `set`.
+    pub album: Option<AlbumHead>,
+}
+
+/// The head of an album: canonical, so in the CID (an edit to a note is a new version of the album, dated and pinned).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AlbumHead {
+    pub title: String,
+    pub artist: Option<String>,
+    /// The album's note: its `note "..."` line, the first line of the block.
+    pub note: Option<String>,
+    /// `album "Title" by "Artist"`, for a diagnostic about the album as a whole.
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -308,6 +329,8 @@ pub enum SetItem {
 pub struct NextItem {
     pub step: SeedStep,
     pub until: Option<(UntilWhen, Span)>,
+    /// The track's note: a string at the end of the line (`next seed=+1 "the same, one seed on"`).
+    pub note: Option<String>,
     pub span: Span,
 }
 
@@ -339,6 +362,11 @@ pub enum StationItem {
 pub struct PlayItem {
     pub what: Word,
     pub until: Option<(UntilWhen, Span)>,
+    /// The track's note: a string at the end of the line (`play z4EB... "where it started"`). Canonical.
+    pub note: Option<String>,
+    /// Never written: set by the reader in an album when the track is a CID this host has no text for. The album plays
+    /// on without it (a warning says so); its CID still pins it.
+    pub missing: bool,
     pub span: Span,
 }
 
@@ -371,6 +399,56 @@ pub enum SampleKind {
     Sample,
     /// `loop "NAME-OR-HASH" as NAME`: an Apple Loop.
     Loop,
+    /// `let NAME = stems "sha256:HEX" bpm 133.47 key dm`: a split track (a stems set's manifest), played on a deck
+    /// (audio.rs, docs/beatscript/audio.md).
+    Stems,
+    /// `let NAME = audio "sha256:HEX" bpm 120`: one audio file (a track, a library loop) played on a deck (audio.rs).
+    Audio,
+}
+
+impl SampleKind {
+    /// A source a deck plays (`stems`, `audio`), not a sound an instrument or the loop row plays.
+    pub fn on_deck(self) -> bool {
+        matches!(self, SampleKind::Stems | SampleKind::Audio)
+    }
+}
+
+/// What an audio value says of its source's grid: `bpm 133.47 key dm offset 0.12s` (audio.rs). All optional; `bpm` is what a
+/// cue point in bars needs, `offset` where the source's bar 1 starts (seconds, default 0).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AudioMeta {
+    pub bpm: Option<Num>,
+    pub key: Option<Word>,
+    pub offset: Option<Num>,
+    /// `keylock`: played at the program's tempo by a time stretch that keeps its pitch (the booth's `key tempo`).
+    pub keylock: bool,
+}
+
+/// Where a cue point is: bars of the source's grid (`at bar 33 beat 2`) or seconds into the file (`at 86.077s`).
+#[derive(Clone, Debug, PartialEq)]
+pub enum CueAt {
+    Pos(crate::dur::Pos),
+    Secs(Num),
+}
+
+impl CueAt {
+    pub fn canonical(&self) -> String {
+        match self {
+            CueAt::Pos(p) => p.canonical(),
+            CueAt::Secs(n) => format!("{}s", crate::audio::secs_text(n.value)),
+        }
+    }
+}
+
+/// `deck A: eden vocals @verse`: a deck plays an audio value (audio.rs): its name, the stems that sound (none: all of them),
+/// and the cue point it starts at (none: the top of the file). Lowered to registry calls before the compiler reads it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AudioPlay {
+    pub name: Word,
+    pub stems: Vec<Word>,
+    /// The cue point's name, without its `@`.
+    pub cue: Option<Word>,
+    pub span: Span,
 }
 
 /// `cue SOURCE.NAME at bar N [beat B]`: a cue point, a named position in a sample the program declares (the DJ tier). A
@@ -381,8 +459,8 @@ pub struct CueDecl {
     pub source: Word,
     /// The cue point's name: `jump SOURCE.NAME` goes there.
     pub name: Word,
-    /// Where it is in the source, bars and beats from its first bar line.
-    pub at: crate::dur::Pos,
+    /// Where it is in the source: bars and beats from its first bar line, or seconds into the file.
+    pub at: CueAt,
 }
 
 /// The four DJ stems (docs/dj-language.md "Stems"): `mute | unmute | solo` take one.
@@ -407,6 +485,43 @@ pub struct SampleDecl {
     pub license: Option<Word>,
     /// `else VOICE`: an original stand-in voice.
     pub otherwise: Option<Word>,
+    /// `bpm`, `key`, `offset` of an audio value (`stems`, `audio`); default for the others.
+    pub meta: AudioMeta,
+}
+
+/// `sample NAME from say "TEXT" [seed=N] [voice=V]`: the sample's name, the text (as written, without its quotes) and the
+/// params as written, checked where the program is lowered (say.rs).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SayDecl {
+    pub name: Word,
+    pub text: Word,
+    pub params: Vec<Param>,
+}
+
+/// `sample NAME from ace [MODE SOURCE] ["PROMPT"] {name=value} [else NAME]`: a generated sample (ace.rs). The mode is None for
+/// `make` (from the prompt alone); the params are as written, checked where the program is lowered.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AceDecl {
+    pub name: Word,
+    /// `remix`, `repaint`, `retake`, `rewrite`, `lego`, `complete`, `extract`: None is `make`.
+    pub mode: Option<Word>,
+    pub source: Option<AceSource>,
+    /// The prompt (as written, without its quotes).
+    pub prompt: Option<Word>,
+    /// `bars=8 seed=11 key=em strength=0.6 range=4..8 ...`: numbers, ranges and words.
+    pub params: Vec<Param>,
+    /// `lyrics="..."` and `pin="sha256:..."`: the params whose value is quoted, (name, value).
+    pub strings: Vec<(Word, Word)>,
+    /// `else NAME`: another sample of the program that plays while this one is not ready.
+    pub otherwise: Option<Word>,
+}
+
+/// What a generated sample is made from: a sample of the program, a section of it (rendered by the booth) or what a deck holds.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AceSource {
+    Sample(Word),
+    Section(Word),
+    Deck(Word),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -535,6 +650,8 @@ pub enum Body {
     Mix(crate::mixmoves::MixBlock),
     /// `sing "robots on the road" on melody voice=alto`: typed lyrics sung on a part's notes (sing.rs).
     Sing(crate::sing::SingCall),
+    /// `deck A: eden vocals @verse`: a deck plays an audio value (audio.rs).
+    Audio(AudioPlay),
 }
 
 impl Body {
@@ -554,13 +671,14 @@ impl Body {
                 Action::Stem { verb, .. } => verb.text.as_str(),
                 Action::Loop { .. } => "loop",
                 Action::Jump { .. } => "jump",
+                Action::Clip(_) => "row",
                 Action::Change { name, .. } | Action::Shaped { name, .. } => name.text.as_str(),
                 Action::Macro { .. } => "macro",
             }),
             Body::Do(d) => Some(d.noun.text.as_str()),
             Body::Duck(_) => Some("duck"),
             Body::Mix(_) => Some("mix"),
-            Body::Parts(_) | Body::Invoke(_) | Body::Sing(_) => None,
+            Body::Parts(_) | Body::Invoke(_) | Body::Sing(_) | Body::Audio(_) => None,
         }
     }
 }
@@ -793,4 +911,19 @@ pub enum Action {
     /// `deck A: jump -8 beats`, `jump 16 bars`, `jump tune.drop`: a beat jump, keeping the phase, or a jump to a cue point
     /// (the DJ tier).
     Jump { head: Word, by: JumpBy },
+    /// `row: clip NAME [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]`: an audio placement of a declared sample or loop on the
+    /// loop row, over the line's own `at ... for ...` (X2, docs/BEATSCRIPT.md "Audio placements").
+    Clip(ClipCall),
+}
+
+/// The audio placement `row: clip NAME params`: the sample's name and its params as written (`crop` a range of source beats,
+/// `gain` a number, `fade` a word, `route` a word), checked where the line is lowered.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClipCall {
+    /// `row: clip`, from `row` to `clip`.
+    pub head: Span,
+    pub name: Word,
+    /// `row: clip hey x ~ ~ ~ x ~ x ~`: a step pattern, a bar a cycle; each hit starts the clip again (a spoken sample's, say.rs).
+    pub pattern: Option<Seq>,
+    pub params: Vec<Param>,
 }

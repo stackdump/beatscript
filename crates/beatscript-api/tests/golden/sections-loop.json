@@ -42,6 +42,116 @@
     "uses_assets": false,
     "restricted": false,
     "seconds": 21.333,
+    "timeline": {
+      "lanes": [
+        {
+          "id": "A.kick",
+          "target": "A",
+          "role": "kick",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        },
+        {
+          "id": "ctl.master",
+          "target": "master",
+          "role": null,
+          "inst": null,
+          "route": null,
+          "kind": "control"
+        },
+        {
+          "id": "A.bass",
+          "target": "A",
+          "role": "bass",
+          "inst": null,
+          "route": null,
+          "kind": "part"
+        }
+      ],
+      "blocks": [
+        {
+          "lane": "A.kick",
+          "section": "one",
+          "play": 0,
+          "start": 0,
+          "bars": 4,
+          "line": 4,
+          "col": 11,
+          "end_line": 4,
+          "end_col": 23,
+          "span": {
+            "start": 81,
+            "end": 93,
+            "start16": 81,
+            "end16": 93
+          },
+          "text": "kick x ~ x ~",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.kick",
+          "section": "two",
+          "play": 1,
+          "start": 4,
+          "bars": 4,
+          "line": 8,
+          "col": 11,
+          "end_line": 8,
+          "end_col": 23,
+          "span": {
+            "start": 184,
+            "end": 196,
+            "start16": 184,
+            "end16": 196
+          },
+          "text": "kick x x x x",
+          "params": {},
+          "placed": false
+        },
+        {
+          "lane": "A.bass",
+          "section": "two",
+          "play": 1,
+          "start": 4,
+          "bars": 4,
+          "line": 8,
+          "col": 26,
+          "end_line": 8,
+          "end_col": 40,
+          "span": {
+            "start": 199,
+            "end": 213,
+            "start16": 199,
+            "end16": 213
+          },
+          "text": "bass c2 ~ c2 ~",
+          "params": {},
+          "placed": false
+        }
+      ],
+      "chips": [
+        {
+          "lane": "ctl.master",
+          "section": "one",
+          "play": 0,
+          "start": 2,
+          "line": 5,
+          "col": 3,
+          "end_line": 5,
+          "end_col": 57,
+          "span": {
+            "start": 96,
+            "end": 150,
+            "start16": 96,
+            "end16": 150
+          },
+          "text": "before two 2 bars: master: reverb 0 -> 0.4 over 2 bars",
+          "call": "reverb"
+        }
+      ]
+    },
     "expanded_cid": "z4EBG9jCqXbo2dYXhXiQtxvN5TNL6Ra39zDCUqGg1rFp3Ks8jDA"
   },
   "fmt": {

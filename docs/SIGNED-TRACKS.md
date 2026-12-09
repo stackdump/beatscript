@@ -67,7 +67,7 @@ What the site knows about who stored a CID:
 |---|---|---|---|---|
 | `PUT /api/shares/<cid>`, cookie or bearer | the account | an access-log line `{method:"PUT", path:"/api/shares/<cid>", status, user}` in `-data/log/access-YYYYMMDD.jsonl` | 30 days (`logKeepDays`) | yes: `201` is the first uploader, `200` a later re-share |
 | the same route from a phone (`BtwDevice`) | the device's owner at that moment | the same line, with `user` = owner (the device id is not logged) | 30 days | yes |
-| compose (`POST /api/compose`, `/api/device/compose`) | the account | `-data/log/compose-YYYYMMDD.jsonl` (0600) `{user, cid, forked_from, prompt_sha256, …}` | no pruning in code | yes, but only for successful composes: a failed attempt is not stored |
+| compose (`POST /api/compose`, `/api/device/compose`; removed 2026-12-05, its logs remain) | the account | `-data/log/compose-YYYYMMDD.jsonl` (0600) `{user, cid, forked_from, prompt_sha256, …}` | no pruning in code | yes, but only for successful composes: a failed attempt is not stored |
 | MCP `share`, `render`, `record` (bearer) | the account, known to mcpsrv for its limits only | **nowhere per CID**: the access log shows path `/mcp` and no user | – | **no** |
 | anonymous `PUT /api/programs/<cid>`, or the store write when a render runs from a link | no account (IP hash only) | the access log | 30 days | no account |
 | `meta` | – | no uploader field; `meta.author` is never written | – | – |
@@ -123,7 +123,7 @@ modelled on `snapshot_share`:
 - **No nonce.** A claim is a statement, not a request, so submitting it again is a no-op (it has the same credential
   CID). Request freshness is the job of the session cookie or token.
 - **Kept out of the signed bytes**: name, credits, uploader, upload time, a "backfilled" flag, the site. The claim
-  stays portable (the same bytes are valid on beats.bitwrap.io, on a CDN or in the ledger) and carries only what
+  stays portable (the same bytes are valid on beatscript.app, on a CDN or in the ledger) and carries only what
   the signer can vouch for. How it relates to the upload is recorded beside it (below).
 
 Like every wallet credential, it is named by its CID: the JCS of the whole credential (proof included), then
@@ -141,7 +141,7 @@ SHA-256, then CIDv1 dag-json in base58btc. It is about 1 KB, under the ledger's 
    `eth_signTypedData_v4` with `typed_data_json()`.
 
 **Why EIP-712 rather than a bare canonical-JSON digest.** It is the wallet core's one scheme, already pinned by
-vectors and shared with chart claims, invites and revocations. A browser wallet cannot sign a bare 32-byte digest:
+vectors and shared with chart claims and revocations. A browser wallet cannot sign a bare 32-byte digest:
 `personal_sign` adds a prefix and `eth_sign` is disabled. Steps 1 and 2 are JCS, so the canonical-JSON
 requirement holds. The cost is that the wallet shows two hashes rather than the CID. The page therefore shows the
 claim in plain words before it asks (see "Abuse cases").

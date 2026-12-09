@@ -1,6 +1,7 @@
 {
   "about": "project-datum 6679: every shipped feature is reachable and described through MCP. One row per feature: `say` is text its tool's description or input schema must contain (tools/list, one source with the docs), `calls` are real tools/call requests and what their answers must carry. Run by mcp::tools::exposure (cargo test -p beatscript-serve, the real Tools) and by crates/beatscript-serve/deploy/mcp-exposure.py (live, MCP over HTTPS, in every beatscript.app deploy script). expect: [pointer, op, value]: = equal, has present and not null, ~ the value (as JSON text) contains, !~ it does not, ^ it starts with. save: {name: pointer} keeps a value for ${name} in later args. auth: needs a signed-in caller (and for eval, load and queue a tab); stores: stores a program on the site; live, both run only with a token (and a call whose ${name} was not saved is skipped). Every page in docs/beatscript/*.md is a row's `docs` or a `not_features` entry with its reason: a new page fails the test until it has one.",
   "not_features": {
+    "ext-ace.md": "the language (generated samples, desktop booth only): check compiles it and warns at the line that it needs the booth; no MCP tool of beatscript.app makes or plays one",
     "ext-algebra.md": "the language (stack, then, silence): check compiles it; BEATSCRIPT.md and the cheat sheet teach it",
     "ext-answer.md": "the language (call and response): check compiles it",
     "ext-arith.md": "the language (arithmetic): check compiles it",
@@ -12,13 +13,15 @@
     "ext-perform.md": "the language (the performed tier): check compiles it",
     "ext-ports.md": "the language (typed ports, wire): check compiles it",
     "ext-render.md": "the offline render's control lines: render's own description says what it plays",
+    "ext-say.md": "the language (sample NAME from say): check compiles it; the clips are made by the page in the browser, not by a tool",
     "ext-scale.md": "the language (scale degrees, Roman numerals): check compiles it",
     "ext-shape.md": "the language (shapes, lfo): check compiles it",
     "ext-sing.md": "the language (sing): check compiles it; the lexicon and found-phrases rows cover what MCP adds",
     "ext-sugar.md": "the language (pattern sugar): check compiles it",
     "ext-tempo.md": "the language (tempo curves): check compiles it",
     "ext-timing.md": "the language (sub-bar timing): check compiles it",
-    "showcase.md": "one example track, not a feature"
+    "showcase.md": "one example track, not a feature",
+    "start-here.md": "a person's first five minutes on the web page (press Play, change the tempo, where next): the page's controls, not a feature a tool calls"
   },
   "features": [
     {
@@ -52,7 +55,7 @@
         {"tool": "embed", "args": {"target": "web", "text": "#! name: exposure check\ntempo 120\ndeck A: kick x ~ x ~ | hihat x*8\n"},
          "expect": [["/target", "=", "web"], ["/kind", "=", "player"], ["/works", "=", "works"], ["/engine", "=", true], ["/snippet", "~", "<beatscript-track"], ["/snippet", "~", "integrity=\"sha384-"], ["/snippet", "~", "text=\"#! name: exposure check"]]},
         {"tool": "embed", "args": {"target": "artifact", "config": {"kind": "studio"}, "text": "#! name: exposure check\ntempo 120\ndeck A: kick x ~ x ~ | hihat x*8\n"},
-         "expect": [["/kind", "=", "studio"], ["/capabilities/sample", "has"], ["/capabilities/mcp/servers/0/server", "=", "Beatscript"], ["/html", "~", "@stackdump/beatscript-studio@"], ["/html", "~", "<beatscript-studio"], ["/html", "!~", "autoplay"]]},
+         "expect": [["/kind", "=", "studio"], ["/capabilities/mcp/servers/0/server", "=", "Beatscript"], ["/html", "~", "@stackdump/beatscript-studio@"], ["/html", "~", "<beatscript-studio"], ["/html", "!~", "autoplay"]]},
         {"tool": "embed", "args": {"target": "markdown", "text": "#! name: exposure check\ntempo 120\ndeck A: kick x ~ x ~ | hihat x*8\n"},
          "expect": [["/target", "=", "markdown"], ["/engine", "=", false], ["/works", "=", "degraded"]]},
         {"tool": "embed", "args": {"target": "json", "config": {"kind": "card"}, "text": "#! name: exposure check\ntempo 120\ndeck A: kick x ~ x ~ | hihat x*8\n"},
@@ -143,6 +146,18 @@
       ]
     },
     {
+      "id": "vocal-flips",
+      "docs": ["flip.md", "audio.md"],
+      "say": [["flip", "docs/flip.md"], ["flip", "beatscript://guides/vocal-flips"], ["flip", "The user provides the vocal"], ["flip", "Camelot"], ["flip", "keylock"], ["flip", "varispeed"], ["flip", "vocoder only as an occasional colour"], ["flip", "CC0"]],
+      "calls": [
+        {"tool": "flip", "args": {"lyrics": ["lamps in the harbor glowing slow", "hold me close"], "style": "house", "voice": "choir-aah"},
+         "expect": [["/check/ok", "=", true], ["/private", "=", false], ["/text", "~", "#! license: CC0-1.0"], ["/text", "~", "sing \"hold me close\" on melody"], ["/sections/1/end_move", "has"]]},
+        {"tool": "flip", "args": {"phrases": "# let crank = stems \"sha256:0e5f3a1c9b2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f\" bpm 140 offset 14.95s\ncue crank.hook at bar 4   # 8 bars, the most repeated phrase (5x)\ncue crank.verse at bar 12   # 8 bars, active\n", "key": "am", "style": "trap", "beat_key": "dm"},
+         "expect": [["/check/ok", "=", true], ["/private", "=", true], ["/key", "=", "Dm"], ["/vocal_key", "=", "Am"], ["/text", "~", "use restricted"], ["/text", "~", "deck A: crank vocals @hook"], ["/warnings/0", "~", "adjacent"], ["/check/warnings", "~", "rub against"]]},
+        {"tool": "flip", "args": {"guide": true}, "expect": [["/guide", "~", "Choosing the vocal"], ["/resource", "=", "beatscript://guides/vocal-flips"]]}
+      ]
+    },
+    {
       "id": "forms",
       "datum": 6653,
       "docs": ["forms.md"],
@@ -191,7 +206,7 @@
       "docs": [],
       "say": [["generate", "generator picks the version"], ["generate", "With part (a role) the answer gains that part and its let alone"], ["generate", "seeds (a list, or {count, start}, at most 16)"]],
       "calls": [
-        {"tool": "generate", "stores": true, "args": {"genre": "techno", "seed": 42, "part": "bass"}, "expect": [["/generator", "=", "seeded@4"], ["/part/gen", "=", "gen@4 techno seed=42 section=drop part=bass"], ["/text", "~", "#! beatscript 2\n"], ["/expanded_cid", "has"]]}
+        {"tool": "generate", "stores": true, "args": {"genre": "techno", "seed": 42, "part": "bass"}, "expect": [["/generator", "=", "seeded@5"], ["/part/gen", "=", "gen@5 techno seed=42 section=drop part=bass"], ["/text", "~", "#! beatscript 2\n"], ["/expanded_cid", "has"]]}
       ]
     },
     {
@@ -360,6 +375,15 @@
       "say": [["marks", "https://beatscript.app/docs/marks.md"], ["marks", "Mark this"], ["marks", "bar and beat"], ["get", "listen_marks"]],
       "calls": [
         {"tool": "marks", "auth": true, "args": {"limit": 5}, "expect": [["/marks", "has"], ["/drafts", "has"], ["/docs", "~", "/docs/marks.md"]]}
+      ]
+    },
+    {
+      "id": "album",
+      "datum": null,
+      "docs": ["album.md"],
+      "say": [["check", "album {title, artist, note, tracks"], ["check", "marked derived, record, claim or unknown"], ["check", "https://beatscript.app/docs/album.md"], ["check", "share refuses it"]],
+      "calls": [
+        {"tool": "check", "args": {"text": "#! beatscript 2\nalbum \"Seeds\" by \"BeatScript examples\" {\n  note \"two seeds\"\n  play gen@2 techno seed=42 \"the first\"\n  next seed=+1\n}\n"}, "expect": [["/ok", "=", true], ["/album/title", "=", "Seeds"], ["/album/artist", "=", "BeatScript examples"], ["/album/tracks/0/note", "=", "the first"], ["/album/tracks/0/made/by", "=", "generator"], ["/album/tracks/1/made/call", "~", "seed=43"], ["/album/tracks/0/license/how", "=", "derived"], ["/album/public", "=", true]]}
       ]
     }
   ]

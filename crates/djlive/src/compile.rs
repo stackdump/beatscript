@@ -512,6 +512,12 @@ pub struct Generation {
 pub struct Compiled {
     /// The program's rights from the assets it names (assets.rs): its tier, why, and what it must credit.
     pub rights: crate::assets::RightsReport,
+    /// The spoken samples it declares (`sample NAME from say "..."`, say.rs), in the order written: what a host makes, ahead of
+    /// playback, before the program plays. Empty for a program with none (every program before them).
+    pub speech: Vec<crate::say::Spoken>,
+    /// The generated samples it declares (`sample NAME from ace ...`, ace.rs), in the order written: what the desktop booth makes
+    /// (or finds pinned), ahead of playback and never in its audio callback. Empty for a program with none.
+    pub ace: Vec<crate::ace::AceClip>,
     /// The canonical text.
     pub text: String,
     /// The program's CID: of the canonical text.
@@ -528,6 +534,8 @@ pub struct Compiled {
     pub segments: Vec<Segment>,
     /// The comments, in order, `#` off: not part of the program's CID (a link carries them unsealed).
     pub notes: Vec<String>,
+    /// The program as lanes, blocks and chips, for a view that draws it (timeline.rs): derived, never part of the CID.
+    pub timeline: crate::timeline::Timeline,
     /// The bar the program ends on: the song's (an arranged song ends after its last section unless it
     /// is told to `loop`), or `end at bar N` of the program's own count. None: it plays on.
     pub end: Option<u32>,
@@ -1070,8 +1078,12 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         crate::launch::enter_scene(&l.scene)
     });
     let lowered = expand::lower(&parsed, src, &mut diags);
-    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new(), cues: BTreeMap::new(), booth: false };
+    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new(), cues: BTreeMap::new(), booth: false, clip_assets: rights.assets.iter().filter(|a| a.param.is_none()).map(|a| (a.name.clone(), a.src.clone())).collect(), clip_spans: BTreeMap::new(), speech: BTreeMap::new(), ace: BTreeMap::new() };
     c.settings(&parsed.program);
+    let speech = c.spoken_samples(&parsed.program);
+    let ace = c.ace_samples(&parsed.program);
+    let mut rights = rights;
+    crate::ace::rights(&ace, &mut rights, &mut c.diags);
     c.cue_points(&parsed.program);
     let key = c.key.unwrap_or(Key::C_MAJOR);
     let section_keys = crate::scale::section_keys(&lowered, key, &mut diags);
@@ -1142,6 +1154,9 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         launches: crate::launch::Launches { table: lowered.launches.clone(), scenes: Default::default() },
         flat_lines: lowered.globals.iter().flat_map(|f| std::iter::once(f.span).chain(f.via.iter().copied())).collect(),
         notes: notes_of(&parsed.comments, src),
+        timeline: crate::timeline::build(&lowered, src),
+        speech,
+        ace,
     };
     // F12: the assertions. A name that is nowhere is an error; a false static one is one too when enforcing; a level one is a note
     // (a scene is not judged: its assertions are the program's, about the song as written)
@@ -1229,6 +1244,25 @@ pub fn stem_roles(stem: &str) -> &'static [&'static str] {
     }
 }
 
+/// What puts an audio placement back (X2): its clip stopped, and the vocoder it was routed to let go, last first.
+fn clip_undo(effect: &Effect) -> Vec<Call> {
+    let Effect::Calls(calls) = effect else { return Vec::new() };
+    let mut out = Vec::new();
+    for c in calls.iter().rev() {
+        let Some(o) = c.params.as_object() else { continue };
+        match (c.noun.as_str(), o.get("action").and_then(JsonValue::as_str)) {
+            ("clips", Some("play")) => out.push(Call { noun: "clips".into(), params: JsonValue::Object(JsonObject::from_pairs([("action", JsonValue::str("stop")), ("asset", o.get("asset").cloned().unwrap_or(JsonValue::Null))])) }),
+            ("ace", Some("play")) => out.push(Call { noun: "ace".into(), params: JsonValue::Object(JsonObject::from_pairs([("action", JsonValue::str("stop")), ("sample", o.get("sample").cloned().unwrap_or(JsonValue::Null))])) }),
+            ("speech", Some("play")) => out.push(Call { noun: "speech".into(), params: JsonValue::Object(JsonObject::from_pairs([("action", JsonValue::str("stop")), ("sample", o.get("sample").cloned().unwrap_or(JsonValue::Null))])) }),
+            ("vocoder", Some("set")) if o.get("modulator").and_then(JsonValue::as_str).is_some_and(|m| m.starts_with("clip:") || m == crate::say::MODULATOR) => {
+                out.push(Call { noun: "vocoder".into(), params: JsonValue::Object(JsonObject::from_pairs([("action", JsonValue::str("set")), ("instance", o.get("instance").cloned().unwrap_or(JsonValue::int(0))), ("modulator", JsonValue::str("none")), ("on", JsonValue::Bool(false))])) })
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 pub(crate) struct Compiler<'a> {
     pub(crate) src: &'a str,
     pub(crate) env: Env<'a>,
@@ -1258,9 +1292,18 @@ pub(crate) struct Compiler<'a> {
     /// Every `sing` line's windows, for the constraints (constraint.rs): the same whatever the host.
     pub(crate) sing_lines: Vec<crate::sing::SingLine>,
     /// The cue points the program declares, `(sample, name) -> where` (`cue tune.drop at bar 32`, the DJ tier).
-    pub(crate) cues: BTreeMap<(String, String), crate::dur::Pos>,
+    pub(crate) cues: BTreeMap<(String, String), crate::ast::CueAt>,
     /// Does the program use a construct of the DJ tier (a cue point, a stem, a deck's loop or jump)? check says `needs: booth`.
     pub(crate) booth: bool,
+    /// The program's samples and loops by name, `name -> src` (`sha256:HEX` once the file is found): what `row: clip NAME` names (X2).
+    pub(crate) clip_assets: BTreeMap<String, String>,
+    /// Where each `row: clip NAME` plays, `name -> (first bar, bar it ends on or None: no end, line)`: two lines that overlap on one
+    /// name are one clip slot twice, an error (X2).
+    pub(crate) clip_spans: BTreeMap<String, Vec<(f64, Option<f64>, Span)>>,
+    /// The program's spoken samples by name (`sample NAME from say "..."`, say.rs): `row: clip NAME` plays one of these too.
+    pub(crate) speech: BTreeMap<String, crate::say::Spoken>,
+    /// The program's generated samples by name (`sample NAME from ace ...`, ace.rs): `row: clip NAME` plays these too.
+    pub(crate) ace: BTreeMap<String, crate::ace::AceClip>,
 }
 
 /// A part gathered from the program, before its notes are read.
@@ -1322,7 +1365,7 @@ impl<'a> Compiler<'a> {
                 self.err(Diagnostic::error(c.name.span, format!("`{}.{}` is a cue point already, at {}", c.source.text, c.name.text, was.canonical())).help("give this one another name, or keep one of the two"));
                 continue;
             }
-            self.cues.insert(k, c.at);
+            self.cues.insert(k, c.at.clone());
         }
     }
 
@@ -2190,7 +2233,7 @@ impl<'a> Compiler<'a> {
         } else if snapped {
             self.diags.push(
                 Diagnostic::warning(part.pattern.span, format!("`{}` does not divide the bar into sixteenths; its hits snap to the nearest one", print::seq(&written.pattern)))
-                    .help("steps count 4, 8, 16 fit exactly; 3 or 5 or 6 per bar snap"),
+                    .help("steps count 4, 8, 16 fit exactly; 3 or 5 or 6 per bar snap. For a roll faster than sixteenths (a trap hat), ratchet one step: `x:2`, `x:3` or `x:4` plays that many hits inside it"),
             );
         }
         // what `check` says of the Euclidean terms the ontology names (F6) and of every chance term (F7)
@@ -2250,6 +2293,8 @@ impl<'a> Compiler<'a> {
             _ => return,
         };
         let Some(mut effect) = effect else { return };
+        // X2: `vocoder ... modulator=clip:NAME` takes a declared sample's name where it takes a clip id
+        self.resolve_clip_names(&mut effect);
         // `vocal create ... preset=alto` asks for a voice: a neural one that is not installed falls back (sing.rs)
         let notice = match &l.body {
             Body::Do(d) => self.vocal_voice_hook(d, &mut effect),
@@ -2302,6 +2347,26 @@ impl<'a> Compiler<'a> {
             }
             return;
         }
+        // X2: an audio placement plays to the end of its `for`, or of its section; it is stopped there, and a vocoder it routed to is
+        // let go; two of one name that overlap are one clip slot twice
+        let mut hold = fl.hold;
+        if let Body::Action(Action::Clip(c)) = &l.body {
+            if hold.is_none() {
+                if let (Some(end), Timing::At(b)) = (self.seg_end, fl.timing) {
+                    if end > b {
+                        hold = Dur::from_bars(Rat::int(i64::from(end - b)));
+                    }
+                }
+            }
+            if !self.clip_slot_free(c, fl, hold) {
+                return;
+            }
+            if hold.is_some() {
+                undo = clip_undo(&effect);
+            }
+            self.controls.push(Control { key: format!("{}{}", fl.path, print::line(l)), timing: fl.timing, effect, span: fl.span, hold, undo, restore, via: fl.via.clone(), notice, window: None, lead: None });
+            return;
+        }
         if let Some(n) = fl.hold {
             undo.extend(docall::derive_undo(&effect));
             if undo.is_empty() {
@@ -2314,6 +2379,361 @@ impl<'a> Compiler<'a> {
             }
         }
         self.controls.push(Control { key: format!("{}{}", fl.path, print::line(l)), timing: fl.timing, effect, span: fl.span, hold: fl.hold, undo, restore, via: fl.via.clone(), notice, window: None, lead: None });
+    }
+
+    /// X2: `row: clip NAME [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]` as registry calls, in the order they fire on the
+    /// line's bar: the sample's loop onto the row (`loops library_load`), its crop in source beats, its start quantised to the
+    /// bar, gain and fade, the vocoder it is routed to, and `clips play`. They name the clip by its asset (`sha256:HEX`): the
+    /// program never names a path or a clip id (docs/BEATSCRIPT.md, "Audio placements"; BTW-ASSETS.md).
+    pub(crate) fn clip_effect(&mut self, c: &ClipCall, target: Option<Target>, on_target: Span) -> Option<Effect> {
+        if target.is_some() {
+            self.need_target("`row: clip`", target, on_target, "takes no deck: write it with no `deck` or `master` before it");
+            return None;
+        }
+        let name = c.name.text.as_str();
+        if let Some(a) = self.ace.get(name).cloned() {
+            return self.ace_effect(c, &a);
+        }
+        if let Some(sp) = self.speech.get(name).cloned() {
+            return self.speech_effect(c, &sp);
+        }
+        if let Some(p) = &c.pattern {
+            if self.clip_assets.contains_key(name) {
+                self.err(Diagnostic::error(p.span, format!("a step pattern places a spoken sample, and `{name}` is a file")).help(format!("row: clip {name}   (a file plays from its section's first bar; a pattern is for `sample NAME from say \"...\"`)")));
+                return None;
+            }
+        }
+        let Some(src) = self.clip_assets.get(name).cloned() else {
+            let all: Vec<&str> = self.clip_assets.keys().map(String::as_str).collect();
+            let mut d = Diagnostic::error(c.name.span, format!("`{name}` is no `sample` or `loop` of this program: `row: clip` plays audio the program names by its content address")).found(format!("`{name}`"));
+            d = match parse::nearest(name, all.iter().copied()) {
+                Some(n) => d.help(format!("did you mean `row: clip {n}`?")),
+                None => d.help(format!("declare it first: sample {name} from \"sha256:...\" license restricted-private else bright-pluck")),
+            };
+            self.err(d);
+            return None;
+        };
+        if !src.starts_with("sha256:") {
+            self.err(Diagnostic::error(c.name.span, format!("`{name}` is not named by its content address yet: `{src}`")).help("`sample NAME from \"sha256:<hex>\"`: the hash of the file's bytes (the booth writes it when it finds the file)"));
+            return None;
+        }
+        let (crop, gain, fade, route) = self.clip_params(c)?;
+        let asset = || -> JsonValue { src.as_str().into() };
+        let mut calls = vec![Call::new("loops", [("action", "library_load".into()), ("asset", asset())])];
+        if let Some((a, b)) = crop {
+            calls.push(Call::new("clips", [("action", "crop".into()), ("asset", asset()), ("from", JsonValue::int(a)), ("to", JsonValue::int(b))]));
+        }
+        calls.push(Call::new("clips", [("action", "quantize".into()), ("asset", asset()), ("beats", JsonValue::int(4))]));
+        if let Some(g) = gain {
+            calls.push(Call::new("clips", [("action", "gain".into()), ("asset", asset()), ("value", JsonValue::Number(g))]));
+        }
+        if let Some(f) = fade {
+            calls.push(Call::new("clips", [("action", "fade".into()), ("asset", asset()), ("fade", f.as_str().into())]));
+        }
+        if let Some(n) = route {
+            calls.push(Call::new("vocoder", [("action", "set".into()), ("instance", JsonValue::int(n - 1)), ("modulator", format!("clip:{src}").into()), ("on", true.into())]));
+        }
+        calls.push(Call::new("clips", [("action", "play".into()), ("asset", asset())]));
+        Some(Effect::Calls(calls))
+    }
+
+    /// A clip's params checked (X2): `crop=A..B` whole source beats, `gain=` 0 to 4, `fade=` a fade the loop row has,
+    /// `route=vocoder[:N]`; each once. None (said) when one is wrong.
+    #[allow(clippy::type_complexity)]
+    fn clip_params(&mut self, c: &ClipCall) -> Option<(Option<(i64, i64)>, Option<f64>, Option<String>, Option<i64>)> {
+        let (mut crop, mut gain, mut fade, mut route): (Option<(i64, i64)>, Option<f64>, Option<String>, Option<i64>) = (None, None, None, None);
+        let mut seen: Vec<&str> = Vec::new();
+        for p in &c.params {
+            let key = p.name.text.as_str();
+            if seen.contains(&key) {
+                self.err(Diagnostic::error(p.name.span, format!("`{key}` is said twice on this clip")));
+                return None;
+            }
+            seen.push(key);
+            match (key, &p.value) {
+                ("crop", ParamValue::Range(a, b)) => {
+                    let whole = |n: &Num| n.value.is_finite() && n.value >= 0.0 && n.value.fract() == 0.0 && n.value < 1e9;
+                    if !whole(a) || !whole(b) || b.value <= a.value {
+                        self.err(Diagnostic::error(p.span, "a crop is a range of whole source beats, the end after the start").help("crop=32..64   (source beats 32 to 64: 8 bars of a 4/4 loop)"));
+                        return None;
+                    }
+                    crop = Some((a.value as i64, b.value as i64));
+                }
+                ("gain", ParamValue::Num(n)) => {
+                    if !(n.value.is_finite() && (0.0..=4.0).contains(&n.value)) {
+                        self.err(Diagnostic::error(p.span, "a clip's gain is 0 to 4").help("gain=0.8"));
+                        return None;
+                    }
+                    gain = Some(n.value);
+                }
+                ("fade", ParamValue::Word(w)) => {
+                    let ok = matches!(w.text.as_str(), "off" | "beat" | "bar") || w.text.strip_suffix("ms").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+                    if !ok {
+                        self.err(Diagnostic::error(w.span, format!("`fade={}` is not a fade the loop row has", w.text)).expected(&["off", "beat", "bar", "10ms"]).found(format!("`{}`", w.text)).help("fade=bar"));
+                        return None;
+                    }
+                    fade = Some(w.text.clone());
+                }
+                ("route", ParamValue::Word(w)) => {
+                    let n = match w.text.as_str() {
+                        "vocoder" => Some(1),
+                        t => t.strip_prefix("vocoder:").and_then(|n| n.parse::<i64>().ok()).filter(|n| (1..=4).contains(n)),
+                    };
+                    let Some(n) = n else {
+                        self.err(Diagnostic::error(w.span, format!("`route={}` is not a route a clip has", w.text)).expected(&["vocoder", "vocoder:2"]).found(format!("`{}`", w.text)).help("route=vocoder   (or vocoder:2 to 4, the other vocoders; no route is dry)"));
+                        return None;
+                    };
+                    route = Some(n);
+                }
+                ("crop" | "gain" | "fade" | "route", _) => {
+                    let ex = match key {
+                        "crop" => "crop=32..64",
+                        "gain" => "gain=0.8",
+                        "fade" => "fade=bar",
+                        _ => "route=vocoder",
+                    };
+                    self.err(Diagnostic::error(p.span, format!("`{key}` is not written like this")).help(ex));
+                    return None;
+                }
+                _ => {
+                    let mut d = Diagnostic::error(p.name.span, format!("`{key}` is not a param of a clip")).expected(&["crop", "gain", "fade", "route"]).found(format!("`{key}`"));
+                    if let Some(n) = parse::nearest(key, ["crop", "gain", "fade", "route"]) {
+                        d = d.help(format!("did you mean `{n}=`?"));
+                    }
+                    self.err(d);
+                    return None;
+                }
+            }
+        }
+        Some((crop, gain, fade, route))
+    }
+
+    /// `row: clip NAME [pattern] [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]` of a spoken sample (say.rs) as calls: the
+    /// vocoder it is routed to (its modulator the speech strip, [`crate::say::MODULATOR`]) and `speech play`, which carries
+    /// everything that makes the clip (text, voice, seed) and where it plays: a crop in beats of the clip at the program's
+    /// tempo, gain, fade, and with a pattern the hits of each bar of its cycle (`bars`: one list a bar, each hit where it falls
+    /// in the bar, 0 to 1). A host makes the clip ahead of playback and plays it on its speech strip; the clip stops (and the
+    /// vocoder is let go) where the line ends, as a file's does.
+    fn speech_effect(&mut self, c: &ClipCall, sp: &crate::say::Spoken) -> Option<Effect> {
+        let (crop, gain, fade, route) = self.clip_params(c)?;
+        let mut fields = sp.json();
+        fields.insert(0, ("action", "play".into()));
+        if let Some((a, b)) = crop {
+            fields.push(("crop", JsonValue::Array(vec![JsonValue::int(a), JsonValue::int(b)])));
+        }
+        if let Some(g) = gain {
+            fields.push(("gain", JsonValue::Number(g)));
+        }
+        if let Some(f) = fade {
+            fields.push(("fade", f.as_str().into()));
+        }
+        if let Some(n) = route {
+            fields.push(("route", JsonValue::int(n - 1)));
+        }
+        if let Some(p) = &c.pattern {
+            let bars = self.speech_hits(p)?;
+            fields.push(("bars", JsonValue::Array(bars.into_iter().map(|b| JsonValue::Array(b.into_iter().map(JsonValue::Number).collect())).collect())));
+        }
+        let mut calls = Vec::new();
+        if let Some(n) = route {
+            calls.push(Call::new("vocoder", [("action", "set".into()), ("instance", JsonValue::int(n - 1)), ("modulator", crate::say::MODULATOR.into()), ("on", true.into())]));
+        }
+        calls.push(Call { noun: "speech".to_string(), params: JsonValue::Object(JsonObject::from_pairs(fields)) });
+        Some(Effect::Calls(calls))
+    }
+
+    /// The hits of a spoken clip's step pattern, one list a bar for each bar of its cycle (at most [`crate::say::MAX_CYCLE`]):
+    /// where each `x` (or any other hit) falls in the bar, 0 to 1, read as a drum part's pattern is. A pattern with no hits
+    /// is an error.
+    fn speech_hits(&mut self, p: &Seq) -> Option<Vec<Vec<f64>>> {
+        let period = (pattern::period(p).unwrap_or(1) as usize).clamp(1, crate::say::MAX_CYCLE);
+        let key = self.key.unwrap_or(Key::C_MAJOR);
+        let mut table = crate::pattern::SpanTable::default();
+        let mut diags = Vec::new();
+        let mut bars = Vec::new();
+        {
+            let mut ctx = Ctx { key, octave: 3, vel: 100, seed: fnv(&print::seq(p)), hit_root: None, src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("kick", false), reads: 0, over: false };
+            for bar in 0..period {
+                ctx.chance.bar = bar as i64;
+                ctx.chance.slot = Some((crate::rat::Rat::ZERO, crate::rat::Rat::ONE));
+                let mut at: Vec<f64> = pattern::eval_part(p, bar as i64, &mut ctx).into_iter().map(|e| e.at).filter(|a| a.is_finite() && (0.0..1.0).contains(a)).collect();
+                at.sort_by(f64::total_cmp);
+                at.dedup();
+                bars.push(at);
+            }
+        }
+        let bad = diags.iter().any(Diagnostic::is_error);
+        self.diags.extend(diags);
+        if bad {
+            return None;
+        }
+        if bars.iter().all(Vec::is_empty) {
+            self.err(Diagnostic::error(p.span, "this pattern has no hits: the clip would never play").help("row: clip hey x ~ ~ ~ x ~ x ~"));
+            return None;
+        }
+        Some(bars)
+    }
+
+    /// `row: clip NAME [pattern] [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]` of a generated sample (ace.rs) as one call,
+    /// `ace play`: the sample, its request (the SHA-256 the host's cache key starts from), the take, its pin, its `else`, where a
+    /// new take may swap in, and where it plays (crop in beats of the clip at the program's tempo, gain, fade, the vocoder it is
+    /// routed to, and with a pattern the hits of each bar). The host resolves the clip when the call fires (never waiting: a
+    /// clip that is not ready plays its `else`, or nothing) and stops it where the line ends. Desktop only: anywhere else the
+    /// line says so (`ace_samples`).
+    fn ace_effect(&mut self, c: &ClipCall, a: &crate::ace::AceClip) -> Option<Effect> {
+        let (crop, gain, fade, route) = self.clip_params(c)?;
+        if !self.env.registry.is_some_and(|r| r.desktop_booth()) {
+            self.err(Diagnostic::warning(c.name.span, format!("{}: `{}` plays nothing here", crate::ace::NOT_HERE, a.name)).help("generated samples are made and played by djapp on the desktop; here the line is checked and silent"));
+        }
+        let mut fields: Vec<(&str, JsonValue)> = vec![("action", "play".into()), ("sample", JsonValue::str(a.name.clone())), ("request", JsonValue::str(a.request.clone())), ("take", JsonValue::int(i64::from(a.take))), ("swap", JsonValue::str(a.swap))];
+        if let Some(p) = &a.pin {
+            fields.push(("pin", JsonValue::str(p.clone())));
+        }
+        if let Some(e) = &a.otherwise {
+            fields.push(("else", JsonValue::str(e.clone())));
+            // a file sample's content address, so the booth plays it with no lookup
+            if let Some(src) = self.clip_assets.get(e).filter(|s| s.starts_with("sha256:")) {
+                fields.push(("else_asset", JsonValue::str(src.clone())));
+            }
+        }
+        if let Some((x, y)) = crop {
+            fields.push(("crop", JsonValue::Array(vec![JsonValue::int(x), JsonValue::int(y)])));
+        }
+        if let Some(g) = gain {
+            fields.push(("gain", JsonValue::Number(g)));
+        }
+        if let Some(f) = fade {
+            fields.push(("fade", f.as_str().into()));
+        }
+        if let Some(n) = route {
+            fields.push(("route", JsonValue::int(n - 1)));
+        }
+        if let Some(p) = &c.pattern {
+            let bars = self.speech_hits(p)?;
+            fields.push(("bars", JsonValue::Array(bars.into_iter().map(|b| JsonValue::Array(b.into_iter().map(JsonValue::Number).collect())).collect())));
+        }
+        Some(Effect::Calls(vec![Call { noun: "ace".to_string(), params: JsonValue::Object(JsonObject::from_pairs(fields)) }]))
+    }
+
+    /// The program's generated samples, checked (ace.rs): each name once and no other sample's, a source declared above, an
+    /// `else` that is a sample of the program. A generated sample is the DJ tier's (`needs: booth`), and on any host but the
+    /// desktop booth its line says it needs the booth.
+    pub(crate) fn ace_samples(&mut self, p: &Program) -> Vec<crate::ace::AceClip> {
+        let sections: Vec<String> = p.stmts.iter().filter_map(|s| if let StmtKind::Section(b) = &s.kind { Some(b.name.text.clone()) } else { None }).collect();
+        let all: Vec<String> = p
+            .stmts
+            .iter()
+            .filter_map(|s| match &s.kind {
+                StmtKind::Sample(d) => Some(d.name.text.clone()),
+                StmtKind::Say(d) => Some(d.name.text.clone()),
+                StmtKind::Ace(d) => Some(d.name.text.clone()),
+                _ => None,
+            })
+            .collect();
+        let bpm = self.tempo.unwrap_or(120.0);
+        let key = self.key.unwrap_or(Key::C_MAJOR);
+        let booth = self.env.registry.is_some_and(|r| r.desktop_booth());
+        let mut above: Vec<String> = Vec::new();
+        let mut out = Vec::new();
+        for st in &p.stmts {
+            let d = match &st.kind {
+                StmtKind::Sample(d) => {
+                    above.push(d.name.text.clone());
+                    continue;
+                }
+                StmtKind::Say(d) => {
+                    above.push(d.name.text.clone());
+                    continue;
+                }
+                StmtKind::Ace(d) => d,
+                _ => continue,
+            };
+            self.booth = true;
+            if self.ace.contains_key(&d.name.text) || self.speech.contains_key(&d.name.text) || self.clip_assets.contains_key(&d.name.text) {
+                self.err(Diagnostic::error(d.name.span, format!("`{}` is a sample of this program already", d.name.text)).help("give each sample its own name"));
+                continue;
+            }
+            if let Some(o) = &d.otherwise {
+                if o.text != d.name.text && !all.iter().any(|n| *n == o.text) {
+                    let mut e = Diagnostic::error(o.span, format!("`else {}`: no sample of this program is called that", o.text)).found(format!("`{}`", o.text));
+                    e = match parse::nearest(&o.text, all.iter().map(String::as_str)) {
+                        Some(n) => e.help(format!("did you mean `else {n}`?")),
+                        None => e.help("`else` names another sample that plays while this one is not ready; with none it is silence"),
+                    };
+                    self.err(e);
+                }
+            }
+            let mut diags = Vec::new();
+            let cx = crate::ace::Context { bpm, key, samples_above: &above, sections: &sections };
+            if let Some(a) = crate::ace::clip(d, st.span, &cx, &mut diags) {
+                if !booth {
+                    diags.push(Diagnostic::warning(st.span, format!("{}: here `{}` is checked, and nothing is made or played", crate::ace::NOT_HERE, a.name)).help("evaluate the program in djapp on the desktop to make its clips; web, Android and the server never call a model"));
+                }
+                self.ace.insert(a.name.clone(), a.clone());
+                out.push(a);
+            }
+            above.push(d.name.text.clone());
+            self.diags.extend(diags);
+        }
+        out
+    }
+
+    /// The program's spoken samples, checked (say.rs): each name once, and not the name of a file sample too.
+    pub(crate) fn spoken_samples(&mut self, p: &Program) -> Vec<crate::say::Spoken> {
+        let mut out = Vec::new();
+        for st in &p.stmts {
+            let StmtKind::Say(d) = &st.kind else { continue };
+            if self.speech.contains_key(&d.name.text) || self.clip_assets.contains_key(&d.name.text) {
+                self.err(Diagnostic::error(d.name.span, format!("`{}` is a sample of this program already", d.name.text)).help("give each sample its own name"));
+                continue;
+            }
+            let mut diags = Vec::new();
+            if let Some(sp) = crate::say::spoken(d, &mut diags) {
+                self.speech.insert(sp.name.clone(), sp.clone());
+                out.push(sp);
+            }
+            self.diags.extend(diags);
+        }
+        out
+    }
+
+    /// Two `row: clip` lines of one name that overlap are one clip slot twice (X2): an error at the later line. Answers whether the
+    /// line goes on. The span of a line is from its first bar to the end of its `for` or its section (no end: it plays on).
+    pub(crate) fn clip_slot_free(&mut self, c: &ClipCall, fl: &FlatLine, hold: Option<Dur>) -> bool {
+        let start = match fl.timing {
+            Timing::At(b) => f64::from(b),
+            Timing::AtPos(r) => r.to_f64(),
+            _ => return true,
+        };
+        let end = hold.map(|h| start + h.to_f64());
+        let spans = self.clip_spans.entry(c.name.text.clone()).or_default();
+        if let Some(&(s0, e0, first)) = spans.iter().find(|(s0, e0, _)| start < e0.unwrap_or(f64::INFINITY) && *s0 < end.unwrap_or(f64::INFINITY)) {
+            let at = crate::diag::line_col(self.src, first.start).0;
+            let (a, b) = (s0.max(start), match (e0, end) { (Some(x), Some(y)) => Some(x.min(y)), (Some(x), None) | (None, Some(x)) => Some(x), _ => None });
+            let over = b.map_or(format!("from bar {a}"), |b| format!("bars {a} to {b}"));
+            self.err(
+                Diagnostic::error(fl.line.when.as_ref().map_or(c.head, |(_, s)| *s), format!("clip `{}` already plays {over} (line {at}): a sample has one slot on the row", c.name.text))
+                    .help("end the first one before the second begins, or declare the sample again under another name"),
+            );
+            return false;
+        }
+        spans.push((start, end, fl.span));
+        true
+    }
+
+    /// X2: a `modulator=` or `carrier=` of the form `clip:NAME`, where NAME is a `sample` or `loop` of the program, is that clip
+    /// by its asset (`clip:sha256:HEX`): the registry's `clip:ID` takes a clip id the program cannot know, a name it can.
+    pub(crate) fn resolve_clip_names(&self, effect: &mut Effect) {
+        let Effect::Calls(calls) = effect else { return };
+        for c in calls.iter_mut().filter(|c| c.noun == "vocoder") {
+            let JsonValue::Object(o) = &mut c.params else { continue };
+            for key in ["modulator", "carrier"] {
+                let Some(name) = o.get(key).and_then(JsonValue::as_str).and_then(|v| v.strip_prefix("clip:")).map(str::to_string) else { continue };
+                if let Some(src) = self.clip_assets.get(&name).filter(|s| s.starts_with("sha256:")) {
+                    o.set(key, JsonValue::str(format!("clip:{src}")));
+                }
+            }
+        }
     }
 
     pub(crate) fn need_target(&mut self, what: &str, target: Option<Target>, span: Span, want: &str) -> bool {
@@ -2438,6 +2858,25 @@ impl<'a> Compiler<'a> {
                     other => Call::new("deck", [("action", other.into()), ("deck", d.name().into())]),
                 };
                 Some(Effect::Calls(vec![call]))
+            }
+            // X3: a part of the deck's net by role (not a stem's name): the registry's `deck mute_part`, which the booth's lane
+            // mute and solo send (docs/BEATSCRIPT.md, "Part mute")
+            Action::Clip(c) => self.clip_effect(c, target, on_target),
+            Action::Stem { verb, stem } if !crate::ast::STEMS.contains(&stem.text.as_str()) => {
+                let Some(Target::Deck(d)) = target else {
+                    self.need_target(&format!("`{} {}`", verb.text, stem.text), target, on_target, &format!("needs a deck: `deck A: {} {}`", verb.text, stem.text));
+                    return None;
+                };
+                let mut pairs: Vec<(&str, JsonValue)> = vec![("action", "mute_part".into()), ("deck", d.name().into()), ("role", stem.text.as_str().into())];
+                match verb.text.as_str() {
+                    "mute" => pairs.push(("on", true.into())),
+                    "unmute" => pairs.push(("on", false.into())),
+                    _ => {
+                        pairs.push(("on", false.into()));
+                        pairs.push(("solo", true.into()));
+                    }
+                }
+                Some(Effect::Calls(vec![Call { noun: "deck".into(), params: JsonValue::Object(JsonObject::from_pairs(pairs)) }]))
             }
             Action::Stem { verb, stem } => {
                 self.booth = true;

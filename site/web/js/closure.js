@@ -9,6 +9,7 @@
 // way, with nothing fetched.
 
 import { CID_RE } from './util.js';
+import { countKinds } from './errors.js';
 
 /** A CID as a word of a program: `z` and base58, 21 to 81 characters (the store's `is_cid`). */
 const CID_WORD = /(?<![A-Za-z0-9_])z[1-9A-HJ-NP-Za-km-z]{20,80}(?![A-Za-z0-9_])/g;
@@ -132,8 +133,9 @@ export class Resolver {
     const waits = (d) => isNotHere(d) && [...this.pending.keys()].some((c) => String(text).slice(d.start, d.end).includes(c));
     const shown = report.diagnostics.filter((d) => !waits(d));
     if (shown.length === report.diagnostics.length) return report;
-    const errors = shown.filter((d) => d.severity !== 'warning').length;
-    return { ...report, diagnostics: shown, errors, warnings: shown.length - errors, waiting: [...this.pending.keys()] };
+    // counted by kind: a note (severity info) is neither an error nor a warning (errors.js severityKind)
+    const { errors, warnings, infos } = countKinds(shown);
+    return { ...report, diagnostics: shown, errors, warnings, infos, waiting: [...this.pending.keys()] };
   }
 
   /** The programs a report says it drew on (`uses`, leaves first) as [cid, text] a store can take in that order. */

@@ -168,6 +168,11 @@ fn arrange_json(text: &str, c: &Compiled, env: &djlive::env::Env) -> Option<Json
     // (`arrange NAME: { }`) plays where the flow puts it, among the other arrangements' sections: its plays are its
     // first time through, the first run of segments that are its plays in order
     let all: Vec<_> = c.segments.iter().filter(|s| !s.chain).collect();
+    // (a section a placed part cut into stretches (X1) plays as one: its bars are those of every stretch that goes on with its name)
+    let whole = |s: &djlive::compile::Segment| -> u32 {
+        let at = c.segments.iter().position(|x| std::ptr::eq(x, s)).unwrap_or(0);
+        s.bars + c.segments[at + 1..].iter().take_while(|x| x.chain && x.name == s.name).map(|x| x.bars).sum::<u32>()
+    };
     let from = if t.arrangement.is_some() {
         (0..all.len()).find(|&i| t.plays.len() <= all.len() - i && t.plays.iter().zip(&all[i..]).all(|(p, s)| s.name == p.name)).unwrap_or(all.len())
     } else {
@@ -185,7 +190,7 @@ fn arrange_json(text: &str, c: &Compiled, env: &djlive::env::Env) -> Option<Json
                 ("pass", JsonValue::int(i64::from(p.pass))),
                 ("coda", JsonValue::Bool(p.coda)),
                 ("start_bar", seg.map_or(JsonValue::Null, |s| JsonValue::int(i64::from(s.start)))),
-                ("bars", seg.map_or(JsonValue::Null, |s| JsonValue::int(i64::from(s.bars)))),
+                ("bars", seg.map_or(JsonValue::Null, |s| JsonValue::int(i64::from(whole(s))))),
                 (
                     "reads",
                     JsonValue::Array(
@@ -391,6 +396,12 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
     if let Some(a) = arrange {
         fields.push(("arrange", a));
     }
+    // the program as lanes, blocks and chips (djlive timeline.rs): derived, so no CID moves; each span also in UTF-16 units
+    {
+        let mut tl = c.timeline.to_json(text);
+        crate::utf16::add_utf16_spans(&mut tl, text);
+        fields.push(("timeline", tl));
+    }
     // every doc comment (sections, lets, defs, the arrange): said only when the program has some, so no other report changes
     if !docs.is_empty() {
         fields.push(("docs", docs_json(&docs)));
@@ -404,6 +415,11 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
     if let Some(s) = &c.station {
         fields.push(("station", s.to_json()));
     }
+    // an album (djlive::album): its head, its tracks with their provenance, its licences and whether it may be shared; said
+    // only for an album, so no other report changes
+    if let Some(a) = c.set.as_ref().and_then(|s| s.album.as_ref()) {
+        fields.push(("album", a.to_json()));
+    }
     // what the recipe makes (crate::resolution): `expanded_cid` always (the CID itself for a program with no references), and
     // `refs` and `resolution` when it has references
     fields.extend(crate::resolution::fields(text, &c.cid, expand));
@@ -413,6 +429,34 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
 /// `check(text)` as the JSON string `beatscript check` prints and `beatscript_check` returns.
 pub fn check_json(text: &str) -> String {
     check_report(text).js_stringified()
+}
+
+/// `speech(text)`: the program's spoken samples (`sample NAME from say "..."`, docs/beatscript/ext-say.md), what a host makes
+/// before playback: `{"ok": true, "clips": [{"name","text","voice","voice_id","voice_sha256","seed"}]}` (empty when it has none),
+/// or `{"ok": false, "clips": []}` when the program does not check. The page asks only when the text says `from say`.
+pub fn speech_json(text: &str) -> String {
+    let env = web_env().env();
+    let chk = check_with(text, &env);
+    let clips: Vec<JsonValue> = chk
+        .compiled
+        .as_ref()
+        .map(|c| {
+            c.speech
+                .iter()
+                .map(|s| {
+                    obj([
+                        ("name", JsonValue::str(s.name.clone())),
+                        ("text", JsonValue::str(s.text.clone())),
+                        ("voice", JsonValue::str(s.voice.name)),
+                        ("voice_id", JsonValue::str(s.voice.id)),
+                        ("voice_sha256", JsonValue::str(s.voice.sha256)),
+                        ("seed", JsonValue::Number(s.seed as f64)),
+                    ])
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    obj([("ok", JsonValue::Bool(chk.compiled.is_some())), ("clips", JsonValue::Array(clips))]).js_stringified()
 }
 
 /// [`check_report_with`] as a JSON string: `expand` adds each reference's `expansion`.

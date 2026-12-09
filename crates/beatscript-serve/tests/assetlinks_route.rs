@@ -1,6 +1,6 @@
 //! Android App Links verification, against the real `beatscript-serve` binary: `/.well-known/assetlinks.json` is answered
 //! by the server itself (the statement embedded from `src/public/assetlinks.json`), 200, `application/json`, never a
-//! redirect, whatever Host the request names (beatscript.app, btw.bitwrap.io, beats.bitwrap.io), with no file configured.
+//! redirect, whatever Host the request names (beatscript.app, or any other a proxy sends), with no file configured.
 //!
 //! `cargo test -p beatscript-serve --test assetlinks_route`.
 
@@ -32,7 +32,7 @@ fn start() -> Server {
     std::fs::write(d.join("session.secret"), hex::encode([42u8; 32]) + "\n").unwrap();
     std::fs::write(d.join("site.json"), r#"{"site_id": "siteSITEsiteSITEsite01", "created": "2026-11-19T00:00:00Z"}"#).unwrap();
     std::fs::create_dir_all(d.join("programs")).unwrap();
-    let (child, addr) = common::serve(|_| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", &d.join("log-rs").to_string_lossy(), "-public-url", "https://beatscript.app", "-legacy-hosts", "btw.bitwrap.io", "-docs", ""]), false);
+    let (child, addr) = common::serve(|_| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", &d.join("log-rs").to_string_lossy(), "-public-url", "https://beatscript.app", "-docs", ""]), false);
     Server { child, addr, _dir: dir }
 }
 
@@ -52,7 +52,7 @@ fn get(s: &Server, method: &str, host: &str, path: &str) -> (u16, String, Vec<u8
 #[test]
 fn every_host_gets_the_four_fingerprint_statement_with_no_redirect() {
     let s = start();
-    for host in ["beatscript.app", "btw.bitwrap.io", "beats.bitwrap.io", "127.0.0.1"] {
+    for host in ["beatscript.app", "www.beatscript.app", "127.0.0.1"] {
         let (status, head, body) = get(&s, "GET", host, "/.well-known/assetlinks.json");
         assert_eq!(status, 200, "{host}: {head}");
         assert!(!head.contains("\r\nlocation:"), "{host}: a redirect: {head}");

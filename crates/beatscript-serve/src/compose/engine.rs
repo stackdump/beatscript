@@ -152,8 +152,11 @@ pub fn go_check_report(r: &Value) -> Value {
     m.insert("uses_assets".into(), b(&r["uses_assets"]));
     m.insert("restricted".into(), b(&r["restricted"]));
     m.insert("seconds".into(), opt_float(&r["seconds"]));
+    // the timeline report (lanes, blocks, chips), as /api/check keeps it
+    crate::public::timeline(&mut m, r);
     // a station program's report (radio), as /api/check keeps it
     crate::public::station(&mut m, r);
+    crate::public::album(&mut m, r);
     // what the recipe makes: expanded_cid, refs, resolution (beatscript_api::resolution), as /api/check keeps them
     crate::public::references(&mut m, r);
     Value::Object(m)
@@ -313,19 +316,6 @@ impl Engine {
             None => beatscript_api::instruments_json().trim().to_string(),
         }
     }
-
-    /// `Cheatsheet`.
-    pub fn cheatsheet(&self) -> String {
-        let s = match &self.checker {
-            Some(c) => c.cheatsheet(),
-            None => beatscript_api::cheatsheet(),
-        };
-        if s.ends_with('\n') {
-            s
-        } else {
-            s + "\n"
-        }
-    }
 }
 
 /// Field readers over a Go-shaped CheckReport.
@@ -356,9 +346,6 @@ impl Rep<'_> {
     /// The diagnostics of severity info: notes, not warnings (6685).
     pub fn infos(&self) -> i64 {
         self.0["infos"].as_i64().unwrap_or(0)
-    }
-    pub fn sections(&self) -> usize {
-        self.0["sections"].as_array().map_or(0, Vec::len)
     }
     pub fn diagnostics(&self) -> Vec<Value> {
         self.0["diagnostics"].as_array().cloned().unwrap_or_default()

@@ -44,9 +44,9 @@ export function qrChoice({ report, origin, signedIn, shortStored, max = QR_MAX_C
   if (signedIn && cid && /^[A-Za-z0-9]+$/.test(cid)) {
     const short = `${String(origin).replace(/\/+$/, '')}/p/${cid}`;
     if (shortStored) {
-      return { kind: 'short', link: short, chars: short.length, message: "Scan with your phone's camera to open it in BeatScript. This is the short link: the phone needs a connection to fetch the program." };
+      return { kind: 'short', link: short, chars: short.length, message: "Scan with your phone's camera to open it in BeatScript. It is the short link, so the phone needs a connection." };
     }
-    return { kind: 'short-pending', message: `This program is too long for a QR code to scan comfortably (${link.length} characters, over ${max}). Make the short link below to get a code that holds only its CID; scanning it needs a connection.` };
+    return { kind: 'short-pending', message: 'This track is too long for a QR code to scan well. Make a short link to get a code that fits; scanning it needs a connection.' };
   }
-  return { kind: 'toolong', message: `This program is too long for a QR code to scan comfortably (${link.length} characters, over ${max}). Copy a link instead, or sign in to make a short link that fits.` };
+  return { kind: 'toolong', message: 'This track is too long for a QR code to scan well. Copy the link instead, or sign in to make a short link that fits.' };
 }

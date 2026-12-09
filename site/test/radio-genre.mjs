@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// radio-genre.mjs: changing the genre on /radio retunes the station, by a tap (phone, 390 x 844, touch) and by a click (desktop, 1280 x 800).
+// radio-genre.mjs: changing the genre on /radio retunes the station, by a tap (phones, 390 x 844 and 412 x 915, touch) and by a click (desktop, 1280 x 800).
 //
 //   node site/test/radio-genre.mjs
 //
-// Headless Chrome against mock-server.mjs. For each of the two: the genre picker beside the playlist is in view and
-// not covered by another element, picking a genre retunes the station without pressing Tune (the tuner's genre control,
-// the URL and the playlist's family line all say the new genre; the position stays), and the same through the control
-// in the tuner fold. A locked genre cannot be changed.
+// Headless Chrome against mock-server.mjs. For each: the genre picker at the top of the player is labelled "Genre", is on
+// the first screen (above the playlist, without scrolling) and not covered by another element; picking a genre retunes the
+// station without pressing Tune (the tuner's genre control, the URL and the playlist's family line all say the new genre;
+// the position stays); "next genre" goes to the genre the model picks; the tuner fold's control retunes too and the picker
+// follows; the lock beside the picker holds the genre; and the playlist no longer has a genre control beside "scan".
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import path from 'node:path';
@@ -44,34 +45,46 @@ async function run(label, { width, height, touch }) {
   const val = (id) => page.eval(`document.getElementById(${JSON.stringify(id)}).value`);
   try {
     await page.goto(`http://127.0.0.1:${port}/radio`);
-    await page.waitFor(`document.getElementById('pl-genre') && !document.getElementById('pl-genre').disabled`, 20000);
-    const g0 = await val('pl-genre');
+    await page.waitFor(`document.getElementById('p-genre') && !document.getElementById('p-genre').disabled`, 20000);
+    const g0 = await val('p-genre');
     const n0 = await val('r-n');
-    check(`${label}: the genre picker is in view, enabled, with the station's genre (${g0})`, !!g0 && await page.eval(`(() => { const r = document.getElementById('pl-genre').getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right <= innerWidth + 1; })()`));
-    check(`${label}: nothing covers the genre picker (the pointer lands on it)`, await press('#pl-genre'));
+    const first = await page.eval(`(() => { const r = document.querySelector('.g-pick').getBoundingClientRect(); const pl = document.querySelector('.plist').getBoundingClientRect(); return { ok: r.width > 0 && r.height >= 40 && r.right <= innerWidth + 1 && r.bottom <= innerHeight && r.bottom < pl.top, top: Math.round(r.top), bottom: Math.round(r.bottom), plTop: Math.round(pl.top) }; })()`);
+    check(`${label}: the genre picker is on the first screen, above the playlist, enabled, with the station's genre (${g0})`, !!g0 && first.ok, JSON.stringify(first));
+    check(`${label}: it is labelled Genre`, await page.eval(`document.querySelector('label[for=p-genre]').textContent.trim().startsWith('Genre')`));
+    check(`${label}: the playlist has no genre control beside scan, and scan says what it does`, await page.eval(`!document.querySelector('.plist-tools select') && document.getElementById('pl-scan').textContent.trim() === 'scan nearby'`));
+    check(`${label}: nothing covers the genre picker (the pointer lands on it)`, await press('#p-genre'));
     const pool = ['techno', 'house', 'jazz', 'ambient'];
     const other = pool.find((g) => g !== g0);
-    await choose('#pl-genre', other);
-    await page.waitFor(`document.getElementById('k-genre').value === ${JSON.stringify(other)} && !document.getElementById('pl-genre').disabled`, 10000);
+    await choose('#p-genre', other);
+    await page.waitFor(`document.getElementById('k-genre').value === ${JSON.stringify(other)} && !document.getElementById('p-genre').disabled`, 10000);
     check(`${label}: picking ${other} retunes the station (the tuner says ${other}, no Tune press)`, (await val('k-genre')) === other);
     check(`${label}: the URL carries the new genre`, await page.eval(`location.href.includes(${JSON.stringify(other)})`), await page.eval('location.href'));
     check(`${label}: the position stays (${n0})`, (await val('r-n')) === n0);
     check(`${label}: the playlist's family line says ${other}`, await page.eval(`document.getElementById('pl-family').textContent.includes(${JSON.stringify(other)})`));
+    // next genre: the model's pick from the station's CID and N
+    const want = await page.eval(`import('/js/station-model.js').then((m) => m.genreBar(window.__radio.state).next)`, true);
+    check(`${label}: nothing covers next genre`, await press('#p-genre-next'));
+    await page.waitFor(`document.getElementById('p-genre').value === ${JSON.stringify(want)} && !document.getElementById('p-genre').disabled`, 10000).catch(() => {});
+    check(`${label}: next genre goes to ${want}, the position stays`, (await val('p-genre')) === want && (await val('k-genre')) === want && (await val('r-n')) === n0, `${await val('p-genre')} n=${await val('r-n')}`);
     // the tuner fold's own genre control retunes at once as well
     await page.eval(`document.querySelector('details.tuner').open = true`);
-    const third = pool.find((g) => g !== g0 && g !== other);
+    const third = pool.find((g) => g !== g0 && g !== other && g !== want);
     await choose('#k-genre', third);
-    await page.waitFor(`document.getElementById('pl-genre').value === ${JSON.stringify(third)} && !document.getElementById('pl-genre').disabled`, 10000);
+    await page.waitFor(`document.getElementById('p-genre').value === ${JSON.stringify(third)} && !document.getElementById('p-genre').disabled`, 10000);
     check(`${label}: the tuner's genre control retunes at once too (${third}), the picker follows`, await page.eval(`location.href.includes(${JSON.stringify(third)})`), await page.eval('location.href'));
-    // a locked genre stays
-    await page.eval(`document.querySelector('#r-knobs [data-knob=genre] .lock').click()`);
-    await page.waitFor(`document.getElementById('pl-genre').disabled`, 5000);
-    check(`${label}: a locked genre cannot be picked`, await page.eval(`document.getElementById('pl-genre').disabled && document.getElementById('k-genre').disabled`));
+    // the lock beside the picker holds the genre (and the tuner's lock says so too)
+    check(`${label}: nothing covers the genre lock`, await press('#p-genre-lock'));
+    await page.waitFor(`document.getElementById('p-genre').disabled`, 5000);
+    check(`${label}: a locked genre cannot be picked or shuffled`, await page.eval(`document.getElementById('p-genre').disabled && document.getElementById('p-genre-next').disabled && document.getElementById('k-genre').disabled && document.getElementById('p-genre-lock').getAttribute('aria-pressed') === 'true' && document.querySelector('#r-knobs [data-knob=genre] .lock').getAttribute('aria-pressed') === 'true'`));
+    await press('#p-genre-lock');
+    await page.waitFor(`!document.getElementById('p-genre').disabled`, 5000);
+    check(`${label}: unlocked, it can be picked again`, await page.eval(`!document.getElementById('p-genre').disabled && document.getElementById('p-genre-lock').getAttribute('aria-label') === 'Lock genre'`));
   } catch (e) {
     check(`${label}: ran to the end`, false, String((e && e.stack) || e));
   }
 }
 
 await run('phone tap 390x844', { width: 390, height: 844, touch: true });
+await run('phone tap 412x915', { width: 412, height: 915, touch: true });
 await run('desktop click 1280x800', { width: 1280, height: 800, touch: false });
 process.exit(failed ? 1 : 0);

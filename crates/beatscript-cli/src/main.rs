@@ -4,8 +4,10 @@
 
 mod export;
 mod files;
+mod flip;
 mod listen;
 mod mix;
+mod phrases;
 #[cfg(test)]
 mod radio_listen;
 mod lsp;
@@ -25,6 +27,9 @@ usage: beatscript <command> [options]
                                          with --same-as, a `same_as` field: is the other program (a file, or a share link that
                                          carries its text) the same song, by its nets; with --expand, each entry of refs carries
                                          its expansion (the BeatScript the reference is written out as)
+  phrases      FILE.wav [--name N] [--bpm B --downbeat S] [--phrase BARS]  a recording's phrases (from its loudness on its
+                                         beat grid: a quiet start, 8-bar phrases, dips, the most repeated one as the hook) as
+                                         `cue N.PLACE at bar K` lines to paste into a program (docs/beatscript/audio.md)
   diff         A B                       are A and B (each a file or a share link) the same song, and if not, what changed in
                                          music: same_as's report with its `diff` (song settings, arrangement, transforms, notes)
   same-as      [--file F | -]            {\"a\": text, \"b\": text} as JSON in; are they the same song (by their nets), as JSON
@@ -44,6 +49,9 @@ usage: beatscript <command> [options]
   station      [--file F | -] [-n N]     a station (radio, docs/beatscript/radio.md): its track N and the segue to N+1, as JSON; or
                                          a station request as JSON (station, n, count, segue, check, retune, locks,
                                          neighbours)
+  flip         --style STYLE (--phrases FILE --key K | --lyrics FILE) [--speed S] [--seed S] [--beat-key K] [--json]
+                                         a vocal flip: the beat in the vocal's key and tempo, arranged around its phrases
+                                         (`beatscript flip --help`; docs/beatscript/flip.md)
   instruments                            the voices, family words, kits and palettes, as JSON
   cheatsheet                             the compact grammar generated from docs/BEATSCRIPT.md (markdown)
   render       [--sr N] [--format s16le|f32le] [--chunk-ms N] [--max-bars N] [--from-bar N] [--file F | -]
@@ -236,6 +244,8 @@ fn run(args: &[String]) -> Result<(), String> {
             let [a, b] = o.positional.as_slice() else { return Err("diff takes two programs: beatscript diff A B (each a file or a share link)".into()) };
             out(&beatscript_api::same_as_json(&other_program(a)?, &other_program(b)?))
         }
+        "phrases" => out(&phrases::run(rest)?),
+        "flip" => out(&flip::run(rest)?),
         "instruments" => out(&beatscript_api::instruments_json()),
         "cheatsheet" => out(&beatscript_api::cheatsheet()),
         "selftest" => selftest::run(),
@@ -347,6 +357,9 @@ fn main() {
     }
     if args.first().map(String::as_str) == Some("export") {
         std::process::exit(export::main(args[1..].to_vec()));
+    }
+    if args.first().map(String::as_str) == Some("speech") {
+        std::process::exit(render::speech::main(&args[1..]));
     }
     if args.first().map(String::as_str) == Some("listen") {
         std::process::exit(listen::main(args[1..].to_vec()));

@@ -72,7 +72,6 @@ export function makeApi({ base = '', fetchFn = (...a) => fetch(...a) } = {}) {
     renderStatus: rejecting((cid) => req('GET', `/api/render/${cidSeg(cid)}/status`)),
     // for a DAW (docs/EXPORT.md in this repo): midi, stems (a zip of WAVs), stems-opus, stems-dry, stems-dry-opus; a stems URL answers 202 while it is made
     exportUrl: (cid, format = 'midi') => `${base}/api/render/${cidSeg(cid)}?format=${EXPORT_FORMATS.includes(format) ? format : 'midi'}&v=${RENDER_VERSION}.${EXPORT_VERSION}`,
-    compose: (body, signal) => req('POST', '/api/compose', { json: body, signal }),
     // the seeded generator on the server (no sign-in, no model): the fallback when the wasm has no beatscript_generate
     generate: (body) => req('POST', '/api/generate', { json: body }),
     // a radio station's answer (station-model.js; the same JSON as the wasm's beatscript_station): the fallback when the wasm has none

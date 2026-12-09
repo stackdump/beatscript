@@ -19,9 +19,9 @@ for the OLD origin (export it from the sign-in panel before the old name goes da
 
 ## Order
 
-1. **New name ready.** DNS, a certificate, an nginx vhost. The vhost is the old one with the name replaced:
-   `sed 's/btw\.bitwrap\.io/NEW/g' site/deploy/nginx/btw.bitwrap.io.conf`.
-2. **Phones first.** Ship the djandroid build that trusts the new origin and follows a `moved` event
+1. **New name ready.** DNS, a certificate, an nginx vhost. The vhost is the current one with the name replaced:
+   `sed 's/beatscript\.app/NEW/g' site/deploy/nginx/beatscript.app.conf`.
+2. **Phones first.** Ship the Android build that trusts the new origin and follows a `moved` event
    (it verifies that `NEW/.well-known/btw-site` names the same `site_id` before it switches). Do not take the
    old name down before enough phones have it.
 3. **Copy the data.** Stop writes on the old box, `rsync -a data/ NEW_BOX:data/` (SQLite files with `.backup`,
@@ -32,7 +32,7 @@ for the OLD origin (export it from the sign-in panel before the old name goes da
 5. **Old server in moved mode.** Restart it with `-moved-to https://NEW`. Online phones follow within seconds
    (the notice comes on their open stream); the page offers a "Go to the new address" button.
 6. **Cut over the front door.** Once the stream shows few phones still on the old name, swap the old vhost for
-   `nginx/redirect.conf.tmpl` (`sed -e 's/@OLD@/btw.bitwrap.io/g' -e 's/@NEW@/NEW/g'`). It 308s everything
+   `nginx/redirect.conf.tmpl` (`sed -e 's/@OLD@/OLD/g' -e 's/@NEW@/NEW/g'`). It 308s everything
    and keeps `/.well-known/btw-site`, so a phone that was away learns the new origin when it comes back, and
    every share link (`/#CID.packed`, `/c/CID.packed`) keeps opening.
 7. **Retire the old service**, not the name: stop the old process and use the console's `retire-an-app` flow

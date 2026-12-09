@@ -392,11 +392,9 @@
         "highlight",
         "editor",
         "download",
-        "share",
-        "compose"
+        "share"
       ],
       "capabilities": [
-        "sample",
         "mcp",
         "db",
         "downloads"
@@ -412,7 +410,6 @@
       "text": "#! name: Four on the floor\ntempo 120\ndeck A: kick x ~ x ~ x ~ x ~\n"
     },
     "capabilities": {
-      "sample": {},
       "mcp": {
         "servers": [
           {
@@ -445,7 +442,6 @@
       ],
       "capabilities": [
         "room",
-        "sample",
         "tts",
         "mcp"
       ],
@@ -467,7 +463,6 @@
         "share"
       ],
       "capabilities": [
-        "sample",
         "mcp",
         "room",
         "tts"
@@ -484,13 +479,12 @@
       "attrs": [
         [
           "config",
-          "{\"features\":[\"highlight\",\"editor\",\"mixer\",\"share\"],\"capabilities\":[\"sample\",\"mcp\",\"room\",\"tts\"],\"width\":800,\"height\":600,\"bridge\":true}"
+          "{\"features\":[\"highlight\",\"editor\",\"mixer\",\"share\"],\"capabilities\":[\"mcp\",\"room\",\"tts\"],\"width\":800,\"height\":600,\"bridge\":true}"
         ]
       ],
       "text": "tempo 90\ndeck A: hat x x x x\n"
     },
     "capabilities": {
-      "sample": {},
       "mcp": {
         "servers": [
           {
@@ -519,7 +513,6 @@
       "audio": "render",
       "features": [
         "editor",
-        "compose",
         "download",
         "share"
       ],
@@ -534,11 +527,9 @@
       "features": [
         "editor",
         "download",
-        "share",
-        "compose"
+        "share"
       ],
       "capabilities": [
-        "sample",
         "mcp",
         "db",
         "downloads"
@@ -561,13 +552,12 @@
         ],
         [
           "config",
-          "{\"features\":[\"editor\",\"download\",\"share\",\"compose\"],\"pin\":{\"version\":\"0.3.0\",\"sri\":true}}"
+          "{\"features\":[\"editor\",\"download\",\"share\"],\"pin\":{\"version\":\"0.3.0\",\"sri\":true}}"
         ]
       ],
       "text": null
     },
     "capabilities": {
-      "sample": {},
       "mcp": {
         "servers": [
           {

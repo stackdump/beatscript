@@ -3,6 +3,8 @@
 // a strip of cells. It is built from the workspace's PieceBox list (docs/blocks.md), so the grammar, the snapping and the
 // CID are the workspace's, never this file's.
 
+import { paramNames } from './blocks-params.js';
+
 /** At or under this many CSS px wide the page is a phone: Blocks is the list, not the canvas. */
 export const MOBILE_MAX_W = 600;
 
@@ -19,7 +21,10 @@ export const ROW_KINDS = new Set(['Setting', 'Let', 'Def', 'Section', 'Arrange',
 const PALETTE_BASE = 1 << 30;
 const inside = (o, i) => o.x <= i.x + 0.5 && o.y <= i.y + 0.5 && o.x + o.w >= i.x + i.w - 0.5 && o.y + o.h >= i.y + i.h - 0.5;
 
-/** The cell strips of a row: [{part, cells: [{id, label, on}]}], one per pattern whose steps are single atoms (at most 32). */
+/**
+ * The cell strips of a row: [{part, cells: [{id, label, on}], params}], one per pattern whose steps are single atoms (at most 32).
+ * `params`: each cell's parameter name (`drop`, `seed`: blocks-params.js), one per cell, or [] when none has a name.
+ */
 function stripsOf(pieces, row) {
   const out = [];
   for (const p of pieces) {
@@ -27,22 +32,23 @@ function stripsOf(pieces, row) {
     const cells = pieces.filter((f) => f.kind === 'Field' && f !== p && inside(p.rect, f.rect)).map((f) => ({ id: f.piece_id, label: f.label, on: f.label !== '~' }));
     if (cells.length < 2 || cells.length > 32) continue;
     const part = pieces.find((q) => q.kind === 'Part' && inside(q.rect, p.rect) && inside(row.rect, q.rect));
-    out.push({ id: p.piece_id, part: part ? String(part.label).split(/\s+/)[0] : '', text: p.label, cells });
+    out.push({ id: p.piece_id, part: part ? String(part.label).split(/\s+/)[0] : '', text: p.label, cells, params: paramNames(p.label, cells.map((c) => c.label)) });
   }
   return out;
 }
 
 /**
  * The rows of a layout's pieces (paint order: a container before what it holds). Each: {id, kind, category, depth, head, strips,
- * label, rect}. `head` is the row's line without its patterns (they are the strips). A piece of the palette or chrome (id 0) is no row.
+ * label, rect}. `head` is the row's line without its patterns (they are the strips). A piece of the palette or chrome (id 0) is no row,
+ * nor (unless `headers`) a `#!` header line: those stay in the text and the CID, and the code view shows them.
  * `errIds`/`warnIds` (sets of piece ids) mark a row that holds a problem.
  */
-export function rowsOf(pieces, { errIds = null, warnIds = null } = {}) {
+export function rowsOf(pieces, { errIds = null, warnIds = null, headers = false } = {}) {
   const list = (pieces || []).filter((p) => p && p.piece_id > 0 && p.piece_id < PALETTE_BASE && p.rect);
   const rows = [];
   const open = [];
   for (const p of list) {
-    if (!ROW_KINDS.has(p.kind)) continue;
+    if (!ROW_KINDS.has(p.kind) || (p.kind === 'Header' && !headers)) continue;
     while (open.length && !inside(open[open.length - 1].rect, p.rect)) open.pop();
     const strips = p.kind === 'Comment' || p.kind === 'Header' ? [] : stripsOf(list, p);
     let head = String(p.label || '');
@@ -56,6 +62,73 @@ export function rowsOf(pieces, { errIds = null, warnIds = null } = {}) {
     open.push(row);
   }
   return rows;
+}
+
+/**
+ * The canvas without the `#!` header lines (they stay in the text and the CID; the code view shows them). The workspace draws
+ * them as one hat on top of the first stack: a chrome path (piece 0, its `bbox` around them) holding a Header piece per line, each
+ * with its text. Gone are those pieces, their ops and the hat; the bounds start below it (and end where what is left ends, when
+ * the hat was the widest thing). Returns {list, area}: `area` is where the hat was, where a press is the background's (a pan), or
+ * null when there was none. The same as the Android app's BlocksList.withoutHeader.
+ */
+export function withoutHeader(list) {
+  const pieces = (list && list.pieces) || [];
+  const heads = pieces.filter((p) => p && p.kind === 'Header' && p.piece_id > 0 && p.piece_id < PALETTE_BASE && p.rect);
+  if (!heads.length) return { list, area: null };
+  const ids = new Set(heads.map((p) => p.piece_id));
+  const x0 = Math.min(...heads.map((p) => p.rect.x));
+  const y0 = Math.min(...heads.map((p) => p.rect.y));
+  const lines = { x: x0, y: y0, w: Math.max(...heads.map((p) => p.rect.x + p.rect.w)) - x0, h: Math.max(...heads.map((p) => p.rect.y + p.rect.h)) - y0 };
+  // the hat: the smallest chrome path around every line
+  let hat = null;
+  for (const o of list.ops || []) {
+    if (!o || o.op !== 'path' || o.piece_id !== 0 || !o.bbox || !inside(o.bbox, lines)) continue;
+    if (!hat || o.bbox.w * o.bbox.h < hat.bbox.w * hat.bbox.h) hat = o;
+  }
+  const ops = (list.ops || []).filter((o) => !ids.has(o.piece_id) && o !== hat);
+  const kept = pieces.filter((p) => !ids.has(p.piece_id));
+  const area = hat ? hat.bbox : lines;
+  const rest = kept.filter((p) => p.piece_id > 0 && p.piece_id < PALETTE_BASE && p.rect);
+  let b = list.bounds || null;
+  if (b && area.y <= b.y + 0.5) {
+    const below = area.y + area.h;
+    const top = Math.max(b.y, Math.min(below, rest.length ? Math.min(...rest.map((p) => p.rect.y)) : below));
+    b = { x: b.x, y: top, w: b.w, h: Math.max(0, b.y + b.h - top) };
+  }
+  if (b && rest.length && area.x + area.w >= b.x + b.w - 0.5) {
+    const right = Math.max(...rest.map((p) => p.rect.x + p.rect.w));
+    if (right > b.x) b = { ...b, w: right - b.x };
+  }
+  return { list: { ...list, bounds: b, ops, pieces: kept }, area };
+}
+
+/**
+ * Is a press at (x, y) (world units) on the hidden header's `area`, so the background's (a pan), not the workspace's? Not in a
+ * focus (its breadcrumb bar runs along the top), nor over the palette, its panel or the trash, which are pinned over the program.
+ */
+export function onHiddenHeader(list, area, x, y) {
+  const has = (r) => !!r && x >= r.x && y >= r.y && x <= r.x + r.w && y <= r.y + r.h;
+  if (!area || !list || list.focus != null || !has(area)) return false;
+  if (has(list.palette_panel) || has(list.trash)) return false;
+  return !(list.pieces || []).some((p) => p && p.piece_id >= PALETTE_BASE && has(p.rect));
+}
+
+/**
+ * The parameter name of a Field piece (a value in a call: `0.4` in `degrade(hats, 0.4, 527)` is `drop`), from the smallest
+ * pattern that holds it and the language's signatures (blocks-params.js); null when it has none. The canvas says it where a
+ * value is edited and as the pointer's title over it (blocks.js); the list's chips get theirs from stripsOf.
+ */
+export function fieldParam(pieces, id) {
+  const all = (pieces || []).filter((p) => p && p.rect);
+  const f = all.find((p) => p.piece_id === id && p.kind === 'Field');
+  if (!f) return null;
+  let pat = null;
+  for (const p of all) if (p.kind === 'Pattern' && inside(p.rect, f.rect) && (!pat || p.rect.w * p.rect.h < pat.rect.w * pat.rect.h)) pat = p;
+  if (!pat) return null;
+  const cells = all.filter((q) => q.kind === 'Field' && inside(pat.rect, q.rect));
+  const names = paramNames(pat.label, cells.map((c) => c.label));
+  const k = cells.indexOf(f);
+  return names.length && k >= 0 ? names[k] || null : null;
 }
 
 /** The piece ids of the ops that carry a problem highlight: {err, warn}. (Ops are the display list's, `{op: 'highlight', piece_id, kind}`.) */
