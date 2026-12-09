@@ -2064,9 +2064,11 @@ impl<'a> Parser<'a> {
             return Ok(Line { when, hold, target, control: None, body: Body::Sing(s), guard: None });
         }
         // `deck A: eden vocals @verse`: a deck plays an audio value (audio.rs). A word no part, action, call or `do` starts, after a
-        // deck's head, is an audio value's name: the lowering says so if it is not one
+        // deck's head, is an audio value's name when the program declares it or what follows it is a play's (a stem, a cue, the end):
+        // the lowering says so if it is not one. Anything else (`deck A: kcik x ~ x ~`) is a misspelt part or action, and is
+        // reported as one, with its respelling
         if let (Some((Target::Deck(_), _)), Tok::Word(w)) = (&target, self.peek()) {
-            if crate::audio::starts_play(w) && self.peek_n(1) != &Tok::LParen {
+            if crate::audio::starts_play(w) && self.peek_n(1) != &Tok::LParen && self.reads_as_play(w) {
                 let a = self.audio_play()?;
                 return Ok(Line { when, hold, target, control: None, body: Body::Audio(a), guard: None });
             }
@@ -2102,7 +2104,9 @@ impl<'a> Parser<'a> {
                 let d = self.do_call(true)?;
                 return Ok(Line { when, hold, target, control: None, body: Body::Do(d), guard: None });
             }
-            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(w == "drive" && target.is_some()) {
+            // (after a target, `drive`, `jump` and `loop` are a deck's actions, whose amount may open with `(`: `deck B: jump (1 + 1) beats`;
+            // a call takes no target, so they are never one there)
+            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "jump" | "loop") && target.is_some()) {
                 let name = self.word("a def's name")?;
                 self.bump();
                 let mut args: Vec<Vec<Token>> = Vec::new();

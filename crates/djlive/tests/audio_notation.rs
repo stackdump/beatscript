@@ -196,6 +196,17 @@ fn errors_say_what_to_write() {
 }
 
 #[test]
+fn a_misspelt_part_is_still_a_misspelt_part() {
+    // `kcik` is no audio value of the program and `x ~ x ~` is no play's: the line is a part line with a typo, and says so
+    let e = errors("#! beatscript 2\ntempo 120\ndeck A: kcik x ~ x ~\n");
+    assert!(e.iter().any(|m| m.contains("`kcik` is not something to do")), "{e:?}");
+    assert!(!e.iter().any(|m| m.contains("audio value")), "{e:?}");
+    // a declared audio value with a word that is no stem after it is still the audio line's error
+    let e = errors(&format!("{}section one 4 bars {{\n  deck A: eden x\n}}\narrange one\n", head()));
+    assert!(e.iter().any(|m| m.contains("no stem")), "{e:?}");
+}
+
+#[test]
 fn the_timeline_draws_audio_blocks_not_calls() {
     let c = compiled(&garden());
     let t = &c.timeline;

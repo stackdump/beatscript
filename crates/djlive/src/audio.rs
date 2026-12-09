@@ -122,6 +122,23 @@ impl<'a> Parser<'a> {
         Ok(SampleDecl { kind, name, src, license, otherwise: None, meta })
     }
 
+    /// After `deck A:`, at `name`: is this line a play of an audio value? It is when the program declares `name` as one
+    /// (`let name = stems|audio "..."`), or when the token after it is one a play goes on with: a stem, a cue point, `when`
+    /// or the end of the line. `deck A: kcik x ~ x ~` is neither, so it is parsed (and its error reported) as a part line.
+    pub(crate) fn reads_as_play(&self, name: &str) -> bool {
+        let follows = match self.peek_n(1) {
+            Tok::Newline | Tok::Eof | Tok::RBrace => true,
+            Tok::Word(w) => STEMS.contains(&w.as_str()) || w.starts_with('@') || w == "when",
+            _ => false,
+        };
+        follows
+            || self.toks.iter().enumerate().any(|(i, t)| {
+                matches!(&t.tok, Tok::Word(l) if l == "let")
+                    && is_audio_let(&self.toks[i..])
+                    && matches!(self.toks.get(i + 1).map(|t| &t.tok), Some(Tok::Word(n)) if n == name)
+            })
+    }
+
     /// After `deck A:`: `NAME [STEM{+STEM}] [@CUE]`, the stems and the cue in either order.
     pub(crate) fn audio_play(&mut self) -> Result<AudioPlay, Diagnostic> {
         let name = self.word("an audio value's name")?;
