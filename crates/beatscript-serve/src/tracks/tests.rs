@@ -117,9 +117,14 @@ pub(crate) mod fixture {
 
     /// The same tree, but its leaf is another program (one the stored lineage gives `leaf_state` for).
     pub fn with_leaf(audio: &[u8], now: i64, program: &str) -> Bundle {
+        with_leaf_cid(audio, now, &djlive::compile::program_cid(program))
+    }
+
+    /// The same tree, its leaf the program `cid`.
+    pub fn with_leaf_cid(audio: &[u8], now: i64, cid: &str) -> Bundle {
         let mut b = clean_tree(audio, now);
         let old = b.leaf.clone();
-        let new = format!("cid:{}", djlive::compile::program_cid(program));
+        let new = format!("cid:{cid}");
         for n in &mut b.lineage.nodes {
             if n.id == old {
                 n.id = new.clone();
@@ -223,18 +228,13 @@ fn the_licence_comes_from_the_sites_stored_lineage() {
     assert_eq!(t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW).unwrap_err().code, "licence_refused", "unheld until wired");
     let lin = Arc::new(lin);
     t.set_licence_of(Arc::new(move |cid: &str| licence_from(&lin, cid)));
-    for (b, want) in [(nfd_leaf_bundle(&a), "nfd"), (with_leaf(&a, NOW, PROGRAM_LICENSED), "cc0-only"), (with_leaf(&a, NOW, "tempo 99\ndeck A: kick x\n"), "unknown")] {
+    for (b, want) in [(with_leaf_cid(&a, NOW, &nfd), "nfd"), (with_leaf(&a, NOW, PROGRAM_LICENSED), "cc0-only"), (with_leaf(&a, NOW, "tempo 99\ndeck A: kick x\n"), "unknown")] {
         let e = t.publish(&envelope(&publisher(), &b), NOW).unwrap_err();
         assert!(e.code == "licence_refused" && e.message.contains(want), "{want}: {}", e.message);
     }
     assert!(files_under(d.path()).iter().all(|p| !p.to_string_lossy().contains("/t/")), "nothing kept on a refusal");
     let (s, v) = t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW).unwrap();
     assert_eq!((s, v["licence"].as_str()), (201, Some("cc0")));
-}
-
-/// The leaf whose stored text names an nfd audio parent (the same CID as PROGRAM_NFD: header lines never move one).
-fn nfd_leaf_bundle(a: &[u8]) -> Bundle {
-    with_leaf(a, NOW, PROGRAM_NFD)
 }
 
 #[test]
