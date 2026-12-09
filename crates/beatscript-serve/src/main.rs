@@ -75,6 +75,7 @@ mod mcp; // P7: /mcp
 mod opensite; // open data: sitemap, feeds, dumps (beatscript_serve::opendata)
 mod ontology; // /ontology/: the BeatScript ontology (derived from bitwrap 0.2.0), its release, SPARQL and MCP
 mod music_tools; // the MCP `lineage` and `genre_template` tools (beatscript_serve::lineage, beatscript_serve::genres)
+mod tracks; // the publisher's audio: POST /api/publish, PUT /api/publish/audio/<sha256> (one Ed25519 key), /t/<sha256>, /c/<name>
 
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -324,6 +325,8 @@ struct App {
     catalog: beatscript_serve::opendata::Catalog,
     beta: std::sync::OnceLock<Arc<beta::Beta>>,
     feedback: std::sync::OnceLock<Arc<feedback::Feedback>>,
+    /// The publisher's tracks (tracks.rs): cards.rs asks it for `/c/<name>` collections.
+    tracks: std::sync::OnceLock<Arc<tracks::Tracks>>,
 }
 
 type AppState = Arc<App>;
@@ -784,12 +787,14 @@ fn add_site(h: &mut HeaderMap, app: &App, path: &str) {
     if app.cfg.public_url.starts_with("https://") {
         h.insert("strict-transport-security", HeaderValue::from_static("max-age=31536000"));
     }
-    // licenseHeaders: what the site stores and serves publicly (CC0)
-    if path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path.starts_with("/c/") {
+    // licenseHeaders: what the site stores and serves publicly (CC0). A collection of tracks (/c/<name>, not a CID) says
+    // each track's own licence on its page: it is not one licence.
+    let collection = path.strip_prefix("/c/").is_some_and(|n| tracks::is_collection_name(n.trim_end_matches('/').trim_end_matches(".json")));
+    if (path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path.starts_with("/c/")) && !collection {
         h.insert("x-content-license", HeaderValue::from_static("CC0-1.0"));
     }
     // Go's middleware sets these Links before the handler runs, so a handler's own `Link` (h.Set) replaces them
-    if (path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path.starts_with("/c/")) && !h.contains_key(header::LINK) {
+    if (path.starts_with("/api/render/") || path.starts_with("/api/programs/") || path.starts_with("/c/")) && !collection && !h.contains_key(header::LINK) {
         h.append(header::LINK, HeaderValue::from_str(&format!("<{}/privacy>; rel=\"privacy-policy\"", app.cfg.public_url)).unwrap());
         h.append(header::LINK, HeaderValue::from_static("<https://creativecommons.org/publicdomain/zero/1.0/>; rel=\"license\""));
     }
@@ -983,6 +988,51 @@ impl Drop for Logged {
     }
 }
 
+/// The site's playlists, as `main` opens them (the route sweep opens them the same way).
+fn open_playlists(app: &App) -> (Arc<beatscript_serve::playlists::Playlists>, Vec<String>) {
+    let cfg = &app.cfg;
+    let secret_env = beatscript_serve::env_var("SESSION_SECRET").map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let pl_cfg = beatscript_serve::playlists::Config {
+        data: cfg.data.clone(),
+        secret_env,
+        public_url: cfg.public_url.clone(),
+        hosts: beatscript_serve::playlists::Config::hosts_from(&cfg.public_url, &cfg.alt_origins, &cfg.legacy_hosts),
+        limits: cfg.playlist_limits.clone(),
+        // the examples by every CID they answer to (a BeatScript 2 example's legacy CID too: old playlists name it)
+        gate: beatscript_serve::playlists::ItemGate::new(cfg.programs.clone(), app.examples.list.iter().map(|e| e.cid.clone()).chain(app.store.example_cids())),
+    };
+    beatscript_serve::playlists::Playlists::open(pl_cfg).expect("playlists dir")
+}
+
+/// The whole site's router, as `main` serves it (the route sweep in tracks/sweep.rs sends audio to this same router).
+fn app_router(app: &AppState, playlists: Arc<beatscript_serve::playlists::Playlists>) -> Router {
+    let app = app.clone();
+    // the phase modules, in dependency order: each may read what the earlier ones put on App
+    let phases: Router = Router::new()
+        .merge(public::routes(&app))
+        .merge(authsvc::routes(&app))
+        .merge(cards::routes(&app))
+        .merge(hub::routes(&app))
+        .merge(compose::routes(&app))
+        .merge(beta::routes(&app))
+        .merge(feedback::routes(&app))
+        .merge(mcp::routes(&app))
+        .merge(oauth::routes(&app))
+        .merge(ontology::routes(&app))
+        .merge(tracks::routes(&app));
+    Router::new()
+        .route("/healthz", get(healthz).fallback(dispatch))
+        .route("/api/render/{cid}", get(handle_render).fallback(dispatch))
+        .route("/api/render/{cid}/status", get(handle_status).fallback(dispatch))
+        .route("/speech/{*path}", get(handle_speech).fallback(dispatch))
+        .fallback(dispatch)
+        .with_state(app.clone())
+        .merge(beatscript_serve::playlists::router(playlists))
+        .merge(beatscript_serve::lineage::router(lineage(&app), &app.cfg.public_url))
+        .merge(phases)
+        .layer(middleware::from_fn_with_state(app.clone(), site_headers))
+}
+
 /// The lineage index of the programs store and the examples: one per process, shared by `/p/<cid>/tree` and the
 /// MCP `lineage` tool.
 fn lineage(app: &App) -> Arc<beatscript_serve::lineage::Lineage> {
@@ -999,8 +1049,14 @@ fn lineage(app: &App) -> Arc<beatscript_serve::lineage::Lineage> {
 /// and tools' answers.
 #[cfg(test)]
 fn test_app(data: &std::path::Path) -> AppState {
+    test_app_with(data, &[])
+}
+
+/// [`test_app`] with more flags (`-name value`).
+#[cfg(test)]
+fn test_app_with(data: &std::path::Path, extra: &[&str]) -> AppState {
     let d = data.to_string_lossy().to_string();
-    let cfg = config_from(["-data", &d, "-log-dir", "off", "-web", "", "-docs", ""].iter().map(|s| s.to_string()).collect()).expect("test config");
+    let cfg = config_from(["-data", &d, "-log-dir", "off", "-web", "", "-docs", ""].iter().chain(extra).map(|s| s.to_string()).collect()).expect("test config");
     let (store, _) = Store::open(&cfg.programs, None, false).expect("programs store");
     let limits = Limits { cache_mb: 16, concurrency: 1, ip_hour: 30, max_bars: 64, max_seconds: 60, workers: 1, admit_lag: Duration::ZERO };
     let rs = Arc::new(Service::new(&cfg.render_dir, limits).expect("render dir"));
@@ -1022,6 +1078,7 @@ fn test_app(data: &std::path::Path) -> AppState {
         catalog: beatscript_serve::opendata::Catalog::new(cfg.programs.clone()),
         beta: Default::default(),
         feedback: Default::default(),
+        tracks: Default::default(),
     })
 }
 
@@ -1090,22 +1147,11 @@ async fn main() {
         catalog: beatscript_serve::opendata::Catalog::new(cfg.programs.clone()),
         beta: Default::default(),
         feedback: Default::default(),
+        tracks: Default::default(),
     });
     // an `import` (and a borrowed part) of a CID is resolved from the programs this site keeps, in every check it makes: the
     // check, share, open, render and the storage gate. Only public Creative Commons programs and the examples are in the store.
     beatscript_api::known::set_source(Arc::new(StoreSnippets(app.clone())));
-    // the phase modules, in dependency order: each may read what the earlier ones put on App
-    let phases: Router = Router::new()
-        .merge(public::routes(&app))
-        .merge(authsvc::routes(&app))
-        .merge(cards::routes(&app))
-        .merge(hub::routes(&app))
-        .merge(compose::routes(&app))
-        .merge(beta::routes(&app))
-        .merge(feedback::routes(&app))
-        .merge(mcp::routes(&app))
-        .merge(oauth::routes(&app))
-        .merge(ontology::routes(&app));
     {
         // orphaned .part files (a crash, the other server's), every five minutes
         let rs = rs.clone();
@@ -1120,33 +1166,13 @@ async fn main() {
             })
             .expect("sweep thread");
     }
-    let secret_env = beatscript_serve::env_var("SESSION_SECRET").map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    let pl_cfg = beatscript_serve::playlists::Config {
-        data: cfg.data.clone(),
-        secret_env,
-        public_url: cfg.public_url.clone(),
-        hosts: beatscript_serve::playlists::Config::hosts_from(&cfg.public_url, &cfg.alt_origins, &cfg.legacy_hosts),
-        limits: cfg.playlist_limits.clone(),
-        // the examples by every CID they answer to (a BeatScript 2 example's legacy CID too: old playlists name it)
-        gate: beatscript_serve::playlists::ItemGate::new(cfg.programs.clone(), app.examples.list.iter().map(|e| e.cid.clone()).chain(app.store.example_cids())),
-    };
-    let (playlists, pl_warn) = beatscript_serve::playlists::Playlists::open(pl_cfg).expect("playlists dir");
+    let (playlists, pl_warn) = open_playlists(&app);
     // the MCP `marks` tool reads the same drafts and marks the routes keep
     beatscript_serve::playlists::listen::install(playlists.listen.clone());
     for w in pl_warn {
         eprintln!("beatscript-serve: playlists: warning: {w}");
     }
-    let router = Router::new()
-        .route("/healthz", get(healthz).fallback(dispatch))
-        .route("/api/render/{cid}", get(handle_render).fallback(dispatch))
-        .route("/api/render/{cid}/status", get(handle_status).fallback(dispatch))
-        .route("/speech/{*path}", get(handle_speech).fallback(dispatch))
-        .fallback(dispatch)
-        .with_state(app.clone())
-        .merge(beatscript_serve::playlists::router(playlists))
-        .merge(beatscript_serve::lineage::router(lineage(&app), &cfg.public_url))
-        .merge(phases)
-        .layer(middleware::from_fn_with_state(app.clone(), site_headers));
+    let router = app_router(&app, playlists);
 
     let ln = tokio::net::TcpListener::bind(&cfg.addr).await.expect("listen");
     let (files, used, cap) = rs.cache_usage();
