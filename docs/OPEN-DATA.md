@@ -12,13 +12,21 @@ A program is published when all of these hold:
 
 - it was shared publicly;
 - its licence is **CC0-1.0** (the default);
+- its **effective licence** is **cc0**: everything it grew from (its lineage lines, its stored ancestors, the audio they name)
+  is cc0, worked out on the server from the lineage it stored (docs/BEATSCRIPT.md "Lineage", "Licences");
 - its text hashes to its CID.
+
+Publishing is **cc0-only** for now: a program grown from licensed material (an ancestor stored under CC BY, audio recorded
+`license=CC-BY-4.0`) is not published, though it may be shared; nor is one that is nfd or unknown, which is never shared at
+all. One switch in the server (`lineage::licence::PUBLISH_ALLOWS_LICENSED`) would let licensed through later.
 
 These never appear in a feed, the sitemap or a dump:
 
 - a private program;
 - a program whose `#! visibility:` line says it is not public;
 - a program under **CC BY** or **all rights reserved**;
+- a program whose effective licence is licensed, nfd or unknown: an ancestor licensed, not for distribution, with no licence
+  record, or not stored here;
 - a program that uses samples, or `use restricted`. These are never stored at all.
 
 A public program under another licence still has its page and its formats (below), carrying its licence. It is just

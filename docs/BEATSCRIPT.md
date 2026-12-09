@@ -530,6 +530,7 @@ their own (F14):
 #! from: z4EBG9... kind=cut contributes=parts  a parent: a CID or sha256:..., how it grew, what the parent gives
 #! variety: night                              the line of leaves from one fork it is in
 #! verdict: star                               the curator's verdict: keep, drop or star
+#! distribution: none                          not for distribution: grown from nfd material ("Lineage", "Licences")
 ```
 
 The productions were read against the parser (where a long note and the parser disagreed, the parser won), and the
@@ -3252,11 +3253,13 @@ the language: kept in the text that is stored and sent, **never in the CID** (on
 ```text
 #! root: ace prompt="TEXT" [model=WORD] [mode=MODE] [seed=N]     the tree grows from an ACE prompt (mode: make, the default)
 #! root: CID                                                     the tree grows from a BeatScript program
-#! from: CID|sha256:HEX kind=KIND [contributes=C,..] [stem=S,..] [of=sha256:HEX] [verdict=V]
+#! from: CID|sha256:HEX kind=KIND [contributes=C,..] [stem=S,..] [of=sha256:HEX] [verdict=V] [license=L]
                                                                  one parent; two or more from: lines make a cross
 #! variety: NAME                                                 the line of leaves from one fork it is in
 #! verdict: keep|drop|star                                       the curator's verdict on this program
+#! distribution: none                                            not for distribution ("Licences" below)
 KIND = fork | take | split | cut | graft     C = stems | parts | tempo | key | prompt     V = keep | drop | star
+L = cc0 | licensed | nfd | unknown | an SPDX id (CC-BY-4.0, ...)
 ```
 
 | word | what it is | in a header | ontology |
@@ -3269,6 +3272,7 @@ KIND = fork | take | split | cut | graft     C = stems | parts | tempo | key | p
 | cross | a node with two or more parents: a cut sampling stems from two trees | two or more `from:` lines | `ns:Cross` |
 | graft | one tree's material attached onto another | `kind=graft` | `ns:graftOf`, `ns:GraftEdge` |
 | keep, drop, star | the curator's verdicts | `#! verdict:`, `verdict=` | `ns:verdict`, `concept:verdict-*` |
+| cc0, licensed, nfd, unknown | a node's licence states, worst ancestor wins | `license=`, `#! distribution: none` | `ns:LicenseState`, `ns:effectiveLicense`, `concept:lineage-license-*` |
 
 - **`root:`** names the tree: a program's CID, or an ACE prompt in one line (`prompt="…"` quoted, `\"` and `\\` inside it;
   `model=` one word; `mode=` `make` (the default, `text2music` in ACE-Step's words), `remix`, `repaint`, `retake`, `rewrite`, `lego`,
@@ -3287,10 +3291,12 @@ KIND = fork | take | split | cut | graft     C = stems | parts | tempo | key | p
   ones it does), a CID or sha256 that is not well formed, a kind, contribution, stem, mode or verdict not in its list (with the
   nearest), an unquoted or unclosed prompt, a kind that does not fit its parent (a `take` of a program, a `fork` of audio, a
   `stem=` of a program, `of=` without `kind=split`), `kind=cross` (a cross is two `from:` lines), a parent, root, variety or
-  verdict said twice, more than 32 `root:` and `from:` lines. A program the host does not have is an **unknown origin**: a
-  **warning** (the lineage is kept as written, and the tree shows it once it is stored). A lineage line below the header block
-  is not read (a warning), and a key one letter off (`#! verdit:`) a warning. `check` reports what it read as `tree` (roots, from,
-  variety, verdict, `cross`). A station's own `#! from: next(<cid>) <step>` line is not a lineage line.
+  verdict said twice, more than 32 `root:` and `from:` lines, a `license=` that is not a state or an SPDX id, a
+  `#! distribution:` that is not `none`. A program the host does not have is an **unknown origin**: a
+  **warning** (the lineage is kept as written, and the tree shows it once it is stored; its licence is unknown until then). A lineage line below the header block
+  is not read (a warning), and a key one letter off (`#! verdit:`) a warning. `check` reports what it read as `tree` (roots, from with
+  each `license`, variety, verdict, `distribution`, `cross`) and what the text alone says of its licence as `license` (`state`,
+  `set_by`, `may_share`, `distribution_none`). A station's own `#! from: next(<cid>) <step>` line is not a lineage line.
 - **Stored**: beatscript.app keeps the lines a program was sent with in its `meta.lineage` (from the text only, never a caller's
   field; the store is first write wins, so the first text stored with a CID says its lineage). Its family tree
   (`/p/<CID>/tree`, `/p/<CID>/tree.jsonld`, the MCP `lineage` tool) shows its roots (an ACE prompt with its words, model, mode and
@@ -3316,7 +3322,7 @@ root: ace prompt "dusty breakbeat, warm rhodes" (seed 7)        root: first-beat
 #! name: night market
 #! root: ace prompt="dusty breakbeat, warm rhodes" model=ace-step-v1-3.5b mode=make seed=7
 #! root: z4EBG9jCXhR8sXzrqXeyyqFsnSwiLFrxQ54eKDSRYLUcomN1pVB
-#! from: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb kind=split contributes=stems stem=drums of=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa verdict=keep
+#! from: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb kind=split contributes=stems stem=drums of=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa verdict=keep license=cc0
 #! from: z4EBG9jCXhR8sXzrqXeyyqFsnSwiLFrxQ54eKDSRYLUcomN1pVB kind=cut contributes=parts,tempo,key
 #! variety: night
 #! verdict: star
@@ -3328,10 +3334,51 @@ end at bar 8
 ```
 
 The leaf writes the stem's groove out as BeatScript; one that played the stem's audio itself would name it with `sample` and
-stay private, on the machine that has it. Its CID is the same with or without the seven header lines
+stay private, on the machine that has it. The take was made from the prompt alone, so its stem says `license=cc0`: every
+ancestor is cc0, and the leaf may be shared and published ("Licences"). Its CID is the same with or without the seven header lines
 (`examples/beatscript/lineage-cross.beatscript`; `crates/beatscript-api/tests/cid_pins.rs` proves it of every program in the
 repo). Its tree, `/p/<its CID>/tree`, shows both roots, the take and the stem, the cross and the variety; `first-beat`'s tree shows
 the leaf under "Grown from it".
+
+### Licences
+
+Every node of a tree has a **licence state** (the ontology's `ns:LicenseState`): `cc0` (every ancestor is CC0, public domain or
+a clean generation, such as an ACE take made from a prompt alone), `licensed` (third-party material used under a licence that is
+held and recorded), `nfd` (not for distribution: third-party material with no licence, for live or private use) or `unknown`
+(no record of where the material came from). They rank **cc0 < licensed < nfd = unknown**, and a program is held to the **worst**
+state among itself and all its ancestors (`ns:effectiveLicense`): one nfd stem anywhere up the tree makes the leaf nfd, and when
+nfd and unknown both occur it is nfd.
+
+```text
+#! from: sha256:<the take> kind=take license=cc0          ACE input or output audio, and its licence record
+#! from: sha256:<a stem> kind=split license=CC-BY-4.0     licensed: say the SPDX id it is licensed under
+#! from: sha256:<a recording> kind=cut license=nfd        not for distribution
+#! distribution: none                                     what a program grown from nfd material carries
+```
+
+- **`license=`** on a `from:` line is that parent's licence record: `cc0`, `licensed`, `nfd`, `unknown`, or the SPDX id it is
+  licensed under (`CC-BY-4.0`, `Apache-2.0`, `LicenseRef-…`; `CC0-1.0` is cc0, SPDX's `NOASSERTION` unknown and `NONE` nfd). It is
+  how audio says what it is, ACE input audio included: audio is not kept on beatscript.app, so the line is its only record, and
+  **an audio parent with no `license=` is unknown**. A program parent's state is what beatscript.app has stored for it (its stored
+  licence, then its own ancestors), so `license=` on a program parent can only make it stricter. An ACE-prompt root is the
+  person's own words: cc0. No other syntax: there is no licence on a root line.
+- **`#! distribution: none`** (its one value) says the program is not for distribution: what a program whose state is nfd (or
+  unknown) carries. A program may also carry it to keep itself off beatscript.app whatever its ancestors.
+- **Private work is never refused.** `check` notes an unknown ancestor (an **info** note: unknown counts as nfd when the program is
+  shared) and warns when a program grows from nfd material without `#! distribution: none`; neither is an error, and the program
+  plays as it did. The page keeps such a program in the page (it plays on the engine, and is never sent to the server to stream).
+- **Shared: checked on the server.** Sharing a program on beatscript.app is storing it publicly, so every write path (a link, a
+  short link, a share, a render or a stream) asks the storage gate, which works the effective state out from the lineage the
+  server itself stored: each stored ancestor's own lines, its stored licence and its fork parent, walked to the roots. A program
+  parent the server does not have is **unknown** (share it first). A client's claim is never trusted. A program whose effective
+  state is nfd or unknown, or that says `#! distribution: none`, is refused, `422 not_for_distribution`, with a message that names
+  the ancestor that set it. cc0 and licensed are stored.
+- **Published: cc0 only.** The open data (the sitemap, the feeds and the dump: docs/OPEN-DATA.md) publishes a program only when
+  its own licence is CC0 and its effective state is cc0: licensed is refused there as well as nfd and unknown (for now: one
+  switch, `lineage::licence::PUBLISH_ALLOWS_LICENSED`, would let licensed through).
+
+The lines are header lines, so they never move a CID (`crates/beatscript-api/tests/cid_pins.rs` writes a parent in every state, an
+SPDX id and `#! distribution: none` into every pinned program and gets every pin back).
 
 ## Share links
 

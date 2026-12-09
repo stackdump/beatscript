@@ -51,6 +51,17 @@ export function marksPrivate(text) {
   return /^#!\s*visibility:\s*private\b/im.test(String(text ?? ''));
 }
 
+/**
+ * Whether a program is not for distribution (Matt's licence policy of Dec 9, docs/BEATSCRIPT.md "Licences"): its header says
+ * `#! distribution: none`, or the check's `license` (what the text alone says: the worst of its ancestors' records) is nfd or
+ * unknown. Such a program plays in this page, on the engine; the server would refuse to store it, so it is never sent to stream.
+ * Not a privacy flag: its report may still be shared with an assistant.
+ */
+export function notForDistribution(text, report) {
+  if (/^#!\s*distribution:\s*none\b/im.test(String(text ?? ''))) return true;
+  return !!(report && report.license && report.license.may_share === false);
+}
+
 /** Whether a `location.hostname` is this machine (the only place the page's `?mock=1` stand-in may run). */
 export function isLoopbackHost(host) {
   const h = String(host || '').toLowerCase();

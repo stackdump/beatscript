@@ -967,6 +967,9 @@ fn check_mode(src: &str, env: &Env, enforce: bool) -> Check {
     // with references is checked again on its expansion, which must not say them twice).
     let (lineage, mut ds) = crate::tree::check(src);
     ds.extend(crate::tree::not_here(src, &lineage, env.snippets));
+    // the licence notes (Matt's Dec 9 policy): an unknown ancestor is an info note, nfd material without `#! distribution: none` a
+    // warning; never an error, since whether it may be shared is the server's to decide at share time
+    ds.extend(crate::tree::license_notes(src, &lineage));
     if !ds.is_empty() {
         if ds.iter().any(Diagnostic::is_error) {
             chk.compiled = None;

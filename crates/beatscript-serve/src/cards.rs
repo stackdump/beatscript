@@ -1958,7 +1958,10 @@ impl Cards {
                 Some((_, m)) => Ok((m, rep, false, cid, x)),
                 None => api(500, "internal", "the stored program does not read back".into()),
             },
-            Err(e) => api(500, "internal", e.to_string()),
+            Err(e) => match beatscript_serve::gate::refusal_in(&e) {
+                Some(r) => api(r.status, r.code, r.message.clone()),
+                None => api(500, "internal", e.to_string()),
+            },
         }
     }
 }

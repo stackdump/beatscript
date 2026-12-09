@@ -53,7 +53,9 @@ export function provenanceLines(comments) {
 // text's header block (its leading `#!` lines), which say where the program grew from. They are provenance too, the tree the
 // server shows, and are sent with it; a station's own `#! from: next(<cid>) <step>` line is not one, and no other header line
 // (a name, a genre, a note) is sent.
-const LINEAGE_KEYS = ['root', 'from', 'variety', 'verdict'];
+// `#! distribution: none` is sent too (the licence policy of Dec 9): the server refuses to store a program that says it, so a page that
+// dropped it would store what its author marked not for distribution. (The page does not send such a program: notForDistribution.)
+const LINEAGE_KEYS = ['root', 'from', 'variety', 'verdict', 'distribution'];
 
 /** The lineage header lines of a text's header block, as `#! key: value` lines, in order, each once. */
 export function lineageLines(text) {

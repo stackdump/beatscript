@@ -652,7 +652,7 @@ export class Panels {
           app.showError(e);
         }
       } }, 'Make short link');
-      shortBox.replaceChildren(h('div', { class: 'note' }, 'A CID-only short link keeps the program on this server (public, CC0-1.0) instead of carrying it in the link, with its # from: lines (what it vendored) and its lineage lines (#! root:, #! from:, #! variety:, #! verdict:) and no other comment.'), mk);
+      shortBox.replaceChildren(h('div', { class: 'note' }, 'A CID-only short link keeps the program on this server (public, CC0-1.0) instead of carrying it in the link, with its # from: lines (what it vendored) and its lineage lines (#! root:, #! from:, #! variety:, #! verdict:, #! distribution:) and no other comment. A program not for distribution (nfd or unknown lineage) is refused.'), mk);
     };
     paintShort();
     paintQR();

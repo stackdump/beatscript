@@ -19,7 +19,7 @@ import { reportedMixer } from './mixer-model.js';
 import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT, transportStatus, sourceNote } from './source-model.js';
 import { describeError, diagLine, diagDetails, summary, ApiError, severityKind, isProblem, problemBadge } from './errors.js';
 import { suggestionsFor } from './suggest.js';
-import { h, debounce, fmtTime, shortCid, accountKind, mapCaret, clamp, CID_RE, MAX_LOAD_TEXT, trunc, cleanName, isLoopbackHost, marksPrivate } from './util.js';
+import { h, debounce, fmtTime, shortCid, accountKind, mapCaret, clamp, CID_RE, MAX_LOAD_TEXT, trunc, cleanName, isLoopbackHost, marksPrivate, notForDistribution } from './util.js';
 import { fragmentOf, guardLink } from './link.js';
 import { Resolver } from './closure.js';
 import { lineStarts, lineOf, makeByteMapper, spanRange } from './geometry.js';
@@ -864,12 +864,17 @@ export class App {
   }
 
   canStream(report) {
-    return !!(report && report.ok && !report.restricted && !report.uses_assets && !marksPrivate(this.editor.text) && !speaks(this.editor.text) && this.serverOk !== false && !this.manual);
+    return !!(report && report.ok && !report.restricted && !report.uses_assets && !marksPrivate(this.editor.text) && !notForDistribution(this.editor.text, report) && !speaks(this.editor.text) && this.serverOk !== false && !this.manual);
   }
 
   /** A program that must stay in this page: restricted, uses sample/loop assets, or says `#! visibility: private`. */
   isPrivate(text, report) {
     return marksPrivate(text) || !!(report && (report.restricted || report.uses_assets));
+  }
+
+  /** A program that plays here only: private, or not for distribution (its licence: `#! distribution: none`, nfd or unknown). */
+  staysHere(text, report) {
+    return this.isPrivate(text, report) || notForDistribution(text, report);
   }
 
   /** Which source plays this program: 'engine' | 'stream' | null. `trigger`: 'eval' (an edit, Cmd+Enter) or 'load' (open, generate). */
@@ -942,8 +947,8 @@ export class App {
       if (want === 'engine') await this.playEngine(text, report);
       else if (want === 'stream') await this.playStream(text, report, live);
       else if (want === 'render') await this.playRender(text, report, live);
-      else if (this.engineState === 'loading') this.toast(this.isPrivate(text, report) ? 'The engine is still loading. This program is private (it never goes to the server to stream), so it plays on the engine only: try again in a moment.' : 'The engine is still loading. Try again in a moment, or use stream.', 'warn');
-      else this.toast(this.isPrivate(text, report) ? 'This program is private (restricted sounds, assets or #! visibility: private): it stays in this page and is never sent to the server to stream, so it plays on the engine only.' : 'No sound source is available: the engine did not load and the server is not reachable.', 'warn');
+      else if (this.engineState === 'loading') this.toast(this.staysHere(text, report) ? 'The engine is still loading. This program is private (it never goes to the server to stream), so it plays on the engine only: try again in a moment.' : 'The engine is still loading. Try again in a moment, or use stream.', 'warn');
+      else this.toast(this.staysHere(text, report) ? 'This program stays in this page (restricted sounds, assets, #! visibility: private, or not for distribution: its licence is nfd or unknown) and is never sent to the server to stream, so it plays on the engine only.' : 'No sound source is available: the engine did not load and the server is not reachable.', 'warn');
     } catch (e) {
       // stopped (or replaced by a newer press) while it started: the abort that follows is not an error to show
       if (live()) this.showError(e);
@@ -1164,7 +1169,7 @@ export class App {
   /**
    * What the page sends to store the program `text` (whose CID and canonical text `report` gives): the canonical text with
    * the text's provenance lines after it (`# from: <call> -> <cid>`: provenance-model.js), which the server keeps as
-   * meta.based_on, and its lineage header lines (`#! root:`, `#! from:`, `#! variety:`, `#! verdict:`) in its header block, which it
+   * meta.based_on, and its lineage header lines (`#! root:`, `#! from:`, `#! variety:`, `#! verdict:`, `#! distribution:`) in its header block, which it
    * keeps as meta.lineage; no other comment (doc comments, the other `#!` lines and the rest stay here). The same CID; the canonical text
    * alone when the text does not read or is not that program.
    */
