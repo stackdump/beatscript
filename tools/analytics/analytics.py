@@ -71,6 +71,11 @@ def classify(method: str, path: str, status: int) -> str:
         return "mcp"
     if p.startswith("/api/render/"):
         return "render_status" if p.endswith("/status") else "render"
+    if p.startswith("/t/"):
+        # the publisher's tracks: the page, and the audio (a play)
+        return "track_play" if p.endswith("/audio") else "track_page"
+    if p.startswith("/api/publish"):
+        return "publish"
     if p.startswith("/api/programs"):
         return "share" if method in ("PUT", "POST") else "program_fetch"
     if p.startswith("/api/compose") or p.startswith("/api/admin"):
@@ -99,7 +104,10 @@ def classify(method: str, path: str, status: int) -> str:
     return "other"
 
 
-PAGE_CLASSES = ("home", "editor", "docs", "program_page", "embed_card")
+PAGE_CLASSES = ("home", "editor", "docs", "program_page", "embed_card", "track_page")
+
+# A track's page or audio, by its sha256 (kept: it names a published track, not a person).
+_TRACK_RE = re.compile(r"^/t/([0-9a-f]{64})(/audio)?$")
 
 
 def _is_page_view(method: str, cls: str, status: int) -> bool:
@@ -138,6 +146,9 @@ def rollup_day(lines, day: str) -> dict:
     ips_page: set[str] = set()
     ips_cls: dict[str, set[str]] = {}
     bytes_total = 0
+    # per track: page views, audio requests, and the hashed addresses that played it (held in memory, never written)
+    tracks: dict[str, dict] = {}
+    track_ips: dict[str, set[str]] = {}
     for raw in lines:
         raw = raw.strip()
         if not raw:
@@ -153,6 +164,15 @@ def rollup_day(lines, day: str) -> dict:
             continue
         ms, nbytes, ip = int(d.get("ms") or 0), int(d.get("bytes") or 0), str(d.get("ip") or "")
         cls = classify(method, path, status)
+        tm = _TRACK_RE.match(path.split("?", 1)[0]) if method == "GET" else None
+        if tm:
+            t = tracks.setdefault(tm.group(1), {"page_views": 0, "audio_requests": 0, "plays": 0})
+            if tm.group(2) and status in (200, 206, 304):
+                t["audio_requests"] += 1
+                if ip:
+                    track_ips.setdefault(tm.group(1), set()).add(ip)
+            elif not tm.group(2) and status in (200, 304):
+                t["page_views"] += 1
         n += 1
         bytes_total += nbytes
         c = by_class.setdefault(cls, {"requests": 0, "ok": 0, "client_err": 0, "server_err": 0, "bytes": 0})
@@ -206,6 +226,8 @@ def rollup_day(lines, day: str) -> dict:
     for cls, c in by_class.items():
         c["visitors"] = len(ips_cls.get(cls, ()))
         c["p50_ms"], c["p95_ms"] = _pct(hist_cls.get(cls, {}), 0.5), _pct(hist_cls.get(cls, {}), 0.95)
+    for sha, t in tracks.items():
+        t["plays"] = len(track_ips.get(sha, ()))  # distinct listeners that day
     c = by_class
     return {
         "schema": SCHEMA,
@@ -223,6 +245,7 @@ def rollup_day(lines, day: str) -> dict:
         "routes": kept,
         "not_found_top": nf_top,
         "hours_utc": hours,
+        "tracks": tracks,
         "malformed_lines": bad,
         "log_capped": capped,
     }
@@ -384,6 +407,8 @@ def q_summary(docs: list[dict]) -> dict:
         "views_by_class": {k: g(k, "ok") for k in PAGE_CLASSES},
         "plays_renders": g("render"),
         "plays_ok": cls.get("render", {}).get("ok", 0),
+        "track_page_views": g("track_page", "ok"),
+        "track_audio_requests": g("track_play", "ok"),
         "shares": g("share"),
         "program_fetches": g("program_fetch") + g("program_page"),
         "mcp_calls": g("mcp"),
@@ -400,6 +425,21 @@ def q_summary(docs: list[dict]) -> dict:
                      "mcp": d["classes"].get("mcp", {}).get("requests", 0), "p95_ms": d["latency"]["p95_ms"],
                      "partial": bool(d.get("partial"))} for d in docs],
     }
+
+
+def q_tracks(docs: list[dict], limit: int) -> dict:
+    """Per published track (/t/<sha256>): page views, plays (each day's distinct listeners of its audio, summed) and
+    audio requests (ranges included). Forks are not in the log: /api/tracks gives each track's live fork count."""
+    agg: dict[str, dict] = {}
+    for d in docs:
+        for sha, t in d.get("tracks", {}).items():
+            a = agg.setdefault(sha, {"page_views": 0, "play_listener_days": 0, "audio_requests": 0})
+            a["page_views"] += t["page_views"]
+            a["play_listener_days"] += t["plays"]
+            a["audio_requests"] += t["audio_requests"]
+    rows = sorted(agg.items(), key=lambda kv: (-kv[1]["play_listener_days"], -kv[1]["page_views"], kv[0]))[:limit]
+    return {"days": [d["day"] for d in docs], "tracks": [{"sha256": k, **v} for k, v in rows],
+            "note": "play_listener_days sums each day's distinct listeners; forks: GET /api/tracks (live, from the programs store)"}
 
 
 def q_routes(docs: list[dict], limit: int, cls: str | None) -> dict:
@@ -449,6 +489,8 @@ def cmd_query(a) -> int:
         out = q_summary(docs)
     elif a.what == "routes":
         out = q_routes(docs, a.limit, a.cls)
+    elif a.what == "tracks":
+        out = q_tracks(docs, a.limit)
     else:
         out = q_errors(docs, a.limit)
     out["range"] = {"from": lo, "to": hi}
@@ -492,7 +534,7 @@ def main(argv=None) -> int:
     r.add_argument("--include-today", action="store_true", help="also write today's partial day")
     r.add_argument("--force", action="store_true")
     q = sub.add_parser("query")
-    q.add_argument("what", choices=["summary", "routes", "errors", "days"])
+    q.add_argument("what", choices=["summary", "routes", "errors", "days", "tracks"])
     q.add_argument("--days", type=int, default=7)
     q.add_argument("--from", dest="frm")
     q.add_argument("--to")

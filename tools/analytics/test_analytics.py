@@ -73,6 +73,28 @@ class T(unittest.TestCase):
             self.assertEqual(a.q_routes(docs, 3, None)["routes"][0]["n"], 2)
             self.assertEqual(a.q_errors(docs, 5)["status_counts"]["500"], 1)
 
+SHA = "ab" * 32
+
+class Tracks(unittest.TestCase):
+    """A published track: its page views and plays (distinct listeners of its audio), counted by sha256."""
+    LINES = [L("GET", f"/t/{SHA}", ip="l1"), L("GET", f"/t/{SHA}", 304, ip="l2"), L("GET", f"/t/{SHA}.json", ip="l1"),
+             L("GET", f"/t/{SHA}/audio", 206, ip="l1"), L("GET", f"/t/{SHA}/audio", 206, ip="l1"),
+             L("GET", f"/t/{SHA}/audio", ip="l2"), L("GET", f"/t/{SHA}/audio", 404, ip="l3"),
+             L("POST", "/api/publish", 403, ip="x"), L("PUT", f"/api/publish/audio/{SHA}", 403, ip="x")]
+
+    def test_track_counts(self):
+        d = a.rollup_day(self.LINES, "20261209")
+        self.assertEqual(d["tracks"][SHA], {"page_views": 2, "audio_requests": 3, "plays": 2})
+        self.assertEqual(d["classes"]["track_page"]["requests"], 3)
+        self.assertEqual(d["classes"]["track_play"]["ok"], 3)
+        self.assertEqual(d["classes"]["publish"]["client_err"], 2)
+        s = json.dumps(d)
+        for ip in ("l1", "l2", "l3"):
+            self.assertNotIn(f'"{ip}"', s)
+        q = a.q_tracks([d, a.rollup_day(self.LINES[3:6], "20261210")], 10)
+        self.assertEqual(q["tracks"][0], {"sha256": SHA, "page_views": 2, "play_listener_days": 4, "audio_requests": 6})
+
+
 class Retention(unittest.TestCase):
     def _mk(self, days):
         t = tempfile.mkdtemp()

@@ -1483,6 +1483,12 @@ async fn serve_page(State(c): State<Arc<Cards>>, req: Request) -> Response<Body>
     let name = path.strip_prefix("/c/").unwrap_or(&path);
     let name = name.strip_prefix("/p/").unwrap_or(name);
     let name = name.strip_suffix('/').unwrap_or(name);
+    // `/c/<name>`: a collection of the publisher's tracks (tracks.rs), when the name is one; a CID is never one
+    if !short && crate::tracks::is_collection_name(name.strip_suffix(".json").unwrap_or(name)) {
+        if let Some(r) = c.app.tracks.get().and_then(|t| t.collection_page(name, req.method(), req.headers())) {
+            return r;
+        }
+    }
     let (name, mut want_ld) = match name.strip_suffix(".jsonld") {
         Some(n) => (n, true),
         None => (name, false),
