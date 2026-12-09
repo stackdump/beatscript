@@ -49,6 +49,26 @@ fn every_genre_length_and_many_seeds_check_and_are_canonical() {
     }
 }
 
+/// The `key` line a program prints, asked for explicitly, makes the same program as asking for none: what regenerating from
+/// a program's own text does (the phone's "next seed" reads `key` back from it). A genre whose home key is pentatonic or blues
+/// prints it as the seven-note key it comes from (`key c`), so `key=c` must mean that genre's home key, hook and all.
+#[test]
+fn the_key_it_prints_asked_for_is_the_same_program() {
+    for g in genres() {
+        for len in ["short", "standard", "long", "loop"] {
+            for seed in ["1", "54877", "dusk"] {
+                let r = GenRequest { genre: g.clone(), length: len.into(), seed: seed.into(), ..Default::default() };
+                let a = generate(&r).unwrap();
+                let again = generate(&GenRequest { key: a.key.clone(), ..r.clone() }).unwrap();
+                assert_eq!(again.text, a.text, "{g} {len} {seed}: key={} asked for is not the key left to the genre", a.key);
+                // and the same through the key line the text says (what a reader of the program has)
+                let line = a.body.lines().find_map(|l| l.strip_prefix("key ")).unwrap().to_string();
+                assert_eq!(line, a.key, "{g} {len} {seed}");
+            }
+        }
+    }
+}
+
 #[test]
 fn different_seeds_different_programs() {
     let mut cids = std::collections::BTreeSet::new();
