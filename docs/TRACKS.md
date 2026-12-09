@@ -10,8 +10,8 @@ Matt's decisions (2026-12-09):
 - Licence states `cc0 < licensed < nfd = unknown`; the worst ancestor wins; an ancestor beatscript.app cannot find is
   `unknown` (nfd for sharing). Licences are checked **at share time only, on this server, from its own stored lineage,
   never from a client's claim**.
-- **Publishing is cc0-only for now**: `licensed`, `nfd` and `unknown` are all refused. It is one switch
-  (`tracks::PUBLISHABLE`), so `licensed` can be allowed later. The Mac (`bin/track share`, djtools) refuses the same
+- **Publishing is cc0-only for now**: `licensed`, `nfd` and `unknown` are all refused. It is the site's one switch,
+  `lineage::licence::PUBLISH_ALLOWS_LICENSED` (`tracks::PUBLISHABLE` follows it), so `licensed` can be allowed later. The Mac (`bin/track share`, djtools) refuses the same
   states first, as a courtesy; the server's refusal is the one that counts.
 
 ## The write path (one key)
@@ -35,16 +35,13 @@ other key, however well it signs (`403 not_publisher`). With no key the routes a
 
 ### The licence gate
 
-At step 1 the server asks its own effective-licence function for the leaf's CID (`Tracks::effective`, which calls
-`tracks::stored_licence`): the worst of the leaf's own licence and every ancestor's in the lineage it stores, where a
-parent it cannot find is `unknown`, and ACE input audio is an ordinary `#! from:` parent whose `license=` says its
-state. Only a state in `PUBLISHABLE` (today `["cc0"]`) passes (`licence_gate`); anything else is
-`422 licence_refused`, naming the state, the node that set it and why. Nothing is written on a refusal.
-
-**Pending:** the function that works the licence out from stored lineage lands on main with feat/licence-states (val run
-b9ce4810). Until this branch is rebased onto it, `stored_licence` answers `unknown` for every program, so **the
-server publishes nothing** (it fails closed; a test pins that). After the rebase it is a one-line call into that
-function; there is no second implementation here.
+At step 1 the server asks its own effective-licence function for the leaf's CID: `Tracks::effective`, which `routes`
+wires to `tracks::licence_from`, which calls `Lineage::effective_licence` (lineage/licence.rs, the site's one
+implementation, from feat/licence-states). That is the worst of the leaf's own licence and every ancestor's in the
+lineage this site stores; a parent it does not hold is `unknown`, and ACE input audio is an ordinary `#! from:` parent
+whose `license=` says its state. Only a state in `PUBLISHABLE` (today `["cc0"]`) passes (`licence_gate`); anything else
+is `422 licence_refused`, naming the state, the node that set it and why. Nothing is written on a refusal. A `Tracks`
+with no lineage wired in answers `unknown` for everything (`unheld`): it fails closed.
 
 The bundle's lineage decides nothing about the licence: it is what the page shows. It must be exactly the leaf's
 ancestry (no extra nodes). Private ancestors travel as `private:<hex>` with no label, no details, no variety and
@@ -77,7 +74,8 @@ memory than gir has).
 
 - `tracks::tests`: cc0-only and the one switch (licensed, nfd, unknown refused; with licensed allowed it still needs its
   licence recorded); the stored lineage decides (an nfd, a licensed and an unheld leaf refused, nothing written);
-  a bundle carrying a licence claim is refused; until the stored-lineage function lands nothing is published;
+  a bundle carrying a licence claim is refused; the real `Lineage::effective_licence` over a store directory gives cc0,
+  nfd (an audio parent's `license=nfd`), licensed (a CC-BY program) and unknown (not held), and only cc0 publishes;
   private-step leaks, exact ancestry, the one key (another key, a forged key field, a changed byte), stale signatures,
   the audio step (wrong bytes, not audio, wrong length), the RFC 8032 test vector.
 - `tracks::sweep`: every path literal in the server's source, its parameters filled in, gets POST, PUT and PATCH with

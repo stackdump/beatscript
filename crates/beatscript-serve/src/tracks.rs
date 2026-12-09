@@ -10,7 +10,7 @@
 //!    taken from the bundle** (it has no licence field: `deny_unknown_fields` refuses one): the server works the leaf's
 //!    effective licence out from its own stored lineage ([`LicenceOf`]), the worst of the leaf's and every ancestor's,
 //!    `cc0 < licensed < nfd = unknown`, where an ancestor this site cannot find is `unknown`. Publishing is **cc0-only** for
-//!    now ([`PUBLISHABLE`], one switch): `licensed`, `nfd` and `unknown` are refused. No audio byte is accepted before this
+//!    now ([`PUBLISHABLE`], which follows the site's one switch, `PUBLISH_ALLOWS_LICENSED`): `licensed`, `nfd` and `unknown` are refused. No audio byte is accepted before this
 //!    step has accepted a bundle that names the audio's sha256.
 //! 2. `PUT /api/publish/audio/<sha256>`: the audio, `X-Publish-Key`, `X-Publish-Time` (unix seconds, within
 //!    [`SKEW`] of the server's clock) and `X-Publish-Sig` over `beatscript-publish-audio-v1\n<sha256>\n<time>`. Accepted
@@ -60,9 +60,10 @@ const MAX_EDGES: usize = 2048;
 const MAX_NOTES: usize = 64;
 
 pub const STATES: [&str; 4] = ["cc0", "licensed", "unknown", "nfd"];
-/// The effective licences a track may be published under: **the one switch**. cc0 only for now (Matt, Dec 9); adding
-/// `"licensed"` here later lets a licensed leaf through (its licence ids are then shown on the page).
-pub const PUBLISHABLE: &[&str] = &["cc0"];
+/// The effective licences a track may be published under. Not a switch of its own: it follows the site's one switch,
+/// `lineage::licence::PUBLISH_ALLOWS_LICENSED` (off: cc0 only, Matt, Dec 9). Turning that on lets a licensed leaf through
+/// here too (its licence ids are then shown on the page).
+pub const PUBLISHABLE: &[&str] = if beatscript_serve::lineage::licence::PUBLISH_ALLOWS_LICENSED { &["cc0", "licensed"] } else { &["cc0"] };
 pub const EDGE_KINDS: [&str; 6] = ["root", "fork", "take", "split", "cut", "graft"];
 pub const VERDICTS: [&str; 3] = ["keep", "star", "drop"];
 /// The audio types a track may be, and how their bytes begin.
@@ -183,22 +184,26 @@ pub struct EffectiveRec {
     pub licences: Vec<String>,
 }
 
-/// The server's effective-licence function over its stored lineage, by program CID. Production uses
-/// [`stored_licence`]; tests put in their own.
+/// The server's effective-licence function over its stored lineage, by program CID. [`routes`] wires in
+/// [`licence_from`] over the site's lineage index; tests may put in their own.
 pub type LicenceOf = Arc<dyn Fn(&str) -> EffectiveRec + Send + Sync>;
 
-/// The effective licence of a stored program, from this server's own lineage index.
-///
-/// PENDING: the function that works this out (licence states on `#! from:` lines, `license=`, the worst ancestor) is
-/// landing on main in branch feat/licence-states (val run b9ce4810). Until this branch is rebased onto it and calls it
-/// here, every program is `unknown`: publishing refuses everything (fails closed). There is no second implementation.
-pub fn stored_licence(cid: &str) -> EffectiveRec {
-    EffectiveRec {
-        state: "unknown".into(),
-        set_by: format!("cid:{cid}"),
-        why: "this server cannot work out licences yet (feat/licence-states has not landed): nothing is published".into(),
-        licences: vec![],
-    }
+/// A program this server cannot work a licence out for (no lineage index): unknown, so it is refused. What a [`Tracks`]
+/// answers until [`routes`] wires in the site's lineage.
+pub fn unheld(cid: &str) -> EffectiveRec {
+    EffectiveRec { state: "unknown".into(), set_by: format!("cid:{cid}"), why: format!("{} is not stored on beatscript.app", beatscript_serve::lineage::short_cid(cid)), licences: vec![] }
+}
+
+/// The effective licence of a stored program, from this server's own lineage: `Lineage::effective_licence` (lineage/
+/// licence.rs), the site's one implementation. A program the store does not hold is unknown.
+pub fn licence_from(l: &beatscript_serve::lineage::Lineage, cid: &str) -> EffectiveRec {
+    let Some(e) = l.effective_licence(cid) else { return unheld(cid) };
+    let set_by = match e.set_by {
+        Some(s) if beatscript_serve::lineage::is_cid(&s) => format!("cid:{s}"),
+        Some(s) => s,
+        None => format!("cid:{cid}"),
+    };
+    EffectiveRec { state: e.state.id().into(), set_by, why: e.why, licences: e.licences }
 }
 
 /// The share-time licence gate: only an effective licence in `publishable` passes ([`PUBLISHABLE`] in the server).
@@ -441,7 +446,7 @@ pub struct Tracks {
     max_file: u64,
     max_total: u64,
     origin: String,
-    /// the server's effective-licence function over its stored lineage ([`stored_licence`] in production)
+    /// the server's effective-licence function over its stored lineage ([`licence_from`] in production)
     licence_of: std::sync::RwLock<LicenceOf>,
     write: Mutex<()>,
     /// one upload at a time per sha256
@@ -453,7 +458,7 @@ impl Tracks {
         for d in ["t", "audio", "c", "tmp"] {
             std::fs::create_dir_all(dir.join(d))?;
         }
-        let licence_of: LicenceOf = Arc::new(stored_licence);
+        let licence_of: LicenceOf = Arc::new(unheld);
         Ok(Tracks {
             dir,
             key,
@@ -467,7 +472,6 @@ impl Tracks {
     }
 
     /// Put in another effective-licence function (tests; and the place the stored-lineage function is wired in).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn set_licence_of(&self, f: LicenceOf) {
         *self.licence_of.write().unwrap() = f;
     }
@@ -741,6 +745,9 @@ pub fn routes(app: &AppState) -> Router {
     let max_file = (cfg.flag_num("tracks-max-file-mb", 200).max(1) as u64) << 20;
     let max_total = (cfg.flag_num("tracks-max-mb", 10240).max(1) as u64) << 20;
     let t = Arc::new(Tracks::new(dir, key, max_file, max_total, &cfg.public_url).expect("tracks dir"));
+    // share time: the leaf's licence from the lineage this site stores (the same index /p/<CID>/tree reads)
+    let lin = crate::lineage(app);
+    t.set_licence_of(Arc::new(move |cid: &str| licence_from(&lin, cid)));
     let _ = app.tracks.set(t.clone());
     Router::new()
         .route("/api/publish", any(publish))

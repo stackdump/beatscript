@@ -172,6 +172,7 @@ fn rec(state: &str, ids: &[&str]) -> EffectiveRec {
 #[test]
 fn publishing_is_cc0_only_one_switch() {
     assert_eq!(PUBLISHABLE, &["cc0"], "Matt, Dec 9: cc0 only for now");
+    assert!(!beatscript_serve::lineage::licence::PUBLISH_ALLOWS_LICENSED, "PUBLISHABLE follows the site's one switch");
     assert_eq!(code(licence_gate(&rec("cc0", &[]), PUBLISHABLE)), "ok");
     for s in ["licensed", "nfd", "unknown"] {
         let e = licence_gate(&rec(s, &["CC-BY-4.0"]), PUBLISHABLE).unwrap_err();
@@ -188,15 +189,52 @@ fn publishing_is_cc0_only_one_switch() {
     assert_eq!(code(licence_gate(&rec("unknown", &[]), later)), "licence_refused");
 }
 
+/// Writes a program into a store directory as the site keeps it (`<cid>.json`: cid, text, meta, and the formatted text
+/// whose header lines the lineage reads when meta.lineage is absent).
+fn store_program(dir: &Path, text: &str, license: &str) -> String {
+    let cid = djlive::compile::program_cid(text);
+    let v = json!({"cid": cid, "text": text, "formatted": text, "meta": {"license": license, "visibility": "public"}});
+    std::fs::write(dir.join(format!("{cid}.json")), serde_json::to_vec(&v).unwrap()).unwrap();
+    cid
+}
+
 #[test]
-fn until_the_stored_lineage_function_lands_nothing_is_published() {
-    assert_eq!(stored_licence(&leaf_cid()).state, "unknown");
+fn the_licence_comes_from_the_sites_stored_lineage() {
+    // the real function (Lineage::effective_licence, lineage/licence.rs) over a real store directory
+    let progs = tempfile::tempdir().unwrap();
+    let lin = beatscript_serve::lineage::Lineage::new(progs.path(), vec![]);
+    let clean = store_program(progs.path(), PROGRAM, "CC0-1.0");
+    let nfd_text = format!("#! from: sha256:{} kind=graft license=nfd\n{PROGRAM_NFD}", "d".repeat(64));
+    let nfd = store_program(progs.path(), &nfd_text, "CC0-1.0");
+    let licensed = store_program(progs.path(), PROGRAM_LICENSED, "CC-BY-4.0");
+    let held_not = djlive::compile::program_cid("tempo 99\ndeck A: kick x\n");
+    let e = licence_from(&lin, &clean);
+    assert_eq!(e.state, "cc0", "{e:?}");
+    let e = licence_from(&lin, &nfd);
+    assert_eq!((e.state.as_str(), e.set_by.as_str()), ("nfd", format!("sha256:{}", "d".repeat(64)).as_str()), "{e:?}");
+    let e = licence_from(&lin, &licensed);
+    assert_eq!(e.state, "licensed", "{e:?}");
+    assert_eq!(licence_from(&lin, &held_not).state, "unknown");
+    assert_eq!(unheld(&clean).state, "unknown", "with no lineage wired in, everything is refused");
+    // through the publish path: only the clean leaf is published
     let d = tempfile::tempdir().unwrap();
     let t = tracks_plain(d.path());
     let a = wav(100);
-    let e = t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW).unwrap_err();
-    assert_eq!(e.code, "licence_refused");
-    assert!(files_under(d.path()).is_empty());
+    assert_eq!(t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW).unwrap_err().code, "licence_refused", "unheld until wired");
+    let lin = Arc::new(lin);
+    t.set_licence_of(Arc::new(move |cid: &str| licence_from(&lin, cid)));
+    for (b, want) in [(nfd_leaf_bundle(&a), "nfd"), (with_leaf(&a, NOW, PROGRAM_LICENSED), "cc0-only"), (with_leaf(&a, NOW, "tempo 99\ndeck A: kick x\n"), "unknown")] {
+        let e = t.publish(&envelope(&publisher(), &b), NOW).unwrap_err();
+        assert!(e.code == "licence_refused" && e.message.contains(want), "{want}: {}", e.message);
+    }
+    assert!(files_under(d.path()).iter().all(|p| !p.to_string_lossy().contains("/t/")), "nothing kept on a refusal");
+    let (s, v) = t.publish(&envelope(&publisher(), &clean_tree(&a, NOW)), NOW).unwrap();
+    assert_eq!((s, v["licence"].as_str()), (201, Some("cc0")));
+}
+
+/// The leaf whose stored text names an nfd audio parent (the same CID as PROGRAM_NFD: header lines never move one).
+fn nfd_leaf_bundle(a: &[u8]) -> Bundle {
+    with_leaf(a, NOW, PROGRAM_NFD)
 }
 
 #[test]
@@ -318,7 +356,7 @@ fn tracks(dir: &Path, key: Option<&SigningKey>) -> Tracks {
     t
 }
 
-/// The store as production builds it today: the pending licence function.
+/// The store before `routes` wires in the site's lineage: every leaf unheld (unknown).
 fn tracks_plain(dir: &Path) -> Tracks {
     Tracks::new(dir.to_path_buf(), Some(publisher().verifying_key()), 1 << 20, 1 << 22, "https://beatscript.test").unwrap()
 }
