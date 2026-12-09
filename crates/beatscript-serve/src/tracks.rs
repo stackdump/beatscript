@@ -58,8 +58,6 @@ const MAX_BUNDLE: usize = 1 << 20;
 const MAX_NODES: usize = 512;
 const MAX_EDGES: usize = 2048;
 const MAX_NOTES: usize = 64;
-const MAX_PROGRAMS: usize = 64;
-const MAX_PROGRAM_TEXT: usize = 64 * 1024;
 
 pub const STATES: [&str; 4] = ["cc0", "licensed", "unknown", "nfd"];
 /// The effective licences a track may be published under: **the one switch**. cc0 only for now (Matt, Dec 9); adding
