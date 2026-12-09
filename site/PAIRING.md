@@ -82,7 +82,7 @@ beatscript-app `ScannedCodes.route`):
 - **A share link**: `https://<site>/p#<CID>.<text>`, opened on the Code page.
 
 Anything else gets one plain note, "Code not recognized." That includes an old wallet invite code
-(`bitwrap-invite.v1`): the app's invites (Share › Invite code, Menu › Identity › Redeem an invite) were removed on
+(a `bitwrap-invite.v1` credential, signed under the bitwrap.io domain that was retired on 2026-12-08): the app's invites (Share › Invite code, Menu › Identity › Redeem an invite) were removed on
 2026-12-06, so the pairing page and the mobile panel no longer explain that a pairing code is not one. Pairing is
 the only way a phone gets a site credential.
 

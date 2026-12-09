@@ -27,6 +27,14 @@
   at it, and a mutation of it says nothing more. Found by the Qwen bench (run a881e297). Programs that check are unchanged: same
   canonical text, same CIDs.
 
+### djrust pin: a103726, wallet credentials on beatscript.app (2026-12-08)
+- The djrust and djrust-wallet pin moves from 86667b3 to a103726. Between them, djrust's README changed and
+  djrust-wallet moved its credentials from bitwrap.io to beatscript.app as a clean break: EIP-712 domain
+  `beatscript.app` version 2, context `https://beatscript.app/ns/credentials/v1`, cryptosuite
+  `beatscript-eip712-jcs-2026`, schemas `beatscript-*.v1`. Credentials signed under bitwrap.io no longer verify.
+  Nothing here signs or verifies a credential: djhost's set recordings use the wallet's key functions only (EIP-191
+  `personal_sign`), which did not change. The engine is unchanged.
+
 ### Vocal flips: a beat made around a vocal you provide (2026-12-06)
 - **`flip`** (MCP tool, `beatscript flip`, `beatscript_api::flip`): a vocal and a style in, a whole program out, with the beat in the
   vocal's key and at its tempo, arranged around its phrases, and a move at the end of each phrase (`macro delay`, `stutter`, `wash`,

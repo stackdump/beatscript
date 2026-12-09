@@ -45,7 +45,7 @@ exactly as they are, unsigned.
 | Phone pairing | `internal/btwsite/server/pair.go`, `PAIRING.md` | The phone has an Ed25519 device key, and `devices.json` (0600) maps device → owner. That mapping is the server's record: the owner's key does not sign it. A phone's request acts as its owner. Not used for signing here. |
 | Programs store | `server/store.go`, `api.Meta` in `api/api.go` | `{cid, text, meta}`, written once (the first write wins) and re-hashed on every read. `meta` has license, visibility, name, composed_by, forked_from, credits, prompt_sha256, **author**, created, source. Nothing writes `author`, yet `card/http.go` → `ld/ld.go` emits it as JSON-LD `author` when it is present. That is an unsigned attribution path, and it should close. |
 | Share / fetch | `server/shares.go`, DESIGN.md "Short links" | `PUT /api/shares/<cid>` (cookie, bearer or `BtwDevice`; a store that already has the CID answers `200 created:false`), and the public `GET /api/programs/<cid>` → `{cid, text, meta}` (CORS `*`). |
-| Wallet core | `djrust/crates/djrust-wallet` (MIT; a workspace member, on `main` in the valoper checkout; a copy also sits in `djrust-beats-studio`) | Identities are `did:pkh` secp256k1. Credentials are W3C VC 2.0 with a `DataIntegrityProof` in the cryptosuite `bitwrap-eip712-jcs-2026`. `typed_data_json()` gives the typed data for `eth_signTypedData_v4`. Statements whose subject is `ipfs://<CID>` already exist (`chart`, `snapshot_share`), as do `BitwrapRevocation` and, in `anchor.rs`, claim batches, Merkle roots, a `SignedRootLog` and commit–reveal ordering. `vectors/wallet.v1.json` is the contract every binding must reproduce. |
+| Wallet core | `djrust/crates/djrust-wallet` (MIT; a workspace member, on `main` in the valoper checkout; a copy also sits in `djrust-beats-studio`) | Identities are `did:pkh` secp256k1. Credentials are W3C VC 2.0 with a `DataIntegrityProof` in the cryptosuite `beatscript-eip712-jcs-2026`. `typed_data_json()` gives the typed data for `eth_signTypedData_v4`. Statements whose subject is `ipfs://<CID>` already exist (`chart`, `snapshot_share`), as do `BeatScriptRevocation` and, in `anchor.rs`, claim batches, Merkle roots, a `SignedRootLog` and commit–reveal ordering. `vectors/wallet.v1.json` is the contract every binding must reproduce. |
 | Legacy beats signing | `public/lib/share/sign.js`, `internal/share/sigverify.go` | EIP-191 over the beats share CID. Its Ed25519 key is an **extractable** JWK in localStorage. **Not reused**: the signature lives inside the payload, so it changes the CID. |
 | Go crypto | `go.mod` | `decred/dcrd/dcrec/secp256k1/v4` (key recovery) and `crypto/ed25519` already exist. |
 
@@ -53,7 +53,7 @@ exactly as they are, unsigned.
 
 1. **No durable per-CID uploader record.** See the next section.
 2. **The wallet core is secp256k1 only.** Users who signed in with the browser Ed25519 key, the default for anyone
-   without a wallet, cannot produce a `bitwrap-eip712-jcs-2026` proof.
+   without a wallet, cannot produce a `beatscript-eip712-jcs-2026` proof.
 3. **No Go or JS implementation of the wallet core, and no wasm binding.** Today it is Rust only.
 4. **The storage / identity ledger service is not in this workspace.** That is the Rust and SQLite service holding
    the identity log, the claim log and the published roots. It is known only from the wallet core's schemas and
@@ -91,11 +91,11 @@ modelled on `snapshot_share`:
 
 ```json
 {
-  "@context": ["https://www.w3.org/ns/credentials/v2", "https://bitwrap.io/ns/credentials/v1"],
-  "type": ["VerifiableCredential", "BitwrapCredential"],
+  "@context": ["https://www.w3.org/ns/credentials/v2", "https://beatscript.app/ns/credentials/v1"],
+  "type": ["VerifiableCredential", "BeatScriptCredential"],
   "issuer": "did:pkh:eip155:1:0xAbC…",
   "validFrom": "2026-11-20T10:00:00Z",
-  "credentialSchema": {"id": "https://bitwrap.io/schema/beatscript-program-claim.v1.schema.json", "type": "JsonSchema"},
+  "credentialSchema": {"id": "https://beatscript.app/schema/beatscript-program-claim.v1.schema.json", "type": "JsonSchema"},
   "credentialSubject": {
     "@type": "BeatScriptProgramClaim", "v": 1,
     "id": "ipfs://z4EBG9j…",
@@ -103,7 +103,7 @@ modelled on `snapshot_share`:
     "parent": "ipfs://z4EBG9i…"
   },
   "proof": {
-    "type": "DataIntegrityProof", "cryptosuite": "bitwrap-eip712-jcs-2026",
+    "type": "DataIntegrityProof", "cryptosuite": "beatscript-eip712-jcs-2026",
     "created": "2026-11-20T10:00:00Z",
     "verificationMethod": "did:pkh:eip155:1:0xAbC…#blockchainAccountId",
     "proofPurpose": "assertionMethod", "disclosureRoot": "0x…", "proofValue": "z…"
@@ -131,12 +131,12 @@ SHA-256, then CIDv1 dag-json in base58btc. It is about 1 KB, under the ledger's 
 
 ### What bytes are signed
 
-**An eth key reuses the wallet core's suite unchanged** (`bitwrap-eip712-jcs-2026`, STANDARDS.md):
+**An eth key reuses the wallet core's suite unchanged** (`beatscript-eip712-jcs-2026`, STANDARDS.md):
 
 1. `proofConfig` = SHA-256(JCS(proof without `proofValue`, with the document's `@context`)).
 2. `document` = SHA-256(JCS(the credential without `proof`)).
 3. `digest` = the EIP-712 hash of `DataIntegrity(bytes32 proofConfig, bytes32 document)` in the domain
-   `{name: "bitwrap.io", version: "1", chainId: 1}`.
+   `{name: "beatscript.app", version: "2", chainId: 1}` (version 1 was the retired `bitwrap.io` domain).
 4. secp256k1 ECDSA with RFC 6979 and low-S; `proofValue` = `z` + base58btc(`r|s|v`). The page calls
    `eth_signTypedData_v4` with `typed_data_json()`.
 
@@ -252,7 +252,7 @@ leaves of it.
   (`anchor: {ref, inclusion}`).
 - **Who signed first** is decided by the anchored batch position plus the leaf index, never by `validFrom` or
   `received_at`.
-- **Revocation.** A `BitwrapRevocation` takes effect at its position in the log. Claims anchored before it stand;
+- **Revocation.** A `BeatScriptRevocation` takes effect at its position in the log. Claims anchored before it stand;
   later ones show as "revoked key".
 - **Membership.** A signer who is a member of the identity tree may add a `member` reference (an identity-log row,
   as chart claims do). It is left out of v1: the btw site has no member records, the ledger is not in this
@@ -293,7 +293,7 @@ leaves of it.
 - **Backdating or future-dating.** `validFrom` is self-asserted. Anything later than now + 300 s is refused, and
   `validFrom` is never used for ordering.
 - **A lost key.** Its claims stay valid. The user simply cannot sign as that identity again.
-- **A stolen key.** It is revoked with `BitwrapRevocation` (Phase 3). Until anchoring exists, a stolen key's new
+- **A stolen key.** It is revoked with `BeatScriptRevocation` (Phase 3). Until anchoring exists, a stolen key's new
   claims cannot be told apart by time, which is why Phase 3 matters.
 - **Free identities.** Spam is bounded by the per-account and per-address limits, one claim per issuer per CID and
   32 per CID. The page collapses third-party signers after the first three.
@@ -327,7 +327,8 @@ leaves of it.
 2. **Where verification runs.** Option A is a Go port pinned by `wallet.v1.json` plus a wasm build of djrust-wallet
    for the browser. Option B is a `btwd` subcommand on the server with vendored `@noble/curves` (MIT) in the
    browser. Recommend A: in the browser, the code that signs and verifies is the core itself.
-3. **The schema's home.** `bitwrap.io/schema/` beside the others, or `beatscript.app/schema/`?
+3. **The schema's home.** Settled 2026-12-08: `beatscript.app/schema/`, where the wallet's own schemas moved when
+   bitwrap.io was retired.
 4. **The uploads index.** Is it acceptable to keep the uploading account per CID (server-private, 0600) and to
    backfill it from the compose logs and the 30 days of access logs? Programs stored over MCP before the index will
    have no uploader.
