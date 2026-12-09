@@ -87,6 +87,12 @@ const POLISH_TITLE: &str = "Polish a mix";
 /// JSON-LD, llms.txt and the sitemap. Built in, like the polish page.
 /// Audio on a deck: stems and recordings as notation (docs/beatscript/audio.md, djlive::audio): `/docs/audio` and its markdown,
 /// listed in the docs index, its JSON-LD, llms.txt and the sitemap. Built in, like the polish page.
+/// Stems and ACE takes made on your own machine (docs/STEMS-AND-ACE.md): `/docs/stems-and-ace` and its markdown, listed in the docs
+/// index, its JSON-LD, llms.txt and the sitemap. Built in, like the audio page.
+const STEMS_ACE_MD: &str = include_str!("../../../docs/STEMS-AND-ACE.md");
+const STEMS_ACE_PATH: &str = "/docs/stems-and-ace";
+const STEMS_ACE_TITLE: &str = "Stems and ACE";
+const STEMS_ACE_BLURB: &str = "Make your own stems and ACE-Step takes on your own machine, with the licence of each piece checked, and play them in BeatScript: the hardware, the install steps from upstream, the folder a deck reads, a worked program, and what stays private.";
 const AUDIO_MD: &str = include_str!("../../../docs/beatscript/audio.md");
 const AUDIO_PATH: &str = "/docs/audio";
 const AUDIO_TITLE: &str = "Audio on a deck";
@@ -789,6 +795,7 @@ impl Docs {
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{FLIP_PATH}"), "name": FLIP_TITLE, "description": FLIP_BLURB, "url": format!("{p}{FLIP_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{FLIP_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{POLISH_PATH}"), "name": POLISH_TITLE, "description": POLISH_BLURB, "url": format!("{p}{POLISH_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{POLISH_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{AUDIO_PATH}"), "name": AUDIO_TITLE, "description": AUDIO_BLURB, "url": format!("{p}{AUDIO_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{AUDIO_PATH}.md"), "encodingFormat": "text/markdown"}}));
+        parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{STEMS_ACE_PATH}"), "name": STEMS_ACE_TITLE, "description": STEMS_ACE_BLURB, "url": format!("{p}{STEMS_ACE_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{STEMS_ACE_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{MARKS_PATH}"), "name": MARKS_TITLE, "description": MARKS_BLURB, "url": format!("{p}{MARKS_PATH}"), "about": [format!("{p}/ontology/ns#Draft"), format!("{p}/ontology/ns#Mark")], "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{MARKS_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{EMBED_PATH}"), "name": EMBED_TITLE, "description": EMBED_BLURB, "url": format!("{p}{EMBED_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{EMBED_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{SDK_PATH}"), "name": SDK_TITLE, "description": SDK_BLURB, "url": format!("{p}{SDK_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{SDK_PATH}.md"), "encodingFormat": "text/markdown"}, "about": {"@id": format!("{p}/ontology/concept/product-beatscript-sdk")}}));
@@ -817,6 +824,7 @@ impl Docs {
         b.push_str("<li><a href=\"/docs/flip\">Vocal flips</a>: a beat made around a vocal you provide, in its key and tempo (or sped up, or screwed), arranged around its phrases with phrase-end throws, stutters, washes and tape stops; the CC0 route on the formant voice</li>\n");
         b.push_str("<li><a href=\"/docs/polish\">Polish a mix</a>: the listen loop: check, listen, change one line, listen again with compare; what listen measures, the delivery targets, the order of fixes and the lines that make them</li>\n");
         b.push_str("<li><a href=\"/docs/audio\">Audio on a deck</a>: stems and recordings as notation: an audio value by content address, cue points that travel with the program, and a deck that plays it in a section with the stems it names</li>\n");
+        b.push_str("<li><a href=\"/docs/stems-and-ace\">Stems and ACE</a>: make your own stems and ACE-Step takes on your own machine (licences checked, hardware, install, the folder a deck reads), and play them from a program; generated audio stays private</li>\n");
         b.push_str("<li><a href=\"/docs/marks\">Drafts and marks</a>: what you built and the spots you marked while listening, shared by the web editor and the Android app through your account; a mark opens the editor at its bar</li>\n");
         b.push_str("<li><a href=\"/docs/embed\">Embed a program</a>: one embed config for every surface: the player and the studio (the editor as an MCP server inside a Claude artifact or any page), iframe, the &lt;beatscript-player&gt; element, oEmbed, link previews that play, a README card, Jupyter, VS Code, plain audio</li>\n");
         b.push_str("<li><a href=\"/docs/sdk\">Build your own</a>: what you can build on and how each part is versioned: the player and embed, the MCP server, the engine crates (and the FFI the apps use) and the language service outside the studio</li>\n");
@@ -878,6 +886,13 @@ impl Docs {
                 let r = render_markdown(RADIO_MD);
                 let nav = self.installed();
                 let html = shell(RADIO_TITLE, RADIO_BLURB, &format!("{}{RADIO_PATH}", self.public), "/docs/radio.md", "radio", &nav, &r.toc, &r.body);
+                Some(Answer::Body(HTML, Bytes::from(html), None, true))
+            }
+            "/docs/stems-and-ace.md" => body(MD, Some(STEMS_ACE_MD.to_string())),
+            "/docs/stems-and-ace" => {
+                let r = render_markdown(STEMS_ACE_MD);
+                let nav = self.installed();
+                let html = shell(STEMS_ACE_TITLE, STEMS_ACE_BLURB, &format!("{}{STEMS_ACE_PATH}", self.public), "/docs/stems-and-ace.md", "stems-and-ace", &nav, &r.toc, &r.body);
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
             "/docs/audio.md" => body(MD, Some(AUDIO_MD.to_string())),
@@ -1021,7 +1036,7 @@ impl Docs {
         matches!(
             path,
             "/llms.txt" | "/llms-full.txt" | "/docs/BEATSCRIPT.md" | "/docs/BTW.md" | "/docs/cheatsheet.md" | "/docs/api.md" | "/docs/assets/docs.css" | "/docs/assets/docs.js" | "/docs/" | "/docs/cheatsheet" | "/docs/language" | "/docs/api" | "/docs/arrange.md" | "/docs/arrange" | "/schema" | "/schema.jsonld" | "/schema.md" | "/docs/open-data" | "/docs/open-data.md" | "/grammar" | "/grammar.ebnf" | "/grammar.css" | "/lineage.css" | "/mcp.css" | "/authorship" | "/authorship.md" | "/phrasebook" | "/docs/found-phrases" | "/docs/found-phrases.md" | "/docs/forms" | "/docs/forms.md" | "/themes"
-                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/album" | "/docs/album.md" | "/docs/polish" | "/docs/polish.md" | "/docs/flip" | "/docs/flip.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md" | "/docs/audio" | "/docs/audio.md"
+                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/album" | "/docs/album.md" | "/docs/polish" | "/docs/polish.md" | "/docs/flip" | "/docs/flip.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md" | "/docs/audio" | "/docs/audio.md" | "/docs/stems-and-ace" | "/docs/stems-and-ace.md"
         )
     }
 
@@ -1056,6 +1071,7 @@ impl Docs {
         b.push_str(&format!("- [Vocal flips]({p}{FLIP_PATH}.md): a beat made around a vocal the user provides (their stems by content address, private; or typed lyrics on the formant voice, CC0) with the MCP `flip` tool or `beatscript flip`: the beat in the vocal's key and tempo, a half- or double-time grid, a club edit's lift or a 0.8x screw with the key shift computed, the phrases from `beatscript phrases`, phrase-end delay throws, stutters, washes and tape stops; how to choose the vocal and the style, the Camelot wheel (an adjacent key still rubs under a vocal), key lock or varispeed, hygiene and licensing ([page]({p}{FLIP_PATH}))\n"));
         b.push_str(&format!("- [Polish a mix]({p}{POLISH_PATH}.md): the loop for polishing a mix with the MCP `listen` tool: check, listen, change one line, listen again with `compare` (the previous version's CID or text: deltas, and the warnings fixed and introduced); what it measures per part and on the master (bands, centroid, width, correlation, crest; true peak, PLR, short-term max, loudness range), clashes between parts, delivery `targets` (streaming -14 LUFS / -1 dBTP, apple, broadcast, club), the order of fixes (not heard, clipping, clashes, balance, loudness, width) and the lines that make each one (`level`, `vel=`, `mix {{ B eq low -6 }}`, `duck B under A.kick 6db`, `filter hp`, `drive`), and what the language cannot do yet ([page]({p}{POLISH_PATH}))\n"));
         b.push_str(&format!("- [Audio on a deck]({p}{AUDIO_PATH}.md): stems and recordings as notation: `let eden = stems \"sha256:…\" bpm 133.47 key dm` (an audio value, by content address only, private unless licensed), `cue eden.verse at 86.077s` (cue points that travel with the program), `deck A: eden vocals @verse` in a section (the deck plays it from the section's first bar with the stems it names, rests where nothing names it), lowered to the booth's deck calls ([page]({p}{AUDIO_PATH}))\n"));
+        b.push_str(&format!("- [Stems and ACE]({p}{STEMS_ACE_PATH}.md): make your own stems and ACE-Step takes on your own machine and play them in a program: what they are, the licence of each model and splitter read from its own repository or model card (ACE-Step is MIT; the common splitters' weights are unclear or non-commercial, so none is recommended), the hardware, the upstream install steps, the folder of four WAVs a deck reads, a worked `stems` program, and why generated and third-party audio stay private ([page]({p}{STEMS_ACE_PATH}))\n"));
         b.push_str(&format!("- [Drafts and marks]({p}{MARKS_PATH}.md): the listening prototyper's library: drafts (the programs you built, one per title, newest first) and marks (the heart, Mark this: a program CID with the bar and beat that sounded, when, the source and from where), kept by your account for the web editor and the Android app (`POST {p}/api/marks/sync`, offline first, Creative Commons programs only: a private program's stay on its device); a mark opens `{p}/?cid=<cid>#bar=<bar>`; the MCP `marks` tool reads them ([page]({p}{MARKS_PATH}))\n"));
         b.push_str(&format!("- [Embed a program]({p}{EMBED_PATH}.md): one embed config ({p}/embed-config.schema.json) for every surface: <beatscript-track> and <beatscript-studio> (the editor as an MCP server inside a Claude artifact or any page: check, fmt, expand, generate, share and the rest offline, compose and store through the artifact's capabilities), an iframe of {p}/embed/<CID> (?compact=1, ?theme=light), the <beatscript-player cid=…> element ({p}/embed.js), oEmbed ({p}/oembed?url=<a /p/ or /c/ link>&format=json), /c/<CID> cards that play (twitter:player, og:audio), a README card ({p}/card/<CID>.svg), Jupyter, VS Code, Obsidian, and the rendered audio ({p}/api/render/<CID>?format=opus); per target, whether the engine runs and what it gets instead; the MCP embed tool writes each one ([page]({p}{EMBED_PATH}))\n"));
         b.push_str(&format!("- [Build your own]({p}{SDK_PATH}.md): the supported surfaces and how each is versioned (the language and its CIDs, the JSON reports, the embed config, the npm player and studio pinned by exact version and SRI, the MCP server and HTTP API, the ontology release, the engine crates as a git dependency pinned by rev); MIT code, CC0 programs and output; the engine crates for native builders (djlive, beatscript-api, beatscriptls, djengine, djhost and its features audio, sf2, midi, decode, network, off by default) and the UniFFI crate the Android and iPad apps use; check, fmt, expand and highlight outside the studio: the `beatscript` CLI, `beatscript lsp`, the MCP, `<beatscript-studio>`'s tools, the wasm module's exports, Rust and HTTP ([page]({p}{SDK_PATH}))\n"));
@@ -1694,6 +1710,32 @@ mod tests {
             assert!(AUDIO_MD.contains(said), "the page does not say {said}");
         }
         assert!(!AUDIO_MD.contains("1b11ca92"), "a private asset's address");
+    }
+
+    /// One doc (docs/STEMS-AND-ACE.md), many views: the page and its markdown, the docs index and its JSON-LD, llms.txt and the
+    /// sitemap, with no inline style; it names the licences it checked and carries nothing private.
+    #[test]
+    fn the_stems_and_ace_page_is_one_doc_in_many_views() {
+        let d = Docs::new(None, None, "https://beatscript.app");
+        let ex = Examples { list: Vec::new(), text: HashMap::new() };
+        let Some(Answer::Body(ct, b, _, _)) = d.answer(STEMS_ACE_PATH, &ex) else { panic!("{STEMS_ACE_PATH} is not served") };
+        assert!(ct.starts_with("text/html"));
+        let html = String::from_utf8_lossy(&b);
+        assert!(inline_styles(&html).is_empty(), "{:?}", inline_styles(&html));
+        assert!(html.contains("<link rel=\"canonical\" href=\"https://beatscript.app/docs/stems-and-ace\">"));
+        assert!(d.is_route("/docs/stems-and-ace") && d.is_route("/docs/stems-and-ace.md"));
+        assert!(beatscript_serve::opendata::sitemap("https://beatscript.app", &[]).contains("<loc>https://beatscript.app/docs/stems-and-ace</loc>"));
+        let l = d.llms_txt(&ex);
+        assert!(l.contains("https://beatscript.app/docs/stems-and-ace.md"), "llms.txt lacks the stems and ACE page");
+        let index = String::from_utf8_lossy(&d.render_index()).to_string();
+        assert!(index.contains("<a href=\"/docs/stems-and-ace\">Stems and ACE</a>") && index.contains("\"@id\":\"https://beatscript.app/docs/stems-and-ace\""));
+        for said in ["ACE-Step 1.5 code", "Qwen3-Embedding-0.6B", "the license of the weights is not clear", "gentij/htdemucs-ort", "NOTES.txt", "use restricted", "beatscript phrases", "Unverified"] {
+            assert!(STEMS_ACE_MD.contains(said), "the page does not say {said}");
+        }
+        // docs only, and nothing private: no machine paths, host names, private repository names or the home booth
+        for private in ["/Users/", "/home/", "vevr", "booth", "val-gate", "valoper", "workbit", "djapp", "djtools", "myork"] {
+            assert!(!STEMS_ACE_MD.to_lowercase().contains(private), "the page names {private}");
+        }
     }
 
     /// One doc (docs/beatscript/polish.md), many views: the page and its markdown, the docs index and its JSON-LD, llms.txt and the

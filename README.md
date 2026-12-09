@@ -69,6 +69,14 @@ It says which surfaces are supported and how each is versioned: the player and e
 as a git dependency pinned by rev (with the FFI the Android and iPad apps use), and the language service outside the
 studio.
 
+## Stems and ACE
+
+To make your own stems and ACE-Step takes on your own machine and play them from a program, see
+[`docs/STEMS-AND-ACE.md`](docs/STEMS-AND-ACE.md), served at
+[beatscript.app/docs/stems-and-ace](https://beatscript.app/docs/stems-and-ace). It covers the licence of each model and
+splitter (read from its own repository), the hardware, the upstream install steps, the folder a deck reads, a worked
+program, and why generated and third-party audio stay private. It is docs only: BeatScript publishes no tool that makes them.
+
 ## Deploy
 
 `deploy/deploy.sh all` builds the wasm, beatscript-serve and the docs from one commit on `main`, checks that commit out on
