@@ -1211,12 +1211,23 @@ pub fn generate(req: &GenRequest) -> Result<Generated, String> {
         return Err(format!("bpm {bpm} is out of range (40..300)"));
     }
     let st = style(&genre);
-    let key = if req.key.trim().is_empty() {
+    let home = {
         let pc = def.root_note.rem_euclid(12);
         let mode = if st.home.is_empty() { table_mode(&def.scale_name) } else { st.home };
         make_key(pc, mode, false).expect("a table mode is a mode")
+    };
+    let key = if req.key.trim().is_empty() {
+        home
     } else {
-        parse_key(&req.key).ok_or_else(|| format!("{:?} is not a key (write am, c, f#m, d:dorian)", req.key))?
+        let asked = parse_key(&req.key).ok_or_else(|| format!("{:?} is not a key (write am, c, f#m, d:dorian)", req.key))?;
+        // The key line the genre's home key prints, asked for, is the home key, hook and all: a pentatonic or blues home
+        // prints the seven-note key it comes from (`key c`), and a program made again from its own `key` line (the
+        // phone's next seed) must be the same program.
+        if asked.pc == home.pc && asked.mode == home.mode && asked.text == home.text {
+            home
+        } else {
+            asked
+        }
     };
     let swing = (def.swing / 100.0).clamp(0.0, 0.6);
     let mut rng = Rng(Mulberry32::new(sv as f64));

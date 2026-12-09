@@ -18,6 +18,12 @@
 - Header lines only: no CID, pin or golden moves (`cid_pins.rs` writes every state, an SPDX id and the distribution line into
   every pinned program).
 
+### An explicit key that is the genre's own makes the same program (2026-12-09)
+- **`generate` with `key=` the key a program prints** now makes that same program. A genre whose home key is pentatonic or
+  blues (ambient) prints it as the seven-note key it comes from (`key c`), and asking for `key=c` lost the five-note hook, so
+  a program made again from its own `key` line (the phone's next seed) came out with a different melody. Only seeded@5 with
+  that explicit key changes; every pinned CID, golden and stored program is unchanged.
+
 ### A mark set apart from its step is said at the mark (2026-12-08)
 - **`a1! ^`, `a1 !`, `a1 ?0.3`** (a step's slide, accent or chance with a space before it, at the start of a pattern or after a
   rest too) is now an error at the mark that says how to glue it: "`^` must touch the step before it: write `a1!^`". Before, it
