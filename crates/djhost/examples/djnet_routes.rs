@@ -46,7 +46,7 @@ fn main() {
                 Arc::new(|_m: &str, _p: &JsonValue| Ok(JsonValue::Null)),
             )
             .unwrap_or_else(|e| panic!("{e}"));
-            println!("serving djnet on :{port} (id {}), advertising:", h.id);
+            println!("serving djnet on :{port} (id {}, pairing code {}), advertising:", h.id, h.pair_code());
             for r in h.routes() {
                 println!("  {:<8} {}", r.kind.label(), r.spec());
             }

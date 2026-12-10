@@ -203,3 +203,48 @@ fn the_link_learns_the_routes_and_falls_through_to_the_one_that_answers() {
     assert!(h.peers().iter().all(|p| p.name == "phone"), "{:?}", h.peers().iter().map(|p| &p.name).collect::<Vec<_>>());
     let _ = std::fs::remove_dir_all(tmp);
 }
+
+/// When the connection drops, the reconnect probes the routes again (it does not retry the
+/// route that was in use first): the host is back on its LAN route, which comes first.
+#[test]
+fn a_dropped_connection_reprobes_and_takes_the_route_that_answers_first() {
+    use djhost::net::{Route, RouteKind};
+    let tmp = std::env::temp_dir().join(format!("djnet-drop-{}", std::process::id()));
+    let (lan, vpn) = (free_port(), free_port());
+    let advertise = vec![Route::new(RouteKind::Lan, "127.0.0.1", lan), Route::new(RouteKind::Vpn, "127.0.0.1", vpn)];
+    let start = |port: u16| {
+        Host::start(
+            HostConfig {
+                bind: format!("127.0.0.1:{port}").parse().unwrap(),
+                name: "desk".into(),
+                app: "test/1".into(),
+                trust: Trust::Code,
+                store: Store::open(Some(tmp.join("host.json"))), // the same id and tokens on both
+                caps: vec!["clock".into()],
+                strip: "Phone".into(),
+                advertise: Some(advertise.clone()),
+            },
+            handler(Arc::new(Mutex::new(Vec::new()))),
+        )
+        .unwrap()
+    };
+    // away: only the VPN route answers
+    let away = start(vpn);
+    let link = Link::start(Me { name: "phone".into(), app: "test/1".into() }, Store::open(Some(tmp.join("peer.json"))), Box::new(|| None));
+    link.connect_spec(&format!("127.0.0.1:{vpn}"), Some(away.pair_code()));
+    wait_for(&link, "connected");
+    assert_eq!(link.status().addr.unwrap().port(), vpn);
+
+    // home again: the LAN route answers, then the VPN one goes (the connection drops)
+    let _home = start(lan);
+    drop(away);
+    let t0 = Instant::now();
+    while !(link.status().state == "connected" && link.status().addr.map(|a| a.port()) == Some(lan)) {
+        assert!(t0.elapsed() < Duration::from_secs(8), "{:?}", link.status());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let log = link.status().log;
+    assert!(!log.iter().any(|l| l.starts_with(&format!("✗ 127.0.0.1:{vpn}"))), "retried the dead route first: {log:?}");
+    assert!(log.iter().any(|l| l.starts_with(&format!("route: Home LAN 127.0.0.1:{lan}"))), "{log:?}");
+    let _ = std::fs::remove_dir_all(tmp);
+}

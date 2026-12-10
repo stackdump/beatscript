@@ -451,7 +451,7 @@ fn note(sh: &LinkShared, line: String) {
 const BACKOFF: [u64; 4] = [500, 1000, 2000, 4000];
 
 /// The candidates for `t` and the first that answers in order (net::route::probe).
-fn pick(sh: &LinkShared, t: &Target) -> (Vec<Route>, Result<route::Probed, Vec<String>>) {
+fn pick(sh: &LinkShared, t: &Target) -> (Vec<Route>, bool, Result<route::Probed, Vec<String>>) {
     let known = sh
         .store
         .lock()
@@ -462,10 +462,20 @@ fn pick(sh: &LinkShared, t: &Target) -> (Vec<Route>, Result<route::Probed, Vec<S
         })
         .unwrap_or_default();
     let cands = route::candidates(Some(&t.spec), &known);
+    // nothing known yet: the kind of what was asked for is a guess until the host's hello says
+    let guessed = known.is_empty();
     let want = t.host_id.clone();
     let check: Arc<route::Check> = Arc::new(move |r: &Route, to: Duration| route::check_hello(r, to, want.as_deref()));
     let r = route::probe(&cands, check);
-    (cands, r)
+    (cands, guessed, r)
+}
+
+fn route_name(p: &route::Probed, guessed: bool) -> String {
+    if guessed {
+        p.route.spec()
+    } else {
+        format!("{} {}", p.route.kind.label(), p.route.spec())
+    }
 }
 
 fn set_target(sh: &LinkShared, f: impl FnOnce(&mut Target)) {
@@ -487,7 +497,7 @@ fn run(sh: Arc<LinkShared>) {
             next_try = Instant::now();
         }
         let target = sh.target.lock().ok().and_then(|t| t.clone());
-        let Some(t) = target else {
+        let Some(mut t) = target else {
             had_conn = false;
             std::thread::sleep(Duration::from_millis(100));
             continue;
@@ -498,6 +508,7 @@ fn run(sh: Arc<LinkShared>) {
                 // the connection was lost, or the network changed: the route in use may be gone
                 had_conn = false;
                 set_target(&sh, |t| t.active = None);
+                t.active = None; // this pass too, not only the next
             }
             let blocked = sh.status.lock().map(|s| matches!(s.state.as_str(), "unpaired" | "refused")).unwrap_or(false);
             if blocked || Instant::now() < next_try {
@@ -507,13 +518,13 @@ fn run(sh: Arc<LinkShared>) {
             let (r, addr) = match t.active.clone() {
                 Some(a) => a,
                 None => {
-                    let (cands, got) = pick(&sh, &t);
+                    let (cands, guessed, got) = pick(&sh, &t);
                     if let Ok(mut s) = sh.status.lock() {
                         s.routes = cands.iter().map(|c| format!("{} {}", c.kind.name(), c.spec())).collect();
                     }
                     match got {
                         Ok(p) => {
-                            note(&sh, format!("route: {} {} answered in {} ms", p.route.kind.label(), p.route.spec(), p.took.as_millis()));
+                            note(&sh, format!("route: {} answered in {} ms", route_name(&p, guessed), p.took.as_millis()));
                             set_target(&sh, |t| t.active = Some((p.route.clone(), p.addr)));
                             (p.route, p.addr)
                         }
@@ -588,14 +599,14 @@ fn run(sh: Arc<LinkShared>) {
         if sh.reprobe.swap(false, Ordering::SeqCst) {
             // connected, and the network changed: move if a better route answers now (home
             // came back), or if the one in use is gone
-            let (cands, got) = pick(&sh, &t);
+            let (cands, guessed, got) = pick(&sh, &t);
             if let Ok(mut s) = sh.status.lock() {
                 s.routes = cands.iter().map(|c| format!("{} {}", c.kind.name(), c.spec())).collect();
             }
             let now = t.active.as_ref().map(|a| a.1);
             match got {
                 Ok(p) if Some(p.addr) != now => {
-                    note(&sh, format!("network changed: moving to {} {}", p.route.kind.label(), p.route.spec()));
+                    note(&sh, format!("network changed: moving to {}", route_name(&p, guessed)));
                     set_target(&sh, |t| t.active = Some((p.route.clone(), p.addr)));
                     if let Ok(mut g) = sh.conn.lock() {
                         *g = None;
@@ -608,7 +619,7 @@ fn run(sh: Arc<LinkShared>) {
                     next_try = Instant::now();
                     continue;
                 }
-                Ok(p) => note(&sh, format!("network changed: still {}", p.route.kind.label())),
+                Ok(p) => note(&sh, format!("network changed: still {}", if guessed { p.route.spec() } else { p.route.kind.label().to_string() })),
                 Err(_) => note(&sh, "network changed: no route answers a probe now; keeping the connection while it lasts".into()),
             }
         }
