@@ -98,5 +98,15 @@ $0.09/GB egress) are options for Matt; neither is needed now.
 
 - Generate the key on the Mac (`bin/track share --keygen`, djtools) and pass its public half as
   `-publisher-key <hex>` (or leave it unset: publishing stays off).
-- nginx: the audio PUT needs `client_max_body_size` raised for `location /api/publish/audio/` only (for example
-  `200m`); the rest of the site keeps its limit.
+  On pflow.dev put it in the service's env file as `BEATSCRIPT_PUBLISHER_KEY=<hex>`
+  (`~/.env-services/beatscript`, a link to `btw-bitwrap`), not on the command line: `deploy/deploy.sh` rewrites the
+  `~/services` CMD from a fixed template on every deploy, so an added flag would be dropped by the next one. The caps
+  read the same way (`BEATSCRIPT_TRACKS_MAX_FILE_MB`, `BEATSCRIPT_TRACKS_MAX_MB`, `BEATSCRIPT_TRACKS` for the
+  directory); unset, they are 200, 10240 and `<data>/tracks`.
+- nginx: the beatscript.app vhost sets `client_max_body_size 64k` server-wide, so two locations need their own
+  limit, and nothing else changes:
+  - `location = /api/publish`: `1m`, the server's own bundle cap (`MAX_BUNDLE`). A bundle with a long lineage passes
+    64 KB, and nginx would answer 413 before the server saw it.
+  - `location /api/publish/audio/`: `200m` (`-tracks-max-file-mb`), with `proxy_request_buffering off` so the body
+    streams to the server (which reads no byte before the signature check) instead of spooling to nginx's temp
+    files, and send/read timeouts long enough for a slow upload.
