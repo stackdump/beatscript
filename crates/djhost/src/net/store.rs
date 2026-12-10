@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use djengine::json::{JsonObject, JsonValue};
 
+use super::route::{self, Route};
 use crate::stores::{read_json, write_atomic};
 
 /// A side this one has paired with.
@@ -16,6 +17,9 @@ pub struct Paired {
     pub token: String,
     /// Unix seconds.
     pub added: f64,
+    /// The ways to reach it, as it last advertised them (net::route): its LAN name and
+    /// last-known LAN addresses, its VPN addresses. A peer's store only.
+    pub routes: Vec<Route>,
 }
 
 #[derive(Clone, Debug)]
@@ -53,6 +57,7 @@ impl Store {
                             name: s("name").unwrap_or_default(),
                             token: s("token")?,
                             added: p.get("added").and_then(JsonValue::as_f64).unwrap_or(0.0),
+                            routes: route::routes_from_json(p.get("routes")),
                         })
                     })
                     .collect()
@@ -74,8 +79,9 @@ impl Store {
         self.paired.iter().find(|p| p.id == id).map(|p| p.token.as_str())
     }
 
-    /// Keep `token` for `id` (replacing one it had).
+    /// Keep `token` for `id` (replacing one it had; its routes are kept).
     pub fn put(&mut self, id: &str, name: &str, token: &str) {
+        let routes = self.paired.iter().find(|p| p.id == id).map(|p| p.routes.clone()).unwrap_or_default();
         self.paired.retain(|p| p.id != id);
         self.paired.push(Paired {
             id: id.into(),
@@ -84,8 +90,26 @@ impl Store {
             added: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0.0, |d| d.as_secs() as f64),
+            routes,
         });
         let _ = self.save();
+    }
+
+    /// Keep what `id` advertised (an empty list keeps what was known). Saved only on a change.
+    pub fn set_routes(&mut self, id: &str, routes: &[Route]) {
+        let Some(p) = self.paired.iter_mut().find(|p| p.id == id) else { return };
+        if routes.is_empty() || p.routes == routes {
+            return;
+        }
+        p.routes = routes.to_vec();
+        let _ = self.save();
+    }
+
+    /// The paired side reached at `host` (an address or name it advertised), or with that id.
+    pub fn find(&self, host: &str) -> Option<&Paired> {
+        self.paired
+            .iter()
+            .find(|p| p.id == host || p.routes.iter().any(|r| r.host.eq_ignore_ascii_case(host)))
     }
 
     /// Forget `id` (`all`: every side). How many went.
@@ -114,6 +138,7 @@ impl Store {
                     ("name", JsonValue::str(p.name.clone())),
                     ("token", JsonValue::str(p.token.clone())),
                     ("added", JsonValue::from(p.added)),
+                    ("routes", route::routes_to_json(&p.routes)),
                 ]))
             })
             .collect();
@@ -144,6 +169,13 @@ mod tests {
         let b = Store::open(Some(path.clone()));
         assert_eq!(a.id, b.id);
         assert_eq!(b.token_of("peer1"), Some("tok"));
+        let r = vec![Route::new(route::Kind::Lan, "studio.local", 8795), Route::new(route::Kind::Vpn, "10.9.0.3", 8795)];
+        a.set_routes("peer1", &r);
+        a.put("peer1", "Pixel", "tok2"); // a new pairing keeps the routes
+        let b = Store::open(Some(path.clone()));
+        assert_eq!(b.find("10.9.0.3").map(|p| p.token.as_str()), Some("tok2"));
+        assert_eq!(b.find("STUDIO.local").map(|p| p.routes.clone()), Some(r));
+        assert!(b.find("192.0.2.1").is_none());
         let mut b = b;
         assert_eq!(b.forget("Pixel"), 1);
         assert!(Store::open(Some(path)).token_of("peer1").is_none());

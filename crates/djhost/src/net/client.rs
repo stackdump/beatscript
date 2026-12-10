@@ -12,6 +12,7 @@ use djengine::json::{JsonObject, JsonValue};
 
 use super::clock::{mono_ns, BeatFit, BeatPoint, Exchange, OffsetEstimator};
 use super::proto::{self, NetError, DEFAULT_PORT, MIN_VERSION, PROTO, VERSION};
+use super::route::{self, Kind, Route};
 use super::store::Store;
 
 /// Who this peer is.
@@ -34,6 +35,11 @@ pub struct Hello {
     pub trust: String,
     /// The desktop's input strip the stream plays on.
     pub strip: String,
+    /// The route this connection came in on, as the host sees it: `lan`, `vpn`, `local` ("" from
+    /// a host before routes).
+    pub via: String,
+    /// The ways the host can be reached (net::route), as it advertises them.
+    pub routes: Vec<Route>,
 }
 
 /// `host[:port]` (the default port when none), resolved.
@@ -154,6 +160,8 @@ impl Conn {
             paired: h.get("paired").and_then(JsonValue::as_bool).unwrap_or(false),
             trust: s("trust"),
             strip: s("strip"),
+            via: s("via"),
+            routes: route::routes_from_json(h.get("routes")),
         };
         if hello.paired {
             return Ok((c, hello));
@@ -230,6 +238,10 @@ pub struct LinkStatus {
     /// idle, connecting, connected, reconnecting, unpaired, refused.
     pub state: String,
     pub addr: Option<SocketAddr>,
+    /// The route in use: `lan` (Home LAN), `vpn` or `local`; None while there is none.
+    pub route: Option<String>,
+    /// The candidates the last probe tried, in order: `lan studio.local:8795`, `vpn 10.9.0.3:8795`.
+    pub routes: Vec<String>,
     pub hello: Option<Hello>,
     pub error: Option<String>,
     /// host clock − this clock, ns; the round trip of the best exchange; their spread.
@@ -249,7 +261,7 @@ struct LinkShared {
     stop: AtomicBool,
     me: Me,
     store: Mutex<Store>,
-    target: Mutex<Option<(SocketAddr, Option<String>)>>,
+    target: Mutex<Option<Target>>,
     conn: Mutex<Option<Conn>>,
     status: Mutex<LinkStatus>,
     est: Mutex<OffsetEstimator>,
@@ -257,6 +269,21 @@ struct LinkShared {
     mine: Box<ClockFn>,
     /// Bumped by `connect`: wakes the thread and resets the backoff.
     kick: AtomicBool,
+    /// Set by `reprobe`: the network changed, check which route answers now.
+    reprobe: AtomicBool,
+}
+
+/// What the link is to reach.
+#[derive(Clone, Debug)]
+struct Target {
+    /// What was asked for: `host[:port]`, an address found on the Wi-Fi or typed.
+    spec: String,
+    /// The pairing code, until it has been used.
+    code: Option<String>,
+    /// The host's id, once known (from the store, or its hello): a probe only accepts it.
+    host_id: Option<String>,
+    /// The route that answered last, kept while it works.
+    active: Option<(Route, SocketAddr)>,
 }
 
 /// A peer's managed connection to one host.
@@ -281,6 +308,7 @@ impl Link {
             fit: Mutex::new(BeatFit::default()),
             mine,
             kick: AtomicBool::new(false),
+            reprobe: AtomicBool::new(false),
         });
         let sh = shared.clone();
         let _ = std::thread::Builder::new()
@@ -291,8 +319,19 @@ impl Link {
 
     /// Connect to `addr` (pairing with `code` if it is new); replaces any other host.
     pub fn connect(&self, addr: SocketAddr, code: Option<String>) {
+        self.connect_spec(&addr.to_string(), code);
+    }
+
+    /// Connect to the host at `spec` (`ip`, `ip:port`, `name[:port]`), pairing with `code` if it
+    /// is new; replaces any other host. When the store knows the host (by an address it
+    /// advertised), every route it advertised is a candidate too, and the first that answers in
+    /// the rule's order is used (net::route): the home LAN by name, then by its last-known
+    /// address, then the VPN. Names are resolved on the link's thread, never the caller's.
+    pub fn connect_spec(&self, spec: &str, code: Option<String>) {
+        let (host, _) = route::split_spec(spec);
+        let host_id = self.shared.store.lock().ok().and_then(|st| st.find(&host).map(|p| p.id.clone()));
         if let Ok(mut t) = self.shared.target.lock() {
-            *t = Some((addr, code));
+            *t = Some(Target { spec: spec.trim().to_string(), code, host_id, active: None });
         }
         if let Ok(mut c) = self.shared.conn.lock() {
             *c = None;
@@ -300,9 +339,17 @@ impl Link {
         self.reset_clock();
         self.set(|s| {
             s.state = "connecting".into();
-            s.addr = Some(addr);
+            s.addr = spec.trim().parse().ok();
+            s.route = None;
             s.error = None;
         });
+        self.shared.kick.store(true, Ordering::SeqCst);
+    }
+
+    /// The network changed (Wi-Fi joined or left, a VPN up or down): check which route answers
+    /// now, and move to it if it is not the one in use. Returns at once.
+    pub fn reprobe(&self) {
+        self.shared.reprobe.store(true, Ordering::SeqCst);
         self.shared.kick.store(true, Ordering::SeqCst);
     }
 
@@ -359,6 +406,7 @@ impl Link {
                 drop(g);
                 self.set(|s| {
                     s.state = "reconnecting".into();
+                    s.route = None;
                     s.error = Some(e.message.clone());
                 });
             }
@@ -402,42 +450,109 @@ fn note(sh: &LinkShared, line: String) {
 
 const BACKOFF: [u64; 4] = [500, 1000, 2000, 4000];
 
+/// The candidates for `t` and the first that answers in order (net::route::probe).
+fn pick(sh: &LinkShared, t: &Target) -> (Vec<Route>, Result<route::Probed, Vec<String>>) {
+    let known = sh
+        .store
+        .lock()
+        .ok()
+        .and_then(|st| {
+            let by_id = t.host_id.as_deref().and_then(|id| st.find(id));
+            by_id.or_else(|| st.find(&route::split_spec(&t.spec).0)).map(|p| p.routes.clone())
+        })
+        .unwrap_or_default();
+    let cands = route::candidates(Some(&t.spec), &known);
+    let want = t.host_id.clone();
+    let check: Arc<route::Check> = Arc::new(move |r: &Route, to: Duration| route::check_hello(r, to, want.as_deref()));
+    let r = route::probe(&cands, check);
+    (cands, r)
+}
+
+fn set_target(sh: &LinkShared, f: impl FnOnce(&mut Target)) {
+    if let Ok(mut t) = sh.target.lock() {
+        if let Some(t) = t.as_mut() {
+            f(t);
+        }
+    }
+}
+
 fn run(sh: Arc<LinkShared>) {
     let mut fails = 0usize;
     let mut next_try = Instant::now();
     let mut next_ping = Instant::now();
+    let mut had_conn = false;
     while !sh.stop.load(Ordering::SeqCst) {
         if sh.kick.swap(false, Ordering::SeqCst) {
             fails = 0;
             next_try = Instant::now();
         }
         let target = sh.target.lock().ok().and_then(|t| t.clone());
-        let Some((addr, code)) = target else {
+        let Some(t) = target else {
+            had_conn = false;
             std::thread::sleep(Duration::from_millis(100));
             continue;
         };
         let connected = sh.conn.lock().map(|c| c.is_some()).unwrap_or(false);
         if !connected {
+            if had_conn || sh.reprobe.swap(false, Ordering::SeqCst) {
+                // the connection was lost, or the network changed: the route in use may be gone
+                had_conn = false;
+                set_target(&sh, |t| t.active = None);
+            }
             let blocked = sh.status.lock().map(|s| matches!(s.state.as_str(), "unpaired" | "refused")).unwrap_or(false);
             if blocked || Instant::now() < next_try {
                 std::thread::sleep(Duration::from_millis(50));
                 continue;
             }
-            match Conn::open(addr, &sh.me, &sh.store, code.as_deref()) {
-                Ok((c, hello)) => {
-                    fails = 0;
-                    note(&sh, format!("connected to {} ({addr}), djnet v{}", hello.name, hello.version));
-                    if let Ok(mut t) = sh.target.lock() {
-                        // the code was used: a reconnect authenticates by token
-                        if let Some(t) = t.as_mut() {
-                            t.1 = None;
+            let (r, addr) = match t.active.clone() {
+                Some(a) => a,
+                None => {
+                    let (cands, got) = pick(&sh, &t);
+                    if let Ok(mut s) = sh.status.lock() {
+                        s.routes = cands.iter().map(|c| format!("{} {}", c.kind.name(), c.spec())).collect();
+                    }
+                    match got {
+                        Ok(p) => {
+                            note(&sh, format!("route: {} {} answered in {} ms", p.route.kind.label(), p.route.spec(), p.took.as_millis()));
+                            set_target(&sh, |t| t.active = Some((p.route.clone(), p.addr)));
+                            (p.route, p.addr)
+                        }
+                        Err(errs) => {
+                            note(&sh, format!("✗ no route answers: {}", errs.join("; ")));
+                            if let Ok(mut s) = sh.status.lock() {
+                                s.state = "reconnecting".into();
+                                s.route = None;
+                                s.error = Some(format!("the desktop doesn't answer on any route ({})", errs.join("; ")));
+                            }
+                            next_try = Instant::now() + Duration::from_millis(BACKOFF[fails.min(BACKOFF.len() - 1)]);
+                            fails += 1;
+                            continue;
                         }
                     }
+                }
+            };
+            match Conn::open(addr, &sh.me, &sh.store, t.code.as_deref()) {
+                Ok((c, hello)) => {
+                    fails = 0;
+                    had_conn = true;
+                    // the host says which route we came in on; else the advertised kind
+                    let via = Kind::parse(&hello.via).unwrap_or(r.kind);
+                    note(&sh, format!("connected to {} ({addr}) via {}, djnet v{}", hello.name, via.label(), hello.version));
+                    if let Ok(mut st) = sh.store.lock() {
+                        st.set_routes(&hello.id, &hello.routes);
+                    }
+                    // the code was used: a reconnect authenticates by token
+                    set_target(&sh, |t| {
+                        t.code = None;
+                        t.host_id = Some(hello.id.clone());
+                    });
                     if let Ok(mut g) = sh.conn.lock() {
                         *g = Some(c);
                     }
                     if let Ok(mut s) = sh.status.lock() {
                         s.state = "connected".into();
+                        s.addr = Some(addr);
+                        s.route = Some(via.name().into());
                         s.hello = Some(hello);
                         s.error = None;
                     }
@@ -453,9 +568,15 @@ fn run(sh: Arc<LinkShared>) {
                         "version" | "forbidden" => "refused",
                         _ => "reconnecting",
                     };
+                    if state == "reconnecting" {
+                        // the route answered the probe but not now: probe again next time
+                        set_target(&sh, |t| t.active = None);
+                    }
                     note(&sh, format!("✗ {addr}: {}", e.message));
                     if let Ok(mut s) = sh.status.lock() {
                         s.state = state.into();
+                        s.addr = Some(addr);
+                        s.route = None;
                         s.error = Some(e.message);
                     }
                     next_try = Instant::now() + Duration::from_millis(BACKOFF[fails.min(BACKOFF.len() - 1)]);
@@ -463,6 +584,33 @@ fn run(sh: Arc<LinkShared>) {
                 }
             }
             continue;
+        }
+        if sh.reprobe.swap(false, Ordering::SeqCst) {
+            // connected, and the network changed: move if a better route answers now (home
+            // came back), or if the one in use is gone
+            let (cands, got) = pick(&sh, &t);
+            if let Ok(mut s) = sh.status.lock() {
+                s.routes = cands.iter().map(|c| format!("{} {}", c.kind.name(), c.spec())).collect();
+            }
+            let now = t.active.as_ref().map(|a| a.1);
+            match got {
+                Ok(p) if Some(p.addr) != now => {
+                    note(&sh, format!("network changed: moving to {} {}", p.route.kind.label(), p.route.spec()));
+                    set_target(&sh, |t| t.active = Some((p.route.clone(), p.addr)));
+                    if let Ok(mut g) = sh.conn.lock() {
+                        *g = None;
+                    }
+                    had_conn = false;
+                    if let Ok(mut s) = sh.status.lock() {
+                        s.state = "reconnecting".into();
+                        s.route = None;
+                    }
+                    next_try = Instant::now();
+                    continue;
+                }
+                Ok(p) => note(&sh, format!("network changed: still {}", p.route.kind.label())),
+                Err(_) => note(&sh, "network changed: no route answers a probe now; keeping the connection while it lasts".into()),
+            }
         }
         if Instant::now() >= next_ping {
             ping(&sh);
@@ -512,6 +660,7 @@ fn ping(sh: &LinkShared) {
             note(sh, format!("✗ clock: {}", e.message));
             if let Ok(mut s) = sh.status.lock() {
                 s.state = "reconnecting".into();
+                s.route = None;
                 s.error = Some(e.message);
             }
         }
