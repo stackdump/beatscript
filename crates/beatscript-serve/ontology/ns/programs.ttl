@@ -1,0 +1,55 @@
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+@prefix ns:    <https://beatscript.app/ontology/ns#> .
+@prefix genre: <https://beatscript.app/ontology/genre/> .
+@prefix scale: <https://beatscript.app/ontology/scale/> .
+@prefix program: <https://beatscript.app/ontology/program/> .
+@prefix concept: <https://beatscript.app/ontology/concept/> .
+@prefix prov:  <http://www.w3.org/ns/prov#> .
+
+# Example BeatScript programs: five hand-written pieces, carried from the bitwrap ontology (0.7.1, its example CIDs
+# checked against their texts) and written here since BeatScript ontology 0.5.0. Each is an ns:Program with its genre, tempo
+# and key, and its program CID where its text is known. The genre links are the editor's judgment
+# (acid-rave sits between house and techno, so it names both). Camelot codes follow the standard wheel.
+# All five are BeatScript 1 programs (written when the language was called btw). A program's BeatScript 2
+# upgrade is a second program with its own CID, prov:wasRevisionOf this one: never a second
+# ns:programCid here (it is functional).
+# A program's CID is the CID of its canonical text (what BeatScript's check reports as cid), never of the
+# file as written: a file that spells notes as flats (ab1, db) has sharps in its canonical text, so hashing
+# the file gives a CID no tool will ever produce for it. Each CID here was checked against the program's
+# text in stackdump/beatscript (crates/djlive/tests/fixtures, pinned in crates/beatscript-api/tests/cid-pins.json).
+# dark-techno-122 and trance-138-story have no CID: no text of either has been found, so theirs could not
+# be checked (see each one's editorialNote).
+
+program:hand-dubstep-140 a ns:Program ; skos:prefLabel "hand-dubstep-140"@en ;
+    skos:definition "A hand-written half-time dubstep piece at 140 BPM in F minor."@en ;
+    ns:programCid "z4EBG9jD5z7Kk3J1PeAG7PmE1hTNikEv1rNXWTdpYux1EDAEmMR" ;
+    ns:ofGenre genre:dubstep ; ns:tempoBpm 140 ; ns:keyTonic "F" ; ns:keyScale scale:minor ; ns:camelot "4A" ;
+    ns:inLanguageVersion concept:beatscript-1 ; ns:status "in-development" .
+program:hand-proghouse-124 a ns:Program ; skos:prefLabel "hand-proghouse-124"@en ;
+    skos:definition "A hand-written progressive house piece at 124 BPM in A minor."@en ;
+    ns:programCid "z4EBG9jCfiLnPMeYSVLsEYac76udGyYPwuJ5iy5xgd3GRncvasZ" ;
+    ns:ofGenre genre:house ; ns:tempoBpm 124 ; ns:keyTonic "A" ; ns:keyScale scale:minor ; ns:camelot "8A" ;
+    ns:inLanguageVersion concept:beatscript-1 ; ns:status "in-development" .
+program:acid-rave-138 a ns:Program ; skos:prefLabel "acid-rave-138"@en ;
+    skos:definition "A hand-written acid house and rave piece at 138 BPM in E minor."@en ;
+    ns:programCid "z4EBG9jDqdJiCPANzF2EYvMTjnh6k4g66cMwwxtSKAYhaZLMUb2" ;
+    ns:ofGenre genre:house, genre:techno ; ns:tempoBpm 138 ; ns:keyTonic "E" ; ns:keyScale scale:minor ; ns:camelot "9A" ;
+    ns:inLanguageVersion concept:beatscript-1 ; ns:status "in-development" .
+program:dark-techno-122 a ns:Program ; skos:prefLabel "dark-techno-122"@en ;
+    skos:definition "A hand-written melodic techno piece at 122 BPM in D minor."@en ;
+    skos:editorialNote "No text of this program has been found, in any repository or on beatscript.app, so its CID cannot be checked; the unverifiable CID was removed in 0.7.1. Restore it with the text."@en ;
+    ns:ofGenre genre:techno ; ns:tempoBpm 122 ; ns:keyTonic "D" ; ns:keyScale scale:minor ; ns:camelot "7A" ;
+    ns:inLanguageVersion concept:beatscript-1 ; ns:status "in-development" .
+program:trance-138-story a ns:Program ; skos:prefLabel "trance-138-story"@en ;
+    skos:definition "A hand-written trance piece at 138 BPM in A minor."@en ;
+    skos:editorialNote "No text of this program has been found, in any repository or on beatscript.app, so its CID cannot be checked; the unverifiable CID was removed in 0.7.1. Restore it with the text."@en ;
+    ns:ofGenre genre:trance ; ns:tempoBpm 138 ; ns:keyTonic "A" ; ns:keyScale scale:minor ; ns:camelot "8A" ;
+    ns:inLanguageVersion concept:beatscript-1 ; ns:status "in-development" .
+
+# where each came from (bitwrap-map.tsv)
+program:hand-dubstep-140 prov:wasDerivedFrom <https://ontology.bitwrap.io/program/hand-dubstep-140> .
+program:hand-proghouse-124 prov:wasDerivedFrom <https://ontology.bitwrap.io/program/hand-proghouse-124> .
+program:acid-rave-138 prov:wasDerivedFrom <https://ontology.bitwrap.io/program/acid-rave-138> .
+program:dark-techno-122 prov:wasDerivedFrom <https://ontology.bitwrap.io/program/dark-techno-122> .
+program:trance-138-story prov:wasDerivedFrom <https://ontology.bitwrap.io/program/trance-138-story> .

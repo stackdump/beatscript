@@ -183,6 +183,13 @@ impl Index {
         }
     }
 
+    /// Every subject whose IRI starts with `prefix`, sorted (a kind's index page: `{SITE_BASE}/genre/`).
+    pub fn subjects_under(&self, prefix: &str) -> Vec<String> {
+        let mut out: Vec<String> = self.m.keys().filter(|s| s.starts_with(prefix) && self.has(s)).cloned().collect();
+        out.sort();
+        out
+    }
+
     /// Subjects typed `class`, sorted.
     pub fn of_type(&self, class: &str) -> Vec<String> {
         let mut out: Vec<String> = self.m.keys().filter(|s| self.is_a(s, class)).cloned().collect();

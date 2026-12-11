@@ -68,7 +68,7 @@ mod tests {
         let v = vocabulary();
         assert_eq!(v.terms().len(), 277);
         assert!(v.verified, "the committed snapshot was checked against the release's checksums");
-        assert_eq!(v.version, "0.4.0");
+        assert_eq!(v.version, "0.5.0");
         assert!(v.fetched.len() == 10 && v.fetched.starts_with("20"), "{}", v.fetched);
         assert!(describe().contains("checked against the release's checksums"), "{}", describe());
     }

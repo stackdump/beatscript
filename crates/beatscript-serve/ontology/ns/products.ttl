@@ -1,0 +1,156 @@
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct:   <http://purl.org/dc/terms/> .
+@prefix prov:  <http://www.w3.org/ns/prov#> .
+@prefix ns:    <https://beatscript.app/ontology/ns#> .
+@prefix concept: <https://beatscript.app/ontology/concept/> .
+
+# Products module: the named things that are shipped and how they relate. Hand-authored, CC0; the relations are the
+# editor's statement of the product line, not an engine output. Since 0.5.0 one module: BeatScript's own product
+# terms (the family, its MCP server, the language, the SDK; until 0.4.0 in beatscript.ttl) and the bitwrap ontology's
+# products module (0.3.0: DJ Rust, its builds, the Android app, the site), merged so that each term is said once.
+# Where both said the same term, BeatScript's wording is kept and bitwrap's facts are added beside it.
+#
+#   DJ Rust (library, MIT)
+#     └── the primary DJ Rust build
+#           ├── BeatScript for Android (app.beatscript)  - variant: runs BeatScript programs
+#           └── DJ Booth (desktop, all features)          - variant: MIDI hub for hardware
+#   BeatScript (one name, several products): the language, the Android app, beatscript.app, its MCP servers, the SDK
+#     the language's versions (BeatScript 1, when it was called btw, and BeatScript 2) are generated from the code
+#
+# Products are not music concepts: ns:Product is disjoint from ns:MusicConcept. Individuals use the concept/ base
+# (concept:product-*, concept:build-*) like the other hand-written individuals.
+
+# --- classes -----------------------------------------------------------------
+
+ns:Product a owl:Class ; rdfs:label "product"@en ; ns:status "stable" ;
+    rdfs:comment "Something shipped under a name: a library, a build of it, an app, a website, a language or an MCP server."@en ;
+    owl:disjointWith ns:MusicConcept .
+ns:SoftwareLibrary a owl:Class ; rdfs:subClassOf ns:Product ; rdfs:label "software library"@en ; ns:status "stable" ;
+    rdfs:comment "Source code other products are built from."@en .
+ns:Build a owl:Class ; rdfs:subClassOf ns:Product ; rdfs:label "build"@en ; ns:status "stable" ;
+    rdfs:comment "One compiled configuration of a library: a target platform and a set of enabled features."@en .
+ns:Application a owl:Class ; rdfs:subClassOf ns:Product ; rdfs:label "application"@en ; ns:status "stable" ;
+    rdfs:comment "A program a person installs and runs on a device. An application may also be a build."@en .
+ns:Website a owl:Class ; rdfs:subClassOf ns:Product ; rdfs:label "website"@en ; ns:status "stable" ;
+    rdfs:comment "A product used in a web browser at its own address."@en .
+ns:ProductFamily a owl:Class ; rdfs:subClassOf ns:Product ; rdfs:label "product family"@en ; ns:status "stable" ;
+    rdfs:comment "One name shared by several products that are used together."@en .
+ns:McpServer a owl:Class ; rdfs:subClassOf ns:Product ; rdfs:label "MCP server"@en ; ns:status "stable" ;
+    rdfs:comment "A Model Context Protocol server: tools an AI assistant such as Claude can call to use a product."@en .
+ns:ProgrammingLanguage a owl:Class ; rdfs:subClassOf ns:Product ; rdfs:label "programming language"@en ; ns:status "stable" ;
+    rdfs:comment "A text language whose documents are programs a product runs. Its versions (ns:LanguageVersion) are in the generated vocabulary, from the code that reads them."@en .
+ns:SoftwareDevelopmentKit a owl:Class ; rdfs:subClassOf ns:Product ; rdfs:label "software development kit"@en ; ns:status "stable" ;
+    rdfs:comment "The parts of a product that others may build their own interfaces on, each with a stated way it is versioned and pinned."@en .
+
+# Applications and builds overlap (a build variant can be an app); every other pair is disjoint.
+[] a owl:AllDisjointClasses ;
+    owl:members ( ns:SoftwareLibrary ns:Application ns:Website ns:ProgrammingLanguage ns:McpServer ns:ProductFamily ) .
+[] a owl:AllDisjointClasses ;
+    owl:members ( ns:SoftwareLibrary ns:Build ns:Website ns:ProgrammingLanguage ns:McpServer ns:ProductFamily ) .
+
+# --- properties --------------------------------------------------------------
+
+ns:builtOn a owl:ObjectProperty, owl:TransitiveProperty ; rdfs:domain ns:Product ; rdfs:range ns:Product ; rdfs:label "built on"@en ;
+    rdfs:comment "The product this one is made from. Transitive: a variant of a build of a library is built on the library."@en ; ns:status "stable" .
+ns:buildOf a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:subPropertyOf ns:builtOn ; rdfs:domain ns:Build ; rdfs:range ns:SoftwareLibrary ;
+    rdfs:label "build of"@en ; rdfs:comment "The library this build compiles."@en ; ns:status "stable" .
+ns:variantOf a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:subPropertyOf ns:builtOn ; rdfs:domain ns:Build ; rdfs:range ns:Build ;
+    rdfs:label "variant of"@en ; rdfs:comment "The primary build this build varies: same engine, a different platform or feature set."@en ; ns:status "stable" .
+ns:hasVariant a owl:ObjectProperty ; owl:inverseOf ns:variantOf ; rdfs:label "has variant"@en ; ns:status "stable" .
+ns:inProductFamily a owl:ObjectProperty ; rdfs:domain ns:Product ; rdfs:range ns:ProductFamily ; rdfs:label "in product family"@en ; ns:status "stable" ;
+    rdfs:comment "The family whose name this product carries."@en .
+ns:runsLanguage a owl:ObjectProperty ; rdfs:domain ns:Product ; rdfs:range ns:ProgrammingLanguage ; rdfs:label "runs language"@en ;
+    rdfs:comment "A language whose programs this product plays, checks or writes."@en ; ns:status "stable" .
+ns:sendsTo a owl:ObjectProperty ; rdfs:domain ns:Product ; rdfs:range ns:Product ; rdfs:label "sends to"@en ;
+    rdfs:comment "A product this one sends programs or music to, to be played there."@en ; ns:status "stable" .
+ns:homepage a owl:DatatypeProperty ; rdfs:domain ns:Product ; rdfs:range xsd:anyURI ; rdfs:label "homepage"@en ; ns:status "stable" .
+ns:applicationId a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ns:Application ; rdfs:range xsd:string ; rdfs:label "application id"@en ;
+    rdfs:comment "The id the app is published under in its store, such as an Android package name."@en ; ns:status "stable" .
+ns:platform a owl:DatatypeProperty ; rdfs:domain ns:Product ; rdfs:range xsd:string ; rdfs:label "platform"@en ;
+    rdfs:comment "Where the product runs: android, desktop, web."@en ; ns:status "stable" .
+ns:fileExtension a owl:DatatypeProperty ; rdfs:domain ns:ProgrammingLanguage ; rdfs:range xsd:string ; rdfs:label "file extension"@en ; ns:status "stable" ;
+    rdfs:comment "The extension a program file in the language is written with, with its dot."@en .
+ns:legacyFileExtension a owl:DatatypeProperty ; rdfs:domain ns:ProgrammingLanguage ; rdfs:range xsd:string ; rdfs:label "legacy file extension"@en ; ns:status "stable" ;
+    rdfs:comment "An extension program files in the language had under an earlier name: such a file is still opened and imported, and never written."@en .
+ns:mediaType a owl:DatatypeProperty ; rdfs:domain ns:ProgrammingLanguage ; rdfs:range xsd:string ; rdfs:label "media type"@en ; ns:status "stable" ;
+    rdfs:comment "The media (MIME) type a program text in the language is served and accepted as."@en .
+ns:legacyMediaType a owl:DatatypeProperty ; rdfs:domain ns:ProgrammingLanguage ; rdfs:range xsd:string ; rdfs:label "legacy media type"@en ; ns:status "stable" ;
+    rdfs:comment "Another media type a program text is still accepted as (in Accept and Content-Type), never the one it is served as."@en .
+
+# --- DJ Rust -----------------------------------------------------------------
+
+concept:product-djrust a skos:Concept, ns:SoftwareLibrary ; skos:prefLabel "DJ Rust"@en ; skos:altLabel "djrust"@en ; ns:status "stable" ;
+    skos:definition "The open-source core library and engine the BeatScript and DJ products are built on: the decks, the Petri-net sequencer, the effects, the analysis and the control language, written in Rust."@en ;
+    dct:license <https://opensource.org/license/mit> .
+concept:build-djrust a skos:Concept, ns:Build ; skos:prefLabel "primary DJ Rust build"@en ; ns:status "stable" ;
+    skos:definition "The one main build of DJ Rust. Its variants (BeatScript for Android and DJ Booth) differ from it only in platform and in which features are switched on."@en ;
+    ns:buildOf concept:product-djrust .
+concept:product-dj-booth a skos:Concept, ns:Build, ns:Application ; skos:prefLabel "DJ Booth"@en ;
+    skos:altLabel "booth"@en, "the booth"@en, "desktop DJ Rust build"@en, "DJ Rust desktop, all features"@en ; ns:status "stable" ;
+    skos:definition "The desktop build of DJ Rust with every feature switched on. It works as a MIDI hub for hardware: controllers, synths and drum machines are clocked and driven from it."@en ;
+    skos:scopeNote "In speech, \"the booth\" also names the live, running instance of this desktop app. \"Send it to the booth\" means: generate a track and load it into that running app. This is vocabulary only; no edition value in the apps' code is called booth."@en ;
+    rdfs:seeAlso concept:device-kind-booth ;
+    ns:variantOf concept:build-djrust ; ns:platform "desktop" .
+
+# --- BeatScript --------------------------------------------------------------
+
+concept:product-beatscript a skos:Concept, ns:ProductFamily ; skos:prefLabel "BeatScript"@en ; ns:status "stable" ;
+    skos:definition "The name shared by a music language, the Android app that plays it, the website beatscript.app and its MCP servers. Write or generate a program, send it to the phone, hear it."@en ;
+    ns:homepage "https://beatscript.app"^^xsd:anyURI .
+concept:product-beatscript-language a skos:Concept, ns:ProgrammingLanguage ; skos:prefLabel "BeatScript language"@en ;
+    skos:altLabel "BeatScript"@en ; skos:hiddenLabel "btw"@en ; ns:status "stable" ;
+    skos:definition "The language of BeatScript: whole tracks written as text, one line per deck, compiled to the Petri nets a deck runs. Small, total and deterministic: the same canonical text always has the same CID. Its documents are programs, written as .beatscript files."@en ;
+    skos:historyNote "Called btw, its files .btw, before language version 2 (BeatScript 2, 2026-11-22). A btw program is a BeatScript 1 program: it is still read, and keeps its meaning and its CID."@en ;
+    ns:inProductFamily concept:product-beatscript ;
+    ns:fileExtension ".beatscript" ; ns:legacyFileExtension ".btw" ;
+    ns:mediaType "text/beatscript" ; ns:legacyMediaType "text/x-beatscript", "text/btw" ;
+    rdfs:seeAlso ns:Program .
+concept:product-beatscript-android a skos:Concept, ns:Build, ns:Application ; skos:prefLabel "BeatScript for Android"@en ;
+    skos:altLabel "BeatScript app"@en ; ns:status "stable" ;
+    skos:definition "The Android app that runs BeatScript programs: the script-oriented build of DJ Rust. It pairs with beatscript.app and plays what is sent to it."@en ;
+    rdfs:seeAlso concept:device-kind-phone ;
+    ns:variantOf concept:build-djrust ; ns:inProductFamily concept:product-beatscript ;
+    ns:runsLanguage concept:product-beatscript-language ; ns:applicationId "app.beatscript" ; ns:platform "android" .
+concept:product-beatscript-site a skos:Concept, ns:Website ; skos:prefLabel "beatscript.app"@en ; ns:status "stable" ;
+    skos:definition "The BeatScript website: write and check programs, hear them, pair a phone running the app and send it music to play, and look terms up in this ontology."@en ;
+    ns:inProductFamily concept:product-beatscript ; ns:runsLanguage concept:product-beatscript-language ;
+    ns:sendsTo concept:product-beatscript-android ; ns:homepage "https://beatscript.app"^^xsd:anyURI ; ns:platform "web" .
+concept:product-beatscript-mcp a skos:Concept, ns:McpServer ; skos:prefLabel "BeatScript MCP server"@en ; ns:status "stable" ;
+    skos:definition "Tools that let an AI assistant such as Claude use BeatScript: check, format and render programs, and play them on a paired phone."@en ;
+    ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/mcp"^^xsd:anyURI ;
+    ns:runsLanguage concept:product-beatscript-language ; ns:sendsTo concept:product-beatscript-android .
+concept:product-beatscript-sdk a skos:Concept, ns:SoftwareDevelopmentKit ; skos:prefLabel "BeatScript SDK"@en ;
+    skos:altLabel "Build your own"@en ; ns:status "stable" ;
+    skos:definition "What you can build your own interface on: the player and the embed config, the MCP server, the engine crates (a git dependency pinned by revision, with the FFI the Android and iPad apps use) and the language service (check, fmt, expand, highlight) outside the studio. Code MIT; programs and their output CC0 by default."@en ;
+    ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/sdk"^^xsd:anyURI .
+# concept:product-beatscript-ontology-mcp, the ontology's own MCP server, is generated with its tools
+# (generated/beatscript.ttl); it is also what the bitwrap ontology MCP server's terms map to (bitwrap-map.tsv: merged).
+
+# --- links into the rest of the ontology -------------------------------------
+
+ns:Program rdfs:seeAlso concept:product-beatscript-language .
+ns:DjConcept rdfs:seeAlso concept:product-djrust, concept:product-dj-booth .
+
+# --- where each came from (bitwrap-map.tsv) ------------------------------------
+# The terms BeatScript had before 0.5.0 that bitwrap 0.3.0 also defined keep no link: both minted the same IRI path.
+
+ns:SoftwareLibrary prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#SoftwareLibrary> .
+ns:Build prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Build> .
+ns:Application prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Application> .
+ns:Website prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#Website> .
+ns:builtOn prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#builtOn> .
+ns:buildOf prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#buildOf> .
+ns:variantOf prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#variantOf> .
+ns:hasVariant prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#hasVariant> .
+ns:runsLanguage prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#runsLanguage> .
+ns:sendsTo prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#sendsTo> .
+ns:applicationId prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#applicationId> .
+ns:platform prov:wasDerivedFrom <https://ontology.bitwrap.io/ns#platform> .
+concept:product-djrust prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/product-djrust> .
+concept:build-djrust prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/build-djrust> .
+concept:product-dj-booth prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/product-dj-booth> .
+concept:product-beatscript-android prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/product-beatscript-android> .
+concept:product-beatscript-site prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/product-beatscript-site> .

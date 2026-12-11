@@ -328,7 +328,7 @@ fn a_file_edited_by_hand_is_not_listed_and_one_with_a_withdrawn_term_is_still_re
 #[test]
 fn the_vocabulary_is_in_the_binary_and_says_where_it_is_from() {
     let d = djhost::ontology::describe();
-    assert!(d.starts_with("BeatScript ontology 0.4.0, 277 terms, taken 20"), "{d}");
+    assert!(d.starts_with("BeatScript ontology 0.5.0, 277 terms, taken 20"), "{d}");
     // BeatScript's own environment has it, so any check through the host does
     let be = djhost::beatscript_env::BeatscriptEnv::new(None);
     assert!(be.env().ontology.is_some());

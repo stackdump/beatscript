@@ -73,7 +73,7 @@ mod hub; // P6: pairing, devices, sessions (SSE), the up-next queue
 mod compose; // the program store (put, stored, meta), the in-process checker, /api/admin/*
 mod mcp; // P7: /mcp
 mod opensite; // open data: sitemap, feeds, dumps (beatscript_serve::opendata)
-mod ontology; // /ontology/: the BeatScript ontology (derived from bitwrap 0.2.0), its release, SPARQL and MCP
+mod ontology; // /ontology/: the BeatScript ontology (the one home of the music terms), its release, SPARQL and MCP
 mod music_tools; // the MCP `lineage` and `genre_template` tools (beatscript_serve::lineage, beatscript_serve::genres)
 mod tracks; // the publisher's audio: POST /api/publish, PUT /api/publish/audio/<sha256> (one Ed25519 key), /t/<sha256>, /c/<name>
 

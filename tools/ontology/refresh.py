@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Refresh crates/djhost/data/beatscript-ontology.json from the BeatScript ontology release in this repository.
 
-The snapshot is of the BeatScript ontology (https://beatscript.app/ontology/, a CC0 fork of the bitwrap ontology 0.2.0,
+The snapshot is of the BeatScript ontology (https://beatscript.app/ontology/, the one home of the music terms, forked from the bitwrap ontology 0.2.0,
 crates/beatscript-serve/ontology/README.md): it is read from the release files in git
 (crates/beatscript-serve/ontology/release/ns.nt, checked against release.lock and manifest.json). Nothing is fetched.
 
@@ -13,7 +13,7 @@ It is small and deterministic: the terms an author may name (genres, genre famil
 instrument roles, song sections, song structures, Euclidean rhythms, chord progressions, engine concepts), sorted by
 IRI, one per line, with their local name, label and kind; a Euclidean rhythm also has its pulses, steps and rotation
 (so a program's e(k,n,rot) can be linked to the rhythms that have the same shape). Only the music terms the release
-carries from its upstream (those with a prov:wasDerivedFrom) and the genres, rhythms and progressions it generates from the
+carries from bitwrap (those with a prov:wasDerivedFrom) and the genres, rhythms and progressions it generates from the
 generator's own tables (not their rhythms: djlive::meter::EUCLID_TABLE names those) are kept: the BeatScript vocabulary's other individuals (the grammar, voices, tools) are not header terms. Nothing else of the ontology is kept. Python standard library only.
 """
 

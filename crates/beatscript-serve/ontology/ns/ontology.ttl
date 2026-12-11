@@ -1,0 +1,41 @@
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct:   <http://purl.org/dc/terms/> .
+@prefix prov:  <http://www.w3.org/ns/prov#> .
+
+# The BeatScript ontology's header. A release is the modules in this directory and the generated vocabulary
+# (src/ontology/fork.rs builds it; ontology/README.md says how):
+#
+#   ontology.ttl      this header: version, version IRI, licence, provenance
+#   beatscript.ttl    BeatScript's own hand-written terms (pairing, drafts and marks, the DJ tier, aesthetics, ...)
+#   vocabulary.ttl    the classes and properties carried from the bitwrap ontology 0.2.0
+#   concepts.ttl      the engine's, the language's and the DJ app's concepts carried from it
+#   genres.ttl        the genres of beats' catalogue and what they name (grooves, scales, rhythms, instruments, ...)
+#   structures.ttl    song structures, slots, sections and section profiles
+#   conventions.ttl   what a genre usually is (tempo ranges, usual instruments, section lengths)
+#   programs.ttl      the example programs
+#   products.ttl      the products: DJ Rust and its builds, the BeatScript family, its MCP servers
+#   lineage.ttl       how tracks grow from one another, on pflow's lineage core, with licence states and verdicts
+#   ../generated/beatscript.ttl   the BeatScript vocabulary, generated from the code (grammar, voices, tools, versions)
+#
+# These files are the one source of every music term at https://beatscript.app/ontology/. The bitwrap ontology
+# (ontology.bitwrap.io) is retired as a source: every one of its terms is mapped to its IRI here in ../bitwrap-map.tsv,
+# and each term carried from it keeps one prov:wasDerivedFrom to the bitwrap IRI it came from.
+#
+# A release that changes what the ontology says is a new version: bump owl:versionInfo, owl:versionIRI,
+# owl:priorVersion and dct:issued here first, then scripts/regenerate.sh.
+
+<https://beatscript.app/ontology/ns> a owl:Ontology ;
+    dct:title "BeatScript ontology"@en ;
+    owl:versionInfo "0.5.0" ;
+    owl:versionIRI <https://beatscript.app/ontology/0.5.0> ;
+    owl:priorVersion <https://beatscript.app/ontology/0.4.0> ;
+    dct:issued "2026-12-09"^^xsd:date ;
+    dct:creator "stackdump" ;
+    dct:publisher <https://beatscript.app> ;
+    dct:license <https://creativecommons.org/publicdomain/zero/1.0/> ;
+    dct:rights "Dedicated to the public domain under CC0 1.0 Universal."@en ;
+    prov:wasDerivedFrom <https://ontology.bitwrap.io/release/bitwrap-ontology-0.2.0.tar> ;
+    rdfs:seeAlso <https://ontology.pflow.xyz/ns> ;
+    rdfs:comment "The vocabulary behind BeatScript and the one home of its music terms: the genres the generator knows (tempo, scale, groove, Euclidean drum rhythms, instruments, chord progressions) and their conventions, the song structures and sections it arranges them into, the Petri-net engine concepts underneath, the BeatScript language itself (its versions, its grammar's productions and keywords, voices, kits, control nouns and verbs, operators and both MCP servers' tools, generated from the code that implements them), the products, and how tracks grow from one another (lineage, licence states, verdicts, layered on pflow's lineage core). Forked from the bitwrap ontology 0.2.0 and, since 0.5.0, the one source of every term bitwrap had through 0.7.1: each carried term is linked to the bitwrap term it came from by prov:wasDerivedFrom."@en .

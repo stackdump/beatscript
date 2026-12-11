@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Generate crates/beatscript-serve/ontology/generated/beatscript.ttl: the BeatScript vocabulary, from what beatscript-serve itself has.
 
-    python3 -I tools/ontology/beatscript.py SOURCES.json crates/beatscript-serve/ontology > crates/beatscript-serve/ontology/generated/beatscript.ttl
+    python3 -I tools/ontology/beatscript.py SOURCES.json crates/beatscript-serve/ontology AUTHORED.nt > crates/beatscript-serve/ontology/generated/beatscript.ttl
 
 (crates/beatscript-serve/ontology/build.sh runs it.) A port of ontology-bitwrap-io's extract/beatscript.py into the BeatScript
-ontology, which forked from the bitwrap ontology 0.2.0: the terms are minted under https://beatscript.app/ontology/.
-The second argument is the ontology directory: its fork.ttl and the vendored upstream bitwrap release
-(upstream/bitwrap-0.2.0/ns.nt) say which terms are already written by hand.
+ontology, the one home of the music terms: the terms are minted under https://beatscript.app/ontology/.
+The second argument is the ontology directory; the third is its hand-written modules (ns/*.ttl) as N-Triples, which
+build.sh has beatscript-serve write (`ONTOLOGY_AUTHORED_OUT=... cargo test ... authored_write`): they say which terms
+are already written by hand.
 
 The input is the dump beatscript-serve (the beatscript.app server) writes from its own code (its ontology vocab module:
 `ONTOLOGY_VOCAB_OUT=... cargo test -p beatscript-serve --bin beatscript-serve vocab_dump`), so nothing here is typed by hand twice:
@@ -16,7 +17,7 @@ The input is the dump beatscript-serve (the beatscript.app server) writes from i
                    the CIDs of and the version it revises, and the language's current version
   instruments      what /api/instruments and the instruments tool answer: voices, kits,
                    families, palettes
-  generator        the seeded generator's genres (djrust's genre tables; the ones the upstream release lacks become
+  generator        the seeded generator's genres (djrust's genre tables; the ones the hand-written modules lack become
                    genre, rhythm, progression and drum-variant individuals) and each family word's generic sound
   control_nouns    the snapshot of the DJ app's control registry: the nouns `do` reaches and the verbs each accepts
   language         the language engine's registries: generators, pattern transforms, evolve and mutation operators, sugar words, phrase templates
@@ -25,9 +26,9 @@ The input is the dump beatscript-serve (the beatscript.app server) writes from i
   phrasebook       the public-domain phrasebook's closed vocabularies: its meter families and feels (the corpus itself is data, not vocabulary)
   forms, themes    the form templates (ns:Form, linked to their mutation operators) and the theme library's roles and modes
 
-The output is deterministic: the same dump gives the same bytes. Terms already written by hand (in fork.ttl, or in
-the bitwrap release the fork derives from: a transform, an instrument, the describe verb) keep their hand-written
-label and definition; this adds only facts.
+The output is deterministic: the same dump gives the same bytes. Terms already written by hand (in ns/*.ttl, many of
+them carried from the bitwrap ontology: a transform, an instrument, the describe verb) keep their hand-written label
+and definition; this adds only facts.
 A drift test in beatscript-serve fails when the release and beatscript-serve's code disagree.
 """
 import json
@@ -37,7 +38,6 @@ from pathlib import Path
 
 NS = "https://beatscript.app/ontology/ns#"
 BASE = "https://beatscript.app/ontology/"
-UPSTREAM_BASE = "https://ontology.bitwrap.io/"
 RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
 SKOS = "http://www.w3.org/2004/02/skos/core#"
 
@@ -195,7 +195,7 @@ class Out:
         self.count = {}
 
     def facts(self, subject, facts):
-        """Facts about a subject written by hand elsewhere (fork.ttl): no types, label or definition."""
+        """Facts about a subject written by hand elsewhere (ns/*.ttl): no types, label or definition."""
         self.blocks.append(f"{subject} " + " ;\n    ".join(f"{p} {o}" for p, o in facts) + " .")
 
     def term(self, subject, types, label, definition, facts, kind):
@@ -426,23 +426,22 @@ def num(x):
 TYPICAL = {"melody": "typicalMelody", "arp": "typicalArp", "bass": "typicalBass", "harmony": "typicalInstrument", "kick": "typicalKit"}
 
 
-def genres(src, odir, out):
+def genres(src, nt, out):
     gen = src.get("generator", {}).get("genres", [])
     if not gen:
         return
-    nt = (odir / "upstream" / "bitwrap-0.2.0" / "ns.nt").read_text()
-    have = set(re.findall(r"^<" + re.escape(UPSTREAM_BASE) + r"genre/([a-z0-9-]+)> <" + re.escape(RDF_TYPE) + "> ", nt, re.M))
-    scales = {iv: s for s, iv in re.findall(r"^<" + re.escape(UPSTREAM_BASE) + r'scale/([a-z0-9-]+)> <' + re.escape(NS.replace(BASE, UPSTREAM_BASE)) + r'intervals> "([0-9 ]+)" \.$', nt, re.M)}
+    have = set(re.findall(r"^<" + re.escape(BASE) + r"genre/([a-z0-9-]+)> <" + re.escape(RDF_TYPE) + "> ", nt, re.M))
+    scales = {iv: s for s, iv in re.findall(r"^<" + re.escape(BASE) + r'scale/([a-z0-9-]+)> <' + re.escape(NS) + r'intervals> "([0-9 ]+)" \.$', nt, re.M)}
     inst = src["instruments"]
     voices = {v for v in inst["voices"] if v[:1].isalpha()}
     kits = set(inst["kits"])
     for g in gen:
         gid = g["id"]
         if gid in have:
-            continue  # the upstream release has it, from the same tables (the drift test holds the two to each other)
+            continue  # written by hand (genres.ttl, from the same tables: the drift test holds the two to each other)
         iv = " ".join(str(i) for i in g["scale_intervals"])
         if iv not in scales:
-            sys.exit(f"genre {gid}: no scale in the upstream release has the intervals {iv} ({g['scale']})")
+            sys.exit(f"genre {gid}: no scale in ns/genres.ttl has the intervals {iv} ({g['scale']})")
         G = iri("genre/" + gid)
         rhythms = g["rhythms"]
         progs = g["progressions"]
@@ -506,17 +505,14 @@ def num_text(x):
 
 def main():
     src = json.loads(Path(sys.argv[1]).read_text())
-    odir = Path(sys.argv[2])
+    authored = Path(sys.argv[3]).read_text()
+    # the typed concept: and instrument: terms written by hand (ns/*.ttl)
     defined = set()
-    # the fork's own hand-written terms
-    for m in re.finditer(r"^(concept|instrument):([a-z0-9-]+) a ", (odir / "fork.ttl").read_text(), re.M):
-        defined.add(f"<{BASE}{m.group(1)}/{m.group(2)}>")
-    # the bitwrap release's typed concept: and instrument: terms, under the fork's base (where the build re-homes them)
-    up = re.compile(r"^<" + re.escape(UPSTREAM_BASE) + r"((?:concept|instrument)/[a-z0-9-]+)> <" + re.escape(RDF_TYPE) + "> ")
-    for line in (odir / "upstream" / "bitwrap-0.2.0" / "ns.nt").read_text().splitlines():
-        m = up.match(line)
+    typed_term = re.compile(r"^(<" + re.escape(BASE) + r"(?:concept|instrument)/[a-z0-9-]+>) <" + re.escape(RDF_TYPE) + "> ")
+    for line in authored.splitlines():
+        m = typed_term.match(line)
         if m:
-            defined.add(f"<{BASE}{m.group(1)}>")
+            defined.add(m.group(1))
     out = Out(defined)
     c = lambda s: iri("concept/" + s)
     skos_concept = f"<{SKOS}Concept>"
@@ -629,9 +625,9 @@ def main():
     for f in src.get("generator", {}).get("family_sounds", []):
         out.facts(c("voice-family-" + slug(f["family"])), [(nsx("familyWave"), lit(f["wave"], None))])
 
-    # the generator's genres the upstream release does not have (djrust's native genres): facts from the generator's tables,
-    # in the shape bitwrap's extract/genres.py gives the beats genres, and a definition said from those facts
-    genres(src, odir, out)
+    # the generator's genres the hand-written modules do not have (djrust's native genres): facts from the generator's
+    # tables, in the shape bitwrap's extract/genres.py gave the beats genres, and a definition said from those facts
+    genres(src, authored, out)
 
     # the public-domain phrasebook: the corpus, its meter families and feels (closed sets in djengine; the lines are data)
     pb = src.get("phrasebook")

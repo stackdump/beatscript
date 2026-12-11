@@ -13,7 +13,7 @@ A program can say what it is. Two more `#!` header lines, read with the rights l
 #! tags: acid, supersaw, four on floor, drop                 (terms of the ontology)
 ```
 
-They link the program to the **BeatScript ontology** (https://beatscript.app/ontology/ns#, a CC0 fork of the bitwrap ontology), a public (CC0) vocabulary of the genres the
+They link the program to the **BeatScript ontology** (https://beatscript.app/ontology/ns#, the one home of BeatScript's music terms, which began as a fork of the bitwrap ontology), a public (CC0) vocabulary of the genres the
 engine generates, and of the scales, grooves, instruments, song sections, structures, Euclidean rhythms and chord progressions
 around them. A host that has the vocabulary checks them and exports the program as linked data (JSON-LD).
 

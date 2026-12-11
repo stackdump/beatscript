@@ -183,7 +183,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     rdfs:comment "The work the theme is from, and where in it."@en .
 
 <https://beatscript.app/ontology/concept/product-beatscript-ontology-mcp> a skos:Concept, ns:McpServer ; skos:prefLabel "BeatScript ontology MCP server"@en ; ns:status "stable" ;
-    skos:definition "Read-only access to the BeatScript ontology (https://beatscript.app/ontology/ns#), derived from the bitwrap ontology 0.2.0: genres, scales, grooves, song sections, instruments, Euclidean rhythms, Markov melody, the Petri-net engine concepts, and the BeatScript language's own terms (grammar productions, keywords, voices, kits, control nouns and verbs, MCP tools). Queries run over the materialized graph and are capped at 1000 rows and 5 seconds."@en ;
+    skos:definition "Read-only access to the BeatScript ontology (https://beatscript.app/ontology/ns#), the one home of BeatScript's music terms (every term the bitwrap ontology had lives here now; describe_term takes an old bitwrap IRI and answers for its term here): genres, scales, grooves, song sections, instruments, Euclidean rhythms, Markov melody, the Petri-net engine concepts, and the BeatScript language's own terms (grammar productions, keywords, voices, kits, control nouns and verbs, MCP tools). Queries run over the materialized graph and are capped at 1000 rows and 5 seconds."@en ;
     ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ; ns:homepage "https://beatscript.app/ontology/"^^xsd:anyURI .
 
 <https://beatscript.app/ontology/concept/grammar-program> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#GrammarProduction> ;
@@ -4895,8 +4895,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-square> .
 
 <https://beatscript.app/ontology/instrument/acoustic-guitar> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "acoustic-guitar"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice acoustic-guitar, written inst=acoustic-guitar."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=acoustic-guitar" ;
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-guitar> .
@@ -4964,8 +4962,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-choir> .
 
 <https://beatscript.app/ontology/instrument/clavinet> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "clavinet"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice clavinet, written inst=clavinet."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=clavinet" .
 
@@ -4981,8 +4977,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#writtenAs> "inst=detuned-saw" .
 
 <https://beatscript.app/ontology/instrument/distorted-guitar> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "distorted-guitar"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice distorted-guitar, written inst=distorted-guitar."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=distorted-guitar" ;
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-guitar> .
@@ -5021,8 +5015,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-stab> .
 
 <https://beatscript.app/ontology/instrument/electric-guitar> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "electric-guitar"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice electric-guitar, written inst=electric-guitar."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=electric-guitar" ;
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-guitar> .
@@ -5033,8 +5025,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-piano> .
 
 <https://beatscript.app/ontology/instrument/flute> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "flute"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice flute, written inst=flute."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=flute" .
 
@@ -5123,8 +5113,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#writtenAs> "inst=noise-hit" .
 
 <https://beatscript.app/ontology/instrument/organ> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "organ"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice organ, written inst=organ."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=organ" ;
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-organ> .
@@ -5137,8 +5125,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-pad> .
 
 <https://beatscript.app/ontology/instrument/piano> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "piano"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice piano, written inst=piano."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=piano" ;
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-piano> .
@@ -5149,8 +5135,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-pluck> .
 
 <https://beatscript.app/ontology/instrument/pwm-lead> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "pwm-lead"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice pwm-lead, written inst=pwm-lead."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=pwm-lead" ;
     <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-pwm> .
@@ -5342,8 +5326,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#writtenAs> "kit=drums" .
 
 <https://beatscript.app/ontology/instrument/drums-808> a <https://beatscript.app/ontology/ns#DrumKit> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "drums-808"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The drum kit drums-808, written kit=drums-808."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "kit=drums-808" .
 
@@ -5356,8 +5338,6 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#writtenAs> "kit=drums-cr78" .
 
 <https://beatscript.app/ontology/instrument/drums-lofi> a <https://beatscript.app/ontology/ns#DrumKit> ;
-    <http://www.w3.org/2004/02/skos/core#prefLabel> "drums-lofi"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The drum kit drums-lofi, written kit=drums-lofi."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "kit=drums-lofi" .
 
@@ -9986,7 +9966,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
 
 <https://beatscript.app/ontology/concept/tool-beatscript-genre-template> a <https://beatscript.app/ontology/ns#McpTool> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "genre_template"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "A starting BeatScript program for a genre, built from the BeatScript ontology's data for it (https://beatscript.app/ontology/, CC0, forked from the bitwrap ontology): its tempo, key (root and scale), swing, drum kit and Euclidean kick, snare and hihat rhythms, its bass, arp and melody voices, its first chord progression (the chords, bass, arp and melody are Roman numerals, so a `key` line moves them all), and its family's standard song structure, each section with the roles the family's section profile makes active and its usual length. Returns {text, cid, canonical, seconds, genre{genre, label, family, tempo, tempo_range, scale, kit, voices, progressions, sections}} (and phrase, warnings with a phrase). The text passes check (it is checked before it is returned) and carries a `#! genre:` line, so check reports its style against the genre. Edit it, check it, then play or share it. For vocals, pass phrase (a phrasebook id from list_examples with phrasebook true, or any words): it is sung on the melody part of each section that has one, and the answer gains phrase with its source, year, meter, stress, syllables and phoneme escapes and whether its meter fits the genre (https://beatscript.app/docs/found-phrases.md). For a classical form, pass form (quodlibet, passacaglia, canon, rondo, fugue or theme-and-variations): the program is that form's template at the genre's tempo, built from public-domain themes, with the phrase (or the form's own) sung in it, and the answer gains form (its sections, mutation plan, themes and reference track) and expanded (the program written out to edit). To borrow one theme instead, pass theme (an id from list_examples with themes true): its lets go in, moved to the genre's key, played by the part of its role. See https://beatscript.app/docs/forms.md. For a whole track made from a phrase, write `arrange from template(deep-house, \"your words\")` (see expand). The plain answer also has use: each section of the genre's frozen template as a line, use genre@1 techno.drop as drop, that borrows it by name into a program of your own. Read-only, no sign-in. The answer also has expanded_cid (the CID of the program written out: the same as cid for a program with no references) and, for a program with references (a form's template(...)), refs and resolution, as check gives them: with roles bound, the template's entry in resolution has parts, each role (at any depth: a form in a role has its own) with the CID of what it is written out as. A form takes its sources as roles (docs/beatscript/ext-roles.md): with form and roles, each role is bound to a source (a seed of the seeded generator, a public-domain theme, notes, a stored program's part or section, another form), and the forms include cross (a quodlibet of two sources, roles a and b): two seeds that lead in turn, overlap, and morph toward each other and back.\n\nLexicon harvest, a side effect with no flag: when the program checks and may be kept (no samples or loops, no `use restricted`, public visibility; push_private records nothing), the (word, phonemes) pairs of its lyrics are recorded to grow the CC0 lexicon: each annotated escape word=/phonemes/ (jingle=/j ii ng g uh l/ sings the escape and keeps the word) and each word no lexicon knows, with the rules' pronunciation. Only the word, its phonemes and the program's CID are kept, never the text. The answer's lexicon is {harvested, new}: the pairs taken from this program, and how many no program had given before. When check says a word is not in the lexicon and it sounds wrong, write it as word=/phonemes/."@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "A starting BeatScript program for a genre, built from the BeatScript ontology's data for it (https://beatscript.app/ontology/, CC0, the one home of BeatScript's music terms): its tempo, key (root and scale), swing, drum kit and Euclidean kick, snare and hihat rhythms, its bass, arp and melody voices, its first chord progression (the chords, bass, arp and melody are Roman numerals, so a `key` line moves them all), and its family's standard song structure, each section with the roles the family's section profile makes active and its usual length. Returns {text, cid, canonical, seconds, genre{genre, label, family, tempo, tempo_range, scale, kit, voices, progressions, sections}} (and phrase, warnings with a phrase). The text passes check (it is checked before it is returned) and carries a `#! genre:` line, so check reports its style against the genre. Edit it, check it, then play or share it. For vocals, pass phrase (a phrasebook id from list_examples with phrasebook true, or any words): it is sung on the melody part of each section that has one, and the answer gains phrase with its source, year, meter, stress, syllables and phoneme escapes and whether its meter fits the genre (https://beatscript.app/docs/found-phrases.md). For a classical form, pass form (quodlibet, passacaglia, canon, rondo, fugue or theme-and-variations): the program is that form's template at the genre's tempo, built from public-domain themes, with the phrase (or the form's own) sung in it, and the answer gains form (its sections, mutation plan, themes and reference track) and expanded (the program written out to edit). To borrow one theme instead, pass theme (an id from list_examples with themes true): its lets go in, moved to the genre's key, played by the part of its role. See https://beatscript.app/docs/forms.md. For a whole track made from a phrase, write `arrange from template(deep-house, \"your words\")` (see expand). The plain answer also has use: each section of the genre's frozen template as a line, use genre@1 techno.drop as drop, that borrows it by name into a program of your own. Read-only, no sign-in. The answer also has expanded_cid (the CID of the program written out: the same as cid for a program with no references) and, for a program with references (a form's template(...)), refs and resolution, as check gives them: with roles bound, the template's entry in resolution has parts, each role (at any depth: a form in a role has its own) with the CID of what it is written out as. A form takes its sources as roles (docs/beatscript/ext-roles.md): with form and roles, each role is bound to a source (a seed of the seeded generator, a public-domain theme, notes, a stored program's part or section, another form), and the forms include cross (a quodlibet of two sources, roles a and b): two seeds that lead in turn, overlap, and morph toward each other and back.\n\nLexicon harvest, a side effect with no flag: when the program checks and may be kept (no samples or loops, no `use restricted`, public visibility; push_private records nothing), the (word, phonemes) pairs of its lyrics are recorded to grow the CC0 lexicon: each annotated escape word=/phonemes/ (jingle=/j ii ng g uh l/ sings the escape and keeps the word) and each word no lexicon knows, with the rules' pronunciation. Only the word, its phonemes and the program's CID are kept, never the text. The answer's lexicon is {harvested, new}: the pairs taken from this program, and how many no program had given before. When check says a word is not in the lexicon and it sounds wrong, write it as word=/phonemes/."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#providedBy> <https://beatscript.app/ontology/concept/product-beatscript-mcp> ;
     <https://beatscript.app/ontology/ns#toolName> "genre_template" ;
