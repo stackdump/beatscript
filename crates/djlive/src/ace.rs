@@ -206,8 +206,12 @@ fn is_default(name: &str, v: &ParamValue) -> bool {
 
 /// The declaration as the canonical form writes it: `sample NAME from ace [MODE SOURCE] ["PROMPT"]` then every param sorted by
 /// name (`seed=` always, the defaults `take=0 takes=1 cap=4 swap=bar` left out, the lyrics' lines joined by ` / `), then
-/// `else NAME`. A program that writes the defaults and one that leaves them out are one program.
+/// `else NAME`. A program that writes the defaults and one that leaves them out are one program. A default is left out only
+/// where leaving it out cannot hide an error (`clip` refuses a param said twice, and `cap=` with no `every=`): there it is
+/// written as it was, so fmt never makes a program that does not check into one that does. A program that checks has neither,
+/// so its canonical text is the same either way.
 pub fn canonical(d: &AceDecl) -> String {
+    let said = |name: &str| d.params.iter().filter(|p| p.name.text == name).count() + d.strings.iter().filter(|(k, _)| k.text == name).count();
     let mut t = format!("sample {} from ace", d.name.text);
     if let (Some(m), Some(s)) = (&d.mode, &d.source) {
         t.push_str(&format!(" {} {}", m.text, source_text(s)));
@@ -222,7 +226,7 @@ pub fn canonical(d: &AceDecl) -> String {
         if p.name.text == "seed" {
             has_seed = true;
         }
-        if is_default(&p.name.text, &p.value) {
+        if is_default(&p.name.text, &p.value) && said(&p.name.text) == 1 && (p.name.text != "cap" || said("every") > 0) {
             continue;
         }
         items.push((p.name.text.clone(), crate::print::param(&Param { span: p.span, name: p.name.clone(), value: p.value.clone() })));
