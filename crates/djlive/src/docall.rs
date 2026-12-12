@@ -398,6 +398,12 @@ pub fn undo_of(c: &Call) -> Option<Call> {
         n.set("value", JsonValue::Number(0.0));
         return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });
     }
+    // a trim is put back at unity, the knob's middle (`for 4 bars: deck A: trim -6db`)
+    if c.noun == "mixer" && o.get("gain").is_some() {
+        let mut n = o.clone();
+        n.set("gain", JsonValue::Number(0.5));
+        return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });
+    }
     let verb = o.get("action").and_then(JsonValue::as_str)?;
     let back = match verb {
         "on" => "off",

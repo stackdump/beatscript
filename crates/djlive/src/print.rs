@@ -743,11 +743,13 @@ pub fn action(a: &Action) -> String {
             if let Some(m) = mode {
                 s.push_str(&format!(" {}", m.text));
             }
+            // a trim is in dB, and says so: `trim -3db`
+            let unit = if name.text == "trim" { "db" } else { "" };
             if let Some(f) = from {
-                s.push_str(&format!(" {}", numn(f)));
+                s.push_str(&format!(" {}{unit}", numn(f)));
             }
             if let Some(t) = to {
-                s.push_str(&format!(" -> {}", numn(t)));
+                s.push_str(&format!(" -> {}{unit}", numn(t)));
             }
             if let Some((o, _)) = over {
                 s.push_str(&format!(" over {}", o.canonical()));

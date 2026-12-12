@@ -989,7 +989,7 @@ impl<'a> Parser<'a> {
             Tok::Comma | Tok::OctDown => Some("a comma stacks notes inside `deg( )` and separates the arguments of a call: `deg(1,3,5)`, `e(5, 8)`; steps of a pattern are separated by spaces".into()),
             Tok::Plus => Some("`+` is arithmetic, and a number is where it stands; a tolerance is `\u{b1}` or `+-`: `assert length == 3m30s \u{b1} 5s`".into()),
             Tok::Num { .. } => Some("a number after the end of a value: is an operator missing (`+ - * /`), or a unit (`3m30s`)?".into()),
-            Tok::Unit(u) => Some(format!("the unit `{u}` is read where the language takes one: `6db` in a `duck` or a mix item, `5ms` and `120ms` after `attack=` and `release=`, `3m30s` in `assert length`, `20m` or `1h30m` after a set's `until`; a filter's cutoff may be `300hz`, anywhere else a number is plain")),
+            Tok::Unit(u) => Some(format!("the unit `{u}` is read where the language takes one: `6db` in a `duck` or a mix item, `-3db` after a deck's `trim`, `5ms` and `120ms` after `attack=` and `release=`, `3m30s` in `assert length`, `20m` or `1h30m` after a set's `until`; a filter's cutoff may be `300hz`, anywhere else a number is plain")),
             _ => None,
         }
     }
@@ -2106,7 +2106,7 @@ impl<'a> Parser<'a> {
             }
             // (after a target, `drive`, `jump` and `loop` are a deck's actions, whose amount may open with `(`: `deck B: jump (1 + 1) beats`;
             // a call takes no target, so they are never one there)
-            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "jump" | "loop") && target.is_some()) {
+            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop") && target.is_some()) {
                 let name = self.word("a def's name")?;
                 self.bump();
                 let mut args: Vec<Vec<Token>> = Vec::new();
@@ -2243,10 +2243,11 @@ impl<'a> Parser<'a> {
                 let ex = if w == "load" { "deck B: load techno:42".to_string() } else { format!("deck A: {w}") };
                 Err(Diagnostic::error(at, format!("`{w}` is a deck's: the control deck holds the engine calls that take no deck")).help(format!("{ex}   (a pair of decks: control: load pair dnb:2602)")))
             }
-            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "level" | "low" | "mid" | "high" => {
+            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "level" | "trim" | "low" | "mid" | "high" => {
                 let ex = match w.as_str() {
                     "filter" => "master: filter lp 400   or   deck A: filter hp 400",
                     "low" | "mid" | "high" => "deck A: low 0.5",
+                    "trim" => "deck A: trim -3db",
                     "level" => "deck A: level 0.7   or   master: level 0.8",
                     _ => "master: reverb 0.3   or   deck A: reverb 0.3",
                 };
@@ -2976,7 +2977,7 @@ impl<'a> Parser<'a> {
                     Ok(Action::Change { name, mode: Some(mode), from: None, to: None, over: None })
                 }
             }
-            "delay" | "reverb" | "crush" | "resonance" | "drive" | "level" | "low" | "mid" | "high" | "crossfader" => {
+            "delay" | "reverb" | "crush" | "resonance" | "drive" | "level" | "trim" | "low" | "mid" | "high" | "crossfader" => {
                 let name = self.word("a name")?;
                 self.finish_change(name, None)
             }
@@ -2993,7 +2994,7 @@ impl<'a> Parser<'a> {
                 expected.extend(["duck", "mix", "sing", "assert", "wire"]);
                 let mut d = self.expected(&expected, &format!("`{w}` is not something to do"));
                 d.found = format!("`{w}`");
-                let near = nearest(&w, STATEMENT_WORDS.iter().chain(["duck", "mix", "sing", "stack", "then", "silence", "drive"].iter()).chain(ACTION_WORDS.iter()).chain(ROLES.iter()).copied());
+                let near = nearest(&w, STATEMENT_WORDS.iter().chain(["duck", "mix", "sing", "stack", "then", "silence", "drive", "trim"].iter()).chain(ACTION_WORDS.iter()).chain(ROLES.iter()).copied());
                 // (`dck B: ...` is a deck and `dck B under ...` a duck: the words after tell which)
                 let near = match near {
                     Some("deck" | "duck") if matches!(self.peek_n(1), Tok::Word(d) if d == "A" || d == "B") => Some(if self.peek_n(2) == &Tok::Colon { "deck" } else { "duck" }),
@@ -3053,14 +3054,15 @@ impl<'a> Parser<'a> {
         Ok(Action::Macro { version, head: head.span, id, deck, over })
     }
 
-    /// `value [-> value] [over N bars]`.
-    pub(crate) fn change(&mut self, hz: bool) -> R<(Num, Option<Num>, Option<(Dur, Span)>)> {
+    /// `value [-> value] [over N bars]`. `unit` is the unit the value may carry glued to it: `hz` for a filter's cutoff,
+    /// `db` for a trim.
+    pub(crate) fn change(&mut self, unit: Option<&str>) -> R<(Num, Option<Num>, Option<(Dur, Span)>)> {
         let from = crate::perform::allowing(|| self.num("a value"))?;
-        // (a filter's cutoff may be written in Hz, `300hz`: the number is the same)
-        self.eat_hz(hz);
+        // (a filter's cutoff may be written in Hz, `300hz`, and a trim in dB, `-3db`: the number is the same)
+        self.eat_unit(unit);
         let to = if self.eat(&Tok::Arrow) {
             let to = crate::perform::allowing(|| self.num("the value to move to"))?;
-            self.eat_hz(hz);
+            self.eat_unit(unit);
             Some(to)
         } else {
             None
@@ -3069,9 +3071,9 @@ impl<'a> Parser<'a> {
         Ok((from, to, over))
     }
 
-    /// The unit `hz` glued to the number just read, when `hz` is allowed here.
-    fn eat_hz(&mut self, hz: bool) {
-        if hz && matches!(self.peek(), Tok::Unit(u) if u == "hz") && self.span().start == self.prev_span().end {
+    /// The unit glued to the number just read, when that unit is allowed here.
+    fn eat_unit(&mut self, unit: Option<&str>) {
+        if unit.is_some_and(|w| matches!(self.peek(), Tok::Unit(u) if u == w)) && self.span().start == self.prev_span().end {
             self.bump();
         }
     }

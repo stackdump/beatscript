@@ -862,7 +862,8 @@ fn mixer_ops(noun: &str, p: &JsonValue) -> Vec<DeckAction> {
     let mut out = Vec::new();
     let deck = p.get("deck").and_then(JsonValue::as_str);
     if let Some(d) = deck {
-        for (key, name) in [("volume", "volume"), ("low", "eqLow"), ("mid", "eqMid"), ("high", "eqHigh")] {
+        // (`gain` is the strip's trim knob, 0.5 = unity: `deck A: trim -3db`)
+        for (key, name) in [("volume", "volume"), ("gain", "gain"), ("low", "eqLow"), ("mid", "eqMid"), ("high", "eqHigh")] {
             if let Some(v) = p.get(key).and_then(JsonValue::as_f64) {
                 out.push(DeckAction::Param { deck: d.to_string(), name: name.to_string(), value: v });
             }

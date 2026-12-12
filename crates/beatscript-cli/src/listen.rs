@@ -588,12 +588,32 @@ fn roles(c: &Compiled) -> BTreeMap<Deck, Vec<String>> {
     out
 }
 
+/// The decks whose parts key a duck, by the deck the duck takes down (`duck B under A.kick`: B -> {A}).
+fn duck_keys(c: &Compiled) -> BTreeMap<Deck, BTreeSet<Deck>> {
+    let mut out: BTreeMap<Deck, BTreeSet<Deck>> = BTreeMap::new();
+    for ctl in &c.controls {
+        if let djlive::compile::Effect::Duck(d) = &ctl.effect {
+            out.entry(d.deck).or_default().insert(d.source);
+        }
+    }
+    out
+}
+
 /// `c` with, in every deck that has more than one role, only role number `k` kept (a deck without it in a stretch leaves
-/// that stretch), and the decks with one role left out: the part pass.
-fn solo(c: &Compiled, roles: &BTreeMap<Deck, Vec<String>>, k: usize) -> Compiled {
+/// that stretch), and the decks with one role left out: the part pass. `measure` limits it to some decks (None: every deck
+/// with more than one role), and the decks in `whole` are left as they are: the decks that key a duck of a measured deck,
+/// so the sidechain that ducks the part in the mix ducks it here too (`duck B under A.kick`: a bass soloed with no kick
+/// would be heard as if it were never ducked).
+fn solo(c: &Compiled, roles: &BTreeMap<Deck, Vec<String>>, k: usize, measure: Option<&BTreeSet<Deck>>, whole: &BTreeSet<Deck>) -> Compiled {
     let mut v = c.clone();
     let keep = |m: &mut BTreeMap<Deck, DeckIr>| {
         m.retain(|d, ir| {
+            if whole.contains(d) {
+                return true;
+            }
+            if measure.is_some_and(|ms| !ms.contains(d)) {
+                return false;
+            }
             let Some(r) = roles.get(d).filter(|r| r.len() > 1).and_then(|r| r.get(k)) else { return false };
             ir.parts.retain(|p| &p.role == r);
             !ir.parts.is_empty()
@@ -993,31 +1013,52 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     let window_seconds = f64::from(from_bar + bars) * bar_frames / sr;
     let mut spent = 0.0;
     let mut skipped_parts = 0;
+    let keys = duck_keys(c);
     if max_roles > 1 {
         for k in 0..max_roles {
             let multi: Vec<(Deck, String)> = roles.iter().filter(|(_, r)| r.len() > 1).filter_map(|(d, r)| r.get(k).map(|x| (*d, x.clone()))).collect();
             if multi.is_empty() {
                 continue;
             }
-            if spent + window_seconds > lo.budget_seconds {
-                skipped_parts += multi.len();
-                continue;
+            // the bass of a deck a duck takes down is soloed in a pass of its own, with the decks that key its duck playing whole
+            // (they are not measured there): the duck is what keeps it off the kick, and a bass soloed without its key would be
+            // heard as if never ducked. One pass more, not one a part (a ducked chord or hook is measured as before, a little
+            // over what the mix hears); a program with no duck has the passes it always had
+            let ducked: BTreeSet<Deck> = multi.iter().filter(|(d, r)| r == "bass" && keys.contains_key(d)).map(|(d, _)| *d).collect();
+            let plain: BTreeSet<Deck> = multi.iter().map(|(d, _)| *d).filter(|d| !ducked.contains(d)).collect();
+            let mut passes: Vec<(Option<BTreeSet<Deck>>, BTreeSet<Deck>)> = Vec::new();
+            if ducked.is_empty() {
+                passes.push((None, BTreeSet::new()));
+            } else {
+                if !plain.is_empty() {
+                    passes.push((Some(plain), BTreeSet::new()));
+                }
+                for d in &ducked {
+                    passes.push((Some(BTreeSet::from([*d])), keys[d].iter().copied().filter(|s| s != d).collect()));
+                }
             }
-            spent += window_seconds;
-            let v = solo(c, &roles, k);
-            let mut pt = ListenTap::new(win, sr, false);
-            let mut ev = Events::new(&mut ev_sink);
-            render::render_compiled(&v, check_ms, &opts, &mut std::io::sink(), &mut ev, t0, &mut pt)?;
-            for m in pt.stems.values_mut() {
-                m.finish();
-            }
-            for (d, role) in multi {
-                // the stretches of the window where this part has notes
-                let ranges: Vec<std::ops::Range<usize>> = in_win.iter().filter(|s| s.decks.get(&d).is_some_and(|ir| ir.parts.iter().any(|p| p.role == role && has_notes(p)))).map(|s| { let (a, b) = clip(s); sub_of(a)..sub_of(b) }).collect();
-                let st = pt.stems.get(d.name()).map(|m| stats_over(m, &ranges)).unwrap_or_default();
-                part_meters.insert((d, role.clone()), (st, true));
-                if let Some(m) = pt.stems.remove(d.name()) {
-                    part_specs.insert((d, role), m);
+            for (measure, whole) in passes {
+                let multi: Vec<(Deck, String)> = multi.iter().filter(|(d, _)| measure.as_ref().is_none_or(|m| m.contains(d))).cloned().collect();
+                if spent + window_seconds > lo.budget_seconds {
+                    skipped_parts += multi.len();
+                    continue;
+                }
+                spent += window_seconds;
+                let v = solo(c, &roles, k, measure.as_ref(), &whole);
+                let mut pt = ListenTap::new(win, sr, false);
+                let mut ev = Events::new(&mut ev_sink);
+                render::render_compiled(&v, check_ms, &opts, &mut std::io::sink(), &mut ev, t0, &mut pt)?;
+                for m in pt.stems.values_mut() {
+                    m.finish();
+                }
+                for (d, role) in multi {
+                    // the stretches of the window where this part has notes
+                    let ranges: Vec<std::ops::Range<usize>> = in_win.iter().filter(|s| s.decks.get(&d).is_some_and(|ir| ir.parts.iter().any(|p| p.role == role && has_notes(p)))).map(|s| { let (a, b) = clip(s); sub_of(a)..sub_of(b) }).collect();
+                    let st = pt.stems.get(d.name()).map(|m| stats_over(m, &ranges)).unwrap_or_default();
+                    part_meters.insert((d, role.clone()), (st, true));
+                    if let Some(m) = pt.stems.remove(d.name()) {
+                        part_specs.insert((d, role), m);
+                    }
                 }
             }
         }
@@ -1576,6 +1617,23 @@ mod tests {
         // the bass a little lower brings the master within 1 LU of the target too: that warning goes as well
         assert!(c.get("summary").and_then(JsonValue::as_str).is_some_and(|s| s.ends_with("2 warnings fixed, 0 introduced, 2 kept")), "{}", c.canonical_js());
         assert!(fixed.contains("LU over the streaming target"), "{}", c.canonical_js());
+    }
+
+    /// A ducked part of a deck of several is measured with the deck that keys its duck playing: deck B's bass, soloed on its own
+    /// pass, comes out quieter ducked under the kick than not (a pass with no kick would hear it as if it were never ducked), and
+    /// the kick, played on that pass only to key the duck, is measured once, on its own.
+    #[test]
+    fn a_ducked_part_is_measured_with_its_key_playing() {
+        let lo = ListenOptions::default();
+        let part = |v: &JsonValue, name: &str| -> f64 {
+            v.get("parts").and_then(JsonValue::as_array).and_then(|a| a.iter().find(|p| p.get("part").and_then(JsonValue::as_str) == Some(name))).and_then(|p| p.get("lufs")).and_then(JsonValue::as_f64).unwrap_or_else(|| panic!("no {name}: {}", v.canonical_js()))
+        };
+        let plain = listen(FIRST_BEAT, &lo).unwrap();
+        let ducked = listen(&FIRST_BEAT.replace("end at bar 8", "duck B under A.kick 12db\nend at bar 8"), &lo).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(part(&ducked, "bass") < part(&plain, "bass") - 0.5, "bass {} ducked, {} not", part(&ducked, "bass"), part(&plain, "bass"));
+        assert!((part(&ducked, "kick") - part(&plain, "kick")).abs() < 0.2, "the kick moved: {} {}", part(&ducked, "kick"), part(&plain, "kick"));
+        let kicks = ducked.get("parts").and_then(JsonValue::as_array).map_or(0, |a| a.iter().filter(|p| p.get("part").and_then(JsonValue::as_str) == Some("kick")).count());
+        assert_eq!(kicks, 1, "{}", ducked.canonical_js());
     }
 
     /// The mix of hand-dubstep-140-v4 (the example the polish page works through), as numbers taken 2026-11-24: sections, two

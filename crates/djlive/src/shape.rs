@@ -277,7 +277,12 @@ impl Parser<'_> {
                 return Err(self.expected(&["a value", "`lfo`"], &format!("expected a value, found `{w}`")).help("did you mean `lfo`? master: filter lp lfo sine 2 bars center=3k depth=1k"));
             }
         }
-        let (from, to, over) = self.change(name.text == "filter" && mode.is_some())?;
+        let unit = match name.text.as_str() {
+            "filter" if mode.is_some() => Some("hz"),
+            "trim" => Some("db"),
+            _ => None,
+        };
+        let (from, to, over) = self.change(unit)?;
         let Some((shape, shape_span)) = self.shape_opt()? else {
             return Ok(Action::Change { name, mode, from: Some(from), to, over });
         };
