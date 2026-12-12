@@ -74,6 +74,7 @@ fn a_wrong_trim_says_its_range_and_whose_it_is() {
 
 #[test]
 fn trim_is_a_free_name_elsewhere() {
-    // a let, a section and a part's pattern may still be called trim
-    ok("tempo 128\nlet trim = x ~ ~ ~\nsection trim 4 bars {\n  deck A: kick trim\n}\narrange trim\n");
+    // a let (a part's pattern) and a section may still be called trim
+    ok("tempo 128\nlet trim = x ~ ~ ~\ndeck A: kick trim\n");
+    ok("tempo 128\nsection trim 4 bars {\n  deck A: kick x ~ ~ ~\n}\narrange trim\n");
 }

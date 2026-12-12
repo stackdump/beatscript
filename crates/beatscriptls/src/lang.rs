@@ -158,6 +158,7 @@ pub fn action_doc(w: &str) -> &'static str {
         "drive" => "the drive (saturation), 0 (off) to 1: `drive 0.6`, `drive 0 -> 0.8 over 8 bars`",
         "resonance" => "the filter's resonance, 0 to 1",
         "level" => "the level, 0 to 1 (or a ramp / an lfo)",
+        "trim" => "a deck strip's trim, a clean gain before its fader, -6 dB to +6 dB: `deck A: trim -3db`, `trim -6db -> 0db over 8 bars`",
         "low" | "mid" | "high" => "an EQ band, in dB",
         "crossfader" => "the crossfader, -1 (A) to 1 (B)",
         "swap" => "`swap pairs`: the decks change places",
