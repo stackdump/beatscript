@@ -13,6 +13,7 @@ mod radio_listen;
 mod lsp;
 mod render;
 mod selftest;
+mod voices;
 
 use std::io::{Read, Write};
 
@@ -65,6 +66,9 @@ usage: beatscript <command> [options]
   listen       [--section NAME] [--bars N] [--max-bars N] [--budget SECONDS] [--sr N] [--file F | -]
                                          render offline and summarise it as JSON: loudness per deck, part and section,
                                          silent parts and why, detected tempo and key, clipping (listen.rs)
+  voice-levels [--write PATH | --check] [--tolerance DB]   each voice the seeded generator picks, measured in each of its
+                                         roles on a fixed reference program (voices.rs): JSON lines, the static table seeded@7
+                                         reads written (crates/beatscript-api/src/voice_levels.rs), or checked (exit 1: drifted)
   set-program  <recording dir | set.json> [--out DIR]   a recorded set as a BeatScript `set`: writes <name>.beatscript, <take cid>.take.json
                                          (and tracks/ for a generator track it plays) and prints both CIDs as JSON; programs from
                                          --with, then the saved ones (djhost::set_program)
@@ -363,6 +367,9 @@ fn main() {
     }
     if args.first().map(String::as_str) == Some("listen") {
         std::process::exit(listen::main(args[1..].to_vec()));
+    }
+    if args.first().map(String::as_str) == Some("voice-levels") {
+        std::process::exit(voices::main(args[1..].to_vec()));
     }
     if let Err(e) = run(&args) {
         eprintln!("beatscript: {e}");
