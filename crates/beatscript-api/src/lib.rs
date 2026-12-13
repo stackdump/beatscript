@@ -24,6 +24,7 @@ pub mod share;
 pub mod snapshot;
 pub mod station;
 pub mod utf16;
+pub mod voice_levels;
 /// The Wheel as the page plays it (the `wheel` feature: djweb and `beatscript render`).
 #[cfg(feature = "wheel")]
 pub mod wheel;

@@ -46,6 +46,9 @@ use crate::snapshot::web_env;
 pub const VERSION: u32 = 5;
 /// The version that adds the mix stage ([`Mix`]): seeded@5's music, gain-staged, ducked and mastered.
 pub const VERSION_MIX: u32 = 6;
+/// The version that sets each pitched part's level from its voice's measured loudness ([`crate::voice_levels`]) and keeps the
+/// chords out of the hook's register: seeded@6's mix, voiced.
+pub const VERSION_VOICED: u32 = 7;
 
 // ---------- the seed ----------
 
@@ -853,6 +856,8 @@ enum Role {
 /// seeded@5 has none of it ([`Mix::of`] with `staged` false changes nothing).
 struct Mix {
     staged: bool,
+    /// seeded@7: each pitched part's velocities moved by its voice's measured loudness ([`Mix::voice_gain`]).
+    voiced: bool,
     master: f64,
     drive: f64,
     /// Deck A's and deck B's trims, dB.
@@ -864,9 +869,9 @@ struct Mix {
 }
 
 impl Mix {
-    fn of(staged: bool, genre: &str, family: Family) -> Mix {
+    fn of(staged: bool, voiced: bool, genre: &str, family: Family) -> Mix {
         if !staged {
-            return Mix { staged, master: 1.0, drive: 0.0, trim: (0.0, 0.0), duck: None, sweep_resonance: None };
+            return Mix { staged, voiced: false, master: 1.0, drive: 0.0, trim: (0.0, 0.0), duck: None, sweep_resonance: None };
         }
         let duck = match family {
             Family::Club | Family::Break => Some(9.0),
@@ -882,7 +887,7 @@ impl Mix {
             (_, Family::Break) => (2.5, -1.0),
             _ => (2.5, 0.5),
         };
-        Mix { staged, master: 1.0, drive: 0.4, trim, duck, sweep_resonance: Some(0.15) }
+        Mix { staged, voiced, master: 1.0, drive: 0.4, trim, duck, sweep_resonance: Some(0.15) }
     }
 
     /// What each role's velocities are multiplied by: far enough to get past the engine's balance trim.
@@ -909,6 +914,106 @@ impl Mix {
         (scale(v.0), scale(v.1))
     }
 
+    /// [`Mix::vel`] for a pitched part on `voice`: seeded@6's velocities, and in seeded@7 those times the voice's gain
+    /// ([`Mix::voice_gain`]), so a quiet voice plays harder and a loud one softer, each role at its own level whatever voice
+    /// the seed picked.
+    fn vel_on(&self, role: Role, voice: &str, oct: i64, v: (i64, i64)) -> (i64, i64) {
+        if !self.voiced {
+            return self.vel(role, v);
+        }
+        let k = Self::gain(role) * self.voice_gain(role, voice, oct);
+        let scale = |x: i64| ((x as f64 * k).round() as i64).clamp(1, 127);
+        (scale(v.0), scale(v.1))
+    }
+
+    /// The role's place in the voice table ([`crate::voice_levels`]): the chords, the hook and the arp. The bass is measured
+    /// there too (so the drift check hears every voice) but keeps seeded@6's velocities: it already plays at or near full
+    /// velocity, where the engine's loudness stage holds every bass voice at one level, and seeded@6's duck and trims are
+    /// calibrated on it.
+    fn table_role(role: Role) -> Option<&'static str> {
+        match role {
+            Role::Pad => Some("pad"),
+            Role::Comp => Some("comp"),
+            Role::Lead => Some("lead"),
+            Role::Arp => Some("arp"),
+            Role::Bass | Role::Kick | Role::Beat | Role::Roll | Role::Hats => None,
+        }
+    }
+
+    /// The loudness (LUFS, as the voice table measures it: the role's reference program, the part alone on its deck, at the
+    /// role's working velocity) a role's voice is moved to. Calibrated with listen over the genres' seeds (tools/genmix/README.md).
+    fn target(&self, role: Role) -> f64 {
+        match role {
+            Role::Pad => VT_PAD,
+            Role::Comp => VT_COMP,
+            Role::Lead => VT_LEAD,
+            Role::Arp => VT_ARP,
+            Role::Bass | Role::Kick | Role::Beat | Role::Roll | Role::Hats => 0.0,
+        }
+    }
+
+    /// How far (dB) a role's velocity can rise from its working velocity to 127 (`20 log10(127 / working)`, written out).
+    fn lift(role: Role) -> f64 {
+        match role {
+            Role::Pad => LIFT_PAD,
+            Role::Comp | Role::Arp => LIFT_COMP_ARP,
+            Role::Lead => LIFT_LEAD,
+            Role::Bass | Role::Kick | Role::Beat | Role::Roll | Role::Hats => 0.0,
+        }
+    }
+
+    /// A voice's level (LUFS, at the role's working velocity) at octave `oct`: the table's `alt` at the role's other octave, or
+    /// nearer to it than to the probe octave, else its `hi`.
+    fn level_at(role: &str, l: &crate::voice_levels::VoiceLevel, oct: i64) -> f64 {
+        let (probe, alt) = crate::voice_levels::PROBE_OCT.iter().find(|(r, ..)| *r == role).map_or((oct, oct), |(_, o, a)| (*o, *a));
+        if (oct - alt).abs() < (oct - probe).abs() {
+            l.alt
+        } else {
+            l.hi
+        }
+    }
+
+    /// A voice's slope: how many dB of level a dB of velocity gives it (its two probe levels, a doubled velocity apart), held to
+    /// [`MIN_SLOPE`] .. 1.
+    fn slope(l: &crate::voice_levels::VoiceLevel) -> f64 {
+        ((l.hi - l.lo) / PROBE_SPAN_DB).clamp(MIN_SLOPE, 1.0)
+    }
+
+    /// seeded@7: what a part's velocities are multiplied by for its voice, by plain arithmetic on the static voice table (no
+    /// rendering): the role's target less the voice's level at the working velocity, divided by the voice's slope (a pluck whose
+    /// velocity mostly opens its filter needs more velocity for a decibel than a square lead), rounded to a half-decibel grid of
+    /// velocity, and that step's gain read off [`HALF_DB`]. A voice the table does not have, the bass and the drums keep
+    /// seeded@6's velocities (1).
+    fn voice_gain(&self, role: Role, voice: &str, oct: i64) -> f64 {
+        let Some((r, l)) = Self::table_role(role).and_then(|r| crate::voice_levels::level(r, voice).map(|l| (r, l))) else { return 1.0 };
+        let vel_db = (self.target(role) - Self::level_at(r, l, oct)) / Self::slope(l);
+        let step = (vel_db * 2.0).round().clamp(HALF_DB_LO as f64, HALF_DB_HI as f64) as i64;
+        HALF_DB[(step - HALF_DB_LO) as usize]
+    }
+
+    /// seeded@7: whether `voice` can play `role` at its target: its level at velocity 127 (the working level plus its slope
+    /// times the role's [`Mix::lift`]) is within [`REACH_DB`] of the target. A voice that cannot (the muted pluck as a hook: its
+    /// velocity opens its filter more than it adds level, and at 127 it is still 2 dB short) is not picked for the role; the
+    /// seed's draw is the same, and the role's first candidate that can reach takes its place ([`Mix::cast`]). seeded@5 and
+    /// seeded@6 pick as they always did.
+    fn reaches(&self, role: Role, voice: &str, oct: i64) -> bool {
+        if !self.voiced {
+            return true;
+        }
+        let Some((r, l)) = Self::table_role(role).and_then(|r| crate::voice_levels::level(r, voice).map(|l| (r, l))) else { return true };
+        Self::level_at(r, l, oct) + Self::slope(l) * Self::lift(role) >= self.target(role) - REACH_DB
+    }
+
+    /// The voice the seed drew for `role` (`drawn`, from `cands`), or in seeded@7, when it cannot reach the role's target
+    /// ([`Mix::reaches`]), the first of `cands` that can (the draw itself is unchanged, so every later pick and the hook are the
+    /// same as seeded@6's).
+    fn cast(&self, role: Role, drawn: &'static str, cands: &[&'static str], oct: i64) -> &'static str {
+        if self.reaches(role, drawn, oct) {
+            return drawn;
+        }
+        cands.iter().copied().filter(|v| web_env().catalog.voices.iter().any(|x| x == v)).find(|v| self.reaches(role, v, oct)).unwrap_or(drawn)
+    }
+
     /// The bass's octave for a key whose tonic is pitch class `pc` (0 = C): seeded@5's, or the staged one that keeps the root
     /// between E1 and D#2.
     fn bass_oct(&self, pc: i64, up: i64) -> i64 {
@@ -921,6 +1026,80 @@ impl Mix {
         base + up
     }
 }
+
+/// seeded@7's register rule: the chords (pad and comp) and the hook kept at least [`REGISTER_GAP`] octaves apart, so the two
+/// stop putting most of their power in the same 500 Hz..2 kHz band. seeded@6 sets them one octave apart in any key whose tonic
+/// is C..E (and dnb lifts its pad one more). There the hook goes up (no higher than [`LEAD_OCT_MAX`]) when `lifts`: the genre
+/// has drums and the hook's voice keeps its level an octave up (the voice table's `alt`, [`hook_lifts`]). Otherwise the chords
+/// come down (no lower than [`PAD_OCT_MIN`]): in ambient, whose bass is a drone under held chords, and under a hook voice that
+/// fades up there (a bright pluck loses 6.6 dB an octave up, an electric guitar 4.8). What the hook's cap leaves short comes off
+/// the chords too. Lowering the chords everywhere took them into the bass's 60..250 Hz (song, blues and jazz bass lines clashed
+/// with them there two and a half times as often), so the hook moves when it can. Keys already two octaves apart are left
+/// alone. Integer arithmetic on the key, the genre's family and a comparison of two tabled numbers: the same seed gives the
+/// same text everywhere.
+fn separate(pad_oct: i64, lead_oct: i64, lifts: bool) -> (i64, i64) {
+    if lead_oct - pad_oct >= REGISTER_GAP {
+        return (pad_oct, lead_oct);
+    }
+    let lead = if lifts { (pad_oct + REGISTER_GAP).min(LEAD_OCT_MAX).max(lead_oct) } else { lead_oct };
+    let pad = pad_oct.min(lead - REGISTER_GAP).max(PAD_OCT_MIN);
+    (pad, lead)
+}
+
+/// Whether [`separate`] lifts the hook: the genre has drums (not ambient) and the hook's voice, an octave up, loses no more
+/// than [`HOOK_LIFT_LOSS_DB`] (the voice table's `alt` against its `hi`; a voice the table lacks lifts).
+fn hook_lifts(family: Family, voice: &str) -> bool {
+    family != Family::Chill && crate::voice_levels::level("lead", voice).is_none_or(|l| l.alt - l.hi >= -HOOK_LIFT_LOSS_DB)
+}
+
+/// How much quieter an octave up a hook's voice may play and still be lifted there ([`hook_lifts`]).
+const HOOK_LIFT_LOSS_DB: f64 = 2.0;
+
+/// The octaves seeded@7 keeps between the chords and the hook ([`separate`]).
+const REGISTER_GAP: i64 = 2;
+/// The highest octave [`separate`] lifts a hook to, and the lowest it takes the chords to.
+const LEAD_OCT_MAX: i64 = 6;
+const PAD_OCT_MIN: i64 = 3;
+
+// seeded@7's voice targets ([`Mix::target`]), LUFS on the voice table's probe at the role's working velocity.
+const VT_PAD: f64 = -21.0;
+const VT_COMP: f64 = -22.5;
+const VT_LEAD: f64 = -22.0;
+const VT_ARP: f64 = -22.5;
+/// How far under its target a voice may stay at velocity 127 and still be picked for the role ([`Mix::reaches`]).
+const REACH_DB: f64 = 1.5;
+/// `20 log10(127 / working velocity)` for the pad (10), the comp and the arp (20) and the hook (24).
+const LIFT_PAD: f64 = 22.076074419119138;
+const LIFT_COMP_ARP: f64 = 16.055474505839513;
+const LIFT_LEAD: f64 = 14.471849584887018;
+/// 20 log10 of the voice table's probe span ([`crate::voice_levels::PROBE_SPAN`], 2): the decibels of velocity between a
+/// voice's two probe levels.
+const PROBE_SPAN_DB: f64 = 6.020599913279624;
+/// The least a decibel of velocity is taken to move a voice (a voice that barely answers its velocity is not driven to 127).
+const MIN_SLOPE: f64 = 0.3;
+/// The velocity grid [`HALF_DB`] covers, in half decibels: -18 dB to +24 dB.
+const HALF_DB_LO: i64 = -36;
+const HALF_DB_HI: i64 = 48;
+/// `10^(step / 40)` for each half-decibel step from [`HALF_DB_LO`] to [`HALF_DB_HI`], written out, so a voice's gain is a
+/// table lookup and the same on every platform (no `powf` in generation).
+#[rustfmt::skip]
+const HALF_DB: [f64; 85] = [
+    0.12589254117941673, 0.1333521432163324, 0.14125375446227545, 0.14962356560944334, 0.15848931924611134, 0.16788040181225602,
+    0.1778279410038923, 0.18836490894898006, 0.19952623149688797, 0.21134890398366465, 0.22387211385683395, 0.23713737056616552,
+    0.251188643150958, 0.26607250597988097, 0.28183829312644537, 0.29853826189179594, 0.31622776601683794, 0.33496543915782767,
+    0.35481338923357547, 0.3758374042884442, 0.3981071705534972, 0.4216965034285822, 0.44668359215096315, 0.47315125896148047,
+    0.5011872336272722, 0.5308844442309884, 0.5623413251903491, 0.5956621435290105, 0.6309573444801932, 0.6683439175686147,
+    0.7079457843841379, 0.7498942093324559, 0.7943282347242815, 0.8413951416451951, 0.8912509381337456, 0.9440608762859234,
+    1.0, 1.0592537251772889, 1.1220184543019633, 1.1885022274370185, 1.2589254117941673, 1.333521432163324,
+    1.4125375446227544, 1.4962356560944334, 1.5848931924611136, 1.6788040181225603, 1.7782794100389228, 1.8836490894898006,
+    1.9952623149688795, 2.113489039836647, 2.2387211385683394, 2.371373705661655, 2.51188643150958, 2.6607250597988097,
+    2.8183829312644537, 2.9853826189179595, 3.1622776601683795, 3.3496543915782766, 3.548133892335755, 3.758374042884441,
+    3.9810717055349722, 4.216965034285822, 4.466835921509632, 4.731512589614805, 5.011872336272722, 5.3088444423098835,
+    5.623413251903491, 5.956621435290105, 6.309573444801933, 6.6834391756861455, 7.079457843841379, 7.498942093324558,
+    7.943282347242816, 8.413951416451951, 8.912509381337454, 9.440608762859233, 10.0, 10.592537251772887,
+    11.220184543019636, 11.885022274370183, 12.589254117941675, 13.33521432163324, 14.12537544622754, 14.962356560944336,
+    15.848931924611133,
+];
 
 // ---------- the parts ----------
 
@@ -1285,6 +1464,38 @@ fn lvl(v: f64) -> String {
     }
 }
 
+/// Every (role, voice) seeded@5 to seeded@7 can pick, by role then voice: the role is the mix's (`bass`, `pad`, `comp`, `lead`,
+/// `arp`; the verse's and the breakdown's other voice is a `lead`), the voices those of [`voice`]'s candidates the catalog has,
+/// and each role's fallback. `crates/beatscript-api/src/voice_levels.rs` measures exactly these.
+pub fn voice_roles() -> Vec<(&'static str, &'static str)> {
+    let mut out: Vec<(&'static str, &'static str)> = Vec::new();
+    let known = |v: &&'static str| web_env().catalog.voices.iter().any(|x| x == v);
+    for g in genres() {
+        let st = style(&g);
+        let mut add = |role: &'static str, cands: &[&'static str], fallback: &'static str| {
+            let ok: Vec<&'static str> = cands.iter().copied().filter(known).collect();
+            for v in if ok.is_empty() { vec![fallback] } else { ok } {
+                if !out.contains(&(role, v)) {
+                    out.push((role, v));
+                }
+            }
+        };
+        add("bass", st.bass_voice, "sub-bass");
+        add("pad", st.pad_voice, "pad");
+        if !st.comp.is_empty() {
+            add("comp", st.comp_voice, "piano");
+        }
+        add("lead", st.lead_voice, "lead");
+        add("lead", st.alt_voice, "vibes");
+        if !st.arp_voice.is_empty() {
+            add("arp", st.arp_voice, "muted-pluck");
+        }
+    }
+    let rank = |r: &str| ["bass", "pad", "comp", "lead", "arp"].iter().position(|x| *x == r).unwrap_or(9);
+    out.sort_by(|a, b| (rank(a.0), a.1).cmp(&(rank(b.0), b.1)));
+    out
+}
+
 fn voice(rng: &mut Rng, cands: &[&'static str], fallback: &'static str) -> &'static str {
     let ok: Vec<&'static str> = cands.iter().copied().filter(|v| web_env().catalog.voices.iter().any(|x| x == v)).collect();
     if ok.is_empty() {
@@ -1299,12 +1510,14 @@ pub fn generate(req: &GenRequest) -> Result<Generated, String> {
     generate_as(req, VERSION)
 }
 
-/// What `seeded@version` prints for `req`: 5, or 6 (5's music with the mix stage, [`Mix`]).
+/// What `seeded@version` prints for `req`: 5, 6 (5's music with the mix stage, [`Mix`]) or 7 (6 with each part's level set
+/// from its voice's measured loudness and the chords kept out of the hook's register).
 pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> {
-    if version != VERSION && version != VERSION_MIX {
+    if !(VERSION..=VERSION_VOICED).contains(&version) {
         return Err(format!("{GENERATOR}@{version} is not printed by this module"));
     }
     let staged = version >= VERSION_MIX;
+    let voiced = version >= VERSION_VOICED;
     let t = BeatsTables::shared();
     let genre = if req.genre.trim().is_empty() { "techno".to_string() } else { req.genre.trim().to_lowercase() };
     let def = t.genres.get(&genre).filter(|d| !d.kick.is_empty()).ok_or_else(|| format!("unknown genre {genre:?}; one of: {}", genres().join(", ")))?;
@@ -1387,12 +1600,22 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
 
     // registers: the bass's tonic in F1..E2 (the 303 an octave up), the pad's in F3..E4, the hook's from C4..B4 up to the
     // ninth above
-    let mix = Mix::of(staged, &genre, st.family);
+    let mix = Mix::of(staged, voiced, &genre, st.family);
     let bass_oct = mix.bass_oct(key.pc, st.bass_up);
     let pad_oct = if key.pc >= 5 { 3 } else { 4 } + st.pad_up;
     // seeded@6: the hook an octave over the chords (the pad's tonic in F3..E4, the hook's from C5), so the melody and the
     // harmony stop sharing the mid band
     let lead_oct = if staged { 5 } else { 4 };
+    // the arp keeps the chords' seeded@6 octave: it spans the chord tones, so moving it does not take it out of the band
+    let arp_oct = pad_oct;
+    let (pad_oct, lead_oct) = if voiced { separate(pad_oct, lead_oct, hook_lifts(st.family, v_lead)) } else { (pad_oct, lead_oct) };
+    // seeded@7: a voice drawn for a role it cannot reach (Mix::reaches) gives way to the role's first candidate that can; the
+    // draws themselves are seeded@6's, so nothing else moves
+    let v_pad = mix.cast(Role::Pad, v_pad, st.pad_voice, pad_oct);
+    let v_comp = if st.comp.is_empty() { v_pad } else { mix.cast(Role::Comp, v_comp, st.comp_voice, pad_oct) };
+    let v_lead = mix.cast(Role::Lead, v_lead, st.lead_voice, lead_oct);
+    let v_alt = mix.cast(Role::Lead, v_alt, st.alt_voice, lead_oct);
+    let v_arp = v_arp.map(|a| mix.cast(Role::Arp, a, st.arp_voice, arp_oct));
 
     // ---- print
     let mut b = String::new();
@@ -1482,16 +1705,16 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
     let beat = |pat: &str, v: (i64, i64)| Part::new(st.beat_role, pat).p("kit", kit).vel(mix.vel(Role::Beat, v));
     let hat = |pat: &str, v: (i64, i64)| Part::new("hihat", pat).p("kit", kit).vel(mix.vel(Role::Hats, v));
     let bass = |pat: &str, v: (i64, i64)| {
-        let p = Part::new("bass", pat).p("inst", v_bass).p("oct", bass_oct.to_string()).vel(mix.vel(Role::Bass, v));
+        let p = Part::new("bass", pat).p("inst", v_bass).p("oct", bass_oct.to_string()).vel(mix.vel_on(Role::Bass, v_bass, bass_oct, v));
         if st.bass_len != 2 {
             p.p("len", st.bass_len.to_string())
         } else {
             p
         }
     };
-    let pad = |v: (i64, i64)| Part::new("harmony", "chords").p("inst", v_pad).p("len", "16").p("oct", pad_oct.to_string()).p("voice-lead", "on").vel(mix.vel(Role::Pad, v));
+    let pad = |v: (i64, i64)| Part::new("harmony", "chords").p("inst", v_pad).p("len", "16").p("oct", pad_oct.to_string()).p("voice-lead", "on").vel(mix.vel_on(Role::Pad, v_pad, pad_oct, v));
     let comp = |v: (i64, i64)| {
-        let p = Part::new("harmony", "comp").p("inst", v_comp).p("oct", pad_oct.to_string()).p("voice-lead", "on").vel(mix.vel(Role::Comp, v));
+        let p = Part::new("harmony", "comp").p("inst", v_comp).p("oct", pad_oct.to_string()).p("voice-lead", "on").vel(mix.vel_on(Role::Comp, v_comp, pad_oct, v));
         if st.comp_len != 2 {
             p.p("len", st.comp_len.to_string())
         } else {
@@ -1499,14 +1722,16 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
         }
     };
     let lead = |pat: String, inst: &'static str, v: (i64, i64)| {
-        let p = Part::new("melody", pat).p("inst", inst).p("oct", lead_oct.to_string()).vel(mix.vel(Role::Lead, v));
+        // the octave the hook sounds at: `octave(hook, 1)` (a drop 2's lift) plays it one over its oct=
+        let sounds = lead_oct + i64::from(pat.starts_with("octave(hook, 1)"));
+        let p = Part::new("melody", pat).p("inst", inst).p("oct", lead_oct.to_string()).vel(mix.vel_on(Role::Lead, inst, sounds, v));
         if st.lead_len != 2 {
             p.p("len", st.lead_len.to_string())
         } else {
             p
         }
     };
-    let arp = |v: (i64, i64)| v_arp.map(|a| Part::new("arp", "arps").p("inst", a).p("oct", pad_oct.to_string()).vel(mix.vel(Role::Arp, v)));
+    let arp = |v: (i64, i64)| v_arp.map(|a| Part::new("arp", "arps").p("inst", a).p("oct", arp_oct.to_string()).vel(mix.vel_on(Role::Arp, a, arp_oct, v)));
     let harmony = |main: bool| if main && comp_fig.is_some() { comp(vel.comp) } else { pad(vel.pad) };
     let drums_full = st.family != Family::Chill;
     let club = matches!(st.family, Family::Club);

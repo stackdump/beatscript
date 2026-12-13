@@ -3,6 +3,22 @@
 
 ## Unreleased
 
+### seeded@7: each voice at its role's level, the chords two octaves under the hook; the default (2026-12-13)
+- **A static table of voice loudness**: `beatscript voice-levels --write` measures every (role, voice) the seeded generator can
+  pick with `listen` on a fixed reference program (alone on its deck, at the role's working velocity, half of it, and an
+  octave off) and writes `crates/beatscript-api/src/voice_levels.rs`, plain numbers. Nothing renders when a program is
+  generated. `--check` (and a `beatscript-cli` test) measures again and fails past 0.75 dB, saying how to regenerate.
+- **seeded@7** (`gen@7`, the default) is seeded@6's program with each chord, comp, hook and arp part's velocities moved by the
+  decibels between its role's target and its voice's tabled level at the octave it sounds, over how far a velocity moves that
+  voice, on a half-decibel grid. A voice that cannot reach its role's level at velocity 127 is not cast in it (the muted
+  pluck as a hook: acid seed 1's lead now sits 6 dB under the kick in the mix, where seeded@6's sat 21 dB under). The chords
+  sit two octaves under the hook: the hook goes up an octave when its voice keeps its level there, else the chords come down.
+- Measured whole-song over 70 programs (`docs/genmix/`, `tools/genmix/`): parts buried more than 8 dB under the kick where they
+  are meant to be heard 22 -> 6; chord/hook/arp clashes in the mid band 186 -> 119; kick/bass sub clashes 0 -> 0; worst true
+  peak -2.4 -> -2.0 dBTP. Bass/chord clashes in the low band rose (66 -> 116), and ambient's three songs land at -15.2 to
+  -15.4 LUFS (seeded@6: -14.7 to -14.8).
+- seeded@1-6 print what they printed (9,614 programs compared byte for byte); gen@7 pins added.
+
 ### Licence states on lineage; sharing refuses nfd and unknown, publishing is cc0-only (2026-12-09)
 - **`license=`** on a `#! from:` lineage line records a parent's licence: `cc0`, `licensed`, `nfd` (not for distribution),
   `unknown`, or the SPDX id it is licensed under (`CC-BY-4.0`; `CC0-1.0` is cc0). ACE input audio is recorded the same way. An
