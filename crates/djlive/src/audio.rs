@@ -51,7 +51,7 @@ pub fn starts_play(w: &str) -> bool {
         && !crate::parse::ACTION_WORDS.contains(&w)
         && !crate::algebra::WORDS.contains(&w)
         && crate::parse::sugar_noun(w).is_none()
-        && !matches!(w, "do" | "sing" | "solo" | "loop" | "jump" | "tempo" | "drive" | "duck" | "mix" | "macro")
+        && !matches!(w, "do" | "sing" | "solo" | "loop" | "jump" | "tempo" | "drive" | "trim" | "duck" | "mix" | "macro")
         && !w.starts_with("macro@")
         && !w.starts_with('@')
         && w.chars().next().is_some_and(|c| c.is_ascii_lowercase() || c == '_')

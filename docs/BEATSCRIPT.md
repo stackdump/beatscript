@@ -104,7 +104,8 @@ of a BeatScript 2 program means what it meant before, and plays the same.
   `/context/v1.jsonld`.
 - **The generators.** `gen@1` and `gen@2` print what they always printed, byte for byte (BeatScript 1, so their pins hold);
   `gen@3` is `gen@2`'s program written in BeatScript 2, its version line first; `gen@4` is `gen@3`'s with the acid genre's
-  bass on the 303 (`inst=acid-bass`); `gen@5`, the default, writes each genre's conventions out (below, "Call the generator: `gen@v`").
+  bass on the 303 (`inst=acid-bass`); `gen@5` writes each genre's conventions out, and `gen@6`, the default, is `gen@5`'s music
+  gain-staged and mastered (below, "Call the generator: `gen@v`").
 
 ## Two halves: structure and engine
 
@@ -310,6 +311,7 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "filter" ( "off" | "open" )
             | ( "delay" | "reverb" | "crush" | "drive" | "resonance" ) change   (* 0 .. 1: how much *)
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
+            | "trim" change                                   (* deck X: dB, -6 .. +6, `db` after the number or not *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
@@ -548,6 +550,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 | `filter`, `delay`, `reverb`, `crush`, `resonance` | — | yes (that deck's insert) | yes (the Master's) | — |
 | `drive` | — | yes (that deck's drive) | yes (both decks' drive) | — |
 | `level`, `low`, `mid`, `high` | — | yes (the strip) | `level` only (the master level) | — |
+| `trim` | — | yes (the strip's trim) | — | — |
 | `tempo` | yes (a place, not a repeat) | — | — | yes (with a time word) |
 | `duck`, `mix` | yes (they name their decks) | — | — | yes |
 | `sing "words" on melody` | yes (the only deck that has the role) | yes | — | — |
@@ -670,6 +673,7 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `master: reverb 0.3` / `crush 0.5` / `drive 0.6` | the same with `reverb.mix` / `crush.mix`; `drive` is `fx {action: set, param: drive, value: 0.6}` (the FX unit's drive: with `deck A:` it is `deck: A`, with `master:` no deck, which is both; 0 is the unit at neutral) |
 | `master: level 0.8` | `mixer {master: 0.8}` |
 | `deck A: level 0.7` / `low 0` / `mid` / `high` | `mixer {deck: A, volume: 0.7}` / `{deck: A, low: 0}` ... |
+| `deck A: trim -3db` | `mixer {deck: A, gain: 0.250855}` (the strip's trim knob: 0.5 is unity and the engine's gain is `2^((knob - 0.5) * 2)`, so the knob is `0.5 + dB / 40 * log2(10)`; put back at 0.5 after a `for`) |
 | `crossfader 1` | `mixer {crossfader: 1}` |
 | `duck B under A.kick 6db` | `trick {action: on, deck: B, kind: pump, source: A, amount: 0.499, div: 16}` (put back with `trick {action: off, ...}`) |
 | `mix { A level 0.7, A eq low -3 }` | `mixer {deck: A, volume: 0.7}`, `mixer {deck: A, low: 0.4375}`; in a section the mixer is read first with `mixer {}` and put back when the section ends |
@@ -689,7 +693,8 @@ Drive knob turns, the waveshaper `y = (3 + k) x 20° / (π + k |x|)` with `k = 1
 switch fades over 50 ms). **0 is off**: the unit at neutral, which changes no sample, so a program with `drive 0` renders the samples
 of the one without the line. Above 0 the curve takes a quiet signal up (a gain of `(3 + k) / 9`, 7 at drive 0.6) and bends a loud one
 over: the output never goes past about 0.35 (-9 dBFS) however hard it is driven, so drive adds the odd harmonics (a kick that hums at
-a set pitch, a squared acid line, a crunched guitar) and does not add loudness; there is no makeup gain, `level` is the other knob.
+a set pitch, a squared acid line, a crunched guitar) and does not add loudness; it has no makeup gain of its own: `trim` and `level`
+are the knobs for that.
 The value is held to 0 to 1: `drive 2` is an error that says the nearest, `1`. Parts share their deck's strip, as they share its
 filter, so a kick that wants drive alone is a deck of its own (`deck A: kick ...` driven, `deck B:` the rest); `master:` drives each
 deck's chain, not one on the sum. The browser, the booth and the phone run the same engine code: the same text, the same samples.
@@ -1431,13 +1436,13 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   filter and reverb (so the pass after the wrap sounds as the first), main sections 16 bars and the others 8, and the arrange
   ending in `loop` (`#! length: loop` in the header; BeatScript 2, generator 3 and later). A call has no `length=loop`: the
   loop's sections are the standard song's, so its parts are named by the standard song's calls.
-- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@5`, `seeded@5` (a generated
+- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@6`, `seeded@6` (a generated
   program's `#! generator:` line). A bare `gen` is `gen@2`, and the canonical text writes the version, so it is in the CID (a
   `#! seeds:` line is a comment, and is not). Every version stays callable: a generator that would print another program for the
   same inputs is a new version, and the old one is kept as it was. `gen@3` is `gen@2`'s program in BeatScript 2 (its version
   line first, "Versions"); `gen@4` is `gen@3`'s program with the acid genre's bass on the 303 (`inst=acid-bass`, where 3 had
   no acid voice to pick and wrote `sub-bass`), every other genre's the same but its `#! generator:` line; `gen@1` and `gen@2`
-  still print BeatScript 1, byte for byte. `gen@5` (the default from 2026-12-05) is a new generator, written to read and sound
+  still print BeatScript 1, byte for byte. `gen@5` (the default from 2026-12-05 to 2026-12-12) is a new generator, written to read and sound
   like the programs assistants write with check and listen: each genre's own drum patterns written out (a house four on the
   floor and offbeat hats, a dnb two-step, a one drop, a trap half-time), a bass figure that leaves the kick its beat, chords
   from a bank of the genre's progressions that start at home (a 12-bar blues, ii-V-I in jazz and bossa, no rotated
@@ -1445,8 +1450,16 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   answer that comes home, a song's sections (intro, verse or groove, build, drop or chorus, breakdown or bridge, outro) with
   filter sweeps and level ramps between them, and a master level and `master: drive` fitted to each genre with listen
   (it lands near -14 LUFS with its true peak under -1 dBTP). It never transposes by
-  semitones, writes no `markov` or `def`, and keeps a pentatonic or blues key's hook on that scale's notes. The tests pin
-  what a sample of calls resolves to.
+  semitones, writes no `markov` or `def`, and keeps a pentatonic or blues key's hook on that scale's notes. `gen@6` (the
+  default from 2026-12-12) is `gen@5`'s music mixed, calibrated with `listen` over every genre and several seeds: the decks
+  trimmed (`deck A: trim 2.5db`, the drums up and the music under them, by family and for a few genres whose voices need it),
+  so the kick and the bass anchor the mix and the chords sit at or under the kick; the chords, the hook, the arp, the hats and
+  a build's roll softer and the bass harder, by more than the engine's own balance takes back; `duck B under A.kick` wherever
+  the kick and the bass play together (9 dB in club and break genres, 6 in songs, 5 in blues and jazz, letting go over an eighth);
+  the bass's root kept between E1 and D#2, out of the kick's sub (`gen@5` put it an octave lower in half the keys, at 22 Hz to
+  31 Hz); the hook an octave over the chords; a build's high-pass sweep with its resonance held at 0.15 (its peak was the song's
+  true peak); and `master: drive 0.4`. It lands near -14 LUFS (within a decibel either way), with its true peak under -1 dBTP,
+  no kick and bass sharing the sub band, and the chords no louder than the kick. The tests pin what a sample of calls resolves to.
 - **It fits the program**: unless the call says its own `bpm=` or `key=`, it is generated at the program's `tempo` and in its
   `key`, so two seeds crossed with `morph` or `xfer` never clash. `check` says so at the call, with the CID: `gen@2 techno seed=42
   section=drop part=bass -> z4EB... (seeded@2): generated in the program's key am and at its tempo 124`. The fitting is part of
@@ -1971,7 +1984,7 @@ section drop 16 bars {
   unit**: a whole swing of a 0..1 knob, but a hertz either side of a cutoff, which nobody hears: `check` warns when a filter's lfo has
   no `depth=` ("this lfo has no `depth=`, so it swings 1 either side of its centre: next to a low-pass cutoff in hertz that is no
   movement at all"). The default itself is the contract's and does not change (a default by target would move programs).
-- **Everywhere a change takes a value:** the control lines (`filter`, `delay`, `reverb`, `crush`, `drive`, `resonance`, `level`, `low`,
+- **Everywhere a change takes a value:** the control lines (`filter`, `delay`, `reverb`, `crush`, `drive`, `resonance`, `level`, `trim`, `low`,
   `mid`, `high`, `crossfader`) and `do` lines (`value=lfo tri 1 bar depth=0.2 center=0.3`, `mix=0 -> 1 over 8 bars log`). A
   tempo takes a shape but no lfo; a `mix` item takes neither (it is one number set once).
 

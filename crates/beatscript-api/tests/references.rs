@@ -131,9 +131,12 @@ fn generate_s_call_is_its_program_and_a_part_s_call_writes_its_let() {
     let g = beatscript_api::generate::generate_version(3, &req).unwrap();
     let cid = s(&report(&g.text, false), "cid").to_string();
     assert_eq!(beatscript_api::generate::gen_call(3, &req, &g, &cid).as_deref(), Some("gen@3 techno seed=9 bpm=128 key=f#m length=short"));
-    let g5 = beatscript_api::generate::generate(&req).unwrap();
+    let g5 = beatscript_api::generate::generate_version(5, &req).unwrap();
     let cid5 = s(&report(&g5.text, false), "cid").to_string();
     assert_eq!(beatscript_api::generate::gen_call(5, &req, &g5, &cid5).as_deref(), Some("gen@5 techno seed=9 bpm=128 key=f#m length=short"));
+    let g6 = beatscript_api::generate::generate(&req).unwrap();
+    let cid6 = s(&report(&g6.text, false), "cid").to_string();
+    assert_eq!(beatscript_api::generate::gen_call(6, &req, &g6, &cid6).as_deref(), Some("gen@6 techno seed=9 bpm=128 key=f#m length=short"));
     let g2 = beatscript_api::generate::generate_version(2, &req).unwrap();
     let cid2 = s(&report(&g2.text, false), "cid").to_string();
     assert_eq!(beatscript_api::generate::gen_call(2, &req, &g2, &cid2).as_deref(), Some("gen@2 techno seed=9 bpm=128 key=f#m length=short"));

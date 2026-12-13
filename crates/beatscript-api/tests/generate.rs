@@ -386,3 +386,42 @@ fn loop_length_refusals_and_its_parts_call() {
     assert_eq!(j.get("ok").and_then(JsonValue::as_bool), Some(true));
     assert_eq!(j.get("length").and_then(JsonValue::as_str), Some("loop"));
 }
+
+/// seeded@6 is seeded@5 mixed (generate_v5.rs `Mix`): both decks trimmed, the duck wherever a section has the kick and the
+/// bass together, the bass's root out of the kick's sub (oct 1 from E up, 2 under it), a build's high-pass sweep with its
+/// resonance held down, a lighter drive; seeded@5 has none of it, and its text is otherwise the same lines.
+#[test]
+fn seeded_6_is_seeded_5_mixed() {
+    use beatscript_api::generate::generate_version;
+    for g in genres() {
+        for seed in ["1", "2", "51859"] {
+            let r = req(&g, seed);
+            let v5 = generate_version(5, &r).unwrap().text;
+            let v6 = generate_version(6, &r).unwrap().text;
+            assert!(v6.contains("#! generator: seeded@6\n") && v5.contains("#! generator: seeded@5\n"));
+            assert_eq!(check(&v6).get("ok").and_then(JsonValue::as_bool), Some(true), "{g} {seed}:\n{v6}");
+            assert!(v6.contains("\ndeck A: trim ") && v6.contains("\ndeck B: trim "), "{g} {seed}: no trims\n{v6}");
+            assert!(!v5.contains("trim") && !v5.contains("duck B under") && !v5.contains("master: resonance"), "{g} {seed}: seeded@5 changed\n{v5}");
+            assert!(v6.contains("\nmaster: drive 0.4\n"), "{g} {seed}");
+            // every section whose deck A has a kick and deck B a bass ducks B under the kick, unless the genre is a chill one
+            let chill = g == "ambient";
+            for sec in v6.split("\nsection ").skip(1) {
+                let body = sec.split("\n}").next().unwrap_or("");
+                let kick = body.lines().any(|l| l.trim_start().starts_with("deck A:") && l.contains(" kick "));
+                let bass = body.lines().any(|l| l.trim_start().starts_with("deck B:") && (l.contains(": bass ") || l.contains("| bass ")));
+                assert_eq!(body.contains("duck B under A.kick "), kick && bass && !chill, "{g} {seed} section {}", sec.lines().next().unwrap_or(""));
+                if body.contains("master: filter hp ") {
+                    assert!(body.contains("master: resonance 0.15"), "{g} {seed}: a build's sweep without its resonance");
+                }
+            }
+            // the bass's octave is 1 or more (2 for a tonic under E, plus the genre's own lift)
+            for l in v6.lines().filter(|l| l.contains("bass ") && l.contains("inst=")) {
+                for seg in l.split('|').filter(|s| s.trim_start().starts_with("bass ") || s.contains("deck B: bass ")) {
+                    if let Some(o) = seg.split_whitespace().find_map(|w| w.strip_prefix("oct=")) {
+                        assert!(o.parse::<i64>().unwrap() >= 1, "{g} {seed}: {seg}");
+                    }
+                }
+            }
+        }
+    }
+}

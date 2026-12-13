@@ -3199,6 +3199,36 @@ impl<'a> Compiler<'a> {
                     }
                 }
             }
+            // `deck A: trim -3db`: the strip's trim, a clean gain before its fader, in dB. The engine's trim knob is 0 to 1 with
+            // 0.5 at unity and gives `2^((knob - 0.5) * 2)`, so it reaches an octave of gain either way (about 6 dB); the knob is
+            // linear in dB, so a ramp of it is a ramp in dB
+            "trim" => {
+                let Some(Target::Deck(d)) = target else {
+                    self.err(
+                        Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, "`trim` is a deck strip's: `deck A: trim -3db`")
+                            .help("the master's loudness is `master: level`; a deck's own gain is `deck A: trim -3db`"),
+                    );
+                    return None;
+                };
+                let db = |c: &mut Self, v: &Num| -> Option<f64> {
+                    if crate::perform::is_live(v) {
+                        c.err(Diagnostic::error(v.span, "a trim is a number of dB, written in the program").found(v.span.text(c.src).to_string()).help("deck A: trim -3db"));
+                        return None;
+                    }
+                    if !(-TRIM_DB..=TRIM_DB).contains(&v.value) {
+                        let near = if v.value < 0.0 { -6 } else { 6 };
+                        c.err(Diagnostic::error(v.span, "a trim is -6 dB to +6 dB").found(v.span.text(c.src).to_string()).help(format!("the nearest is {near}db")));
+                        return None;
+                    }
+                    Some(trim_knob(v.value))
+                };
+                let a = db(self, from?)?;
+                let b = match to {
+                    Some(t) => Some(db(self, t)?),
+                    None => None,
+                };
+                Some(("mixer".to_string(), JsonValue::Object(JsonObject::from_pairs([("deck", d.name().into())])), "gain", a, b, vec![]))
+            }
             "low" | "mid" | "high" => {
                 let Some(Target::Deck(d)) = target else {
                     self.err(Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, format!("`{n}` is a deck strip's EQ: `deck A: {n} 0.5`")));
@@ -3308,4 +3338,15 @@ fn pick(name: &str, voices: &[String]) -> String {
         list = voices.iter().take(4).cloned().collect();
     }
     list.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ")
+}
+
+/// The most a trim moves a deck, in dB either way: the engine's trim knob is `2^((knob - 0.5) * 2)`, an octave of gain at
+/// either end, which is 6.02 dB.
+pub const TRIM_DB: f64 = 6.0;
+
+/// The engine's trim knob (0 to 1, 0.5 = unity) for a gain in dB: `2^((knob - 0.5) * 2) = 10^(db / 20)`.
+pub fn trim_knob(db: f64) -> f64 {
+    let k = 0.5 + db / 40.0 * std::f64::consts::LOG2_10;
+    // (rounded so the call's text is short and the same on every machine)
+    (k * 1e6).round() / 1e6
 }
