@@ -34,8 +34,12 @@ use crate::snapshot::web_env;
 /// 6: 5's music with a mix stage ([`crate::generate_v5`]'s `Mix`): gain staging that survives the engine's own balance, deck B
 /// ducked under the kick wherever the kick and the bass play together, the hook an octave over the chords, and a lighter
 /// master drive with a master level calibrated with listen to -14 LUFS, -1 dBTP. 5 prints what it always printed.
+/// 7: 6's mix with each pitched part's level set from its voice's measured loudness (the static table
+/// [`crate::voice_levels`], measured offline by `beatscript voice-levels`; generation only reads it), so a soft voice the seed
+/// picks is not buried and a loud one does not cover the rest, and the chords kept out of the hook's register. 5 and 6 print
+/// what they always printed.
 pub const GENERATOR: &str = "seeded";
-pub const GENERATOR_VERSION: u32 = 6;
+pub const GENERATOR_VERSION: u32 = 7;
 
 /// The first version whose acid genre's bass is the acid voice, by its own name.
 pub const ACID_BASS_FROM: u32 = 4;
@@ -394,7 +398,7 @@ pub fn generate(req: &GenRequest) -> Result<Generated, String> {
 }
 
 /// What `seeded@version` prints for `req`, for the versions this body is (2, 3 and 4: 3 is 2 in BeatScript 2, 4 is 3 with the
-/// acid genre's bass the 303). 5 and 6, the default, are [`crate::generate_v5`].
+/// acid genre's bass the 303). 5, 6 and 7, the default, are [`crate::generate_v5`].
 fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> {
     let t = BeatsTables::shared();
     let genre = if req.genre.trim().is_empty() { "techno".to_string() } else { req.genre.trim().to_lowercase() };
@@ -648,12 +652,12 @@ fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> {
 /// The seeded generator as the language calls it: `gen@N genre seed=...` (djlive::gen, docs/beatscript/ext-ffi.md) is the program
 /// `seeded@N` prints. Every version it ever printed stays callable: 1 is [`crate::generate_v1`], frozen, 2 is the program 3
 /// prints without its version line (BeatScript 1, as it always printed), 3 is the program 4 prints with the acid genre's bass on
-/// `sub-bass`, 4 is the program 3 prints with the acid bass on the 303, 5 is [`crate::generate_v5`] and 6 is [`generate`] (5 with
-/// the mix stage).
+/// `sub-bass`, 4 is the program 3 prints with the acid bass on the 303, 5 is [`crate::generate_v5`], 6 is 5 with the mix stage, and
+/// 7 is [`generate`] (6 with each part's level set from its voice's loudness and the chords out of the hook's register).
 pub struct Seeded;
 
 /// The versions `gen@N` can name, oldest first.
-pub const VERSIONS: [u32; 6] = [1, 2, 3, 4, 5, GENERATOR_VERSION];
+pub const VERSIONS: [u32; 7] = [1, 2, 3, 4, 5, 6, GENERATOR_VERSION];
 
 impl djlive::gen::Generator for Seeded {
     fn name(&self) -> &str {
@@ -676,7 +680,7 @@ impl djlive::gen::Generator for Seeded {
         match version {
             1 => crate::generate_v1::generate(&crate::generate_v1::GenRequest { genre: r.genre.clone(), bpm: r.bpm, key: r.key.clone(), length: r.length.clone(), seed: r.seed.clone() }).map(|g| g.text),
             2..=4 => generate_as(&GenRequest { genre: r.genre.clone(), bpm: r.bpm, key: r.key.clone(), length: r.length.clone(), seed: r.seed.clone(), ending: String::new() }, version).map(|g| g.text),
-            5 | GENERATOR_VERSION => crate::generate_v5::generate_as(&GenRequest { genre: r.genre.clone(), bpm: r.bpm, key: r.key.clone(), length: r.length.clone(), seed: r.seed.clone(), ending: String::new() }, version).map(|g| g.text),
+            5 | 6 | GENERATOR_VERSION => crate::generate_v5::generate_as(&GenRequest { genre: r.genre.clone(), bpm: r.bpm, key: r.key.clone(), length: r.length.clone(), seed: r.seed.clone(), ending: String::new() }, version).map(|g| g.text),
             v => Err(format!("{GENERATOR}@{v} is not one this build has ({})", VERSIONS.iter().map(|v| format!("{GENERATOR}@{v}")).collect::<Vec<_>>().join(", "))),
         }
     }
@@ -691,7 +695,7 @@ pub fn install() {
     djlive::gen::install(&SEEDED);
 }
 
-/// The program of `version` for a request: [`generate`] (the current one, 6), 5, 2 to 4, or the frozen [`crate::generate_v1`].
+/// The program of `version` for a request: [`generate`] (the current one, 7), 5 and 6, 2 to 4, or the frozen [`crate::generate_v1`].
 pub fn generate_version(version: u32, req: &GenRequest) -> Result<Generated, String> {
     match version {
         1 if req.ending.trim() == "loop" => Err("ending=loop needs generator 3 or later (BeatScript 2)".to_string()),
@@ -707,7 +711,7 @@ pub fn generate_version(version: u32, req: &GenRequest) -> Result<Generated, Str
             length: g.length,
         }),
         2..=4 => generate_as(req, version),
-        5 | GENERATOR_VERSION => crate::generate_v5::generate_as(req, version),
+        5 | 6 | GENERATOR_VERSION => crate::generate_v5::generate_as(req, version),
         v => Err(format!("{GENERATOR}@{v} is not one this build has ({})", VERSIONS.iter().map(|v| format!("{GENERATOR}@{v}")).collect::<Vec<_>>().join(", "))),
     }
 }

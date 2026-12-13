@@ -206,7 +206,7 @@
       "docs": [],
       "say": [["generate", "generator picks the version"], ["generate", "With part (a role) the answer gains that part and its let alone"], ["generate", "seeds (a list, or {count, start}, at most 16)"]],
       "calls": [
-        {"tool": "generate", "stores": true, "args": {"genre": "techno", "seed": 42, "part": "bass"}, "expect": [["/generator", "=", "seeded@6"], ["/part/gen", "=", "gen@6 techno seed=42 section=drop part=bass"], ["/text", "~", "#! beatscript 2\n"], ["/expanded_cid", "has"]]}
+        {"tool": "generate", "stores": true, "args": {"genre": "techno", "seed": 42, "part": "bass"}, "expect": [["/generator", "=", "seeded@7"], ["/part/gen", "=", "gen@7 techno seed=42 section=drop part=bass"], ["/text", "~", "#! beatscript 2\n"], ["/expanded_cid", "has"]]}
       ]
     },
     {

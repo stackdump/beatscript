@@ -104,8 +104,9 @@ of a BeatScript 2 program means what it meant before, and plays the same.
   `/context/v1.jsonld`.
 - **The generators.** `gen@1` and `gen@2` print what they always printed, byte for byte (BeatScript 1, so their pins hold);
   `gen@3` is `gen@2`'s program written in BeatScript 2, its version line first; `gen@4` is `gen@3`'s with the acid genre's
-  bass on the 303 (`inst=acid-bass`); `gen@5` writes each genre's conventions out, and `gen@6`, the default, is `gen@5`'s music
-  gain-staged and mastered (below, "Call the generator: `gen@v`").
+  bass on the 303 (`inst=acid-bass`); `gen@5` writes each genre's conventions out, `gen@6` is `gen@5`'s music gain-staged and
+  mastered, and `gen@7`, the default, is `gen@6` with each voice at its role's level and the chords two octaves under the hook
+  (below, "Call the generator: `gen@v`").
 
 ## Two halves: structure and engine
 
@@ -1436,7 +1437,7 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   filter and reverb (so the pass after the wrap sounds as the first), main sections 16 bars and the others 8, and the arrange
   ending in `loop` (`#! length: loop` in the header; BeatScript 2, generator 3 and later). A call has no `length=loop`: the
   loop's sections are the standard song's, so its parts are named by the standard song's calls.
-- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@6`, `seeded@6` (a generated
+- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@7`, `seeded@7` (a generated
   program's `#! generator:` line). A bare `gen` is `gen@2`, and the canonical text writes the version, so it is in the CID (a
   `#! seeds:` line is a comment, and is not). Every version stays callable: a generator that would print another program for the
   same inputs is a new version, and the old one is kept as it was. `gen@3` is `gen@2`'s program in BeatScript 2 (its version
@@ -1451,7 +1452,7 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   filter sweeps and level ramps between them, and a master level and `master: drive` fitted to each genre with listen
   (it lands near -14 LUFS with its true peak under -1 dBTP). It never transposes by
   semitones, writes no `markov` or `def`, and keeps a pentatonic or blues key's hook on that scale's notes. `gen@6` (the
-  default from 2026-12-12) is `gen@5`'s music mixed, calibrated with `listen` over every genre and several seeds: the decks
+  default from 2026-12-12 to 2026-12-13) is `gen@5`'s music mixed, calibrated with `listen` over every genre and several seeds: the decks
   trimmed (`deck A: trim 2.5db`, the drums up and the music under them, by family and for a few genres whose voices need it),
   so the kick and the bass anchor the mix and the chords sit at or under the kick; the chords, the hook, the arp, the hats and
   a build's roll softer and the bass harder, by more than the engine's own balance takes back; `duck B under A.kick` wherever
@@ -1459,7 +1460,19 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   the bass's root kept between E1 and D#2, out of the kick's sub (`gen@5` put it an octave lower in half the keys, at 22 Hz to
   31 Hz); the hook an octave over the chords; a build's high-pass sweep with its resonance held at 0.15 (its peak was the song's
   true peak); and `master: drive 0.4`. It lands near -14 LUFS (within a decibel either way), with its true peak under -1 dBTP,
-  no kick and bass sharing the sub band, and the chords no louder than the kick. The tests pin what a sample of calls resolves to.
+  no kick and bass sharing the sub band, and the chords no louder than the kick. `gen@7` (the default from 2026-12-13) is
+  `gen@6`'s program voiced: every voice the generator can pick was measured once, offline, in each role it can play (the same
+  reference program, alone on its deck, at two velocities and two octaves), and the numbers are a static table in the
+  generator's source (`voice_levels.rs`, written by `beatscript voice-levels --write`). Each chord, comp, hook and arp part's
+  velocities are its role's `gen@6` velocities moved by the decibels between the role's target and that voice's level at the
+  octave it plays, divided by how far a velocity moves the voice, on a half-decibel grid: so a muted pluck plays harder than a
+  square lead, and a distorted guitar softer than a piano. A voice that cannot reach its role's level even at full velocity is
+  not picked for the role (the seed's draw is kept and the role's first voice that can reach plays it), and the chords sit at
+  least two octaves under the hook (the hook goes up an octave when its voice keeps its level there, by the same table, and
+  the chords come down otherwise, and in ambient). Nothing is
+  rendered when a program is generated: the table is plain numbers, and `beatscript voice-levels --check` (a test) measures
+  the voices again and fails, saying how to regenerate, when the engine's sound has moved from it. The bass, the drums and
+  everything else are as `gen@6` wrote them. The tests pin what a sample of calls resolves to.
 - **It fits the program**: unless the call says its own `bpm=` or `key=`, it is generated at the program's `tempo` and in its
   `key`, so two seeds crossed with `morph` or `xfer` never clash. `check` says so at the call, with the CID: `gen@2 techno seed=42
   section=drop part=bass -> z4EB... (seeded@2): generated in the program's key am and at its tempo 124`. The fitting is part of

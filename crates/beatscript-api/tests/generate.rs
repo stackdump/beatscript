@@ -425,3 +425,49 @@ fn seeded_6_is_seeded_5_mixed() {
         }
     }
 }
+
+/// seeded@7 is seeded@6 voiced (generate_v5.rs `Mix::voice_gain`, `Mix::cast`, `separate`): line for line the same text, its
+/// pitched parts differing only in their velocities (from the voice table), a voice that cannot reach its role's level swapped
+/// for the role's first one that can, and the chords' or the hook's octave, so the chords sit at least two octaves under the
+/// hook.
+#[test]
+fn seeded_7_is_seeded_6_voiced() {
+    use beatscript_api::generate::generate_version;
+    // the text with every vel=, oct= and inst= value and the generator line blanked
+    let shape = |t: &str| -> String {
+        t.lines()
+            .filter(|l| !l.starts_with("#! generator: "))
+            .map(|l| l.split(' ').map(|w| ["vel=", "oct=", "inst="].iter().find(|p| w.starts_with(**p)).map_or(w, |p| p)).collect::<Vec<_>>().join(" "))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    // the octaves of the deck-B parts of `role`
+    let octs = |t: &str, role: &str| -> Vec<i64> {
+        t.lines()
+            .filter_map(|l| l.trim_start().strip_prefix("deck B: "))
+            .flat_map(|l| l.split(" | "))
+            .filter(|seg| seg.split_whitespace().next() == Some(role))
+            .filter_map(|seg| seg.split_whitespace().find_map(|w| w.strip_prefix("oct=")).and_then(|o| o.parse().ok()))
+            .collect()
+    };
+    for g in genres() {
+        for seed in ["1", "2", "3", "51859"] {
+            let r = req(&g, seed);
+            let v6 = generate_version(6, &r).unwrap().text;
+            let v7 = generate_version(7, &r).unwrap().text;
+            assert!(v7.contains("#! generator: seeded@7\n"), "{g} {seed}");
+            assert_eq!(check(&v7).get("ok").and_then(JsonValue::as_bool), Some(true), "{g} {seed}:\n{v7}");
+            assert_eq!(shape(&v6), shape(&v7), "{g} {seed}: seeded@7 is not seeded@6 with other velocities, voices and octaves");
+            let (harm, mel) = (octs(&v7, "harmony"), octs(&v7, "melody"));
+            if let (Some(h), Some(m)) = (harm.iter().max(), mel.iter().min()) {
+                assert!(m - h >= 2, "{g} {seed}: the chords at oct {h}, the hook at oct {m}");
+            }
+            // the muted pluck cannot reach a hook's level: it is never one in seeded@7
+            for l in v7.lines().filter(|l| l.contains("melody ")) {
+                for seg in l.split(" | ").filter(|s| s.trim_start().trim_start_matches("deck B: ").starts_with("melody ")) {
+                    assert!(!seg.contains("inst=muted-pluck"), "{g} {seed}: {seg}");
+                }
+            }
+        }
+    }
+}

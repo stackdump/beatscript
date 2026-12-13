@@ -18,3 +18,8 @@ gen@6 techno seed=42 -> z4EBG9jDGXZEpBXPkZD6ZWRKjgfbVF9fNiUJ7BbNdUrD6jQByaX
 gen@6 house seed=sunrise bpm=124 key=am -> z4EBG9j5NJqZCGRfBXE1EECgC8B29xy28caPXC3WfHXAcFw4GZB
 gen@6 jazz seed=7 length=short -> z4EBG9j2eGTEo8t9kYZ7DF3yMTNwYhnzA1KfChNzCRh5sn8V36M
 gen@6 trance seed=3 length=long -> z4EBG9jEjvTFT4du3xnJwSmKTFveTywwMaKZMMnAVpCVEvMWECt
+gen@7 techno seed=42 -> z4EBG9j844FeTMZachNMFqqbNvQ3Nb7Xts5bjqHtkgBSyeDMZDs
+gen@7 house seed=sunrise bpm=124 key=am -> z4EBG9j53nq5HkEh4mQ4m6WuVLuHum9vVThGaMzXQmxtFYHizQ5
+gen@7 jazz seed=7 length=short -> z4EBG9j75PcYRq8wyqimgwg31CRyix1YgkNSYWStbLpC5sqFuzW
+gen@7 trance seed=3 length=long -> z4EBG9jDr67CqweNGjJAoqVazfpB3BYLa2pLyxt3fNX93jwkb56
+gen@7 acid seed=1 -> z4EBG9jE1RLKRg65bHiwx5sDkvphGuxMxiYAJusgrrUcUGff8QK
