@@ -151,6 +151,21 @@ fn what_each_mode_needs_and_refuses() {
     assert!(errors(&prog("sample cut from ace \"y\" bars=32", "  row: clip cut").replace("tempo 140", "tempo 30")).iter().any(|m| m.contains("at most 240 s")));
 }
 
+/// The canonical form drops the defaults (`take=0 takes=1 cap=4 swap=bar`), but never where dropping one hides an error: fmt
+/// of a program that does not check gives one that still does not.
+#[test]
+fn fmt_never_makes_an_ace_error_go_away() {
+    for bad in ["sample cut from ace \"y\" cap=4", "sample cut from ace \"y\" takes=1 takes=2", "sample cut from ace \"y\" swap=bar swap=phrase", "sample cut from ace \"y\" take=0 take=0"] {
+        let src = prog(&format!("{HOOK}\n{bad}"), "  row: clip hook");
+        assert!(!errors(&src).is_empty(), "{bad} does not check");
+        let text = djlive::format::format(&src, &Env::none()).expect("it reads");
+        assert!(!errors(&text).is_empty(), "fmt made `{bad}` check:\n{text}");
+    }
+    // where the default cannot hide one, it is still dropped
+    let c = compiled(&prog(&format!("{HOOK} every=16 cap=4"), "  row: clip hook"));
+    assert!(c.text.contains("every=16 lyrics="), "{}", c.text);
+}
+
 #[test]
 fn generated_audio_is_private() {
     let src = prog(HOOK, "  row: clip hook").replace("use restricted\n", "");
