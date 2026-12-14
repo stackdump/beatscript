@@ -320,6 +320,23 @@ leaves of it.
 - **Phase 3 (anchor).** Batch claims into claim-log roots, store inclusion proofs beside them, then add revocation
   and the optional `member` reference.
 
+## Relation to the publisher key (tracks, 2026-12-10)
+
+Track publishing ([TRACKS.md](TRACKS.md), `crates/beatscript-serve/src/tracks.rs`) already signs: one site-wide
+Ed25519 **publisher key** (`-publisher-key`, or `BEATSCRIPT_PUBLISHER_KEY` in the environment) is the only key that
+may publish audio, and its private half lives on Matt's Mac (`track share --keygen`, djtools). That key is an
+**operator credential**, not a claim in the sense of this document: it says "the site's publisher put this here",
+never "this wallet vouches for this CID".
+
+Wallet claims can **layer on later** without changing the publish path:
+
+- A published track's leaf is an ordinary stored program (`PUT /api/programs/<cid>` before `POST /api/publish`), so
+  a `beatscript-program-claim.v1` over that CID works on it exactly as on any other stored program.
+- The signed publish envelope is kept in `/t/<sha256>.json`, so a later claim can name it (or the audio sha256) as
+  evidence without the publisher key ever becoming a wallet identity.
+- Nothing in the publisher key's checks should accept a wallet signature, and no wallet claim should be needed to
+  publish: the two stay separate verifiers over the same stored records.
+
 ## Open questions for Matt
 
 1. **The browser Ed25519 key.** Should djrust-wallet gain W3C `eddsa-jcs-2022` (`did:key`), or should signing be
