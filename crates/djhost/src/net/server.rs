@@ -13,6 +13,7 @@ use djengine::json::{JsonObject, JsonValue};
 
 use super::clock::{mono_ns, BeatPoint};
 use super::proto::{self, NetError, MIN_VERSION, PROTO, VERSION};
+use super::route::{self, Kind, Route};
 use super::store::Store;
 use crate::control_socket::Handler;
 
@@ -56,12 +57,17 @@ pub struct HostConfig {
     pub caps: Vec<String>,
     /// The input strip a peer may touch (the stream's).
     pub strip: String,
+    /// The routes `hello` advertises (net::route): None, this machine's own, read again at each
+    /// `hello` (Wi-Fi changes, a tunnel comes up); Some, exactly these (`net.advertise`).
+    pub advertise: Option<Vec<Route>>,
 }
 
 /// A connected (or recently connected) peer, as the host sees it.
 #[derive(Clone, Debug)]
 pub struct PeerLive {
     pub addr: SocketAddr,
+    /// The route it came in on: the home LAN or the VPN (or this machine).
+    pub via: Kind,
     pub id: String,
     pub name: String,
     pub app: String,
@@ -90,9 +96,19 @@ struct Shared {
     handler: Arc<Handler>,
     /// Open connections, shut down when the host stops.
     conns: Mutex<Vec<TcpStream>>,
+    advertise: Option<Vec<Route>>,
+    port: u16,
 }
 
 impl Shared {
+    /// The routes to advertise now.
+    fn routes(&self) -> Vec<Route> {
+        match &self.advertise {
+            Some(r) => r.clone(),
+            None => route::local_routes(self.port),
+        }
+    }
+
     fn note(&self, line: String) {
         if let Ok(mut l) = self.log.lock() {
             l.push(line);
@@ -130,6 +146,8 @@ impl Host {
             log: Mutex::new(Vec::new()),
             handler,
             conns: Mutex::new(Vec::new()),
+            advertise: cfg.advertise,
+            port: addr.port(),
         });
         let sh = shared.clone();
         let accept = std::thread::Builder::new()
@@ -138,6 +156,12 @@ impl Host {
                 while !sh.stop.load(Ordering::SeqCst) {
                     match l.accept() {
                         Ok((s, peer)) => {
+                            // the LAN and the VPN only: never a public address (route::allowed_peer)
+                            if !route::allowed_peer(peer.ip()) {
+                                sh.note(format!("refused {peer}: not on the LAN or the VPN"));
+                                drop(s);
+                                continue;
+                            }
                             if let (Ok(mut c), Ok(k)) = (sh.conns.lock(), s.try_clone()) {
                                 c.retain(|x| x.peer_addr().is_ok());
                                 c.push(k);
@@ -161,6 +185,11 @@ impl Host {
             shared,
             accept: Some(accept),
         })
+    }
+
+    /// The routes `hello` advertises now: its LAN name and addresses, its VPN addresses.
+    pub fn routes(&self) -> Vec<Route> {
+        self.shared.routes()
     }
 
     /// The master's beat point now (the app publishes it every pass).
@@ -257,6 +286,8 @@ struct Session {
     name: String,
     paired: bool,
     nonce: String,
+    /// The route this connection came in on.
+    via: Kind,
 }
 
 fn serve(stream: TcpStream, addr: SocketAddr, sh: Arc<Shared>) {
@@ -272,6 +303,9 @@ fn serve(stream: TcpStream, addr: SocketAddr, sh: Arc<Shared>) {
         name: String::new(),
         paired: false,
         nonce: proto::random_hex(16),
+        via: stream
+            .local_addr()
+            .map_or(Kind::Lan, |l| route::via_of(l.ip(), &route::interfaces())),
     };
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
@@ -351,7 +385,19 @@ fn dispatch(
             return Err(NetError::new("version", "not a djnet peer"));
         }
         let n = |k: &str, d: u32| params.get(k).and_then(JsonValue::as_f64).map_or(d, |v| v as u32);
-        s.version = proto::negotiate((VERSION, MIN_VERSION), (n("version", 1), n("min_version", 1)))?;
+        let version = proto::negotiate((VERSION, MIN_VERSION), (n("version", 1), n("min_version", 1)))?;
+        let store_id = sh.store.lock().map(|st| st.id.clone()).unwrap_or_default();
+        if params.get("probe").and_then(JsonValue::as_bool) == Some(true) {
+            // a peer checking which route answers (net::route::probe): who this is, nothing kept
+            return Ok(JsonValue::Object(JsonObject::from_pairs([
+                ("proto", PROTO.into()),
+                ("version", JsonValue::int(version as i64)),
+                ("id", JsonValue::str(store_id)),
+                ("name", JsonValue::str(name)),
+                ("via", s.via.name().into()),
+            ])));
+        }
+        s.version = version;
         s.hello = true;
         s.id = s_of(params, "id").to_string();
         s.name = s_of(params, "name").to_string();
@@ -363,6 +409,7 @@ fn dispatch(
             peers.retain(|p| p.addr != addr && (p.connected || p.id != s.id));
             peers.push(PeerLive {
                 addr,
+                via: s.via,
                 id: s.id.clone(),
                 name: s.name.clone(),
                 app: s_of(params, "app").to_string(),
@@ -376,8 +423,7 @@ fn dispatch(
                 last_seen: Instant::now(),
             });
         }
-        sh.note(format!("{} ({addr}) hello v{}", s.name, s.version));
-        let store_id = sh.store.lock().map(|st| st.id.clone()).unwrap_or_default();
+        sh.note(format!("{} ({addr}) hello v{} via {}", s.name, s.version, s.via.label()));
         return Ok(JsonValue::Object(JsonObject::from_pairs([
             ("proto", PROTO.into()),
             ("version", JsonValue::int(s.version as i64)),
@@ -389,6 +435,8 @@ fn dispatch(
             ("nonce", JsonValue::str(s.nonce.clone())),
             ("trust", trust.name().into()),
             ("strip", JsonValue::str(strip)),
+            ("via", s.via.name().into()),
+            ("routes", route::routes_to_json(&sh.routes())),
         ])));
     }
     if !s.hello {

@@ -27,6 +27,7 @@ fn host(port: u16, store: Store, seen: Arc<Mutex<Vec<String>>>) -> Host {
             store,
             caps: vec!["clock".into(), "remote".into()],
             strip: "Phone".into(),
+            advertise: None,
         },
         handler(seen),
     )
@@ -140,4 +141,110 @@ fn five_wrong_codes_lock_pairing() {
     assert_eq!(e.code, "locked_out");
     h.new_code(); // lifts it
     assert!(djhost::net::Conn::open(h.addr, &me, &store, Some(&h.pair_code())).is_ok());
+}
+
+/// net::route over real TCP: the peer learns the host's routes when it pairs, and later, given
+/// a LAN address that no longer answers, reaches the host by the next route it advertised.
+#[test]
+fn the_link_learns_the_routes_and_falls_through_to_the_one_that_answers() {
+    use djhost::net::{Route, RouteKind};
+    let tmp = std::env::temp_dir().join(format!("djnet-routes-{}", std::process::id()));
+    let port = free_port();
+    let dead = free_port(); // nothing listens: a home LAN address seen from away
+    let h = Host::start(
+        HostConfig {
+            bind: format!("127.0.0.1:{port}").parse().unwrap(),
+            name: "desk".into(),
+            app: "test/1".into(),
+            trust: Trust::Code,
+            store: Store::open(Some(tmp.join("host.json"))),
+            caps: vec!["clock".into(), "remote".into()],
+            strip: "Phone".into(),
+            advertise: Some(vec![
+                Route::new(RouteKind::Lan, "127.0.0.1", dead),
+                Route::new(RouteKind::Vpn, "127.0.0.1", port),
+            ]),
+        },
+        handler(Arc::new(Mutex::new(Vec::new()))),
+    )
+    .unwrap();
+    let me = Me { name: "phone".into(), app: "test/1".into() };
+    let link = Link::start(me, Store::open(Some(tmp.join("peer.json"))), Box::new(|| None));
+    link.connect_spec(&format!("127.0.0.1:{port}"), Some(h.pair_code()));
+    wait_for(&link, "connected");
+    let st = link.status();
+    assert_eq!(st.hello.as_ref().unwrap().routes.len(), 2);
+    assert_eq!(st.route.as_deref(), Some("local"), "the host says it came in on loopback");
+
+    // the peer's store kept them with the token
+    let saved = std::fs::read_to_string(tmp.join("peer.json")).unwrap();
+    assert!(saved.contains("\"routes\"") && saved.contains("\"vpn\""), "{saved}");
+
+    // asked for the dead LAN address: the probe falls through to the advertised VPN route
+    link.connect_spec(&format!("127.0.0.1:{dead}"), None);
+    wait_for(&link, "connected");
+    let st = link.status();
+    assert_eq!(st.addr.unwrap().port(), port, "{:?}", st.log);
+    assert_eq!(st.routes, [format!("lan 127.0.0.1:{dead}"), format!("vpn 127.0.0.1:{port}")]);
+    assert!(st.log.iter().any(|l| l.starts_with("route: VPN 127.0.0.1")), "{:?}", st.log);
+    assert!(link.call("transport", p(r#"{"action":"state"}"#)).is_ok());
+
+    // the network changed, the route in use still answers: it stays
+    link.reprobe();
+    let t0 = Instant::now();
+    while !link.status().log.iter().any(|l| l.starts_with("network changed")) {
+        assert!(t0.elapsed() < Duration::from_secs(8), "{:?}", link.status().log);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(link.status().log.iter().any(|l| l == "network changed: still VPN"), "{:?}", link.status().log);
+    assert_eq!(link.status().state, "connected");
+
+    // a probe hello leaves no peer behind on the host
+    assert!(h.peers().iter().all(|p| p.name == "phone"), "{:?}", h.peers().iter().map(|p| &p.name).collect::<Vec<_>>());
+    let _ = std::fs::remove_dir_all(tmp);
+}
+
+/// When the connection drops, the reconnect probes the routes again (it does not retry the
+/// route that was in use first): the host is back on its LAN route, which comes first.
+#[test]
+fn a_dropped_connection_reprobes_and_takes_the_route_that_answers_first() {
+    use djhost::net::{Route, RouteKind};
+    let tmp = std::env::temp_dir().join(format!("djnet-drop-{}", std::process::id()));
+    let (lan, vpn) = (free_port(), free_port());
+    let advertise = vec![Route::new(RouteKind::Lan, "127.0.0.1", lan), Route::new(RouteKind::Vpn, "127.0.0.1", vpn)];
+    let start = |port: u16| {
+        Host::start(
+            HostConfig {
+                bind: format!("127.0.0.1:{port}").parse().unwrap(),
+                name: "desk".into(),
+                app: "test/1".into(),
+                trust: Trust::Code,
+                store: Store::open(Some(tmp.join("host.json"))), // the same id and tokens on both
+                caps: vec!["clock".into()],
+                strip: "Phone".into(),
+                advertise: Some(advertise.clone()),
+            },
+            handler(Arc::new(Mutex::new(Vec::new()))),
+        )
+        .unwrap()
+    };
+    // away: only the VPN route answers
+    let away = start(vpn);
+    let link = Link::start(Me { name: "phone".into(), app: "test/1".into() }, Store::open(Some(tmp.join("peer.json"))), Box::new(|| None));
+    link.connect_spec(&format!("127.0.0.1:{vpn}"), Some(away.pair_code()));
+    wait_for(&link, "connected");
+    assert_eq!(link.status().addr.unwrap().port(), vpn);
+
+    // home again: the LAN route answers, then the VPN one goes (the connection drops)
+    let _home = start(lan);
+    drop(away);
+    let t0 = Instant::now();
+    while !(link.status().state == "connected" && link.status().addr.map(|a| a.port()) == Some(lan)) {
+        assert!(t0.elapsed() < Duration::from_secs(8), "{:?}", link.status());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let log = link.status().log;
+    assert!(!log.iter().any(|l| l.starts_with(&format!("✗ 127.0.0.1:{vpn}"))), "retried the dead route first: {log:?}");
+    assert!(log.iter().any(|l| l.starts_with(&format!("route: Home LAN 127.0.0.1:{lan}"))), "{log:?}");
+    let _ = std::fs::remove_dir_all(tmp);
 }

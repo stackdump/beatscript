@@ -74,6 +74,10 @@ required-features = ["midi"]
 name = "djnet_peer"
 required-features = ["network"]
 
+[[example]]
+name = "djnet_routes"
+required-features = ["network"]
+
 [dev-dependencies]
 # tests/analysis_live.rs feeds an input strip the way a capture stream does
 rtrb = "0.3"
