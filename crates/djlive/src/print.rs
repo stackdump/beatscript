@@ -743,8 +743,13 @@ pub fn action(a: &Action) -> String {
             if let Some(m) = mode {
                 s.push_str(&format!(" {}", m.text));
             }
-            // a trim is in dB, and says so: `trim -3db`
-            let unit = if name.text == "trim" { "db" } else { "" };
+            // a trim is in dB, and says so: `trim -3db`; the master's loudness in LUFS and its limit in dBTP
+            let unit = match name.text.as_str() {
+                "trim" => "db",
+                "loudness" => "lufs",
+                "limit" => "dbtp",
+                _ => "",
+            };
             if let Some(f) = from {
                 s.push_str(&format!(" {}{unit}", numn(f)));
             }

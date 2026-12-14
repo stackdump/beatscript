@@ -404,6 +404,21 @@ pub fn undo_of(c: &Call) -> Option<Call> {
         n.set("gain", JsonValue::Number(0.5));
         return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });
     }
+    // the master bus is put back at its resting values (`for 8 bars: master: comp 0.8`): trim 0 dB, comp off, loudness off and
+    // the limiter at its default ceiling, -1 dBTP
+    if c.noun == "mixer" {
+        let back: [(&str, JsonValue); 4] = [
+            ("master_trim", JsonValue::Number(0.0)),
+            ("master_comp", JsonValue::Number(0.0)),
+            ("master_loudness", JsonValue::str("off")),
+            ("master_limit", JsonValue::Number(-1.0)),
+        ];
+        if let Some((k, v)) = back.into_iter().find(|(k, _)| o.get(k).is_some()) {
+            let mut n = o.clone();
+            n.set(k, v);
+            return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });
+        }
+    }
     let verb = o.get("action").and_then(JsonValue::as_str)?;
     let back = match verb {
         "on" => "off",

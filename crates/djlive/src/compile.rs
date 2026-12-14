@@ -3080,6 +3080,40 @@ impl<'a> Compiler<'a> {
             }
         };
         let bars = over.map(|(d, _)| *d);
+        // the master bus's stages: only the master has them; `on` / `off` are a value of their own
+        if matches!(n, "comp" | "loudness" | "limit") {
+            if !matches!(target, Some(Target::Master)) {
+                self.err(
+                    Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, format!("`{n}` is the master bus's: `{}`", master_example(n)))
+                        .help("the master bus is `master: trim`, `master: comp`, `master: loudness` and `master: limit`"),
+                );
+                return None;
+            }
+            if let Some(m) = mode {
+                let value = match (n, m.text.as_str()) {
+                    ("comp", "on") => JsonValue::Number(MASTER_COMP_ON),
+                    ("comp", "off") => JsonValue::Number(0.0),
+                    (_, "off") => JsonValue::str("off"),
+                    (_, "on") => {
+                        let d = if n == "loudness" { "-14lufs" } else { "-1dbtp" };
+                        self.err(Diagnostic::error(m.span, format!("`{n} on`: say the {} it goes to", if n == "loudness" { "target" } else { "ceiling" })).help(format!("master: {n} {d}")));
+                        return None;
+                    }
+                    (_, other) => {
+                        self.err(Diagnostic::error(m.span, format!("`{n} {other}`: a number, `on` or `off`")));
+                        return None;
+                    }
+                };
+                return Some(Effect::Calls(vec![Call::new("mixer", [(master_key(n), value)])]));
+            }
+            if n != "comp" && (to.is_some() || over.is_some()) {
+                self.err(
+                    Diagnostic::error(to.map_or(span, |t| t.span), format!("the master's `{n}` is set, not moved: write one value"))
+                        .help(format!("{}   (a section's own line sets it for that section)", master_example(n))),
+                );
+                return None;
+            }
+        }
         // (call params base, value field, the values in the call's own unit, calls before)
         let plan: Option<(String, JsonValue, &str, f64, Option<f64>, Vec<Call>)> = match n {
             "filter" => {
@@ -3202,11 +3236,54 @@ impl<'a> Compiler<'a> {
             // `deck A: trim -3db`: the strip's trim, a clean gain before its fader, in dB. The engine's trim knob is 0 to 1 with
             // 0.5 at unity and gives `2^((knob - 0.5) * 2)`, so it reaches an octave of gain either way (about 6 dB); the knob is
             // linear in dB, so a ramp of it is a ramp in dB
+            // `master: trim +2db`: the master bus's trim (djrust `fx::master_bus`), -12 dB to +12 dB, sent in dB: the bus glides
+            // to each value it is sent, so a ramp (a value each pass) moves in dB without a step
+            "trim" if matches!(target, Some(Target::Master)) => {
+                let db = |c: &mut Self, v: &Num| -> Option<f64> {
+                    if crate::perform::is_live(v) {
+                        c.err(Diagnostic::error(v.span, "a trim is a number of dB, written in the program").found(v.span.text(c.src).to_string()).help("master: trim +2db"));
+                        return None;
+                    }
+                    if !(-MASTER_TRIM_DB..=MASTER_TRIM_DB).contains(&v.value) {
+                        let near = if v.value < 0.0 { -12 } else { 12 };
+                        c.err(Diagnostic::error(v.span, "the master's trim is -12 dB to +12 dB").found(v.span.text(c.src).to_string()).help(format!("the nearest is {near}db")));
+                        return None;
+                    }
+                    Some(v.value)
+                };
+                let a = db(self, from?)?;
+                let b = match to {
+                    Some(t) => Some(db(self, t)?),
+                    None => None,
+                };
+                Some(("mixer".to_string(), JsonValue::Object(JsonObject::new()), "master_trim", a, b, vec![]))
+            }
+            "comp" => {
+                let a = unit(self, from?, "comp")?;
+                let b = match to {
+                    Some(t) => Some(unit(self, t, "comp")?),
+                    None => None,
+                };
+                Some(("mixer".to_string(), JsonValue::Object(JsonObject::new()), "master_comp", a, b, vec![]))
+            }
+            "loudness" | "limit" => {
+                let v = from?;
+                let (lo, hi, what, u) = if n == "loudness" { (-30.0, -6.0, "a loudness target", "lufs") } else { (-12.0, 0.0, "a ceiling", "dbtp") };
+                if crate::perform::is_live(v) {
+                    self.err(Diagnostic::error(v.span, format!("{what} is a number written in the program")).help(master_example(n)));
+                    return None;
+                }
+                if !(lo..=hi).contains(&v.value) {
+                    self.err(Diagnostic::error(v.span, format!("{what} is {lo}{u} to {hi}{u}")).found(v.span.text(self.src).to_string()).help(master_example(n)));
+                    return None;
+                }
+                Some(("mixer".to_string(), JsonValue::Object(JsonObject::new()), master_key(n), v.value, None, vec![]))
+            }
             "trim" => {
                 let Some(Target::Deck(d)) = target else {
                     self.err(
-                        Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, "`trim` is a deck strip's: `deck A: trim -3db`")
-                            .help("the master's loudness is `master: level`; a deck's own gain is `deck A: trim -3db`"),
+                        Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, "`trim` is a deck strip's or the master's: `deck A: trim -3db`, `master: trim +2db`")
+                            .help("the master's fader is `master: level`; a deck's own gain is `deck A: trim -3db`"),
                     );
                     return None;
                 };
@@ -3273,6 +3350,30 @@ impl<'a> Compiler<'a> {
                 Some(Effect::Calls(calls))
             }
         }
+    }
+}
+
+/// The master bus's trim range, dB either way (djrust `fx::master_bus::TRIM_MAX_DB`).
+pub const MASTER_TRIM_DB: f64 = 12.0;
+/// `master: comp on`: the amount a bare switch gives (djrust `fx::master_bus::COMP_ON`).
+pub const MASTER_COMP_ON: f64 = 0.5;
+
+/// The `mixer` param a master bus line sets.
+fn master_key(n: &str) -> &'static str {
+    match n {
+        "trim" => "master_trim",
+        "comp" => "master_comp",
+        "loudness" => "master_loudness",
+        _ => "master_limit",
+    }
+}
+
+fn master_example(n: &str) -> &'static str {
+    match n {
+        "trim" => "master: trim +2db",
+        "comp" => "master: comp 0.5",
+        "loudness" => "master: loudness -14lufs",
+        _ => "master: limit -1dbtp",
     }
 }
 

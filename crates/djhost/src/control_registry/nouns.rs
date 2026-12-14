@@ -1393,8 +1393,11 @@ pub(super) const NOUNS: &[Noun] = &[
         doc:
         "Set any of: crossfader, master, headphone_mix, headphone_level (0..1); and for deck \
          (A, B, or L the loop row): volume, gain, filter, low, mid, high (strip knobs), pfl, \
-         mute, aux (its aux send, docs/AUX.md). Returns the mixer state. Omit everything to just read it.",
-        schema: r#"{"type":"object","properties":{"crossfader":{"type":"number"},"master":{"type":"number"},"headphone_mix":{"type":"number"},"headphone_level":{"type":"number"},"deck":{"type":"string","enum":["A","B","L"]},"volume":{"type":"number"},"gain":{"type":"number"},"filter":{"type":"number"},"low":{"type":"number"},"mid":{"type":"number"},"high":{"type":"number"},"pfl":{"type":"boolean"},"mute":{"type":"boolean"},"aux":{"type":"number","description":"the strip's aux send"}}}"#,
+         mute, aux (its aux send, docs/AUX.md). The master bus (docs/MASTER-BUS.md): master_trim \
+         (dB, -12..12), master_comp (the glue compressor, 0..1, 0 off), master_loudness (a target \
+         in LUFS, -30..-6, or \"off\"), master_limit (the true-peak ceiling in dBTP, -12..0, or \
+         \"off\"; on at -1 by default). Returns the mixer state. Omit everything to just read it.",
+        schema: r#"{"type":"object","properties":{"crossfader":{"type":"number"},"master":{"type":"number"},"master_trim":{"type":"number","description":"the master bus's trim, dB (-12..12)"},"master_comp":{"type":"number","description":"the master bus's glue compressor, 0..1 (0 off)"},"master_loudness":{"type":["number","string"],"description":"the master bus's loudness target, LUFS (-30..-6), or \"off\""},"master_limit":{"type":["number","string"],"description":"the master bus's true-peak ceiling, dBTP (-12..0), or \"off\"; -1 by default"},"headphone_mix":{"type":"number"},"headphone_level":{"type":"number"},"deck":{"type":"string","enum":["A","B","L"]},"volume":{"type":"number"},"gain":{"type":"number"},"filter":{"type":"number"},"low":{"type":"number"},"mid":{"type":"number"},"high":{"type":"number"},"pfl":{"type":"boolean"},"mute":{"type":"boolean"},"aux":{"type":"number","description":"the strip's aux send"}}}"#,
         params: &[],
         aliases: &[],
         local: false,

@@ -427,12 +427,74 @@ struct ListenTap {
     notes: Vec<String>,
     /// The stems whose spectrum is taken (None: every one).
     spec_for: Option<BTreeSet<String>>,
+    /// The master bus in the window (djrust `host::deck::master_bus`): its reduction, block by block.
+    bus: BusWatch,
+}
+
+/// What the master bus did in the window, read off the engine's mirror after each block: the limiter's deepest reduction
+/// and the frames it turned down, the glue compressor's deepest and mean reduction, the loudness stage's gain range, and the
+/// bus's settings at the window's end.
+#[derive(Default)]
+struct BusWatch {
+    frames: u64,
+    limited: u64,
+    last_limited: u64,
+    limiter_max_db: f64,
+    comp_max_db: f64,
+    comp_sum: f64,
+    comp_frames: u64,
+    loud_min: Option<f64>,
+    loud_max: Option<f64>,
+    settings: Option<djengine::fx::master_bus::MasterBusSettings>,
+}
+
+impl BusWatch {
+    fn push(&mut self, cond: &OfflineConductor, in_window: Option<usize>) {
+        let e = cond.engine();
+        let m = e.master_bus_mirror.meter();
+        let limited = m.limited_frames.saturating_sub(self.last_limited);
+        self.last_limited = m.limited_frames;
+        let Some(n) = in_window else { return };
+        self.frames += n as u64;
+        self.limited += limited.min(n as u64);
+        self.limiter_max_db = self.limiter_max_db.max(m.limiter_db);
+        if e.master_bus.comp > 0.0 || m.comp_db > 0.0 {
+            self.comp_max_db = self.comp_max_db.max(m.comp_db);
+            self.comp_sum += m.comp_db * n as f64;
+            self.comp_frames += n as u64;
+        }
+        if e.master_bus.loudness.is_some() || m.loudness_gain_db.abs() > 0.0 {
+            self.loud_min = Some(self.loud_min.map_or(m.loudness_gain_db, |x| x.min(m.loudness_gain_db)));
+            self.loud_max = Some(self.loud_max.map_or(m.loudness_gain_db, |x| x.max(m.loudness_gain_db)));
+        }
+        self.settings = Some(e.master_bus);
+    }
+
+    /// The report's `master_bus`: the settings (trim_db, comp, loudness, limit: as the program left them) and what each stage did.
+    fn json(&self) -> JsonValue {
+        let s = self.settings.unwrap_or_default();
+        let mut o = match s.json() {
+            JsonValue::Object(o) => o,
+            _ => JsonObject::new(),
+        };
+        let share = if self.frames > 0 { self.limited as f64 / self.frames as f64 } else { 0.0 };
+        o.set("limiter_max_db", r1(Some(self.limiter_max_db)));
+        o.set("limited_share", JsonValue::Number((share * 1000.0).round() / 1000.0));
+        if self.comp_frames > 0 {
+            o.set("comp_max_db", r1(Some(self.comp_max_db)));
+            o.set("comp_mean_db", r1(Some(self.comp_sum / self.comp_frames as f64)));
+        }
+        if let (Some(a), Some(b)) = (self.loud_min, self.loud_max) {
+            o.set("loudness_gain_db", JsonValue::Array(vec![r1(Some(a)), r1(Some(b))]));
+        }
+        JsonValue::Object(o)
+    }
 }
 
 impl ListenTap {
     fn new(win: Window, sr: f64, main: bool) -> ListenTap {
         let master = if main { Meter::with(sr, true, true) } else { Meter::new(sr) };
-        ListenTap { win, sr, master, stems: BTreeMap::new(), clipped: 0, mono: Vec::new(), mono_acc: (0.0, 0), mix: Vec::new(), decks: Vec::new(), main, notes: Vec::new(), spec_for: None }
+        ListenTap { win, sr, master, stems: BTreeMap::new(), clipped: 0, mono: Vec::new(), mono_acc: (0.0, 0), mix: Vec::new(), decks: Vec::new(), main, notes: Vec::new(), spec_for: None, bus: BusWatch::default() }
     }
 }
 
@@ -449,11 +511,17 @@ impl Tap for ListenTap {
         let (w0, w1) = (self.win.start(), self.win.end());
         let (a, b) = (at, at + n as i64);
         if b <= w0 || a >= w1 {
+            if self.main {
+                self.bus.push(cond, None);
+            }
             return;
         }
         // the part of this block inside the window
         let lo = (w0 - a).max(0) as usize;
         let hi = n - (b - w1).max(0) as usize;
+        if self.main {
+            self.bus.push(cond, Some(hi - lo));
+        }
         if let Some(st) = stems {
             for (k, name) in st.names.iter().enumerate() {
                 let (sl, sr) = (&st.l[k], &st.r[k]);
@@ -1097,6 +1165,7 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     m.set("lra", r1(mix::loudness_range(&st)));
     master_mix.json(&mut m);
     out.set("master", JsonValue::Object(m));
+    out.set("master_bus", tap.bus.json());
     out.set("targets", lo.targets.json(ms.lufs, true_peak));
 
     // tempo and key
@@ -1256,7 +1325,7 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     let master_level = tap.mix.iter().filter_map(|m| m.values().next().map(|x| x.master)).fold(f64::NAN, f64::max);
     let master_level = if master_level.is_nan() { 1.0 } else { master_level };
     let deck_level = |deck: &str| tap.mix.iter().filter_map(|m| m.get(deck).map(|x| x.volume)).fold(f64::NAN, f64::max);
-    let target_w = mix::target_warnings(&lo.targets, ms.lufs, true_peak, master_level);
+    let target_w = mix::target_warnings(&lo.targets, ms.lufs, true_peak, master_level, tap.bus.settings.unwrap_or_default().limit);
     // a master that clips: its true peak is fixed now; one only over the target's ceiling is delivery, with the loudness
     let clipping = tap.clipped > 0;
     if clipping {
@@ -1328,6 +1397,20 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     }
     // loudness and the ceiling against the target, and the dynamics
     warnings.extend(target_w.into_iter().filter(|(id, _)| !(clipping && id == "true_peak")));
+    // the master limiter working hard: more than 3 dB off the loudest hits, or turning the master down a fifth of the time
+    let share = if tap.bus.frames > 0 { tap.bus.limited as f64 / tap.bus.frames as f64 } else { 0.0 };
+    if tap.bus.limiter_max_db > 3.0 || share > 0.2 {
+        let down = (tap.bus.limiter_max_db.max(1.0) - 1.0).ceil().max(1.0);
+        warnings.push((
+            "limiter:hard".into(),
+            format!(
+                "the master limiter takes up to {:.1} dB off the peaks and is turning the master down {:.0}% of the time: it is flattening the hits; turn the master down (`master: trim -{}db`) or round the loudest hits (`master: drive`, a lower `vel=`), and let `master: loudness` win the level back",
+                tap.bus.limiter_max_db,
+                share * 100.0,
+                down
+            ),
+        ));
+    }
     // width: low end that is wide, a master that cancels in mono
     for h in &heard {
         if let Some(w) = h.mix.width.filter(|w| *w > WIDE_LOW && h.mix.low_share() >= 0.6) {
@@ -1564,9 +1647,11 @@ mod tests {
         let v = listen(FIRST_BEAT, &lo).unwrap_or_else(|e| panic!("{e:?}"));
         assert_eq!(v.get("version").and_then(JsonValue::as_str), Some("listen/2"));
         near(&v, "master/lufs", -12.7, 0.3);
-        near(&v, "master/true_peak_db", -0.2, 0.3);
-        near(&v, "master/crest_db", 13.8, 0.5);
-        near(&v, "master/plr_db", 12.5, 0.5);
+        // the master bus's limiter (on at -1 dBTP by default since 2026-12-13) holds the peak at its ceiling: it was -0.2
+        near(&v, "master/true_peak_db", -1.0, 0.3);
+        // (and so takes the crest down: 13.8 before)
+        near(&v, "master/crest_db", 13.0, 0.5);
+        near(&v, "master/plr_db", 11.8, 0.5); // 12.5 before the limiter, as the crest
         near(&v, "master/short_term_max_lufs", -12.2, 0.3);
         near(&v, "master/lra", 0.6, 0.5);
         for (band, want) in [("sub", -24.1), ("low", -14.6), ("low_mid", -32.7), ("mid", -43.0), ("high_mid", -35.0), ("high", -33.9)] {
@@ -1593,9 +1678,10 @@ mod tests {
         assert_eq!(clashes[0].get("bars").map(JsonValue::canonical_js).as_deref(), Some("[[1,8]]"));
         near(&v, "targets/lufs_delta", 1.3, 0.3);
         assert_eq!(at(&v, "targets/met").and_then(JsonValue::as_bool), Some(false));
-        assert_eq!(ids(&v), ["clash:A.kick/B.bass:low", "buried:B.harmony", "true_peak", "loudness:high"], "{}", v.canonical_js());
+        // (no `true_peak` warning: the master bus's limiter keeps it at the ceiling)
+        assert_eq!(ids(&v), ["clash:A.kick/B.bass:low", "buried:B.harmony", "loudness:high"], "{}", v.canonical_js());
         let w = v.get("warnings").map(JsonValue::canonical_js).unwrap_or_default();
-        assert!(w.contains("duck B under A.kick 6db") && w.contains("`master: level 0.86` fixes both"), "{w}");
+        assert!(w.contains("duck B under A.kick 6db") && w.contains("`master: level 0.87` gives the room back to the peaks"), "{w}");
         assert_eq!(without_ms(&listen(FIRST_BEAT, &lo).unwrap()), without_ms(&v), "the same text, the same answer");
     }
 
@@ -1615,7 +1701,7 @@ mod tests {
         let bass = c.get("parts").and_then(JsonValue::as_array).and_then(|a| a.iter().find(|p| p.get("part").and_then(JsonValue::as_str) == Some("bass"))).cloned().expect("the bass moved");
         assert!(at(&bass, "bands/low").and_then(JsonValue::as_f64).is_some_and(|d| d < -0.5), "{}", c.canonical_js());
         // the bass a little lower brings the master within 1 LU of the target too: that warning goes as well
-        assert!(c.get("summary").and_then(JsonValue::as_str).is_some_and(|s| s.ends_with("2 warnings fixed, 0 introduced, 2 kept")), "{}", c.canonical_js());
+        assert!(c.get("summary").and_then(JsonValue::as_str).is_some_and(|s| s.ends_with("2 warnings fixed, 0 introduced, 1 kept")), "{}", c.canonical_js());
         assert!(fixed.contains("LU over the streaming target"), "{}", c.canonical_js());
     }
 
@@ -1665,9 +1751,10 @@ mod tests {
         assert_eq!(first.get("parts").map(JsonValue::canonical_js).as_deref(), Some(r#"["A.bass","A.kick"]"#), "{}", v.canonical_js());
         assert_eq!(first.get("band").and_then(JsonValue::as_str), Some("sub"));
         let ids = ids(&v);
-        // it does not clip, so its true peak (at the ceiling) is said with the loudness, last
+        // the master bus's limiter keeps its true peak under the ceiling (2026-12-13), so the loudness is said last, and alone
         assert_eq!(ids.first().map(String::as_str), Some("clash:A.bass/A.kick:sub"), "{ids:?}");
-        assert_eq!(ids[ids.len().saturating_sub(2)..], ["true_peak", "loudness:low"], "{ids:?}");
+        assert!(!ids.iter().any(|i| i == "true_peak"), "{ids:?}");
+        assert_eq!(ids.last().map(String::as_str), Some("loudness:low"), "{ids:?}");
         let w = v.get("warnings").map(JsonValue::canonical_js).unwrap_or_default();
         assert!(w.contains("put the bass on a deck of its own and `duck` it under A.kick"), "{w}");
     }
@@ -1709,8 +1796,9 @@ mod tests {
     #[test]
     fn drive_on_a_loud_mix_clips_less_than_the_dry_mix_not_more() {
         let song = |lines: &str| {
-            format!("tempo 140\nkey am\nsection main 2 bars {{\n  deck A: kick x! ~ ~ ~ x! ~ ~ ~ x! ~ ~ ~ x! ~ ~ ~ vel=127 | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ vel=127 | hihat x*16 vel=127\n  deck B: bass a1 ~ ~ ~ a1 ~ ~ ~ a1 ~ ~ ~ a1 ~ ~ ~ len=3 vel=127 inst=sub-bass\n  deck A: level 1\n  deck B: level 1\n  master: level 1\n{lines}}}\narrange main\n")
+            format!("tempo 140\nkey am\nsection main 2 bars {{\n  deck A: kick x! ~ ~ ~ x! ~ ~ ~ x! ~ ~ ~ x! ~ ~ ~ vel=127 | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ vel=127 | hihat x*16 vel=127\n  deck B: bass a1 ~ ~ ~ a1 ~ ~ ~ a1 ~ ~ ~ a1 ~ ~ ~ len=3 vel=127 inst=sub-bass\n  deck A: level 1\n  deck B: level 1\n  master: level 1\n  master: limit off\n{lines}}}\narrange main\n")
         };
+        // (the master bus's limiter off: it would hold the dry mix under its ceiling, and this is about drive's clipping)
         let lo = ListenOptions { bars: Some(2), max_bars: 4, budget_seconds: 0.0, ..ListenOptions::default() };
         let clipped = |text: &str| {
             let r = listen(text, &lo).unwrap_or_else(|e| panic!("{text}: {e:?}"));
@@ -1736,7 +1824,14 @@ mod tests {
             let req = beatscript_api::GenRequest { genre: genre.into(), seed: "1".into(), ..Default::default() };
             let heard = |v: u32| {
                 let g = beatscript_api::generate::generate_version(v, &req).unwrap_or_else(|e| panic!("seeded@{v} {genre}: {e}"));
-                ids(&listen(&g.text, &lo).unwrap_or_else(|e| panic!("seeded@{v} {genre}: {e:?}")))
+                // heard as the gate was taken, before the master bus: its limiter (on at -1 dBTP by default since 2026-12-13) holds every
+                // peak under the ceiling and so takes the `true_peak` warning off both versions' songs; off, the gate measures what the
+                // generator writes, as it did
+                let text = match g.text.find("\nsection ") {
+                    Some(k) => format!("{}\nmaster: limit off{}", &g.text[..k], &g.text[k..]),
+                    None => format!("{}\nmaster: limit off\n", g.text.trim_end()),
+                };
+                ids(&listen(&text, &lo).unwrap_or_else(|e| panic!("seeded@{v} {genre}: {e:?}")))
             };
             let (v4, v5) = (heard(4), heard(5));
             assert!(v5.len() <= ASSISTANTS_MEDIAN, "seeded@5 {genre} seed 1 warns {v5:?}");

@@ -157,6 +157,16 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
             if p.get("master").is_some() && num(p.get("master")).is_finite() {
                 ops.push(Op::Perform { deck: "A".into(), json: obj(vec![("op", "master".into()), ("value", JsonValue::Number(clamp01(num(p.get("master")))))]) });
             }
+            // the master bus (`master: trim +2db`, `comp`, `loudness`, `limit`): the engine's `master_bus` live op, keys sorted
+            let mut bus: Vec<(&str, JsonValue)> = Vec::new();
+            for (k, op) in [("master_comp", "comp"), ("master_limit", "limit"), ("master_loudness", "loudness"), ("master_trim", "trim")] {
+                if let Some(v) = p.get(k) {
+                    bus.push((op, v.clone()));
+                }
+            }
+            if !bus.is_empty() {
+                ops.push(live("master_bus", obj(bus)));
+            }
             let strip = [("volume", "volume"), ("gain", "gain"), ("filter", "filter"), ("low", "eqLow"), ("mid", "eqMid"), ("high", "eqHigh")];
             match deck.as_deref() {
                 Some(d @ ("A" | "B")) => {

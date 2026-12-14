@@ -58,6 +58,11 @@ fn corpus() -> Vec<(String, JsonValue)> {
         ("mixer", r#"{"deck":"B","mute":"false"}"#),
         ("mixer", r#"{"deck":"B","mute":1}"#),
         ("mixer", r#"{"master":0.8}"#),
+        ("mixer", r#"{"master_trim":2}"#),
+        ("mixer", r#"{"master_comp":0.5}"#),
+        ("mixer", r#"{"master_loudness":-14}"#),
+        ("mixer", r#"{"master_loudness":"off","master_limit":"off"}"#),
+        ("mixer", r#"{"master_limit":-1}"#),
         ("mixer", r#"{"crossfader":0.25}"#),
         ("mixer", r#"{"crossfader":"x"}"#),
         ("mixer", r#"{"deck":"C","volume":0.4}"#),
@@ -210,4 +215,33 @@ fn the_render_reads_every_call_as_the_page_does() {
         }
     }
     assert!(bad.is_empty(), "{} of {} calls read otherwise than the page reads them:\n{}", bad.len(), calls.len(), bad.join("\n"));
+}
+
+/// The master bus's lines (`master: trim`, `comp`, `loudness`, `limit`) reach the engine as one `master_bus` live op, the same on the
+/// page (`mapCall`, through `map_call` above) and in the booth's and the render's arrangement (`djhost::beatscript_render`): the
+/// method and the params, key for key.
+#[test]
+fn the_master_bus_is_one_live_op_on_the_page_and_in_the_arrangement() {
+    use djengine::session::arrangement::ArrangeOp;
+    for p in [
+        r#"{"master_trim":2}"#,
+        r#"{"master_trim":-3.5}"#,
+        r#"{"master_comp":0.5}"#,
+        r#"{"master_comp":0}"#,
+        r#"{"master_loudness":-14}"#,
+        r#"{"master_loudness":"off"}"#,
+        r#"{"master_limit":-1}"#,
+        r#"{"master_limit":"off"}"#,
+        r#"{"master_comp":0.3,"master_limit":-0.5}"#,
+    ] {
+        let params = v(p);
+        let page: Vec<JsonValue> = map_call("mixer", &params).ops.iter().map(shape).collect();
+        assert_eq!(page.len(), 1, "{p}: {page:?}");
+        let Some(ArrangeOp::Live { method, params: ap }) = djhost::beatscript_render::master_bus_op(&params) else { panic!("{p}: no master op in the arrangement") };
+        assert_eq!(method, "master_bus");
+        assert_eq!(page[0].get("method").and_then(JsonValue::as_str), Some("master_bus"), "{p}");
+        assert!(page[0].get("params").is_some_and(|x| x.canonical_eq(&ap)), "{p}: page {:?}, arrangement {}", page[0], ap.canonical_js());
+        // and the engine's bus takes it
+        djengine::fx::master_bus::MasterBusSettings::default().with_json(&ap).unwrap_or_else(|err| panic!("{p}: {err}"));
+    }
 }

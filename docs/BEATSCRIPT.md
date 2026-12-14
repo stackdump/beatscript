@@ -312,7 +312,10 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "filter" ( "off" | "open" )
             | ( "delay" | "reverb" | "crush" | "drive" | "resonance" ) change   (* 0 .. 1: how much *)
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
-            | "trim" change                                   (* deck X: dB, -6 .. +6, `db` after the number or not *)
+            | "trim" change                                   (* dB: deck X: -6 .. +6, master: -12 .. +12 *)
+            | "comp" ( change | "on" | "off" )                (* master: glue compressor, 0 .. 1 *)
+            | "loudness" ( value | "off" )                    (* master: target LUFS, off by default *)
+            | "limit" ( value | "off" )                       (* master: ceiling dBTP, -1 by default *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
@@ -551,7 +554,8 @@ examples of the feature sections below are lines of the programs in `examples/be
 | `filter`, `delay`, `reverb`, `crush`, `resonance` | — | yes (that deck's insert) | yes (the Master's) | — |
 | `drive` | — | yes (that deck's drive) | yes (both decks' drive) | — |
 | `level`, `low`, `mid`, `high` | — | yes (the strip) | `level` only (the master level) | — |
-| `trim` | — | yes (the strip's trim) | — | — |
+| `trim` | — | yes (the strip's trim) | yes (the master bus's trim) | — |
+| `comp`, `loudness`, `limit` | — | — | yes (the master bus) | — |
 | `tempo` | yes (a place, not a repeat) | — | — | yes (with a time word) |
 | `duck`, `mix` | yes (they name their decks) | — | — | yes |
 | `sing "words" on melody` | yes (the only deck that has the role) | yes | — | — |
@@ -675,6 +679,10 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `master: level 0.8` | `mixer {master: 0.8}` |
 | `deck A: level 0.7` / `low 0` / `mid` / `high` | `mixer {deck: A, volume: 0.7}` / `{deck: A, low: 0}` ... |
 | `deck A: trim -3db` | `mixer {deck: A, gain: 0.250855}` (the strip's trim knob: 0.5 is unity and the engine's gain is `2^((knob - 0.5) * 2)`, so the knob is `0.5 + dB / 40 * log2(10)`; put back at 0.5 after a `for`) |
+| `master: trim +2db` | `mixer {master_trim: 2}` (dB, -12 .. 12; put back at 0 after a `for`) |
+| `master: comp 0.5` / `comp on` / `comp off` | `mixer {master_comp: 0.5}` / `0.5` / `0` (put back at 0 after a `for`) |
+| `master: loudness -14lufs` / `loudness off` | `mixer {master_loudness: -14}` / `"off"` (put back off after a `for`) |
+| `master: limit -1dbtp` / `limit off` | `mixer {master_limit: -1}` / `"off"` (put back at -1 after a `for`) |
 | `crossfader 1` | `mixer {crossfader: 1}` |
 | `duck B under A.kick 6db` | `trick {action: on, deck: B, kind: pump, source: A, amount: 0.499, div: 16}` (put back with `trick {action: off, ...}`) |
 | `mix { A level 0.7, A eq low -3 }` | `mixer {deck: A, volume: 0.7}`, `mixer {deck: A, low: 0.4375}`; in a section the mixer is read first with `mixer {}` and put back when the section ends |
@@ -699,6 +707,39 @@ are the knobs for that.
 The value is held to 0 to 1: `drive 2` is an error that says the nearest, `1`. Parts share their deck's strip, as they share its
 filter, so a kick that wants drive alone is a deck of its own (`deck A: kick ...` driven, `deck B:` the rest); `master:` drives each
 deck's chain, not one on the sum. The browser, the booth and the phone run the same engine code: the same text, the same samples.
+
+### The master bus
+
+The last stages of the mix, after the decks, the master's inserts and its `drive`, before the master `level`:
+
+```text
+master: trim +2db          a clean gain, -12 dB to +12 dB (`db` after the number or not, `+` or not)
+master: comp 0.5           a glue compressor, 0 (off) to 1; `comp on` is 0.5, `comp off` is 0
+master: loudness -14lufs   a slow gain that rides the mix to a target, -30 to -6 LUFS, or `off`
+master: limit -1dbtp       a true-peak limiter at a ceiling, -12 to 0 dBTP, or `off`
+```
+
+**Defaults: the limiter is on at -1 dBTP for every program, everywhere it plays; the loudness stage is off unless a line
+turns it on; the trim is 0 dB and the compressor off.** A program with no master line is the program it was (the same text,
+the same CID); what changed is that its true peak no longer passes -1 dBTP on any player.
+
+- **`trim`** moves to each new value over 20 ms, so a stepped value and a ramp (`master: trim -6db -> 0db over 8 bars`) have no
+  zipper noise. It sits before the compressor and the limiter: turning the trim up drives the master into them.
+- **`comp`** is gentle on purpose: about 2:1 at 0.5 (1.5:1 to 2.5:1 across the range), a slow attack (30 ms), an automatic
+  release, and never more than a few dB of reduction (2.5 dB at 0.5, 4 dB at 1). It is glue, not pumping: for a pump use `duck`.
+  It ramps (`master: comp 0 -> 0.8 over 16 bars`).
+- **`loudness`** measures the master's short-term loudness (BS.1770) and moves a gain toward the target, rising over 3 s and
+  falling over 1 s, at most 18 dB either way. It holds through a breakdown (more than 20 LU under the target) instead of
+  pumping it up. Set, not ramped.
+- **`limit`** is a lookahead true-peak limiter (4x oversampled, both channels together), the one every net deck already
+  has. It delays the master by 1.75 ms while it is on. `limit off` is for a program that wants its peaks as they are (a master
+  for another mastering stage). Set, not ramped.
+
+Every one of them holds (`at bar 32 for 8 bars: master: comp 0.8`) and is put back at its resting value when the hold ends.
+`comp`, `loudness` and `limit` are words only on a `master:` line: a section, a `let` or a `def` may still be called so.
+`listen` reports what the bus did (`master_bus`: the limiter's deepest reduction and how often it worked, the compressor's
+reduction, the loudness stage's gain) and warns when the limiter works hard. The browser, the offline render and the booth's
+render run the same engine code (djrust `fx::master_bus`).
 
 ### Time words
 

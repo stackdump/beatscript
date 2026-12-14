@@ -206,20 +206,50 @@ fn knob_of(op: &DeckAction) -> Option<((String, String), f64)> {
     }
 }
 
-/// The arrangement actions a registry call stands for: a `mixer` call (a strip's volume, EQ, mute, the master level, the
-/// crossfader) or a deck's `play` / `stop`. None for anything else: the format has no op for it.
-fn call_ops(noun: &str, p: &JsonValue) -> Vec<DeckAction> {
+/// The arrangement ops a registry call stands for: a `mixer` call (a strip's volume, EQ, mute, the master level, the
+/// crossfader, and the master bus: the engine's `master_bus` live op) or a deck's `play` / `stop`. None for anything else: the
+/// format has no op for it.
+fn call_ops(noun: &str, p: &JsonValue) -> Vec<ArrangeOp> {
     match noun {
-        "mixer" => mixer_ops(noun, p),
+        "mixer" => mixer_ops(noun, p).into_iter().map(ArrangeOp::Deck).chain(master_bus_op(p)).collect(),
         "deck" => {
             let Some(deck) = p.get("deck").and_then(JsonValue::as_str) else { return Vec::new() };
             match p.get("action").and_then(JsonValue::as_str) {
-                Some("play") => vec![DeckAction::Play { deck: deck.to_string(), on: true }],
-                Some("stop" | "pause") => vec![DeckAction::Play { deck: deck.to_string(), on: false }],
+                Some("play") => vec![ArrangeOp::Deck(DeckAction::Play { deck: deck.to_string(), on: true })],
+                Some("stop" | "pause") => vec![ArrangeOp::Deck(DeckAction::Play { deck: deck.to_string(), on: false })],
                 _ => Vec::new(),
             }
         }
         _ => Vec::new(),
+    }
+}
+
+/// The `mixer` call's master bus params (`master_trim`, `master_comp`, `master_loudness`, `master_limit`: `master: trim +2db`,
+/// `master: comp 0.5`, `master: loudness -14lufs`, `master: limit -1dbtp`) as the engine's `master_bus` live op (djrust
+/// `host::deck::master_bus`), as the page's engine-calls.js `mapCall` sends them.
+pub fn master_bus_op(p: &JsonValue) -> Option<ArrangeOp> {
+    let mut o = JsonObject::new();
+    for (key, op) in [("master_trim", "trim"), ("master_comp", "comp"), ("master_loudness", "loudness"), ("master_limit", "limit")] {
+        if let Some(v) = p.get(key) {
+            o.set(op, v.clone());
+        }
+    }
+    (!o.is_empty()).then(|| ArrangeOp::Live { method: "master_bus".into(), params: JsonValue::Object(o) })
+}
+
+/// [`knob_of`] for any op: a deck action's knob, or one key of the master bus (an off as -1000, below every value it takes).
+fn knob_of_op(op: &ArrangeOp) -> Option<((String, String), f64)> {
+    match op {
+        ArrangeOp::Deck(d) => knob_of(d),
+        ArrangeOp::Live { method, params } if method == "master_bus" => {
+            let o = params.as_object()?;
+            if o.len() != 1 {
+                return None;
+            }
+            let (k, v) = o.iter().next()?;
+            Some((("master_bus".into(), k.to_string()), v.as_f64().unwrap_or(-1000.0)))
+        }
+        _ => None,
     }
 }
 
@@ -445,10 +475,15 @@ struct Out {
 impl Out {
     /// An action of the mixer or a deck, kept in the record.
     fn act(&mut self, op: DeckAction, text: String) {
-        if let Some((key, v)) = knob_of(&op) {
+        self.act_op(ArrangeOp::Deck(op), text);
+    }
+
+    /// Any op a call stands for ([`call_ops`]), its knob kept in the record.
+    fn act_op(&mut self, op: ArrangeOp, text: String) {
+        if let Some((key, v)) = knob_of_op(&op) {
             self.state.insert(key, v);
         }
-        self.live(ArrangeOp::Deck(op), text);
+        self.live(op, text);
     }
 
     fn live(&mut self, op: ArrangeOp, text: String) {
@@ -553,7 +588,7 @@ pub fn control_events(c: &Compiled, bpm: f64, beats: f64, own_lines: bool) -> (V
             (Effect::Calls(cs), Phase::Fire) => {
                 for call in cs {
                     for op in call_ops(&call.noun, &call.params) {
-                        out.act(op, ctl.key.clone());
+                        out.act_op(op, ctl.key.clone());
                     }
                 }
             }
@@ -561,7 +596,7 @@ pub fn control_events(c: &Compiled, bpm: f64, beats: f64, own_lines: bool) -> (V
                 // a hold ends: the calls that put the line back (a mute is unmuted, a deck that was started is stopped)
                 for call in &ctl.undo {
                     for op in call_ops(&call.noun, &call.params) {
-                        out.act(op, format!("put back {}", ctl.key));
+                        out.act_op(op, format!("put back {}", ctl.key));
                     }
                 }
             }
@@ -569,10 +604,10 @@ pub fn control_events(c: &Compiled, bpm: f64, beats: f64, own_lines: bool) -> (V
                 let call = &samples[k];
                 for op in call_ops(&call.noun, &call.params) {
                     // a value the mixer already has is not sent again
-                    if knob_of(&op).is_some_and(|(key, v)| out.state.get(&key) == Some(&v)) {
+                    if knob_of_op(&op).is_some_and(|(key, v)| out.state.get(&key) == Some(&v)) {
                         continue;
                     }
-                    out.act(op, ctl.key.clone());
+                    out.act_op(op, ctl.key.clone());
                 }
             }
             _ => {}
@@ -847,7 +882,7 @@ pub fn arrangement_with_replay(c: &Compiled, calls: &[ReplayedCall]) -> (JsonVal
         }
         for op in ops {
             report.honoured += 1;
-            a.events.push(ArrangeEvent { at, bpm, op: ArrangeOp::Deck(op), via: "btw replay".into(), text: format!("{} {}", call.noun, call.params.canonical_js()) });
+            a.events.push(ArrangeEvent { at, bpm, op, via: "btw replay".into(), text: format!("{} {}", call.noun, call.params.canonical_js()) });
         }
     }
     a.events.sort_by(|x, y| x.at.partial_cmp(&y.at).unwrap_or(std::cmp::Ordering::Equal));

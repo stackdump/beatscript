@@ -77,7 +77,11 @@ still drives what it modulates, the room and the echo still get what the part se
 true-peak limiter, the one nonlinear stage of the path: the master pass records the gain it gave every sample
 (`djrust::fx::GainTap::Record`) and every part's pass replays that gain (`Replay`). So a stem is its part **as it sat
 in the mix**: the limiter's movement, the deck's strip, and **the master's effects (a `master: filter ...`) are
-applied per stem**, as they are to the mix. The manifest lists the program's master lines.
+applied per stem**, as they are to the mix. The manifest lists the program's master lines. **The master bus** (trim,
+glue compressor, loudness stage and the true-peak limiter that is on at -1 dBTP by default: docs/BEATSCRIPT.md "The
+master bus") is nonlinear too, and is replayed the same way: the master pass records its gains before and in its
+limiter, and every wet stem, a deck's, a part's and the Wheel's, replays them, so the stems add up to the limited
+master. A dry stem is before the master bus.
 
 **The Wheel** (a program's `wheel` lines) is no deck's: the render adds it to the master after the decks, as the page
 does. It is in `master.wav` and in a stem of its own, `wheel.wav` (every deck's lanes at level 0, the Wheel through the

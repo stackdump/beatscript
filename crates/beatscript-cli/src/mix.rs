@@ -339,35 +339,13 @@ pub fn band_means<'a>(frames: impl Iterator<Item = &'a Frame>) -> Option<([f64; 
 // ---------------------------------------------------------------------------------------------
 // true peak
 
-/// Taps of the three in-between phases (a quarter, a half and three quarters of a sample on): a sinc windowed over its 12
-/// taps (Blackman), each phase's taps summing to 1.
-fn tp_taps() -> [[f64; 12]; 3] {
-    let mut t = [[0.0; 12]; 3];
-    for (p, row) in t.iter_mut().enumerate() {
-        let frac = (p + 1) as f64 / 4.0;
-        for (j, h) in row.iter_mut().enumerate() {
-            let x = j as f64 - 5.0 - frac;
-            let sinc = if x.abs() < 1e-12 { 1.0 } else { (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x) };
-            let u = std::f64::consts::PI * x / 6.0;
-            let w = 0.42 + 0.5 * u.cos() + 0.08 * (2.0 * u).cos();
-            *h = sinc * w;
-        }
-        let s: f64 = row.iter().sum();
-        for h in row.iter_mut() {
-            *h /= s;
-        }
-    }
-    t
-}
-
-/// The master's true peak: the largest of each sample and the three points between it and the next, both channels, kept as
-/// a maximum a sub-block.
+/// The master's true peak: the largest of each sample and the four points the 4x oversampling puts around it, both
+/// channels, kept as a maximum a sub-block. The FIR is BS.1770-4's own (`djengine::fx::true_peak`), the one the master
+/// bus's limiter holds its ceiling with, so what this reads is what the limiter promises (a shorter FIR read up to 0.6 dB
+/// over on bright programs at listen's 22.05 kHz).
 pub struct TruePeak {
-    taps: [[f64; 12]; 3],
-    /// The last 12 samples of each channel, written twice (at `i` and `i + 12`) so they are always in a row.
-    hl: [f64; 24],
-    hr: [f64; 24],
-    i: usize,
+    dl: djengine::fx::true_peak::Detector,
+    dr: djengine::fx::true_peak::Detector,
     sub: usize,
     n: usize,
     cur: f64,
@@ -376,29 +354,18 @@ pub struct TruePeak {
 
 impl TruePeak {
     pub fn new(sub: usize) -> TruePeak {
-        TruePeak { taps: tp_taps(), hl: [0.0; 24], hr: [0.0; 24], i: 0, sub: sub.max(1), n: 0, cur: 0.0, blocks: Vec::new() }
+        TruePeak {
+            dl: djengine::fx::true_peak::Detector::new(),
+            dr: djengine::fx::true_peak::Detector::new(),
+            sub: sub.max(1),
+            n: 0,
+            cur: 0.0,
+            blocks: Vec::new(),
+        }
     }
 
     fn one(&mut self, l: f64, r: f64) {
-        self.hl[self.i] = l;
-        self.hl[self.i + 12] = l;
-        self.hr[self.i] = r;
-        self.hr[self.i + 12] = r;
-        self.i += 1;
-        if self.i == 12 {
-            self.i = 0;
-        }
-        // the last 12, oldest first
-        let (wl, wr) = (&self.hl[self.i..self.i + 12], &self.hr[self.i..self.i + 12]);
-        let mut m = l.abs().max(r.abs());
-        for row in &self.taps {
-            let (mut yl, mut yr) = (0.0, 0.0);
-            for j in 0..12 {
-                yl += row[j] * wl[j];
-                yr += row[j] * wr[j];
-            }
-            m = m.max(yl.abs()).max(yr.abs());
-        }
+        let m = l.abs().max(r.abs()).max(self.dl.process(l)).max(self.dr.process(r));
         self.cur = self.cur.max(m);
         self.n += 1;
         if self.n == self.sub {
@@ -796,10 +763,17 @@ fn level_words(x: f64) -> String {
     JsonValue::Number(v).js_stringified()
 }
 
-/// The true-peak and loudness warnings against `t`. `master_level` is the master fader (0..1) in the window.
-pub fn target_warnings(t: &Targets, lufs: Option<f64>, tp: Option<f64>, master_level: f64) -> Vec<Warning> {
+/// The true-peak and loudness warnings against `t`. `master_level` is the master fader (0..1) in the window; `limit` the master
+/// bus's limiter ceiling in dBTP (None: `master: limit off`). A limiter at or under the target's ceiling holds it, so a quiet
+/// master is turned up with `master: trim` and the peaks are the limiter's; one over it is named.
+pub fn target_warnings(t: &Targets, lufs: Option<f64>, tp: Option<f64>, master_level: f64, limit: Option<f64>) -> Vec<Warning> {
     let mut out = Vec::new();
     let (Some(l), Some(p)) = (lufs, tp) else { return out };
+    let holds = limit.is_some_and(|c| c <= t.true_peak + 0.05);
+    let no_limiter = match limit {
+        None => " (the master limiter is off: `master: limit -1dbtp` turns it back on)".to_string(),
+        Some(c) => format!(" (the master limiter's ceiling is {c} dBTP: `master: limit {}dbtp` holds the target's)", t.true_peak),
+    };
     let ml = master_level.clamp(0.0, 1.0);
     let at = |db: f64| ml * 10f64.powf(db / 20.0);
     let d = l - t.lufs;
@@ -814,10 +788,11 @@ pub fn target_warnings(t: &Targets, lufs: Option<f64>, tp: Option<f64>, master_l
             format!("take {d:.1} dB off (`master: level {}`), which also brings it to the target", level_words(at(-d)))
         } else if peaky {
             format!(
-                "its peaks stand {:.1} dB over its loudness, so the level that meets the ceiling (`master: level {}`) would leave it {:.1} LU under the target: round the peaks first with `master: drive` or a lower `vel=` on the loudest hits (BeatScript has no limiter), then set the level",
+                "its peaks stand {:.1} dB over its loudness, so the level that meets the ceiling (`master: level {}`) would leave it {:.1} LU under the target: round the peaks first with `master: drive` or a lower `vel=` on the loudest hits{}, then set the level",
                 p - l,
                 level_words(at(-cut)),
-                t.lufs - (l - cut)
+                t.lufs - (l - cut),
+                no_limiter
             )
         } else {
             format!("take {cut:.1} dB off (`master: level {}`), or round the peaks with `master: drive`", level_words(at(-cut)))
@@ -828,8 +803,19 @@ pub fn target_warnings(t: &Targets, lufs: Option<f64>, tp: Option<f64>, master_l
         let need = -d;
         let room = t.true_peak - p;
         let to = at(need);
-        let how = if room + 0.05 < need {
-            format!("its true peak leaves {:.1} dB of room under {} dBTP, so a level alone would pass it: round the peaks with `master: drive` (BeatScript has no limiter), then raise the level", room.max(0.0), t.true_peak)
+        let how = if room + 0.05 < need && holds {
+            let trim = (need * 10.0).round() / 10.0;
+            let more = if trim > 12.0 { ", and the master trim goes to +12 dB at most: raise the decks' `level` first" } else { "" };
+            let hard = if need - room.max(0.0) > 3.0 { format!("; that is {:.1} dB of limiting, so round the loudest hits first (`master: drive`, a lower `vel=`)", need - room.max(0.0)) } else { String::new() };
+            format!(
+                "its true peak leaves {:.1} dB of room under {} dBTP, and the master limiter holds that ceiling: `master: trim +{}db` (or `master: loudness {}lufs`, which rides it there){hard}{more}",
+                room.max(0.0),
+                t.true_peak,
+                JsonValue::Number(trim.min(12.0)).js_stringified(),
+                JsonValue::Number(t.lufs).js_stringified()
+            )
+        } else if room + 0.05 < need {
+            format!("its true peak leaves {:.1} dB of room under {} dBTP, so a level alone would pass it: round the peaks with `master: drive`{no_limiter}, then raise the level", room.max(0.0), t.true_peak)
         } else if to <= 1.0 {
             format!("`master: level {}`", level_words(to))
         } else {
@@ -1243,28 +1229,33 @@ mod tests {
     fn target_warnings_say_the_level_to_write() {
         let t = Targets::default();
         // quiet with room: the master level that gets there
-        let w = target_warnings(&t, Some(-20.0), Some(-8.0), 0.5);
+        let w = target_warnings(&t, Some(-20.0), Some(-8.0), 0.5, None);
         assert_eq!(w.len(), 1, "{w:?}");
         assert_eq!(w[0].0, "loudness:low");
         assert!(w[0].1.contains("`master: level 1`"), "{w:?}");
         // quiet with no room: drive first
-        let w = target_warnings(&t, Some(-20.0), Some(-2.0), 1.0);
-        assert!(w[0].1.contains("master: drive") && w[0].1.contains("no limiter"), "{w:?}");
+        let w = target_warnings(&t, Some(-20.0), Some(-2.0), 1.0, None);
+        assert!(w[0].1.contains("master: drive") && w[0].1.contains("`master: limit -1dbtp`"), "{w:?}");
+        // the same with the limiter on (the default): the trim that gets there, the limiter holding the ceiling
+        let w = target_warnings(&t, Some(-20.0), Some(-2.0), 1.0, Some(-1.0));
+        assert!(w[0].1.contains("`master: trim +6db`") && w[0].1.contains("`master: loudness -14lufs`") && w[0].1.contains("5.0 dB of limiting"), "{w:?}");
+        let w = target_warnings(&t, Some(-16.0), Some(-1.5), 1.0, Some(-1.0));
+        assert!(w[0].1.contains("`master: trim +2db`") && !w[0].1.contains("limiting"), "{w:?}");
         // over the ceiling, and loud: one level meets both, and both warnings name it
-        let w = target_warnings(&t, Some(-9.0), Some(0.5), 1.0);
+        let w = target_warnings(&t, Some(-9.0), Some(0.5), 1.0, None);
         let ids: Vec<&str> = w.iter().map(|(i, _)| i.as_str()).collect();
         assert_eq!(ids, ["true_peak", "loudness:high"], "{w:?}");
         assert!(w[0].1.contains("take 5.0 dB off (`master: level 0.56`)") && w[1].1.contains("`master: level 0.56` fixes both"), "{w:?}");
         // over the ceiling by a little: the level that meets it
-        let w = target_warnings(&t, Some(-13.5), Some(0.0), 1.0);
+        let w = target_warnings(&t, Some(-13.5), Some(0.0), 1.0, None);
         assert_eq!(w.len(), 1, "{w:?}");
         assert!(w[0].1.contains("take 1.0 dB off (`master: level 0.89`)"), "{w:?}");
         // peaky and loud (a clipping clap): the level the ceiling needs would leave it far under the target, so the peaks first
-        let w = target_warnings(&t, Some(-12.1), Some(5.5), 1.0);
+        let w = target_warnings(&t, Some(-12.1), Some(5.5), 1.0, None);
         assert!(w[0].1.contains("round the peaks first") && w[0].1.contains("`master: level 0.47`") && w[0].1.contains("4.6 LU under"), "{w:?}");
         assert!(w[1].1.contains("once the peaks are rounded, `master: level 0.8`"), "{w:?}");
         // on target: nothing
-        assert!(target_warnings(&t, Some(-14.3), Some(-1.5), 1.0).is_empty());
+        assert!(target_warnings(&t, Some(-14.3), Some(-1.5), 1.0, None).is_empty());
     }
 
     /// Two parts with the same steady band clash; the same parts taking turns (a duck) do not.

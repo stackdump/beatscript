@@ -3,6 +3,35 @@
 
 ## Unreleased
 
+### The master bus: `master: trim`, `comp`, `loudness`, `limit`; the limiter on at -1 dBTP everywhere (2026-12-14)
+- **Four master lines**, all optional: `master: trim +2db` (a clean gain, -12 to +12 dB, ramped without zipper noise),
+  `master: comp 0.5` (a glue compressor, 0 to 1, `on` = 0.5, `off`: about 2:1, slow attack, automatic release, a few dB at
+  most), `master: loudness -14lufs` (a slow BS.1770 short-term leveler toward a target, -30 to -6 LUFS, or `off`) and
+  `master: limit -1dbtp` (a lookahead true-peak limiter, -12 to 0 dBTP, or `off`). The trim and the compressor ramp; every
+  one holds (`for N bars`) and is put back at rest. New units `lufs` and `dbtp`; a dB value may be written with a `+`.
+  `comp`, `loudness` and `limit` are words only on a `master:` line (still free names elsewhere).
+- **Defaults: the limiter is on at -1 dBTP for every program on every player; the loudness stage is off unless a program
+  asks.** The engine is djrust's new master bus (`fx::master_bus`, docs/MASTER-BUS.md in djrust), after the post chain and
+  before the master level, in the one render path the browser's wasm, the offline render (`render`, `listen`, the farm), the
+  booth's arrangement render and the FFI share. The lines compile to `mixer {master_trim | master_comp | master_loudness |
+  master_limit}`, which every player sends as the engine's `master_bus` live op (engine-calls.js `mapCall`, the render's
+  `browser.rs`, djhost `beatscript_render`); the registry's `mixer` noun takes the four keys. The page puts the bus back at
+  rest when a program stops.
+- **`listen`** gains `master_bus` (the settings, the limiter's deepest reduction and the share of frames it limited, the
+  compressor's reduction, the loudness stage's gain range) and a `limiter:hard` warning. Its loudness fixes know the
+  limiter: a quiet master with no true-peak room is told the `master: trim +Ndb` (or `master: loudness`) that gets there,
+  where it used to say BeatScript had no limiter. Its true peak is now read with BS.1770-4's own FIR (djrust
+  `fx::true_peak`, the one the limiter holds its ceiling with): the shorter FIR it had read up to 0.6 dB over on bright
+  programs at listen's 22.05 kHz, so a limited master showed -0.4 dBTP where the audio is at -1.05.
+- **Measured** (gir, djrust 0d89222): the page (wasm in headless Chrome) and `render` agree within 0.05 LU on the five master
+  repros (site/test/parity/repros/30-34) and the site examples hold their level gate; the booth's arrangement render
+  (`cargo run -p beatscript-cli --example booth_render`) equals `render` to 0.00 LU on the repros. Over the 70-program
+  seeded@7 corpus `listen` reads a true peak of -1.9 dBTP or under (the limiter idle); with `master: trim +6db` added, all 70
+  at -1.0 dBTP (the limiter taking 3.4 dB at the median, 5.1 at most).
+- Grammar (`action`), check, fmt, LSP hover and completion, highlighting, BEATSCRIPT.md ("The master bus"), the polish
+  guide and the cheat sheet. Programs with no master line keep their CIDs, and seeded@1-7 print what they printed: the
+  generator emits no master line.
+
 ### seeded@7: each voice at its role's level, the chords two octaves under the hook; the default (2026-12-13)
 - **A static table of voice loudness**: `beatscript voice-levels --write` measures every (role, voice) the seeded generator can
   pick with `listen` on a fixed reference program (alone on its deck, at the role's working velocity, half of it, and an

@@ -82,10 +82,14 @@ fn tone(x: &[f64], a: usize, b: usize, hz: f64) -> f64 {
 /// `examples/beatscript/render-controls.beatscript` (no move: a fade, an lfo, a crossfader move, a mute hold, a filter sweep), `beatscript render`
 /// at 22.05 kHz s16le. Re-pinned at r3: the filter sweep is sampled as the runtime sends it (`beatscript_render::control_calls`,
 /// as the page plays it), not on the control net's sixteenths (r2: 899ffd161733aa5d79d58691c75c96c6b8ca22c69af269cdc4ef3fabc76b2eec).
-const PIN_NO_MOVE: &str = "779bae8f7a1ad6374832e9717fdacca8d94b520137eff6e94fc57b7aafc79ebf";
+/// Re-pinned for the master bus (2026-12-13: its limiter, on at -1 dBTP by default, delays the master by its lookahead);
+/// with the bus bypassed it is 779bae8f7a1ad6374832e9717fdacca8d94b520137eff6e94fc57b7aafc79ebf, the pin before it.
+const PIN_NO_MOVE: &str = "30ae6503520937fac644543c590e46a56f7d6ab11f75e5c0492e9dfd7d923865";
 /// A program with a `filter_exit`: the booth's scheduler starts it on the bar line after the one that armed it, as the page does (r2,
 /// the control net's, a bar earlier: fcbb6f097ef253fad42dfc561c7091b90ab14d776e8cbd544ddf0f4be74ab131).
-const PIN_NET_FILTER_EXIT: &str = "8b0ffe290b31fa83350d38f58335db6909e54e908cf3c4912dd6aa202a46569c";
+/// Re-pinned for the master bus (2026-12-13: its limiter, on at -1 dBTP by default, delays the master by its lookahead);
+/// with the bus bypassed it is 8b0ffe290b31fa83350d38f58335db6909e54e908cf3c4912dd6aa202a46569c, the pin before it.
+const PIN_NET_FILTER_EXIT: &str = "a27e1cb06eee3acb81bd393fbfba2587af22d784424ab29c404b9584ce0deab3";
 const NET_FILTER_EXIT: &str = "tempo 120\nsection main 10 bars {\n  deck A: hihat x*16 | bass c2 c2 c2 c2 | kick x ~ x ~\n  at bar 2: control: move filter_exit on A over 2 bars\n}\narrange main\n";
 
 fn example(name: &str) -> String {
@@ -273,7 +277,9 @@ fn curve(v: &JsonValue) -> Vec<Option<f64>> {
 /// `examples/beatscript/render-controls.beatscript` (no move): listen's answer (less its timings), as listen/1 said it
 /// ([`as_listen1`]: the mix listen/2 added is new fields and new warnings, and every number listen/1 gave is the same). Re-pinned
 /// at render r3 for the filter sweep sampled as the runtime sends it (r2: bb45e0083745e3d0c3446c4331ba4b80672b47c47321e69625a420c35601a73f).
-const PIN_LISTEN_NO_MOVE: &str = "ea0eac6cf00cb04669773e9b49ea7d0947f5697689464b49feeafc368dc3c39a";
+/// Re-pinned for the master bus (2026-12-13: its limiter, on at -1 dBTP by default, delays the master by its lookahead);
+/// with the bus bypassed it is ea0eac6cf00cb04669773e9b49ea7d0947f5697689464b49feeafc368dc3c39a, the pin before it.
+const PIN_LISTEN_NO_MOVE: &str = "e370362b0deb8c571400fa4a93ef93eb0789da195142ce7e271782cf44c4c8fb";
 
 /// listen/2's answer as listen/1 gave it: without the mix (mix.rs: bands, stereo, true peak, loudness range, clashes,
 /// targets) and the warnings it added (kept: the ones whose id is a silence, the clipping or a macro).
@@ -290,7 +296,7 @@ fn as_listen1(v: &JsonValue) -> JsonValue {
     let JsonValue::Object(o) = v else { return v.clone() };
     let mut o = o.clone();
     o.set("version", JsonValue::str("listen/1"));
-    for k in ["clashes", "targets", "warning_ids"] {
+    for k in ["clashes", "targets", "warning_ids", "master_bus"] {
         o.remove(k);
     }
     if let Some(m) = o.get("master").map(strip) {

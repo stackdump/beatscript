@@ -413,6 +413,29 @@ struct StemPass {
 
 impl StemPass {
     fn apply(&mut self, cond: &mut OfflineConductor) {
+        // the master bus's gains (its trim, compressor and loudness stage, then its limiter: djrust `MasterBus::set_tap`), as
+        // a deck's limiter's: the mix records them, the stem replays them, so the stems add up to the limited master
+        {
+            let bus = cond.renderer.master_bus_mut();
+            bus.set_tap(if self.stem.is_none() { GainTap::Record } else { GainTap::Replay });
+            let pre = self.gains.entry("@bus".into()).or_default();
+            match self.stem {
+                None => pre.kept.extend(bus.tap_gains.drain(..)),
+                Some(_) => {
+                    let short = GAINS_AHEAD.saturating_sub(bus.tap_gains.len());
+                    pre.feed(&mut bus.tap_gains, short);
+                }
+            }
+            let lim = self.gains.entry("@bus-limiter".into()).or_default();
+            match self.stem {
+                None => lim.kept.extend(bus.limiter_tap_gains().drain(..)),
+                Some(_) => {
+                    let q = bus.limiter_tap_gains();
+                    let short = GAINS_AHEAD.saturating_sub(q.len());
+                    lim.feed(q, short);
+                }
+            }
+        }
         let decks: Vec<String> = cond.engine().decks.iter().map(|d| d.name.clone()).collect();
         for d in decks {
             let Some(core) = cond.renderer.deck_mut(&d) else { continue };
@@ -682,10 +705,11 @@ mod tests {
         let mut rec = StemPass { stem: None, gains: BTreeMap::new(), kept: BTreeMap::new() };
         let r = beatscript_render::render_with(&c, &arr, beats, beats, SR, true, Some(&mut |cond: &mut OfflineConductor| rec.apply(cond))).unwrap();
         for (d, g) in &rec.gains {
-            assert_eq!(g.kept.len(), r.audio.left.len(), "deck {d}'s limiter kept a gain a frame");
+            assert_eq!(g.kept.len(), r.audio.left.len(), "{d}'s limiter kept a gain a frame");
         }
-        let limited = rec.gains.values().flat_map(|g| &g.kept).filter(|g| **g < 1.0).count();
-        let deck_frames: usize = rec.gains.values().map(|g| g.kept.len()).sum();
+        let decks = || rec.gains.iter().filter(|(d, _)| !d.starts_with('@')).map(|(_, g)| g);
+        let limited = decks().flat_map(|g| &g.kept).filter(|g| **g < 1.0).count();
+        let deck_frames: usize = decks().map(|g| g.kept.len()).sum();
         assert!(limited > 0, "a limiter moved in this mix");
         for slice in [None, Some((2, 3))] {
             let mix = render_clip(Program::Text(text), &cid, slice, SR).unwrap();

@@ -69,7 +69,8 @@ pub enum Tok {
 }
 
 /// The unit marks a number may carry, glued to it (`6db`, `5ms`, `2s`, `3m`, `1h`, `440hz`). `h` is hours: a set's `until 1h`.
-pub const UNITS: [&str; 6] = ["db", "ms", "hz", "s", "m", "h"];
+/// (`lufs` and `dbtp` are the master bus's: `master: loudness -14lufs`, `master: limit -1dbtp`.)
+pub const UNITS: [&str; 8] = ["db", "ms", "hz", "s", "m", "h", "lufs", "dbtp"];
 
 impl Tok {
     /// How a diagnostic names it.
