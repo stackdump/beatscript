@@ -1,0 +1,7 @@
+#! beatscript 2
+# the master bus: the trim ramped, through the limiter
+tempo 128
+deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~
+deck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass | harmony <chord(am) chord(f) chord(c) chord(g)> inst=warm-pad
+master: trim -6db -> +6db over 8 bars
+end at bar 8

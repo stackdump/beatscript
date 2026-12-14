@@ -68,8 +68,10 @@ fn a_trim_ramps_in_db_and_a_held_one_goes_back_to_unity() {
 fn a_wrong_trim_says_its_range_and_whose_it_is() {
     let e = errors("tempo 128\ndeck A: kick x ~ ~ ~\ndeck A: trim 9db\n");
     assert!(e.iter().any(|m| m.contains("-6 dB to +6 dB") && m.contains("6db")), "{e:?}");
-    let e = errors("tempo 128\ndeck A: kick x ~ ~ ~\nmaster: trim 2db\n");
-    assert!(e.iter().any(|m| m.contains("deck strip's") && m.contains("master: level")), "{e:?}");
+    // the master has a trim of its own since the master bus: -12 dB to +12 dB
+    ok("tempo 128\ndeck A: kick x ~ ~ ~\nmaster: trim 2db\n");
+    let e = errors("tempo 128\ndeck A: kick x ~ ~ ~\nmaster: trim 20db\n");
+    assert!(e.iter().any(|m| m.contains("-12 dB to +12 dB") && m.contains("12db")), "{e:?}");
 }
 
 #[test]

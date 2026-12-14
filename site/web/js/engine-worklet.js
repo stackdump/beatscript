@@ -174,6 +174,8 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                     // and every macro it fired is let go (a latch or a held one-shot would outlive the program)
                     for (const [target, id] of this.fired || []) { try { dj.live_op('effects', JSON.stringify({ action: 'release', target, id })); } catch { /* not on */ } }
                     this.fired = [];
+                    // and the master bus goes back to its resting values (trim 0, comp off, loudness off, limiter at -1 dBTP)
+                    try { dj.live_op('master_bus', JSON.stringify({ reset: true })); } catch { /* an engine without the bus */ }
                     break;
                 }
                 if (msg.phrase) {

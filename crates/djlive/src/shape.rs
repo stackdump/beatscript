@@ -280,6 +280,8 @@ impl Parser<'_> {
         let unit = match name.text.as_str() {
             "filter" if mode.is_some() => Some("hz"),
             "trim" => Some("db"),
+            "loudness" => Some("lufs"),
+            "limit" => Some("dbtp"),
             _ => None,
         };
         let (from, to, over) = self.change(unit)?;

@@ -11,7 +11,10 @@
 //!   part plays exactly as it does in the mix. The deck's output stage, its strip, and the master's own effects (a
 //!   `master: filter ...`) are applied to each stem as they are to the mix. They are linear except the deck's soft
 //!   clip, so the stems add up to the master to within what that clip takes off a loud mix: the manifest's
-//!   `sum_check` measures it on the files themselves.
+//!   `sum_check` measures it on the files themselves. The master bus (its trim, glue compressor, loudness stage and
+//!   true-peak limiter, the limiter on at -1 dBTP by default) is not linear: the master's pass records the gain it gave
+//!   each sample and every wet stem replays it (djrust `MasterBus::set_tap`), as a part replays its deck's limiter, so the
+//!   stems add up to the limited master. A dry stem is before the master bus.
 //!
 //! Deterministic: the same canonical text gives the same bytes (WAV, MIDI, manifest and zip have no clock in them).
 
@@ -187,6 +190,43 @@ enum Curve {
 /// The gains a replaying runner is kept ahead by (samples).
 const CURVE_AHEAD: usize = 4 * crate::render::BLOCK_SAMPLES;
 
+/// The master bus's two gain curves in a [`Curve`]'s files, beside the decks': its gains before the limiter, and its limiter's
+/// (djrust `fx::master_bus::MasterBus::set_tap`). Every wet stem (a deck's, a part's, the Wheel's) replays them, so the stems
+/// add up to the master the master bus made.
+const BUS_PRE: &str = "@bus";
+const BUS_LIM: &str = "@bus-limiter";
+
+/// Writes the gains a recording tap queued.
+fn drain_to(q: &mut std::collections::VecDeque<f32>, w: &mut BufWriter<File>, err: &mut Option<std::io::Error>) {
+    let mut b = Vec::with_capacity(q.len() * 4);
+    for g in q.drain(..) {
+        b.extend_from_slice(&g.to_le_bytes());
+    }
+    if let Err(e) = w.write_all(&b) {
+        err.get_or_insert(e);
+    }
+}
+
+/// Keeps a replaying tap's queue [`CURVE_AHEAD`] gains ahead.
+fn top_up(q: &mut std::collections::VecDeque<f32>, r: &mut BufReader<File>, err: &mut Option<std::io::Error>) {
+    if q.len() >= CURVE_AHEAD {
+        return;
+    }
+    let mut b = vec![0u8; CURVE_AHEAD * 4 * 2];
+    let mut got = 0;
+    while got < b.len() {
+        match r.read(&mut b[got..]) {
+            Ok(0) => break,
+            Ok(k) => got += k,
+            Err(e) => {
+                err.get_or_insert(e);
+                break;
+            }
+        }
+    }
+    q.extend(b[..got - got % 4].chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])));
+}
+
 
 struct Pass<'w> {
     decks: Vec<String>,
@@ -209,39 +249,48 @@ impl Pass<'_> {
         if self.dry {
             self.dry_strip(cond);
         }
+        // the master bus: the master's pass records its gains, every wet stem's replays them; a dry stem is before it
+        {
+            let bus = cond.renderer.master_bus_mut();
+            match &mut self.curve {
+                Curve::Record(files) => {
+                    bus.set_tap(GainTap::Record);
+                    if let Some(w) = files.get_mut(BUS_PRE) {
+                        drain_to(&mut bus.tap_gains, w, &mut self.io_err);
+                    }
+                    if let Some(w) = files.get_mut(BUS_LIM) {
+                        drain_to(bus.limiter_tap_gains(), w, &mut self.io_err);
+                    }
+                }
+                Curve::Replay(files) if files.contains_key(BUS_PRE) => {
+                    bus.set_tap(GainTap::Replay);
+                    if let Some(r) = files.get_mut(BUS_PRE) {
+                        top_up(&mut bus.tap_gains, r, &mut self.io_err);
+                    }
+                    if let Some(r) = files.get_mut(BUS_LIM) {
+                        top_up(bus.limiter_tap_gains(), r, &mut self.io_err);
+                    }
+                }
+                _ => {}
+            }
+            if self.dry {
+                bus.set(djengine::fx::master_bus::MasterBusSettings::bypass());
+            }
+        }
         for d in &self.decks {
             let Some(core) = cond.renderer.deck_mut(d) else { continue };
             core.runner.record_events = self.collect;
             match (&mut self.curve, core.limiter.as_mut()) {
                 (Curve::Record(files), Some(lim)) => {
                     lim.tap = GainTap::Record;
-                    let w = files.get_mut(d).expect("a file per deck");
-                    let mut b = Vec::with_capacity(lim.tap_gains.len() * 4);
-                    for g in lim.tap_gains.drain(..) {
-                        b.extend_from_slice(&g.to_le_bytes());
-                    }
-                    if let Err(e) = w.write_all(&b) {
-                        self.io_err.get_or_insert(e);
+                    if let Some(w) = files.get_mut(d) {
+                        drain_to(&mut lim.tap_gains, w, &mut self.io_err);
                     }
                 }
-                (Curve::Replay(files), Some(lim)) => {
+                (Curve::Replay(files), Some(lim)) if files.contains_key(d) => {
                     lim.tap = GainTap::Replay;
-                    let r = files.get_mut(d).expect("a file per deck");
-                    let q = &mut lim.tap_gains;
-                    if q.len() < CURVE_AHEAD {
-                        let mut b = vec![0u8; CURVE_AHEAD * 4 * 2];
-                        let mut got = 0;
-                        while got < b.len() {
-                            match r.read(&mut b[got..]) {
-                                Ok(0) => break,
-                                Ok(k) => got += k,
-                                Err(e) => {
-                                    self.io_err.get_or_insert(e);
-                                    break;
-                                }
-                            }
-                        }
-                        q.extend(b[..got - got % 4].chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])));
+                    if let Some(r) = files.get_mut(d) {
+                        top_up(&mut lim.tap_gains, r, &mut self.io_err);
                     }
                 }
                 _ => {}
@@ -667,13 +716,13 @@ pub fn stems(text: &str, o: &ExportOptions, dir: &Path, progress: &mut (dyn FnMu
     progress("master.wav");
     let mut master = WavOut::create(&dir.join("master.wav"), o.sr)?;
     let curve_file = |d: &str| dir.join(format!(".curve-{d}.f32"));
-    // the master is the mix either way; only the wet parts replay its limiter
+    // the master is the mix either way; only the wet stems replay its limiters (the decks' for a part, the master bus's for all)
     let master_curve = if o.dry {
         Curve::Off
     } else {
         let mut rec = BTreeMap::new();
-        for d in &j.decks {
-            rec.insert(d.clone(), BufWriter::new(File::create(curve_file(d))?));
+        for d in j.decks.iter().map(String::as_str).chain([BUS_PRE, BUS_LIM]) {
+            rec.insert(d.to_string(), BufWriter::new(File::create(curve_file(d))?));
         }
         Curve::Record(rec)
     };
@@ -698,17 +747,18 @@ pub fn stems(text: &str, o: &ExportOptions, dir: &Path, progress: &mut (dyn FnMu
             w.finish(o.sr)?;
             return Ok(());
         }
-        let curve = match solo {
-            // the deck's own runner plays its whole mix: its limiter is the master's as it is
-            Solo::Deck(_) | Solo::All | Solo::Wheel => Curve::Off,
-            Solo::Part(..) => {
-                let mut rep = BTreeMap::new();
-                for d in &j.decks {
-                    rep.insert(d.clone(), BufReader::new(File::open(curve_file(d))?));
-                }
-                Curve::Replay(rep)
+        // every wet stem replays the master bus's gains; a part also its deck's limiter (a deck's own runner plays its whole
+        // mix, so its limiter is the master's as it is)
+        let mut rep = BTreeMap::new();
+        for d in [BUS_PRE, BUS_LIM] {
+            rep.insert(d.to_string(), BufReader::new(File::open(curve_file(d))?));
+        }
+        if let Solo::Part(..) = solo {
+            for d in &j.decks {
+                rep.insert(d.clone(), BufReader::new(File::open(curve_file(d))?));
             }
-        };
+        }
+        let curve = Curve::Replay(rep);
         j.pass(solo.clone(), false, curve, Some(&mut w))?;
         w.finish(o.sr)?;
         Ok(())
@@ -755,7 +805,7 @@ pub fn stems(text: &str, o: &ExportOptions, dir: &Path, progress: &mut (dyn FnMu
             _ => part_files.push(dir.join(f)),
         }
     }
-    for d in &j.decks {
+    for d in j.decks.iter().map(String::as_str).chain([BUS_PRE, BUS_LIM]) {
         let _ = std::fs::remove_file(curve_file(d));
     }
     std::fs::write(dir.join("song.mid"), &e.midi)?;

@@ -111,7 +111,10 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "filter" ( "off" | "open" )
             | ( "delay" | "reverb" | "crush" | "drive" | "resonance" ) change   (* 0 .. 1: how much *)
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
-            | "trim" change                                   (* deck X: dB, -6 .. +6, `db` after the number or not *)
+            | "trim" change                                   (* dB: deck X: -6 .. +6, master: -12 .. +12 *)
+            | "comp" ( change | "on" | "off" )                (* master: glue compressor, 0 .. 1 *)
+            | "loudness" ( value | "off" )                    (* master: target LUFS, off by default *)
+            | "limit" ( value | "off" )                       (* master: ceiling dBTP, -1 by default *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)

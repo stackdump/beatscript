@@ -89,6 +89,25 @@ concept:cue-point a skos:Concept ; skos:prefLabel "cue point"@en ; ns:status "st
     skos:scopeNote "Hot cues are no syntax: a pad that jumps a deck to a cue point is a binding of the controller mapping."@en ;
     skos:broader concept:selecta .
 
+# --- the master bus (docs/BEATSCRIPT.md "The master bus", djrust docs/MASTER-BUS.md) ---------------------------------
+# (the keywords themselves, comp, loudness and limit, and the units lufs and dbtp, come from the grammar in generated/beatscript.ttl)
+
+concept:master-bus a skos:Concept ; skos:prefLabel "master bus"@en ; skos:altLabel "master chain"@en ; ns:status "stable" ;
+    skos:definition "The last stages of a BeatScript mix, after the decks and the master's inserts and before the master level: a trim, a glue compressor, a loudness stage and a true-peak limiter, in that order. The same engine code on every player (the browser, the offline render, the booth, the apps). The limiter is on at -1 dBTP for every program; the loudness stage is off unless a program asks for it. master: trim +2db, master: comp 0.5, master: loudness -14lufs, master: limit -1dbtp"@en ;
+    ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/BEATSCRIPT.md#the-master-bus"^^xsd:anyURI .
+concept:master-trim a skos:Concept ; skos:prefLabel "master trim"@en ; ns:status "stable" ;
+    skos:definition "A clean gain on the master bus, -12 dB to +12 dB, reached along a 20 ms line so a stepped or ramped value has no zipper noise. It is before the compressor and the limiter, so turning it up drives the master into them. master: trim +2db"@en ;
+    skos:broader concept:master-bus .
+concept:glue-compressor a skos:Concept ; skos:prefLabel "glue compressor"@en ; skos:altLabel "bus compressor"@en ; ns:status "stable" ;
+    skos:definition "A gentle compressor on a whole mix that ties its parts together without being heard working: a low ratio (about 2:1), a slow attack, an automatic release and a few dB of reduction at most. On the master bus, 0 (off) to 1. master: comp 0.5"@en ;
+    skos:broader concept:master-bus .
+concept:loudness-stage a skos:Concept ; skos:prefLabel "loudness stage"@en ; skos:altLabel "loudness normalization"@en ; ns:status "stable" ;
+    skos:definition "A slow gain that rides a mix toward a target loudness in LUFS, measured as ITU-R BS.1770 short-term loudness: it rises over seconds, falls a little faster, and holds through a quiet passage instead of pumping it up. Off unless a program asks for it. master: loudness -14lufs"@en ;
+    skos:broader concept:master-bus .
+concept:true-peak-limiter a skos:Concept ; skos:prefLabel "true-peak limiter"@en ; ns:status "stable" ;
+    skos:definition "A lookahead limiter that keeps a signal's true peak, the peak between the samples found by oversampling (ITU-R BS.1770, four times), under a ceiling in dBTP. On the master bus it is on at -1 dBTP unless a program says limit off. master: limit -1dbtp"@en ;
+    skos:broader concept:master-bus .
+
 # --- conventions for the generator's own genres -----------------------------------------------------------------
 # The genres djrust's generator has beyond beats' catalogue (acid, deephouse, electro, italo) are generated from its
 # tables (generated/beatscript.ttl, since 0.4.0). What the tables do not say is a convention, written here as bitwrap's

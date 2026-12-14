@@ -138,8 +138,10 @@ comes from:
 - `master: level 0.8` (the master fader, 0 to 1; its law is linear, so 0.8 is -1.9 dB). The warning names the level that
   meets the ceiling.
 - `deck A: level 0.7`, or `vel=` on the loudest part (a hard-hit kick at `vel=127` is often the peak).
-- `master: drive 0.3` (or `deck A: drive`) saturates: it rounds the peaks off and colours the sound. BeatScript has **no
-  limiter** or compressor; drive is the only tool that changes a peak without changing the level.
+- `master: drive 0.3` (or `deck A: drive`) saturates: it rounds the peaks off and colours the sound.
+- The master limiter (on at -1 dBTP unless `master: limit off`) catches the true peak after the decks, so a master clips only
+  where it is driven before it: a deck's own chain, or a program that turned the limiter off. Clipping is still fixed at its
+  source, not left to the limiter.
 
 ### 3. Clashes
 
@@ -175,10 +177,19 @@ would leave the master well under the target). The warning names the `master: le
 alone cannot:
 
 - under the target with true-peak room: `master: level` up (to 1 at most), then the decks' `level`.
-- under the target with no room (the true peak is already at the ceiling): the peaks are in the way. `master: drive`
-  first, then the level. Without a limiter, a dense mix with a low crest factor gets louder more easily than a spiky one.
+- under the target with no room (the true peak is already at the ceiling): the master limiter holds the ceiling, so the
+  warning names the `master: trim +Ndb` that gets there, or `master: loudness -14lufs` (the target's LUFS), which rides
+  the master to it. More than about 3 dB of limiting flattens the hits: round the loudest ones first (`master: drive`, a
+  lower `vel=`). With `master: limit off` the warning says `master: drive` first, then the level, as before the limiter.
 - over the target: `master: level` down. It costs nothing: the service would have turned it down anyway.
-- `plr_db` under 6: the master is squashed; ease `drive`.
+- `plr_db` under 6: the master is squashed; ease `drive`, `master: comp` and the trim into the limiter.
+- `limiter:hard`: the limiter takes more than 3 dB off the peaks, or works more than a fifth of the time. Turn the master
+  down with `master: trim -Ndb` and let `master: loudness` win the level back.
+
+`master_bus` in the answer says what the master chain did in the window: the settings as the program left them, the
+limiter's deepest reduction (`limiter_max_db`) and the share of the frames it turned down (`limited_share`), the glue
+compressor's deepest and mean reduction when it ran, and the loudness stage's gain range when it did. `master: comp 0.3`
+to `0.5` glues a busy mix by a dB or two; it never pumps (use `duck` for that).
 
 ### 6. Width
 
@@ -195,7 +206,7 @@ bars=4`, also `hard-left`, `hard-right`, `ping-pong`, `auto-pan`).
 These would make a mix easier to polish; they are on the roadmap (docs/ROADMAP.md), not in the language:
 
 - a pan and a width control on a strip;
-- a limiter and a compressor on the master and on a deck (drive saturates; it is not a limiter);
+- a limiter and a compressor on a deck (the master has both: "Loudness and the ceiling" above);
 - EQ on a part rather than a deck, and more than three bands;
 - a duck keyed by a part that is not low (a snare, a hat, a vocal), and one that ducks a part rather than a deck.
 

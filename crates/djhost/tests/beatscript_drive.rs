@@ -116,8 +116,9 @@ fn a_driven_render_is_the_same_samples_every_time_and_is_pinned() {
     assert_eq!(fnv(&a), PINNED_KICK_DRIVE, "the driven render's samples changed: {:#018x}", fnv(&a));
 }
 
-/// The FNV-1a of the render in `a_driven_render_is_the_same_samples_every_time_and_is_pinned`.
-const PINNED_KICK_DRIVE: u64 = 0x4f7e_b398_05d9_a325;
+/// The FNV-1a of the render in `a_driven_render_is_the_same_samples_every_time_and_is_pinned`. Re-pinned for the master bus
+/// (2026-12-13: its limiter, on at -1 dBTP by default, delays the master by its lookahead); bypassed it is 0x4f7e_b398_05d9_a325.
+const PINNED_KICK_DRIVE: u64 = 0x2eca_a6f0_a219_2d39;
 
 #[test]
 fn a_driven_kick_has_more_of_its_energy_in_the_harmonics_than_the_dry_one() {

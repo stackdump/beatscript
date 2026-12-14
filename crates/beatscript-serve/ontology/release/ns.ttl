@@ -870,6 +870,12 @@
 	skos:definition "A very quiet drum hit between the main ones, felt more than heard."@en ;
 	skos:prefLabel "ghost note"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/ghost-note> .
+<https://beatscript.app/ontology/concept/glue-compressor> a skos:Concept ;
+	skos:altLabel "bus compressor"@en ;
+	skos:broader <https://beatscript.app/ontology/concept/master-bus> ;
+	skos:definition "A gentle compressor on a whole mix that ties its parts together without being heard working: a low ratio (about 2:1), a slow attack, an automatic release and a few dB of reduction at most. On the master bus, 0 (off) to 1. master: comp 0.5"@en ;
+	skos:prefLabel "glue compressor"@en ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/grammar-ace-mode> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The ace_mode production of BeatScript's grammar."@en ;
 	skos:prefLabel "ace_mode"@en ;
@@ -888,13 +894,13 @@
 	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
 	ns:writtenAs "ace_src" .
 <https://beatscript.app/ontology/concept/grammar-action> a skos:Concept , ns:GrammarProduction ;
-	skos:definition "The action production of BeatScript's grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; deck X: dB, -6 .. +6, `db` after the number or not; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth])."@en ;
+	skos:definition "The action production of BeatScript's grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: ceiling dBTP, -1 by default; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth])."@en ;
 	skos:prefLabel "action"@en ;
-	ns:ebnf "\"filter\" ( \"lp\" | \"hp\" ) change | \"filter\" ( \"off\" | \"open\" ) | ( \"delay\" | \"reverb\" | \"crush\" | \"drive\" | \"resonance\" ) change | ( \"level\" | \"low\" | \"mid\" | \"high\" ) change | \"trim\" change | \"load\" SPEC | \"play\" | \"stop\" | \"sync\" | \"mute\" | \"unmute\" | ( \"mute\" | \"unmute\" | \"solo\" ) ( STEM | role ) | \"loop\" ( arith \"beats\" | \"off\" ) | \"jump\" ( arith ( \"beats\" | \"bars\" ) | NAME \".\" NAME )" ;
+	ns:ebnf "\"filter\" ( \"lp\" | \"hp\" ) change | \"filter\" ( \"off\" | \"open\" ) | ( \"delay\" | \"reverb\" | \"crush\" | \"drive\" | \"resonance\" ) change | ( \"level\" | \"low\" | \"mid\" | \"high\" ) change | \"trim\" change | \"comp\" ( change | \"on\" | \"off\" ) | \"loudness\" ( value | \"off\" ) | \"limit\" ( value | \"off\" ) | \"load\" SPEC | \"play\" | \"stop\" | \"sync\" | \"mute\" | \"unmute\" | ( \"mute\" | \"unmute\" | \"solo\" ) ( STEM | role ) | \"loop\" ( arith \"beats\" | \"off\" ) | \"jump\" ( arith ( \"beats\" | \"bars\" ) | NAME \".\" NAME )" ;
 	ns:grammarSection "Control: what the mix does"@en ;
 	ns:status "stable" ;
-	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-bars> , <https://beatscript.app/ontology/concept/keyword-beats> , <https://beatscript.app/ontology/concept/keyword-crush> , <https://beatscript.app/ontology/concept/keyword-delay> , <https://beatscript.app/ontology/concept/keyword-drive> , <https://beatscript.app/ontology/concept/keyword-filter> , <https://beatscript.app/ontology/concept/keyword-high> , <https://beatscript.app/ontology/concept/keyword-hp> , <https://beatscript.app/ontology/concept/keyword-jump> , <https://beatscript.app/ontology/concept/keyword-level> , <https://beatscript.app/ontology/concept/keyword-load> , <https://beatscript.app/ontology/concept/keyword-loop> , <https://beatscript.app/ontology/concept/keyword-low> , <https://beatscript.app/ontology/concept/keyword-lp> , <https://beatscript.app/ontology/concept/keyword-mid> , <https://beatscript.app/ontology/concept/keyword-mute> , <https://beatscript.app/ontology/concept/keyword-off> , <https://beatscript.app/ontology/concept/keyword-open> , <https://beatscript.app/ontology/concept/keyword-play> , <https://beatscript.app/ontology/concept/keyword-resonance> , <https://beatscript.app/ontology/concept/keyword-reverb> , <https://beatscript.app/ontology/concept/keyword-solo> , <https://beatscript.app/ontology/concept/keyword-stop> , <https://beatscript.app/ontology/concept/keyword-symbol-dot> , <https://beatscript.app/ontology/concept/keyword-sync> , <https://beatscript.app/ontology/concept/keyword-trim> , <https://beatscript.app/ontology/concept/keyword-unmute> ;
-	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-arith> , <https://beatscript.app/ontology/concept/grammar-change> , <https://beatscript.app/ontology/concept/grammar-lexical-spec> , <https://beatscript.app/ontology/concept/grammar-lexical-stem> , <https://beatscript.app/ontology/concept/grammar-role> ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-bars> , <https://beatscript.app/ontology/concept/keyword-beats> , <https://beatscript.app/ontology/concept/keyword-comp> , <https://beatscript.app/ontology/concept/keyword-crush> , <https://beatscript.app/ontology/concept/keyword-delay> , <https://beatscript.app/ontology/concept/keyword-drive> , <https://beatscript.app/ontology/concept/keyword-filter> , <https://beatscript.app/ontology/concept/keyword-high> , <https://beatscript.app/ontology/concept/keyword-hp> , <https://beatscript.app/ontology/concept/keyword-jump> , <https://beatscript.app/ontology/concept/keyword-level> , <https://beatscript.app/ontology/concept/keyword-limit> , <https://beatscript.app/ontology/concept/keyword-load> , <https://beatscript.app/ontology/concept/keyword-loop> , <https://beatscript.app/ontology/concept/keyword-loudness> , <https://beatscript.app/ontology/concept/keyword-low> , <https://beatscript.app/ontology/concept/keyword-lp> , <https://beatscript.app/ontology/concept/keyword-mid> , <https://beatscript.app/ontology/concept/keyword-mute> , <https://beatscript.app/ontology/concept/keyword-off> , <https://beatscript.app/ontology/concept/keyword-on> , <https://beatscript.app/ontology/concept/keyword-open> , <https://beatscript.app/ontology/concept/keyword-play> , <https://beatscript.app/ontology/concept/keyword-resonance> , <https://beatscript.app/ontology/concept/keyword-reverb> , <https://beatscript.app/ontology/concept/keyword-solo> , <https://beatscript.app/ontology/concept/keyword-stop> , <https://beatscript.app/ontology/concept/keyword-symbol-dot> , <https://beatscript.app/ontology/concept/keyword-sync> , <https://beatscript.app/ontology/concept/keyword-trim> , <https://beatscript.app/ontology/concept/keyword-unmute> ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-arith> , <https://beatscript.app/ontology/concept/grammar-change> , <https://beatscript.app/ontology/concept/grammar-lexical-spec> , <https://beatscript.app/ontology/concept/grammar-lexical-stem> , <https://beatscript.app/ontology/concept/grammar-role> , <https://beatscript.app/ontology/concept/grammar-value> ;
 	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
 	ns:writtenAs "action" .
 <https://beatscript.app/ontology/concept/grammar-album> a skos:Concept , ns:GrammarProduction ;
@@ -2569,6 +2575,11 @@
 	skos:prefLabel "clip"@en ;
 	ns:keywordText "clip" ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-comp> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword comp of BeatScript, written in: action."@en ;
+	skos:prefLabel "comp"@en ;
+	ns:keywordText "comp" ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-complete> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword complete of BeatScript, written in: ace_mode."@en ;
 	skos:prefLabel "complete"@en ;
@@ -2924,6 +2935,11 @@
 	skos:prefLabel "license"@en ;
 	ns:keywordText "license" ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-limit> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword limit of BeatScript, written in: action."@en ;
+	skos:prefLabel "limit"@en ;
+	ns:keywordText "limit" ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-linear> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword linear of BeatScript, written in: shape."@en ;
 	skos:prefLabel "linear"@en ;
@@ -2953,6 +2969,11 @@
 	skos:definition "The keyword loop of BeatScript, written in: action, arr_end, block_end, engine, loop, sample, structure."@en ;
 	skos:prefLabel "loop"@en ;
 	ns:keywordText "loop" ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-loudness> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword loudness of BeatScript, written in: action."@en ;
+	skos:prefLabel "loudness"@en ;
+	ns:keywordText "loudness" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-low> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword low of BeatScript, written in: action, band."@en ;
@@ -3060,7 +3081,7 @@
 	ns:keywordText "offset" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-on> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword on of BeatScript, written in: assert, engine, launch, param, sing, switch, when."@en ;
+	skos:definition "The keyword on of BeatScript, written in: action, assert, engine, launch, param, sing, switch, when."@en ;
 	skos:prefLabel "on"@en ;
 	ns:keywordText "on" ;
 	ns:status "stable" .
@@ -3733,6 +3754,12 @@
 	ns:homepage "https://beatscript.app/docs/marks"^^xsd:anyURI ;
 	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/loudness-stage> a skos:Concept ;
+	skos:altLabel "loudness normalization"@en ;
+	skos:broader <https://beatscript.app/ontology/concept/master-bus> ;
+	skos:definition "A slow gain that rides a mix toward a target loudness in LUFS, measured as ITU-R BS.1770 short-term loudness: it rises over seconds, falls a little faster, and holds through a quiet passage instead of pumping it up. Off unless a program asks for it. master: loudness -14lufs"@en ;
+	skos:prefLabel "loudness stage"@en ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/maker-ace-step> a ns:Maker ;
 	skos:definition "The ACE-Step music generation model, which makes takes from a prompt or from audio."@en ;
 	skos:prefLabel "ACE-Step"@en ;
@@ -3754,6 +3781,18 @@
 	skos:definition "A melody made by a chain in which the next scale degree depends on the current one and the position in the bar: strong beats land on the nearest chord tone, weak beats move by step or repeat. A density setting then turns the weakest-beat notes into rests, never the first step."@en ;
 	skos:prefLabel "Markov melody"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/markov-melody> .
+<https://beatscript.app/ontology/concept/master-bus> a skos:Concept ;
+	skos:altLabel "master chain"@en ;
+	skos:definition "The last stages of a BeatScript mix, after the decks and the master's inserts and before the master level: a trim, a glue compressor, a loudness stage and a true-peak limiter, in that order. The same engine code on every player (the browser, the offline render, the booth, the apps). The limiter is on at -1 dBTP for every program; the loudness stage is off unless a program asks for it. master: trim +2db, master: comp 0.5, master: loudness -14lufs, master: limit -1dbtp"@en ;
+	skos:prefLabel "master bus"@en ;
+	ns:homepage "https://beatscript.app/docs/BEATSCRIPT.md#the-master-bus"^^xsd:anyURI ;
+	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/master-trim> a skos:Concept ;
+	skos:broader <https://beatscript.app/ontology/concept/master-bus> ;
+	skos:definition "A clean gain on the master bus, -12 dB to +12 dB, reached along a 20 ms line so a stepped or ramped value has no zipper noise. It is before the compressor and the limiter, so turning it up drives the master into them. master: trim +2db"@en ;
+	skos:prefLabel "master trim"@en ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/modifier-accent> a skos:Concept , ns:PatternModifier ;
 	skos:definition "A term written c2! is accented: played louder than its neighbours."@en ;
 	skos:prefLabel "accent (!)"@en ;
@@ -4278,7 +4317,7 @@
 <https://beatscript.app/ontology/concept/noun-mixer> a skos:Concept , ns:ControlNoun ;
 	skos:definition "The control noun mixer: do mixer <verb>."@en ;
 	skos:prefLabel "mixer"@en ;
-	ns:controlParameter "aux" , "crossfader" , "deck" , "filter" , "gain" , "headphone_level" , "headphone_mix" , "high" , "low" , "master" , "mid" , "mute" , "pfl" , "volume" ;
+	ns:controlParameter "aux" , "crossfader" , "deck" , "filter" , "gain" , "headphone_level" , "headphone_mix" , "high" , "low" , "master" , "master_comp" , "master_limit" , "master_loudness" , "master_trim" , "mid" , "mute" , "pfl" , "volume" ;
 	ns:status "stable" ;
 	ns:writtenAs "do mixer" .
 <https://beatscript.app/ontology/concept/noun-moves> a skos:Concept , ns:ControlNoun ;
@@ -5316,7 +5355,7 @@
 	ns:toolParameter "composer" , "imports" , "key" , "lexicon" , "meter" , "name" , "phrasebook" , "role" , "syllables" , "themes" ;
 	ns:toolTitle "The example programs"@en .
 <https://beatscript.app/ontology/concept/tool-beatscript-listen> a ns:McpTool ;
-	skos:definition "Listen to a BeatScript program without audio: it is rendered offline through the same engine as render, and you get a small JSON summary to check your work by ear, as numbers. Per deck and per part (a role of a deck's line: drums, bass, ...): RMS and peak in dBFS and loudness in LUFS. `silent` lists every deck or part that has notes in the window but is not heard (under -60 LUFS), with `reason` when the mixer explains it (master_zero, mute, level_0, crossfader, filter_closed, eq_killed; voice_missing when the mixer lets a part through and its voice made nothing; no_sound otherwise) and `why` in words. `detected` gives the tempo and key heard against the declared ones (bpm_match same|half|double|two_thirds|three_halves|differs; key_match same|relative|differs|unsure|undeclared). `sections` gives each section's loudness (and `control_off` on a section an `arrange { }` switch such as `~ control off` plays with lines of its control deck held back: the calls that do not fire there), `bar_lufs` a loudness per bar, and master.clipped_samples counts samples over full scale. `warnings` is the short list to act on. A part that came from a reference (a gen@2 call, a seed(...), a template, a stored program's section) says so in `from` {call, kind, resolved, place, generator, sections} (`also_from` when several made it; a `use` line's also has its `name`); a gen call fitted to the program's key or tempo says so in `notes`, in check's words; and the answer gains `expanded_cid` and `resolution`, as check's (and `imports`, the names its `use` lines give). Give exactly one of text, cid, example; optionally `section` (listen to that section only) and `bars` (at most this many bars of the window). Nothing is stored and no sign-in is needed. At most 30 new listens an hour per caller; the same program, section and bars again is answered from the cache. Programs are at most 16384 bytes; the render covers at most 96 bars from the start. Like render, the offline engine plays the program as the browser's engine does (its control lines too: the mixer, inserts and their ramps, the vocoder, the Wheel, moves, kit= and sound=) and the `macro` lines (the DJ macro catalogue: see the macros tool); `notes` names any control line it leaves out. A program with a macro line gains `macros`: each call in the window, `at_bar` (the bar the engine starts it on, as the time words count), and `played`, with `refused` (the engine's reason, also a warning) when it was not. The mix, to polish it by ear: each measured part and the master have `bands` (dB in sub 20-60 Hz, low 60-250, low_mid 250-500, mid 500-2k, high_mid 2k-6k, high 6k up, on rms_db's scale), `centroid_hz`, `width` (0 mono, 0.5 wide, 1 out of phase), `correlation` and `crest_db`; the master also `true_peak_db` (dBTP, 4x oversampled), `plr_db`, `short_term_max_lufs` and `lra`; each section its `bands` and `true_peak_db`. `clashes` lists parts that carry the same band in the same bars at levels that mask each other ({parts, band, hz, bars, overlap, gap_db, sections}, the louder part first). `targets` (default streaming: -14 LUFS, -1 dBTP; also apple, broadcast, club, or LUFS/dBTP such as -12/-1) gives the master's lufs_delta and true_peak_delta and `met`. `warnings` come in the order to fix them (not heard, clipping, clashes, balance, loudness, width), each saying the BeatScript line that fixes it, and `warning_ids` gives each a stable id. With `compare` (the previous version: a CID or its text) the answer gains `compare`: deltas (now minus before) of the master, each part and each section, the targets before and after, and the warnings `fixed`, `introduced` and `kept`, with a one-line `summary`. On a long program listen a `section` at a time: a part past the budget of part renders is not measured (notes says so) and has no bands. The loop (check, listen, edit, listen with compare) and which lines fix what: https://beatscript.app/docs/polish.md.\n\nLexicon harvest, a side effect with no flag: when the program checks and may be kept (no samples or loops, no `use restricted`, public visibility; push_private records nothing), the (word, phonemes) pairs of its lyrics are recorded to grow the CC0 lexicon: each annotated escape word=/phonemes/ (jingle=/j ii ng g uh l/ sings the escape and keeps the word) and each word no lexicon knows, with the rules' pronunciation. Only the word, its phonemes and the program's CID are kept, never the text. The answer's lexicon is {harvested, new}: the pairs taken from this program, and how many no program had given before. When check says a word is not in the lexicon and it sounds wrong, write it as word=/phonemes/."@en ;
+	skos:definition "Listen to a BeatScript program without audio: it is rendered offline through the same engine as render, and you get a small JSON summary to check your work by ear, as numbers. Per deck and per part (a role of a deck's line: drums, bass, ...): RMS and peak in dBFS and loudness in LUFS. `silent` lists every deck or part that has notes in the window but is not heard (under -60 LUFS), with `reason` when the mixer explains it (master_zero, mute, level_0, crossfader, filter_closed, eq_killed; voice_missing when the mixer lets a part through and its voice made nothing; no_sound otherwise) and `why` in words. `detected` gives the tempo and key heard against the declared ones (bpm_match same|half|double|two_thirds|three_halves|differs; key_match same|relative|differs|unsure|undeclared). `sections` gives each section's loudness (and `control_off` on a section an `arrange { }` switch such as `~ control off` plays with lines of its control deck held back: the calls that do not fire there), `bar_lufs` a loudness per bar, and master.clipped_samples counts samples over full scale. `warnings` is the short list to act on. A part that came from a reference (a gen@2 call, a seed(...), a template, a stored program's section) says so in `from` {call, kind, resolved, place, generator, sections} (`also_from` when several made it; a `use` line's also has its `name`); a gen call fitted to the program's key or tempo says so in `notes`, in check's words; and the answer gains `expanded_cid` and `resolution`, as check's (and `imports`, the names its `use` lines give). Give exactly one of text, cid, example; optionally `section` (listen to that section only) and `bars` (at most this many bars of the window). Nothing is stored and no sign-in is needed. At most 30 new listens an hour per caller; the same program, section and bars again is answered from the cache. Programs are at most 16384 bytes; the render covers at most 96 bars from the start. Like render, the offline engine plays the program as the browser's engine does (its control lines too: the mixer, inserts and their ramps, the vocoder, the Wheel, moves, kit= and sound=) and the `macro` lines (the DJ macro catalogue: see the macros tool); `notes` names any control line it leaves out. A program with a macro line gains `macros`: each call in the window, `at_bar` (the bar the engine starts it on, as the time words count), and `played`, with `refused` (the engine's reason, also a warning) when it was not. The mix, to polish it by ear: each measured part and the master have `bands` (dB in sub 20-60 Hz, low 60-250, low_mid 250-500, mid 500-2k, high_mid 2k-6k, high 6k up, on rms_db's scale), `centroid_hz`, `width` (0 mono, 0.5 wide, 1 out of phase), `correlation` and `crest_db`; the master also `true_peak_db` (dBTP, 4x oversampled), `plr_db`, `short_term_max_lufs` and `lra`; each section its `bands` and `true_peak_db`. `clashes` lists parts that carry the same band in the same bars at levels that mask each other ({parts, band, hz, bars, overlap, gap_db, sections}, the louder part first). `targets` (default streaming: -14 LUFS, -1 dBTP; also apple, broadcast, club, or LUFS/dBTP such as -12/-1) gives the master's lufs_delta and true_peak_delta and `met`. `master_bus` is the master chain as the program left it (trim_db, comp, loudness, limit: the limiter is on at -1 dBTP unless `master: limit off`) and what it did in the window: limiter_max_db and limited_share (the frames it turned down), comp_max_db and comp_mean_db when the glue compressor ran, loudness_gain_db [min, max] when the loudness stage did; a limiter working hard is a warning. `warnings` come in the order to fix them (not heard, clipping, clashes, balance, loudness, width), each saying the BeatScript line that fixes it, and `warning_ids` gives each a stable id. With `compare` (the previous version: a CID or its text) the answer gains `compare`: deltas (now minus before) of the master, each part and each section, the targets before and after, and the warnings `fixed`, `introduced` and `kept`, with a one-line `summary`. On a long program listen a `section` at a time: a part past the budget of part renders is not measured (notes says so) and has no bands. The loop (check, listen, edit, listen with compare) and which lines fix what: https://beatscript.app/docs/polish.md.\n\nLexicon harvest, a side effect with no flag: when the program checks and may be kept (no samples or loops, no `use restricted`, public visibility; push_private records nothing), the (word, phonemes) pairs of its lyrics are recorded to grow the CC0 lexicon: each annotated escape word=/phonemes/ (jingle=/j ii ng g uh l/ sings the escape and keeps the word) and each word no lexicon knows, with the rules' pronunciation. Only the word, its phonemes and the program's CID are kept, never the text. The answer's lexicon is {harvested, new}: the pairs taken from this program, and how many no program had given before. When check says a word is not in the lexicon and it sounds wrong, write it as word=/phonemes/."@en ;
 	skos:prefLabel "listen"@en ;
 	ns:inputSchema "{\"additionalProperties\":false,\"properties\":{\"bars\":{\"description\":\"At most this many bars of the window, from its start.\",\"maximum\":96,\"minimum\":1,\"type\":\"integer\"},\"cid\":{\"description\":\"CID of a stored program or an example.\",\"maxLength\":100,\"pattern\":\"^z[1-9A-HJ-NP-Za-km-z]{20,100}$\",\"type\":\"string\"},\"compare\":{\"description\":\"The previous version to compare with: a CID or the program's text. The answer gains `compare` (what changed, and the warnings fixed and introduced); the same section, bars and targets are used for both.\",\"maxLength\":16384,\"type\":\"string\"},\"example\":{\"description\":\"Name of an example, from list_examples.\",\"maxLength\":64,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$\",\"type\":\"string\"},\"section\":{\"description\":\"Listen to this section only (its name in the program).\",\"maxLength\":64,\"type\":\"string\"},\"targets\":{\"description\":\"The delivery target the master is measured against: streaming (default: -14 LUFS, -1 dBTP), apple (-16, -1), broadcast (-23, -1), club (-8, -0.3), or LUFS/dBTP such as -12/-1.\",\"maxLength\":32,\"type\":\"string\"},\"text\":{\"description\":\"The program text. It must pass check. Not stored.\",\"maxLength\":16384,\"type\":\"string\"}},\"required\":[],\"type\":\"object\"}" ;
 	ns:needsToken false ;
@@ -5603,6 +5642,11 @@
 	ns:liftedThrough <https://beatscript.app/ontology/concept/pattern-endofunctor> ;
 	ns:status "in-development" ;
 	ns:writtenAs "transpose" .
+<https://beatscript.app/ontology/concept/true-peak-limiter> a skos:Concept ;
+	skos:broader <https://beatscript.app/ontology/concept/master-bus> ;
+	skos:definition "A lookahead limiter that keeps a signal's true peak, the peak between the samples found by oversampling (ITU-R BS.1770, four times), under a ceiling in dBTP. On the master bus it is on at -1 dBTP unless a program says limit off. master: limit -1dbtp"@en ;
+	skos:prefLabel "true-peak limiter"@en ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-activity> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb activity, accepted by: bindings."@en ;
 	skos:prefLabel "activity"@en ;

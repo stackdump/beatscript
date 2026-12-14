@@ -2106,7 +2106,7 @@ impl<'a> Parser<'a> {
             }
             // (after a target, `drive`, `jump` and `loop` are a deck's actions, whose amount may open with `(`: `deck B: jump (1 + 1) beats`;
             // a call takes no target, so they are never one there)
-            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop") && target.is_some()) {
+            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop" | "comp" | "loudness" | "limit") && target.is_some()) {
                 let name = self.word("a def's name")?;
                 self.bump();
                 let mut args: Vec<Vec<Token>> = Vec::new();
@@ -2243,11 +2243,14 @@ impl<'a> Parser<'a> {
                 let ex = if w == "load" { "deck B: load techno:42".to_string() } else { format!("deck A: {w}") };
                 Err(Diagnostic::error(at, format!("`{w}` is a deck's: the control deck holds the engine calls that take no deck")).help(format!("{ex}   (a pair of decks: control: load pair dnb:2602)")))
             }
-            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "level" | "trim" | "low" | "mid" | "high" => {
+            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "level" | "trim" | "low" | "mid" | "high" | "comp" | "loudness" | "limit" => {
                 let ex = match w.as_str() {
                     "filter" => "master: filter lp 400   or   deck A: filter hp 400",
                     "low" | "mid" | "high" => "deck A: low 0.5",
-                    "trim" => "deck A: trim -3db",
+                    "trim" => "deck A: trim -3db   or   master: trim +2db",
+                    "comp" => "master: comp 0.5",
+                    "loudness" => "master: loudness -14lufs",
+                    "limit" => "master: limit -1dbtp",
                     "level" => "deck A: level 0.7   or   master: level 0.8",
                     _ => "master: reverb 0.3   or   deck A: reverb 0.3",
                 };
@@ -2981,6 +2984,16 @@ impl<'a> Parser<'a> {
                 let name = self.word("a name")?;
                 self.finish_change(name, None)
             }
+            // the master bus (docs/BEATSCRIPT.md, "The master bus"): `master: comp 0.5`, `master: comp on`, `master: loudness -14lufs`,
+            // `master: limit -1dbtp`, any of them `off` (the compiler says they are the master's)
+            "comp" | "loudness" | "limit" => {
+                let name = self.word("a name")?;
+                if self.word_is("on") || self.word_is("off") {
+                    let mode = self.word("`on` or `off`")?;
+                    return Ok(Action::Change { name, mode: Some(mode), from: None, to: None, over: None });
+                }
+                self.finish_change(name, None)
+            }
             // `at bar 16: tempo 128 -> 140 over 4 bars` (F3, tempo.rs)
             "tempo" => {
                 self.bump();
@@ -3057,10 +3070,13 @@ impl<'a> Parser<'a> {
     /// `value [-> value] [over N bars]`. `unit` is the unit the value may carry glued to it: `hz` for a filter's cutoff,
     /// `db` for a trim.
     pub(crate) fn change(&mut self, unit: Option<&str>) -> R<(Num, Option<Num>, Option<(Dur, Span)>)> {
+        // a gain in dB may say its sign either way, `+2db` as well as `-3db` (the canonical text drops the `+`)
+        self.eat_plus_sign(unit);
         let from = crate::perform::allowing(|| self.num("a value"))?;
         // (a filter's cutoff may be written in Hz, `300hz`, and a trim in dB, `-3db`: the number is the same)
         self.eat_unit(unit);
         let to = if self.eat(&Tok::Arrow) {
+            self.eat_plus_sign(unit);
             let to = crate::perform::allowing(|| self.num("the value to move to"))?;
             self.eat_unit(unit);
             Some(to)
@@ -3069,6 +3085,17 @@ impl<'a> Parser<'a> {
         };
         let over = self.over()?;
         Ok((from, to, over))
+    }
+
+    /// A `+` glued to the number after it, where the value is in dB (a trim's `+2db`): skipped, the number is the same.
+    fn eat_plus_sign(&mut self, unit: Option<&str>) {
+        if unit == Some("db") && self.peek() == &Tok::Plus && matches!(self.peek_n(1), Tok::Num { .. }) {
+            let plus_end = self.span().end;
+            let next_start = self.toks[(self.at + 1).min(self.toks.len() - 1)].span.start;
+            if plus_end == next_start {
+                self.bump();
+            }
+        }
     }
 
     /// The unit glued to the number just read, when that unit is allowed here.

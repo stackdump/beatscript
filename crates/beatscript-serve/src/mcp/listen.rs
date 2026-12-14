@@ -90,6 +90,10 @@ mid 500-2k, high_mid 2k-6k, high 6k up, on rms_db's scale), `centroid_hz`, `widt
 each section its `bands` and `true_peak_db`. `clashes` lists parts that carry the same band in the same bars at levels that mask \
 each other ({{parts, band, hz, bars, overlap, gap_db, sections}}, the louder part first). `targets` (default streaming: -14 LUFS, \
 -1 dBTP; also apple, broadcast, club, or LUFS/dBTP such as -12/-1) gives the master's lufs_delta and true_peak_delta and `met`. \
+`master_bus` is the master chain as the program left it (trim_db, comp, loudness, limit: the limiter is on at -1 dBTP unless \
+`master: limit off`) and what it did in the window: limiter_max_db and limited_share (the frames it turned down), comp_max_db and \
+comp_mean_db when the glue compressor ran, loudness_gain_db [min, max] when the loudness stage did; a limiter working hard is a \
+warning. \
 `warnings` come in the order to fix them (not heard, clipping, clashes, balance, loudness, width), each saying the BeatScript \
 line that fixes it, and `warning_ids` gives each a stable id. With `compare` (the previous version: a CID or its text) the \
 answer gains `compare`: deltas (now minus before) of the master, each part and each section, the targets before and after, and \
