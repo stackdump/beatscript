@@ -97,22 +97,25 @@ at bar 6 for 2 beats: deck A: mute                    # muted at bar 6, unmuted 
 ## What is not in the render (and how it says so)
 
 A `sing` line that starts with its section (or the program) **is** in the render: it is sung as a part of its deck's net, as the
-browser sings it (docs/beatscript/phonemes.md, "In the browser"). The arrangement format has no op for an **insert** (`filter`, `delay`,
-`reverb`, `crush`, `resonance`), a **move** (`move bass_swap on B`), a timed or performed `sing` line or a `do vocal ...` line,
-`deck A: sync`, or a `do` call to anything but the mixer and a deck's play and stop (`do vocoder ...`, `do loops ...`). They are
-silent in a render, and **counted**:
+browser sings it (docs/beatscript/phonemes.md, "In the browser"). An **insert** (`filter`, `delay`, `reverb`, `crush`,
+`resonance`) and the FX unit's `drive` **are** in it (fix/render-master-bus): the format has no op of its own for them, so they
+are carried as the engine ops beatscript.app's page sends for them (`beatscript_render::page_ops`, engine-calls.js `mapCall` line
+for line: the `inserts` live op for the filter, each deck's `reverbWet` for a reverb, `masterFx crush-bits` for the master's
+crush, `fx drive`; what the page ignores, a delay say, as the booth's insert on the strip's chain), on the beats `beatscript
+render` plays them, marked `via: btw.page`. The arrangement format has no op for a **move** (`move bass_swap on B`), a timed or
+performed `sing` line or a `do vocal ...` line, `deck A: sync`, or a `do` call to anything but the mixer, a deck's play and stop
+and the inserts and the FX unit (`do vocoder ...`, `do loops ...`). They are silent in a render, and **counted**:
 
 ```text
-note: not in this render: 4 control lines (filter x1, move x1, reverb x1, vocoder x1)
-  line 7 `master: filter lp 300 -> 2k over 4 bars`
-  line 8 `deck A: reverb 0.4`
+note: not in this render: 3 control lines (deck sync x1, move x1, vocoder x1)
   line 9 `at bar 2: move bass_swap on B`
-  1 more
+  line 10 `do vocoder set mix=0.5`
+  line 11 `deck A: sync`
 ```
 
 * `djctl btw render FILE OUT.wav` prints that on stderr (before the render).
-* `btw test` (the verb, `djctl btw test`): the report has `note: not in this render: 2 control lines (filter x1, reverb x1): line 10 `master: filter lp 300 -> 2k over
-  4 bars`, line 11 `deck B: reverb 0.4`` before its summary line, whenever a render was made and something was left out; the JSON has `not_in_render`
+* `btw test` (the verb, `djctl btw test`): the report has `note: not in this render: 1 control line (vocoder x1): line 12 `do vocoder set mix=0.5`` before its
+  summary line, whenever a render was made and something was left out; the JSON has `not_in_render`
   (`count`, `kinds`, `lines: [{line, col, kind, text}]`, `note`), `null` when nothing was left out or no render was needed. A level assertion that the missing lines
   would change is judged on the render without them, and the note says that.
 * The API: `beatscript_render::arrangement_report(&Compiled) -> (JsonValue, beats, NotInRender)` (`arrangement` is the first two); `NotInRender { lines }` with `count()`,
@@ -172,9 +175,9 @@ a performed line at 1/2; a false guard is not "left out"); a ramp, a mute and a 
 
 ## Not done
 
-* An insert's sweep (a filter, delay, reverb or crush ramp, an lfo on one), `resonance`, a move, a vocal line, a `do` call to a noun other than the mixer and a deck's
-  play and stop: the arrangement format has no op for the registry's `inserts` calls (the engine's arrangement is `../djrust`'s, and is not changed here). The render says so
-  (`not in this render`). A strip's own `filter` knob (`DeckAction::Param { name: "filter" }`) is a different filter (a strip EQ's, not the `filter.sweep` insert) and
+* A move, a vocal line, a `do` call to a noun other than the mixer, a deck's play and stop, the inserts and the FX unit: the arrangement format has no op for them
+  (the engine's arrangement is `../djrust`'s, and is not changed here). The render says so (`not in this render`). (An insert and its sweep, `resonance` and the
+  FX unit's drive were here too until fix/render-master-bus: they are now carried as the page's engine ops, above.) A strip's own `filter` knob (`DeckAction::Param { name: "filter" }`) is a different filter (a strip EQ's, not the `filter.sweep` insert) and
   is not used as a stand-in.
 * A mixer read at a bar line (`mixer {}`) is not available offline, so a snapshot's put-back is the render's record of what it set, not the engine's value (they agree: the render
   is the only writer).

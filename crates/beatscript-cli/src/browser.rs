@@ -353,6 +353,24 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
     Mapped { ops, ignored: (!skipped.is_empty()).then(|| skipped.join(", ")) }
 }
 
+/// The op [`Browser::booth`] plays for a call the page ignores: an insert's switch or knob on the strip's chain (`inserts` live
+/// op: the registry's two calls). None for any other call.
+pub fn booth_op(noun: &str, params: &JsonValue) -> Option<Op> {
+    if noun != "inserts" {
+        return None;
+    }
+    let p = params.as_object()?;
+    // (a call the page plays in part, `inserts on reverb true`, is not here: the page's way of it stands)
+    let raw = p.get("target").and_then(JsonValue::as_str).unwrap_or("");
+    let target = if raw.eq_ignore_ascii_case("master") { "master" } else { raw };
+    let q = match p.get("action").and_then(JsonValue::as_str) {
+        Some("on") => obj(vec![("effect", p.get("effect").cloned().unwrap_or(JsonValue::Null)), ("on", JsonValue::Bool(on_flag(p))), ("target", target.into())]),
+        Some("set") => obj(vec![("param", p.get("param").cloned().unwrap_or(JsonValue::Null)), ("target", target.into()), ("value", p.get("value").cloned().unwrap_or(JsonValue::Null))]),
+        _ => return None,
+    };
+    Some(live("inserts", q))
+}
+
 /// engine-calls.js `mapSound`: a part's `kit=` / `sound=` (`kit:NAME` is a drum kit, anything else the role's voice).
 pub fn map_sound(deck: &str, role: &str, option: &str) -> Op {
     let json = match option.strip_prefix("kit:") {
@@ -542,19 +560,7 @@ impl Browser {
     /// A call the page ignores, played the booth's way where the render has a way: an insert's switch and knob on the strip's
     /// chain (`inserts` live op: the registry's two calls). True when it was played.
     pub fn booth(&mut self, e: &mut Engine, noun: &str, params: &JsonValue) -> bool {
-        if noun != "inserts" {
-            return false;
-        }
-        let Some(p) = params.as_object() else { return false };
-        // (a call the page plays in part, `inserts on reverb true`, is not here: the page's way of it stands)
-        let raw = p.get("target").and_then(JsonValue::as_str).unwrap_or("");
-        let target = if raw.eq_ignore_ascii_case("master") { "master" } else { raw };
-        let q = match p.get("action").and_then(JsonValue::as_str) {
-            Some("on") => obj(vec![("effect", p.get("effect").cloned().unwrap_or(JsonValue::Null)), ("on", JsonValue::Bool(on_flag(p))), ("target", target.into())]),
-            Some("set") => obj(vec![("param", p.get("param").cloned().unwrap_or(JsonValue::Null)), ("target", target.into()), ("value", p.get("value").cloned().unwrap_or(JsonValue::Null))]),
-            _ => return false,
-        };
-        let op = live("inserts", q);
+        let Some(op) = booth_op(noun, params) else { return false };
         self.post(e, &op, true);
         true
     }

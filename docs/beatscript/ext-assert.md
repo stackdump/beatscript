@@ -300,9 +300,9 @@ All have a line, a column and, where a name was wrong, a did-you-mean:
 * The window does not draw a panel of assertion states and `btw check`'s answer carries the pending notes as `diagnostics`, not an `assertions` list; `btw test` is the report.
 * (Fixed with `macro`, docs/beatscript/ext-control.md: a deck that **comes in** at a section was started a beat before its bar line by `beatscript_render::arrangement`, so its notes
   fell a beat early and the window of the section before it heard up to a beat of it. It now loads two beats ahead and plays from the bar line, in `btw render` too.)
-* Control lines are in the offline render as far as `beatscript_render` puts them (docs/beatscript/ext-render.md): the mixer's (a fade, a tremolo, a mute, the crossfader), `duck` and `mix` are, so a level
-  assertion measures a deck fading in; a filter, delay, reverb, crush, move or `do` call to anything but the mixer is not, and a level assertion about one measures the render without it. The report
-  says how many such lines there are (`note: not in this render: 2 control lines (filter x1, reverb x1): line 10 ...`, the JSON's `not_in_render`).
+* Control lines are in the offline render as far as `beatscript_render` puts them (docs/beatscript/ext-render.md): the mixer's (a fade, a tremolo, a mute, the crossfader), `duck`, `mix` and (since fix/render-master-bus) the inserts and the FX unit's drive, as the
+  page plays them, are, so a level assertion measures a deck fading in or the master swept; a move or a `do` call to anything else is not, and a level assertion about one measures the render
+  without it. The report says how many such lines there are (`note: not in this render: 1 control line (vocoder x1): line 12 ...`, the JSON's `not_in_render`).
 * A level is measured per deck strip and the master, not per part or per instrument (`A.kick`); `A` is the deck after its fader.
 * No assertion on `tempo` or on the number of parts; no `assert` inside a section for that section's own bars (use `in`). Notes: only the three constraints above (no `within N steps`, no
   `A.kick ends on i`, no chord shapes, no velocity); a constraint reads the notes as written, not the sound (a muted deck still plays).

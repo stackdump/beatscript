@@ -489,21 +489,22 @@ arrange quiet loud
         assert!(fading.not_in_render.is_empty() && !fading.text().contains("not in this render"));
     }
 
-    /// What the render has no op for is said in the report: a filter's sweep is silent in the measurement, and the note says how many
-    /// lines that is, which, and where.
+    /// What the render has no op for is said in the report: a vocoder call is silent in the measurement, and the note says how
+    /// many lines that is, which, and where. (A filter and a reverb are in the render since fix/render-master-bus, as the page
+    /// plays them: not in the note.)
     #[test]
     fn the_report_says_how_many_control_lines_the_render_could_not_play() {
-        let src = format!("{SONG}master: filter lp 300 -> 2k over 4 bars\ndeck B: reverb 0.4\nassert level A > 2 * B in loud\n");
+        let src = format!("{SONG}master: filter lp 300 -> 2k over 4 bars\ndeck B: reverb 0.4\ndo vocoder set mix=0.5\nassert level A > 2 * B in loud\n");
         let r = report(&src);
-        assert_eq!(r.not_in_render.count(), 2, "{:?}", r.not_in_render);
+        assert_eq!(r.not_in_render.count(), 1, "{:?}", r.not_in_render);
         let t = r.text();
-        assert!(t.contains("note: not in this render: 2 control lines (filter x1, reverb x1): line 10 `master: filter lp 300 -> 2k over 4 bars`, line 11 `deck B: reverb 0.4`"), "{t}");
+        assert!(t.contains("note: not in this render: 1 control line (vocoder x1): line 12 `do vocoder set mix=0.5`"), "{t}");
         // the note comes before the summary
         assert_eq!(t.lines().last(), Some("1 assertion pass"));
         let j = r.to_json();
         let n = j.get("not_in_render").expect("not_in_render");
-        assert_eq!(n.get("count").and_then(JsonValue::as_f64), Some(2.0));
-        assert_eq!(n.get("kinds").and_then(|k| k.get("filter")).and_then(JsonValue::as_f64), Some(1.0));
+        assert_eq!(n.get("count").and_then(JsonValue::as_f64), Some(1.0));
+        assert_eq!(n.get("kinds").and_then(|k| k.get("vocoder")).and_then(JsonValue::as_f64), Some(1.0));
         // a program with none, or one that needed no render, says nothing
         let plain = report(&format!("{SONG}assert level A > 2 * B in loud\n"));
         assert!(plain.not_in_render.is_empty() && !plain.text().contains("not in this render") && plain.to_json().get("not_in_render") == Some(&JsonValue::Null));
