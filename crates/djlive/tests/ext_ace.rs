@@ -140,7 +140,8 @@ fn what_each_mode_needs_and_refuses() {
     assert!(e("sample cut from ace \"y\" swap=beat").iter().any(|m| m.contains("`bar` or `phrase`")));
     assert!(e("sample cut from ace \"y\" pin=\"sha256:abc\"").iter().any(|m| m.contains("64 lower-case hex")));
     assert!(e("sample cut from ace \"y\" every=8 pin=\"sha256:0000000000000000000000000000000000000000000000000000000000000000\"").iter().any(|m| m.contains("not made again")));
-    assert!(e("sample cut from ace \"y\" voice=easton").iter().any(|m| m.contains("not a param of a generated sample")));
+    assert!(e("sample cut from ace \"y\" voice=easton").iter().any(|m| m.contains("none (instrumental), male, female or duet")));
+    assert!(e("sample cut from ace \"y\" singer=easton").iter().any(|m| m.contains("not a param of a generated sample")));
     assert!(e("sample cut from ace \"y\" else nobody").iter().any(|m| m.contains("no sample of this program")));
     assert!(e("sample hook from ace \"again\"").iter().any(|m| m.contains("already")));
     assert!(e("sample cut from ace \"\"").iter().any(|m| m.contains("needs words")));
@@ -242,6 +243,9 @@ fn random_declarations_never_panic_and_their_canonical_text_is_a_fixed_point() {
         "ace", "remix", "repaint", "retake", "rewrite", "lego", "complete", "extract", "section", "two", "deck", "A", "C", "hook", "\"a prompt\"", "\"\"",
         "lyrics=\"la / la\"", "pin=\"sha256:00\"", "key=em", "key=zz", "bars=4", "bars=0", "seed=3", "takes=2", "take=1", "strength=0.3", "strength=2",
         "range=1..3", "range=3..1", "stem=bass", "stem=vocals", "every=8", "cap=2", "ask=4", "swap=phrase", "else", "hook", "=", "..", "\"",
+        "program", "z4EBG9j37QBGtpgBbGG2nLFDQ3nvwq1FdePDEjcZDiSLtHVbRVy", "gen@7", "acid", "seed=42", "key=am", "crop=0..64", "crop=9..2",
+        "steps=8", "steps=0", "shift=1.0", "shift=12", "voice=none", "voice=male", "voice=x", "gate=key", "gate=key+tempo", "gate=tempo+key",
+        "gate=bpm", "+", "tempo",
     ];
     let mut state: u64 = 0x5eed_ace;
     let mut next = |n: usize| {
@@ -251,7 +255,7 @@ fn random_declarations_never_panic_and_their_canonical_text_is_a_fixed_point() {
         (state % n as u64) as usize
     };
     let mut ok = 0;
-    for _ in 0..3000 {
+    for _ in 0..6000 {
         let len = 1 + next(7);
         let tail: Vec<&str> = (0..len).map(|_| words[next(words.len())]).collect();
         let decl = format!("sample fz from ace {}", tail.join(" "));
@@ -276,6 +280,132 @@ fn ace_declarations_are_sentences_of_the_grammar() {
         assert!(djlive::parse::parse(&src).ok(), "{line}");
         if let Err(m) = djlive::grammar::recognize::recognize(&g, &src) {
             panic!("{line}: {m}");
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the full call: program and generator sources, crop, steps,
+// shift, voice and the gate (ext-ace.md "The full call")
+
+const ROOT: &str = "z4EBG9j37QBGtpgBbGG2nLFDQ3nvwq1FdePDEjcZDiSLtHVbRVy";
+
+fn dark() -> String {
+    format!("#! beatscript 2\nuse restricted\ntempo 140\nkey am\nsample dark from ace remix program {ROOT} \"dark acid techno, minor key, 303 acid lines, four-to-the-floor, driving, hypnotic, 140 bpm, A minor\" crop=0..420 strength=0.5 seed=2088584737 steps=8 shift=1.0 voice=none takes=1 gate=key+tempo\nsection cover 105 bars {{\n  row: clip dark\n}}\narrange cover\n")
+}
+
+#[test]
+fn the_dark_cover_is_one_line_of_beatscript() {
+    let c = compiled(&dark());
+    assert!(c.text.contains(&format!("sample dark from ace remix program {ROOT} \"dark acid techno, minor key, 303 acid lines, four-to-the-floor, driving, hypnotic, 140 bpm, A minor\" crop=0..420 gate=key+tempo seed=2088584737 shift=1 steps=8 strength=0.5 voice=none\n")), "{}", c.text);
+    assert_eq!(canonical(&djlive::parse::parse(&c.text).program), c.text, "a fixed point");
+    let a = &c.ace[0];
+    assert_eq!((a.mode, a.key.as_str(), a.crop, a.steps, a.shift, a.voice, a.gate, a.takes), ("remix", "A minor", Some((0, 420)), Some(8), Some(1.0), Some("none"), Some("key+tempo"), 1));
+    assert_eq!(a.source, Some(djlive::ace::Source::Program(ROOT.to_string())));
+    assert!((a.seconds.unwrap() - 180.0).abs() < 1e-9, "420 beats at 140 BPM is 180 s");
+    let doc = a.request_doc().canonical_js();
+    assert_eq!(doc, format!("{{\"bpm\":140,\"crop\":[0,420],\"format\":\"beatscript-ace/1\",\"key\":\"A minor\",\"mode\":\"remix\",\"prompt\":\"dark acid techno, minor key, 303 acid lines, four-to-the-floor, driving, hypnotic, 140 bpm, A minor\",\"seed\":2088584737,\"shift\":1,\"source\":{{\"program\":\"{ROOT}\"}},\"steps\":8,\"strength\":0.5,\"takes\":1,\"voice\":\"none\"}}"));
+    assert!(!doc.contains("gate"), "the gate chooses among takes; it makes no audio");
+}
+
+#[test]
+fn a_clip_without_the_new_params_asks_for_what_it_always_asked() {
+    // nothing new in the request of a clip that says none of crop, steps, shift, voice: its request (and its cache) holds
+    let a = compiled(&prog(HOOK, "  row: clip hook")).ace[0].clone();
+    assert_eq!(a.request_doc().canonical_js(), "{\"bars\":8,\"bpm\":140,\"format\":\"beatscript-ace/1\",\"key\":\"E minor\",\"lyrics\":\"hands up\\nall night\",\"mode\":\"make\",\"prompt\":\"happy rave, male singalong\",\"seed\":11,\"takes\":1}");
+    assert_eq!((a.crop, a.steps, a.shift, a.voice, a.gate), (None, None, None, None, None));
+}
+
+#[test]
+fn the_gate_is_in_the_text_and_not_in_the_request() {
+    let base = compiled(&dark());
+    let swapped = compiled(&dark().replace("gate=key+tempo", "gate=tempo+key"));
+    assert_eq!(base.cid, swapped.cid, "one gate, two spellings");
+    assert!(swapped.text.contains("gate=key+tempo"), "{}", swapped.text);
+    let none = compiled(&dark().replace(" gate=key+tempo", ""));
+    assert_ne!(base.cid, none.cid, "the gate is in the CID");
+    assert_eq!(base.ace[0].request, none.ace[0].request, "and not in the request");
+    let tempo = compiled(&dark().replace("gate=key+tempo", "gate=tempo"));
+    assert_eq!(tempo.ace[0].gate, Some("tempo"));
+    for (from, to) in [("crop=0..420", "crop=0..400"), ("steps=8", "steps=20"), ("shift=1.0", "shift=3"), ("voice=none", "voice=male"), (ROOT, "z4EBG9jBs5HHJ3yncaUfFjg275gBkWkK8nAAwAARKhEJ5Webses")] {
+        let c = compiled(&dark().replace(from, to));
+        assert_ne!(c.ace[0].request, base.ace[0].request, "{from} -> {to} makes other audio");
+    }
+}
+
+#[test]
+fn a_generated_track_is_a_source() {
+    let src = prog(&format!("{HOOK}\nsample bed from ace remix gen@7 acid seed=42 \"darker, minor key\" crop=0..256 steps=8 voice=none takes=1 gate=key+tempo"), "  row: clip bed");
+    let c = compiled(&src);
+    assert!(c.text.contains("sample bed from ace remix gen@7 acid seed=42 \"darker, minor key\" crop=0..256 gate=key+tempo seed=1 steps=8 voice=none\n"), "{}", c.text);
+    assert_eq!(canonical(&djlive::parse::parse(&c.text).program), c.text);
+    let a = &c.ace[1];
+    assert_eq!(a.source, Some(djlive::ace::Source::Gen("gen@7 acid seed=42".into())));
+    assert!(a.request_doc().canonical_js().contains("\"source\":{\"gen\":\"gen@7 acid seed=42\"}"));
+    // its seed and its generator version are what it is: another seed or version is another request
+    for (from, to) in [("seed=42", "seed=43"), ("gen@7", "gen@6"), ("acid", "techno")] {
+        let o = compiled(&src.replace(from, to)).ace[1].clone();
+        assert_ne!(o.request, a.request, "{from} -> {to}");
+    }
+    // the call's own key is the clip's key; the clip's `key=` is refused (the track is in the call's key)
+    let k = compiled(&src.replace("seed=42 \"darker", "seed=42 key=am \"darker"));
+    assert_eq!(k.ace[1].key, "A minor");
+    assert!(k.text.contains("gen@7 acid seed=42 key=am \"darker"), "{}", k.text);
+    assert!(errors(&src.replace("takes=1 gate", "key=am takes=1 gate")).iter().any(|m| m.contains("in the call's key")));
+    // a prompt-less mode: its own `seed=` ends the call
+    let r = compiled(&prog(&format!("{HOOK}\nsample alt from ace retake gen@7 acid seed=42 seed=3"), "  row: clip alt"));
+    assert_eq!((r.ace[1].seed, r.ace[1].source.clone()), (3, Some(djlive::ace::Source::Gen("gen@7 acid seed=42".into()))));
+    assert_eq!(canonical(&djlive::parse::parse(&r.text).program), r.text);
+    // the whole track: no section or part of it
+    assert!(errors(&src.replace("seed=42 \"darker", "seed=42 section=drop \"darker")).iter().any(|m| m.contains("whole generated track")));
+}
+
+#[test]
+fn the_new_params_say_what_they_take() {
+    let e = |s: &str| errors(&prog(&format!("{HOOK}\n{s}"), "  row: clip hook"));
+    assert!(e("sample cut from ace \"y\" crop=0..8").iter().any(|m| m.contains("`ace make` takes no `crop=`")));
+    assert!(e("sample cut from ace remix hook \"y\" crop=8..4").iter().any(|m| m.contains("the end after the start")));
+    assert!(e("sample cut from ace remix hook \"y\" crop=0..1000").iter().any(|m| m.contains("at most 240 s")), "1000 beats at 140 is 428 s");
+    assert!(e("sample cut from ace \"y\" steps=0").iter().any(|m| m.contains("1 to 100")));
+    assert!(e("sample cut from ace \"y\" steps=101").iter().any(|m| m.contains("1 to 100")));
+    assert!(e("sample cut from ace \"y\" shift=11").iter().any(|m| m.contains("0 to 10")));
+    assert!(e("sample cut from ace \"y\" voice=choir").iter().any(|m| m.contains("none (instrumental), male, female or duet")));
+    assert!(e("sample cut from ace \"y\" voice=none lyrics=\"la\"").iter().any(|m| m.contains("sings no lyrics")));
+    assert!(e("sample voc from ace extract hook stem=vocals voice=male").iter().any(|m| m.contains("takes no `voice=`")));
+    assert!(e("sample cut from ace \"y\" gate=bpm").iter().any(|m| m.contains("key, its tempo or both")));
+    assert!(e("sample cut from ace \"y\" gate=key+bpm").iter().any(|m| m.contains("key, its tempo or both")));
+    assert!(e("sample cut from ace remix program zzz \"y\"").iter().any(|m| m.contains("named by its CID")));
+    // what checks
+    for ok in ["sample cut from ace \"y\" steps=50 shift=3.5 voice=female gate=tempo", "sample cut from ace remix hook \"y\" crop=16..80 voice=duet", "sample cut from ace repaint hook \"y\" range=1..2 crop=0..64 steps=12"] {
+        assert!(e(ok).is_empty(), "{ok}: {:?}", e(ok));
+    }
+}
+
+#[test]
+fn the_new_sources_need_the_desktop_booth_everywhere_else() {
+    let src = dark();
+    let c = check(&src);
+    assert!(c.compiled.is_some(), "it checks everywhere: {:?}", c.diagnostics);
+    let warns: Vec<_> = c.diagnostics.iter().filter(|d| d.message.contains("`ace` needs the desktop booth")).collect();
+    assert_eq!(warns.len(), 2, "the declaration and the placement: {:?}", c.diagnostics);
+    assert!(!c.diagnostics.iter().any(|d| d.is_error()));
+    let gen = prog("sample bed from ace remix gen@7 acid seed=42 \"x\" crop=0..64 voice=none", "  row: clip bed");
+    let c = check(&gen);
+    assert!(c.compiled.is_some(), "{:?}", c.diagnostics);
+    assert_eq!(c.diagnostics.iter().filter(|d| d.message.contains("`ace` needs the desktop booth")).count(), 2, "{:?}", c.diagnostics);
+    // fmt keeps the new forms as they are
+    let text = djlive::format::format(&src, &Env::none()).expect("it reads");
+    assert!(text.contains(&format!("remix program {ROOT} ")), "{text}");
+    let text = djlive::format::format(&gen, &Env::none()).expect("it reads");
+    assert!(text.contains("remix gen@7 acid seed=42 \"x\""), "{text}");
+}
+
+#[test]
+fn the_full_call_is_a_sentence_of_the_grammar() {
+    let g = djlive::grammar::grammar();
+    for src in [dark(), prog(&format!("{HOOK}\nsample bed from ace remix gen@7 acid seed=42 \"darker\" crop=0..256 gate=key+tempo voice=none"), "  row: clip hook"), prog(&format!("{HOOK}\nsample alt from ace retake gen@7 acid seed=42 seed=3 steps=8 shift=1.5"), "  row: clip hook")] {
+        assert!(djlive::parse::parse(&src).ok(), "{src}");
+        if let Err(m) = djlive::grammar::recognize::recognize(&g, &src) {
+            panic!("{m}\n{src}");
         }
     }
 }

@@ -487,6 +487,9 @@ fn form_of(toks: &[Token], run: &Run) -> Result<Form, Diagnostic> {
         [a, f] if word(a, "arrange") && word(f, "from") => return Ok(Form::Arrange { from: line_start }),
         [l, Tok::Word(name), Tok::Eq] if word(l, "let") => return Ok(Form::Let { name: name.clone(), from: line_start }),
         [p] if word(p, "play") || word(p, "from") => return Ok(Form::Track),
+        // `sample NAME from ace MODE gen@7 acid seed=42 ...`: a generated sample's source, which the desktop booth generates and
+        // renders when it makes the clip (ace.rs): the call is checked there, never written out
+        [s, Tok::Word(_), f, a, Tok::Word(m)] if word(s, "sample") && word(f, "from") && word(a, "ace") && crate::ace::MODES.contains(&m.as_str()) => return Ok(Form::Track),
         _ => {}
     }
     if let Some(Tok::Word(w)) = run.start.checked_sub(1).map(|i| &toks[i].tok) {

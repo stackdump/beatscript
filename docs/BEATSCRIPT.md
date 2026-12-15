@@ -485,9 +485,10 @@ import      = "import" ( NAME | STRING ) ;                    (* a snippet's nam
 sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
             | "loop" STRING "as" NAME [ "else" NAME ]         (* restricted sounds: a local file, an Apple Loop by its hash *)
             | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) }    (* spoken: seed= voice= (ext-say.md) [host] *)
-            | "sample" NAME "from" "ace" ( ace_mode ace_src [ STRING ] | STRING ) { NAME "=" ( STRING | INT | DECIMAL | INT ".." INT | NAME ) } [ "else" NAME ] ;   (* ext-ace.md [booth] *)
+            | "sample" NAME "from" "ace" ( ace_mode ace_src [ STRING ] | STRING ) { NAME "=" ( STRING | INT | DECIMAL | INT ".." INT | NAME | ace_gate ) } [ "else" NAME ] ;   (* ext-ace.md [booth] *)
 ace_mode    = "remix" | "repaint" | "retake" | "rewrite" | "lego" | "complete" | "extract" ;
-ace_src     = NAME | "section" NAME | "deck" NAME ;
+ace_src     = NAME | "section" NAME | "deck" NAME | "program" CID | gen ;   (* a sample, a section or a deck of this program; a stored program by its CID; a seeded generator's track: remix gen@7 acid seed=42 [booth] *)
+ace_gate    = NAME "+" NAME ;                                 (* gate=key+tempo: a take plays only when its measured key and tempo match *)
 hits        = hit { hit } ;                                     (* a spoken sample's hits *)
 hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
 license     = "cc0" | "cc-by" | "all-rights-reserved" | "restricted-private" ;
@@ -1752,9 +1753,12 @@ sample's `row: clip` lines with its `sample` line.
 
 **Generated samples, desktop booth only** (docs/beatscript/ext-ace.md): `sample NAME from ace [MODE SOURCE]
 ["PROMPT"] {param} [else NAME]` names a clip a music model (ACE-Step, in a worker on the desktop) makes ahead of playback: from a
-prompt (`make`), or `remix`, `repaint`, `retake`, `rewrite`, `lego`, `complete`, `extract` of a sample declared above, a `section`
-or a `deck`. Params: `lyrics=` (`/` breaks a line), `key=`, `bars=`, `seed=`, `takes=`, `take=`, `strength=`, `range=`, `stem=`,
-`every=` with `cap=`, `ask=`, `swap=bar|phrase`, `pin="sha256:..."`. `row: clip NAME` places it like any sample and lowers to `ace
+prompt (`make`), or `remix`, `repaint`, `retake`, `rewrite`, `lego`, `complete`, `extract` of a sample declared above, a `section`,
+a `deck`, a stored program (`program CID`, rendered headless by the booth) or a seeded generator's track (`gen@7 acid seed=42`,
+generated and rendered by the booth). Params: `lyrics=` (`/` breaks a line), `key=`, `bars=`, `seed=`, `takes=`, `take=`,
+`strength=`, `range=`, `stem=`, `crop=A..B` (beats of the source), `steps=` (1 to 100), `shift=` (0 to 10),
+`voice=none|male|female|duet` (none is instrumental), `gate=key|tempo|key+tempo` (a take plays only when its measured key and
+tempo match the program's; in the CID, not in the request), `every=` with `cap=`, `ask=`, `swap=bar|phrase`, `pin="sha256:..."`. `row: clip NAME` places it like any sample and lowers to `ace
 {action: play, sample, request, take, swap, ...}`; a clip not ready plays its `else` or silence. Every other host checks it and
 warns ``"`ace` needs the desktop booth"`` at the line. A program with one is private (`use restricted`).
 

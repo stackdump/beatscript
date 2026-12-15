@@ -1151,6 +1151,17 @@
 		<skos:prefLabel xml:lang="en">glue compressor</skos:prefLabel>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-ace-gate">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
+		<skos:definition xml:lang="en">The ace_gate production of BeatScript&apos;s grammar (gate=key+tempo: a take plays only when its measured key and tempo match).</skos:definition>
+		<skos:prefLabel xml:lang="en">ace_gate</skos:prefLabel>
+		<ns:ebnf>NAME &quot;+&quot; NAME</ns:ebnf>
+		<ns:grammarSection xml:lang="en">Radio: stations</ns:grammarSection>
+		<ns:status>stable</ns:status>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-plus"/>
+		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-name"/>
+		<ns:writtenAs>ace_gate</ns:writtenAs>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-ace-mode">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
 		<skos:definition xml:lang="en">The ace_mode production of BeatScript&apos;s grammar.</skos:definition>
@@ -1169,13 +1180,16 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-ace-src">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
-		<skos:definition xml:lang="en">The ace_src production of BeatScript&apos;s grammar.</skos:definition>
+		<skos:definition xml:lang="en">The ace_src production of BeatScript&apos;s grammar (a sample, a section or a deck of this program; a stored program by its CID; a seeded generator&apos;s track: remix gen@7 acid seed=42 [booth]).</skos:definition>
 		<skos:prefLabel xml:lang="en">ace_src</skos:prefLabel>
-		<ns:ebnf>NAME | &quot;section&quot; NAME | &quot;deck&quot; NAME</ns:ebnf>
+		<ns:ebnf>NAME | &quot;section&quot; NAME | &quot;deck&quot; NAME | &quot;program&quot; CID | gen</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Radio: stations</ns:grammarSection>
 		<ns:status>stable</ns:status>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-deck"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-program"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-section"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-gen"/>
+		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-cid"/>
 		<ns:usesToken rdf:resource="https://beatscript.app/ontology/concept/token-name"/>
 		<ns:writtenAs>ace_src</ns:writtenAs>
 	</skos:Concept>
@@ -2952,7 +2966,7 @@
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
 		<skos:definition xml:lang="en">The sample production of BeatScript&apos;s grammar (restricted sounds: a local file, an Apple Loop by its hash; spoken: seed= voice= (ext-say.md); ext-ace.md [booth]).</skos:definition>
 		<skos:prefLabel xml:lang="en">sample</skos:prefLabel>
-		<ns:ebnf>&quot;sample&quot; NAME &quot;from&quot; STRING [ &quot;license&quot; license ] [ &quot;else&quot; NAME ] | &quot;loop&quot; STRING &quot;as&quot; NAME [ &quot;else&quot; NAME ] | &quot;sample&quot; NAME &quot;from&quot; &quot;say&quot; STRING { NAME &quot;=&quot; ( INT | NAME ) } | &quot;sample&quot; NAME &quot;from&quot; &quot;ace&quot; ( ace_mode ace_src [ STRING ] | STRING ) { NAME &quot;=&quot; ( STRING | INT | DECIMAL | INT &quot;..&quot; INT | NAME ) } [ &quot;else&quot; NAME ]</ns:ebnf>
+		<ns:ebnf>&quot;sample&quot; NAME &quot;from&quot; STRING [ &quot;license&quot; license ] [ &quot;else&quot; NAME ] | &quot;loop&quot; STRING &quot;as&quot; NAME [ &quot;else&quot; NAME ] | &quot;sample&quot; NAME &quot;from&quot; &quot;say&quot; STRING { NAME &quot;=&quot; ( INT | NAME ) } | &quot;sample&quot; NAME &quot;from&quot; &quot;ace&quot; ( ace_mode ace_src [ STRING ] | STRING ) { NAME &quot;=&quot; ( STRING | INT | DECIMAL | INT &quot;..&quot; INT | NAME | ace_gate ) } [ &quot;else&quot; NAME ]</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Radio: stations</ns:grammarSection>
 		<ns:hostOnly rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</ns:hostOnly>
 		<ns:status>stable</ns:status>
@@ -2966,6 +2980,7 @@
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-say"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-equals"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-range"/>
+		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-ace-gate"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-ace-mode"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-ace-src"/>
 		<ns:usesProduction rdf:resource="https://beatscript.app/ontology/concept/grammar-license"/>
@@ -4738,6 +4753,13 @@
 		<ns:keywordText>play</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-program">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword program of BeatScript, written in: ace_src.</skos:definition>
+		<skos:prefLabel xml:lang="en">program</skos:prefLabel>
+		<ns:keywordText>program</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-queue">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
 		<skos:definition xml:lang="en">The keyword queue of BeatScript, written in: engine.</skos:definition>
@@ -5230,7 +5252,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-symbol-plus">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword + of BeatScript, written in: csum, levelexpr, lop, stems, step, sum.</skos:definition>
+		<skos:definition xml:lang="en">The keyword + of BeatScript, written in: ace_gate, csum, levelexpr, lop, stems, step, sum.</skos:definition>
 		<skos:prefLabel xml:lang="en">+</skos:prefLabel>
 		<ns:keywordText>+</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -8277,7 +8299,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-cid">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
-		<skos:definition xml:lang="en">The lexer&apos;s CID token, used in: stored, track.</skos:definition>
+		<skos:definition xml:lang="en">The lexer&apos;s CID token, used in: ace_src, stored, track.</skos:definition>
 		<skos:prefLabel xml:lang="en">CID</skos:prefLabel>
 		<ns:status>stable</ns:status>
 		<ns:writtenAs>CID</ns:writtenAs>
@@ -8347,7 +8369,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/token-name">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#TokenClass"/>
-		<skos:definition xml:lang="en">The lexer&apos;s NAME token, used in: SPEC, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, play, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire.</skos:definition>
+		<skos:definition xml:lang="en">The lexer&apos;s NAME token, used in: SPEC, ace_gate, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, play, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire.</skos:definition>
 		<skos:prefLabel xml:lang="en">NAME</skos:prefLabel>
 		<ns:status>stable</ns:status>
 		<ns:writtenAs>NAME</ns:writtenAs>

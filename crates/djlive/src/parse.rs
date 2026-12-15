@@ -1742,10 +1742,12 @@ impl<'a> Parser<'a> {
         if let Tok::Word(w) = self.peek().clone() {
             let span = self.bump().span;
             mode = Some(Word { text: w, span });
-            let what = self.word("what to make it from: a sample of this program, `section NAME` or `deck A`")?;
+            let what = self.word("what to make it from: a sample of this program, `section NAME`, `deck A`, `program CID` or a `gen@N` call")?;
             source = Some(match what.text.as_str() {
                 "section" if matches!(self.peek(), Tok::Word(_)) => AceSource::Section(self.word("a section's name")?),
                 "deck" if matches!(self.peek(), Tok::Word(_)) => AceSource::Deck(self.word("a deck: A or B")?),
+                "program" if matches!(self.peek(), Tok::Word(_)) => AceSource::Program(self.word("a stored program's CID")?),
+                w if crate::gen::is_call_word(w) || w.starts_with("gen@0 ") => AceSource::Gen(what),
                 _ => AceSource::Sample(what),
             });
         }
@@ -1764,7 +1766,18 @@ impl<'a> Parser<'a> {
                 let span = self.bump().span;
                 strings.push((key, Word { text, span }));
             } else {
-                params.push(self.param()?);
+                let mut p = self.param()?;
+                // `gate=key+tempo`: the words a gate joins with `+`, one value
+                if let ParamValue::Word(w) = &mut p.value {
+                    while self.peek() == &Tok::Plus && matches!(self.peek_n(1), Tok::Word(_)) {
+                        self.bump();
+                        let more = self.word("what the gate checks: key or tempo")?;
+                        w.text = format!("{}+{}", w.text, more.text);
+                        w.span = w.span.to(more.span);
+                        p.span = p.span.to(more.span);
+                    }
+                }
+                params.push(p);
             }
         }
         let otherwise = if self.word_is("else") {

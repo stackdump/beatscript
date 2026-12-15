@@ -876,6 +876,15 @@
 	skos:definition "A gentle compressor on a whole mix that ties its parts together without being heard working: a low ratio (about 2:1), a slow attack, an automatic release and a few dB of reduction at most. On the master bus, 0 (off) to 1. master: comp 0.5"@en ;
 	skos:prefLabel "glue compressor"@en ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/grammar-ace-gate> a skos:Concept , ns:GrammarProduction ;
+	skos:definition "The ace_gate production of BeatScript's grammar (gate=key+tempo: a take plays only when its measured key and tempo match)."@en ;
+	skos:prefLabel "ace_gate"@en ;
+	ns:ebnf "NAME \"+\" NAME" ;
+	ns:grammarSection "Radio: stations"@en ;
+	ns:status "stable" ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-symbol-plus> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
+	ns:writtenAs "ace_gate" .
 <https://beatscript.app/ontology/concept/grammar-ace-mode> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The ace_mode production of BeatScript's grammar."@en ;
 	skos:prefLabel "ace_mode"@en ;
@@ -885,13 +894,14 @@
 	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-complete> , <https://beatscript.app/ontology/concept/keyword-extract> , <https://beatscript.app/ontology/concept/keyword-lego> , <https://beatscript.app/ontology/concept/keyword-remix> , <https://beatscript.app/ontology/concept/keyword-repaint> , <https://beatscript.app/ontology/concept/keyword-retake> , <https://beatscript.app/ontology/concept/keyword-rewrite> ;
 	ns:writtenAs "ace_mode" .
 <https://beatscript.app/ontology/concept/grammar-ace-src> a skos:Concept , ns:GrammarProduction ;
-	skos:definition "The ace_src production of BeatScript's grammar."@en ;
+	skos:definition "The ace_src production of BeatScript's grammar (a sample, a section or a deck of this program; a stored program by its CID; a seeded generator's track: remix gen@7 acid seed=42 [booth])."@en ;
 	skos:prefLabel "ace_src"@en ;
-	ns:ebnf "NAME | \"section\" NAME | \"deck\" NAME" ;
+	ns:ebnf "NAME | \"section\" NAME | \"deck\" NAME | \"program\" CID | gen" ;
 	ns:grammarSection "Radio: stations"@en ;
 	ns:status "stable" ;
-	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-deck> , <https://beatscript.app/ontology/concept/keyword-section> ;
-	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-deck> , <https://beatscript.app/ontology/concept/keyword-program> , <https://beatscript.app/ontology/concept/keyword-section> ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-gen> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-cid> , <https://beatscript.app/ontology/concept/token-name> ;
 	ns:writtenAs "ace_src" .
 <https://beatscript.app/ontology/concept/grammar-action> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The action production of BeatScript's grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: ceiling dBTP, -1 by default; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth])."@en ;
@@ -1964,12 +1974,12 @@
 <https://beatscript.app/ontology/concept/grammar-sample> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The sample production of BeatScript's grammar (restricted sounds: a local file, an Apple Loop by its hash; spoken: seed= voice= (ext-say.md); ext-ace.md [booth])."@en ;
 	skos:prefLabel "sample"@en ;
-	ns:ebnf "\"sample\" NAME \"from\" STRING [ \"license\" license ] [ \"else\" NAME ] | \"loop\" STRING \"as\" NAME [ \"else\" NAME ] | \"sample\" NAME \"from\" \"say\" STRING { NAME \"=\" ( INT | NAME ) } | \"sample\" NAME \"from\" \"ace\" ( ace_mode ace_src [ STRING ] | STRING ) { NAME \"=\" ( STRING | INT | DECIMAL | INT \"..\" INT | NAME ) } [ \"else\" NAME ]" ;
+	ns:ebnf "\"sample\" NAME \"from\" STRING [ \"license\" license ] [ \"else\" NAME ] | \"loop\" STRING \"as\" NAME [ \"else\" NAME ] | \"sample\" NAME \"from\" \"say\" STRING { NAME \"=\" ( INT | NAME ) } | \"sample\" NAME \"from\" \"ace\" ( ace_mode ace_src [ STRING ] | STRING ) { NAME \"=\" ( STRING | INT | DECIMAL | INT \"..\" INT | NAME | ace_gate ) } [ \"else\" NAME ]" ;
 	ns:grammarSection "Radio: stations"@en ;
 	ns:hostOnly true ;
 	ns:status "stable" ;
 	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-ace> , <https://beatscript.app/ontology/concept/keyword-as> , <https://beatscript.app/ontology/concept/keyword-else> , <https://beatscript.app/ontology/concept/keyword-from> , <https://beatscript.app/ontology/concept/keyword-license> , <https://beatscript.app/ontology/concept/keyword-loop> , <https://beatscript.app/ontology/concept/keyword-sample> , <https://beatscript.app/ontology/concept/keyword-say> , <https://beatscript.app/ontology/concept/keyword-symbol-equals> , <https://beatscript.app/ontology/concept/keyword-symbol-range> ;
-	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-ace-mode> , <https://beatscript.app/ontology/concept/grammar-ace-src> , <https://beatscript.app/ontology/concept/grammar-license> ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-ace-gate> , <https://beatscript.app/ontology/concept/grammar-ace-mode> , <https://beatscript.app/ontology/concept/grammar-ace-src> , <https://beatscript.app/ontology/concept/grammar-license> ;
 	ns:usesToken <https://beatscript.app/ontology/concept/token-decimal> , <https://beatscript.app/ontology/concept/token-int> , <https://beatscript.app/ontology/concept/token-name> , <https://beatscript.app/ontology/concept/token-string> ;
 	ns:writtenAs "sample" .
 <https://beatscript.app/ontology/concept/grammar-secs> a skos:Concept , ns:GrammarProduction ;
@@ -3175,6 +3185,11 @@
 	skos:prefLabel "play"@en ;
 	ns:keywordText "play" ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-program> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword program of BeatScript, written in: ace_src."@en ;
+	skos:prefLabel "program"@en ;
+	ns:keywordText "program" ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-queue> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword queue of BeatScript, written in: engine."@en ;
 	skos:prefLabel "queue"@en ;
@@ -3526,7 +3541,7 @@
 	ns:keywordText "±" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-plus> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword + of BeatScript, written in: csum, levelexpr, lop, stems, step, sum."@en ;
+	skos:definition "The keyword + of BeatScript, written in: ace_gate, csum, levelexpr, lop, stems, step, sum."@en ;
 	skos:prefLabel "+"@en ;
 	ns:keywordText "+" ;
 	ns:status "stable" .
@@ -5054,7 +5069,7 @@
 	ns:status "stable" ;
 	ns:writtenAs "CHORD" .
 <https://beatscript.app/ontology/concept/token-cid> a skos:Concept , ns:TokenClass ;
-	skos:definition "The lexer's CID token, used in: stored, track."@en ;
+	skos:definition "The lexer's CID token, used in: ace_src, stored, track."@en ;
 	skos:prefLabel "CID"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "CID" .
@@ -5104,7 +5119,7 @@
 	ns:status "stable" ;
 	ns:writtenAs "MACRO" .
 <https://beatscript.app/ontology/concept/token-name> a skos:Concept , ns:TokenClass ;
-	skos:definition "The lexer's NAME token, used in: SPEC, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, play, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire."@en ;
+	skos:definition "The lexer's NAME token, used in: SPEC, ace_gate, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, play, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire."@en ;
 	skos:prefLabel "NAME"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "NAME" .
