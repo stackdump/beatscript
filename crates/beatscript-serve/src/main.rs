@@ -75,6 +75,7 @@ mod mcp; // P7: /mcp
 mod opensite; // open data: sitemap, feeds, dumps (beatscript_serve::opendata)
 mod ontology; // /ontology/: the BeatScript ontology (the one home of the music terms), its release, SPARQL and MCP
 mod music_tools; // the MCP `lineage` and `genre_template` tools (beatscript_serve::lineage, beatscript_serve::genres)
+mod artists; // an artist's generated takes: POST /api/artist/publish, PUT /api/artist/audio/<sha256> (granted keys only), /a/<slug>
 mod tracks; // the publisher's audio: POST /api/publish, PUT /api/publish/audio/<sha256> (one Ed25519 key), /t/<sha256>, /c/<name>
 
 use std::collections::HashMap;
@@ -327,6 +328,8 @@ struct App {
     feedback: std::sync::OnceLock<Arc<feedback::Feedback>>,
     /// The publisher's tracks (tracks.rs): cards.rs asks it for `/c/<name>` collections.
     tracks: std::sync::OnceLock<Arc<tracks::Tracks>>,
+    /// The artists' takes (artists.rs): cards.rs asks it where `/p/<CID>` of a published take's program goes; mcp asks it to publish.
+    artists: std::sync::OnceLock<Arc<artists::Artists>>,
 }
 
 type AppState = Arc<App>;
@@ -1019,7 +1022,8 @@ fn app_router(app: &AppState, playlists: Arc<beatscript_serve::playlists::Playli
         .merge(mcp::routes(&app))
         .merge(oauth::routes(&app))
         .merge(ontology::routes(&app))
-        .merge(tracks::routes(&app));
+        .merge(tracks::routes(&app))
+        .merge(artists::routes(&app));
     Router::new()
         .route("/healthz", get(healthz).fallback(dispatch))
         .route("/api/render/{cid}", get(handle_render).fallback(dispatch))
@@ -1079,6 +1083,7 @@ fn test_app_with(data: &std::path::Path, extra: &[&str]) -> AppState {
         beta: Default::default(),
         feedback: Default::default(),
         tracks: Default::default(),
+        artists: Default::default(),
     })
 }
 
@@ -1148,6 +1153,7 @@ async fn main() {
         beta: Default::default(),
         feedback: Default::default(),
         tracks: Default::default(),
+        artists: Default::default(),
     });
     // an `import` (and a borrowed part) of a CID is resolved from the programs this site keeps, in every check it makes: the
     // check, share, open, render and the storage gate. Only public Creative Commons programs and the examples are in the store.

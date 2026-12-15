@@ -36,6 +36,8 @@ the human version is `/privacy`. `GET /.well-known/btw-site` names the site (`si
 | `POST /api/generate` | | the seeded generator: a whole program from a genre and a seed, [Generate](#generate) |
 | `POST /api/feedback` | optional: cookie, bearer, paired phone or a signature | [Feedback](#feedback) |
 | `POST /mcp` (and a landing page on `GET`) | write tools need a bearer token | [MCP](#mcp) |
+| `GET /a/<slug>[.json\|.jsonld]`, `GET /a/<slug>/<sha256>[.json]`, `GET /a/<slug>/<sha256>/audio`, `GET /api/artists` | | an artist's published takes: the page, the data, the audio, [Artists](#artists) |
+| `POST /api/artist/draft`, `POST /api/artist/publish`, `PUT /api/artist/audio/<sha256>` | a key the server grants the artist role (draft: none) | publish a take, [Artists](#artists) |
 | `GET /c/<cid>`, `GET /c/<cid>.<packed>`, `GET /p/<cid>`, `GET /card/<cid>.png` | | share pages with link previews, and their card images; `/p/<cid>` is the CID-only short link |
 | `GET /llms.txt`, `/llms-full.txt`, `/docs/BEATSCRIPT.md`, `/docs/cheatsheet.md`, `/docs/api.md` | | the docs |
 
@@ -137,6 +139,9 @@ beatscript.app only stores Creative Commons programs. Users can do whatever they
   own sample library; missing ones are reported back, never fetched. Give `text` (the server seals it, so the text is in its memory
   for that one call) or `sealed` (an envelope you sealed yourself for the `seal_key` the `devices` tool lists: then the server only
   ever sees ciphertext).
+- **An artist's takes** ([Artists](#artists)): the one exception to "never stored" for a program with a generated sample. A signing
+  key the server's own config grants the artist role may publish the take the program pins, with the program text and the receipt
+  of how it was made, under CC0. Nobody else can: their programs with a generated sample stay private, as above.
 - **You are responsible** for what you keep and play privately, and for having the rights to it.
 
 ## Examples and instruments
@@ -267,6 +272,7 @@ name"), so use a voice that starts with a letter (`inst=sub-bass` for a deep bas
 | `devices` | yes | | your paired phones (pass one's id as `device` to `eval`, `load`, `get`, `stop`, `queue`) |
 | `push_private` | yes | `device`, `text` or `sealed`, `load`, `play` | send a private program (a cover, local samples, `use restricted`) to one of your paired phones, end-to-end encrypted and never stored: see [What we store](#what-we-store) |
 | `feedback` | optional | `kind`, `text`, `cid`, `page`, `app_version`, `client` | send the team a bug report, a request or anything else; a token attaches your key id and counts it as signed, no token sends it unsigned (limited more tightly): [Feedback](#feedback) |
+| `publish_artist` | yes, a granted artist's | `action` (draft, publish), `envelope`; draft: `program`, `sha256`, `bytes`, `mime`, `seconds`, `title`, `model_rev` | listed only where the server grants an artist: draft the bundle for a pinned take, then publish the bundle the artist signed. Everyone else is refused `not_artist`: [Artists](#artists) |
 | `queue` | yes | `action` (list, add, remove, move, clear, skip), `items`, `item`, `to`, `session` | an up-next list on a tab of programs that already exist (`{cid}`, `{example}`, `{url}`, with `bars` or `minutes`); never composes; advances only while a listener is present, else `paused_reason` |
 
 What `eval`, `load`, `queue`, `share` and `push_private` send on is formatted on the way in, as `fmt` prints it (header lines and comments kept, the CID the same). `eval`, `load`, `stop` and `get` need a browser tab open at https://beatscript.app (signed in as the token's account), or the session id from
@@ -280,6 +286,26 @@ A raw call, to see the wire:
 curl -s https://beatscript.app/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"check","arguments":{"text":"tempo 126\ndeck A: kick x ~ x ~\n"}}}'
 ```
+
+## Artists
+
+A program with a generated sample (`sample NAME from ace ...`) is private: it says `use restricted` and is stored nowhere. The
+exception is an artist. The server's config grants a signing key (`ed25519:<hex>`, an account's id) the `artist` role, with a
+slug and a name. That key may publish a take: the program's canonical text with its `ace` line, the audio the line pins
+(`pin="sha256:..."`) and the receipt (source, caption, seed, strength, steps, shift, crop, voice, gate, model revision), under
+CC0. The server checks that the receipt agrees with the line and that the audio is the pinned file. It signs nothing itself.
+
+- `POST /api/artist/draft` `{"program", "audio": {"sha256", "bytes", "mime", "seconds"}, "artist", "title", "model_rev"}`: the
+  unsigned bundle, read off the program (nothing stored).
+- `POST /api/artist/publish` `{"v": 1, "key", "sig", "bundle"}`: `sig` is Ed25519 over `beatscript-artist-publish-v1\n` + the
+  bundle's bytes (base64 in `bundle`). Any key not granted the role: `403 not_artist`.
+- `PUT /api/artist/audio/<sha256>`: the take's bytes, with `X-Publish-Key`, `X-Publish-Time` and `X-Publish-Sig` over
+  `beatscript-artist-audio-v1\n<sha256>\n<time>`.
+- `GET /a/<slug>`: the artist's page, every take with a player, its receipt, its program and lineage links; JSON-LD
+  (`MusicGroup`, `MusicRecording`). `/a/<slug>.json` and `.jsonld` give the same as data. `/a/<slug>/<sha256>` is one take
+  and `/a/<slug>/<sha256>/audio` its audio (CC0). `/p/<CID>` of a published take's program redirects to the take.
+
+The web page and phones play the take. The program's `ace` line still needs the desktop booth to be made again.
 
 ## Feedback
 

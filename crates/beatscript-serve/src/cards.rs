@@ -1518,6 +1518,13 @@ async fn serve_page(State(c): State<Arc<Cards>>, req: Request) -> Response<Body>
     if let Some(r) = c.renamed(req.method(), &path, req.uri().query(), cid, packed) {
         return r;
     }
+    // a published take's program (artists.rs) is never in the programs store (it says `use restricted`): its address goes
+    // to the take, which carries the program text, the receipt and the audio
+    if short && packed.is_empty() {
+        if let Some(url) = c.app.artists.get().and_then(|a| a.take_url_of_cid(cid)) {
+            return Response::builder().status(303).header(header::LOCATION, url).header(header::CACHE_CONTROL, "public, max-age=300").body(Body::empty()).unwrap();
+        }
+    }
     let origin = c.origin.clone();
     let addr = addr_of(&req);
     let p = match c.resolve(Some(&addr), cid, packed).await {

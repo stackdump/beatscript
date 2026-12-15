@@ -14,6 +14,10 @@ Matt's decisions (2026-12-09):
   `lineage::licence::PUBLISH_ALLOWS_LICENSED` (`tracks::PUBLISHABLE` follows it), so `licensed` can be allowed later. The Mac (`bin/track share`, djtools) refuses the same
   states first, as a courtesy; the server's refusal is the one that counts.
 
+A program with a generated sample (`ace`) and the take it pins are published by a separate lane, for keys the server grants
+the artist role: [ARTISTS.md](ARTISTS.md). It shares this lane's envelope, key format, audio store and caps, under its own
+signing domains.
+
 ## The write path (one key)
 
 Both steps verify an Ed25519 signature by the one public key in `-publisher-key` (64 hex digits) and refuse every

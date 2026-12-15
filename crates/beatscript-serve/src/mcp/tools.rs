@@ -456,6 +456,9 @@ impl Tools {
                 &[],
             ));
         }
+        if self.artist_tool() {
+            v.push(publish_artist_tool());
+        }
         v.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
         if self.beta_tool() {
             v.push(tool(
@@ -474,6 +477,28 @@ impl Tools {
         }
         v
     }
+}
+
+/// `publish_artist`'s entry in tools/list (listed only where the site grants an artist).
+fn publish_artist_tool() -> Value {
+    tool(
+        "publish_artist",
+        "Publish an artist's take",
+        "For artists this site grants (a signing key with the artist role, set on the server): publish a take made with a generated sample (`sample NAME from ace ...`) with its program and receipt, CC0. Everyone else's programs with a generated sample stay private (`use restricted`) and are shared nowhere; a caller who is not a granted artist is refused. action draft (signed in as the artist): give program (the text with the take pinned, pin=\"sha256:...\"), sha256, bytes, mime, seconds, title and model_rev; the answer is the unsigned bundle, its canonical program, CID and the receipt read off the ace line. Add measured (key, bpm) and master if wanted, set signed_at, sign \"beatscript-artist-publish-v1\\n\" + the bundle's exact bytes with the artist's Ed25519 key, then action publish with envelope {v:1, key, sig, bundle (base64)}. The server checks the key's grant, the signature, that the program is canonical and is the CID it says, that the take is the file pin= names and that the receipt agrees with the ace line. The take's audio is then PUT to /api/artist/audio/<sha256> (signed headers; the answer says how). The take appears at /a/<artist>, where web and phones play the audio; the ace line itself still needs the desktop booth to be made again.".into(),
+        [false, false, true, false],
+        vec![
+            ("action", sprop("draft or publish (the default).", &[("enum", json!(["draft", "publish"]))])),
+            ("envelope", json!({"type": "object", "description": "publish: {v: 1, key: hex public key, sig: hex Ed25519 signature, bundle: base64 of the bundle's exact JSON bytes}."})),
+            ("program", sprop("draft: the program, with the take pinned on its ace line.", &[])),
+            ("sha256", sprop("draft: the take's sha256 (64 lowercase hex).", &[("maxLength", json!(64))])),
+            ("bytes", json!({"type": "integer", "minimum": 1, "description": "draft: the take's size in bytes."})),
+            ("mime", sprop("draft: the take's type (default audio/wav).", &[("enum", json!(crate::tracks::MIMES))])),
+            ("seconds", json!({"type": "number", "minimum": 0, "description": "draft: the take's length in seconds."})),
+            ("title", sprop("draft: the track's title.", &[("maxLength", json!(200))])),
+            ("model_rev", sprop("draft: the model's revision, as the worker reports it.", &[("maxLength", json!(64))])),
+        ],
+        &[],
+    )
 }
 
 /// What tools/list answers, sorted by name (mcp-go's order).
@@ -799,7 +824,52 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
 
 impl Tools {
     pub fn has(&self, name: &str) -> bool {
-        TOOL_NAMES.contains(&name) || (name == "beta_signups" && self.beta_tool()) || name == "feedback" || (name == "feedback_inbox" && self.feedback_inbox_tool())
+        TOOL_NAMES.contains(&name) || (name == "beta_signups" && self.beta_tool()) || name == "feedback" || (name == "feedback_inbox" && self.feedback_inbox_tool()) || (name == "publish_artist" && self.artist_tool())
+    }
+
+    /// The artist tool exists only when the site grants an artist (artists.rs, `-artists`).
+    fn artist_tool(&self) -> bool {
+        self.app.artists.get().is_some_and(|a| a.enabled())
+    }
+
+    /// `publish_artist`: an artist publishes a generated take (artists.rs). `draft` reads the program's ace line into the unsigned
+    /// bundle; `publish` takes the bundle the artist signed. The server signs nothing: the signature is the artist's own.
+    fn publish_artist(&self, c: &Caller, a: Args) -> R {
+        a.only(&["action", "envelope", "program", "sha256", "bytes", "mime", "seconds", "title", "model_rev"])?;
+        let Some(arts) = self.app.artists.get().cloned() else { return Err(Fail::new(404, "not_found", "no artist is granted on this site")) };
+        let refusal = "publish_artist is for artists this site grants: only a key granted the artist role may publish a program with a generated sample (`ace`); every other such program stays private (`use restricted`) and is shared nowhere";
+        let action = a.str("action", 20)?.unwrap_or_else(|| "publish".into());
+        let me = c.uid.as_deref().and_then(|u| arts.grants().of_uid(u)).map(|x| x.slug.clone());
+        match action.as_str() {
+            "draft" => {
+                let Some(slug) = me else { return Err(Fail::new(403, "not_artist", format!("{refusal}. Sign in with the artist's key to draft."))) };
+                let program = a.str("program", arts.max_program())?.ok_or_else(|| bad("draft needs program: the text with the take pinned (pin=\"sha256:...\")"))?;
+                let sha256 = a.str("sha256", 64)?.ok_or_else(|| bad("draft needs sha256: the take's file"))?;
+                let bytes = a.num("bytes", 1.0, 1e12)?.ok_or_else(|| bad("draft needs bytes: the take's size"))? as u64;
+                let mime = a.str("mime", 20)?.unwrap_or_else(|| "audio/wav".into());
+                let seconds = a.num("seconds", 0.0, 86400.0)?;
+                let audio = crate::tracks::Audio { sha256, bytes, mime, seconds };
+                let (title, rev) = (a.str("title", 200)?.unwrap_or_default(), a.str("model_rev", 64)?.unwrap_or_default());
+                let max = arts.max_program();
+                crate::artists::draft(&program, audio, &slug, &title, &rev, max).map_err(|r| Fail::new(r.status, r.code, r.message))
+            }
+            "publish" => {
+                let Some(env) = a.present("envelope").cloned() else {
+                    if me.is_none() {
+                        return Err(Fail::new(403, "not_artist", refusal));
+                    }
+                    return Err(bad("publish needs envelope: {v:1, key, sig, bundle} with the bundle signed by the artist's key"));
+                };
+                let body = serde_json::to_vec(&env).unwrap_or_default();
+                let (status, mut v) = arts.publish(&body, crate::feedback::unix_now()).map_err(|r| Fail::new(r.status, r.code, r.message))?;
+                v["status"] = json!(status);
+                if v["needs_audio"] == true {
+                    v["next"] = json!(format!("PUT the take's bytes to {} with X-Publish-Key, X-Publish-Time (unix seconds) and X-Publish-Sig, the Ed25519 signature over \"{}\\n<sha256>\\n<time>\"", v["audio_put"].as_str().unwrap_or(""), crate::artists::AUDIO_DOMAIN));
+                }
+                Ok(v)
+            }
+            other => Err(bad(format!("action {}: draft or publish", q(other)))),
+        }
     }
 
     /// The owner's feedback inbox tool exists only when an owner is named (`-feedback-owners`, else `-beta-owners`).
@@ -1091,6 +1161,7 @@ impl Tools {
             "beta_signups" if self.beta_tool() => self.beta_signups(c, a).map(Text::Json),
             "feedback" => self.feedback_tool(c, a).map(Text::Json),
             "feedback_inbox" if self.feedback_inbox_tool() => self.feedback_inbox(c, a).map(Text::Json),
+            "publish_artist" if self.artist_tool() => self.publish_artist(c, a).map(Text::Json),
             _ => Err(Fail::new(404, "not_found", "no such tool")),
         }
     }

@@ -1,0 +1,11 @@
+{
+  "artists": [
+    {
+      "slug": "likstatik",
+      "name": "Likstatik",
+      "roles": ["artist"],
+      "keys": ["ed25519:0000000000000000000000000000000000000000000000000000000000000000"],
+      "about": "Generated takes made on the desktop booth, each with the program and the receipt that made it."
+    }
+  ]
+}

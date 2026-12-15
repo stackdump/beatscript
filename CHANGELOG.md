@@ -3,6 +3,20 @@
 
 ## Unreleased
 
+### Artists: an owner-only lane for generated takes, and the artist page (2026-12-15)
+- **What.** A program with a generated sample (`ace`) stays private for everyone (`use restricted`, never stored), except
+  for an artist: a signing key the server's config grants the `artist` role (`-artists <file>`, default
+  `<data>/artists.json`; [docs/ARTISTS.md](docs/ARTISTS.md)). The key may publish a take: the canonical program with its
+  `ace` line, the audio the line pins and the receipt of how it was made, under CC0. The server checks the receipt against the
+  line (request hash, mode, source, caption, seed and every param the line says) and the audio against `pin=`, and signs
+  nothing itself.
+- **Read.** `/a/<slug>` is the artist's page: name, logo (a black-and-white wordmark until one is configured), every take
+  with its player, receipt, program and lineage links, with JSON-LD (`MusicGroup`, `MusicRecording`). `/a/<slug>.json` and
+  `.jsonld` give the same as data, `/a/<slug>/<sha256>` is one take, and `/p/<CID>` of a published take's program goes to its
+  take. The web page and phones play the take; the `ace` line still needs the desktop booth to be made again.
+- **MCP.** `publish_artist` (draft, publish), listed only where an artist is granted; anyone else is refused `not_artist`.
+- **Unchanged.** The language, every CID, `ace.rs`'s rights rule and the share path's storage gate.
+
 ### The booth's arrangement render hears the master's filter, resonance, reverb and drive (2026-12-15)
 - **What was wrong.** `djhost::beatscript_render::arrangement` (what `render_arrangement` plays: the booth_render example,
   `beatscript test`'s level asserts, beatscript-round's offline render, an arrangement exported to the desktop) had no op for

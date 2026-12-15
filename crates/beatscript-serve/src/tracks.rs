@@ -233,7 +233,7 @@ pub struct Refusal {
     pub message: String,
 }
 
-fn refuse(status: u16, code: &'static str, message: impl Into<String>) -> Refusal {
+pub(crate) fn refuse(status: u16, code: &'static str, message: impl Into<String>) -> Refusal {
     Refusal { status, code, message: message.into() }
 }
 
@@ -262,7 +262,7 @@ pub fn is_node_id(s: &str) -> bool {
     }
 }
 
-fn clean(s: &str, max: usize) -> bool {
+pub(crate) fn clean(s: &str, max: usize) -> bool {
     s.chars().count() <= max && !s.chars().any(|c| c.is_control() && c != '\n')
 }
 
@@ -638,50 +638,7 @@ impl Tracks {
     }
 
     async fn stream(&self, sha: &str, want: u64, mime: &str, body: Body) -> Result<(), Refusal> {
-        use futures_util::StreamExt;
-        use tokio::io::AsyncWriteExt;
-        let tmp = self.dir.join("tmp").join(format!("{sha}.part"));
-        let io = |e: std::io::Error| refuse(500, "internal", e.to_string());
-        let mut f = tokio::fs::File::create(&tmp).await.map_err(io)?;
-        let mut h = Sha256::new();
-        let mut n: u64 = 0;
-        let mut head: Vec<u8> = Vec::new();
-        let mut s = body.into_data_stream();
-        let out: Result<(), Refusal> = async {
-            while let Some(chunk) = s.next().await {
-                let chunk = chunk.map_err(|e| refuse(400, "bad_body", e.to_string()))?;
-                n += chunk.len() as u64;
-                if n > want {
-                    return Err(refuse(413, "too_large", "more bytes than the bundle's audio.bytes"));
-                }
-                if head.len() < 16 {
-                    head.extend_from_slice(&chunk[..chunk.len().min(16 - head.len())]);
-                }
-                h.update(&chunk);
-                f.write_all(&chunk).await.map_err(io)?;
-            }
-            if n != want {
-                return Err(refuse(400, "bad_length", format!("{n} bytes, the bundle says {want}")));
-            }
-            if !sniff(mime, &head) {
-                return Err(refuse(415, "bad_audio", format!("the bytes are not {mime}")));
-            }
-            if hex::encode(h.clone().finalize()) != sha {
-                return Err(refuse(400, "sha_mismatch", "the bytes do not hash to the sha256 in the path"));
-            }
-            f.flush().await.map_err(io)?;
-            f.sync_all().await.map_err(io)?;
-            Ok(())
-        }
-        .await;
-        drop(f);
-        match out {
-            Ok(()) => std::fs::rename(&tmp, self.audio_path(sha)).map_err(io),
-            Err(e) => {
-                let _ = std::fs::remove_file(&tmp);
-                Err(e)
-            }
-        }
+        store_audio(&self.dir, sha, want, mime, body).await
     }
 
     /// `/c/<name>`, for cards.rs: None when there is no such collection (the card route then answers as it always has).
@@ -701,6 +658,56 @@ impl Tracks {
     }
 }
 
+/// The audio's bytes, streamed to `<dir>/tmp/<sha256>.part`, hashed and checked (exactly `want` bytes, beginning as `mime`
+/// does, hashing to `sha`), then moved to `<dir>/audio/<sha256>`. The one place on the site audio is written: the publisher's
+/// step 2 here and an artist's (artists.rs) both end in it.
+pub async fn store_audio(dir: &Path, sha: &str, want: u64, mime: &str, body: Body) -> Result<(), Refusal> {
+    use futures_util::StreamExt;
+    use tokio::io::AsyncWriteExt;
+    let tmp = dir.join("tmp").join(format!("{sha}.part"));
+    let io = |e: std::io::Error| refuse(500, "internal", e.to_string());
+    let mut f = tokio::fs::File::create(&tmp).await.map_err(io)?;
+    let mut h = Sha256::new();
+    let mut n: u64 = 0;
+    let mut head: Vec<u8> = Vec::new();
+    let mut s = body.into_data_stream();
+    let out: Result<(), Refusal> = async {
+        while let Some(chunk) = s.next().await {
+            let chunk = chunk.map_err(|e| refuse(400, "bad_body", e.to_string()))?;
+            n += chunk.len() as u64;
+            if n > want {
+                return Err(refuse(413, "too_large", "more bytes than the bundle's audio.bytes"));
+            }
+            if head.len() < 16 {
+                head.extend_from_slice(&chunk[..chunk.len().min(16 - head.len())]);
+            }
+            h.update(&chunk);
+            f.write_all(&chunk).await.map_err(io)?;
+        }
+        if n != want {
+            return Err(refuse(400, "bad_length", format!("{n} bytes, the bundle says {want}")));
+        }
+        if !sniff(mime, &head) {
+            return Err(refuse(415, "bad_audio", format!("the bytes are not {mime}")));
+        }
+        if hex::encode(h.clone().finalize()) != sha {
+            return Err(refuse(400, "sha_mismatch", "the bytes do not hash to the sha256 in the path"));
+        }
+        f.flush().await.map_err(io)?;
+        f.sync_all().await.map_err(io)?;
+        Ok(())
+    }
+    .await;
+    drop(f);
+    match out {
+        Ok(()) => std::fs::rename(&tmp, dir.join("audio").join(sha)).map_err(io),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}
+
 /// How many public programs were forked from this track's BeatScript steps (the lineage index's count; plays are
 /// counted from the access log: tools/analytics, `query tracks`).
 pub fn forks(r: &Record) -> usize {
@@ -714,7 +721,7 @@ pub fn summary(origin: &str, r: &Record) -> Value {
         "licence": r.effective.state, "licences": r.effective.licences, "leaf": r.bundle.leaf, "published_at": crate::feedback::rfc3339(r.published_at)})
 }
 
-fn text_reply(method: &Method, headers: &HeaderMap, ctype: &'static str, body: String) -> Response<Body> {
+pub(crate) fn text_reply(method: &Method, headers: &HeaderMap, ctype: &'static str, body: String) -> Response<Body> {
     let mut h = HeaderMap::new();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static(ctype));
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=60"));
@@ -763,7 +770,7 @@ fn now() -> i64 {
     crate::feedback::unix_now()
 }
 
-fn reply(status: u16, v: Value) -> Response<Body> {
+pub(crate) fn reply(status: u16, v: Value) -> Response<Body> {
     Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "application/json; charset=utf-8")
