@@ -19,9 +19,16 @@
 //! Every event is placed in beats, and under a tempo curve (F3) carries the tempo of the step it falls in
 //! ([`crate::beatscript_tempo`]), so it lands on the second the tempo map gives its beat.
 //!
-//! **What is not**: the arrangement format has no op for an insert (a filter, delay, reverb or crush), a move, a vocal or a
-//! `do` call to anything else, so those lines are silent in a render. They are not dropped quietly: [`NotInRender`] counts them
-//! and says which, and `djctl btw render` and `btw test` print it.
+//! * the **inserts and the FX unit** (`master: filter lp 500 -> 8000 over 8 bars exp`, `master: resonance 0.15`, `master: reverb
+//!   0.3`, `master: drive 0.4`, a deck's delay): the format has no op of its own for them, so they are carried as the engine
+//!   ops beatscript.app's page sends for them ([`page_ops`]: the `inserts` live op, each deck's `reverbWet`, the FX unit's
+//!   `drive` and `masterFx`), on the beats `beatscript render` plays them, marked [`PAGE_VIA`]. Before, an arrangement render
+//!   (`render_arrangement` of [`arrangement`]: booth_render, `beatscript test`, beatscript-round) left them out, and a seeded
+//!   song's master sweeps and reverb with them: it read 1.2 to 3.6 LU hotter than the site.
+//!
+//! **What is not**: the arrangement format has no op for a move, a vocal or a `do` call to anything else, so those lines are
+//! silent in a render. They are not dropped quietly: [`NotInRender`] counts them and says which, and `djctl btw render` and
+//! `btw test` print it.
 //!
 //! **The control net** (docs/design/NETS-ALL-THE-WAY-DOWN.md, phase 1). The lines the arrangement has no op for (filters,
 //! inserts, moves) are played by [`render`] from the program's control net (`djlive::nets`), merged with the arrangement's own
@@ -133,8 +140,14 @@ fn build_flat(c: &Compiled, own_lines: bool, flat_bars: u32) -> (JsonValue, f64,
         prev = nets.keys().copied().collect();
     }
     // the program's control lines (placed on exact beats; the tag below says the tempo each one falls in)
-    let (moves, left_out) = control_events(c, bpm, beats, own_lines);
+    let (moves, mut left_out) = control_events(c, bpm, beats, own_lines);
     events.extend(moves);
+    // the insert and FX-unit lines (`master: filter lp 500 -> 8000 over 8 bars`, `master: reverb 0.3`, `master: drive 0.4`) the
+    // way beatscript.app's page plays them ([`page_ops`]), after the arrangement's own on a beat, as `beatscript render` has it
+    if own_lines {
+        events.extend(page_events(c, bpm, beats));
+        left_out.lines.retain(|l| still_left_out(c, l));
+    }
     if let Some(cv) = &curve {
         events.extend(cv.events());
     }
@@ -251,6 +264,230 @@ fn knob_of_op(op: &ArrangeOp) -> Option<((String, String), f64)> {
         }
         _ => None,
     }
+}
+
+// ---- the calls the format has no op of its own for, as the page plays them
+
+/// The `via` of the events [`arrangement`] carries for the program's insert and FX-unit lines ([`page_ops`]). [`render_with`]
+/// leaves them out: it plays those lines from the control net.
+pub const PAGE_VIA: &str = "btw.page";
+
+/// The nouns [`page_ops`] reads.
+fn page_noun(noun: &str) -> bool {
+    matches!(noun, "inserts" | "fx")
+}
+
+fn clamp01(v: f64) -> f64 {
+    if v < 0.0 {
+        0.0
+    } else if v > 1.0 {
+        1.0
+    } else {
+        v
+    }
+}
+
+/// JS `Number(v)` as `mapCall`'s `num` reads a param: a number, or a string that is one; NaN otherwise.
+fn js_num(v: Option<&JsonValue>) -> f64 {
+    match v {
+        Some(JsonValue::Number(n)) => *n,
+        Some(JsonValue::String(s)) if !s.trim().is_empty() => s.trim().parse::<f64>().unwrap_or(f64::NAN),
+        _ => f64::NAN,
+    }
+}
+
+/// A deck action as the page's `perform` op sends it (`beats::perform`: the action's own deck, else this one).
+fn perform_op(deck: &str, mut json: JsonObject) -> Option<ArrangeOp> {
+    if json.get("deck").is_none() {
+        json.set("deck", JsonValue::str(deck.to_string()));
+    }
+    DeckAction::from_json(&JsonValue::Object(json)).map(ArrangeOp::Deck)
+}
+
+fn param_op(deck: &str, name: &str, value: f64) -> ArrangeOp {
+    ArrangeOp::Deck(DeckAction::Param { deck: deck.to_string(), name: name.to_string(), value })
+}
+
+fn inserts_op(pairs: Vec<(&str, JsonValue)>) -> ArrangeOp {
+    ArrangeOp::Live { method: "inserts".into(), params: JsonValue::Object(JsonObject::from_pairs(pairs)) }
+}
+
+/// The ops an `inserts` or `fx` call comes to on the engine, as `beatscript render` (beatscript-cli `browser.rs`, the page's
+/// engine-calls.js `mapCall` line for line) plays it: the insert filter's switch and its two knobs (`filter.sweep`, `filter.res`) on
+/// the strip's chain (`inserts` live op), a reverb's mix as each deck's `reverbWet`, the master's crush as the master FX unit's
+/// `crush-bits`, the FX unit's drive on each deck; and a call the page ignores, the booth's way (`Browser::booth`): the insert's
+/// switch or knob on the strip's chain. The second value says the page ignored some of it. beatscript-cli's
+/// `tests/browser_calls.rs` holds the two to one list.
+pub fn page_ops(noun: &str, params: &JsonValue) -> (Vec<ArrangeOp>, bool) {
+    let empty = JsonObject::new();
+    let p = params.as_object().unwrap_or(&empty);
+    let text = |k: &str| p.get(k).and_then(JsonValue::as_str).map(str::to_string);
+    let mut ops = Vec::new();
+    let mut ignored = false;
+    match noun {
+        "inserts" => {
+            let target = text("target");
+            let decks: Vec<&str> = match target.as_deref() {
+                Some("Master") => vec!["A", "B"],
+                Some("A") => vec!["A"],
+                Some("B") => vec!["B"],
+                _ => Vec::new(),
+            };
+            let pparam = text("param");
+            let effect = text("effect").or_else(|| pparam.as_deref().map(|x| x.split('.').next().unwrap_or("").to_string()));
+            let action = text("action");
+            let switched_on = || !matches!(p.get("on"), Some(JsonValue::Bool(false)));
+            let on = (action.as_deref() == Some("on")).then(switched_on);
+            let value = js_num(p.get("value"));
+            let tg = target.clone().unwrap_or_default();
+            if decks.is_empty() {
+                ignored = true;
+            } else {
+                match effect.as_deref() {
+                    Some("filter") => {
+                        let t = if tg == "Master" { "master".to_string() } else { tg.clone() };
+                        if action.as_deref() == Some("on") {
+                            ops.push(inserts_op(vec![("effect", "filter".into()), ("on", JsonValue::Bool(on != Some(false))), ("target", t.into())]));
+                        } else if pparam.as_deref().is_some_and(|x| x == "filter.sweep" || x == "filter.res") && value.is_finite() {
+                            ops.push(inserts_op(vec![("param", pparam.clone().unwrap_or_default().into()), ("target", t.into()), ("value", JsonValue::Number(clamp01(value)))]));
+                        } else {
+                            ignored = true;
+                        }
+                    }
+                    Some("reverb") => {
+                        if action.as_deref() == Some("on") && on == Some(false) {
+                            decks.iter().for_each(|d| ops.push(param_op(d, "reverbWet", 0.0)));
+                        } else if pparam.as_deref() == Some("reverb.mix") && value.is_finite() {
+                            decks.iter().for_each(|d| ops.push(param_op(d, "reverbWet", clamp01(value))));
+                        } else if action.as_deref() != Some("on") {
+                            ignored = true;
+                        }
+                    }
+                    Some("crush") if tg == "Master" => {
+                        let slider = if action.as_deref() == Some("on") && on == Some(false) {
+                            Some(0.0)
+                        } else if pparam.as_deref() == Some("crush.mix") && value.is_finite() {
+                            Some(clamp01(value) * 100.0)
+                        } else {
+                            if action.as_deref() != Some("on") {
+                                ignored = true;
+                            }
+                            None
+                        };
+                        if let Some(s) = slider {
+                            // `masterFx`: the slider (0..100) as a position (0..1), on both decks' units
+                            let pos = djengine::json::js_round(s) / 100.0;
+                            for d in ["A", "B"] {
+                                ops.extend(perform_op(d, JsonObject::from_pairs([("op", JsonValue::str("masterFx")), ("key", JsonValue::str("crush-bits")), ("value", JsonValue::Number(pos))])));
+                            }
+                        }
+                    }
+                    // switching an effect the page does not have off is a no-op
+                    _ if action.as_deref() == Some("on") && on == Some(false) => {}
+                    _ => ignored = true,
+                }
+            }
+            // what the page ignores, the booth's way: the insert's switch or knob on the strip's chain
+            if ignored {
+                let raw = tg.as_str();
+                let t = if raw.eq_ignore_ascii_case("master") { "master" } else { raw };
+                match action.as_deref() {
+                    Some("on") => ops.push(inserts_op(vec![("effect", p.get("effect").cloned().unwrap_or(JsonValue::Null)), ("on", JsonValue::Bool(switched_on())), ("target", t.into())])),
+                    Some("set") => ops.push(inserts_op(vec![("param", p.get("param").cloned().unwrap_or(JsonValue::Null)), ("target", t.into()), ("value", p.get("value").cloned().unwrap_or(JsonValue::Null))])),
+                    _ => {}
+                }
+            }
+        }
+        "fx" => {
+            let value = js_num(p.get("value"));
+            let decks: Vec<&str> = match text("deck").as_deref() {
+                None => vec!["A", "B"],
+                Some("A") => vec!["A"],
+                Some("B") => vec!["B"],
+                Some(_) => Vec::new(),
+            };
+            if text("action").as_deref() == Some("set") && text("param").as_deref() == Some("drive") && !decks.is_empty() {
+                if value.is_finite() {
+                    for d in decks {
+                        ops.extend(perform_op(d, JsonObject::from_pairs([("op", JsonValue::str("fx")), ("param", JsonValue::str("drive")), ("value", JsonValue::Number(clamp01(value)))])));
+                    }
+                }
+            } else {
+                ignored = true;
+            }
+        }
+        _ => ignored = true,
+    }
+    (ops, ignored)
+}
+
+/// engine.js `post`'s key for an op: a knob that has not moved is not sent again.
+fn sent_key(op: &ArrangeOp) -> Option<(String, String)> {
+    match op {
+        ArrangeOp::Deck(DeckAction::Param { deck, name, value }) => Some((format!("param:{deck}:{name}"), format!("{value}"))),
+        ArrangeOp::Deck(a) => {
+            let j = a.json();
+            let deck = j.get("deck").and_then(JsonValue::as_str).unwrap_or("").to_string();
+            let mut o = j.as_object().cloned().unwrap_or_default();
+            o.remove("deck");
+            let v = JsonValue::Object(o);
+            Some((format!("perform:{deck}::{}:{}", v.get("op").and_then(JsonValue::as_str).unwrap_or(""), v.get("key").and_then(JsonValue::as_str).unwrap_or("")), v.canonical_js()))
+        }
+        ArrangeOp::Live { method, params } => {
+            let mut keys: Vec<&str> = params.as_object().map(|o| o.keys().collect()).unwrap_or_default();
+            keys.sort_unstable();
+            let target = params.get("target").and_then(JsonValue::as_str).unwrap_or("");
+            let which = params.get("param").or_else(|| params.get("effect")).and_then(JsonValue::as_str).unwrap_or("");
+            Some((format!("live:::{method}:0:{}:{target}:{which}", keys.join(",")), params.canonical_js()))
+        }
+        _ => None,
+    }
+}
+
+/// The program's insert and FX-unit lines as arrangement events ([`page_ops`] of each call [`control_calls`] makes, on its beat),
+/// a knob not sent again at the value it has, as engine.js sends them.
+fn page_events(c: &Compiled, bpm: f64, beats: f64) -> Vec<ArrangeEvent> {
+    let mut sent: BTreeMap<String, String> = BTreeMap::new();
+    let mut out = Vec::new();
+    for t in control_calls(c, beats, &|x| page_noun(&x.noun)) {
+        for op in page_ops(&t.call.noun, &t.call.params).0 {
+            if let Some((k, v)) = sent_key(&op) {
+                if sent.get(&k) == Some(&v) {
+                    continue;
+                }
+                sent.insert(k, v);
+            }
+            out.push(ArrangeEvent { at: t.beat, bpm, op, via: PAGE_VIA.into(), text: t.key.clone() });
+        }
+    }
+    out
+}
+
+/// Whether a line [`control_events`] could not carry is still not in the arrangement once [`page_events`] carries its inserts and
+/// FX-unit calls: a call of it that neither has an op for (a call the page plays as nothing, the reverb's switch, which its mix
+/// stands for, is carried).
+fn still_left_out(c: &Compiled, l: &LeftOut) -> bool {
+    let by_page = |x: &Call| {
+        let (ops, ignored) = page_ops(&x.noun, &x.params);
+        !ops.is_empty() || !ignored
+    };
+    let carried = |x: &Call| !call_ops(&x.noun, &x.params).is_empty() || (page_noun(&x.noun) && by_page(x));
+    let any_left = |cs: &[Call]| cs.iter().any(|x| !carried(x));
+    c.controls.iter().filter(|ctl| line_col(&c.source, place_of(c, ctl).0) == (l.line, l.col)).any(|ctl| {
+        let e = match &ctl.effect {
+            Effect::Performed(p) => match p.at_half() {
+                Some(e) => e,
+                None => return false,
+            },
+            other => other.clone(),
+        };
+        match &e {
+            Effect::Calls(cs) => any_left(cs),
+            Effect::Ramp(r) => any_left(&r.prelude) || !carried(&r.at(0.0)),
+            Effect::Lfo(l) => any_left(&l.prelude) || !carried(&l.call_at(0.0)),
+            Effect::Duck(_) | Effect::Mix(_) | Effect::Performed(_) => false,
+        }
+    })
 }
 
 // ---- what a render cannot carry
@@ -1034,7 +1271,8 @@ pub fn render_with(c: &Compiled, arr: &Arrangement, beats: f64, until: f64, samp
     let mut moves = controls.then(|| crate::offline_moves::ProgramMoves::new(c, beats, &net, clock)).filter(|m| !m.is_empty() || !m.unplayed.is_empty());
     // one timeline: (frame, 0 = an arrangement move | 1 = a net event, index); the arrangement first on a tie
     let frame_of = |at: f64| (arr.seconds_at(at) * sample_rate).round() as i64;
-    let mut tl: Vec<(i64, u8, usize)> = arr.events.iter().enumerate().map(|(i, e)| (frame_of(e.at), 0, i)).collect();
+    // (the inserts and the FX unit the arrangement carries the page's way are the control net's here: not played twice)
+    let mut tl: Vec<(i64, u8, usize)> = arr.events.iter().enumerate().filter(|(_, e)| e.via != PAGE_VIA).map(|(i, e)| (frame_of(e.at), 0, i)).collect();
     tl.extend(ev.iter().enumerate().map(|(i, (t, _))| (frame_of(*t as f64 / 4.0), 1, i)));
     tl.sort();
     let want = (arr.seconds_at(until.min(beats)) * sample_rate).round().max(0.0) as usize;
@@ -1336,5 +1574,54 @@ mod tests {
         assert!(a.events.iter().any(|e| (e.at - 14.0).abs() < 1e-9 && e.op.op() == "load" && e.op.deck().as_deref() == Some("A")));
         assert!(a.events.iter().any(|e| e.op.op() == "load" && e.op.deck().as_deref() == Some("B")));
         assert!(a.events.iter().any(|e| e.op.op() == "play" && e.op.deck().as_deref() == Some("B")));
+    }
+
+    /// The master's insert and FX-unit lines (a filter sweep and its resonance, the reverb, the drive): before
+    /// fix/render-master-bus the arrangement had no op for them, so a render of it (`render_arrangement`: booth_render,
+    /// `beatscript test`, beatscript-round) played the song with no sweep and no reverb, and `NotInRender` named them. Now they
+    /// are in it as the page's engine ops, on the beats `beatscript render` plays them.
+    const MASTER_FX: &str = "tempo 124\nmaster: drive 0.4\nsection intro 4 bars {\n  master: filter lp 500 -> 8000 over 4 bars exp\n  master: resonance 0.15\n  master: reverb 0.35\n  deck A: kick x ~ x ~\n  deck B: bass c2\n}\nsection drop 4 bars {\n  master: filter off\n  master: reverb 0.18\n  deck A: kick x x x x\n  deck B: bass c2\n}\narrange intro drop\n";
+
+    #[test]
+    fn the_masters_filter_reverb_and_drive_are_in_the_arrangement() {
+        let c = djlive::check(MASTER_FX).compiled.unwrap();
+        let (j, beats, left) = arrangement_report(&c);
+        assert_eq!(beats, 32.0);
+        let (a, bad) = Arrangement::from_json(&j).unwrap();
+        assert_eq!(bad, 0, "every event reads back");
+        let page: Vec<(f64, String)> = a.events.iter().filter(|e| e.via == PAGE_VIA).map(|e| (e.at, e.op.json().canonical_js())).collect();
+        let has = |at: f64, needles: &[&str]| page.iter().any(|(b, j)| (*b - at).abs() < 1e-9 && needles.iter().all(|n| j.contains(n)));
+        // the drive on both decks' FX units, from the start
+        assert!(has(0.0, &[r#""op":"fx""#, r#""deck":"A""#, r#""param":"drive""#, "0.4"]) && has(0.0, &[r#""op":"fx""#, r#""deck":"B""#]), "{page:?}");
+        // the filter on the master's chain, swept from its start and switched off on the drop's bar line, its resonance set
+        assert!(has(0.0, &[r#""op":"inserts""#, r#""effect":"filter""#, r#""on":true"#, r#""target":"master""#]), "{page:?}");
+        assert!(page.iter().filter(|(b, j)| *b < 16.0 && j.contains("filter.sweep")).count() >= 8, "the sweep is sampled: {page:?}");
+        assert!(has(0.0, &["filter.res"]), "{page:?}");
+        assert!(has(16.0, &[r#""effect":"filter""#, r#""on":false"#]), "{page:?}");
+        // the reverb's mix as each deck's reverbWet, as the page sends it
+        for (at, v) in [(0.0, "0.35"), (16.0, "0.18")] {
+            for d in ["A", "B"] {
+                assert!(has(at, &[r#""op":"param""#, &format!(r#""deck":"{d}""#), r#""name":"reverbWet""#, v]), "reverb {v} on {d} at {at}: {page:?}");
+            }
+        }
+        // a knob is not sent again at the value it has
+        assert!(page.windows(2).all(|w| w[0] != w[1]), "{page:?}");
+        // and none of them is said to be left out any more
+        assert!(left.lines.iter().all(|l| !l.text.starts_with("master:")), "{:?}", left.lines);
+        // the desktop's render (`render_with`) plays these lines from its control net: the arrangement's copies are not played again
+        let with = render(&c, 8_000.0, true).unwrap();
+        assert!(with.refused.is_empty(), "{:?}", with.refused);
+    }
+
+    #[test]
+    fn the_page_ops_of_an_insert_the_page_ignores_are_the_booths() {
+        // a deck's delay: the page has no op; the render's booth fallback switches the insert on the deck's chain
+        let (ops, ignored) = page_ops("inserts", &JsonValue::parse(r#"{"action":"on","target":"A","effect":"delay","on":true}"#).unwrap());
+        assert!(ignored);
+        assert_eq!(ops.len(), 1);
+        assert_eq!(ops[0].json().canonical_js(), JsonValue::parse(r#"{"op":"inserts","effect":"delay","on":true,"target":"A"}"#).unwrap().canonical_js());
+        // an FX-unit knob the page does not play is nothing
+        let (ops, ignored) = page_ops("fx", &JsonValue::parse(r#"{"action":"set","deck":"A","param":"echo","value":0.4}"#).unwrap());
+        assert!(ops.is_empty() && ignored);
     }
 }

@@ -340,6 +340,14 @@ fn the_lazy_arrangement_is_the_one_the_desktop_renders() {
     for (name, text) in texts {
         let c = djlive::compile::check_with(&text, &env.env()).compiled.unwrap_or_else(|| panic!("{name} does not check"));
         let (official, official_beats) = djhost::beatscript_render::arrangement(&c);
+        // the inserts and the FX unit the desktop's arrangement carries the page's way (`via: btw.page`, fix/render-master-bus) are
+        // calls in beatscript's render, played through browser.rs (the same ops: browser_calls.rs holds the two to one list)
+        let official = {
+            let mut o = official.as_object().cloned().unwrap();
+            let events: Vec<JsonValue> = o.get("events").and_then(JsonValue::as_array).cloned().unwrap_or_default().into_iter().filter(|e| e.get("via").and_then(JsonValue::as_str) != Some(djhost::beatscript_render::PAGE_VIA)).collect();
+            o.set("events", JsonValue::Array(events));
+            JsonValue::Object(o)
+        };
         let (mine, mine_beats) = render::full_arrangement(&c);
         assert_eq!(mine_beats, official_beats, "{name}: length in beats");
         if mine.json().js_stringified() == official.js_stringified() {
@@ -540,4 +548,62 @@ fn a_recipe_and_its_expansion_render_the_same_audio() {
         assert!(!a.pcm.is_empty() && a.pcm.iter().any(|x| *x != 0), "the recipe renders sound");
         assert!(a.pcm == b.pcm, "the recipe and its expansion render different audio (from bar {})", o.from_bar);
     }
+}
+
+// ---- the master's inserts and FX unit in the booth's arrangement render (fix/render-master-bus)
+
+/// A seeded song's master lines, short: a filter sweep with its resonance and reverb in the intro, the filter off and less reverb
+/// on the drop, the drive throughout (as seeded@7 writes them).
+const MASTER_FX: &str = "tempo 124\nmaster: drive 0.4\nsection intro 4 bars {\n  master: filter lp 500 -> 8000 over 4 bars exp\n  master: resonance 0.15\n  master: reverb 0.35\n  deck A: kick x ~ x ~ x ~ x ~ x ~ x ~ x ~ | hihat ~ x ~ x ~ x ~ x ~ x ~ x ~ x\n  deck B: bass c2 ~ ~ c2 ~ ~ c2 ~ ~ c2 ~ ~ c2 ~ ~ c2 ~\n}\nsection drop 4 bars {\n  master: filter off\n  master: reverb 0.18\n  deck A: kick x ~ x ~ x ~ x ~ x ~ x ~ x ~ | hihat ~ x ~ x ~ x ~ x ~ x ~ x ~ x\n  deck B: bass c2 ~ ~ c2 ~ ~ c2 ~ ~ c2 ~ ~ c2 ~ ~ c2 ~\n}\narrange intro drop\n";
+
+/// Integrated loudness (BS.1770, gated) and true peak (dBTP) of a stereo render.
+fn meter(l: &[f32], r: &[f32], sr: f64) -> (f64, f64) {
+    let lufs = djengine::musicality::loudness::IntegratedLoudness::integrated(l, Some(r), sr).expect("loud enough to gate");
+    (lufs, djengine::fx::true_peak::dbtp(l, Some(r)))
+}
+
+/// The booth's render (booth_render, `djctl btw render`, `beatscript test`): `render_arrangement` of
+/// `djhost::beatscript_render::arrangement`.
+fn booth_render(text: &str, sr: f64) -> (Vec<f32>, Vec<f32>) {
+    use djengine::session::arrangement::Arrangement;
+    use djhost::deck::offline::{render_arrangement, ArrangeRenderOptions};
+    let env = djhost::beatscript_env::BeatscriptEnv::new(None);
+    let c = djlive::compile::check_with(text, &env.env()).compiled.unwrap();
+    let (j, beats) = djhost::beatscript_render::arrangement(&c);
+    let (arr, _) = Arrangement::from_json(&j).unwrap();
+    let r = render_arrangement(&arr, ArrangeRenderOptions { sample_rate: sr, beats: Some(beats), ..Default::default() });
+    assert!(r.refused.is_empty(), "the engine refused {:?}", r.refused);
+    (r.audio.left, r.audio.right)
+}
+
+/// `beatscript render` (the page's reading): the s16le stream as stereo f32.
+fn site_render(text: &str) -> (Vec<f32>, Vec<f32>) {
+    let r = run(text, &opts());
+    assert!(r.result.is_ok(), "{:?}", r.result.err());
+    let x: Vec<f32> = r.pcm.chunks_exact(2).map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0).collect();
+    (x.iter().step_by(2).copied().collect(), x.iter().skip(1).step_by(2).copied().collect())
+}
+
+/// The master's filter, resonance, reverb and drive are heard in the booth's arrangement render, and it measures as
+/// `beatscript render` does. Before fix/render-master-bus the arrangement had no op for them: the render with the lines was the
+/// render without them, sample for sample, and it read hotter than the site (seeded@7 songs by 1.2 to 3.6 LU).
+#[test]
+fn the_booths_render_hears_the_masters_filter_and_reverb_and_measures_as_the_site() {
+    let sr = 44_100.0;
+    let bare = MASTER_FX.lines().filter(|l| !l.trim_start().starts_with("master:")).collect::<Vec<_>>().join("\n") + "\n";
+    let (bl, br) = booth_render(MASTER_FX, sr);
+    let (nl, nr) = booth_render(&bare, sr);
+    assert_eq!(bl.len(), nl.len());
+    // heard: the render with the lines is not the render without them
+    let diff: f64 = bl.iter().zip(&nl).chain(br.iter().zip(&nr)).map(|(a, b)| f64::from(a - b).powi(2)).sum::<f64>();
+    let energy: f64 = nl.iter().chain(&nr).map(|a| f64::from(*a).powi(2)).sum::<f64>();
+    let rel_db = 10.0 * (diff / energy.max(1e-20)).max(1e-20).log10();
+    let (booth_lufs, booth_tp) = meter(&bl, &br, sr);
+    let (bare_lufs, _) = meter(&nl, &nr, sr);
+    let (sl, sr_) = site_render(MASTER_FX);
+    let (site_lufs, site_tp) = meter(&sl, &sr_, sr);
+    println!("booth {booth_lufs:.3} LUFS {booth_tp:.3} dBTP; site {site_lufs:.3} LUFS {site_tp:.3} dBTP; booth without the lines {bare_lufs:.3} LUFS; difference vs without {rel_db:.1} dB");
+    assert!(rel_db > -20.0, "the master's lines are not heard in the booth's render (difference {rel_db:.1} dB below the signal)");
+    assert!((booth_lufs - site_lufs).abs() < 0.5, "booth {booth_lufs:.3} LUFS vs site {site_lufs:.3} LUFS");
+    assert!((booth_tp - site_tp).abs() < 1.0, "booth {booth_tp:.3} dBTP vs site {site_tp:.3} dBTP");
 }

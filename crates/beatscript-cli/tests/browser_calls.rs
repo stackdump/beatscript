@@ -245,3 +245,44 @@ fn the_master_bus_is_one_live_op_on_the_page_and_in_the_arrangement() {
         djengine::fx::master_bus::MasterBusSettings::default().with_json(&ap).unwrap_or_else(|err| panic!("{p}: {err}"));
     }
 }
+
+/// The insert and FX-unit calls (`master: filter`, `master: resonance`, `master: reverb`, `master: drive`, a deck's delay, ...)
+/// reach the engine as the same ops on the page (`mapCall`, through `map_call` above, and the render's booth fallback for what
+/// the page ignores, `booth_op`) and in the booth's and the desktop's arrangement (`djhost::beatscript_render::page_ops`, which
+/// the arrangement carries them by since fix/render-master-bus): op for op, and the same word on what the page ignores.
+#[test]
+fn inserts_and_the_fx_unit_are_the_same_ops_on_the_page_and_in_the_arrangement() {
+    use djengine::session::action::DeckAction;
+    use djengine::session::arrangement::ArrangeOp;
+    let o = |pairs: Vec<(&str, JsonValue)>| JsonValue::Object(JsonObject::from_pairs(pairs));
+    // an arrangement op in the page's shape (a deck action other than a param is a `perform` with its deck taken out of the json)
+    let page_shape = |op: &ArrangeOp| -> JsonValue {
+        match op {
+            ArrangeOp::Deck(DeckAction::Param { deck, name, value }) => shape(&Op::Param { deck: deck.clone(), name: name.clone(), value: *value }),
+            ArrangeOp::Deck(a) => {
+                let mut j = a.json().as_object().cloned().unwrap();
+                let deck = j.remove("deck").and_then(|d| d.as_str().map(str::to_string)).unwrap_or_default();
+                shape(&Op::Perform { deck, json: JsonValue::Object(j) })
+            }
+            ArrangeOp::Live { method, params } => shape(&Op::Live { method: method.clone(), params: params.clone(), phrase: None }),
+            other => o(vec![("type", "other".into()), ("op", other.op().into())]),
+        }
+    };
+    let calls: Vec<(String, JsonValue)> = corpus().into_iter().filter(|(n, _)| n == "inserts" || n == "fx").collect();
+    assert!(calls.len() >= 25, "the insert and fx calls: {}", calls.len());
+    let mut bad = Vec::new();
+    for (noun, params) in &calls {
+        let m = map_call(noun, params);
+        let mut page: Vec<JsonValue> = m.ops.iter().map(shape).collect();
+        if m.ignored.is_some() {
+            page.extend(browser::booth_op(noun, params).as_ref().map(shape));
+        }
+        let (ops, ignored) = djhost::beatscript_render::page_ops(noun, params);
+        let ours: Vec<JsonValue> = ops.iter().map(page_shape).collect();
+        let (a, b) = (JsonValue::Array(page).canonical_js(), JsonValue::Array(ours).canonical_js());
+        if a != b || ignored != m.ignored.is_some() {
+            bad.push(format!("{noun} {}\n  page:        {a} ignored {:?}\n  arrangement: {b} ignored {ignored}", params.canonical_js(), m.ignored));
+        }
+    }
+    assert!(bad.is_empty(), "{} of {} calls differ:\n{}", bad.len(), calls.len(), bad.join("\n"));
+}

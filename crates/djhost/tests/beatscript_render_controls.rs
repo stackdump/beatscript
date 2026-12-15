@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use djengine::json::JsonValue;
 use djengine::session::action::DeckAction;
 use djengine::session::arrangement::{ArrangeOp, Arrangement};
-use djhost::beatscript_render::{arrangement, arrangement_report, runtime_controls, SAMPLE_BEATS};
+use djhost::beatscript_render::{arrangement, arrangement_report, runtime_controls, PAGE_VIA, SAMPLE_BEATS};
 use djhost::deck::offline::{render_arrangement, ArrangeRenderOptions};
 use djlive::compile::Compiled;
 use djlive::env::Env;
@@ -582,31 +582,50 @@ fn the_lines_with_no_op_are_counted_and_named() {
         "  master: filter lp 300 -> 2k over 4 bars\n  deck A: filter hp 400\n  master: reverb 0.2\n  deck B: delay 0.3 -> 0.5 over 2 bars\n  master: crush 0.1\n  at bar 2: move bass_swap on B\n  do vocoder set mix=0.5\n  deck A: sync\n  deck A: level 0.5\n  master: level lfo sine 1 bar center=0.7 depth=0.1\n",
     );
     let l = left_out(&src);
-    assert_eq!(l.count(), 8, "{l:?}");
+    // the inserts (the filters, the reverb, the delay, the crush) are in the arrangement as the page's engine ops since
+    // fix/render-master-bus (`beatscript_render::page_ops`): a move, a vocoder call and a sync are what it still has no op for
+    assert_eq!(l.count(), 3, "{l:?}");
     let k = l.kinds();
-    assert_eq!(k.get("filter"), Some(&2), "{k:?}");
-    assert_eq!((k.get("reverb"), k.get("delay"), k.get("crush"), k.get("move")), (Some(&1), Some(&1), Some(&1), Some(&1)), "{k:?}");
-    assert_eq!(k.get("vocoder"), Some(&1), "{k:?}");
-    assert_eq!(k.get("deck sync"), Some(&1), "{k:?}");
+    assert_eq!((k.get("move"), k.get("vocoder"), k.get("deck sync")), (Some(&1), Some(&1), Some(&1)), "{k:?}");
+    for kind in ["filter", "reverb", "delay", "crush"] {
+        assert_eq!(k.get(kind), None, "{kind} is carried: {k:?}");
+    }
     // the lines carried are not in the list; the others are named by line and text
-    assert!(l.lines.iter().all(|x| !x.text.contains("level")), "{l:?}");
-    assert_eq!((l.lines[0].line, l.lines[0].text.as_str()), (5, "master: filter lp 300 -> 2k over 4 bars"));
+    assert!(l.lines.iter().all(|x| !x.text.contains("level") && !x.text.starts_with("master:")), "{l:?}");
+    assert_eq!((l.lines[0].line, l.lines[0].text.as_str()), (10, "at bar 2: move bass_swap on B"));
     let note = l.note();
-    assert!(note.starts_with("not in this render: 8 control lines (") && note.contains("filter x2") && note.contains("line 5 `master: filter lp 300 -> 2k over 4 bars`") && note.ends_with("5 more"), "{note}");
+    assert!(note.starts_with("not in this render: 3 control lines (") && note.contains("move x1") && note.contains("line 10 `at bar 2: move bass_swap on B`") && !note.ends_with("more"), "{note}");
     // the JSON says the same
     let j = l.to_json();
-    assert_eq!(j.get("count").and_then(JsonValue::as_f64), Some(8.0));
-    assert_eq!(j.get("kinds").and_then(|k| k.get("filter")).and_then(JsonValue::as_f64), Some(2.0));
-    assert_eq!(j.get("lines").and_then(JsonValue::as_array).map(Vec::len), Some(8));
+    assert_eq!(j.get("count").and_then(JsonValue::as_f64), Some(3.0));
+    assert_eq!(j.get("kinds").and_then(|k| k.get("move")).and_then(JsonValue::as_f64), Some(1.0));
+    assert_eq!(j.get("lines").and_then(JsonValue::as_array).map(Vec::len), Some(3));
+    // and the inserts are in the arrangement, the page's way, the engine taking every one
+    let c = compile(&src);
+    let (a, beats) = arr_of(&c);
+    let page: Vec<String> = a.events.iter().filter(|e| e.via == PAGE_VIA).map(|e| e.op.json().canonical_js()).collect();
+    for needle in ["filter.sweep", r#""name":"reverbWet""#, "delay", "crush-bits"] {
+        assert!(page.iter().any(|j| j.contains(needle)), "{needle}: {page:?}");
+    }
+    let r = render_arrangement(&a, ArrangeRenderOptions { sample_rate: 8000.0, beats: Some(beats), ..Default::default() });
+    assert!(r.refused.is_empty(), "{:?}", r.refused);
 }
 
 #[test]
 fn a_program_the_render_carries_whole_says_nothing_and_a_line_a_def_copies_counts_once() {
     assert!(left_out(&song(4, "  deck A: level 0 -> 1 over 2 bars\n  master: level 0.9\n  at bar 1 for 2 beats: deck B: mute\n")).is_empty());
-    let src = "tempo 120\ndef sweep() {\n  master: filter lp 300\n}\nsection one 8 bars {\n  deck A: kick x ~ x ~\n  at bar 1: sweep()\n  at bar 3: sweep()\n  at bar 5: sweep()\n}\narrange one\n";
+    // (a filter is carried since fix/render-master-bus: a vocoder call is what a def copies here)
+    let src = "tempo 120\ndef vox() {\n  do vocoder set mix=0.5\n}\nsection one 8 bars {\n  deck A: kick x ~ x ~\n  at bar 1: vox()\n  at bar 3: vox()\n  at bar 5: vox()\n}\narrange one\n";
     let l = left_out(src);
     assert_eq!(l.count(), 1, "{l:?}");
-    assert_eq!(l.lines[0].text, "master: filter lp 300");
+    assert_eq!(l.lines[0].text, "do vocoder set mix=0.5");
+    // and a filter in a def is carried at each copy's beat
+    let src = "tempo 120\ndef sweep() {\n  master: filter lp 300\n}\nsection one 8 bars {\n  deck A: kick x ~ x ~\n  at bar 1: sweep()\n  at bar 3: sweep()\n  at bar 5: sweep()\n}\narrange one\n";
+    assert!(left_out(src).is_empty());
+    let (a, _) = arr_of(&compile(src));
+    // (switched on once: a switch is not sent again at the value it has, as engine.js sends it; the cutoff the same)
+    let at: Vec<f64> = a.events.iter().filter(|e| e.via == PAGE_VIA && e.op.json().canonical_js().contains(r#""effect":"filter""#)).map(|e| e.at).collect();
+    assert_eq!(at, vec![4.0]);
 }
 
 #[test]
@@ -620,9 +639,10 @@ fn a_performed_line_is_read_at_one_half_and_a_false_guard_is_no_line_left_out() 
     assert_eq!(v[0], (4.0, 0.5));
     assert!(near(v.last().unwrap().1, 0.5) && v.last().unwrap().0 == 12.0, "{:?}", v.last());
     assert!(knob(&m, "B volume").is_empty(), "knob(1) < 1/2 is false at 1/2");
+    // the filter of it is in too, the page's way, at its value with the knob at 1/2 (200 + 3900 Hz), since fix/render-master-bus
     let l = arrangement_report(&c).2;
-    assert_eq!(l.count(), 1, "{l:?}");
-    assert_eq!(l.kinds().get("filter"), Some(&1));
+    assert!(l.is_empty(), "{l:?}");
+    assert!(a.events.iter().any(|e| e.via == PAGE_VIA && e.at == 12.0 && e.op.json().canonical_js().contains("filter.sweep")), "the filter at bar 3");
 }
 
 #[test]
@@ -640,7 +660,7 @@ fn a_ramp_in_a_def_called_from_a_repeat_is_in_the_render_at_each_copys_beat() {
 // ---------------------------------------------------------------------------------------------------------------------
 
 #[test]
-fn the_example_renders_its_fade_its_tremolo_its_crossfader_and_its_hold_and_names_its_filter() {
+fn the_example_renders_its_fade_its_tremolo_its_crossfader_its_hold_and_its_filter() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/beatscript/render-controls.beatscript");
     let src = std::fs::read_to_string(&path).unwrap();
     let c = compile(&src);
@@ -662,10 +682,10 @@ fn the_example_renders_its_fade_its_tremolo_its_crossfader_and_its_hold_and_name
     assert_eq!((xf.first().copied(), xf.last().copied()), (Some((44.0, 0.5)), Some((52.0, 0.7))));
     // the mute is on at bar 6 of the groove (beat 56) and off two beats later
     assert_eq!(knob(&m, "A mute"), vec![(56.0, 1.0), (58.0, 0.0)]);
-    // the filter is an insert: the render says it is not there
+    // the filter is an insert: in the arrangement as the page's engine ops (fix/render-master-bus), swept, and no line left out
     let left = arrangement_report(&c).2;
-    assert_eq!(left.count(), 1, "{left:?}");
-    assert_eq!((left.lines[0].kind.as_str(), left.lines[0].text.as_str()), ("filter", "master: filter lp 400 -> 8k over 4 bars"));
+    assert!(left.is_empty(), "{left:?}");
+    assert!(a.events.iter().filter(|e| e.via == PAGE_VIA && e.op.json().canonical_js().contains("filter.sweep")).count() > 8, "the sweep");
     // the engine takes every event of it
     let r = render_arrangement(&a, ArrangeRenderOptions { sample_rate: 8000.0, beats: Some(beats), ..Default::default() });
     assert!(r.refused.is_empty(), "{:?}", r.refused);
@@ -691,13 +711,13 @@ fn a_do_line_to_the_mixer_or_a_deck_is_carried_like_the_line_that_says_the_same_
 }
 
 #[test]
-fn a_ramp_and_a_mute_from_an_imported_def_are_in_the_render_and_a_filter_from_one_is_listed_at_its_calls() {
+fn a_ramp_a_mute_and_a_filter_from_an_imported_def_are_in_the_render_and_a_vocoder_line_from_one_is_listed_at_its_calls() {
     let dir = std::env::temp_dir().join(format!("btw-render-import-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let store = djhost::live_store::LiveStore::new(&dir);
-    store.save("fades", "def swell(a, b) {\n  deck A: level $a -> $b over 2 bars\n}\ndef blip() {\n  for 2 beats: deck B: mute\n}\ndef sweep() {\n  master: filter lp 300\n}\n").unwrap();
+    store.save("fades", "def swell(a, b) {\n  deck A: level $a -> $b over 2 bars\n}\ndef blip() {\n  for 2 beats: deck B: mute\n}\ndef sweep() {\n  master: filter lp 300\n}\ndef vox() {\n  do vocoder set mix=0.5\n}\n").unwrap();
     let be = djhost::beatscript_env::BeatscriptEnv::new(Some(&store));
-    let src = "import \"fades\"\nsection one 8 bars {\n  deck A: kick x ~ x ~\n  deck B: bass c2\n  at bar 1: swell(0.2, 0.8)\n  at bar 4: blip()\n  at bar 5: sweep()\n  at bar 6: sweep()\n}\narrange one\n";
+    let src = "import \"fades\"\nsection one 8 bars {\n  deck A: kick x ~ x ~\n  deck B: bass c2\n  at bar 1: swell(0.2, 0.8)\n  at bar 4: blip()\n  at bar 5: sweep()\n  at bar 6: sweep()\n  at bar 7: vox()\n  at bar 8: vox()\n}\narrange one\n";
     let check = djlive::compile::check_with(src, &be.env());
     let c = check.compiled.unwrap_or_else(|| panic!("{}", djlive::diag::render_all(&check.diagnostics, src)));
     let (a, _) = arr_of(&c);
@@ -705,11 +725,15 @@ fn a_ramp_and_a_mute_from_an_imported_def_are_in_the_render_and_a_filter_from_on
     let fade = knob(&m, "A volume");
     assert_eq!((fade.first().copied(), fade.last().copied()), (Some((4.0, 0.2)), Some((12.0, 0.8))));
     assert_eq!(knob(&m, "B mute"), vec![(16.0, 1.0), (18.0, 0.0)]);
-    // the filter is in an imported def that is called twice: the import has no line of its own here, so each call is the line, named by the call
+    // the filter from the imported def is in the render from its first call's bar (fix/render-master-bus; the second call sets
+    // what is set, so nothing is sent again)
+    let at: Vec<f64> = a.events.iter().filter(|e| e.via == PAGE_VIA && e.op.json().canonical_js().contains("filter")).map(|e| e.at).collect();
+    assert!(!at.is_empty() && at.iter().all(|b| *b == 20.0), "{at:?}");
+    // a vocoder line in an imported def that is called twice: the import has no line of its own here, so each call is the line, named by the call
     let left = arrangement_report(&c).2;
     assert_eq!(left.count(), 2, "{left:?}");
-    assert_eq!((left.lines[0].line, left.lines[0].kind.as_str(), left.lines[0].text.as_str()), (7, "filter", "at bar 5: sweep(): master: filter lp 300"));
-    assert_eq!((left.lines[1].line, left.lines[1].text.as_str()), (8, "at bar 6: sweep(): master: filter lp 300"));
+    assert_eq!((left.lines[0].line, left.lines[0].kind.as_str(), left.lines[0].text.as_str()), (9, "vocoder", "at bar 7: vox(): do vocoder set mix=0.5"));
+    assert_eq!((left.lines[1].line, left.lines[1].text.as_str()), (10, "at bar 8: vox(): do vocoder set mix=0.5"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -3,6 +3,26 @@
 
 ## Unreleased
 
+### The booth's arrangement render hears the master's filter, resonance, reverb and drive (2026-12-15)
+- **What was wrong.** `djhost::beatscript_render::arrangement` (what `render_arrangement` plays: the booth_render example,
+  `beatscript test`'s level asserts, beatscript-round's offline render, an arrangement exported to the desktop) had no op for
+  an insert or the FX unit, so `master: filter ...`, `master: resonance`, `master: reverb`, `master: drive` and a deck's
+  filter, delay, reverb or crush were silent in it (named in `NotInRender`, not heard). A seeded@7 song lost its sweeps and
+  reverb and read 0.9 to 3.1 LU hotter than beatscript.app, hard on the -1 dBTP limiter.
+- **Now** those lines are in the arrangement as the very engine ops the page sends for them (`beatscript_render::page_ops`,
+  engine-calls.js `mapCall` and `browser.rs` line for line: the `inserts` live op for the filter's switch, sweep and
+  resonance, each deck's `reverbWet` for a reverb's mix, `masterFx crush-bits` for the master's crush, the FX unit's `fx
+  drive`; what the page ignores, the booth's way, the insert on the strip's chain), on the beats `beatscript render` plays
+  them, a knob not sent again at the value it has. They are marked `via: btw.page`; the desktop's `render` / `render_with`
+  (clips, renders with the control net) skips them, since its net already plays those lines. `beatscript render` (the
+  site's path) is unchanged, byte for byte.
+- **Measured** (gir, djrust 0d89222, 48 kHz, the ten seeded@7 standard songs from val run 1a53a6a0): the booth's render is
+  within 0.12 LU of `beatscript render` on all ten (was 0.9 to 3.1 LU hot), true peak within 0.53 dB (was pinned at -1.05
+  dBTP). Tests: `the_booths_render_hears_the_masters_filter_and_reverb_and_measures_as_the_site` (render_inproc, fails
+  before: the render with the lines was the render without them, -12.04 vs the site's -16.36 LUFS),
+  `inserts_and_the_fx_unit_are_the_same_ops_on_the_page_and_in_the_arrangement` (browser_calls), and djhost's
+  `the_masters_filter_reverb_and_drive_are_in_the_arrangement`, `the_page_ops_of_an_insert_the_page_ignores_are_the_booths`.
+
 ### The master bus: `master: trim`, `comp`, `loudness`, `limit`; the limiter on at -1 dBTP everywhere (2026-12-14)
 - **Four master lines**, all optional: `master: trim +2db` (a clean gain, -12 to +12 dB, ramped without zipper noise),
   `master: comp 0.5` (a glue compressor, 0 to 1, `on` = 0.5, `off`: about 2:1, slow attack, automatic release, a few dB at
