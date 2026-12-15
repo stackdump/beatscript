@@ -422,3 +422,50 @@ fn draft_reads_the_receipt_off_the_line() {
     let other = Audio { sha256: "f".repeat(64), ..a };
     assert_eq!(code(draft(&program(&sha(&audio)), other, "likstatik", "t", "rev1", 1 << 16)), "pin_mismatch");
 }
+
+// ---------- the full call (program source, crop, steps, shift, voice, gate) ----------
+
+/// The full call: a remix of a stored program (the public example CID), with every param the line can say.
+fn full_call(take_sha: &str) -> String {
+    format!("#! beatscript 2\nuse restricted\ntempo 140\nkey am\nsample dark from ace remix program z4EBG9j37QBGtpgBbGG2nLFDQ3nvwq1FdePDEjcZDiSLtHVbRVy \"dark acid techno, minor key, 303 acid lines, four-to-the-floor, driving, hypnotic, 140 bpm, A minor\" crop=0..420 gate=key+tempo seed=2088584737 shift=1 steps=8 strength=0.5 voice=none pin=\"sha256:{take_sha}\"\nsection cover 105 bars {{\n  row: clip dark\n}}\narrange cover\n")
+}
+
+#[test]
+fn the_full_call_is_read_off_the_line_and_held_to_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = store(dir.path());
+    let audio = wav(13);
+    let au = Audio { sha256: sha(&audio), bytes: audio.len() as u64, mime: "audio/wav".into(), seconds: Some(180.0) };
+    let v = draft(&full_call(&au.sha256), au, "likstatik", "Dark cover", "9e6612e9dd24e81d", 1 << 16).unwrap();
+    let r = &v["bundle"]["receipt"];
+    assert_eq!(r["source"], json!({"program": "z4EBG9j37QBGtpgBbGG2nLFDQ3nvwq1FdePDEjcZDiSLtHVbRVy"}));
+    assert_eq!(r["crop"], json!([0, 420]));
+    assert_eq!(r["steps"], 8);
+    assert_eq!(r["shift"], 1.0);
+    assert_eq!(r["voice"], "none");
+    assert_eq!(r["gate"], "key+tempo");
+    let mut good: Bundle = serde_json::from_value(v["bundle"].clone()).unwrap();
+    good.signed_at = NOW;
+    good.receipt.round = Some(0);
+    good.receipt.take = Some(0);
+    good.receipt.take_seed = Some(2088584737);
+    // a source the site does not hold rests on the artist's declaration
+    let (s, ans) = a.publish(&envelope(&artist_key(), &good), NOW).unwrap();
+    assert_eq!(s, 201, "{ans}");
+    let tamper = |f: &dyn Fn(&mut Bundle)| {
+        let mut b = good.clone();
+        b.signed_at = NOW + 1;
+        f(&mut b);
+        code(a.publish(&envelope(&artist_key(), &b), NOW))
+    };
+    assert_eq!(tamper(&|b| b.receipt.crop = Some([0, 400])), "receipt_mismatch");
+    assert_eq!(tamper(&|b| b.receipt.steps = Some(50)), "receipt_mismatch");
+    assert_eq!(tamper(&|b| b.receipt.shift = Some(3.0)), "receipt_mismatch");
+    assert_eq!(tamper(&|b| b.receipt.voice = Some("female".into())), "receipt_mismatch");
+    assert_eq!(tamper(&|b| b.receipt.gate = Some("key".into())), "receipt_mismatch");
+    assert_eq!(tamper(&|b| b.receipt.gate = None), "receipt_mismatch");
+    assert_eq!(tamper(&|b| b.receipt.source = Some(json!({"section": "cover"}))), "receipt_mismatch");
+    // the program still says `use restricted` and the share path still refuses to store it
+    let rep = crate::store::check(&full_call(&sha(&audio)));
+    assert_eq!(rep["restricted"], true, "{rep}");
+}
