@@ -1010,6 +1010,16 @@
 <https://beatscript.app/ontology/concept/glue-compressor>	<http://www.w3.org/2004/02/skos/core#definition>	"A gentle compressor on a whole mix that ties its parts together without being heard working: a low ratio (about 2:1), a slow attack, an automatic release and a few dB of reduction at most. On the master bus, 0 (off) to 1. master: comp 0.5"@en
 <https://beatscript.app/ontology/concept/glue-compressor>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"glue compressor"@en
 <https://beatscript.app/ontology/concept/glue-compressor>	<https://beatscript.app/ontology/ns#status>	"stable"
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#GrammarProduction>
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<http://www.w3.org/2004/02/skos/core#definition>	"The ace_gate production of BeatScript's grammar (gate=key+tempo: a take plays only when its measured key and tempo match)."@en
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"ace_gate"@en
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<https://beatscript.app/ontology/ns#ebnf>	"NAME \"+\" NAME"
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<https://beatscript.app/ontology/ns#grammarSection>	"Radio: stations"@en
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<https://beatscript.app/ontology/ns#status>	"stable"
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<https://beatscript.app/ontology/ns#usesKeyword>	<https://beatscript.app/ontology/concept/keyword-symbol-plus>
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<https://beatscript.app/ontology/ns#usesToken>	<https://beatscript.app/ontology/concept/token-name>
+<https://beatscript.app/ontology/concept/grammar-ace-gate>	<https://beatscript.app/ontology/ns#writtenAs>	"ace_gate"
 <https://beatscript.app/ontology/concept/grammar-ace-mode>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
 <https://beatscript.app/ontology/concept/grammar-ace-mode>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#GrammarProduction>
 <https://beatscript.app/ontology/concept/grammar-ace-mode>	<http://www.w3.org/2004/02/skos/core#definition>	"The ace_mode production of BeatScript's grammar."@en
@@ -1027,13 +1037,16 @@
 <https://beatscript.app/ontology/concept/grammar-ace-mode>	<https://beatscript.app/ontology/ns#writtenAs>	"ace_mode"
 <https://beatscript.app/ontology/concept/grammar-ace-src>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
 <https://beatscript.app/ontology/concept/grammar-ace-src>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#GrammarProduction>
-<https://beatscript.app/ontology/concept/grammar-ace-src>	<http://www.w3.org/2004/02/skos/core#definition>	"The ace_src production of BeatScript's grammar."@en
+<https://beatscript.app/ontology/concept/grammar-ace-src>	<http://www.w3.org/2004/02/skos/core#definition>	"The ace_src production of BeatScript's grammar (a sample, a section or a deck of this program; a stored program by its CID; a seeded generator's track: remix gen@7 acid seed=42 [booth])."@en
 <https://beatscript.app/ontology/concept/grammar-ace-src>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"ace_src"@en
-<https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#ebnf>	"NAME | \"section\" NAME | \"deck\" NAME"
+<https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#ebnf>	"NAME | \"section\" NAME | \"deck\" NAME | \"program\" CID | gen"
 <https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#grammarSection>	"Radio: stations"@en
 <https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#status>	"stable"
 <https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#usesKeyword>	<https://beatscript.app/ontology/concept/keyword-deck>
+<https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#usesKeyword>	<https://beatscript.app/ontology/concept/keyword-program>
 <https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#usesKeyword>	<https://beatscript.app/ontology/concept/keyword-section>
+<https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#usesProduction>	<https://beatscript.app/ontology/concept/grammar-gen>
+<https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#usesToken>	<https://beatscript.app/ontology/concept/token-cid>
 <https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#usesToken>	<https://beatscript.app/ontology/concept/token-name>
 <https://beatscript.app/ontology/concept/grammar-ace-src>	<https://beatscript.app/ontology/ns#writtenAs>	"ace_src"
 <https://beatscript.app/ontology/concept/grammar-action>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
@@ -2692,7 +2705,7 @@
 <https://beatscript.app/ontology/concept/grammar-sample>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#GrammarProduction>
 <https://beatscript.app/ontology/concept/grammar-sample>	<http://www.w3.org/2004/02/skos/core#definition>	"The sample production of BeatScript's grammar (restricted sounds: a local file, an Apple Loop by its hash; spoken: seed= voice= (ext-say.md); ext-ace.md [booth])."@en
 <https://beatscript.app/ontology/concept/grammar-sample>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"sample"@en
-<https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#ebnf>	"\"sample\" NAME \"from\" STRING [ \"license\" license ] [ \"else\" NAME ] | \"loop\" STRING \"as\" NAME [ \"else\" NAME ] | \"sample\" NAME \"from\" \"say\" STRING { NAME \"=\" ( INT | NAME ) } | \"sample\" NAME \"from\" \"ace\" ( ace_mode ace_src [ STRING ] | STRING ) { NAME \"=\" ( STRING | INT | DECIMAL | INT \"..\" INT | NAME ) } [ \"else\" NAME ]"
+<https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#ebnf>	"\"sample\" NAME \"from\" STRING [ \"license\" license ] [ \"else\" NAME ] | \"loop\" STRING \"as\" NAME [ \"else\" NAME ] | \"sample\" NAME \"from\" \"say\" STRING { NAME \"=\" ( INT | NAME ) } | \"sample\" NAME \"from\" \"ace\" ( ace_mode ace_src [ STRING ] | STRING ) { NAME \"=\" ( STRING | INT | DECIMAL | INT \"..\" INT | NAME | ace_gate ) } [ \"else\" NAME ]"
 <https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#grammarSection>	"Radio: stations"@en
 <https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#hostOnly>	"true"^^<http://www.w3.org/2001/XMLSchema#boolean>
 <https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#status>	"stable"
@@ -2706,6 +2719,7 @@
 <https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#usesKeyword>	<https://beatscript.app/ontology/concept/keyword-say>
 <https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#usesKeyword>	<https://beatscript.app/ontology/concept/keyword-symbol-equals>
 <https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#usesKeyword>	<https://beatscript.app/ontology/concept/keyword-symbol-range>
+<https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#usesProduction>	<https://beatscript.app/ontology/concept/grammar-ace-gate>
 <https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#usesProduction>	<https://beatscript.app/ontology/concept/grammar-ace-mode>
 <https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#usesProduction>	<https://beatscript.app/ontology/concept/grammar-ace-src>
 <https://beatscript.app/ontology/concept/grammar-sample>	<https://beatscript.app/ontology/ns#usesProduction>	<https://beatscript.app/ontology/concept/grammar-license>
@@ -4274,6 +4288,12 @@
 <https://beatscript.app/ontology/concept/keyword-play>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"play"@en
 <https://beatscript.app/ontology/concept/keyword-play>	<https://beatscript.app/ontology/ns#keywordText>	"play"
 <https://beatscript.app/ontology/concept/keyword-play>	<https://beatscript.app/ontology/ns#status>	"stable"
+<https://beatscript.app/ontology/concept/keyword-program>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
+<https://beatscript.app/ontology/concept/keyword-program>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#Keyword>
+<https://beatscript.app/ontology/concept/keyword-program>	<http://www.w3.org/2004/02/skos/core#definition>	"The keyword program of BeatScript, written in: ace_src."@en
+<https://beatscript.app/ontology/concept/keyword-program>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"program"@en
+<https://beatscript.app/ontology/concept/keyword-program>	<https://beatscript.app/ontology/ns#keywordText>	"program"
+<https://beatscript.app/ontology/concept/keyword-program>	<https://beatscript.app/ontology/ns#status>	"stable"
 <https://beatscript.app/ontology/concept/keyword-queue>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
 <https://beatscript.app/ontology/concept/keyword-queue>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#Keyword>
 <https://beatscript.app/ontology/concept/keyword-queue>	<http://www.w3.org/2004/02/skos/core#definition>	"The keyword queue of BeatScript, written in: engine."@en
@@ -4696,7 +4716,7 @@
 <https://beatscript.app/ontology/concept/keyword-symbol-plus-minus>	<https://beatscript.app/ontology/ns#status>	"stable"
 <https://beatscript.app/ontology/concept/keyword-symbol-plus>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
 <https://beatscript.app/ontology/concept/keyword-symbol-plus>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#Keyword>
-<https://beatscript.app/ontology/concept/keyword-symbol-plus>	<http://www.w3.org/2004/02/skos/core#definition>	"The keyword + of BeatScript, written in: csum, levelexpr, lop, stems, step, sum."@en
+<https://beatscript.app/ontology/concept/keyword-symbol-plus>	<http://www.w3.org/2004/02/skos/core#definition>	"The keyword + of BeatScript, written in: ace_gate, csum, levelexpr, lop, stems, step, sum."@en
 <https://beatscript.app/ontology/concept/keyword-symbol-plus>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"+"@en
 <https://beatscript.app/ontology/concept/keyword-symbol-plus>	<https://beatscript.app/ontology/ns#keywordText>	"+"
 <https://beatscript.app/ontology/concept/keyword-symbol-plus>	<https://beatscript.app/ontology/ns#status>	"stable"
@@ -7495,7 +7515,7 @@
 <https://beatscript.app/ontology/concept/token-chord>	<https://beatscript.app/ontology/ns#writtenAs>	"CHORD"
 <https://beatscript.app/ontology/concept/token-cid>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
 <https://beatscript.app/ontology/concept/token-cid>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#TokenClass>
-<https://beatscript.app/ontology/concept/token-cid>	<http://www.w3.org/2004/02/skos/core#definition>	"The lexer's CID token, used in: stored, track."@en
+<https://beatscript.app/ontology/concept/token-cid>	<http://www.w3.org/2004/02/skos/core#definition>	"The lexer's CID token, used in: ace_src, stored, track."@en
 <https://beatscript.app/ontology/concept/token-cid>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"CID"@en
 <https://beatscript.app/ontology/concept/token-cid>	<https://beatscript.app/ontology/ns#status>	"stable"
 <https://beatscript.app/ontology/concept/token-cid>	<https://beatscript.app/ontology/ns#writtenAs>	"CID"
@@ -7555,7 +7575,7 @@
 <https://beatscript.app/ontology/concept/token-macro>	<https://beatscript.app/ontology/ns#writtenAs>	"MACRO"
 <https://beatscript.app/ontology/concept/token-name>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<http://www.w3.org/2004/02/skos/core#Concept>
 <https://beatscript.app/ontology/concept/token-name>	<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>	<https://beatscript.app/ontology/ns#TokenClass>
-<https://beatscript.app/ontology/concept/token-name>	<http://www.w3.org/2004/02/skos/core#definition>	"The lexer's NAME token, used in: SPEC, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, play, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire."@en
+<https://beatscript.app/ontology/concept/token-name>	<http://www.w3.org/2004/02/skos/core#definition>	"The lexer's NAME token, used in: SPEC, ace_gate, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, play, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire."@en
 <https://beatscript.app/ontology/concept/token-name>	<http://www.w3.org/2004/02/skos/core#prefLabel>	"NAME"@en
 <https://beatscript.app/ontology/concept/token-name>	<https://beatscript.app/ontology/ns#status>	"stable"
 <https://beatscript.app/ontology/concept/token-name>	<https://beatscript.app/ontology/ns#writtenAs>	"NAME"

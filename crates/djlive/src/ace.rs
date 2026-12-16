@@ -21,7 +21,7 @@ use djengine::json::{JsonObject, JsonValue};
 /// The modes after `ace` (none: `make`, from the prompt alone). Each but `make` names a source.
 pub const MODES: [&str; 7] = ["remix", "repaint", "retake", "rewrite", "lego", "complete", "extract"];
 /// The params with a number, range or word value.
-pub const PARAMS: [&str; 12] = ["ask", "bars", "cap", "every", "key", "range", "seed", "stem", "strength", "swap", "take", "takes"];
+pub const PARAMS: [&str; 17] = ["ask", "bars", "cap", "crop", "every", "gate", "key", "range", "seed", "shift", "stem", "steps", "strength", "swap", "take", "takes", "voice"];
 /// The params whose value is quoted.
 pub const STRING_PARAMS: [&str; 2] = ["lyrics", "pin"];
 /// The stems `lego`, `complete` and `extract` name (ACE-Step's track names).
@@ -43,6 +43,16 @@ pub const MAX_SECONDS: f64 = 240.0;
 pub const MAX_RANGE_BAR: u32 = 256;
 /// The bars a phrase is (`swap=phrase`).
 pub const PHRASE_BARS: u32 = 8;
+/// `steps=`: the sampler's steps, 1 to this (the worker's default, turbo's 8, when it is not said).
+pub const MAX_STEPS: u32 = 100;
+/// `shift=`: the timestep shift, 0 to this (the worker's default, 1.0, when it is not said).
+pub const MAX_SHIFT: f64 = 10.0;
+/// `voice=`: who sings; `none` is instrumental.
+pub const VOICES: [&str; 4] = ["none", "male", "female", "duet"];
+/// `gate=`: what a take must match to play: its measured key, its tempo, or both (`key+tempo`).
+pub const GATES: [&str; 3] = ["key", "tempo", "key+tempo"];
+/// `crop=A..B` ends at most at this beat of its source (256 bars of 4).
+pub const MAX_CROP_BEAT: u32 = 1024;
 /// What a line says on every host that is not the desktop booth.
 pub const NOT_HERE: &str = "`ace` needs the desktop booth";
 
@@ -55,6 +65,11 @@ pub enum Source {
     Section(String),
     /// What a deck holds when the program is evaluated (by its content address).
     Deck(String),
+    /// A stored program, by its CID: the booth finds its text among the programs it keeps and renders it headless.
+    Program(String),
+    /// A track of the seeded generator: the call as its canonical text says it (`gen@7 acid seed=42`). The booth generates the
+    /// program (fitted to this program's key and tempo, as any call is) and renders it headless.
+    Gen(String),
 }
 
 impl Source {
@@ -63,6 +78,8 @@ impl Source {
             Source::Sample(n) => ("sample", n),
             Source::Section(n) => ("section", n),
             Source::Deck(n) => ("deck", n),
+            Source::Program(n) => ("program", n),
+            Source::Gen(n) => ("gen", n),
         };
         JsonValue::Object(JsonObject::from_pairs([(k, JsonValue::str(v.clone()))]))
     }
@@ -102,6 +119,17 @@ pub struct AceClip {
     pub swap: &'static str,
     /// `pin="sha256:..."`: the kept file; nothing is made.
     pub pin: Option<String>,
+    /// `crop=A..B`: the beats of the source it is made from, `[from, to)` (not `make`).
+    pub crop: Option<(u32, u32)>,
+    /// `steps=`: the sampler's steps (None: the worker's default).
+    pub steps: Option<u32>,
+    /// `shift=`: the timestep shift (None: the worker's default).
+    pub shift: Option<f64>,
+    /// `voice=`: `none` (instrumental), `male`, `female` or `duet` (None: the worker reads the prompt).
+    pub voice: Option<&'static str>,
+    /// `gate=`: `key`, `tempo` or `key+tempo`: a take plays only when its measured key (the program's, or its relative) and tempo
+    /// (the program's, or half or double it) match. Not in the request: it chooses among takes, it makes no audio.
+    pub gate: Option<&'static str>,
     /// `else NAME`: the sample that plays while this one is not ready (None: silence).
     pub otherwise: Option<String>,
     /// The SHA-256 (hex) of the request ([`AceClip::request_doc`]).
@@ -119,6 +147,9 @@ impl AceClip {
             f.push(("bars", JsonValue::int(i64::from(b))));
         }
         f.push(("bpm", JsonValue::Number(self.bpm)));
+        if let Some((a, b)) = self.crop {
+            f.push(("crop", JsonValue::Array(vec![JsonValue::int(i64::from(a)), JsonValue::int(i64::from(b))])));
+        }
         f.push(("format", JsonValue::str("beatscript-ace/1")));
         f.push(("key", JsonValue::str(self.key.clone())));
         if let Some(l) = &self.lyrics {
@@ -132,16 +163,25 @@ impl AceClip {
             f.push(("range", JsonValue::Array(vec![JsonValue::int(i64::from(a)), JsonValue::int(i64::from(b))])));
         }
         f.push(("seed", JsonValue::int(self.seed as i64)));
+        if let Some(s) = self.shift {
+            f.push(("shift", JsonValue::Number(s)));
+        }
         if let Some(s) = &self.source {
             f.push(("source", s.json()));
         }
         if let Some(s) = self.stem {
             f.push(("stem", JsonValue::str(s)));
         }
+        if let Some(s) = self.steps {
+            f.push(("steps", JsonValue::int(i64::from(s))));
+        }
         if let Some(s) = self.strength {
             f.push(("strength", JsonValue::Number(s)));
         }
         f.push(("takes", JsonValue::int(i64::from(self.takes))));
+        if let Some(v) = self.voice {
+            f.push(("voice", JsonValue::str(v)));
+        }
         JsonValue::Object(JsonObject::from_pairs(f))
     }
 
@@ -169,6 +209,11 @@ impl AceClip {
             ("ask", self.ask.map_or(JsonValue::Null, |b| JsonValue::int(i64::from(b)))),
             ("swap", JsonValue::str(self.swap)),
             ("pin", opt_s(&self.pin)),
+            ("crop", self.crop.map_or(JsonValue::Null, |(a, b)| JsonValue::Array(vec![JsonValue::int(i64::from(a)), JsonValue::int(i64::from(b))]))),
+            ("steps", self.steps.map_or(JsonValue::Null, |b| JsonValue::int(i64::from(b)))),
+            ("shift", self.shift.map_or(JsonValue::Null, JsonValue::Number)),
+            ("voice", self.voice.map_or(JsonValue::Null, JsonValue::str)),
+            ("gate", self.gate.map_or(JsonValue::Null, JsonValue::str)),
             ("else", opt_s(&self.otherwise)),
             ("request", JsonValue::str(self.request.clone())),
         ]))
@@ -190,7 +235,30 @@ fn source_text(s: &AceSource) -> String {
         AceSource::Sample(w) => w.text.clone(),
         AceSource::Section(w) => format!("section {}", w.text),
         AceSource::Deck(w) => format!("deck {}", w.text),
+        AceSource::Program(w) => format!("program {}", w.text),
+        AceSource::Gen(w) => w.text.clone(),
     }
+}
+
+/// A `gate=` value as its canonical text says it (`key`, `tempo`, `key+tempo`; each once, key first), or None when it is not
+/// one.
+pub fn gate_word(text: &str) -> Option<&'static str> {
+    let words: Vec<&str> = text.split('+').collect();
+    if words.is_empty() || words.iter().any(|w| !matches!(*w, "key" | "tempo")) {
+        return None;
+    }
+    match (words.contains(&"key"), words.contains(&"tempo")) {
+        (true, true) => Some("key+tempo"),
+        (true, false) => Some("key"),
+        (false, true) => Some("tempo"),
+        _ => None,
+    }
+}
+
+/// The generator call an `ace` source word holds (the lexer's collapsed spelling), read again.
+pub fn gen_call(word: &str) -> Option<crate::gen::GenCall> {
+    let toks = crate::lex::lex(word).tokens;
+    crate::gen::runs(&toks).into_iter().next().and_then(|r| r.r.ok())
 }
 
 fn is_default(name: &str, v: &ParamValue) -> bool {
@@ -229,7 +297,15 @@ pub fn canonical(d: &AceDecl) -> String {
         if is_default(&p.name.text, &p.value) && said(&p.name.text) == 1 && (p.name.text != "cap" || said("every") > 0) {
             continue;
         }
-        items.push((p.name.text.clone(), crate::print::param(&Param { span: p.span, name: p.name.clone(), value: p.value.clone() })));
+        // `gate=tempo+key` and `gate=key+tempo` are one gate
+        let value = match &p.value {
+            ParamValue::Word(w) if p.name.text == "gate" => match gate_word(&w.text) {
+                Some(g) => ParamValue::Word(Word { text: g.to_string(), span: w.span }),
+                None => p.value.clone(),
+            },
+            v => v.clone(),
+        };
+        items.push((p.name.text.clone(), crate::print::param(&Param { span: p.span, name: p.name.clone(), value })));
     }
     for (k, v) in &d.strings {
         let text = if k.text == "lyrics" { canonical_lyrics(&v.text) } else { v.text.trim().to_string() };
@@ -273,6 +349,9 @@ pub fn clip(d: &AceDecl, span: crate::diag::Span, cx: &Context, diags: &mut Vec<
         Some(m) => MODES.iter().copied().find(|x| *x == m.text).unwrap_or("make"),
     };
     let here = |w: &Word| w.span;
+    let mut bad_source = false;
+    // a generator call's own `key=` (the key the track is generated in, and so the clip's)
+    let mut gen_key: Option<String> = None;
     // the source
     let source = match &d.source {
         None => None,
@@ -305,6 +384,40 @@ pub fn clip(d: &AceDecl, span: crate::diag::Span, cx: &Context, diags: &mut Vec<
             }
             Some(Source::Deck(w.text.clone()))
         }
+        Some(AceSource::Program(w)) => {
+            if !crate::stored::is_cid(&w.text) {
+                diags.push(Diagnostic::error(w.span, format!("`program {}`: a stored program is named by its CID", w.text)).found(format!("`{}`", w.text)).help("program z4EBG9jDzsE2UHZfL8A9ouKLU5vUJsgHC8nVaTE7sWjci7PCukZ   (`z` and 20 to 80 base58 characters)"));
+            }
+            Some(Source::Program(w.text.clone()))
+        }
+        Some(AceSource::Gen(w)) => match gen_call(&w.text) {
+            // a call that does not read was said where it was collapsed
+            None => {
+                bad_source = true;
+                None
+            }
+            Some(call) => {
+                if call.section.is_some() || call.part.is_some() {
+                    diags.push(Diagnostic::error(w.span, "a generated sample is made from the whole generated track: `crop=` picks the beats of it it hears").help(format!("{} crop=0..64", call.program_text())));
+                } else if let Some(g) = crate::gen::generator() {
+                    // where the generator is installed, its versions and genres are checked here; elsewhere the booth checks them
+                    if !g.versions().contains(&call.version) {
+                        let have: Vec<String> = g.versions().iter().map(|v| format!("gen@{v}")).collect();
+                        diags.push(Diagnostic::error(w.span, format!("this BeatScript has {}, not `gen@{}`", have.join(", "), call.version)));
+                    } else if !g.genres(call.version).contains(&call.genre) {
+                        let genres = g.genres(call.version);
+                        let mut e = Diagnostic::error(w.span, format!("`{}` is not a genre of {}@{}", call.genre, g.name(), call.version)).found(format!("`{}`", call.genre));
+                        e = match crate::parse::nearest(&call.genre, genres.iter().map(String::as_str)) {
+                            Some(n) => e.help(format!("did you mean `{n}`?")),
+                            None => e.help(format!("the genres: {}", genres.join(", "))),
+                        };
+                        diags.push(e);
+                    }
+                }
+                gen_key = call.key.clone();
+                Some(Source::Gen(call.program_text()))
+            }
+        },
     };
     // the prompt
     let prompt = d.prompt.as_ref().map(|p| p.text.trim().to_string());
@@ -357,6 +470,7 @@ pub fn clip(d: &AceDecl, span: crate::diag::Span, cx: &Context, diags: &mut Vec<
     }
     // the other params
     let (mut key, mut bars, mut seed, mut takes, mut take, mut strength, mut range, mut stem, mut every, mut cap, mut ask, mut swap) = (None, None, DEFAULT_SEED, 1u32, 0u32, None, None, None, None, None, None, "bar");
+    let (mut crop, mut steps, mut shift, mut voice, mut gate) = (None, None, None, None, None);
     for p in &d.params {
         let k = p.name.text.as_str();
         if seen.iter().any(|s| s == k) {
@@ -428,6 +542,32 @@ pub fn clip(d: &AceDecl, span: crate::diag::Span, cx: &Context, diags: &mut Vec<
                 ParamValue::Word(w) if w.text == "phrase" => swap = "phrase",
                 _ => diags.push(Diagnostic::error(p.span, "`swap=` is where a new take may come in: `bar` or `phrase`").expected(&["bar", "phrase"])),
             },
+            "crop" => match v {
+                ParamValue::Range(a, b) if a.value.is_finite() && b.value.is_finite() && a.value >= 0.0 && a.value.fract() == 0.0 && b.value.fract() == 0.0 && b.value > a.value && b.value <= f64::from(MAX_CROP_BEAT) => crop = Some((a.value as u32, b.value as u32)),
+                _ => diags.push(Diagnostic::error(p.span, format!("`crop=` is the beats of the source it is made from: whole beats from 0, the end after the start, at most {MAX_CROP_BEAT}")).help("crop=0..420")),
+            },
+            "steps" => match whole(v, 1.0, f64::from(MAX_STEPS)) {
+                Some(n) => steps = Some(n),
+                None => diags.push(Diagnostic::error(p.span, format!("`steps=` is the sampler's steps, 1 to {MAX_STEPS} (turbo makes good takes in 8)")).help("steps=8")),
+            },
+            "shift" => match v {
+                ParamValue::Num(n) if n.value.is_finite() && (0.0..=MAX_SHIFT).contains(&n.value) => shift = Some(n.value),
+                _ => diags.push(Diagnostic::error(p.span, format!("`shift=` is the timestep shift, 0 to {MAX_SHIFT}")).help("shift=1.0")),
+            },
+            "voice" => match v {
+                ParamValue::Word(w) => match VOICES.iter().copied().find(|x| *x == w.text) {
+                    Some(x) => voice = Some(x),
+                    None => diags.push(Diagnostic::error(w.span, format!("`voice={}`: who sings is none (instrumental), male, female or duet", w.text)).expected(&VOICES).found(format!("`{}`", w.text))),
+                },
+                _ => diags.push(Diagnostic::error(p.span, "`voice=` is none, male, female or duet").expected(&VOICES)),
+            },
+            "gate" => match v {
+                ParamValue::Word(w) => match gate_word(&w.text) {
+                    Some(g) => gate = Some(g),
+                    None => diags.push(Diagnostic::error(w.span, format!("`gate={}`: a take is gated on its key, its tempo or both", w.text)).expected(&GATES).found(format!("`{}`", w.text)).help("gate=key+tempo")),
+                },
+                _ => diags.push(Diagnostic::error(p.span, "`gate=` is key, tempo or key+tempo").expected(&GATES)),
+            },
             _ => diags.push(param_error(&p.name)),
         }
     }
@@ -444,6 +584,17 @@ pub fn clip(d: &AceDecl, span: crate::diag::Span, cx: &Context, diags: &mut Vec<
     allow("range", mode == "repaint", diags);
     allow("stem", matches!(mode, "lego" | "complete" | "extract"), diags);
     allow("lyrics", mode != "extract", diags);
+    allow("crop", mode != "make", diags);
+    allow("voice", mode != "extract", diags);
+    // a generator call's track is in the call's key (the program's, when it says none): its `key=` says it
+    if gen_key.is_some() || matches!(d.source, Some(AceSource::Gen(_))) {
+        if let Some(sp) = d.params.iter().find(|p| p.name.text == "key").map(|p| p.span) {
+            diags.push(Diagnostic::error(sp, "a generated sample made from a generator call is in the call's key: say `key=` on the call").help("remix gen@7 acid seed=42 key=am \"darker\""));
+        }
+    }
+    if voice == Some("none") && d.strings.iter().any(|(k, _)| k.text == "lyrics") {
+        diags.push(Diagnostic::error(d.strings.iter().find(|(k, _)| k.text == "lyrics").map_or(d.name.span, |(k, _)| k.span), "`voice=none` is instrumental: it sings no lyrics").help("drop `lyrics=`, or say who sings: voice=male"));
+    }
     if mode == "repaint" && range.is_none() && !d.params.iter().any(|p| p.name.text == "range") {
         diags.push(Diagnostic::error(d.name.span, "`ace repaint` needs `range=`: the bars of the source made again").help(mode_help(mode)));
     }
@@ -475,9 +626,22 @@ pub fn clip(d: &AceDecl, span: crate::diag::Span, cx: &Context, diags: &mut Vec<
             diags.push(Diagnostic::error(d.name.span, format!("{} bars at {bpm} BPM is {s:.0} s: a generated clip is at most {MAX_SECONDS:.0} s", bars.unwrap_or(0))).help("bars=8"));
         }
     }
-    if diags.len() != before {
+    // a cropped source is as long as its beats at the program's tempo
+    let seconds = match (seconds, crop) {
+        (None, Some((a, b))) => {
+            let s = f64::from(b - a) * 60.0 / bpm;
+            if s > MAX_SECONDS {
+                diags.push(Diagnostic::error(d.params.iter().find(|p| p.name.text == "crop").map_or(d.name.span, |p| p.span), format!("{} beats at {bpm} BPM is {s:.0} s: a generated clip is at most {MAX_SECONDS:.0} s", b - a)).help(format!("crop=0..{}", (MAX_SECONDS * bpm / 60.0).floor() as u32)));
+            }
+            Some(s)
+        }
+        (s, _) => s,
+    };
+    if diags.len() != before || bad_source {
         return None;
     }
+    // the clip's key: `key=`, else a generator call's own, else the program's
+    let key = key.or_else(|| gen_key.as_deref().and_then(crate::music::Key::parse));
     let mut c = AceClip {
         name: d.name.text.clone(),
         mode,
@@ -499,6 +663,11 @@ pub fn clip(d: &AceDecl, span: crate::diag::Span, cx: &Context, diags: &mut Vec<
         ask,
         swap,
         pin,
+        crop,
+        steps,
+        shift,
+        voice,
+        gate,
         otherwise: d.otherwise.as_ref().map(|w| w.text.clone()),
         request: String::new(),
         span,

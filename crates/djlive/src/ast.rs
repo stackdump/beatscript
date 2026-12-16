@@ -516,12 +516,16 @@ pub struct AceDecl {
     pub otherwise: Option<Word>,
 }
 
-/// What a generated sample is made from: a sample of the program, a section of it (rendered by the booth) or what a deck holds.
+/// What a generated sample is made from: a sample of the program, a section of it (rendered by the booth), what a deck holds, a
+/// stored program by its CID (`program z4EB...`, rendered by the booth) or a track of the seeded generator (`gen@7 acid seed=42`,
+/// generated and rendered by the booth; the word is the call as the lexer collapsed it).
 #[derive(Clone, Debug, PartialEq)]
 pub enum AceSource {
     Sample(Word),
     Section(Word),
     Deck(Word),
+    Program(Word),
+    Gen(Word),
 }
 
 #[derive(Clone, Debug, PartialEq)]
