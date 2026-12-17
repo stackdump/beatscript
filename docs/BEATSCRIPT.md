@@ -316,6 +316,8 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "comp" ( change | "on" | "off" )                (* master: glue compressor, 0 .. 1 *)
             | "loudness" ( value | "off" )                    (* master: target LUFS, off by default *)
             | "limit" ( value | "off" )                       (* master: ceiling dBTP, -1 by default *)
+            | ( "tape" | "noise" ) ( change | "off" )         (* master: colour, 0 .. 1: saturation, a hiss bed *)
+            | "tone" ( change | "dark" | "bright" | "flat" )  (* master: colour, a tilt, -1 dark .. 1 bright *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
@@ -557,6 +559,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 | `level`, `low`, `mid`, `high` | — | yes (the strip) | `level` only (the master level) | — |
 | `trim` | — | yes (the strip's trim) | yes (the master bus's trim) | — |
 | `comp`, `loudness`, `limit` | — | — | yes (the master bus) | — |
+| `tape`, `tone`, `noise` | — | — | yes (the master bus's colour) | — |
 | `tempo` | yes (a place, not a repeat) | — | — | yes (with a time word) |
 | `duck`, `mix` | yes (they name their decks) | — | — | yes |
 | `sing "words" on melody` | yes (the only deck that has the role) | yes | — | — |
@@ -607,8 +610,8 @@ hihat x*8?              a bare ? is ?0.5
 
 | call | does |
 |---|---|
-| `e(k, n)` / `e(k, n, rot)` / `euclid(...)` | `k` hits over `n` steps (Bjorklund, as `djrust::gen::euclidean`), rotated by `rot`. As a term it takes one slot, so `kick e(5,8)` is a bar of eight steps and `kick x e(3,8)` puts the eight steps in the second half. `0 <= k <= n`, `1 <= n <= 64` ("Euclidean rhythms and polymeter"). |
-| `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a Markov melody of one bar in the key's scale (`djrust::gen::markov`). The key is the program's `key` (or the section's) when left out. `density` 0..1. Same seed, same notes: the seed is, when left out, taken from the text of the part. |
+| `e(k, n)` / `e(k, n, rot)` / `euclid(...)` | `k` hits over `n` steps (Bjorklund, as `djrust::gen::euclidean`), rotated by `rot`. As a term it fills one slot: `kick x e(3,8)` puts its eight steps in the second half. `0 <= k <= n`, `1 <= n <= 64` ("Euclidean rhythms and polymeter"). |
+| `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a one-bar Markov melody in the key's scale (`djrust::gen::markov`). The key defaults to the program's (or the section's) `key`. `density` 0..1. Same seed, same notes; a left-out seed comes from the part's text. |
 | `arp(chord, mode, n)` | the chord's notes one at a time over `n` steps (default 8) in `up`, `down` or `updown`. Either takes `shift=n`: its notes `n` key degrees up (-21..21; `up n` writes it). |
 | `chord(chord)` / `chord(chord, octave)` | the chord's notes together. A chord is a symbol (`am7`) or a numeral (`V7`). |
 | `choose [a b c] weights 3 1 1 [seed=4]` | one option a bar, picked by a hash, by weight (not a call: it has its own words, "Seeded chance"). |
@@ -684,6 +687,7 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `master: comp 0.5` / `comp on` / `comp off` | `mixer {master_comp: 0.5}` / `0.5` / `0` (put back at 0 after a `for`) |
 | `master: loudness -14lufs` / `loudness off` | `mixer {master_loudness: -14}` / `"off"` (put back off after a `for`) |
 | `master: limit -1dbtp` / `limit off` | `mixer {master_limit: -1}` / `"off"` (put back at -1 after a `for`) |
+| `master: tape 0.3` / `tone dark` / `noise 0.2` | `mixer {master_tape: 0.3}` / `{master_tone: -0.5}` / `{master_noise: 0.2}`: the bus's colour (`tape off`, `noise off`; `tone -1` to `1`, `dark` -0.5, `bright` 0.5, `flat` 0; each put back at 0 after a `for`) |
 | `crossfader 1` | `mixer {crossfader: 1}` |
 | `duck B under A.kick 6db` | `trick {action: on, deck: B, kind: pump, source: A, amount: 0.499, div: 16}` (put back with `trick {action: off, ...}`) |
 | `mix { A level 0.7, A eq low -3 }` | `mixer {deck: A, volume: 0.7}`, `mixer {deck: A, low: 0.4375}`; in a section the mixer is read first with `mixer {}` and put back when the section ends |
@@ -741,6 +745,40 @@ Every one of them holds (`at bar 32 for 8 bars: master: comp 0.8`) and is put ba
 `listen` reports what the bus did (`master_bus`: the limiter's deepest reduction and how often it worked, the compressor's
 reduction, the loudness stage's gain) and warns when the limiter works hard. The browser, the offline render and the booth's
 render run the same engine code (djrust `fx::master_bus`).
+
+### Colour: a standing mix character
+
+A mix can carry a character, the "smear" an ACE cover or a tape machine puts on it, as lines that stand for the whole
+program (or a section) and are not tricks fired on a bar. Five `master:` lines make it, two of them the bus's own and three
+its colour stages, which come first on the master bus, before the trim:
+
+```text
+master: reverb 0.3     verb: the decks' strip reverb, always on, with its tail (0 .. 1, "Control")
+master: comp 0.5       glue: the bus compressor ("The master bus")
+master: tape 0.3       saturation: harmonics, and transients rounded (0 off .. 1)
+master: tone dark      a tilt around 800 Hz: -1 dark .. 1 bright, 0 flat; `dark` is -0.5, `bright` 0.5
+master: noise 0.2      a hiss bed: -84 + 48 x noise dBFS (0 none, -60 at 0.5)
+```
+
+- **`tape`** is a soft clipper with no gain of its own: a quiet signal passes at its level, a loud one is bent over (a peak
+  at 0.5 comes out 1 dB down at 0.3, 6 dB down at 1), adding odd and even harmonics, and a lowpass from 20 kHz (0) to 8 kHz
+  (1) rounds the tops of transients. It is not `drive`, the FX unit's waveshaper, which squares a sound and pins it at
+  -9 dBFS: tape is the gentle one, for a whole mix.
+- **`tone`** tilts the mix around 800 Hz, up to 4 dB each side; below 0 a gentle lowpass closes too (20 kHz at 0, 6 kHz at
+  -1). It is not `filter`, which sweeps.
+- **`noise`** is the same hiss on every player: a hash of the frames since it switched on, not a random source.
+- Each is 0 to 1 (`tone` -1 to 1), ramps (`master: tape 0 -> 0.5 over 16 bars`), takes an lfo, holds (`for N bars`, then
+  put back at 0), and at 0 changes no sample: **a program with no colour line renders exactly as it did, and its text and
+  CID are what they were.** `check` refuses a value out of range, and says the nearest.
+- **A section overrides it for itself.** A program's own line sets the character from the start; a `master:` line in a
+  section sets it from that section's first bar, every time the section plays, and stays until another line sets it. So a
+  program whose sections each say their own (`section verse { master: reverb 0.1 }`, `section drop { master: reverb 0.4 }`)
+  has a drier verse and a wetter drop wherever the arrangement puts them.
+- `listen` reports the character it heard: `master_bus.colour`, the least and greatest `reverb`, `tape`, `tone` and `noise`
+  in the window, beside the settings the program left. The browser, the offline render and the booth's render run the same
+  engine code (djrust `fx::bus_color`), sent as the same `master_bus` live op.
+- **Not here:** a stereo width (chorus or detune) would smear the kick and the bass too on the sum, and wants a voice's own
+  setting; a sidechain "breath" on the bus is `duck`'s job.
 
 ### Time words
 
@@ -1295,8 +1333,8 @@ arrange {
 | `rot n` / `rev` / `swap` / `mirror` / `shuffle` | rotate `n` steps later / backwards / swap neighbours / the first half, then backwards / a seeded permutation |
 | `thin p` / `fill p` / `euclid k` | each sounding step rests with chance `p` / each rest takes the step before it with chance `p` / the hits re-spread as `k` Euclidean hits |
 | `half` / `double` / `stutter n` | the first half at half speed / the pattern twice in the bar / the first `1/n` of it `n` times |
-| `ratchet p` / `swing amt` | a sounding step struck twice with chance `p`: doubled on the grid (`*2`) when its step is longer than a sixteenth, else ratcheted inside it (`x:2`, again `x:4`, at most `x:8`), so no hit snaps / every second step later by `amt` of a step (on the sixteenth grid) |
-| `up n` / `down n` / `oct n` / `invert` / `drift p` | scale degrees of the `key` up / down / octaves / turned over about the first note / a step up or down with chance `p`. A Roman numeral moves by degrees too (in A minor `i` up 2 is `III`, the key's own triad there; `V7` up 1 is `VI7`) |
+| `ratchet p` / `swing amt` | a sounding step struck twice with chance `p`: doubled on the grid (`*2`) when longer than a sixteenth, else ratcheted inside it (`x:2`, `x:4`, at most `x:8`), so no hit snaps / every second step later by `amt` of a step (on the sixteenth grid) |
+| `up n` / `down n` / `oct n` / `invert` / `drift p` | scale degrees of the `key` up / down / octaves / turned over about the first note / a step up or down with chance `p`. A Roman numeral moves by degrees too (in A minor `i` up 2 is `III`; `V7` up 1 is `VI7`) |
 | `vel n` / `accent p` | accents on the `n` strongest steps (`vel -n` takes `n` off) / an accent with chance `p` |
 | `morph b p` / `xfer b` / `mask b` | each step becomes `b`'s with chance `p` / `b`'s rhythm with these notes / rests where `b` rests |
 | `grow` / `decay` | one rest filled / one sounding step taken out (seeded; they pile up pass on pass) |

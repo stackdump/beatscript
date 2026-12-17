@@ -157,9 +157,9 @@ fn number_at_knows_a_mutation_argument_and_loop_n() {
 fn every_statement_keyword_of_the_grammar_is_offered_with_a_doc() {
     let first = beatscriptls::lang::first_words("statement");
     // what a statement can start with that completion offers some other way: a deck's or the master's line (snippets),
-    // a control word (the actions, and `drive`, `trim`, `solo`, `jump` and the master bus's `comp`, `loudness` and `limit`, which are
+    // a control word (the actions, and `drive`, `trim`, `solo`, `jump` and the master bus's `comp`, `loudness`, `limit`, `tape`, `tone` and `noise`, which are
     // no reserved words: a section may be named so), `for`, `duck`, `mix`, `sing` and the def calls
-    let other: Vec<&str> = ["deck", "master", "for", "duck", "mix", "sing", "do", "drive", "trim", "solo", "jump", "comp", "loudness", "limit"].into_iter().chain(djlive::parse::ACTION_WORDS).collect();
+    let other: Vec<&str> = ["deck", "master", "for", "duck", "mix", "sing", "do", "drive", "trim", "solo", "jump", "comp", "loudness", "limit", "tape", "tone", "noise"].into_iter().chain(djlive::parse::ACTION_WORDS).collect();
     let docs: Vec<&str> = beatscriptls::lang::STATEMENTS.iter().map(|s| s.0).collect();
     let words: Vec<&String> = first.iter().filter(|w| w.chars().next().is_some_and(|c| c.is_ascii_lowercase())).collect();
     for w in &words {

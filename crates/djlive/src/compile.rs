@@ -3080,6 +3080,29 @@ impl<'a> Compiler<'a> {
             }
         };
         let bars = over.map(|(d, _)| *d);
+        // the master bus's colour: only the master has it; `off`, `dark`, `bright` and `flat` are values of their own
+        if matches!(n, "tape" | "tone" | "noise") {
+            if !matches!(target, Some(Target::Master)) {
+                self.err(
+                    Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, format!("`{n}` is the master bus's colour: `{}`", master_example(n)))
+                        .help("the bus's colour is `master: tape`, `master: tone` and `master: noise`; a deck's own saturation is `deck A: drive`"),
+                );
+                return None;
+            }
+            if let Some(m) = mode {
+                let value = match (n, m.text.as_str()) {
+                    ("tone", "dark") => MASTER_TONE_DARK,
+                    ("tone", "bright") => -MASTER_TONE_DARK,
+                    ("tone", "flat") | (_, "off") => 0.0,
+                    (_, other) => {
+                        let ok = if n == "tone" { "a number from -1 to 1, `dark`, `bright` or `flat`" } else { "a number from 0 to 1 or `off`" };
+                        self.err(Diagnostic::error(m.span, format!("`{n} {other}`: {ok}")).help(master_example(n)));
+                        return None;
+                    }
+                };
+                return Some(Effect::Calls(vec![Call::new("mixer", [(master_key(n), JsonValue::Number(value))])]));
+            }
+        }
         // the master bus's stages: only the master has them; `on` / `off` are a value of their own
         if matches!(n, "comp" | "loudness" | "limit") {
             if !matches!(target, Some(Target::Master)) {
@@ -3266,6 +3289,30 @@ impl<'a> Compiler<'a> {
                 };
                 Some(("mixer".to_string(), JsonValue::Object(JsonObject::new()), "master_comp", a, b, vec![]))
             }
+            "tape" | "noise" => {
+                let a = unit(self, from?, n)?;
+                let b = match to {
+                    Some(t) => Some(unit(self, t, n)?),
+                    None => None,
+                };
+                Some(("mixer".to_string(), JsonValue::Object(JsonObject::new()), master_key(n), a, b, vec![]))
+            }
+            "tone" => {
+                let tilt = |c: &mut Self, v: &Num| -> Option<f64> {
+                    if (-1.0..=1.0).contains(&v.value) || crate::perform::is_live(v) {
+                        Some(v.value)
+                    } else {
+                        c.err(Diagnostic::error(v.span, "a tone is -1 (dark) to 1 (bright), 0 flat").found(v.span.text(c.src).to_string()).help("master: tone -0.4   master: tone dark"));
+                        None
+                    }
+                };
+                let a = tilt(self, from?)?;
+                let b = match to {
+                    Some(t) => Some(tilt(self, t)?),
+                    None => None,
+                };
+                Some(("mixer".to_string(), JsonValue::Object(JsonObject::new()), "master_tone", a, b, vec![]))
+            }
             "loudness" | "limit" => {
                 let v = from?;
                 let (lo, hi, what, u) = if n == "loudness" { (-30.0, -6.0, "a loudness target", "lufs") } else { (-12.0, 0.0, "a ceiling", "dbtp") };
@@ -3357,6 +3404,8 @@ impl<'a> Compiler<'a> {
 pub const MASTER_TRIM_DB: f64 = 12.0;
 /// `master: comp on`: the amount a bare switch gives (djrust `fx::master_bus::COMP_ON`).
 pub const MASTER_COMP_ON: f64 = 0.5;
+/// `master: tone dark` (`bright` is its opposite; djrust `fx::bus_color::TONE_DARK`).
+pub const MASTER_TONE_DARK: f64 = -0.5;
 
 /// The `mixer` param a master bus line sets.
 fn master_key(n: &str) -> &'static str {
@@ -3364,6 +3413,9 @@ fn master_key(n: &str) -> &'static str {
         "trim" => "master_trim",
         "comp" => "master_comp",
         "loudness" => "master_loudness",
+        "tape" => "master_tape",
+        "tone" => "master_tone",
+        "noise" => "master_noise",
         _ => "master_limit",
     }
 }
@@ -3372,6 +3424,9 @@ fn master_example(n: &str) -> &'static str {
     match n {
         "trim" => "master: trim +2db",
         "comp" => "master: comp 0.5",
+        "tape" => "master: tape 0.3",
+        "tone" => "master: tone dark",
+        "noise" => "master: noise 0.2",
         "loudness" => "master: loudness -14lufs",
         _ => "master: limit -1dbtp",
     }
