@@ -88,6 +88,7 @@ pub const LIMITS: &[Limit] = &[
     lim("drive", "acid drive", 0.0, 100.0, 1.0, "", true),
     lim("gain", "part gain (dB)", -24.0, 24.0, 1.0, "db", true),
     lim("swing", "part swing", 0.0, 1.0, 0.01, "", false),
+    lim("tone", "acid tone", 0.0, 100.0, 1.0, "", true),
     lim("ratchet", "ratchet (strikes in the step)", 2.0, 8.0, 1.0, "", true),
     lim("seed", "seed", 0.0, 4_294_967_295.0, 1.0, "", true),
     lim("times", "times in its slot (*n)", 1.0, 64.0, 1.0, "", true),
@@ -504,6 +505,7 @@ fn classify(a: &Analysis, i: usize, reg: &dyn Registry) -> (Limit, String) {
                 "drive" => named("drive"),
                 "gain" => named("gain"),
                 "swing" => named("swing"),
+                "tone" => named("tone"),
                 "seed" => named("seed"),
                 "bars" => named("bars"),
                 "depth" | "center" => {

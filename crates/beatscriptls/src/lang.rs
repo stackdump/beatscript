@@ -67,6 +67,7 @@ pub const PART_PARAMS: &[(&str, &str, &str)] = &[
     ("drive", "the acid voice's drive knob, 0..100: how hard the oscillator drives the filter's saturation (default 0, clean)", "drive=${1:25}"),
     ("gain", "the part's level in dB on top of its velocities, -24..24: a pad louder than vel=127 makes it (gain=+6db)", "gain=+${1:6}db"),
     ("swing", "the part's own swing, 0..1 on the program's swing scale, on top of it: its off sixteenths sound swing/2 of a sixteenth late", "swing=${1:0.2}"),
+    ("tone", "the acid voice's tone knob, 0..100: its oscillator from a sine (0, round and dark) to the saw or square (100, the default); accents and slides still play", "tone=${1:30}"),
 ];
 
 /// The evolve operators (`melody: rotate 1 transpose <0 5>`), with what their number is.

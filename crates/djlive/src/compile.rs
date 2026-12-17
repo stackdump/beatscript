@@ -101,10 +101,11 @@ pub const SWING_PARAM: &str = "swing";
 
 /// The acid voice's knobs a tonal part may turn (`deck B: bass ... inst=acid-bass cutoff=400 res=80`): `cutoff=` the
 /// filter's floor in Hz ([`ACID_CUTOFF`]), and `res=` (resonance), `env=` (the envelope's depth), `accent=` (how much
-/// an accent does) and `drive=` (the filter's saturation), each 0 to 100, a knob's turn. Each is carried on every note's
+/// an accent does), `drive=` (the filter's saturation) and `tone=` (the oscillator, from a sine at 0 to the 303's saw at 100:
+/// a round, dark bass that still takes `!` and `^`), each 0 to 100, a knob's turn. Each is carried on every note's
 /// binding (`cutoff`, `res`, `env`, `accent`, `drive`), only when set, so no part without them moves. They are not
 /// reserved words (`section drive` is still a section), and a voice that is not the acid voice ignores them (`check` says so).
-pub const ACID_PARAMS: [&str; 5] = ["cutoff", "res", "env", "accent", "drive"];
+pub const ACID_PARAMS: [&str; 6] = ["cutoff", "res", "env", "accent", "drive", "tone"];
 /// The range of `cutoff=`, Hz; the knobs' range, a turn of 0 to 100.
 pub const ACID_CUTOFF: (f64, f64) = (20.0, 12000.0);
 pub const ACID_KNOB: (f64, f64) = (0.0, 100.0);
@@ -242,7 +243,7 @@ impl PartIr {
                 if self.expr.acid.cutoff_hz > 0 {
                     x.set("cutoff", JsonValue::int(i64::from(self.expr.acid.cutoff_hz)));
                 }
-                for (k, v) in [("res", self.expr.acid.res), ("env", self.expr.acid.env), ("accent", self.expr.acid.accent), ("drive", self.expr.acid.drive)] {
+                for (k, v) in [("res", self.expr.acid.res), ("env", self.expr.acid.env), ("accent", self.expr.acid.accent), ("drive", self.expr.acid.drive), ("tone", self.expr.acid.tone)] {
                     if let Some(v) = v {
                         x.set(k, JsonValue::int(i64::from(v)));
                     }
@@ -2157,11 +2158,11 @@ impl<'a> Compiler<'a> {
                         None => bad = true,
                     }
                 }
-                "cutoff" | "res" | "env" | "accent" | "drive" if drum => {
+                "cutoff" | "res" | "env" | "accent" | "drive" | "tone" if drum => {
                     self.err(Diagnostic::error(pr.name.span, format!("`{name}` is a knob of the acid voice, for a tonal part (bass, melody, harmony, arp)")).help("a drum part takes accents `x!`, ghosts `x.`, flams `x&` and ratchets `x:3`"));
                     bad = true;
                 }
-                "cutoff" | "res" | "env" | "accent" | "drive" => {
+                "cutoff" | "res" | "env" | "accent" | "drive" | "tone" => {
                     let (lo, hi) = if name == "cutoff" { ACID_CUTOFF } else { ACID_KNOB };
                     match ranged(lo, hi, self) {
                         Some((a, b)) if a == b => match name {
@@ -2169,6 +2170,7 @@ impl<'a> Compiler<'a> {
                             "res" => expr.acid.res = Some(a as u8),
                             "env" => expr.acid.env = Some(a as u8),
                             "accent" => expr.acid.accent = Some(a as u8),
+                            "tone" => expr.acid.tone = Some(a as u8),
                             _ => expr.acid.drive = Some(a as u8),
                         },
                         Some(_) => {

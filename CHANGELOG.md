@@ -19,6 +19,14 @@
   bindings only when set, and the engine (djrust `NoteExpr::late`) holds each back that long. A section's lines carry their
   own `swing=`, which is the per-section swing; a `swing` statement inside a `section { }` is not added (see the run's notes).
   Programs without it keep their text and CID (`cid_pins`).
+### `tone=` on the acid voice: a round, dark bass that still takes `!` and `^` (2026-12-17)
+- **Why.** The Static Floor covers turned the root's open 303 into a closed, round bass (harmonics 2.0 to 2.8 times f0, brighter
+  section by section), which `acid` at its lowest `cutoff=` still overshoots (3.0 to 3.9) and `sub-bass` matches but plays with
+  no accents or slides.
+- **Now** `inst=acid tone=10 cutoff=200`: a sixth acid knob, the oscillator from a sine (0) to the saw or square (100, the
+  default), mixed between; on every note's binding as `"tone"` only when set. One knob of a voice that has the marks, rather
+  than the acid knobs on every bass voice: no other voice changes, the knob steps per section like `cutoff=`, and the saw at
+  100 is the voice to the sample. Not a reserved word. Programs without it keep their text and CID (`cid_pins`).
 
 ### The booth's arrangement render hears the master's filter, resonance, reverb and drive (2026-12-15)
 - **What was wrong.** `djhost::beatscript_render::arrangement` (what `render_arrangement` plays: the booth_render example,
