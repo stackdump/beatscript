@@ -4371,6 +4371,12 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "maybe" .
 
+<https://beatscript.app/ontology/concept/transform-vary> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#PatternTransform> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "vary"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The pattern call vary: takes a pattern and gives another."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#writtenAs> "vary" .
+
 <https://beatscript.app/ontology/concept/transform-rests> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#PatternTransform> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "rests"@en ;
     <http://www.w3.org/2004/02/skos/core#definition> "The pattern call rests: takes a pattern and gives another."@en ;
