@@ -1181,9 +1181,9 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-action">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
-		<skos:definition xml:lang="en">The action production of BeatScript&apos;s grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: ceiling dBTP, -1 by default; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]).</skos:definition>
+		<skos:definition xml:lang="en">The action production of BeatScript&apos;s grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: ceiling dBTP, -1 by default; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]; deck X: its parts N sixteenths later, across bar lines; no time word).</skos:definition>
 		<skos:prefLabel xml:lang="en">action</skos:prefLabel>
-		<ns:ebnf>&quot;filter&quot; ( &quot;lp&quot; | &quot;hp&quot; ) change | &quot;filter&quot; ( &quot;off&quot; | &quot;open&quot; ) | ( &quot;delay&quot; | &quot;reverb&quot; | &quot;crush&quot; | &quot;drive&quot; | &quot;resonance&quot; ) change | ( &quot;level&quot; | &quot;low&quot; | &quot;mid&quot; | &quot;high&quot; ) change | &quot;trim&quot; change | &quot;comp&quot; ( change | &quot;on&quot; | &quot;off&quot; ) | &quot;loudness&quot; ( value | &quot;off&quot; ) | &quot;limit&quot; ( value | &quot;off&quot; ) | &quot;load&quot; SPEC | &quot;play&quot; | &quot;stop&quot; | &quot;sync&quot; | &quot;mute&quot; | &quot;unmute&quot; | ( &quot;mute&quot; | &quot;unmute&quot; | &quot;solo&quot; ) ( STEM | role ) | &quot;loop&quot; ( arith &quot;beats&quot; | &quot;off&quot; ) | &quot;jump&quot; ( arith ( &quot;beats&quot; | &quot;bars&quot; ) | NAME &quot;.&quot; NAME )</ns:ebnf>
+		<ns:ebnf>&quot;filter&quot; ( &quot;lp&quot; | &quot;hp&quot; ) change | &quot;filter&quot; ( &quot;off&quot; | &quot;open&quot; ) | ( &quot;delay&quot; | &quot;reverb&quot; | &quot;crush&quot; | &quot;drive&quot; | &quot;resonance&quot; ) change | ( &quot;level&quot; | &quot;low&quot; | &quot;mid&quot; | &quot;high&quot; ) change | &quot;trim&quot; change | &quot;comp&quot; ( change | &quot;on&quot; | &quot;off&quot; ) | &quot;loudness&quot; ( value | &quot;off&quot; ) | &quot;limit&quot; ( value | &quot;off&quot; ) | &quot;load&quot; SPEC | &quot;play&quot; | &quot;stop&quot; | &quot;sync&quot; | &quot;mute&quot; | &quot;unmute&quot; | ( &quot;mute&quot; | &quot;unmute&quot; | &quot;solo&quot; ) ( STEM | role ) | &quot;loop&quot; ( arith &quot;beats&quot; | &quot;off&quot; ) | &quot;jump&quot; ( arith ( &quot;beats&quot; | &quot;bars&quot; ) | NAME &quot;.&quot; NAME ) | &quot;shift&quot; arith</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Control: what the mix does</ns:grammarSection>
 		<ns:status>stable</ns:status>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-bars"/>
@@ -1211,6 +1211,7 @@
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-play"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-resonance"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-reverb"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-shift"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-solo"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-stop"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-dot"/>
@@ -2770,9 +2771,9 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-pname">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
-		<skos:definition xml:lang="en">The pname production of BeatScript&apos;s grammar (velocity, octave, length, voice, its generators&apos; seed, a drum kit, a sound, where it plays; tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones; the acid voice&apos;s knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words).</skos:definition>
+		<skos:definition xml:lang="en">The pname production of BeatScript&apos;s grammar (velocity, octave, length, voice, its generators&apos; seed, a drum kit, a sound, where it plays; tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones; the acid voice&apos;s knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words; gain=+6db: dB on top of vel=; swing=0.2: the part&apos;s own, on the program&apos;s; the acid voice&apos;s knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words).</skos:definition>
 		<skos:prefLabel xml:lang="en">pname</skos:prefLabel>
-		<ns:ebnf>&quot;vel&quot; | &quot;oct&quot; | &quot;len&quot; | &quot;inst&quot; | &quot;seed&quot; | &quot;kit&quot; | &quot;sound&quot; | &quot;route&quot; | &quot;glide&quot; | &quot;decay&quot; | &quot;pitch-drop&quot; | &quot;cutoff&quot; | &quot;res&quot; | &quot;env&quot; | &quot;accent&quot; | &quot;drive&quot;</ns:ebnf>
+		<ns:ebnf>&quot;vel&quot; | &quot;oct&quot; | &quot;len&quot; | &quot;inst&quot; | &quot;seed&quot; | &quot;kit&quot; | &quot;sound&quot; | &quot;route&quot; | &quot;glide&quot; | &quot;decay&quot; | &quot;pitch-drop&quot; | &quot;cutoff&quot; | &quot;res&quot; | &quot;env&quot; | &quot;accent&quot; | &quot;drive&quot; | &quot;gain&quot; | &quot;swing&quot; | &quot;cutoff&quot; | &quot;res&quot; | &quot;env&quot; | &quot;accent&quot; | &quot;drive&quot; | &quot;tone&quot;</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Parts</ns:grammarSection>
 		<ns:status>stable</ns:status>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-accent"/>
@@ -2780,6 +2781,7 @@
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-decay"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-drive"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-env"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-gain"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-glide"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-inst"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-kit"/>
@@ -2790,6 +2792,8 @@
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-route"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-seed"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-sound"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-swing"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-tone"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-vel"/>
 		<ns:writtenAs>pname</ns:writtenAs>
 	</skos:Concept>
@@ -4201,7 +4205,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-gain">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword gain of BeatScript, written in: cparam.</skos:definition>
+		<skos:definition xml:lang="en">The keyword gain of BeatScript, written in: cparam, pname.</skos:definition>
 		<skos:prefLabel xml:lang="en">gain</skos:prefLabel>
 		<ns:keywordText>gain</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -4920,6 +4924,13 @@
 		<ns:keywordText>set</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-shift">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword shift of BeatScript, written in: action.</skos:definition>
+		<skos:prefLabel xml:lang="en">shift</skos:prefLabel>
+		<ns:keywordText>shift</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-short">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
 		<skos:definition xml:lang="en">The keyword short of BeatScript, written in: gen_param.</skos:definition>
@@ -5041,7 +5052,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-swing">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
-		<skos:definition xml:lang="en">The keyword swing of BeatScript, written in: setting.</skos:definition>
+		<skos:definition xml:lang="en">The keyword swing of BeatScript, written in: pname, setting.</skos:definition>
 		<skos:prefLabel xml:lang="en">swing</skos:prefLabel>
 		<ns:keywordText>swing</ns:keywordText>
 		<ns:status>stable</ns:status>
@@ -5310,6 +5321,13 @@
 		<skos:definition xml:lang="en">The keyword thin of BeatScript, written in: op.</skos:definition>
 		<skos:prefLabel xml:lang="en">thin</skos:prefLabel>
 		<ns:keywordText>thin</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-tone">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword tone of BeatScript, written in: pname.</skos:definition>
+		<skos:prefLabel xml:lang="en">tone</skos:prefLabel>
+		<ns:keywordText>tone</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-transpose">

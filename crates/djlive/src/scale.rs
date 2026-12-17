@@ -1071,7 +1071,7 @@ mod tests {
         words.extend(KEY_VERBS);
         words.extend(SUGAR.iter().map(|(w, _)| *w));
         words.extend(crate::compile::MOVES);
-        words.extend(["x", "deck", "master", "A", "B", "do", "let", "def", "repeat", "section", "arrange", "import", "end", "loop", "sample", "use", "restricted", "evolve", "gen", "gens", "stop", "when", "every", "on", "at", "after", "before", "for", "over", "bars", "bar", "tempo", "swing", "key", "phrase", "next", "from", "pair", "pairs", "with", "group", "mashup", "up", "down", "updown", "lp", "hp", "off", "open", "play", "pause", "jump", "add", "rotate", "transpose", "octave", "invert", "reverse", "thin", "vel", "inst", "kit", "sound", "route", "seed", "license", "else", "own", "synth"]);
+        words.extend(["x", "deck", "master", "A", "B", "do", "let", "def", "repeat", "section", "arrange", "import", "end", "loop", "sample", "use", "restricted", "evolve", "gen", "gens", "stop", "when", "every", "on", "at", "after", "before", "for", "over", "bars", "bar", "tempo", "swing", "key", "phrase", "next", "from", "pair", "pairs", "with", "group", "mashup", "up", "down", "updown", "lp", "hp", "off", "open", "play", "pause", "jump", "add", "rotate", "transpose", "octave", "invert", "reverse", "thin", "vel", "inst", "kit", "sound", "route", "seed", "license", "else", "own", "synth", "shift"]);
         for w in words {
             assert!(!is_roman(w), "`{w}` is a word of the language and reads as a numeral");
         }

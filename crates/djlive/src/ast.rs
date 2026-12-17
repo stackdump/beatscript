@@ -674,6 +674,7 @@ impl Body {
                 Action::Clip(_) => "row",
                 Action::Change { name, .. } | Action::Shaped { name, .. } => name.text.as_str(),
                 Action::Macro { .. } => "macro",
+                Action::Shift { .. } => "shift",
             }),
             Body::Do(d) => Some(d.noun.text.as_str()),
             Body::Duck(_) => Some("duck"),
@@ -914,6 +915,9 @@ pub enum Action {
     /// `row: clip NAME [crop=A..B] [gain=G] [fade=F] [route=vocoder[:N]]`: an audio placement of a declared sample or loop on the
     /// loop row, over the line's own `at ... for ...` (X2, docs/BEATSCRIPT.md "Audio placements").
     Clip(ClipCall),
+    /// `deck A: shift 2`, `shift -1`: the deck's displacement in its section, in sixteenth steps, carried across the bar lines
+    /// (docs/BEATSCRIPT.md "Deck shift"). No engine call: the compiler turns the deck's nets by it (compile.rs `shifts`).
+    Shift { head: Word, by: Num },
 }
 
 /// The audio placement `row: clip NAME params`: the sample's name and its params as written (`crop` a range of source beats,

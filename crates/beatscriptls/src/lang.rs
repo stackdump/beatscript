@@ -181,6 +181,7 @@ pub fn action_doc(w: &str) -> &'static str {
         "duck" => "the sidechain: `duck B under A.kick 6db`",
         "mix" => "the mixer, set and put back at the end of the section: `mix { A level 0.7, B eq low -3 }`",
         "sing" => "typed lyrics sung on a part's notes: `sing \"words\" on melody voice=alto`",
+        "shift" => "the deck's parts later (or earlier, negative) by sixteenth steps, -15 to 15, carried across the bar lines, in its section (outside every section: in all of them): `deck A: shift 2`",
         _ => "",
     }
 }

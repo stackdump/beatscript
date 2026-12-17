@@ -42,6 +42,19 @@
   the language server's signature and argument names, the card lexer, the Blocks parameter names, BEATSCRIPT.md
   ("Pattern transforms") and so the cheat sheet, and the ontology's generated vocabulary. Programs that do not use it keep
   their CIDs. Tests: crates/djlive/tests/vary.rs.
+### `deck A: shift N`: a deck displaced in its section, carried across the bar lines (2026-12-17)
+- **What was missing.** A cover that held a half-beat push for whole sections (static-floor GAPS.md, gap 4) could only be
+  written as `~ * rot 2`: `rot` turns each bar inside itself (a pre-echo from the bar's own end at every section start),
+  moves only `let` patterns (not inline ones) and, as a glob, turns chord cycles too.
+- **Now** `deck A: shift 2` (or `shift -1`; -15 to 15 sixteenth steps, `+` optional) plays every part of the deck in its
+  section that many steps later: inline and `let` patterns, drums, bass, chords, chance parts, `jux` twins and the song's own
+  parts there. The deck's cycle is one ring of `period * 16` steps turned by N, so a hit on step 15 lands on step 1 of the
+  next bar and a `<a b>` cycle keeps its bar order; the section's first bar opens with the tail of the cycle, what the loop
+  played just before. Outside every section it is every section's (a section's own replaces it). A compile-time turn of the
+  nets: no engine change, no new call. Programs without `shift` keep their text and CID (every program under examples/ and
+  site/ that `check` accepts was compared, base against branch). `shift` stays a free name everywhere but after `deck X:`.
+- Docs: BEATSCRIPT.md "Deck shift", the targets and Control tables, the grammar (`headed`); the cheat sheet shows the line.
+  Tests: crates/djlive/tests/deck_shift.rs, and `a_shifted_deck_plays_two_sixteenths_late` in beatscript-cli's section_grid.
 
 ### The booth's arrangement render hears the master's filter, resonance, reverb and drive (2026-12-15)
 - **What was wrong.** `djhost::beatscript_render::arrangement` (what `render_arrangement` plays: the booth_render example,

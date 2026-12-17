@@ -122,7 +122,8 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
             | "loop" ( arith "beats" | "off" )                  (* deck X: a slip loop, `for` lets go [booth] *)
-            | "jump" ( arith ( "beats" | "bars" ) | NAME "." NAME ) ;   (* deck X: a beat jump, back when negative; or to a cue point [booth] *)
+            | "jump" ( arith ( "beats" | "bars" ) | NAME "." NAME )     (* deck X: a beat jump, back when negative; or to a cue point [booth] *)
+            | "shift" arith ;                                 (* deck X: its parts N sixteenths later, across bar lines; no time word *)
 STEM        = "drums" | "bass" | "vocals" | "other" ;          (* a net deck's: its drum roles, bass, the melody (the lead), the rest *)
 engine      = "crossfader" change                             (* no target, or control: *)
             | "tempo" tempo                                   (* at bar 16: tempo 128 -> 140 over 4 bars *)

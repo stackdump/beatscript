@@ -446,6 +446,11 @@ pub(crate) fn is_syntax_here(w: &str, toks: &[Token], i: usize, out: &[Token], i
             let target = out.len().checked_sub(2).map(|k| &out[k].tok);
             prev == Some(&Tok::Colon) && (matches!(target, Some(Tok::Word(t)) if t == "master" || t == "A" || t == "B") || matches!(target, Some(Tok::Dollar(_))))
         }
+        // `deck A: shift 2`: the deck's verb after its colon (a let, a section or a def may be named `shift` anywhere else)
+        "shift" => {
+            let target = out.len().checked_sub(2).map(|k| &out[k].tok);
+            prev == Some(&Tok::Colon) && (matches!(target, Some(Tok::Word(t)) if t == "A" || t == "B") || matches!(target, Some(Tok::Dollar(_))))
+        }
         _ => false,
     }
 }
@@ -2068,7 +2073,8 @@ impl<'a> Parser<'a> {
         // the lowering says so if it is not one. Anything else (`deck A: kcik x ~ x ~`) is a misspelt part or action, and is
         // reported as one, with its respelling
         if let (Some((Target::Deck(_), _)), Tok::Word(w)) = (&target, self.peek()) {
-            if crate::audio::starts_play(w) && self.peek_n(1) != &Tok::LParen && self.reads_as_play(w) {
+            // (`deck A: shift 2` is the deck's shift, unless the program has an audio value of that name)
+            if crate::audio::starts_play(w) && self.peek_n(1) != &Tok::LParen && self.reads_as_play(w) && (w != "shift" || self.audio_let_named(w)) {
                 let a = self.audio_play()?;
                 return Ok(Line { when, hold, target, control: None, body: Body::Audio(a), guard: None });
             }
@@ -2106,7 +2112,7 @@ impl<'a> Parser<'a> {
             }
             // (after a target, `drive`, `jump` and `loop` are a deck's actions, whose amount may open with `(`: `deck B: jump (1 + 1) beats`;
             // a call takes no target, so they are never one there)
-            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop" | "comp" | "loudness" | "limit") && target.is_some()) {
+            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop" | "comp" | "loudness" | "limit" | "shift") && target.is_some()) {
                 let name = self.word("a def's name")?;
                 self.bump();
                 let mut args: Vec<Vec<Token>> = Vec::new();
@@ -2235,6 +2241,7 @@ impl<'a> Parser<'a> {
             "key" if !matches!(&next, Tok::Word(k) if KEY_VERBS.contains(&k.as_str())) => Err(Diagnostic::error(at, "`key` is a setting of the program, structure: it takes no head")
                 .help("key am   (a section's own key opens its body; the registry's `key` is `control: key detect deck=A`)")),
             "swing" => Err(Diagnostic::error(at, "`swing` is a setting of the whole program, structure: it takes no head").help("swing 0.1")),
+            "shift" => Err(Diagnostic::error(at, "`shift` moves a deck's parts in its section, so it is no engine call: it takes no `control:`").help("deck A: shift 2")),
             "sing" => Err(Diagnostic::error(at, "`sing` sings a deck's part, so it is no engine call: it takes no `control:`")
                 .help("deck B: sing \"robots on the road\" on melody   (or with no head: the deck that has the role)")),
             "crossfader" | "tempo" | "swap" | "move" | "queue" => Ok(Body::Action(self.action()?)),
@@ -3019,6 +3026,20 @@ impl<'a> Parser<'a> {
             "tempo" => {
                 self.bump();
                 Ok(Action::Tempo(self.tempo_spec()?))
+            }
+            // `deck A: shift 2`, `shift -1`: the deck's displacement in its section, in sixteenth steps (docs/BEATSCRIPT.md "Deck
+            // shift"); whether it has a deck, a time word or a number in range the compiler says (compile.rs `shifts`)
+            "shift" => {
+                let head = self.word("shift")?;
+                // (a `+` glued to the number is the same number: `shift +2` is `shift 2`)
+                if self.peek() == &Tok::Plus && matches!(self.peek_n(1), Tok::Num { .. }) && self.span().end == self.toks[(self.at + 1).min(self.toks.len() - 1)].span.start {
+                    self.bump();
+                }
+                if !self.starts_arith() && !matches!(self.peek(), Tok::Num { .. } | Tok::Minus) {
+                    return Err(self.expected(&["a number of sixteenth steps"], &format!("`shift` takes how many sixteenth steps the deck moves, found {}", self.found())).help("deck A: shift 2   (later)   deck A: shift -1   (earlier)"));
+                }
+                let by = self.num("how many sixteenth steps")?;
+                Ok(Action::Shift { head, by })
             }
             // `macro riser on A over 8 bars` (macros.rs, docs/beatscript/ext-control.md)
             _ if crate::macros::is_head(&w) => self.macro_call(),

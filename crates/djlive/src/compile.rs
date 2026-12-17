@@ -1772,9 +1772,11 @@ impl<'a> Compiler<'a> {
         self.settle_tempo();
         self.mix_controls(lw);
         let global = self.gather(&lw.globals);
+        let global_shift = self.shifts(&lw.globals);
         if !lw.arranged {
             for (deck, parts) in &global {
-                if let Some(ir) = self.deck(*deck, parts, key) {
+                if let Some(mut ir) = self.deck(*deck, parts, key) {
+                    shift_deck(&mut ir, global_shift.get(deck).copied().unwrap_or(0));
                     self.td3_control(*deck, None, &ir, Timing::Now);
                     self.decks.insert(*deck, ir);
                 }
@@ -1801,6 +1803,9 @@ impl<'a> Compiler<'a> {
                 self.tempo = Some(t);
             }
             let own = self.gather(&seg.lines);
+            // `deck A: shift N`: the section's own, else the song's (outside every section)
+            let mut shift = global_shift.clone();
+            shift.extend(self.shifts(&seg.lines));
             let mut decks: BTreeMap<Deck, DeckIr> = BTreeMap::new();
             let mut all: Vec<Deck> = global.keys().chain(own.keys()).copied().collect();
             all.sort();
@@ -1821,6 +1826,7 @@ impl<'a> Compiler<'a> {
                     if seg.key.is_some() && ir.parts.iter().any(|p| !matches!(p.role.as_str(), "kick" | "snare" | "hihat" | "clap")) {
                         ir.key = Some(key);
                     }
+                    shift_deck(&mut ir, shift.get(&d).copied().unwrap_or(0));
                     self.td3_control(d, Some(&format!("{}@{}", seg.name, seg.start)), &ir, Timing::At(seg.start));
                     decks.insert(d, ir);
                 }
@@ -1840,6 +1846,44 @@ impl<'a> Compiler<'a> {
             }
         }
         out
+    }
+
+    /// `deck A: shift N` (docs/BEATSCRIPT.md "Deck shift"): the shift of each deck in a scope's lines, checked. A shift is a deck's
+    /// place in its section, so it has a deck, no time word and no `for`, and it is a whole number of sixteenth steps,
+    /// -[`MAX_SHIFT`] to [`MAX_SHIFT`]; a deck is shifted once a scope. A deck with no shift line is not in the map.
+    pub(crate) fn shifts(&mut self, lines: &[FlatLine]) -> BTreeMap<Deck, i32> {
+        let mut out: BTreeMap<Deck, (i32, Span)> = BTreeMap::new();
+        for fl in lines {
+            let Body::Action(Action::Shift { head, by }) = &fl.line.body else { continue };
+            let l = &fl.line;
+            let Some((Target::Deck(d), _)) = l.target else {
+                let at = l.target.map_or(head.span, |(_, sp)| sp);
+                self.err(Diagnostic::error(at, "`shift` moves a deck's parts: it needs a deck").help(format!("deck A: shift {}", by.span.text(self.src))));
+                continue;
+            };
+            if let Some(at) = l.when.as_ref().map(|(_, sp)| *sp).or(l.hold.map(|(_, sp)| sp)).or((!fl.untimed).then_some(fl.span)) {
+                self.err(
+                    Diagnostic::error(at, "a shift is where a deck's parts sit in their section, all the time it plays: it takes no time word")
+                        .help(format!("deck {}: shift {}   (in the section it moves; a section of its own for a stretch that is shifted)", d.name(), by.span.text(self.src))),
+                );
+                continue;
+            }
+            if !by.int || by.value.abs() > f64::from(MAX_SHIFT) {
+                self.err(
+                    Diagnostic::error(by.span, format!("a shift is a whole number of sixteenth steps, -{MAX_SHIFT} to {MAX_SHIFT}"))
+                        .found(by.span.text(self.src).to_string())
+                        .help(format!("deck {}: shift 2   (half a beat later)   deck {}: shift -1   (a sixteenth earlier)", d.name(), d.name())),
+                );
+                continue;
+            }
+            if let Some((_, was)) = out.get(&d) {
+                let line = crate::diag::line_col(self.src, was.start).0;
+                self.err(Diagnostic::error(fl.span, format!("deck {} is shifted twice here (line {line})", d.name())).help("one `shift` a deck a section: keep one"));
+                continue;
+            }
+            out.insert(d, (by.value as i32, fl.span));
+        }
+        out.into_iter().map(|(d, (n, _))| (d, n)).collect()
     }
 
     // ---- patterns
@@ -3020,6 +3064,8 @@ impl<'a> Compiler<'a> {
             Action::Shaped { name, mode, motion } => self.shaped(span, target, tspan, name, mode.as_ref(), motion),
             // (a tempo line is read in `control`, before it gets here)
             Action::Tempo(_) => None,
+            // (a shift is no call: it turns the deck's nets, and is checked where they are made, `shifts`)
+            Action::Shift { .. } => None,
             Action::Macro { version, head, id, deck, over } => {
                 if target.is_some() {
                     self.need_target("`macro`", target, on_target, &format!("takes no target: it names its deck itself, `{} {} on A`", head.text(self.src), id.text));
@@ -3420,6 +3466,51 @@ fn master_example(n: &str) -> &'static str {
         "loudness" => "master: loudness -14lufs",
         _ => "master: limit -1dbtp",
     }
+}
+
+/// The most a `deck A: shift N` moves a deck, in sixteenth steps, either way: less than a bar.
+pub const MAX_SHIFT: i32 = 15;
+
+/// A deck's nets turned `n` sixteenth steps later (`n` < 0: earlier), carried across the bar lines: each part's cycles are one ring of
+/// `bars * 16` steps, and every hit moves `n` steps round it (docs/BEATSCRIPT.md "Deck shift"). A hit pushed past the cycle's last
+/// step comes round to its first, which is what a loop of it played just before; so the section's first bar opens with the tail
+/// of its cycle, as a loop that had been running would. Every part of the deck moves (its twin and what it may play too), its notes
+/// as they are. `n` = 0 is the deck as it was.
+pub fn shift_deck(ir: &mut DeckIr, n: i32) {
+    if n == 0 {
+        return;
+    }
+    fn part(p: &mut PartIr, n: i32) {
+        for grid in p.grids_mut() {
+            *grid = shift_grid(grid, n);
+        }
+        if let Some(t) = p.twin.as_mut() {
+            part(t, n);
+        }
+    }
+    for p in &mut ir.parts {
+        part(p, n);
+    }
+}
+
+/// One part's bars of hits as a ring, turned `n` steps: a hit's bar and step are where its step, `n` on, falls. Hits on one step keep
+/// their order.
+pub fn shift_grid(grid: &[Vec<Hit>], n: i32) -> Vec<Vec<Hit>> {
+    let ring = grid.len() as i64 * 16;
+    if ring == 0 || n == 0 {
+        return grid.to_vec();
+    }
+    let mut out: Vec<Vec<Hit>> = vec![Vec::new(); grid.len()];
+    for (bar, hits) in grid.iter().enumerate() {
+        for h in hits {
+            let at = (bar as i64 * 16 + i64::from(h.step) + i64::from(n)).rem_euclid(ring);
+            out[(at / 16) as usize].push(Hit { step: (at % 16) as u8, ..*h });
+        }
+    }
+    for bar in &mut out {
+        bar.sort_by_key(|h| h.step);
+    }
+    out
 }
 
 fn lcm(a: u64, b: u64) -> u64 {
