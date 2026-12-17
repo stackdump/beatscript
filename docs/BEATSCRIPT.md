@@ -273,6 +273,7 @@ pname       = "vel" | "oct" | "len" | "inst" | "seed" | "kit" | "sound" | "route
             | "glide" | "decay" | "pitch-drop"                (* tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones *)
             | "cutoff" | "res" | "env" | "accent" | "drive"   (* the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words *)
             | "gain" ;                                        (* gain=+6db: dB on top of vel= *)
+            | "swing" ;                                       (* swing=0.2: the part's own, on the program's *)
 pvalue      = arith [ ".." arith ] | WORD | PARAM ;           (* a number, a range drawn per hit, a name; a $name in a body *)
 
 (* == Mini-notation: the rhythm of a part == *)
@@ -627,6 +628,7 @@ hihat x*8?              a bare ? is ?0.5
 | `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `inst=acid-bass` a `^` slides without `glide=` (60 ms) and `decay=` is its filter's sweep. |
 | `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: the filter's floor, its resonance, how far each strike opens it (100 is 6 octaves), how much an accent `!` does, how hard the oscillator drives the filter. Defaults 300, 72, 45, 80, 0. On any other voice they are ignored, with a warning. |
 | `gain=+6db` | dB -24..24 | the part's level on top of `vel=`. |
+| `swing=0.2` | 0..1 | the part's own swing, on top of the program's. |
 | `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part of chords: each chord after the first is voiced for the least motion from the one before; bare, it is on. |
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
@@ -650,7 +652,9 @@ The tempo can move. `tempo 100 -> 130 over 8 bars exp` ramps it from the program
 `tempo` line may stand anywhere a place does (`at bar 16: tempo 128 -> 140 over 4 bars`) and a section may set its own
 (`tempo 140` as a statement of its body, from the section's first bar). The bar clock never moves: see "Tempo curves".
 A section may also begin with a `key` of its own, which re-reads its degrees and numerals ("Degrees, numerals, a key a
-section"). `swing` stays a setting of the whole program.
+section"). `swing` stays a setting of the whole program, and a part swings its own with `swing=`: on the same scale, its
+odd sixteenths sound `s / 2` of a sixteenth late on top of the program's swing (a hat that swings over a straight clap),
+and each section's line swings its own amount.
 
 `swing s` is how late the off-step plays: every second sixteenth of every deck sounds `s / 2` of a sixteenth after its
 place. So `swing 0.6` is 0.3 of a sixteenth (37.5 ms at 120 BPM), and `swing 1`, the most, is half a sixteenth, a dotted

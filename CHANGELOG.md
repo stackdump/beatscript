@@ -11,6 +11,14 @@
   velocity opens. A part parameter and not a `mix { A.harmony +8db }` block: the level sits by the voice and the velocities it
   moves, a section's line says its own, and no new way to name a part is needed. `gain` is not reserved: `let gain = ...` still
   names a value. Programs without it keep their text and CID (`cid_pins`).
+### `swing=` on a part: swing per part, and so per section (2026-12-17)
+- **Why.** The Static Floor covers swing their hats and not their clap, by an amount that changes from section to section
+  (+0.05 to +0.10 of a sixteenth); `swing` was only a setting of the whole program, on every deck.
+- **Now** `deck A: hihat drophat swing=0.2 | clap clap2`: the part's odd sixteenths sound `s / 2` of a sixteenth late (the
+  program's `swing` scale), on top of the program's. The net carries `"late"` (hundredths of a sixteenth) on those notes'
+  bindings only when set, and the engine (djrust `NoteExpr::late`) holds each back that long. A section's lines carry their
+  own `swing=`, which is the per-section swing; a `swing` statement inside a `section { }` is not added (see the run's notes).
+  Programs without it keep their text and CID (`cid_pins`).
 
 ### The booth's arrangement render hears the master's filter, resonance, reverb and drive (2026-12-15)
 - **What was wrong.** `djhost::beatscript_render::arrangement` (what `render_arrangement` plays: the booth_render example,
