@@ -79,7 +79,15 @@ pub struct PartExpr {
     pub decay_ms: Option<u16>,
     pub pitch_drop: Option<u8>,
     pub acid: djengine::pflow::AcidKnobs,
+    /// `swing=0.2`: how late the part's off sixteenths play, in hundredths of a sixteenth (the swing / 2, as the program's
+    /// `swing` reads), carried on those notes' bindings (`"late"`), only when set and not 0.
+    pub late: Option<u8>,
 }
+
+/// `swing=` on a part: its own swing, on the program's `swing` scale (0 to 1: every odd sixteenth of the part sounds
+/// `s / 2` of a sixteenth after its place), on top of the program's (a hat that swings over a straight clap; a section's
+/// parts may each swing their own amount). `swing` is already a word of the language, so this reserves nothing new.
+pub const SWING_PARAM: &str = "swing";
 
 /// The acid voice's knobs a tonal part may turn (`deck B: bass ... inst=acid-bass cutoff=400 res=80`): `cutoff=` the
 /// filter's floor in Hz ([`ACID_CUTOFF`]), and `res=` (resonance), `env=` (the envelope's depth), `accent=` (how much
@@ -228,6 +236,9 @@ impl PartIr {
                     if let Some(v) = v {
                         x.set(k, JsonValue::int(i64::from(v)));
                     }
+                }
+                if let Some(late) = self.expr.late.filter(|l| *l > 0 && h.step % 2 == 1) {
+                    x.set("late", JsonValue::int(i64::from(late)));
                 }
                 if let Some(r) = h.marks.ratchet {
                     x.set("ratchet", JsonValue::int(i64::from(r)));
@@ -2154,13 +2165,24 @@ impl<'a> Compiler<'a> {
                         None => bad = true,
                     }
                 }
+                "swing" => match &pr.value {
+                    ParamValue::Num(n) if (0.0..=1.0).contains(&n.value) => expr.late = Some((n.value * 50.0).round() as u8),
+                    ParamValue::Num(n) => {
+                        self.err(Diagnostic::error(n.span, "`swing` is 0 to 1, as the program's `swing` is").found(n.span.text(self.src).to_string()).help("swing=0.2"));
+                        bad = true;
+                    }
+                    _ => {
+                        self.err(Diagnostic::error(pr.span, "`swing` is one amount, 0 to 1").help("swing=0.2"));
+                        bad = true;
+                    }
+                },
                 "voice-lead" => match crate::scale::voice_lead_param(self, pr, role) {
                     Some(on) => lead = on,
                     None => bad = true,
                 },
                 _ => {
                     let mut d = Diagnostic::error(pr.name.span, format!("`{name}` is not a parameter of a part")).expected(&PARAMS.map(|p| p)).found(format!("`{name}`"));
-                    if let Some(n) = parse::nearest(name, PARAMS.iter().copied().chain(ACID_PARAMS).chain(["voice-lead"])) {
+                    if let Some(n) = parse::nearest(name, PARAMS.iter().copied().chain(ACID_PARAMS).chain(["voice-lead", SWING_PARAM])) {
                         d = d.help(format!("did you mean `{n}`?"));
                     }
                     self.err(d);

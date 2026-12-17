@@ -29,8 +29,8 @@ homepage = "https://beatscript.app"
 [workspace.dependencies]
 # The public engine, stackdump/djrust, pinned by commit. Every crate here builds against exactly this revision;
 # to move it, change both revs (they must be equal) and run `cargo update -p djrust -p djrust-wallet`.
-djrust = { git = "https://github.com/stackdump/djrust", rev = "c1812b5ff2176c84c2323ee3183fd93eafa440ba", default-features = false }
-djrust-wallet = { git = "https://github.com/stackdump/djrust", rev = "c1812b5ff2176c84c2323ee3183fd93eafa440ba" }
+djrust = { git = "https://github.com/stackdump/djrust", rev = "e0ade34311846f17bdb6fa5493c2fd1cacb52cde", default-features = false }
+djrust-wallet = { git = "https://github.com/stackdump/djrust", rev = "e0ade34311846f17bdb6fa5493c2fd1cacb52cde" }
 # The Wheel (a linear tonewheel), public stackdump/windwheel-bitwrap-io: djhost's off-by-default `windwheel` feature
 # (the booth) and the browser module (djweb src/wheel.rs, so the page plays `wheel` lines as the booth does) pull it in.
 # No other default build has it (scripts/check-public-build.sh).
