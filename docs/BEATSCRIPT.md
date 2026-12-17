@@ -271,7 +271,7 @@ param       = pname "=" pvalue                                (* vel=70..100  oc
             | "voice-lead" [ "=" ( "on" | "off" ) ] ;         (* a switch, on when it is bare *)
 pname       = "vel" | "oct" | "len" | "inst" | "seed" | "kit" | "sound" | "route"   (* velocity, octave, length, voice, its generators' seed, a drum kit, a sound, where it plays *)
             | "glide" | "decay" | "pitch-drop"                (* tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones *)
-            | "cutoff" | "res" | "env" | "accent" | "drive" ; (* the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words *)
+            | "cutoff" | "res" | "env" | "accent" | "drive" | "tone" ; (* the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words *)
 pvalue      = arith [ ".." arith ] | WORD | PARAM ;           (* a number, a range drawn per hit, a name; a $name in a body *)
 
 (* == Mini-notation: the rhythm of a part == *)
@@ -624,7 +624,7 @@ hihat x*8?              a bare ? is ?0.5
 | `inst=sub-bass` | a name | the instrument. |
 | `seed=7` | a whole number | the seed of the part's generators (and of its chance terms, unless they say their own). |
 | `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `inst=acid-bass` a `^` slides without `glide=` (60 ms) and `decay=` is its filter's sweep. |
-| `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: the filter's floor, its resonance, how far each strike opens it (100 is 6 octaves), how much an accent `!` does, how hard the oscillator drives the filter. Defaults 300, 72, 45, 80, 0. On any other voice they are ignored, with a warning. |
+| `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: the filter's floor, its resonance, how far each strike opens it (100 is 6 octaves), how much an accent `!` does, how hard the oscillator drives the filter, its shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100. On any other voice they are ignored, with a warning. |
 | `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part of chords: each chord after the first is voiced for the least motion from the one before; bare, it is on. |
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
@@ -1230,7 +1230,7 @@ step; with `glide=` it bends), `x&` a flam, `x:3` a ratchet (3 hits in the sixte
 ### Expression marks
 
 The marks say how a hit is played, the tonal params `glide=`, `decay=` and `pitch-drop=` shape an 808, and
-`cutoff=` `res=` `env=` `accent=` `drive=` turn the acid voice's knobs. A
+`cutoff=` `res=` `env=` `accent=` `drive=` `tone=` turn the acid voice's knobs. A
 program that uses none of them is the program it was: same canonical text, same nets, same CIDs
 (`crates/beatscript-api/tests/cid_pins.rs` pins every program in the repo).
 
@@ -1260,7 +1260,9 @@ before go (one note at a time, as a 303; a chord's notes each sound). Its knobs 
 binding only when set (`cutoff`, `res`, `env`, `accent`, `drive`), so a part without them is the net it always was:
 `cutoff=` (Hz, 20 to 12000, default 300) the filter's floor; `res=` (0 to 100, default 72) its resonance; `env=` (0 to
 100, default 45: 100 is 6 octaves) how far each strike opens it; `accent=` (0 to 100, default 80) how much an accent does;
-`drive=` (0 to 100, default 0) how hard the oscillator drives the filter's saturation, grit and not loudness. `decay=` is
+`drive=` (0 to 100, default 0) how hard the oscillator drives the filter's saturation, grit and not loudness; `tone=` (0
+to 100, default 100) the oscillator's shape, from a sine at 0 through the two mixed to the saw (or square) at 100: `tone=0
+cutoff=200` is a round, dark sub bass that still takes `!` and `^`, which `sub-bass` does not. `decay=` is
 its decay knob and `glide=` its slide time. They are not reserved words (`section drive` is still a section); on a drum
 part they are errors, and on a voice that is not the acid voice a warning (it plays as it would without them). Long note,
 with its decisions: `docs/beatscript/ext-acid.md`. Example: `examples/beatscript/acid-303.beatscript`.
