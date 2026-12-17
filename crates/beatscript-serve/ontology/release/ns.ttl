@@ -300,6 +300,14 @@
 	skos:prefLabel "cue point"@en ;
 	skos:scopeNote "Hot cues are no syntax: a pad that jumps a deck to a cue point is a binding of the controller mapping."@en ;
 	ns:status "stable" .
+<https://beatscript.app/ontology/concept/deck-shift> a skos:Concept ;
+	skos:altLabel "displacement"@en ;
+	skos:definition "Every part a deck plays in a section moved a whole number of sixteenth steps later (earlier when negative, -15 to 15), carried across the bar lines: the deck's cycle is one ring of sixteenths turned by that many steps, so a hit on the last step of a bar lands at the start of the next one, and the section's first bar opens with the tail of its cycle, what its loop played just before. A rotation turns each bar inside itself instead. deck A: shift 2"@en ;
+	skos:prefLabel "deck shift"@en ;
+	skos:related <https://beatscript.app/ontology/concept/rotation> ;
+	ns:homepage "https://beatscript.app/docs/BEATSCRIPT.md#deck-shift"^^xsd:anyURI ;
+	ns:inProductFamily <https://beatscript.app/ontology/concept/product-beatscript> ;
+	ns:status "stable" .
 <https://beatscript.app/ontology/concept/density> a skos:Concept , ns:EngineConcept ;
 	skos:definition "The share of steps that sound rather than rest."@en ;
 	skos:prefLabel "density"@en ;
@@ -894,12 +902,12 @@
 	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
 	ns:writtenAs "ace_src" .
 <https://beatscript.app/ontology/concept/grammar-action> a skos:Concept , ns:GrammarProduction ;
-	skos:definition "The action production of BeatScript's grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: ceiling dBTP, -1 by default; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth])."@en ;
+	skos:definition "The action production of BeatScript's grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: ceiling dBTP, -1 by default; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]; deck X: its parts N sixteenths later, across bar lines; no time word)."@en ;
 	skos:prefLabel "action"@en ;
-	ns:ebnf "\"filter\" ( \"lp\" | \"hp\" ) change | \"filter\" ( \"off\" | \"open\" ) | ( \"delay\" | \"reverb\" | \"crush\" | \"drive\" | \"resonance\" ) change | ( \"level\" | \"low\" | \"mid\" | \"high\" ) change | \"trim\" change | \"comp\" ( change | \"on\" | \"off\" ) | \"loudness\" ( value | \"off\" ) | \"limit\" ( value | \"off\" ) | \"load\" SPEC | \"play\" | \"stop\" | \"sync\" | \"mute\" | \"unmute\" | ( \"mute\" | \"unmute\" | \"solo\" ) ( STEM | role ) | \"loop\" ( arith \"beats\" | \"off\" ) | \"jump\" ( arith ( \"beats\" | \"bars\" ) | NAME \".\" NAME )" ;
+	ns:ebnf "\"filter\" ( \"lp\" | \"hp\" ) change | \"filter\" ( \"off\" | \"open\" ) | ( \"delay\" | \"reverb\" | \"crush\" | \"drive\" | \"resonance\" ) change | ( \"level\" | \"low\" | \"mid\" | \"high\" ) change | \"trim\" change | \"comp\" ( change | \"on\" | \"off\" ) | \"loudness\" ( value | \"off\" ) | \"limit\" ( value | \"off\" ) | \"load\" SPEC | \"play\" | \"stop\" | \"sync\" | \"mute\" | \"unmute\" | ( \"mute\" | \"unmute\" | \"solo\" ) ( STEM | role ) | \"loop\" ( arith \"beats\" | \"off\" ) | \"jump\" ( arith ( \"beats\" | \"bars\" ) | NAME \".\" NAME ) | \"shift\" arith" ;
 	ns:grammarSection "Control: what the mix does"@en ;
 	ns:status "stable" ;
-	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-bars> , <https://beatscript.app/ontology/concept/keyword-beats> , <https://beatscript.app/ontology/concept/keyword-comp> , <https://beatscript.app/ontology/concept/keyword-crush> , <https://beatscript.app/ontology/concept/keyword-delay> , <https://beatscript.app/ontology/concept/keyword-drive> , <https://beatscript.app/ontology/concept/keyword-filter> , <https://beatscript.app/ontology/concept/keyword-high> , <https://beatscript.app/ontology/concept/keyword-hp> , <https://beatscript.app/ontology/concept/keyword-jump> , <https://beatscript.app/ontology/concept/keyword-level> , <https://beatscript.app/ontology/concept/keyword-limit> , <https://beatscript.app/ontology/concept/keyword-load> , <https://beatscript.app/ontology/concept/keyword-loop> , <https://beatscript.app/ontology/concept/keyword-loudness> , <https://beatscript.app/ontology/concept/keyword-low> , <https://beatscript.app/ontology/concept/keyword-lp> , <https://beatscript.app/ontology/concept/keyword-mid> , <https://beatscript.app/ontology/concept/keyword-mute> , <https://beatscript.app/ontology/concept/keyword-off> , <https://beatscript.app/ontology/concept/keyword-on> , <https://beatscript.app/ontology/concept/keyword-open> , <https://beatscript.app/ontology/concept/keyword-play> , <https://beatscript.app/ontology/concept/keyword-resonance> , <https://beatscript.app/ontology/concept/keyword-reverb> , <https://beatscript.app/ontology/concept/keyword-solo> , <https://beatscript.app/ontology/concept/keyword-stop> , <https://beatscript.app/ontology/concept/keyword-symbol-dot> , <https://beatscript.app/ontology/concept/keyword-sync> , <https://beatscript.app/ontology/concept/keyword-trim> , <https://beatscript.app/ontology/concept/keyword-unmute> ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-bars> , <https://beatscript.app/ontology/concept/keyword-beats> , <https://beatscript.app/ontology/concept/keyword-comp> , <https://beatscript.app/ontology/concept/keyword-crush> , <https://beatscript.app/ontology/concept/keyword-delay> , <https://beatscript.app/ontology/concept/keyword-drive> , <https://beatscript.app/ontology/concept/keyword-filter> , <https://beatscript.app/ontology/concept/keyword-high> , <https://beatscript.app/ontology/concept/keyword-hp> , <https://beatscript.app/ontology/concept/keyword-jump> , <https://beatscript.app/ontology/concept/keyword-level> , <https://beatscript.app/ontology/concept/keyword-limit> , <https://beatscript.app/ontology/concept/keyword-load> , <https://beatscript.app/ontology/concept/keyword-loop> , <https://beatscript.app/ontology/concept/keyword-loudness> , <https://beatscript.app/ontology/concept/keyword-low> , <https://beatscript.app/ontology/concept/keyword-lp> , <https://beatscript.app/ontology/concept/keyword-mid> , <https://beatscript.app/ontology/concept/keyword-mute> , <https://beatscript.app/ontology/concept/keyword-off> , <https://beatscript.app/ontology/concept/keyword-on> , <https://beatscript.app/ontology/concept/keyword-open> , <https://beatscript.app/ontology/concept/keyword-play> , <https://beatscript.app/ontology/concept/keyword-resonance> , <https://beatscript.app/ontology/concept/keyword-reverb> , <https://beatscript.app/ontology/concept/keyword-shift> , <https://beatscript.app/ontology/concept/keyword-solo> , <https://beatscript.app/ontology/concept/keyword-stop> , <https://beatscript.app/ontology/concept/keyword-symbol-dot> , <https://beatscript.app/ontology/concept/keyword-sync> , <https://beatscript.app/ontology/concept/keyword-trim> , <https://beatscript.app/ontology/concept/keyword-unmute> ;
 	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-arith> , <https://beatscript.app/ontology/concept/grammar-change> , <https://beatscript.app/ontology/concept/grammar-lexical-spec> , <https://beatscript.app/ontology/concept/grammar-lexical-stem> , <https://beatscript.app/ontology/concept/grammar-role> , <https://beatscript.app/ontology/concept/grammar-value> ;
 	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
 	ns:writtenAs "action" .
@@ -3304,6 +3312,11 @@
 	skos:definition "The keyword set of BeatScript, written in: set."@en ;
 	skos:prefLabel "set"@en ;
 	ns:keywordText "set" ;
+	ns:status "stable" .
+<https://beatscript.app/ontology/concept/keyword-shift> a skos:Concept , ns:Keyword ;
+	skos:definition "The keyword shift of BeatScript, written in: action."@en ;
+	skos:prefLabel "shift"@en ;
+	ns:keywordText "shift" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-short> a skos:Concept , ns:Keyword ;
 	skos:definition "The keyword short of BeatScript, written in: gen_param."@en ;

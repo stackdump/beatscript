@@ -407,6 +407,15 @@
 		<skos:scopeNote xml:lang="en">Hot cues are no syntax: a pad that jumps a deck to a cue point is a binding of the controller mapping.</skos:scopeNote>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/deck-shift">
+		<skos:altLabel xml:lang="en">displacement</skos:altLabel>
+		<skos:definition xml:lang="en">Every part a deck plays in a section moved a whole number of sixteenth steps later (earlier when negative, -15 to 15), carried across the bar lines: the deck&apos;s cycle is one ring of sixteenths turned by that many steps, so a hit on the last step of a bar lands at the start of the next one, and the section&apos;s first bar opens with the tail of its cycle, what its loop played just before. A rotation turns each bar inside itself instead. deck A: shift 2</skos:definition>
+		<skos:prefLabel xml:lang="en">deck shift</skos:prefLabel>
+		<skos:related rdf:resource="https://beatscript.app/ontology/concept/rotation"/>
+		<ns:homepage rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">https://beatscript.app/docs/BEATSCRIPT.md#deck-shift</ns:homepage>
+		<ns:inProductFamily rdf:resource="https://beatscript.app/ontology/concept/product-beatscript"/>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/density">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#EngineConcept"/>
 		<skos:definition xml:lang="en">The share of steps that sound rather than rest.</skos:definition>
@@ -1181,9 +1190,9 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-action">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
-		<skos:definition xml:lang="en">The action production of BeatScript&apos;s grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: ceiling dBTP, -1 by default; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]).</skos:definition>
+		<skos:definition xml:lang="en">The action production of BeatScript&apos;s grammar (hertz: 20 .. 20k; 0 .. 1: how much; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: ceiling dBTP, -1 by default; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]; deck X: its parts N sixteenths later, across bar lines; no time word).</skos:definition>
 		<skos:prefLabel xml:lang="en">action</skos:prefLabel>
-		<ns:ebnf>&quot;filter&quot; ( &quot;lp&quot; | &quot;hp&quot; ) change | &quot;filter&quot; ( &quot;off&quot; | &quot;open&quot; ) | ( &quot;delay&quot; | &quot;reverb&quot; | &quot;crush&quot; | &quot;drive&quot; | &quot;resonance&quot; ) change | ( &quot;level&quot; | &quot;low&quot; | &quot;mid&quot; | &quot;high&quot; ) change | &quot;trim&quot; change | &quot;comp&quot; ( change | &quot;on&quot; | &quot;off&quot; ) | &quot;loudness&quot; ( value | &quot;off&quot; ) | &quot;limit&quot; ( value | &quot;off&quot; ) | &quot;load&quot; SPEC | &quot;play&quot; | &quot;stop&quot; | &quot;sync&quot; | &quot;mute&quot; | &quot;unmute&quot; | ( &quot;mute&quot; | &quot;unmute&quot; | &quot;solo&quot; ) ( STEM | role ) | &quot;loop&quot; ( arith &quot;beats&quot; | &quot;off&quot; ) | &quot;jump&quot; ( arith ( &quot;beats&quot; | &quot;bars&quot; ) | NAME &quot;.&quot; NAME )</ns:ebnf>
+		<ns:ebnf>&quot;filter&quot; ( &quot;lp&quot; | &quot;hp&quot; ) change | &quot;filter&quot; ( &quot;off&quot; | &quot;open&quot; ) | ( &quot;delay&quot; | &quot;reverb&quot; | &quot;crush&quot; | &quot;drive&quot; | &quot;resonance&quot; ) change | ( &quot;level&quot; | &quot;low&quot; | &quot;mid&quot; | &quot;high&quot; ) change | &quot;trim&quot; change | &quot;comp&quot; ( change | &quot;on&quot; | &quot;off&quot; ) | &quot;loudness&quot; ( value | &quot;off&quot; ) | &quot;limit&quot; ( value | &quot;off&quot; ) | &quot;load&quot; SPEC | &quot;play&quot; | &quot;stop&quot; | &quot;sync&quot; | &quot;mute&quot; | &quot;unmute&quot; | ( &quot;mute&quot; | &quot;unmute&quot; | &quot;solo&quot; ) ( STEM | role ) | &quot;loop&quot; ( arith &quot;beats&quot; | &quot;off&quot; ) | &quot;jump&quot; ( arith ( &quot;beats&quot; | &quot;bars&quot; ) | NAME &quot;.&quot; NAME ) | &quot;shift&quot; arith</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Control: what the mix does</ns:grammarSection>
 		<ns:status>stable</ns:status>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-bars"/>
@@ -1211,6 +1220,7 @@
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-play"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-resonance"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-reverb"/>
+		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-shift"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-solo"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-stop"/>
 		<ns:usesKeyword rdf:resource="https://beatscript.app/ontology/concept/keyword-symbol-dot"/>
@@ -4918,6 +4928,13 @@
 		<skos:definition xml:lang="en">The keyword set of BeatScript, written in: set.</skos:definition>
 		<skos:prefLabel xml:lang="en">set</skos:prefLabel>
 		<ns:keywordText>set</ns:keywordText>
+		<ns:status>stable</ns:status>
+	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-shift">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#Keyword"/>
+		<skos:definition xml:lang="en">The keyword shift of BeatScript, written in: action.</skos:definition>
+		<skos:prefLabel xml:lang="en">shift</skos:prefLabel>
+		<ns:keywordText>shift</ns:keywordText>
 		<ns:status>stable</ns:status>
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/keyword-short">

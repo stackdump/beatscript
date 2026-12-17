@@ -108,6 +108,14 @@ concept:true-peak-limiter a skos:Concept ; skos:prefLabel "true-peak limiter"@en
     skos:definition "A lookahead limiter that keeps a signal's true peak, the peak between the samples found by oversampling (ITU-R BS.1770, four times), under a ceiling in dBTP. On the master bus it is on at -1 dBTP unless a program says limit off. master: limit -1dbtp"@en ;
     skos:broader concept:master-bus .
 
+# --- a deck's displacement (docs/BEATSCRIPT.md "Deck shift") -------------------------------------------------------
+# (the keyword itself, shift, comes from the grammar in generated/beatscript.ttl)
+
+concept:deck-shift a skos:Concept ; skos:prefLabel "deck shift"@en ; skos:altLabel "displacement"@en ; ns:status "stable" ;
+    skos:definition "Every part a deck plays in a section moved a whole number of sixteenth steps later (earlier when negative, -15 to 15), carried across the bar lines: the deck's cycle is one ring of sixteenths turned by that many steps, so a hit on the last step of a bar lands at the start of the next one, and the section's first bar opens with the tail of its cycle, what its loop played just before. A rotation turns each bar inside itself instead. deck A: shift 2"@en ;
+    skos:related concept:rotation ;
+    ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/BEATSCRIPT.md#deck-shift"^^xsd:anyURI .
+
 # --- conventions for the generator's own genres -----------------------------------------------------------------
 # The genres djrust's generator has beyond beats' catalogue (acid, deephouse, electro, italo) are generated from its
 # tables (generated/beatscript.ttl, since 0.4.0). What the tables do not say is a convention, written here as bitwrap's

@@ -763,6 +763,8 @@ pub fn action(a: &Action) -> String {
         }
         Action::Shaped { name, mode, motion } => crate::shape::print_shaped(name, mode.as_ref(), motion),
         Action::Tempo(t) => format!("tempo {}", crate::tempo::print_spec(t)),
+        // (a `+` is not written: `shift 2`, `shift -1`)
+        Action::Shift { by, .. } => format!("shift {}", numn(by)),
         // in the order `move` has (`on`, then `over`); the version only when it is not 1
         Action::Macro { version, id, deck, over, .. } => {
             let mut s = format!("{} {}", crate::macros::head_text(*version), id.text);
