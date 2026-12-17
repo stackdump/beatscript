@@ -2466,9 +2466,30 @@ impl<'a> Parser<'a> {
         }
         let mut params = Vec::new();
         while matches!(self.peek(), Tok::Word(_)) && (self.peek_n(1) == &Tok::Eq || self.word_is("voice-lead")) {
-            params.push(self.param()?);
+            params.push(self.part_param()?);
         }
         Ok(Part { span: role.span.to(self.prev_span()), role, cycle, pattern, params, right: false })
+    }
+
+    /// A part's param: [`param`](Self::param), and `gain=+6db`, a level in dB, its `+` and its unit read and dropped (the
+    /// canonical form, `print::part_param`, puts them back). Only a part's: a clip's `gain=0.8` is a factor.
+    pub(crate) fn part_param(&mut self) -> R<Param> {
+        // a word after `gain=` (`gain=on`) is read as any param's word is, and the compiler says what gain takes
+        if !(self.word_is(crate::compile::GAIN_PARAM) && self.peek_n(1) == &Tok::Eq) || matches!(self.peek_n(2), Tok::Word(_)) {
+            return self.param();
+        }
+        let name = self.word("a parameter name")?;
+        self.expect(Tok::Eq, "`=`")?;
+        self.eat_plus_sign(Some("db"));
+        let a = self.num("a level in dB")?;
+        let value = if self.eat(&Tok::DotDot) {
+            ParamValue::Range(a, self.num("the top of the range")?)
+        } else {
+            self.eat_unit(Some("db"));
+            ParamValue::Num(a)
+        };
+        let end = self.prev_span();
+        Ok(Param { span: name.span.to(end), name, value })
     }
 
     pub(crate) fn param(&mut self) -> R<Param> {

@@ -194,7 +194,7 @@ fn line_into(t: &mut Timeline, fl: &FlatLine, at: Option<(&String, usize, u32, u
                     (s, via)
                 };
                 let text = span.text(src).to_string();
-                let params: Vec<(String, String)> = p.params.iter().map(|q| (q.name.text.clone(), print::param(q).split_once('=').map_or(String::new(), |(_, v)| v.to_string()))).collect();
+                let params: Vec<(String, String)> = p.params.iter().map(|q| (q.name.text.clone(), print::part_param(q).split_once('=').map_or(String::new(), |(_, v)| v.to_string()))).collect();
                 // the stretches of one line that touch are one block
                 if let Some(b) = t.blocks.iter_mut().rev().find(|b| b.lane == id && b.play == play.unwrap_or(usize::MAX) && b.span == span && b.start + b.bars == seg_start) {
                     b.bars += bars;

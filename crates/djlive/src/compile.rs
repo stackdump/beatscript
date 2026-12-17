@@ -79,7 +79,17 @@ pub struct PartExpr {
     pub decay_ms: Option<u16>,
     pub pitch_drop: Option<u8>,
     pub acid: djengine::pflow::AcidKnobs,
+    /// `gain=+6db`: the part's level in dB on top of its velocities ([`GAIN_DB`]), carried on every note's binding
+    /// (`"gain"`), only when set and not 0.
+    pub gain_db: Option<i8>,
 }
+
+/// `gain=` on a part: its level, whole dB, on top of `vel=` (a pad louder than velocity 127 makes it, or a part turned
+/// down inside its deck; `level` and `trim` move the whole deck). Not a reserved word (`let gain = ...` still names a
+/// value), like the acid knobs. `gain=+6db`, `gain=-3db` and `gain=6` are the same; the canonical form is `gain=+6db`.
+pub const GAIN_PARAM: &str = "gain";
+/// The range of `gain=`, dB.
+pub const GAIN_DB: (f64, f64) = (-24.0, 24.0);
 
 /// The acid voice's knobs a tonal part may turn (`deck B: bass ... inst=acid-bass cutoff=400 res=80`): `cutoff=` the
 /// filter's floor in Hz ([`ACID_CUTOFF`]), and `res=` (resonance), `env=` (the envelope's depth), `accent=` (how much
@@ -228,6 +238,9 @@ impl PartIr {
                     if let Some(v) = v {
                         x.set(k, JsonValue::int(i64::from(v)));
                     }
+                }
+                if let Some(g) = self.expr.gain_db.filter(|g| *g != 0) {
+                    x.set("gain", JsonValue::int(i64::from(g)));
                 }
                 if let Some(r) = h.marks.ratchet {
                     x.set("ratchet", JsonValue::int(i64::from(r)));
@@ -2154,13 +2167,21 @@ impl<'a> Compiler<'a> {
                         None => bad = true,
                     }
                 }
+                "gain" => match ranged(GAIN_DB.0, GAIN_DB.1, self) {
+                    Some((a, b)) if a == b => expr.gain_db = Some(a as i8),
+                    Some(_) => {
+                        self.err(Diagnostic::error(pr.span, "`gain` is one level, not a range").help("gain=+6db"));
+                        bad = true;
+                    }
+                    None => bad = true,
+                },
                 "voice-lead" => match crate::scale::voice_lead_param(self, pr, role) {
                     Some(on) => lead = on,
                     None => bad = true,
                 },
                 _ => {
                     let mut d = Diagnostic::error(pr.name.span, format!("`{name}` is not a parameter of a part")).expected(&PARAMS.map(|p| p)).found(format!("`{name}`"));
-                    if let Some(n) = parse::nearest(name, PARAMS.iter().copied().chain(ACID_PARAMS).chain(["voice-lead"])) {
+                    if let Some(n) = parse::nearest(name, PARAMS.iter().copied().chain(ACID_PARAMS).chain(["voice-lead", GAIN_PARAM])) {
                         d = d.help(format!("did you mean `{n}`?"));
                     }
                     self.err(d);

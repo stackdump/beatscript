@@ -30,7 +30,8 @@ fn it_is_compact() {
     // whose productions the sheet carries whole) took it to 30113 bytes after the batch's own prose had been trimmed twice
     // Albums (val run 387c5cdb) briefly raised it to 32.3 KB, but deploy/live-checks.sh holds the served sheet to 32000 bytes:
     // trim the sheet to fit (every grammar production stays whole), and change both numbers together if it ever must grow.
-    assert!((7_000..=32_000).contains(&len), "the cheat sheet is {len} bytes");
+    // Raised to 33 KB (with live-checks.sh) by the Static Floor gaps (val run 78e7ce6d): gain=, swing=, tone=, vary, shift.
+    assert!((7_000..=33_000).contains(&len), "the cheat sheet is {len} bytes");
 }
 
 #[test]

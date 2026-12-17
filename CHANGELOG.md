@@ -3,6 +3,15 @@
 
 ## Unreleased
 
+### `gain=` on a part: a level per part inside a deck (2026-12-17)
+- **Why.** The Static Floor covers (val run b1428b42) hold their pad 12 to 18 dB further up against the mix than `vel=127` lets a
+  `warm-pad` reach, and `level`/`trim` act on a whole deck, so a pad sharing a deck with the drums could not be brought up alone.
+- **Now** `deck A: harmony chords inst=warm-pad gain=+8db`: whole dB, -24 to 24, on top of the velocities. Each note's binding says
+  `"gain"` only when set and not 0, and the engine (djrust `NoteExpr::gain_db`) scales the voice's amplitude, not what the
+  velocity opens. A part parameter and not a `mix { A.harmony +8db }` block: the level sits by the voice and the velocities it
+  moves, a section's line says its own, and no new way to name a part is needed. `gain` is not reserved: `let gain = ...` still
+  names a value. Programs without it keep their text and CID (`cid_pins`).
+
 ### The booth's arrangement render hears the master's filter, resonance, reverb and drive (2026-12-15)
 - **What was wrong.** `djhost::beatscript_render::arrangement` (what `render_arrangement` plays: the booth_render example,
   `beatscript test`'s level asserts, beatscript-round's offline render, an arrangement exported to the desktop) had no op for

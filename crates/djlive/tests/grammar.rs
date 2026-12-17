@@ -380,7 +380,7 @@ fn the_grammar_names_every_parameter_of_a_part() {
     let r = g.rule("pname").expect("grammar.ebnf has `pname`, the parameters of a part");
     let mut named = std::collections::BTreeSet::new();
     r.node.terms(&mut named);
-    let want: std::collections::BTreeSet<String> = djlive::parse::PARAMS.iter().chain(djlive::compile::ACID_PARAMS.iter()).map(|p| p.to_string()).collect();
+    let want: std::collections::BTreeSet<String> = djlive::parse::PARAMS.iter().chain(djlive::compile::ACID_PARAMS.iter()).chain([&djlive::compile::GAIN_PARAM]).map(|p| p.to_string()).collect();
     assert_eq!(named, want, "grammar.ebnf's `pname` is not parse::PARAMS and compile::ACID_PARAMS");
 }
 
