@@ -9123,6 +9123,13 @@ Answers {ok, version, station {text, cid, genre, generator, seed, step, forms, t
 		<ns:status>in-development</ns:status>
 		<ns:writtenAs>transpose</ns:writtenAs>
 	</skos:Concept>
+	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/transform-vary">
+		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#PatternTransform"/>
+		<skos:definition xml:lang="en">The pattern call vary: takes a pattern and gives another.</skos:definition>
+		<skos:prefLabel xml:lang="en">vary</skos:prefLabel>
+		<ns:status>stable</ns:status>
+		<ns:writtenAs>vary</ns:writtenAs>
+	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/true-peak-limiter">
 		<skos:broader rdf:resource="https://beatscript.app/ontology/concept/master-bus"/>
 		<skos:definition xml:lang="en">A lookahead limiter that keeps a signal&apos;s true peak, the peak between the samples found by oversampling (ITU-R BS.1770, four times), under a ceiling in dBTP. On the master bus it is on at -1 dBTP unless a program says limit off. master: limit -1dbtp</skos:definition>

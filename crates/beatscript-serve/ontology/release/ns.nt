@@ -8210,6 +8210,12 @@
 <https://beatscript.app/ontology/concept/transform-transpose> <https://beatscript.app/ontology/ns#liftedThrough> <https://beatscript.app/ontology/concept/pattern-endofunctor> .
 <https://beatscript.app/ontology/concept/transform-transpose> <https://beatscript.app/ontology/ns#status> "in-development" .
 <https://beatscript.app/ontology/concept/transform-transpose> <https://beatscript.app/ontology/ns#writtenAs> "transpose" .
+<https://beatscript.app/ontology/concept/transform-vary> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://beatscript.app/ontology/concept/transform-vary> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://beatscript.app/ontology/ns#PatternTransform> .
+<https://beatscript.app/ontology/concept/transform-vary> <http://www.w3.org/2004/02/skos/core#definition> "The pattern call vary: takes a pattern and gives another."@en .
+<https://beatscript.app/ontology/concept/transform-vary> <http://www.w3.org/2004/02/skos/core#prefLabel> "vary"@en .
+<https://beatscript.app/ontology/concept/transform-vary> <https://beatscript.app/ontology/ns#status> "stable" .
+<https://beatscript.app/ontology/concept/transform-vary> <https://beatscript.app/ontology/ns#writtenAs> "vary" .
 <https://beatscript.app/ontology/concept/true-peak-limiter> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://beatscript.app/ontology/concept/true-peak-limiter> <http://www.w3.org/2004/02/skos/core#broader> <https://beatscript.app/ontology/concept/master-bus> .
 <https://beatscript.app/ontology/concept/true-peak-limiter> <http://www.w3.org/2004/02/skos/core#definition> "A lookahead limiter that keeps a signal's true peak, the peak between the samples found by oversampling (ITU-R BS.1770, four times), under a ceiling in dBTP. On the master bus it is on at -1 dBTP unless a program says limit off. master: limit -1dbtp"@en .

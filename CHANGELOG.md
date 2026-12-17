@@ -27,6 +27,21 @@
   default), mixed between; on every note's binding as `"tone"` only when set. One knob of a voice that has the marks, rather
   than the acid knobs on every bass voice: no other voice changes, the knob steps per section like `cutoff=`, and the saw at
   100 is the voice to the sample. Not a reserved word. Programs without it keep their text and CID (`cid_pins`).
+### `vary(p, depth, seed)`: a line that writes a new bar every bar over a fixed skeleton (2026-12-17)
+- **Why.** Basslines transcribed from played covers follow a rhythm template and the chord roots and write a new bar
+  every bar: the best 1- to 8-bar cycle of lets still misses 5 to 9 notes a bar. Writing them note for note is 32 lets a
+  section.
+- **Now** `vary(p, depth)` / `vary(p, depth, seed)` / `vary(p, depth, seed, bars)` is a pattern transform. The skeleton of
+  `p` (accented steps, slides, the steps on the beat) stays as written; in each bar, each other note is re-picked with the
+  chance `depth` (0 to 1) among the notes of the key within a fifth (never itself), steps and the triad on the skeleton
+  note before it first, and a re-picked note moves a sixteenth with the chance 1/4 into an empty step that is not a beat.
+  The part comes round after `bars` bars (default 8, 1 to 64; with `p`'s own alternations, their lcm). Every choice is a
+  hash of (seed, bar, step, note): the same text, the same notes, the same CID. `depth` 0 is `p`. On a drum part it is an
+  error that points at `degrade` and `maybe`. `vary` is now a word a `let` cannot take (no program in the repo did).
+- **Where:** djlive `vary.rs` (and `pattern::TRANSFORMS`, its period), `answer::dice` (a `vary` with no seed is dice),
+  the language server's signature and argument names, the card lexer, the Blocks parameter names, BEATSCRIPT.md
+  ("Pattern transforms") and so the cheat sheet, and the ontology's generated vocabulary. Programs that do not use it keep
+  their CIDs. Tests: crates/djlive/tests/vary.rs.
 
 ### The booth's arrangement render hears the master's filter, resonance, reverb and drive (2026-12-15)
 - **What was wrong.** `djhost::beatscript_render::arrangement` (what `render_arrangement` plays: the booth_render example,
