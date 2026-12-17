@@ -35,6 +35,7 @@ pub const CALLS: &[Sig] = &[
     Sig { name: "slow", params: &["p", "n"], doc: "p stretched over n bars.", snippet: "slow(${1:p}, ${2:2})" },
     Sig { name: "fast", params: &["p", "n"], doc: "p played n times a bar.", snippet: "fast(${1:p}, ${2:2})" },
     Sig { name: "humanize", params: &["p", "seed", "[amount]"], doc: "Velocities wander by up to amount (default 10), seeded.", snippet: "humanize(${1:p}, ${2:7})" },
+    Sig { name: "vary", params: &["p", "depth", "[seed]", "[bars]"], doc: "A new bar every bar for `bars` bars (default 8) over p's skeleton: accented steps, slides and the steps on the beat stay as written; each bar re-picks the share depth (0 to 1) of the other notes among the key's notes within a fifth (steps and chord tones first), and may move one a sixteenth into an empty step. Seeded, so the same text is the same notes. Tonal parts only.", snippet: "vary(${1:p}, ${2:0.4}, ${3:7})" },
     Sig { name: "rests", params: &["p", "[q]"], doc: "The answer to p: a hit on every step where p rests, or q kept only on those steps. The steps are p's own (`x ~ x ~` is four). p has no chance in it.", snippet: "rests(${1:call}${2:, reply})" },
     Sig { name: "deg", params: &["degrees..."], doc: "Degrees of the key in force: `deg(1 b3 5' 1,)`; `'` an octave up, `,` an octave down, `b`/`#` a semitone. One slot, like `[ ]`.", snippet: "deg(${1:1 3 5})" },
     Sig { name: "stack", params: &["a", "b", "..."], doc: "Sections played together (an arrange or a `let` of sections).", snippet: "stack(${1:a}, ${2:b})" },

@@ -130,7 +130,7 @@ fn steps_call(c: &Call, cycle: i64) -> Result<u64, Cannot> {
     })
 }
 
-/// The first term of `p` that rolls dice (`?`, `choose`, `maybe`, `degrade`, `markov`), as the canonical text has it.
+/// The first term of `p` that rolls dice (`?`, `choose`, `maybe`, `degrade`, `markov`, a `vary` with no seed), as the canonical text has it.
 /// (`humanize` moves velocities, not hits, so it is not dice here.)
 pub fn dice(p: &Seq) -> Option<String> {
     p.terms.iter().find_map(dice_term)
@@ -149,6 +149,10 @@ fn dice_term(t: &Term) -> Option<String> {
 
 fn dice_call(c: &Call) -> Option<String> {
     if matches!(c.name.text.as_str(), "maybe" | "degrade" | "markov") {
+        return Some(crate::print::call(c));
+    }
+    // `vary` with no seed of its own moves notes by the part's seed (with one, every deck moves the same notes)
+    if c.name.text == "vary" && c.args.iter().filter(|a| !matches!(a, Arg::Named(..))).count() < 3 {
         return Some(crate::print::call(c));
     }
     c.args.iter().find_map(dice_arg)
