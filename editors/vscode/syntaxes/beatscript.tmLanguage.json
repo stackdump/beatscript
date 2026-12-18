@@ -135,7 +135,7 @@
       "name": "entity.name.tag.role.beatscript"
     },
     "action": {
-      "match": "(?<![A-Za-z0-9_-])(crossfader|resonance|filter|reverb|unmute|crush|delay|drive|level|queue|high|load|move|mute|play|stop|swap|sync|low|mid)(?![A-Za-z0-9_-])",
+      "match": "(?<![A-Za-z0-9_-])(crossfader|resonance|resonator|filter|reverb|unmute|crush|delay|drive|level|queue|high|load|move|mute|play|stop|swap|sync|low|mid)(?![A-Za-z0-9_-])",
       "name": "support.function.action.beatscript"
     },
     "keyword": {

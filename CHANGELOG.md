@@ -3,6 +3,23 @@
 
 ## Unreleased
 
+### Rings and the resonator: polyrhythm, step probability on rings, arps on a ring, a physical-modelling voice and insert (2026-12-17)
+- **`against(p, q, ...)`**: rings stacked over one slot, each dividing it into its own steps (`against(3, 4)`, `against(5,
+  e(3,8))`), their hits played where they fall: a hit between the sixteenths carries its place in the step on its binding
+  (`offset`, 960ths) and the engine (djrust `NoteExpr::offset`, through the ratchet/flam strike plan) sounds it there. True
+  polyrhythm; hits on the grid carry nothing, so no pinned CID moves. A `?` on a ring's term is the seeded toss as ever.
+- **`arp(chord, mode[, n], on=RING)`**: the notes are a ring of their own, one a hit of the rhythm ring, so the tune and
+  the rhythm come round at their own lengths (four notes on `e(3,8)`: every four bars); a hit a chance drops still moves
+  the notes. A named argument may now be a pattern or a call.
+- **The resonator voice** (`inst=resonator-string`, `-bell`, `-bar`, `-membrane`; djrust `wave::resonator`: Karplus-Strong
+  and modal synthesis) with part knobs `bright=`, `structure=`, `mix=`, `exciter=noise|impulse` and `decay=`; a warning on any
+  other voice. **The resonator insert**: `deck A: resonator bell`, `deck A: resonator a2 0.4` (ramps and lfos),
+  `resonator decay|bright X`, `resonator off`, as `inserts` calls the page, the render and the booth map alike.
+- Grammar, docs (BEATSCRIPT.md, `ext-rings.md`, `ext-resonator.md`), beatscriptls, highlighting, the ontology (polyrhythm,
+  polymeter, step probability, ring arpeggio, resonator, Karplus-Strong, modal synthesis, the resonator insert), the
+  instruments note, PARITY.md, two examples. Tests: djlive `rings_resonator`, beatscript-cli `browser_calls`; djrust
+  `wave_resonator`, `instruments` and the resonator's unit tests.
+
 ### The editor on a phone: the header row fits, the code does not wrap, Format is in the menu (2026-12-17)
 - **What was wrong** (Matt's Android Chrome, 412 px, the keyboard up). The header's second row held the playing section's name, its
   phrase dots, the Code | Blocks | Timeline tabs, Follow and the close (back to the player) on one line: the name was cut to

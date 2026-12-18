@@ -29,6 +29,8 @@ pub const MAX_BARS: u64 = 64;
 /// The longest a program may be, in bars: the most any alternation may take to come round, the most a
 /// timeline may add up to.
 pub const MAX_SONG_BARS: u64 = 16384;
+/// What an `against` ring's offset counts a step in (djrust `pflow::OFFSET_DIVS`): 960ths.
+pub const CROSS_DIVS: u16 = 960;
 
 /// One note of a part in one cycle.
 #[derive(Clone, Copy, Debug)]
@@ -79,6 +81,22 @@ pub struct PartExpr {
     pub decay_ms: Option<u16>,
     pub pitch_drop: Option<u8>,
     pub acid: djengine::pflow::AcidKnobs,
+    /// The resonator voice's knobs ([`RES_PARAMS`]): `bright=`, `structure=`, `mix=` 0..100 and `exciter=noise|impulse`.
+    pub res: djengine::pflow::ResKnobs,
+}
+
+/// The resonator voice's knobs a tonal part may turn (`deck B: melody ... inst=resonator-bell bright=70 structure=40
+/// exciter=impulse mix=10`): `bright=` how bright the strike is and how long the high partials ring, `structure=` the
+/// string's pluck position or a body's partials (0 harmonic, 50 its own, 100 stretched), `mix=` how much of the dry
+/// excitation is heard, each 0 to 100, and `exciter=` `noise` or `impulse`. `decay=` (ms) is the body's ring. Carried on
+/// every note's binding only when set; a voice that is not a resonator ignores them (`check` says so).
+pub const RES_PARAMS: [&str; 4] = ["bright", "structure", "exciter", "mix"];
+/// What `exciter=` takes.
+pub const RES_EXCITERS: [&str; 2] = ["noise", "impulse"];
+
+/// Is the voice `inst` the resonator voice (an entry of the engine's instrument table that plays its `"resonator"` engine)?
+pub fn is_resonator(inst: &str) -> bool {
+    djengine::wave::instruments::InstrumentTable::shared().entries.get(inst).and_then(|e| e.get("engine")).and_then(JsonValue::as_str) == Some("resonator")
 }
 
 /// The acid voice's knobs a tonal part may turn (`deck B: bass ... inst=acid-bass cutoff=400 res=80`): `cutoff=` the
@@ -229,6 +247,15 @@ impl PartIr {
                         x.set(k, JsonValue::int(i64::from(v)));
                     }
                 }
+                // the resonator voice's knobs (djrust `ResKnobs`), only those set
+                for (k, v) in [("bright", self.expr.res.bright), ("structure", self.expr.res.structure), ("mix", self.expr.res.mix)] {
+                    if let Some(v) = v {
+                        x.set(k, JsonValue::int(i64::from(v)));
+                    }
+                }
+                if let Some(e) = self.expr.res.exciter {
+                    x.set("exciter", JsonValue::str(e.id()));
+                }
                 if let Some(r) = h.marks.ratchet {
                     x.set("ratchet", JsonValue::int(i64::from(r)));
                 }
@@ -239,6 +266,10 @@ impl PartIr {
                 }
                 if h.marks.flam {
                     x.set("flam", JsonValue::Bool(true));
+                }
+                // an `against` ring's note between the sixteenths: how far into its step, in 960ths (djrust `NoteExpr::offset`)
+                if h.marks.offset > 0 {
+                    x.set("offset", JsonValue::int(i64::from(h.marks.offset)));
                 }
                 // a sung note says its syllable (only then: a part without one keeps its envelope): the plain
                 // string when that is all, inside the object when the note is also played some way
@@ -2154,13 +2185,43 @@ impl<'a> Compiler<'a> {
                         None => bad = true,
                     }
                 }
+                "bright" | "structure" | "exciter" | "mix" if drum => {
+                    self.err(Diagnostic::error(pr.name.span, format!("`{name}` is a knob of the resonator voice, for a tonal part (bass, melody, harmony, arp)")).help("a drum line rings through a tuned body with the insert: deck A: resonator bell c3 0.4"));
+                    bad = true;
+                }
+                "exciter" => match &pr.value {
+                    ParamValue::Word(w) if RES_EXCITERS.contains(&w.text.as_str()) => {
+                        expr.res.exciter = djengine::pflow::ResExciter::from_id(&w.text);
+                    }
+                    other => {
+                        let sp = match other {
+                            ParamValue::Num(n) => n.span,
+                            ParamValue::Range(a, b) => a.span.to(b.span),
+                            ParamValue::Word(w) => w.span,
+                        };
+                        self.err(Diagnostic::error(sp, "`exciter` is what strikes the body: `noise` or `impulse`").expected(&RES_EXCITERS).found(sp.text(self.src).to_string()));
+                        bad = true;
+                    }
+                },
+                "bright" | "structure" | "mix" => match ranged(ACID_KNOB.0, ACID_KNOB.1, self) {
+                    Some((a, b)) if a == b => match name {
+                        "bright" => expr.res.bright = Some(a as u8),
+                        "structure" => expr.res.structure = Some(a as u8),
+                        _ => expr.res.mix = Some(a as u8),
+                    },
+                    Some(_) => {
+                        self.err(Diagnostic::error(pr.span, format!("`{name}` is one number, not a range")));
+                        bad = true;
+                    }
+                    None => bad = true,
+                },
                 "voice-lead" => match crate::scale::voice_lead_param(self, pr, role) {
                     Some(on) => lead = on,
                     None => bad = true,
                 },
                 _ => {
                     let mut d = Diagnostic::error(pr.name.span, format!("`{name}` is not a parameter of a part")).expected(&PARAMS.map(|p| p)).found(format!("`{name}`"));
-                    if let Some(n) = parse::nearest(name, PARAMS.iter().copied().chain(ACID_PARAMS).chain(["voice-lead"])) {
+                    if let Some(n) = parse::nearest(name, PARAMS.iter().copied().chain(ACID_PARAMS).chain(RES_PARAMS).chain(["voice-lead"])) {
                         d = d.help(format!("did you mean `{n}`?"));
                     }
                     self.err(d);
@@ -2175,6 +2236,16 @@ impl<'a> Compiler<'a> {
                 self.diags.push(
                     Diagnostic::warning(pr.name.span, format!("`{}=` is a knob of the acid voice: {plays} has none, and plays as it would without it", pr.name.text))
                         .help("`inst=acid-bass` (or `acid-square`) is the voice these knobs turn"),
+                );
+            }
+        }
+        // the resonator's knobs on a voice that is not a resonator: it has no body to turn, and plays as it would without
+        if !expr.res.is_plain() && !inst.as_deref().is_some_and(is_resonator) {
+            if let Some(pr) = part.params.iter().find(|p| RES_PARAMS.contains(&p.name.text.as_str())) {
+                let plays = inst.as_deref().map_or_else(|| "the part's default voice".to_string(), |v| format!("`{v}`"));
+                self.diags.push(
+                    Diagnostic::warning(pr.name.span, format!("`{}=` is a knob of the resonator voice: {plays} has none, and plays as it would without it", pr.name.text))
+                        .help("`inst=resonator-string` (or `-bell`, `-bar`, `-membrane`) is the voice these knobs turn"),
                 );
             }
         }
@@ -2206,8 +2277,19 @@ impl<'a> Compiler<'a> {
                 let evs = pattern::eval_part(&part.pattern, c as i64, &mut ctx);
                 for e in evs {
                     let pos = e.at * f64::from(cycle_steps);
-                    let rounded = (pos + 0.5 + 1e-9).floor() as i64;
-                    if (pos - rounded as f64).abs() > 1e-6 {
+                    // an `against(...)` ring's hit is played where it falls: its step, and how far into it (960ths)
+                    let (rounded, offset) = if e.marks.exact {
+                        let mut st = (pos + 1e-9).floor() as i64;
+                        let mut off = ((pos - st as f64) * f64::from(CROSS_DIVS)).round() as i64;
+                        if off >= i64::from(CROSS_DIVS) {
+                            st += 1;
+                            off = 0;
+                        }
+                        (st, off.max(0) as u16)
+                    } else {
+                        ((pos + 0.5 + 1e-9).floor() as i64, 0)
+                    };
+                    if !e.marks.exact && (pos - rounded as f64).abs() > 1e-6 {
                         snapped = true;
                     }
                     let (cyc, step) = crate::meter::place(c, rounded, cycle_steps, period);
@@ -2228,8 +2310,8 @@ impl<'a> Compiler<'a> {
                     let v = if e.accent { v + 27 } else { v };
                     // a ghost: a fraction of the velocity it would have had
                     let v = if e.marks.ghost { (v * GHOST_PERCENT + 50) / 100 } else { v };
-                    let hit = Hit { step: step as u8, note: note as u8, dur: len as u8, vel: v.clamp(1, 127) as u8, accent: e.accent, slide: e.slide, marks: e.marks, sid: e.sid, syl: 0 };
-                    if !cycles[cyc].iter().any(|h| h.step == hit.step && h.note == hit.note) {
+                    let hit = Hit { step: step as u8, note: note as u8, dur: len as u8, vel: v.clamp(1, 127) as u8, accent: e.accent, slide: e.slide, marks: Marks { offset, ..e.marks }, sid: e.sid, syl: 0 };
+                    if !cycles[cyc].iter().any(|h| h.step == hit.step && h.note == hit.note && h.marks.offset == hit.marks.offset) {
                         cycles[cyc].push(hit);
                     }
                 }
@@ -3190,6 +3272,61 @@ impl<'a> Compiler<'a> {
                 let on = Call::new("inserts", [("action", "on".into()), ("target", tg.clone().into()), ("effect", "filter".into()), ("on", true.into())]);
                 let base = JsonValue::Object(JsonObject::from_pairs([("action", "set".into()), ("target", tg.into()), ("param", "filter.res".into())]));
                 Some(("inserts".to_string(), base, "value", a, b, vec![on]))
+            }
+            "resonator" => {
+                // the resonator insert (djrust `fx::insert`'s resonator, through the `inserts` live op): a tuned body the strip's
+                // audio rings. `resonator bell` picks the body, `resonator c3 0.4` tunes it and sets how much (a value, a ramp or an
+                // lfo), `resonator decay 0.6` and `resonator bright 0.7` its ring, `resonator off` lets it ring out
+                let Some(t) = target else {
+                    self.err(Diagnostic::error(name.span, "`resonator` needs a target").help("deck A: resonator bell   then   deck A: resonator c3 0.4"));
+                    return None;
+                };
+                let tg = ins_target(t);
+                let on = |on: bool| Call::new("inserts", [("action", "on".into()), ("target", tg.clone().into()), ("effect", "resonator".into()), ("on", on.into())]);
+                let set = |param: &str, v: f64| Call::new("inserts", [("action", "set".into()), ("target", tg.clone().into()), ("param", param.into()), ("value", JsonValue::Number(v))]);
+                let m = mode?;
+                let mt = m.text.as_str();
+                if mt == "off" {
+                    return Some(Effect::Calls(vec![on(false)]));
+                }
+                if let Some(i) = crate::parse::RESONATOR_MODELS.iter().position(|b| *b == mt) {
+                    // the knob's place for body `i` of the four (djrust `resonator_model_knob`)
+                    return Some(Effect::Calls(vec![set("resonator.model", i as f64 / (crate::parse::RESONATOR_MODELS.len() - 1) as f64)]));
+                }
+                let (param, before) = if crate::parse::RESONATOR_KNOBS.contains(&mt) {
+                    (format!("resonator.{mt}"), vec![])
+                } else {
+                    match crate::music::parse_note(mt) {
+                        Some((pc, Some(oct))) => {
+                            let midi = crate::music::midi(pc, oct);
+                            if !(24..=96).contains(&midi) {
+                                self.err(Diagnostic::error(m.span, format!("the resonator is tuned from c1 to c7, and `{mt}` is outside them")).help("deck A: resonator c3 0.4"));
+                                return None;
+                            }
+                            // the pitch knob: MIDI 24 to 96 (djrust `resonator_pitch_knob`)
+                            ("resonator.mix".to_string(), vec![on(true), set("resonator.pitch", f64::from(midi - 24) / 72.0)])
+                        }
+                        Some((_, None)) => {
+                            self.err(Diagnostic::error(m.span, format!("`{mt}` needs its octave: the resonator rings one pitch")).help(format!("deck A: resonator {mt}3 0.4")));
+                            return None;
+                        }
+                        None => {
+                            self.err(
+                                Diagnostic::error(m.span, format!("`resonator {mt}`: not a body, a note, a knob or `off`"))
+                                    .expected(&["string", "bell", "bar", "membrane", "a note like c3", "decay", "bright", "off"])
+                                    .found(format!("`{mt}`")),
+                            );
+                            return None;
+                        }
+                    }
+                };
+                let a = unit(self, from?, "the resonator")?;
+                let b = match to {
+                    Some(t) => Some(unit(self, t, "the resonator")?),
+                    None => None,
+                };
+                let base = JsonValue::Object(JsonObject::from_pairs([("action", "set".into()), ("target", tg.into()), ("param", param.into())]));
+                Some(("inserts".to_string(), base, "value", a, b, before))
             }
             "drive" => {
                 // the FX unit's drive (djrust `fx::unit`, the master chain's distortion) on a deck's chain; `master:` is both decks',

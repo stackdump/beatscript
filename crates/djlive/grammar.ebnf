@@ -70,7 +70,8 @@ param       = pname "=" pvalue                                (* vel=70..100  oc
             | "voice-lead" [ "=" ( "on" | "off" ) ] ;         (* a switch, on when it is bare *)
 pname       = "vel" | "oct" | "len" | "inst" | "seed" | "kit" | "sound" | "route"   (* velocity, octave, length, voice, its generators' seed, a drum kit, a sound, where it plays *)
             | "glide" | "decay" | "pitch-drop"                (* tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones *)
-            | "cutoff" | "res" | "env" | "accent" | "drive" ; (* the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words *)
+            | "cutoff" | "res" | "env" | "accent" | "drive"   (* the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words *)
+            | "bright" | "structure" | "exciter" | "mix" ;  (* the resonator voice's knobs *)
 pvalue      = arith [ ".." arith ] | WORD | PARAM ;           (* a number, a range drawn per hit, a name; a $name in a body *)
 
 (* == Mini-notation: the rhythm of a part == *)
@@ -92,8 +93,8 @@ atom        = "x"                                             (* a hit *)
             | choose                                          (* choose [a b c] weights 3 1 1 *)
             | call
             | NAME ;                                          (* a let pattern's name *)
-call        = NAME "(" [ arg { "," arg } ] ")" ;              (* e(5,8)  markov(0.6, shift=2)  arp(am7, up)  chord(am)  maybe(p, 0.5) *)
-arg         = arith | KEY | CHORD | ROMAN [ "/" INT ] | NAME | NAME "=" ( arith | WORD ) | "[" pattern "]" | degrees | call | PARAM ;
+call        = NAME "(" [ arg { "," arg } ] ")" ;              (* e(5,8)  markov(0.6, shift=2)  arp(am7, up)  chord(am)  maybe(p, 0.5)  against(3, 4) *)
+arg         = arith | KEY | CHORD | ROMAN [ "/" INT ] | NAME | NAME "=" ( arith | WORD | "[" pattern "]" | call ) | "[" pattern "]" | degrees | call | PARAM ;
                                                               (* a chord of chord() and arp(): a symbol (am7) or a numeral (V7  bVII  V7/7), the numeral read in the key in force *)
 
 (* == Degrees, Roman numerals, chance == *)
@@ -110,6 +111,8 @@ weight      = NUMBER | "(" arith ")" ;
 action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20k *)
             | "filter" ( "off" | "open" )
             | ( "delay" | "reverb" | "crush" | "drive" | "resonance" ) change   (* 0 .. 1: how much *)
+            | "resonator" ( "string" | "bell" | "bar" | "membrane" | "off" )
+            | "resonator" ( PITCH | "decay" | "bright" ) change  (* resonator c3 0.4 *)
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
             | "trim" change                                   (* dB: deck X: -6 .. +6, master: -12 .. +12 *)
             | "comp" ( change | "on" | "off" )                (* master: glue compressor, 0 .. 1 *)

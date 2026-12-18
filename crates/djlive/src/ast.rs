@@ -800,6 +800,12 @@ pub struct Marks {
     pub flam: bool,
     /// `x:3`: a ratchet, the hit struck this many times (2 to 8) inside its sixteenth step.
     pub ratchet: Option<u8>,
+    /// A hit of an `against(...)` ring: played where it falls between the sixteenths, not snapped onto
+    /// one. Never written in the text (the call says it); set on the events the ring makes.
+    pub exact: bool,
+    /// Where such a hit falls inside its step, in 960ths of the step (0: on it). The compiler fills it
+    /// from the event's place; the net's note carries it as `offset`.
+    pub offset: u16,
 }
 
 /// A ghost note's velocity, as a percentage of the velocity it would have had.
@@ -829,7 +835,7 @@ impl Marks {
 
     /// An outer term's marks laid over an inner one's (a mark on a group marks every hit in it).
     pub fn or(self, o: Marks) -> Marks {
-        Marks { ghost: self.ghost || o.ghost, flam: self.flam || o.flam, ratchet: o.ratchet.or(self.ratchet) }
+        Marks { ghost: self.ghost || o.ghost, flam: self.flam || o.flam, ratchet: o.ratchet.or(self.ratchet), exact: self.exact || o.exact, offset: self.offset.max(o.offset) }
     }
 }
 

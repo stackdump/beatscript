@@ -1,0 +1,37 @@
+#! beatscript 2
+#! name: resonator-bells-and-strings
+#! license: CC0-1.0
+#! visibility: public
+# resonator-bells-and-strings.beatscript: the resonator voice and insert, a plucked string and struck bodies made in the
+# engine (CC0). Original. A Karplus-Strong string plays the tune (`inst=resonator-string`: `structure=` is where it is
+# plucked, `bright=` how bright it rings), a bell answers on the off-bars (`exciter=impulse`, a clean strike, ringing four
+# seconds), a marimba-like bar plays the arp in the build and a struck membrane is the low drum. Then the insert: deck A's drums ring a
+# tuned bell body at A2, opening over the build, so the hats and the clap sing at the key's root.
+tempo 104
+key am
+
+section intro 8 bars {
+  deck A: kick x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ vel=40..60
+  deck B: melody a3 ~ c4 e4 ~ a4 ~ g4 ~ e4 ~ c4 d4 ~ ~ ~ inst=resonator-string bright=62 structure=22 decay=1600 vel=85..100 | harmony <~ chord(am7)> ~ ~ ~ inst=resonator-bell exciter=impulse mix=4 decay=4000 vel=70
+}
+
+section build 8 bars {
+  deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat x*8?0.7 vel=45..70 | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~
+  deck A: resonator bell
+  deck A: resonator decay 0.55
+  deck A: resonator a2 0.1 -> 0.45 over 8 bars
+  deck B: melody a3 ~ c4 e4 ~ a4 ~ g4 ~ e4 ~ c4 d4 ~ ~ ~ inst=resonator-string bright=52 structure=22 decay=1800 vel=80..95 | arp arp(am9, up, 8) oct=5 inst=resonator-bar bright=55 decay=700 vel=42..58 | bass ~ ~ a1 ~ ~ ~ e1 ~ ~ ~ a1 ~ ~ ~ g1 ~ inst=resonator-membrane decay=450 bright=30 oct=1 vel=82
+}
+
+section ring 8 bars {
+  deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x x. vel=45..70 | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~
+  deck A: resonator a2 0.45
+  deck B: melody e4 ~ a4 c5 ~ b4 ~ a4 ~ g4 ~ e4 g4 ~ a4 ~ inst=resonator-string bright=55 structure=35 decay=2000 vel=80..98 | harmony chord(am7) ~ ~ ~ chord(fmaj7) ~ ~ ~ inst=resonator-bell exciter=impulse mix=4 decay=4000 vel=44 | bass ~ ~ a1 ~ ~ ~ e1 ~ ~ ~ f1 ~ ~ ~ g1 ~ inst=resonator-membrane decay=450 bright=30 oct=1 vel=82
+}
+
+section outro 4 bars {
+  deck A: resonator off
+  deck B: harmony chord(am7) ~ ~ ~ inst=resonator-bell exciter=impulse mix=4 decay=6000 vel=60
+}
+
+arrange intro build ring outro

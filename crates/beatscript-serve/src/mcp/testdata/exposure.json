@@ -348,6 +348,23 @@
       ]
     },
     {
+      "id": "resonator",
+      "docs": ["ext-resonator.md"],
+      "say": [["instruments", "are a physical-modelling voice"], ["instruments", "deck A: resonator bell"]],
+      "calls": [
+        {"tool": "instruments", "args": {}, "expect": [["/voices", "~", "\"resonator-bell\""], ["/voices", "~", "\"resonator-string\""], ["/note", "~", "physical-modelling voice"]]},
+        {"tool": "check", "args": {"text": "#! beatscript 2\ndeck B: melody a3 c4 e4 ~ inst=resonator-string bright=60 exciter=impulse\ndeck A: kick x ~ x ~\ndeck A: resonator bell\ndeck A: resonator a2 0.4\n"}, "expect": [["/ok", "=", true], ["/diagnostics", "!~", "knob of the resonator"]]}
+      ]
+    },
+    {
+      "id": "rings",
+      "docs": ["ext-rings.md"],
+      "say": [["check", "`against(3, 4)` stacks rings over one slot"], ["check", "arp(am7, up, on=e(3,8))"]],
+      "calls": [
+        {"tool": "check", "args": {"text": "#! beatscript 2\ntempo 112\nkey am\ndeck A: hihat against(3, [x x?0.5 x x?0.5])\ndeck B: arp arp(am7, up, on=e(3,8))\n"}, "expect": [["/ok", "=", true], ["/canonical", "~", "against(3, [x x?0.5 x x?0.5])"], ["/canonical", "~", "on=e(3, 8)"]]}
+      ]
+    },
+    {
       "id": "expansion-parts",
       "datum": 6680,
       "docs": ["ext-template.md"],

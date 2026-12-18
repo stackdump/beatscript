@@ -63,6 +63,8 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const DECKS = ['A', 'B'];
 /** The insert filter's knobs this engine plays (djrust `InsertParam` ids). */
 const FILTER_KNOBS = ['filter.sweep', 'filter.res'];
+// the resonator insert's knobs (djrust `fx::insert`): its pitch, body, ring, brightness and how much
+const RESONATOR_KNOBS = ['resonator.pitch', 'resonator.model', 'resonator.decay', 'resonator.bright', 'resonator.mix'];
 
 /** The Wheel's actions (djhost control_registry `A_WHEEL`): the ones that wind the instrument, and the voice's. */
 export const WHEEL_WINDS = new Set(['load', 'key', 'sequence', 'brightness']);
@@ -175,6 +177,13 @@ export function mapCall(noun, params) {
             if (p.action === 'on') ops.push(live('inserts', { target: t, effect: 'filter', on: on !== false }));
             else if (FILTER_KNOBS.includes(p.param) && Number.isFinite(value)) ops.push(live('inserts', { target: t, param: p.param, value: clamp01(value) }));
             else skipped.push(`inserts ${p.param || 'filter'}`);
+        } else if (effect === 'resonator') {
+            // the resonator insert: a tuned body the strip's audio rings (djrust `fx::insert`, the `inserts` live op), the same
+            // engine on the page as on the booth, the phone and the server render
+            const t = target === 'Master' ? 'master' : target;
+            if (p.action === 'on') ops.push(live('inserts', { target: t, effect: 'resonator', on: on !== false }));
+            else if (RESONATOR_KNOBS.includes(p.param) && Number.isFinite(value)) ops.push(live('inserts', { target: t, param: p.param, value: clamp01(value) }));
+            else skipped.push(`inserts ${p.param || 'resonator'}`);
         } else if (effect === 'reverb') {
             if (p.action === 'on' && on === false) for (const d of decks) ops.push(param(d, 'reverbWet', 0));
             else if (p.param === 'reverb.mix' && Number.isFinite(value)) for (const d of decks) ops.push(param(d, 'reverbWet', clamp01(value)));

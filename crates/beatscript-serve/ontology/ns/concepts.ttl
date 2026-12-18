@@ -92,6 +92,11 @@ concept:insert-filter a skos:Concept , ns:InsertEffect ;
 	skos:prefLabel "filter"@en ;
 	prov:wasDerivedFrom <https://ontology.bitwrap.io/concept/insert-filter> ;
 	ns:status "stable" .
+concept:insert-resonator a skos:Concept , ns:InsertEffect ;
+	skos:broader concept:resonator ;
+	skos:definition "Rings the sound through a tuned string or body, so a drum, a loop or a voice sings at a pitch."@en ;
+	skos:prefLabel "resonator"@en ;
+	ns:status "stable" .
 concept:insert-reverb a skos:Concept , ns:InsertEffect ;
 	skos:definition "Adds the sense of a room: many dense, decaying reflections."@en ;
 	skos:prefLabel "reverb"@en ;
