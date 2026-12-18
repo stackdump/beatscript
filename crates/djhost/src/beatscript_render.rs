@@ -313,8 +313,8 @@ fn inserts_op(pairs: Vec<(&str, JsonValue)>) -> ArrangeOp {
 }
 
 /// The ops an `inserts` or `fx` call comes to on the engine, as `beatscript render` (beatscript-cli `browser.rs`, the page's
-/// engine-calls.js `mapCall` line for line) plays it: the insert filter's switch and its two knobs (`filter.sweep`, `filter.res`) on
-/// the strip's chain (`inserts` live op), a reverb's mix as each deck's `reverbWet`, the master's crush as the master FX unit's
+/// engine-calls.js `mapCall` line for line) plays it: the insert filter's switch and its two knobs (`filter.sweep`, `filter.res`) and
+/// the resonator's switch and its five (`resonator.pitch` `.model` `.decay` `.bright` `.mix`) on the strip's chain (`inserts` live op), a reverb's mix as each deck's `reverbWet`, the master's crush as the master FX unit's
 /// `crush-bits`, the FX unit's drive on each deck; and a call the page ignores, the booth's way (`Browser::booth`): the insert's
 /// switch or knob on the strip's chain. The second value says the page ignored some of it. beatscript-cli's
 /// `tests/browser_calls.rs` holds the two to one list.
@@ -349,6 +349,17 @@ pub fn page_ops(noun: &str, params: &JsonValue) -> (Vec<ArrangeOp>, bool) {
                         if action.as_deref() == Some("on") {
                             ops.push(inserts_op(vec![("effect", "filter".into()), ("on", JsonValue::Bool(on != Some(false))), ("target", t.into())]));
                         } else if pparam.as_deref().is_some_and(|x| x == "filter.sweep" || x == "filter.res") && value.is_finite() {
+                            ops.push(inserts_op(vec![("param", pparam.clone().unwrap_or_default().into()), ("target", t.into()), ("value", JsonValue::Number(clamp01(value)))]));
+                        } else {
+                            ignored = true;
+                        }
+                    }
+                    Some("resonator") => {
+                        // the resonator insert, as the filter: its switch and its knobs on the strip's chain
+                        let t = if tg == "Master" { "master".to_string() } else { tg.clone() };
+                        if action.as_deref() == Some("on") {
+                            ops.push(inserts_op(vec![("effect", "resonator".into()), ("on", JsonValue::Bool(on != Some(false))), ("target", t.into())]));
+                        } else if pparam.as_deref().is_some_and(|x| matches!(x, "resonator.pitch" | "resonator.model" | "resonator.decay" | "resonator.bright" | "resonator.mix")) && value.is_finite() {
                             ops.push(inserts_op(vec![("param", pparam.clone().unwrap_or_default().into()), ("target", t.into()), ("value", JsonValue::Number(clamp01(value)))]));
                         } else {
                             ignored = true;

@@ -23,7 +23,8 @@ pub const CALLS: &[Sig] = &[
     Sig { name: "e", params: &["k", "n", "[rot]"], doc: "Euclidean rhythm: k hits spread over n steps (Bjorklund), rotated by rot. One slot: `kick e(5,8)` is a bar of eight steps. 0 <= k <= n, 1 <= n <= 64.", snippet: "e(${1:5}, ${2:8})" },
     Sig { name: "euclid", params: &["k", "n", "[rot]"], doc: "The long name of `e(k, n [, rot])` (printed as `e(...)`).", snippet: "euclid(${1:5}, ${2:8})" },
     Sig { name: "markov", params: &["[key]", "density", "[seed]", "[shift=n]"], doc: "A Markov melody of one bar (16 steps) in the key's scale; the program's key when left out. density 0..1; the seed is taken from the text when left out, so the same text is the same notes. shift=n moves its notes n degrees of the key (what `up n` writes in an arrange).", snippet: "markov(${1:am}, ${2:0.7})" },
-    Sig { name: "arp", params: &["chord", "[mode]", "[n]", "[shift=n]"], doc: "The chord's notes one at a time over n steps (default 8), mode up | down | updown. A chord is a symbol (am7) or a Roman numeral (V7), read in the key in force. shift=n moves its notes n degrees of the key (what `up n` writes in an arrange).", snippet: "arp(${1:am7}, ${2:up}, ${3:8})" },
+    Sig { name: "arp", params: &["chord", "[mode]", "[n]", "[shift=n]", "[on=ring]"], doc: "The chord's notes one at a time over n steps (default 8), mode up | down | updown. A chord is a symbol (am7) or a Roman numeral (V7), read in the key in force. shift=n moves its notes n degrees of the key (what `up n` writes in an arrange). on=RING: the notes are a ring of their own, one a hit of the rhythm ring (`on=e(3,8)`, `on=[x ~ x x?0.5]`), so the tune and the rhythm come round at their own lengths.", snippet: "arp(${1:am7}, ${2:up}${3:, on=e(3,8)})" },
+    Sig { name: "against", params: &["ring", "ring", "[...]"], doc: "Polyrhythm: rings stacked over one slot, each dividing it into its own steps, two to eight. A ring is a count of hits (3) or a pattern ([x ~ x], e(5,8)). Its hits are played where they fall, between the sixteenths too: `against(3, 4)` is three against four.", snippet: "against(${1:3}, ${2:4})" },
     Sig { name: "chord", params: &["chord", "[octave]"], doc: "The chord's notes together. A chord is a symbol (am7) or a Roman numeral (V7), read in the key in force.", snippet: "chord(${1:am7})" },
     Sig { name: "maybe", params: &["p", "prob", "[seed]"], doc: "Each hit of p kept with chance prob (0 to 1), seeded by a hash of the bar, the step and the note.", snippet: "maybe([${1:x ~ x ~}], ${2:0.75})" },
     Sig { name: "transpose", params: &["p", "n"], doc: "p moved n semitones up (a hit in a tonal part is its root first).", snippet: "transpose(${1:p}, ${2:5})" },
@@ -65,6 +66,10 @@ pub const PART_PARAMS: &[(&str, &str, &str)] = &[
     ("env", "the acid voice's envelope knob, 0..100: how far each strike opens the filter, 100 is 6 octaves (default 45)", "env=${1:45}"),
     ("accent", "the acid voice's accent knob, 0..100: how much an accented note `!` opens the filter and is louder (default 80)", "accent=${1:80}"),
     ("drive", "the acid voice's drive knob, 0..100: how hard the oscillator drives the filter's saturation (default 0, clean)", "drive=${1:25}"),
+    ("bright", "the resonator voice's brightness, 0..100: how bright the strike is and how long the high partials ring", "bright=${1:60}"),
+    ("structure", "the resonator voice's structure, 0..100: the string's pluck place, or a body's partials (0 harmonic, 50 its own, 100 stretched)", "structure=${1:50}"),
+    ("exciter", "what strikes the resonator voice: noise (a burst, the default) or impulse (a click)", "exciter=${1|noise,impulse|}"),
+    ("mix", "the resonator voice's mix, 0..100: how much of the dry strike is heard over the ring", "mix=${1:10}"),
 ];
 
 /// The evolve operators (`melody: rotate 1 transpose <0 5>`), with what their number is.
@@ -157,6 +162,7 @@ pub fn action_doc(w: &str) -> &'static str {
         "crush" => "the bit crusher, 0 to 1",
         "drive" => "the drive (saturation), 0 (off) to 1: `drive 0.6`, `drive 0 -> 0.8 over 8 bars`",
         "resonance" => "the filter's resonance, 0 to 1",
+        "resonator" => "the resonator insert: a tuned string or body the deck's audio rings. `resonator bell` (string, bell, bar, membrane), `resonator a2 0.4` (its pitch and how much, 0 to 1, or a ramp / an lfo), `resonator decay 0.6`, `resonator bright 0.7`, `resonator off`",
         "level" => "the level, 0 to 1 (or a ramp / an lfo)",
         "trim" => "a clean gain: on a deck, its strip's trim before the fader, -6 dB to +6 dB (`deck A: trim -3db`, `trim -6db -> 0db over 8 bars`); on `master:`, the master bus's trim, -12 dB to +12 dB (`master: trim +2db`)",
         "comp" => "the master bus's glue compressor (`master:` only), 0 (off) to 1, or `on` (0.5) / `off`: about 2:1, slow attack, a few dB of reduction at most. `master: comp 0.5`, `master: comp 0 -> 0.8 over 16 bars`",

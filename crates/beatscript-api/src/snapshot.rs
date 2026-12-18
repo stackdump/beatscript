@@ -90,6 +90,8 @@ pub fn browser_plays(noun: &str, p: &JsonValue) -> Result<(), String> {
                 // the booth's insert filter itself (djrust `live_op("inserts", ..)`): its sweep and its resonance, at the same curves
                 "filter" if off || param == "filter.sweep" || param == "filter.res" => Ok(()),
                 "reverb" if off || param == "reverb.mix" => Ok(()),
+                // the resonator insert, as the filter: the engine's own (engine-calls.js `RESONATOR_KNOBS`)
+                "resonator" if off || matches!(param, "resonator.pitch" | "resonator.model" | "resonator.decay" | "resonator.bright" | "resonator.mix") => Ok(()),
                 "crush" if master && (off || param == "crush.mix") => Ok(()),
                 _ if off && p.get("on").and_then(JsonValue::as_bool) == Some(false) => Ok(()),
                 "crush" => Err("the bitcrusher on a deck (the browser has it on the master)".into()),
@@ -197,7 +199,7 @@ impl WebEnv {
             ("palettes", strs(&self.catalog.palettes)),
             (
                 "note",
-                JsonValue::str("inst=NAME takes a voice (its own sound) or contains a family word (it plays that family's generic voice, and says so); kit=NAME a drum kit; sound=OPTION a role option (own, synth, synth:NAME, inst:NAME); acid and acid-square are a 303-style voice: an accent (!) is louder and opens its filter further, a slide (^) glides into the next note without striking it again (60 ms, or glide=), and decay= is its filter's decay"),
+                JsonValue::str("inst=NAME takes a voice (its own sound) or contains a family word (it plays that family's generic voice, and says so); kit=NAME a drum kit; sound=OPTION a role option (own, synth, synth:NAME, inst:NAME); acid and acid-square are a 303-style voice: an accent (!) is louder and opens its filter further, a slide (^) glides into the next note without striking it again (60 ms, or glide=), and decay= is its filter's decay; resonator-string, resonator-bell, resonator-bar and resonator-membrane are a physical-modelling voice (a plucked string, struck bodies): decay= is its ring, bright= structure= mix= (0 to 100) and exciter=noise|impulse its knobs, and the line `deck A: resonator bell` then `deck A: resonator a2 0.4` rings a deck's own audio through the same bodies"),
             ),
         ]))
     }

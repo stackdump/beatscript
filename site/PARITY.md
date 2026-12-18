@@ -37,6 +37,8 @@ audio is the same up to when a call lands (the page acts within a 25 ms pass, th
 | deck and master `level`, EQ, mute, crossfader, `play`/`stop`, `mix`, ramps, lfos | `set_param` / `perform` / `set_crossfader` | the same calls | the same calls |
 | `do mixer ... gain=` / `filter=` (the strip's knobs) | `set_param` | not played | `set_param` |
 | `master:` / `deck X:` `filter lp/hp/off/open`, ramps; `resonance`, static and swept | `inserts` live op (the booth's insert filter) | the same chain (net events, ramps on sixteenths) | the same calls, ramps sampled as the runtime sends them |
+| `master:` / `deck X:` `resonator` (its body, pitch, amount, decay, brightness, ramps, `off`; 2026-12) | `inserts` live op (the booth's resonator insert) | n/a | the same calls (`browser.rs` and `djhost::beatscript_render::page_ops`, held to engine-calls.js by `tests/browser_calls.rs`) |
+| a note's `offset` (`against(...)` rings between the sixteenths) and the resonator voice's knobs (2026-12) | the nets (djrust `NoteExpr`) | n/a | the nets (same) |
 | `reverb` (master, deck, ramps) | each deck strip's reverb wet | the booth's insert reverb (-1.6 LU on repro 05) | the strip's reverb wet (identical) |
 | `master: crush` | the decks' master FX crush bits | the booth's insert crush | crush bits (identical) |
 | `drive` | the FX unit's drive | the same | the same |

@@ -271,7 +271,8 @@ param       = pname "=" pvalue                                (* vel=70..100  oc
             | "voice-lead" [ "=" ( "on" | "off" ) ] ;         (* a switch, on when it is bare *)
 pname       = "vel" | "oct" | "len" | "inst" | "seed" | "kit" | "sound" | "route"   (* velocity, octave, length, voice, its generators' seed, a drum kit, a sound, where it plays *)
             | "glide" | "decay" | "pitch-drop"                (* tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones *)
-            | "cutoff" | "res" | "env" | "accent" | "drive" ; (* the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words *)
+            | "cutoff" | "res" | "env" | "accent" | "drive"   (* the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words *)
+            | "bright" | "structure" | "exciter" | "mix" ;  (* the resonator voice's knobs *)
 pvalue      = arith [ ".." arith ] | WORD | PARAM ;           (* a number, a range drawn per hit, a name; a $name in a body *)
 
 (* == Mini-notation: the rhythm of a part == *)
@@ -293,8 +294,8 @@ atom        = "x"                                             (* a hit *)
             | choose                                          (* choose [a b c] weights 3 1 1 *)
             | call
             | NAME ;                                          (* a let pattern's name *)
-call        = NAME "(" [ arg { "," arg } ] ")" ;              (* e(5,8)  markov(0.6, shift=2)  arp(am7, up)  chord(am)  maybe(p, 0.5) *)
-arg         = arith | KEY | CHORD | ROMAN [ "/" INT ] | NAME | NAME "=" ( arith | WORD ) | "[" pattern "]" | degrees | call | PARAM ;
+call        = NAME "(" [ arg { "," arg } ] ")" ;              (* e(5,8)  markov(0.6, shift=2)  arp(am7, up)  chord(am)  maybe(p, 0.5)  against(3, 4) *)
+arg         = arith | KEY | CHORD | ROMAN [ "/" INT ] | NAME | NAME "=" ( arith | WORD | "[" pattern "]" | call ) | "[" pattern "]" | degrees | call | PARAM ;
                                                               (* a chord of chord() and arp(): a symbol (am7) or a numeral (V7  bVII  V7/7), the numeral read in the key in force *)
 
 (* == Degrees, Roman numerals, chance == *)
@@ -311,6 +312,8 @@ weight      = NUMBER | "(" arith ")" ;
 action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20k *)
             | "filter" ( "off" | "open" )
             | ( "delay" | "reverb" | "crush" | "drive" | "resonance" ) change   (* 0 .. 1: how much *)
+            | "resonator" ( "string" | "bell" | "bar" | "membrane" | "off" )
+            | "resonator" ( PITCH | "decay" | "bright" ) change  (* resonator c3 0.4 *)
             | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
             | "trim" change                                   (* dB: deck X: -6 .. +6, master: -12 .. +12 *)
             | "comp" ( change | "on" | "off" )                (* master: glue compressor, 0 .. 1 *)
@@ -610,6 +613,8 @@ hihat x*8?              a bare ? is ?0.5
 | `e(k, n)` / `e(k, n, rot)` / `euclid(...)` | `k` hits over `n` steps (Bjorklund, as `djrust::gen::euclidean`), rotated by `rot`. As a term it takes one slot, so `kick e(5,8)` is a bar of eight steps and `kick x e(3,8)` puts the eight steps in the second half. `0 <= k <= n`, `1 <= n <= 64` ("Euclidean rhythms and polymeter"). |
 | `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a Markov melody of one bar in the key's scale (`djrust::gen::markov`). The key is the program's `key` (or the section's) when left out. `density` 0..1. Same seed, same notes: the seed is, when left out, taken from the text of the part. |
 | `arp(chord, mode, n)` | the chord's notes one at a time over `n` steps (default 8) in `up`, `down` or `updown`. Either takes `shift=n`: its notes `n` key degrees up (-21..21; `up n` writes it). |
+| `arp(chord, mode[, n], on=RING)` | a note a hit of the ring `RING` (`on=e(3,8)`): notes and rhythm come round at their own lengths. |
+| `against(p, q, ...)` | rings over one slot, a count of hits or a pattern each, played where they fall: `against(3, 4)`. |
 | `chord(chord)` / `chord(chord, octave)` | the chord's notes together. A chord is a symbol (`am7`) or a numeral (`V7`). |
 | `choose [a b c] weights 3 1 1 [seed=4]` | one option a bar, picked by a hash, by weight (not a call: it has its own words, "Seeded chance"). |
 
@@ -626,6 +631,7 @@ hihat x*8?              a bare ? is ?0.5
 | `seed=7` | a whole number | the seed of the part's generators (and of its chance terms, unless they say their own). |
 | `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `inst=acid-bass` a `^` slides without `glide=` (60 ms) and `decay=` is its filter's sweep. |
 | `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: the filter's floor, its resonance, how far each strike opens it (100 is 6 octaves), how much an accent `!` does, how hard the oscillator drives the filter. Defaults 300, 72, 45, 80, 0. On any other voice they are ignored, with a warning. |
+| `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs (`inst=resonator-bell` ...); `decay=` is its ring. |
 | `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part of chords: each chord after the first is voiced for the least motion from the one before; bare, it is on. |
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
@@ -677,6 +683,9 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `master: filter off` | `inserts {action: on, target: Master, effect: filter, on: false}` |
 | `master: delay 0.4` | `inserts {action: on, ... effect: delay}`, `inserts {action: set, param: delay.mix, value: 0.4}` |
 | `master: reverb 0.3` / `crush 0.5` / `drive 0.6` | the same with `reverb.mix` / `crush.mix`; `drive` is `fx {action: set, param: drive, value: 0.6}` (the FX unit's drive: with `deck A:` it is `deck: A`, with `master:` no deck, which is both; 0 is the unit at neutral) |
+| `deck A: resonator bell` | `inserts {action: set, target: A, param: resonator.model, value: 0.333}` (the body: `string` 0, `bell` 1/3, `bar` 2/3, `membrane` 1) |
+| `deck A: resonator c3 0.4` | `inserts {action: on, target: A, effect: resonator}`, `inserts {action: set, param: resonator.pitch, value: 0.333}` (MIDI 24..96 as 0..1), `inserts {action: set, param: resonator.mix, value: 0.4}`; a ramp or an lfo moves the mix |
+| `deck A: resonator decay 0.6` / `bright 0.7` / `off` | `inserts {action: set, param: resonator.decay, ...}` / `resonator.bright` / `inserts {action: on, effect: resonator, on: false}` (it rings out) |
 | `master: level 0.8` | `mixer {master: 0.8}` |
 | `deck A: level 0.7` / `low 0` / `mid` / `high` | `mixer {deck: A, volume: 0.7}` / `{deck: A, low: 0}` ... |
 | `deck A: trim -3db` | `mixer {deck: A, gain: 0.250855}` (the strip's trim knob: 0.5 is unity and the engine's gain is `2^((knob - 0.5) * 2)`, so the knob is `0.5 + dB / 40 * log2(10)`; put back at 0.5 after a `for`) |
@@ -1859,6 +1868,8 @@ The long notes hold the full grammar, the semantics, every decision and the erro
 | Links to the ontology | `examples/beatscript/linked.beatscript` | `docs/beatscript/ext-linked.md` |
 | Pattern sugar | `examples/beatscript/sugar.beatscript` | `docs/beatscript/ext-sugar.md` |
 | Call and response | `examples/beatscript/answer.beatscript` | `docs/beatscript/ext-answer.md` |
+| Rings: against and arp on | `examples/beatscript/rings-three-against-four.beatscript` | `docs/beatscript/ext-rings.md` |
+| The resonator | `examples/beatscript/resonator-bells-and-strings.beatscript` | `docs/beatscript/ext-resonator.md` |
 
 ### Arithmetic and guards
 
@@ -2161,6 +2172,58 @@ arrange groove
 
 Canonical form: `x*8?0.7`, `choose [a b c] weights 3 1 1 seed=4`, `maybe([x ~ x ~], 0.3, 4)`; `?30%` prints `?0.3`; a seed prints only
 when the term has its own. Long note: `docs/beatscript/ext-chance.md`.
+
+### Rings: against and arp on
+
+True polyrhythm and patterns that come round at their own lengths: `against(3, 4)`, `arp(am7, up, on=e(3,8))`.
+
+```text
+#! beatscript 2
+tempo 112
+key am
+
+deck A: kick x ~ ~ ~ | hihat against(3, [x x?0.6 x x?0.6]) vel=50..80 | clap against(5, 4)?0.35
+deck B: arp arp(am9, up, on=e(5,8)) oct=4 inst=resonator-bar | bass a1 ~ ~ ~ e1 ~ ~ ~ oct=1
+```
+
+- **`against(p, q, ...)`** stacks two to eight rings over one slot. Each ring divides the slot into its own steps and fires a
+  transition at each of its places, as the ring of a Petri net passes its one token round: the rings share the slot and nothing
+  else. A ring is a count of hits (`3` is `[x x x]`, 1 to 64) or a pattern (`[x ~ x]`, `e(5,8)`, a let's name).
+- **Played where they fall.** A ring's hit between the sixteenths is not snapped: it carries its place in the step (`offset`,
+  960ths of a sixteenth, on its binding) and the engine sounds it there, on every host. Hits on the grid carry nothing, so a
+  ring on the grid compiles to what the same pattern always did. Two rings' hits at one moment on one drum are one hit.
+- **A chance on a ring** is the seeded toss of "Seeded chance": `against(3, [x x?0.5])` keeps the three and tosses the other
+  ring's offbeats, each ring with its own toss.
+- **`arp(chord, mode[, n], on=RING)`**: the notes are a ring of `n` places (or the mode's turn of the chord), the rhythm a ring
+  of its own; each hit of the rhythm moves the notes' token one place. Four notes on `e(3,8)` play notes 1 2 3, then 4 1 2,
+  then 3 4 1: the tune comes round every four bars, the rhythm every bar. A hit a chance drops still moves the token, so the dice
+  decide what sounds and never which note it is.
+
+Canonical form: `against(3, 4)` as typed; `on=` prints with the arp's other settings. Long note: `docs/beatscript/ext-rings.md`.
+
+### The resonator
+
+A physical-modelling voice and an insert: a plucked string or a struck body (bell, bar, membrane), played as an instrument, or
+tuned and rung by a deck's own audio.
+
+```text
+deck B: melody a3 ~ c4 e4 ~ a4 ~ g4 inst=resonator-string bright=65 structure=20 decay=1800
+deck B: harmony chord(am7) ~ ~ ~ inst=resonator-bell exciter=impulse mix=5 decay=4000
+deck A: resonator membrane
+deck A: resonator a2 0.2 -> 0.6 over 8 bars
+```
+
+- **The voice** is `inst=resonator-string` (Karplus-Strong: a delay line a period long, damped in its loop), `resonator-bell`,
+  `resonator-bar` and `resonator-membrane` (modal: a bank of tuned two-pole resonators at the body's partials); `resonator` is the
+  string. Its knobs are part params, 0 to 100: `bright=`, `structure=`, `mix=`, and `exciter=noise|impulse`; `decay=` is its ring
+  (ms to -60 dB). Every strike is the same samples for the same note and velocity.
+- **The insert** rings a deck's (or the master's) audio through a tuned body: a drum stem, a loop or a vocal sings at a pitch.
+  `resonator BODY` picks the body, `resonator NOTE AMOUNT` tunes it (c1 to c7) and sets how much (0 to 1, a ramp or an lfo),
+  `resonator decay X` and `resonator bright X` turn its ring, and `resonator off` lets it ring out.
+- Both are the engine's (stackdump/djrust `src/wave/resonator.rs`, `src/fx/insert.rs`), all synthesis, so the browser, the phone,
+  the booth and the server render play them alike.
+
+Long note: `docs/beatscript/ext-resonator.md`.
 
 ### Composition: stack and then
 

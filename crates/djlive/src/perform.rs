@@ -836,7 +836,7 @@ fn change_shape(name: &str, mode: Option<&str>, target: Option<Target>) -> Optio
     Some(match (name, mode) {
         ("filter", Some("lp")) => ("value", Xform::Sweep { hp: false }, 60.0, 20000.0),
         ("filter", Some("hp")) => ("value", Xform::Sweep { hp: true }, 20.0, 8000.0),
-        ("delay" | "reverb" | "crush" | "resonance" | "drive", _) => ("value", Xform::Identity, 0.0, 1.0),
+        ("delay" | "reverb" | "crush" | "resonance" | "drive" | "resonator", _) => ("value", Xform::Identity, 0.0, 1.0),
         ("level", _) => (if matches!(target, Some(Target::Master)) { "master" } else { "volume" }, Xform::Identity, 0.0, 1.0),
         ("low", _) => ("low", Xform::Identity, 0.0, 1.0),
         ("mid", _) => ("mid", Xform::Identity, 0.0, 1.0),

@@ -1,0 +1,24 @@
+#! beatscript 2
+#! name: rings-three-against-four
+#! license: CC0-1.0
+#! visibility: public
+# rings-three-against-four.beatscript: polyrhythm and step probability as rings (CC0). Original. `against(3, 4)` stacks a
+# ring of three and a ring of four over the bar and plays the threes where they fall, between the sixteenths, not snapped.
+# The hats are a ring of three against eighths that a seeded chance thins (`x?0.6`: the same text, the same hits). The arp
+# is two rings joined by one transition: five notes walked by `e(3,8)`, so the tune comes round every five bars and the
+# rhythm every bar; a dropped hit still moves the note ring, so the dice choose what sounds, never which note. In the
+# drop the clap plays five against four.
+tempo 112
+key am
+
+section groove 8 bars {
+  deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat against(3, [x x?0.6 x x?0.6 x x?0.6 x x?0.6]) vel=45..75 seed=11
+  deck B: arp arp(am9, up, on=e(3,8)) oct=4 inst=pluck vel=70..90 | bass against(3, 2) oct=1 inst=sub-bass
+}
+
+section drop 16 bars {
+  deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat against(3, [x x?0.6 x x?0.6 x x?0.6 x x?0.6]) vel=45..75 seed=11 | clap against(5, [~ x])?0.7 vel=60..85 seed=5
+  deck B: arp arp(am9, up, on=against(3, e(5,8))) oct=4 inst=pluck vel=70..90 | bass against(3, 2) oct=1 inst=sub-bass | melody a4 ~ ~ ~ ~ ~ c5 ~ ~ ~ ~ ~ e5 ~ d5 ~ inst=resonator-bar decay=900 vel=75
+}
+
+arrange groove drop

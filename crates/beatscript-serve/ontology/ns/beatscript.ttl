@@ -108,6 +108,36 @@ concept:true-peak-limiter a skos:Concept ; skos:prefLabel "true-peak limiter"@en
     skos:definition "A lookahead limiter that keeps a signal's true peak, the peak between the samples found by oversampling (ITU-R BS.1770, four times), under a ceiling in dBTP. On the master bus it is on at -1 dBTP unless a program says limit off. master: limit -1dbtp"@en ;
     skos:broader concept:master-bus .
 
+# --- rings: polyrhythm and step probability (docs/beatscript/ext-rings.md) ------------------------------------------
+# (the generator against and the arp's on= come from the grammar in generated/beatscript.ttl)
+
+concept:polyrhythm a skos:Concept ; skos:prefLabel "polyrhythm"@en ; skos:altLabel "cross-rhythm"@en ; ns:status "stable" ;
+    skos:definition "Two or more even pulses of different counts sounding over the same span, as three against four or five against eight. In BeatScript each pulse is a ring of its own over one slot, and its hits are played where they fall, between the sixteenths too, not snapped to the grid. Unlike a polymeter, whose patterns share one step and drift against the bar, the rings of a polyrhythm share the span and nothing else. deck A: hihat against(3, 4)"@en ;
+    skos:related concept:circulating-token , concept:euclidean-rhythm ;
+    ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/BEATSCRIPT.md#rings-against-and-arp-on"^^xsd:anyURI .
+concept:polymeter a skos:Concept ; skos:prefLabel "polymeter"@en ; ns:status "stable" ;
+    skos:definition "Patterns of different lengths stepped at one rate, so that they drift against the bar and each other and come round together after the least common multiple of their lengths. hihat/12 x x ~ x"@en ;
+    skos:related concept:polyrhythm .
+concept:step-probability a skos:Concept ; skos:prefLabel "step probability"@en ; skos:altLabel "seeded chance"@en ; ns:status "stable" ;
+    skos:definition "The chance that a step of a pattern sounds. In BeatScript it is decided by an integer hash of the program's seed, the bar, the cycle, the step and the note, never by a random stream, so the same text is the same notes on every player; on a ring, the chance gates a transition's hit and not the ring's token. x?0.3"@en ;
+    ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/BEATSCRIPT.md#seeded-chance"^^xsd:anyURI .
+concept:ring-arp a skos:Concept ; skos:prefLabel "ring arpeggio"@en ; skos:altLabel "arp on a ring"@en ; ns:status "stable" ;
+    skos:definition "An arpeggio made of two rings joined by one transition: a rhythm ring whose every hit also moves a note ring's token one place. The tune and the rhythm come round at their own lengths, four notes on three hits a bar every four bars, and a hit that a chance drops still moves the notes. arp(am7, up, on=e(3,8))"@en ;
+    skos:related concept:circulating-token , concept:polyrhythm , concept:step-probability .
+
+# --- the resonator (docs/beatscript/ext-resonator.md, djrust src/wave/resonator.rs) ------------------------------------
+
+concept:resonator a skos:Concept ; skos:prefLabel "resonator"@en ; skos:altLabel "physical-modelling voice"@en ; ns:status "stable" ;
+    skos:definition "A sound made by modelling a vibrating thing, a string or a struck body, and exciting it: with a burst of noise or a click when it is played as an instrument, or with any audio, a sample, a loop or a stem, when it is an insert on a deck. All synthesis, the same samples on every player. inst=resonator-bell, deck A: resonator bell"@en ;
+    ns:inProductFamily concept:product-beatscript ; ns:homepage "https://beatscript.app/docs/BEATSCRIPT.md#the-resonator"^^xsd:anyURI .
+concept:karplus-strong a skos:Concept ; skos:prefLabel "Karplus-Strong synthesis"@en ; skos:altLabel "plucked string"@en ; ns:status "stable" ;
+    rdfs:seeAlso <https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis> ;
+    skos:definition "A plucked string modelled as a delay line one period long, filled with a burst and fed back through a gentle lowpass, so the burst becomes a tone that loses its highs as it dies (Karplus and Strong, 1983). inst=resonator-string"@en ;
+    skos:broader concept:resonator .
+concept:modal-synthesis a skos:Concept ; skos:prefLabel "modal synthesis"@en ; ns:status "stable" ;
+    skos:definition "A struck body modelled as a bank of tuned, decaying resonators, one for each of its modes, at the body's own frequency ratios: a bar's, a membrane's or a bell's partials. inst=resonator-bar, inst=resonator-membrane, inst=resonator-bell"@en ;
+    skos:broader concept:resonator .
+
 # --- conventions for the generator's own genres -----------------------------------------------------------------
 # The genres djrust's generator has beyond beats' catalogue (acid, deephouse, electro, italo) are generated from its
 # tables (generated/beatscript.ttl, since 0.4.0). What the tables do not say is a convention, written here as bitwrap's

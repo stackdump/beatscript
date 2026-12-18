@@ -204,10 +204,84 @@ fn call_period(c: &Call) -> Option<u64> {
             Some(p / gcd(p, k))
         }
         "transpose" | "octave" | "reverse" | "rotate" | "degrade" | "humanize" | "maybe" => pats(),
+        // rings over one slot come round when each has
+        "against" => {
+            let mut p = 1;
+            for a in &c.args {
+                p = lcm(p, ring_period(a)?)?;
+            }
+            Some(p)
+        }
+        // an arp on a ring: the note ring's token moves a place a hit, so it comes round when the rhythm ring has and the
+        // hits it has played then are a whole number of turns of the notes
+        "arp" => match c.args.iter().find_map(|a| match a {
+            Arg::Named(w, v) if w.text == "on" => Some(&**v),
+            _ => None,
+        }) {
+            None => Some(1),
+            Some(r) => {
+                let rp = ring_period(r)?;
+                let len = arp_len(c)?;
+                // the hits of one turn of the ring, when they can be counted without playing it; else every count
+                let turns = match ring_hits(r) {
+                    Some(h) => len / gcd(len, h.checked_mul(rp)?),
+                    None => len,
+                };
+                rp.checked_mul(turns).filter(|p| *p <= crate::compile::MAX_SONG_BARS)
+            }
+        },
         // (the answer to a pattern comes round when the call and the reply both have)
         name if crate::answer::ANSWERS.contains(&name) => pats(),
         _ => Some(1),
     }
+}
+
+/// How many bars a ring of `against(...)` or `on=` takes to come round: a count is one bar, a pattern its period.
+fn ring_period(a: &Arg) -> Option<u64> {
+    match a {
+        Arg::Pat(s) => period(s),
+        Arg::Call(c) => call_period(c),
+        Arg::Named(_, v) => ring_period(v),
+        _ => Some(1),
+    }
+}
+
+/// The hits a ring has in a bar, when that is fixed by its text: a count, `e(k, n)`, and `against` of those.
+fn ring_hits(a: &Arg) -> Option<u64> {
+    let int = |a: &Arg| match a {
+        Arg::Num(n) if n.value >= 0.0 && n.value.fract() == 0.0 => Some(n.value as u64),
+        _ => None,
+    };
+    match a {
+        Arg::Num(_) => int(a),
+        Arg::Call(c) if matches!(c.name.text.as_str(), "e" | "euclid") => c.args.first().and_then(int),
+        Arg::Call(c) if c.name.text == "against" => {
+            let mut h = 0u64;
+            for x in &c.args {
+                h = h.checked_add(ring_hits(x)?)?;
+            }
+            Some(h)
+        }
+        _ => None,
+    }
+}
+
+/// The note ring's length of `arp(chord, mode[, n], on=..)`: n when it is written, else the mode's turn of the chord.
+fn arp_len(c: &Call) -> Option<u64> {
+    let pos: Vec<&Arg> = c.args.iter().filter(|a| !matches!(a, Arg::Named(..))).collect();
+    if let Some(Arg::Num(n)) = pos.get(2) {
+        return Some((n.value.max(1.0)) as u64);
+    }
+    let chord = match pos.first()? {
+        Arg::Word(w) => match Chord::parse(&w.text) {
+            Some(ch) => ChordArg::Symbol(ch),
+            None => ChordArg::Numeral(crate::scale::parse_roman(&w.text).ok()?),
+        },
+        _ => return None,
+    };
+    let k = chord.notes(Key::C_MAJOR, 4).len().max(1) as u64;
+    let updown = matches!(pos.get(1), Some(Arg::Word(w)) if w.text == "updown");
+    Some(if updown && k > 2 { 2 * k - 2 } else { k })
 }
 
 fn gcd(a: u64, b: u64) -> u64 {
@@ -472,7 +546,10 @@ fn chord_arg(ctx: &mut Ctx, a: &Arg) -> Option<ChordArg> {
     }
 }
 
-pub const GENERATORS: [&str; 5] = ["e", "euclid", "markov", "arp", "chord"];
+pub const GENERATORS: [&str; 6] = ["e", "euclid", "markov", "arp", "chord", "against"];
+/// The most rings an `against(...)` stacks, and the most hits a ring given as a count has.
+pub const AGAINST_RINGS: usize = 8;
+pub const AGAINST_HITS: i64 = 64;
 /// Calls that take a pattern and give another.
 pub const TRANSFORMS: [&str; 10] = ["transpose", "octave", "reverse", "rotate", "every", "degrade", "slow", "fast", "humanize", "maybe"];
 
@@ -739,6 +816,78 @@ fn eval_transform(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
     }
 }
 
+/// A ring as `against(...)` and `on=` take it: a count is that many hits (`3` is `[x x x]`), anything else the pattern it is.
+fn ring_arg(ctx: &mut Ctx, a: &Arg) -> Option<Seq> {
+    match a {
+        Arg::Num(n) => {
+            let Some(k) = int_arg(ctx, a, "the hits of a ring", 1, AGAINST_HITS) else { return None };
+            let term = Term { span: n.span, atom: Atom::Hit, fast: None, accent: false, slide: false, marks: Marks::default() };
+            Some(Seq { span: n.span, terms: vec![term; k as usize] })
+        }
+        Arg::Word(w) if w.text != "x" => {
+            ctx.err(Diagnostic::error(w.span, format!("`{}` is not a ring", w.text)).help("a ring is a count of hits (3), a pattern ([x ~ x]) or a call (e(5,8))"));
+            None
+        }
+        other => Some(pattern_arg(other)),
+    }
+}
+
+/// The rings' hits marked to be played where they fall (between the sixteenths, not snapped).
+fn exact(evs: Vec<Ev>) -> Vec<Ev> {
+    evs.into_iter().map(|e| Ev { marks: Marks { exact: true, ..e.marks }, ..e }).collect()
+}
+
+/// `against(p, q, ...)`: rings stacked over one slot, each dividing it into its own steps (`against(3, 4)`, three against four).
+/// Each ring is a cycle of places a token goes round, one place a step, and a hit is the transition that fires there: the rings
+/// share the slot and nothing else, so their steps fall where they fall, between the sixteenths too, and are played there.
+fn eval_against(c: &Call, args: &Args, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
+    if !arity(c, ctx, "against(3, 4) or against(e(3,8), [x ~ x ~ x]): two or more rings, a count of hits or a pattern each", 2, AGAINST_RINGS, args.pos.len()) {
+        return Vec::new();
+    }
+    if let Some((w, _)) = args.named.first() {
+        ctx.err(Diagnostic::error(w.span, format!("`{}=` is not a setting of against()", w.text)).help("against(3, 4): the rings only"));
+        return Vec::new();
+    }
+    let seed = ctx.seed;
+    let mut out = Vec::new();
+    for (i, a) in args.pos.iter().enumerate() {
+        let Some(ring) = ring_arg(ctx, a) else { return Vec::new() };
+        // each ring tosses its own chances (`x?0.5` on two rings at one place is two tosses)
+        ctx.seed = if i == 0 { seed } else { hash32(&[i64::from(seed), i as i64, 0x0a9a]) };
+        out.extend(eval_seq(&ring, cycle, ctx));
+        ctx.seed = seed;
+    }
+    out.sort_by(|a, b| a.at.partial_cmp(&b.at).unwrap_or(core::cmp::Ordering::Equal));
+    exact(out)
+}
+
+/// `arp(chord, mode[, n], on=RING)`: each hit of the rhythm ring plays the next note of the note ring. The note ring's token moves
+/// on every hit the rhythm ring has, kept or not (a chance `x?0.5` decides whether the hit sounds, not where the tune is), so the
+/// tune is the same whatever the dice say and comes round every `lcm(notes, hits)` hits. A ring of `against(...)` keeps its
+/// places between the sixteenths.
+fn arp_on_ring(r: &Arg, notes: &[i32], cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
+    let Some(ring) = ring_arg(ctx, r) else { return Vec::new() };
+    // every hit the ring has (each chance kept), to count the note ring's places; read quietly, it is read again below
+    let (all_was, said) = (ctx.chance.all, ctx.diags.len());
+    ctx.chance.all = true;
+    let mut every = eval_seq(&ring, cycle, ctx);
+    ctx.chance.all = all_was;
+    ctx.diags.truncate(said);
+    let kept = eval_seq(&ring, cycle, ctx);
+    every.sort_by(|a, b| a.at.partial_cmp(&b.at).unwrap_or(core::cmp::Ordering::Equal));
+    let per = every.len() as i64;
+    let mut used = vec![false; every.len()];
+    let mut out = Vec::new();
+    for e in kept {
+        let Some(i) = (0..every.len()).find(|&i| !used[i] && (every[i].at - e.at).abs() < 1e-9) else { continue };
+        used[i] = true;
+        let k = (cycle * per + i as i64).rem_euclid(notes.len() as i64) as usize;
+        out.push(Ev { sound: Sound::Note(notes[k]), ..e });
+    }
+    out.sort_by(|a, b| a.at.partial_cmp(&b.at).unwrap_or(core::cmp::Ordering::Equal));
+    out
+}
+
 fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
     if TRANSFORMS.contains(&c.name.text.as_str()) {
         return eval_transform(c, cycle, ctx);
@@ -792,8 +941,9 @@ fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
             out.sort_by(|a, b| a.at.partial_cmp(&b.at).unwrap());
             shift_degrees(out, key, shift)
         }
+        "against" => eval_against(c, &args, cycle, ctx),
         "arp" => {
-            // arp(chord) | arp(chord, mode) | arp(chord, mode, n)
+            // arp(chord) | arp(chord, mode) | arp(chord, mode, n) [on=RING]
             if !arity(c, ctx, "arp(am7, up, 8): chord, mode, steps", 1, 3, args.pos.len()) {
                 return Vec::new();
             }
@@ -807,6 +957,7 @@ fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
                 }
                 None => "up".into(),
             };
+            let ring = args.named.iter().find(|(w, _)| w.text == "on").map(|(_, v)| *v);
             let n = match args.pos.get(2) {
                 Some(a) => match int_arg(ctx, a, "the step count", 1, 64) {
                     Some(n) => n,
@@ -820,6 +971,14 @@ fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
             } else if mode == "updown" && notes.len() > 2 {
                 let back: Vec<i32> = notes[1..notes.len() - 1].iter().rev().copied().collect();
                 notes.extend(back);
+            }
+            if let Some(r) = ring {
+                // `on=RING`: the notes are a ring of their own (n of them, or the mode's turn when n is not written), and each hit
+                // of the rhythm ring plays the next; the two rings come round at their own lengths (4 notes on e(3,8): a polyrhythm)
+                let len = if args.pos.get(2).is_some() { n as usize } else { notes.len() };
+                let note_ring: Vec<i32> = (0..len.max(1)).map(|i| notes[i % notes.len()]).collect();
+                let evs = arp_on_ring(r, &note_ring, cycle, ctx);
+                return shift_degrees(evs, ctx.key, shift);
             }
             let evs = (0..n).map(|i| Ev { at: i as f64 / n as f64, sound: Sound::Note(notes[i as usize % notes.len()]), vel: None, accent: false, slide: false, marks: Marks::default(), sid: NO_SPAN }).collect();
             shift_degrees(evs, ctx.key, shift)
@@ -846,7 +1005,7 @@ fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
         }
         other => {
             let mut d = Diagnostic::error(c.name.span, format!("`{other}` is not a generator"))
-                .expected(&["e(k, n)", "markov(key, density)", "arp(chord, mode, n)", "chord(chord)", "transpose(p, n)", "reverse(p)", "rotate(p, n)", "every(n, p)", "degrade(p, a)", "slow(p, n)", "fast(p, n)", "octave(p, n)", "humanize(p, seed)", "rests(p, q)"])
+                .expected(&["e(k, n)", "against(3, 4)", "markov(key, density)", "arp(chord, mode, n)", "chord(chord)", "transpose(p, n)", "reverse(p)", "rotate(p, n)", "every(n, p)", "degrade(p, a)", "slow(p, n)", "fast(p, n)", "octave(p, n)", "humanize(p, seed)", "rests(p, q)"])
                 .found(format!("`{other}`"));
             if let Some(n) = crate::parse::nearest(other, GENERATORS.iter().chain(TRANSFORMS.iter()).chain(crate::sugar::CALLS.iter()).chain(crate::answer::ANSWERS.iter()).copied()) {
                 d = d.help(format!("did you mean `{n}`?"));

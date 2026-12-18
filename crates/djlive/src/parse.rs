@@ -11,10 +11,13 @@ use crate::env::Env;
 use crate::lex::{lex, Tok, Token};
 
 pub const ROLES: [&str; 8] = ["kick", "snare", "hihat", "clap", "bass", "melody", "harmony", "arp"];
-pub const ACTION_WORDS: [&str; 19] = [
+pub const ACTION_WORDS: [&str; 20] = [
     "swap", "move", "load", "queue", "play", "stop", "sync", "mute", "unmute", "filter", "delay", "reverb", "crush", "resonance", "level", "low", "mid", "high",
-    "crossfader",
+    "crossfader", "resonator",
 ];
+/// The resonator insert's bodies (`deck A: resonator bell`), and the knobs a `resonator` line turns besides its pitch.
+pub const RESONATOR_MODELS: [&str; 4] = ["string", "bell", "bar", "membrane"];
+pub const RESONATOR_KNOBS: [&str; 2] = ["decay", "bright"];
 /// Bars in the default phrase.
 const PHRASE: u32 = 8;
 pub const PARAMS: [&str; 11] = ["vel", "oct", "len", "inst", "seed", "kit", "sound", "route", "glide", "decay", "pitch-drop"];
@@ -2256,8 +2259,9 @@ impl<'a> Parser<'a> {
                 let ex = if w == "load" { "deck B: load techno:42".to_string() } else { format!("deck A: {w}") };
                 Err(Diagnostic::error(at, format!("`{w}` is a deck's: the control deck holds the engine calls that take no deck")).help(format!("{ex}   (a pair of decks: control: load pair dnb:2602)")))
             }
-            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "level" | "trim" | "low" | "mid" | "high" | "comp" | "loudness" | "limit" => {
+            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "resonator" | "level" | "trim" | "low" | "mid" | "high" | "comp" | "loudness" | "limit" => {
                 let ex = match w.as_str() {
+                    "resonator" => "deck A: resonator bell   then   deck A: resonator c3 0.4",
                     "filter" => "master: filter lp 400   or   deck A: filter hp 400",
                     "low" | "mid" | "high" => "deck A: low 0.5",
                     "trim" => "deck A: trim -3db   or   master: trim +2db",
@@ -2844,7 +2848,15 @@ impl<'a> Parser<'a> {
                 if self.peek_n(1) == &Tok::Eq {
                     let name = self.word("a name")?;
                     self.bump();
-                    let v = match self.peek() {
+                    let v = match self.peek().clone() {
+                        // `on=[x ~ x x]`, `on=e(5,8)`, `on=against(3, 4)`: a ring, a pattern or a call (an arp's rhythm, F-poly)
+                        Tok::LBrack => {
+                            let start = self.span();
+                            let mut seq = self.seq()?;
+                            seq.span = start.to(self.prev_span());
+                            Arg::Pat(seq)
+                        }
+                        Tok::Word(w) if self.peek_n(1) == &Tok::LParen && !(w == "min" || w == "max" || crate::perform::is_input_word(&w)) => Arg::Call(Box::new(self.call()?)),
                         Tok::Word(w) if !((w == "min" || w == "max") && self.peek_n(1) == &Tok::LParen) => Arg::Word(self.word("a value")?),
                         _ => Arg::Num(self.num("a value")?),
                     };
@@ -2996,6 +3008,21 @@ impl<'a> Parser<'a> {
             "delay" | "reverb" | "crush" | "resonance" | "drive" | "level" | "trim" | "low" | "mid" | "high" | "crossfader" => {
                 let name = self.word("a name")?;
                 self.finish_change(name, None)
+            }
+            // the resonator insert: `resonator bell` (its body), `resonator c3 0.4` (its pitch, then how much, a value, a ramp or an
+            // lfo), `resonator decay 0.6`, `resonator bright 0.7`, `resonator off`
+            "resonator" => {
+                let name = self.word("resonator")?;
+                let mut mode = self.word("a body (string, bell, bar, membrane), a note like c3, `decay`, `bright` or `off`")?;
+                // a pitch is spelt as a note is in the canonical text (`A2` is `a2`)
+                if crate::music::parse_note(&mode.text).is_some() {
+                    mode.text = mode.text.to_ascii_lowercase();
+                }
+                if mode.text == "off" || RESONATOR_MODELS.contains(&mode.text.as_str()) {
+                    Ok(Action::Change { name, mode: Some(mode), from: None, to: None, over: None })
+                } else {
+                    self.finish_change(name, Some(mode))
+                }
             }
             // the master bus (docs/BEATSCRIPT.md, "The master bus"): `master: comp 0.5`, `master: comp on`, `master: loudness -14lufs`,
             // `master: limit -1dbtp`, any of them `off` (the compiler says they are the master's)

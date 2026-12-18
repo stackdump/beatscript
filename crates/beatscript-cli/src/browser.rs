@@ -36,6 +36,8 @@ use djengine::session::action::DeckAction;
 const DECKS: [&str; 2] = ["A", "B"];
 /// The insert filter's knobs the page plays (djrust `InsertParam` ids).
 const FILTER_KNOBS: [&str; 2] = ["filter.sweep", "filter.res"];
+/// The resonator insert's knobs (engine-calls.js `RESONATOR_KNOBS`).
+const RESONATOR_KNOBS: [&str; 5] = ["resonator.pitch", "resonator.model", "resonator.decay", "resonator.bright", "resonator.mix"];
 /// The Wheel's actions (djhost control_registry `A_WHEEL`): the voice's and the winding half's.
 const WHEEL_ACTIONS: [&str; 15] = ["load", "key", "sequence", "brightness", "play", "pause", "toggle", "motor", "level", "interval", "sync", "step", "follow", "pluck", "trigger"];
 const WHEEL_READS: [&str; 2] = ["status", "presets"];
@@ -218,6 +220,17 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
                             ops.push(live("inserts", obj(vec![("param", pparam.clone().unwrap().into()), ("target", t.into()), ("value", JsonValue::Number(clamp01(value)))])));
                         } else {
                             skipped.push(format!("inserts {}", pparam.as_deref().unwrap_or("filter")));
+                        }
+                    }
+                    Some("resonator") => {
+                        // the resonator insert, as the filter: straight to the engine's `inserts` live op
+                        let t = if tg == "Master" { "master".to_string() } else { tg.clone() };
+                        if action.as_deref() == Some("on") {
+                            ops.push(live("inserts", obj(vec![("effect", "resonator".into()), ("on", JsonValue::Bool(on != Some(false))), ("target", t.into())])));
+                        } else if pparam.as_deref().is_some_and(|x| RESONATOR_KNOBS.contains(&x)) && value.is_finite() {
+                            ops.push(live("inserts", obj(vec![("param", pparam.clone().unwrap().into()), ("target", t.into()), ("value", JsonValue::Number(clamp01(value)))])));
+                        } else {
+                            skipped.push(format!("inserts {}", pparam.as_deref().unwrap_or("resonator")));
                         }
                     }
                     Some("reverb") => {

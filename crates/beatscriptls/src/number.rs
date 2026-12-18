@@ -677,7 +677,7 @@ pub fn number_at(a: &Analysis, at: usize, reg: &dyn Registry) -> Option<NumberAt
             {
                 return None;
             }
-            if djlive::parse::ROLES.contains(&w.as_str()) || djlive::parse::PARAMS.contains(&w.as_str()) || djlive::compile::ACID_PARAMS.contains(&w.as_str()) {
+            if djlive::parse::ROLES.contains(&w.as_str()) || djlive::parse::PARAMS.contains(&w.as_str()) || djlive::compile::ACID_PARAMS.contains(&w.as_str()) || djlive::compile::RES_PARAMS.contains(&w.as_str()) {
                 return None;
             }
             // canonical notes are lower case; `A` and `B` are decks
