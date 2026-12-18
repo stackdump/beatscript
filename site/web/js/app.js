@@ -170,7 +170,7 @@ export class App {
   }
 
   dom() {
-    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
+    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-fmt-m', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
     this.el = {};
     for (const id of ids) this.el[id] = $(id);
     this.lights = [...this.el['h-phrase'].children];
@@ -180,6 +180,7 @@ export class App {
     const el = this.el;
     el['btn-play'].addEventListener('click', () => this.togglePlay('eval'));
     el['btn-fmt'].addEventListener('click', () => this.fmt());
+    el['btn-fmt-m'].addEventListener('click', () => this.fmt()); // the same action, in the menu on a phone
     el['btn-share'].addEventListener('click', () => this.panel('share'));
     el['btn-export'].addEventListener('click', () => this.panel('export'));
     el['btn-open'].addEventListener('click', () => this.panel('open'));
@@ -399,6 +400,7 @@ export class App {
       this.showCode({ remember: false }); // the landing has no sound to offer: the editor still works
       this.el['btn-play'].disabled = true;
       this.el['btn-fmt'].disabled = true;
+      this.el['btn-fmt-m'].disabled = true;
       this.el['btn-share'].disabled = true;
     }
   }

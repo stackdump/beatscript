@@ -95,9 +95,24 @@ try {
   await tap('#btn-menu');
   await sleep(100);
   check('the menu closes again', !(await one('#btn-share')).shown);
+  // Format: the {  } button floated over the first rows of the text, so a phone has it in the menu (#btn-fmt-m) and not in the corner
   const fmt = await one('#btn-fmt');
-  check(`Format is the code editor's own, in its corner, 44 px (${Math.round(fmt.w)} x ${Math.round(fmt.h)})`, fmt.shown && fmt.w >= 44 && fmt.h >= 44 && fmt.right <= W + 0.5, JSON.stringify(fmt));
-  check('the code wraps: no sideways scroll in the editor', await page.eval('(() => { const s = document.querySelector(".ed-scroll"); return s.scrollWidth <= s.clientWidth; })()'));
+  check('the corner Format button is not on a phone: it floated over the text', !fmt.shown, JSON.stringify(fmt));
+  await tap('#btn-menu');
+  await sleep(150);
+  const fmtM = await one('#btn-fmt-m');
+  check(`Format is a menu entry in the code view, 44 px high and on screen (${Math.round(fmtM.w)} x ${Math.round(fmtM.h)})`, fmtM.shown && fmtM.h >= 44 && fmtM.x >= 0 && fmtM.right <= W + 0.5, JSON.stringify(fmtM));
+  await tap('#btn-menu');
+  await sleep(100);
+  // the code does not wrap: a pattern line stays one row with its columns in line, and a longer line scrolls sideways
+  check('the code does not wrap: the <pre> and the textarea are `white-space: pre`', await page.eval('["ly-hl", "ed-ta"].every((c) => getComputedStyle(document.querySelector("." + c)).whiteSpace === "pre")'));
+  check('... so every line is one row: the layout is as tall as the line count', await page.eval('(() => { const e = window.__app.editor; const n = e.text.split("\\n").length; return e.wrap.height === n * e.metrics.lineH; })()'));
+  check('... and the page itself does not scroll sideways', await page.eval('document.documentElement.scrollWidth <= document.documentElement.clientWidth'));
+  check('a line longer than the screen scrolls the editor sideways, under the gutter', await page.eval('(() => { const s = document.querySelector(".ed-scroll"); const g = document.querySelector(".ed-gutter"); s.scrollLeft = 120; const ok = s.scrollLeft > 0 && g.getBoundingClientRect().left <= s.getBoundingClientRect().left + 0.5; s.scrollLeft = 0; return ok; })()'));
+  // the header's second row: the section label has the whole width of its own row, the controls a row of theirs, and none is cut off
+  const rowOk = await page.eval('(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); const vw = document.documentElement.clientWidth; const ids = ["view-code", "view-blocks", "view-timeline", "btn-follow", "btn-hide-code"].map(r); const sec = document.getElementById("h-sec"); return { inside: ids.every((b) => b.left >= 0 && b.right <= vw + 0.5), tall: ids.every((b) => b.height >= 44 - 0.5), secWhole: sec.scrollWidth <= sec.clientWidth + 1, secAbove: r("h-sec").bottom <= r("view-code").top + 1 }; })()');
+  check('the header: Code, Blocks, Timeline, Follow and the close (back to the player) are all on screen and 44 px high', rowOk.inside && rowOk.tall, JSON.stringify(rowOk));
+  check("... and the playing section's name is whole, on a row above them", rowOk.secWhole && rowOk.secAbove, JSON.stringify(rowOk));
   const follow = await one('#btn-follow');
   check(`the header's Follow button is on screen and 44 px (${Math.round(follow.w)} x ${Math.round(follow.h)})`, follow.shown && follow.right <= W + 0.5 && follow.w >= 44 && follow.h >= 44, JSON.stringify(follow));
   // nothing to list: no problems indicator at all, so no second green dot beside the status's (only errors and warnings are

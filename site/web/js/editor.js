@@ -1,7 +1,7 @@
 // The editor: a <textarea> with transparent text over a <pre> that holds the highlighted copy, both with
 // identical metrics, inside ONE scroll container (the textarea is as tall as its text, so it never scrolls
 // itself and nothing needs syncing). Native typing, IME, selection and undo all stay the browser's. The
-// text soft-wraps: both layers wrap at the same width with no indent, so they break alike (no hanging indent:
+// text soft-wraps (on a phone it does not: css `white-space: pre`, and the code scrolls sideways): both layers wrap at the same width with no indent, so they break alike (no hanging indent:
 // Chrome's <textarea> indents every row under `text-indent: <n> hanging each-line`, the <pre> only the later rows); the editor reads where each long line's rows start off the
 // <pre> (`wrap`, a wrap-model.js layout), and the layers under and over the text (lamps, bars, squiggles)
 // and the gutter are placed from (line, column) through it.
@@ -159,17 +159,25 @@ export class Editor {
     const starts = lineStarts(text);
     const avail = this.pre.clientWidth - padLeft * 2;
     const rowStarts = new Array(starts.length);
+    // a phone's code does not wrap (css `white-space: pre`): every line is one row, and the code layer is as wide as the longest
+    const nowrap = getComputedStyle(this.pre).whiteSpace === 'pre';
+    this.nowrap = nowrap;
     let nodes = null;
+    let widest = 0;
     for (let l = 0; l < starts.length; l++) {
       const a = starts[l];
       const b = lineEnd(text, starts, l);
-      if (avail <= 0 || visualCol(text, a, b) * charW <= avail + 0.5) continue;
+      const cols = visualCol(text, a, b);
+      if (cols > widest) widest = cols;
+      if (nowrap || avail <= 0 || cols * charW <= avail + 0.5) continue;
       nodes = nodes || textNodes(this.pre);
       rowStarts[l] = measureRows(nodes, text, a, b);
     }
     this.wrap = buildLayout(rowStarts, this.metrics);
     this.code.style.height = `${padTop * 2 + this.wrap.height + lineH * 4}px`;
-    this.code.style.removeProperty('min-width');
+    // the longest line, and two cells so the caret at its end is on screen; at least the view's width (the body's min-width)
+    if (nowrap) this.code.style.minWidth = `${Math.ceil(padLeft * 2 + (widest + 2) * charW)}px`;
+    else this.code.style.removeProperty('min-width');
     this._tops = null;
     for (let i = 0; i < this.rows.length; i++) {
       const r = this.rows[i];
@@ -190,6 +198,7 @@ export class Editor {
     this.render();
     this.ta.scrollTop = 0;
     this.ta.scrollLeft = 0;
+    this.scroller.scrollLeft = 0; // a loaded program starts at its left edge
   }
 
   /** Replace all text so the browser's undo stack keeps the old text (fmt, compose into the editor). */
@@ -396,9 +405,17 @@ export class Editor {
     const { lineH } = this.metrics;
     const { line, vcol } = this.caretLineCol();
     const sc = this.scroller;
-    const y = cellXY(this.wrap, line, vcol).y; // the caret's row (the text wraps: there is no sideways scroll)
+    const y = cellXY(this.wrap, line, vcol).y; // the caret's row
     if (y < sc.scrollTop) sc.scrollTop = y - lineH;
     else if (y + lineH * 2 > sc.scrollTop + sc.clientHeight) sc.scrollTop = y + lineH * 2 - sc.clientHeight;
+    if (this.nowrap) {
+      // a phone's code scrolls sideways (the text wraps only on a wider screen): keep the caret's column clear of the sticky gutter
+      const { charW, padLeft } = this.metrics;
+      const x = this.code.offsetLeft + padLeft + vcol * charW;
+      const gut = this.code.offsetLeft;
+      if (x < sc.scrollLeft + gut + charW * 3) sc.scrollLeft = Math.max(0, x - gut - charW * 6);
+      else if (x + charW * 3 > sc.scrollLeft + sc.clientWidth) sc.scrollLeft = x + charW * 3 - sc.clientWidth;
+    }
   }
 
   focus() {
