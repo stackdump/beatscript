@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+### Sections keep their first bar on a threaded engine (2026-12-18)
+- **Fix: on the booth (and any engine that relocates on a worker), every section after the first played a bar short** when a
+  part set a `kit=`/`sound=`: the retarget reached the deck after the section went in at the bar line but before its first
+  step, and djrust b35d918 put it in at once from the next bar line, skipping the section's first bar (five 4-bar sections
+  rendered 4, 3, 3, 3, 3 bars by `djapp render-btw`). The deterministic renders (`beatscript render`, the site's render
+  route) were not affected. Pin: djrust ac5be51 (a retarget prepared from another tick waits for the bar line; test
+  `bar_line_swap.rs` `a_song_carried_on_from_the_next_bar_waits_for_it_even_before_the_first_step`). No program's CID changes.
+
 ### Sections land on the bar line (2026-12-18)
 - **Fix: each section after the first started a sixteenth later than the one before** (five 4-bar sections of `four` read
   +0, +1, +2, +3, +4 sixteenths, in the CLI render and the booth's alike). djrust's hand-over at a bar line now plays the
