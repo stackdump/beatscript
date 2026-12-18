@@ -3,6 +3,25 @@
 
 ## Unreleased
 
+### The editor on a phone: the header row fits, the code does not wrap, Format is in the menu (2026-12-17)
+- **What was wrong** (Matt's Android Chrome, 412 px, the keyboard up). The header's second row held the playing section's name, its
+  phrase dots, the Code | Blocks | Timeline tabs, Follow and the close (back to the player) on one line: the name was cut to
+  "brea...", and at 412 px the close button (✕, `#btn-hide-code`) was drawn past the right edge, under the row's `overflow: hidden`.
+  In the code view the text soft-wrapped, so a 16-step pattern left one `~` on a row of its own and the `#! forked-from` CID broke in
+  two; and the floating `{ } fmt` button sat over the first rows of the text.
+- **Now** under 860 px the header is two rows: the section, its dots and the state have a row of their own (nothing cut), and the
+  tabs, Follow and the close have the next, each 44 px, all on screen at 360 to 860 px (the wrapped row also fixes a tablet at 768 px
+  while a track plays, where the close was off screen and the page scrolled sideways). Under 760 px the code does not wrap: the text
+  is `white-space: pre`, the code layer is as wide as its longest line and the editor scrolls sideways under the sticky gutter, the
+  caret kept on screen (`editor.js` `_size`, `_revealCaret`); under 430 px the code is 12 px with a 54 px gutter, so a 16-step
+  pattern line (47 columns) fits a 412 px screen whole, columns in line. Under 760 px Format is the menu's first entry in the code
+  view (`#btn-fmt-m`, 44 px; not shown in Blocks, Timeline or the player) instead of a button over the text. Desktop is unchanged.
+- The close button Matt took for Radio is `#btn-hide-code`; Radio (`#lnk-radio`) is in the menu and the player's own button, as before.
+- Tests: `mobile.mjs` (the corner button is gone on a phone, Format is in the menu; the code does not wrap; the header's five controls
+  are on screen, 44 px, the section's name whole above them), `unit.mjs` (the menu's ids), `caret-check.mjs` (typing at the end of a
+  long line keeps the caret on screen). `layout-shots.mjs` takes the before/after pictures (the Code, Blocks and Timeline views at
+  any widths, playing, with the keyboard's height).
+
 ### The booth's arrangement render hears the master's filter, resonance, reverb and drive (2026-12-15)
 - **What was wrong.** `djhost::beatscript_render::arrangement` (what `render_arrangement` plays: the booth_render example,
   `beatscript test`'s level asserts, beatscript-round's offline render, an arrangement exported to the desktop) had no op for

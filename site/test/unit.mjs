@@ -4399,7 +4399,7 @@ test('toolbar: the bar is the examples, generate, share and the menu; the menu h
   const ids = (s) => [...s.matchAll(/<(?:button|a)\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids(bar), ['btn-generate', 'btn-share']);
   assert.ok(top.indexOf('id="examples"') < top.indexOf('id="tools"'), 'the examples picker first');
-  assert.deepEqual(ids(menu), ['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
+  assert.deepEqual(ids(menu), ['btn-fmt-m', 'btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
   assert.match(menu, /^id="tools-more">\s*<div class="tm-group tm-bar" id="tools-moved"><\/div>/, 'the bar\'s tools that do not fit go to the menu\'s top');
   assert.doesNotMatch(html, /btn-compose|>compose</);
   // the docs: Start here and the cheat sheet (the id stays #lnk-docs: deploy/live-checks.sh greps it)

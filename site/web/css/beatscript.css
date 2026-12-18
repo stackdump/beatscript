@@ -180,11 +180,27 @@ a.tb { text-decoration: none; color: inherit; }
 .c-generator, .c-def { color: #56b6c2; } .c-param { color: #d19a66; } .c-op, .c-punct { color: #abb2bf; } .c-string { color: #98c379; }
 .c-error { color: #e05050; } .c-ident, .c-section { color: #e5c07b; } .c-word { color: var(--code); }
 
+/* a phone (under 760 px): the code does not wrap. A step pattern's columns stay where they are and a long line (a program's
+   `forked-from` CID, a 16-step pattern) scrolls sideways under the gutter, which stays: the wrapped text left one orphan `~` on a row
+   of its own and broke a CID in two. editor.js reads the same rule (`white-space: pre` on the <pre>) and sets the code layer as wide as
+   its longest line, so the lamps, bars and squiggles still sit on the text. */
+@media (max-width: 760px) {
+  .ed-scroll { overflow-x: auto; }
+  .ed-body { width: max-content; min-width: 100%; }
+  .ly-hl, .ed-ta { white-space: pre; overflow-wrap: normal; }
+}
+
 /* the code view's own tools (fmt), in its top right corner, clear of the scrollbar; Blocks hides them with the editor */
 .ed-tools { position: absolute; top: 8px; right: 18px; z-index: 8; display: flex; gap: 4px; }
 .ed-tools .tb { background: var(--panel); border-color: var(--line); opacity: .88; }
 .ed-tools .tb:hover, .ed-tools .tb:focus-visible { opacity: 1; }
-@media (max-width: 480px) { .ed-tools { top: 6px; right: 10px; } .ed-tools .tb { min-width: 44px; min-height: 44px; justify-content: center; } .ed-tools .lbl { display: none; } }
+/* a phone (under 760 px): the {  } button floated over the first rows of the text, so Format is a menu entry there (#btn-fmt-m), and only
+   in the code view: the Blocks and Timeline views and the landing's player have no text to format */
+.tb-fmt-m { display: none; }
+@media (max-width: 760px) {
+  .ed-tools { display: none; }
+  html:not(.view-blocks):not(.view-timeline):not(.hero-on) .tools-more .tb-fmt-m { display: inline-flex; }
+}
 .ed-tip { position: absolute; z-index: 20; max-width: min(520px, 90%); background: #1c2340; border: 1px solid var(--line-2); border-radius: 4px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 6px 22px rgba(0,0,0,.45); pointer-events: none; }
 .ed-tip strong { color: var(--red); font-weight: 600; margin-right: 4px; }
 .ed-tip strong.sev-warning { color: var(--warn); } .ed-tip strong.sev-info { color: var(--teal); }
@@ -368,6 +384,9 @@ a.tb { text-decoration: none; color: inherit; }
   .drawer { top: 46px; width: 100%; }
 }
 @media (max-width: 480px) { .t-bpm { display: none; } .tb { padding: 7px 8px; } .rd-seek { width: 80px; } }
+/* a phone's code: one size smaller and a narrower gutter, so a 16-step pattern line (`let kicks = x ~ ~ ~ ...`, 47 columns) fits a 412 px
+   screen whole, with its columns in line; a longer line, or a 360 px screen, scrolls sideways (the code does not wrap there) */
+@media (max-width: 430px) { :root { --fs: 12px; --lh: 19px; --gut-w: 54px; --padx: 8px; } }
 
 /* ---- a phone (under 480 px): the bar is stop/play, what is playing, the problems and a caret; the rest is in the sheet ---------------
    The bar keeps one row: [play] [status: an icon and a word] [problems: a dot and a count] ... [gear] [caret]. The sound source is
@@ -612,7 +631,28 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .hdr .view-seg button { padding: 3px 10px; font-size: 12px; }
 /* a phone: the three equal buttons take the widest label's room, so the phrase dots shrink and Follow stays on screen */
 @media (max-width: 480px) { .hdr .view-seg button { padding: 0 6px; min-height: 36px; } #btn-hide-code .lbl { display: none; } .hdr .h-phrase { gap: 3px; } .hdr .h-phrase i { width: 7px; height: 7px; } .blk-zoom .tb { min-width: 44px; min-height: 44px; } }
-@media (max-width: 360px) { .hdr { gap: 6px; } .hdr .view-seg button { padding: 0 4px; font-size: 12px; } .hdr .h-phrase, .hdr .h-arrow { display: none; } }
+@media (max-width: 360px) { .hdr { gap: 6px; } .hdr .view-seg button { padding: 0 4px; font-size: 12px; } }
+
+/* ---- a phone's and a tablet's header row (under 860 px): two rows, so nothing in it is cut off ----------------------------------------------------
+   One row held the playing section's name, its phrase dots, the view tabs (Code | Blocks | Timeline), Follow and the code view's close
+   (back to the player): at 360 to 830 px the name was cut to "brea…" and the last button went off the right edge. Now row 1 is what
+   is playing (the section, the phrase dots, the state) with all the width, and row 2 the controls: the tabs take what Follow and the
+   close leave, each button 44 px. The `::before` is the line break between the rows (flex has none). */
+@media (max-width: 860px) {
+  .hdr { flex-wrap: wrap; align-content: center; row-gap: 0; min-height: 0; padding-top: 2px; padding-bottom: 4px; overflow: hidden; }
+  .hdr::before { content: ""; order: 5; flex: 0 0 100%; height: 0; }
+  .hdr .h-sec, .hdr .h-phrase, .hdr .h-gen, .hdr .h-state { line-height: 24px; min-height: 24px; align-items: center; }
+  .hdr .h-sec { min-width: 0; max-width: 100%; }
+  .hdr .h-name { flex: 0 1 auto; min-width: 0; line-height: 24px; }
+  .hdr .h-gen { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .hdr .h-state { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .hdr .h-state:empty { display: none; }
+  .hdr .h-phrase:not([hidden]) { display: inline-flex; }
+  .hdr .spacer { display: none; }
+  .hdr .view-seg { order: 6; flex: 1 1 0; min-width: 0; max-width: 420px; margin-left: 0; }
+  .hdr .view-seg button { min-height: 44px; font-size: 13px; padding: 0 4px; }
+  .hdr #btn-follow, .hdr #btn-hide-code { order: 7; flex: none; min-width: 44px; min-height: 44px; justify-content: center; }
+}
 .view-seg[hidden] { display: none; }
 .blk-menu { position: absolute; z-index: 6; display: flex; flex-direction: column; min-width: 160px; padding: 4px; gap: 2px; border-radius: 6px; background: #10162a; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
 .blk-menu .tb { justify-content: flex-start; min-height: 40px; }
