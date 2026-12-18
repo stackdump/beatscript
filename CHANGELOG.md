@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+### Sections land on the bar line (2026-12-18)
+- **Fix: each section after the first started a sixteenth later than the one before** (five 4-bar sections of `four` read
+  +0, +1, +2, +3, +4 sixteenths, in the CLI render and the booth's alike). djrust's hand-over at a bar line now plays the
+  bar's last step and starts the next section on the bar line, and a `kit=`/`sound=` retarget of a waiting section keeps it
+  there (djrust `WaveOptions::bar_line_swap`, on in `WaveOptions::extended()`; the Swift-parity goldens keep it off). Pin:
+  djrust b35d918. Test: beatscript-cli `section_grid` (every kick within 5 ms of the grid). No program's CID changes.
+
 ### Rings and the resonator: polyrhythm, step probability on rings, arps on a ring, a physical-modelling voice and insert (2026-12-17)
 - **`against(p, q, ...)`**: rings stacked over one slot, each dividing it into its own steps (`against(3, 4)`, `against(5,
   e(3,8))`), their hits played where they fall: a hit between the sixteenths carries its place in the step on its binding
