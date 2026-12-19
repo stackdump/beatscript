@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+### `gain=` on a part: a level per part inside a deck (2026-12-17)
+- **Why.** The Static Floor covers (val run b1428b42) hold their pad 12 to 18 dB further up against the mix than `vel=127` lets a
+  `warm-pad` reach, and `level`/`trim` act on a whole deck, so a pad sharing a deck with the drums could not be brought up alone.
+- **Now** `deck A: harmony chords inst=warm-pad gain=+8db`: whole dB, -24 to 24, on top of the velocities. Each note's binding says
+  `"gain"` only when set and not 0, and the engine (djrust `NoteExpr::gain_db`) scales the voice's amplitude, not what the
+  velocity opens. A part parameter and not a `mix { A.harmony +8db }` block: the level sits by the voice and the velocities it
+  moves, a section's line says its own, and no new way to name a part is needed. `gain` is not reserved: `let gain = ...` still
+  names a value. Programs without it keep their text and CID (`cid_pins`).
 ### Sections keep their first bar on a threaded engine (2026-12-18)
 - **Fix: on the booth (and any engine that relocates on a worker), every section after the first played a bar short** when a
   part set a `kit=`/`sound=`: the retarget reached the deck after the section went in at the bar line but before its first

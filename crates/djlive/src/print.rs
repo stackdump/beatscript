@@ -622,9 +622,18 @@ pub fn part(p: &Part) -> String {
     params.sort_by(|a, b| a.name.text.cmp(&b.name.text));
     for pr in params {
         s.push(' ');
-        s.push_str(&param(pr));
+        s.push_str(&part_param(pr));
     }
     s
+}
+
+/// A part's param: [`param`], but a level in dB says its sign and its unit (`gain=+6db`, `gain=-3db`). (A clip's
+/// `gain=0.8` is a factor, and prints as written.)
+pub(crate) fn part_param(p: &Param) -> String {
+    match &p.value {
+        ParamValue::Num(n) if p.name.text == crate::compile::GAIN_PARAM => format!("{}={}{}db", p.name.text, if n.value >= 0.0 { "+" } else { "" }, numn(n)),
+        _ => param(p),
+    }
 }
 
 pub(crate) fn param(p: &Param) -> String {

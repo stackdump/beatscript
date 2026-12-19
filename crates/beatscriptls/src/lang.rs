@@ -70,6 +70,7 @@ pub const PART_PARAMS: &[(&str, &str, &str)] = &[
     ("structure", "the resonator voice's structure, 0..100: the string's pluck place, or a body's partials (0 harmonic, 50 its own, 100 stretched)", "structure=${1:50}"),
     ("exciter", "what strikes the resonator voice: noise (a burst, the default) or impulse (a click)", "exciter=${1|noise,impulse|}"),
     ("mix", "the resonator voice's mix, 0..100: how much of the dry strike is heard over the ring", "mix=${1:10}"),
+    ("gain", "the part's level in dB on top of its velocities, -24..24: a pad louder than vel=127 makes it (gain=+6db)", "gain=+${1:6}db"),
 ];
 
 /// The evolve operators (`melody: rotate 1 transpose <0 5>`), with what their number is.

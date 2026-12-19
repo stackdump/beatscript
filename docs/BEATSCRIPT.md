@@ -272,7 +272,8 @@ param       = pname "=" pvalue                                (* vel=70..100  oc
 pname       = "vel" | "oct" | "len" | "inst" | "seed" | "kit" | "sound" | "route"   (* velocity, octave, length, voice, its generators' seed, a drum kit, a sound, where it plays *)
             | "glide" | "decay" | "pitch-drop"                (* tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones *)
             | "cutoff" | "res" | "env" | "accent" | "drive"   (* the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words *)
-            | "bright" | "structure" | "exciter" | "mix" ;  (* the resonator voice's knobs *)
+            | "bright" | "structure" | "exciter" | "mix"    (* the resonator voice's knobs *)
+            | "gain" ;                                        (* gain=+6db: dB on top of vel= *)
 pvalue      = arith [ ".." arith ] | WORD | PARAM ;           (* a number, a range drawn per hit, a name; a $name in a body *)
 
 (* == Mini-notation: the rhythm of a part == *)
@@ -632,9 +633,16 @@ hihat x*8?              a bare ? is ?0.5
 | `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `inst=acid-bass` a `^` slides without `glide=` (60 ms) and `decay=` is its filter's sweep. |
 | `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: the filter's floor, its resonance, how far each strike opens it (100 is 6 octaves), how much an accent `!` does, how hard the oscillator drives the filter. Defaults 300, 72, 45, 80, 0. On any other voice they are ignored, with a warning. |
 | `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs (`inst=resonator-bell` ...); `decay=` is its ring. |
+| `gain=+6db` | dB -24..24 | the part's level on top of `vel=`. |
 | `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part of chords: each chord after the first is voiced for the least motion from the one before; bare, it is on. |
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
+
+`gain=` is a part's level in whole dB on top of its velocities: a pad louder than `vel=127` makes it, or one part
+turned down inside its deck (`level` and `trim` move the whole deck). `gain=6` and `gain=6db` read the same and print
+`gain=+6db`. It moves the voice's amplitude, not what the velocity opens (an accent, a filter's velocity); a sampled voice,
+whose level is its velocity, takes it there and stops at 127. Each section's line says its own; it is not a reserved
+word. (A clip's `gain=0.8` on a `row:` is a factor, not dB.)
 
 A **range** `a..b` is *any value from a to b*, only for a parameter of a part. A **ramp** `a -> b` is
 *moving from a to b*, only for a control change, with `over N bars` (or beats).
