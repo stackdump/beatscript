@@ -488,6 +488,10 @@ impl BusWatch {
             JsonValue::Object(o) => o,
             _ => JsonObject::new(),
         };
+        // the engine's bus calls its tilt stage `tone` (the mixer key is master_tone); the report says the language's word
+        if let Some(t) = o.remove("tone") {
+            o.set("tilt", t);
+        }
         let share = if self.frames > 0 { self.limited as f64 / self.frames as f64 } else { 0.0 };
         o.set("limiter_max_db", r1(Some(self.limiter_max_db)));
         o.set("limited_share", JsonValue::Number((share * 1000.0).round() / 1000.0));
