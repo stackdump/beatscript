@@ -156,7 +156,7 @@ curl -s -m 20 $U/llms.txt | grep -q "$U/docs/found-phrases.md"; echo 'llms.txt l
 curl -s -m 20 $U/docs/ | grep -q 'href="/docs/found-phrases"'; echo 'the docs index lists found-phrases'
 curl -s -m 20 $U/docs/cheatsheet.md | grep -q 'found-phrases.md'; echo 'the cheat sheet links found-phrases'
 curl -s -m 20 $U/docs/BEATSCRIPT.md | grep -q 'found-phrases.md'; echo 'BEATSCRIPT.md links found-phrases'
-test "$(curl -s -m 20 $U/docs/cheatsheet.md | wc -c)" -le 33000; echo 'the cheat sheet is within its 33 KB cap (crates/beatscript-api/tests/cheatsheet.rs it_is_compact)'
+test "$(curl -s -m 20 $U/docs/cheatsheet.md | wc -c)" -le 32000; echo 'the cheat sheet is within its 32 KB cap (crates/beatscript-api/tests/cheatsheet.rs it_is_compact)'
 I=$(mcp '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"deploy-check","version":"1"}}}')
 printf '%s' "$I" | grep -q 'consider a phrasebook line chosen for its meter'; echo 'mcp instructions: the authoring loop has the phrasebook step'
 printf '%s' "$I" | grep -q 'consider a classical form'; echo 'mcp instructions: the authoring loop has the forms step'

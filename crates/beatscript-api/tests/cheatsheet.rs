@@ -30,9 +30,9 @@ fn it_is_compact() {
     // whose productions the sheet carries whole) took it to 30113 bytes after the batch's own prose had been trimmed twice
     // Albums (val run 387c5cdb) briefly raised it to 32.3 KB, but deploy/live-checks.sh holds the served sheet to 32000 bytes:
     // trim the sheet to fit (every grammar production stays whole), and change both numbers together if it ever must grow.
-    // Raised to 33000 together with live-checks.sh by rings and the resonator (val run e0f21d56): `against`, an arp's `on=`,
-    // the resonator's knobs and its control line, about 800 bytes, after their rows had been cut to one line each.
-    assert!((7_000..=33_000).contains(&len), "the cheat sheet is {len} bytes");
+    // Rings and the resonator (val run e0f21d56) raised it to 33000; Matt put it back to 32000 (2026-12-19, with the
+    // Static Floor gaps and the mix bus): trim the sheet, keep every feature's row.
+    assert!((7_000..=32_000).contains(&len), "the cheat sheet is {len} bytes");
 }
 
 #[test]

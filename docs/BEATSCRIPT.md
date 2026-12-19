@@ -617,8 +617,8 @@ hihat x*8?              a bare ? is ?0.5
 
 | call | does |
 |---|---|
-| `e(k, n)` / `e(k, n, rot)` / `euclid(...)` | `k` hits over `n` steps (Bjorklund, as `djrust::gen::euclidean`), rotated by `rot`. As a term it fills one slot: `kick x e(3,8)` puts its eight steps in the second half. `0 <= k <= n`, `1 <= n <= 64` ("Euclidean rhythms and polymeter"). |
-| `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a one-bar Markov melody in the key's scale (`djrust::gen::markov`). The key defaults to the program's (or the section's) `key`. `density` 0..1. Same seed, same notes; a left-out seed comes from the part's text. |
+| `e(k, n)` / `e(k, n, rot)` / `euclid(...)` | `k` hits over `n` steps (Bjorklund, as `djrust::gen::euclidean`), rotated by `rot`. As a term it fills one slot (`kick x e(3,8)`: the second half). `0 <= k <= n <= 64` ("Euclidean rhythms and polymeter"). |
+| `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a one-bar Markov melody in the scale of `key` (default: the program's or section's). `density` 0..1. Same seed, same notes (default: from the part's text). |
 | `arp(chord, mode, n)` | the chord's notes one at a time over `n` steps (default 8) in `up`, `down` or `updown`. Either takes `shift=n`: its notes `n` key degrees up (-21..21; `up n` writes it). |
 | `arp(chord, mode[, n], on=RING)` | a note a hit of the ring `RING` (`on=e(3,8)`): notes and rhythm come round at their own lengths. |
 | `against(p, q, ...)` | rings over one slot, a count of hits or a pattern each, played where they fall: `against(3, 4)`. |
@@ -636,12 +636,12 @@ hihat x*8?              a bare ? is ?0.5
 | `len=3` | 1..16 | note length in steps (drums 1, tonal 2). |
 | `inst=sub-bass` | a name | the instrument. |
 | `seed=7` | a whole number | the seed of the part's generators (and of its chance terms, unless they say their own). |
-| `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `inst=acid-bass` a `^` slides without `glide=` (60 ms) and `decay=` is its filter's sweep. |
-| `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: the filter's floor, its resonance, how far each strike opens it (100 is 6 octaves), how much an accent `!` does, how hard the oscillator drives the filter, its shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100. On any other voice they are ignored, with a warning. |
-| `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs (`inst=resonator-bell` ...); `decay=` is its ring. |
+| `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `acid-bass` `^` slides unasked (60 ms) and `decay=` is its filter sweep. |
+| `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: filter floor, resonance, strike depth (100 is 6 octaves), accent `!` amount, drive, shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100; another voice ignores them (a warning). |
+| `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs; `decay=` is its ring. |
 | `gain=+6db` | dB -24..24 | the part's level on top of `vel=`. |
 | `swing=0.2` | 0..1 | the part's own swing, on top of the program's. |
-| `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part of chords: each chord after the first is voiced for the least motion from the one before; bare, it is on. |
+| `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part: each chord voiced for the least motion from the one before; bare is on. |
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
 
@@ -810,9 +810,9 @@ Any line can have a time word, then the target, then what it does: `at bar 16 fo
 
 | word | fires |
 |---|---|
-| (none) | once, on the first bar line after the statement is added or changed (in a `section`: on its first bar); a value that names an input (`knob(1)`) follows it on every bar |
+| (none) | once, on the first bar line after the line is added or changed (a `section`'s first bar); a value naming an input (`knob(1)`) follows it every bar |
 | `every 16 bars:` | on bars 16, 32, 48 ... (never on bar 0) |
-| `every 2 beats:` | every half bar, from the program's first bar: at 1/2, 1, 1 1/2 ... of a bar (never at 0). The finest is `every 1/64 bar` |
+| `every 2 beats:` | every half bar from the first: 1/2, 1, 1 1/2 ... (never 0). The finest is `every 1/64 bar` |
 | `every 4 bars from 8:` | on bars 8, 12, 16 ... (`from` takes a bar, a fraction of one, or a position: `from bar 3 beat 2`) |
 | `on phrase:` | on bars 8, 16, 24 ...: every phrase |
 | `on next phrase [8\|16\|32]:` | once, on the first bar that is a multiple of 8 (or 16, 32) |
@@ -1038,15 +1038,13 @@ arrange intro build drop breakdown drop2 outro
 ```
 
 - **`let name = ...`** at the top. One token (`8`, `c2`, `am`) is a value that replaces every later use of
-  the name (so `at bar late:` and `bass root` work, and the canonical text shows the value). More tokens are a
+  the name. More tokens are a
   pattern, used as `bass kicks`, in `<a b>` alternations, in `[a, b]` stacks and as the pattern a transform
-  takes. **Arithmetic** that is the whole value is a number: `let n = 2 * 4` is 8 (it may use an earlier
-  scalar: `let m = n + 1`); `let r = 3*2` is the number 6, the degree 3 twice is `let r = [3 3]`. A section expression
+  takes. **Arithmetic** that is the whole value is a number: `let n = 2 * 4` is 8; `let r = 3*2` is the number 6, the degree 3 twice is `let r = [3 3]`. A section expression
   names a composition (`let verse = stack(groove, wash)`). A name cannot be a
   word of the language, a note, a chord, a key or a Roman numeral (`let kick`, `let a` and `let vi` are errors).
 - **`def name(a, b) { ... }`** is a macro: its body is lines, and `$a` is where an argument goes. A call
-  `name(x, y)` is a line, with `at bar N:` / `after X:` / `before X N bars:` or none. The body is read when it
-  is called, so an error in it says where in the def and which call. **A def that calls itself, directly or
+  `name(x, y)` is a line, with `at bar N:` / `after X:` / `before X N bars:` or none. **A def that calls itself, directly or
   through another def, is an error** (`ping -> pong -> ping`) found before anything runs. A def
   may declare a **boundary** (`def walker(oct) in: chords, key out: bass { ... }`) and be glued to others with `wire`:
   typed ports, below.
@@ -1059,8 +1057,7 @@ arrange intro build drop breakdown drop2 outro
   def's `$params` ("Guards", above).
 - **`section name N bars { ... }`** and **`arrange a b c`**: the song is the sections in that order (a section
   may be named twice; without `arrange`, in the order written). A section is 1 to 256 bars, and its body is
-  statements, one to a line (`{` ends its line; a `def` or `repeat` block may be on one line, a section's
-  may not). Lines outside every section apply to the whole
+  statements, one to a line. Lines outside every section apply to the whole
   song, a section's own part of the same role wins, and a deck a section does not use is stopped there. After the last
   section the last nets play on. `section` and `arrange` belong at the top, not inside another block. `arrange` also takes `stack(...)`,
   `then(...)` and `silence` ("Composition: stack and then"). A section may open with its own `key` and may set a
@@ -1089,8 +1086,8 @@ echo or a fade says so in its own lines (`move echo_out on A over 8 bars` in an 
 | `end at bar 64` | on bar 64 of the song (of the program, with no sections) |
 | `loop` | at the song's end it starts again from the first section, its `at` lines firing again each lap |
 | `arrange set: drop wubs then close` | a named arrangement that goes on to another one (below) |
-| `arrange set: drop wubs loop` | a named arrangement that repeats itself for ever: the song's lap starts at it, not at the first section |
-| `launch drop on pad(2)` | a hit of pad 2 brings in the section (or arrangement) `drop` on the next phrase line, where it loops; `next bar` or `next phrase 16` set the line |
+| `arrange set: drop wubs loop` | a named arrangement that loops for ever: the song's lap starts at it |
+| `launch drop on pad(2)` | a hit of pad 2 brings in `drop` (a section or arrangement) on the next phrase line, looping; `next bar` / `next phrase 16` set the line |
 | `arrange close: outro end` | a named arrangement that ends the song |
 | `start set` | the arrangement that plays first (default: the first written) |
 
@@ -1205,9 +1202,9 @@ the text, so a `thin` takes away what the last generation still had.
 | `transpose n` / `octave n` | pitches up `n` semitones / octaves (tonal parts; a drum's note is the drum) |
 | `invert` | pitches turned over about the part's first note (tonal parts) |
 | `thin p [seed=s]` | drops the share `p` of the hits, picked by a hash of (seed, generation, bar, step, note): the same seed, the same hits |
-| `fill p [seed=s]` | each step of a bar with no hit on it takes, with chance `p` (a hash of seed, generation, bar and step), a copy of the hits of the step before it that has some; a bar with no hits stays empty |
-| `slow n` | the first `1/n` of each bar played over the whole of it: a hit at step `s` moves to `s*n` (its length with it), what would fall past the bar's end is gone (`n` 1 to 16) |
-| `fast n` | each bar played `n` times in the time of one: a hit at `s` lands at `s/n` and again every `16/n` steps (`n` 1, 2, 4, 8 or 16) |
+| `fill p [seed=s]` | each empty step takes, with chance `p` (hashed), the hits of the last step before it with some; an empty bar stays empty |
+| `slow n` | the first `1/n` of each bar over the whole bar: step `s` moves to `s*n` (its length too), past the bar is gone (`n` 1 to 16) |
+| `fast n` | each bar `n` times in the time of one: `s` lands at `s/n`, again every `16/n` steps (`n` 1, 2, 4, 8 or 16) |
 
 The transforms act on realized hits, so they are not the arrange mutations' operators (which rewrite a pattern's text): a
 mutation operator an evolve does not take (`drift`, `ratchet`, `morph` ...) is an error that says it belongs to `arrange { }`.
@@ -1380,10 +1377,10 @@ arrange {
 | op | does (to the pattern's steps: see **The steps** below the table) |
 |---|---|
 | `rot n` / `rev` / `swap` / `mirror` / `shuffle` | rotate `n` steps later / backwards / swap neighbours / the first half, then backwards / a seeded permutation |
-| `thin p` / `fill p` / `euclid k` | each sounding step rests with chance `p` / each rest takes the step before it with chance `p` / the hits re-spread as `k` Euclidean hits |
+| `thin p` / `fill p` / `euclid k` | each hit rests with chance `p` / each rest copies the step before with chance `p` / hits re-spread as `k` Euclidean hits |
 | `half` / `double` / `stutter n` | the first half at half speed / the pattern twice in the bar / the first `1/n` of it `n` times |
-| `ratchet p` / `swing amt` | a sounding step struck twice with chance `p`: doubled on the grid (`*2`) when longer than a sixteenth, else ratcheted inside it (`x:2`, `x:4`, at most `x:8`), so no hit snaps / every second step later by `amt` of a step (on the sixteenth grid) |
-| `up n` / `down n` / `oct n` / `invert` / `drift p` | scale degrees of the `key` up / down / octaves / turned over about the first note / a step up or down with chance `p`. A Roman numeral moves by degrees too (in A minor `i` up 2 is `III`; `V7` up 1 is `VI7`) |
+| `ratchet p` / `swing amt` | a step struck twice with chance `p` (`*2`, or `x:2`..`x:8` inside a sixteenth) / every second step `amt` of a step later |
+| `up n` / `down n` / `oct n` / `invert` / `drift p` | scale degrees of the `key` up / down / octaves / turned over the first note / a step either way with chance `p`; numerals too (`i` up 2 in A minor is `III`) |
 | `vel n` / `accent p` | accents on the `n` strongest steps (`vel -n` takes `n` off) / an accent with chance `p` |
 | `morph b p` / `xfer b` / `mask b` | each step becomes `b`'s with chance `p` / `b`'s rhythm with these notes / rests where `b` rests |
 | `grow` / `decay` | one rest filled / one sounding step taken out (seeded; they pile up pass on pass) |
@@ -3166,7 +3163,7 @@ voice; `acid-bass` and `acid` are a voice of their own, `acid-lead` is the gener
 
 | param | takes | does |
 |---|---|---|
-| `inst=wobble-lead` | a voice | the part's instrument. An unknown name is an **error with the nearest names**; a family word (`inst=reese`) is accepted with a **warning** that it plays the generic saw bass, and which voices have a sound of their own. `inst=acid-bass` (or `inst=acid`) is a 303: `!` accents, `^` slides, `cutoff=` `res=` `env=` `accent=` `drive=` turn its knobs |
+| `inst=wobble-lead` | a voice | the part's instrument. An unknown name is an **error with the nearest names**; a family word (`inst=reese`) plays the generic saw bass, with a **warning**. `inst=acid-bass` (`acid`) is a 303: `!` accents, `^` slides, the acid knobs |
 | `kit=drums-808` | a kit | a drum part's kit (set once the net has landed) |
 | `sound=synth:wobble-lead` | `own`, `synth`, `synth:NAME`, `inst:NAME` | the role's sound option on the deck, set once the net has landed (`DeckAction::SetRoleVoice`) |
 | `route=td3` | `td3` | a tonal part also fills the TD-3 editor's sixteen steps (note, octave shift, accent, slide, rest) once its net lands; `do td3 write confirm=true` sends it (a dry run unless confirmed) |

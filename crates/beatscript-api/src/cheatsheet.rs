@@ -68,12 +68,12 @@ const PLAN: &[(&str, &[Keep])] = &[
 /// The sheet's own words, before and after what BEATSCRIPT.md gives.
 const HEAD: &str = "# BeatScript cheat sheet
 
-Generated from docs/BEATSCRIPT.md. BeatScript writes a whole track as text: pattern lines become Petri nets on decks A and B, and every other line is a control call. The grammar and rules are authoritative: run `check` and fix every `line:col` error before playing.
+Generated from docs/BEATSCRIPT.md. BeatScript writes a whole track as text: pattern lines become Petri nets on decks A and B, every other line is a control call. The grammar and rules are authoritative: `check`, and fix every `line:col` error, before playing.
 ";
 
 const TAIL: &str = "## On beatscript.app
 
-- Everything above checks here; `import` and `<cid>` need the program (a link carries it). `sample` checks (a local file needs `use restricted`), but a program with either is not public: never stored or rendered: only its inline link.
+- Everything above checks here; `import` and `<cid>` need the program (a link carries it). `sample` checks (a local file needs `use restricted`), but a program with either is never stored or rendered: only its inline link.
 - `loop`, the booth's lines (`move`, `swap pairs`, `load`, `sync`, `queue`, `crossfader`, `play`, `stop`, `mute`) and the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal`) check. The browser engine plays `wheel` and `move` (every move but a seed-stepping `phrase_sync`); it does not play `swap pairs`, `load`, `sync`, `queue`, `macro` (`render` and `listen` do) or the other sugar nouns: the page lists each as \"not played here\". The grammar above omits them and the DJ tier (`solo drums`, `loop 4 beats`, `jump -8 beats`, `cue`: `needs: booth`).
 - `inst=` and `kit=` take what `/api/instruments` lists.
 - ✦generate (key G): seeded, no model; `[` `]` step the seed; length `loop` repeats (no intro).
