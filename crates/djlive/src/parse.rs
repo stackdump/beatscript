@@ -2128,7 +2128,7 @@ impl<'a> Parser<'a> {
             }
             // (after a target, `drive`, `jump` and `loop` are a deck's actions, whose amount may open with `(`: `deck B: jump (1 + 1) beats`;
             // a call takes no target, so they are never one there)
-            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop" | "comp" | "loudness" | "limit" | "shift") && target.is_some()) && !(matches!(w.as_str(), "tape" | "tilt" | "noise") && matches!(target, Some((Target::Master, _)))) {
+            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop" | "comp" | "loudness" | "limit" | "shift" | "tape" | "tilt" | "noise") && target.is_some()) {
                 let name = self.word("a def's name")?;
                 self.bump();
                 let mut args: Vec<Vec<Token>> = Vec::new();
