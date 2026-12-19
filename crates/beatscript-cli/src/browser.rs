@@ -161,7 +161,7 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
             }
             // the master bus (`master: trim +2db`, `comp`, `loudness`, `limit`): the engine's `master_bus` live op, keys sorted
             let mut bus: Vec<(&str, JsonValue)> = Vec::new();
-            for (k, op) in [("master_comp", "comp"), ("master_limit", "limit"), ("master_loudness", "loudness"), ("master_trim", "trim")] {
+            for (k, op) in [("master_comp", "comp"), ("master_limit", "limit"), ("master_loudness", "loudness"), ("master_noise", "noise"), ("master_tape", "tape"), ("master_tone", "tone"), ("master_trim", "trim")] {
                 if let Some(v) = p.get(k) {
                     bus.push((op, v.clone()));
                 }

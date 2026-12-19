@@ -448,7 +448,7 @@ fn heard(ctl: &djlive::compile::Control, moves: &djhost::offline_moves::ProgramM
         let p = &x.params;
         let action = p.get("action").and_then(JsonValue::as_str);
         match x.noun.as_str() {
-            "mixer" => ["volume", "low", "mid", "high", "mute", "master", "crossfader", "gain", "filter", "master_trim", "master_comp", "master_loudness", "master_limit"].iter().any(|k| p.get(k).is_some()),
+            "mixer" => ["volume", "low", "mid", "high", "mute", "master", "crossfader", "gain", "filter", "master_trim", "master_comp", "master_loudness", "master_limit", "master_tape", "master_tone", "master_noise"].iter().any(|k| p.get(k).is_some()),
             "deck" => matches!(action, Some("play" | "stop" | "pause")),
             "inserts" | "wheel" => true,
             "speech" => cfg!(feature = "speech"),

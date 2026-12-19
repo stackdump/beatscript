@@ -407,8 +407,11 @@ pub fn undo_of(c: &Call) -> Option<Call> {
     // the master bus is put back at its resting values (`for 8 bars: master: comp 0.8`): trim 0 dB, comp off, loudness off and
     // the limiter at its default ceiling, -1 dBTP
     if c.noun == "mixer" {
-        let back: [(&str, JsonValue); 4] = [
+        let back: [(&str, JsonValue); 7] = [
             ("master_trim", JsonValue::Number(0.0)),
+            ("master_tape", JsonValue::Number(0.0)),
+            ("master_tone", JsonValue::Number(0.0)),
+            ("master_noise", JsonValue::Number(0.0)),
             ("master_comp", JsonValue::Number(0.0)),
             ("master_loudness", JsonValue::str("off")),
             ("master_limit", JsonValue::Number(-1.0)),

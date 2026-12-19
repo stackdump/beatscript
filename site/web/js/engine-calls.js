@@ -11,6 +11,7 @@
  *   mixer     {deck A|B, volume | gain | filter | low | mid | high | mute}  the deck strip, same 0..1 knobs
  *             {crossfader}  {master}                                        the mixer
  *             {master_trim | master_comp | master_loudness | master_limit}  the master bus (live op `master_bus`)
+ *             {master_tape | master_tone | master_noise}                    its colour stages (the same live op)
  *   deck      {action: play | stop | pause, deck}                             the deck's transport
  *   inserts   target Master | A | B, effect filter   on / off, filter.sweep, filter.res -> that strip's insert chain (the
  *                                             booth's filter: djrust `live_op("inserts", ..)`, the same sweep and resonance
@@ -141,7 +142,7 @@ export function mapCall(noun, params) {
         }
         // the master bus (`master: trim +2db`, `comp`, `loudness`, `limit`): the engine's `master_bus` live op (djrust `host::deck::master_bus`)
         const bus = {};
-        for (const [k, op] of [['master_trim', 'trim'], ['master_comp', 'comp'], ['master_loudness', 'loudness'], ['master_limit', 'limit']]) if (p[k] !== undefined) bus[op] = p[k];
+        for (const [k, op] of [['master_trim', 'trim'], ['master_comp', 'comp'], ['master_loudness', 'loudness'], ['master_limit', 'limit'], ['master_tape', 'tape'], ['master_tone', 'tone'], ['master_noise', 'noise']]) if (p[k] !== undefined) bus[op] = p[k];
         if (Object.keys(bus).length) ops.push(live('master_bus', bus));
         const strip = { volume: 'volume', gain: 'gain', filter: 'filter', low: 'eqLow', mid: 'eqMid', high: 'eqHigh' };
         if (DECKS.includes(deck)) {

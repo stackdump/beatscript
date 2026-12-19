@@ -2128,7 +2128,7 @@ impl<'a> Parser<'a> {
             }
             // (after a target, `drive`, `jump` and `loop` are a deck's actions, whose amount may open with `(`: `deck B: jump (1 + 1) beats`;
             // a call takes no target, so they are never one there)
-            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop" | "comp" | "loudness" | "limit" | "shift") && target.is_some()) {
+            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop" | "comp" | "loudness" | "limit" | "shift") && target.is_some()) && !(matches!(w.as_str(), "tape" | "tone" | "noise") && matches!(target, Some((Target::Master, _)))) {
                 let name = self.word("a def's name")?;
                 self.bump();
                 let mut args: Vec<Vec<Token>> = Vec::new();
@@ -2266,9 +2266,12 @@ impl<'a> Parser<'a> {
                 let ex = if w == "load" { "deck B: load techno:42".to_string() } else { format!("deck A: {w}") };
                 Err(Diagnostic::error(at, format!("`{w}` is a deck's: the control deck holds the engine calls that take no deck")).help(format!("{ex}   (a pair of decks: control: load pair dnb:2602)")))
             }
-            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "resonator" | "level" | "trim" | "low" | "mid" | "high" | "comp" | "loudness" | "limit" => {
+            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "resonator" | "level" | "trim" | "low" | "mid" | "high" | "comp" | "loudness" | "limit" | "tape" | "tone" | "noise" => {
                 let ex = match w.as_str() {
                     "resonator" => "deck A: resonator bell   then   deck A: resonator c3 0.4",
+                    "tape" => "master: tape 0.3",
+                    "tone" => "master: tone dark",
+                    "noise" => "master: noise 0.2",
                     "filter" => "master: filter lp 400   or   deck A: filter hp 400",
                     "low" | "mid" | "high" => "deck A: low 0.5",
                     "trim" => "deck A: trim -3db   or   master: trim +2db",
@@ -3059,6 +3062,19 @@ impl<'a> Parser<'a> {
                 if self.word_is("on") || self.word_is("off") {
                     let mode = self.word("`on` or `off`")?;
                     return Ok(Action::Change { name, mode: Some(mode), from: None, to: None, over: None });
+                }
+                self.finish_change(name, None)
+            }
+            // the master bus's colour (docs/BEATSCRIPT.md, "Colour"): `master: tape 0.3`, `master: noise 0.2`, either `off`;
+            // `master: tone -0.4`, `master: tone dark` / `bright` / `flat` (the compiler says they are the master's)
+            "tape" | "noise" | "tone" => {
+                let name = self.word("a name")?;
+                let modes: &[&str] = if name.text == "tone" { &["dark", "bright", "flat"] } else { &["off"] };
+                if let Tok::Word(m) = self.peek() {
+                    if modes.contains(&m.as_str()) {
+                        let mode = self.word("a mode")?;
+                        return Ok(Action::Change { name, mode: Some(mode), from: None, to: None, over: None });
+                    }
                 }
                 self.finish_change(name, None)
             }

@@ -446,6 +446,9 @@ struct BusWatch {
     loud_min: Option<f64>,
     loud_max: Option<f64>,
     settings: Option<djengine::fx::master_bus::MasterBusSettings>,
+    /// The mix's colour heard in the window: each knob's least and greatest value (`reverb` is the decks' strip reverb, the
+    /// wettest deck's; `tape`, `tone`, `noise` the bus's colour stages), kept only for a knob that was ever off its rest.
+    colour: BTreeMap<&'static str, (f64, f64)>,
 }
 
 impl BusWatch {
@@ -468,6 +471,14 @@ impl BusWatch {
             self.loud_max = Some(self.loud_max.map_or(m.loudness_gain_db, |x| x.max(m.loudness_gain_db)));
         }
         self.settings = Some(e.master_bus);
+        let reverb = e.decks.iter().map(|d| d.reverb_wet).fold(0.0f64, f64::max);
+        for (k, v) in [("reverb", reverb), ("tape", e.master_bus.tape), ("tone", e.master_bus.tone), ("noise", e.master_bus.noise)] {
+            if v != 0.0 || self.colour.contains_key(k) {
+                let r = self.colour.entry(k).or_insert((v, v));
+                r.0 = r.0.min(v);
+                r.1 = r.1.max(v);
+            }
+        }
     }
 
     /// The report's `master_bus`: the settings (trim_db, comp, loudness, limit: as the program left them) and what each stage did.
@@ -486,6 +497,12 @@ impl BusWatch {
         }
         if let (Some(a), Some(b)) = (self.loud_min, self.loud_max) {
             o.set("loudness_gain_db", JsonValue::Array(vec![r1(Some(a)), r1(Some(b))]));
+        }
+        // the standing character heard: what `master: reverb`, `tape`, `tone` and `noise` were across the window
+        if !self.colour.is_empty() {
+            let r2 = |x: f64| JsonValue::Number((x * 100.0).round() / 100.0);
+            let c = JsonObject::from_pairs(self.colour.iter().map(|(k, (a, b))| (*k, JsonValue::Array(vec![r2(*a), r2(*b)]))));
+            o.set("colour", JsonValue::Object(c));
         }
         JsonValue::Object(o)
     }

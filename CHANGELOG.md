@@ -3,6 +3,25 @@
 
 ## Unreleased
 
+### The mix bus's colour: `master: tape`, `tone`, `noise`, a standing character (2026-12-17)
+- **Three master lines**, all optional, for the "smear" an ACE cover or a tape machine puts on a mix, standing for the whole
+  program (or a section), not fired on a bar: `master: tape 0.3` (a soft saturation with unity small-signal gain: harmonics,
+  transients rounded, no louder; `off`), `master: tone -0.3` (a tilt around 800 Hz, -1 dark to 1 bright, up to 4 dB a side,
+  and below 0 a gentle lowpass; `dark` = -0.5, `bright` = 0.5, `flat` = 0) and `master: noise 0.2` (a hiss bed at
+  -84 + 48 x noise dBFS, the same hiss on every player; `off`). With `master: reverb` (verb) and `master: comp` (glue) they
+  are the five lines of a character (BEATSCRIPT.md, "Colour: a standing mix character"). Each ramps, takes an lfo, holds
+  (`for N bars`, put back at 0), and a section's own line overrides the program's for that section.
+- **Engine:** djrust's new `fx::bus_color` (djrust feat/mix-bus), first on the master bus, before the trim. The lines compile
+  to `mixer {master_tape | master_tone | master_noise}`, sent as the same `master_bus` live op the bus's other lines are:
+  engine-calls.js `mapCall` (the page), `browser.rs` (the render, `listen`) and djhost `beatscript_render` (the booth's
+  arrangement). At 0 a stage changes no sample: **a program with no colour line renders as before, byte for byte** (the
+  render pins hold), and its text and CID are what they were.
+- `check` holds each value to its range and says the nearest; `tape`, `tone` and `noise` are words only on a `master:` line
+  (free names elsewhere). `listen`'s `master_bus` gains `colour`: the least and greatest `reverb`, `tape`, `tone` and
+  `noise` heard. Grammar, LSP hover and completion, highlighting, the registry's `mixer` noun, cheat sheet (the Control
+  table), BEATSCRIPT.md. Parity repros 35-38.
+- **Not added:** a width (chorus/detune) knob, which on the sum would smear the kick and bass too, and a sidechain
+  "breath" on the bus compressor, which `duck` already does.
 ### `deck A: shift N`: a deck displaced in its section, carried across the bar lines (2026-12-17)
 - **What was missing.** A cover that held a half-beat push for whole sections (static-floor GAPS.md, gap 4) could only be
   written as `~ * rot 2`: `rot` turns each bar inside itself (a pre-echo from the bar's own end at every section start),
