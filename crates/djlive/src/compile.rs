@@ -3254,21 +3254,21 @@ impl<'a> Compiler<'a> {
         };
         let bars = over.map(|(d, _)| *d);
         // the master bus's colour: only the master has it; `off`, `dark`, `bright` and `flat` are values of their own
-        if matches!(n, "tape" | "tone" | "noise") {
+        if matches!(n, "tape" | "tilt" | "noise") {
             if !matches!(target, Some(Target::Master)) {
                 self.err(
                     Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, format!("`{n}` is the master bus's colour: `{}`", master_example(n)))
-                        .help("the bus's colour is `master: tape`, `master: tone` and `master: noise`; a deck's own saturation is `deck A: drive`"),
+                        .help("the bus's colour is `master: tape`, `master: tilt` and `master: noise`; a deck's own saturation is `deck A: drive`"),
                 );
                 return None;
             }
             if let Some(m) = mode {
                 let value = match (n, m.text.as_str()) {
-                    ("tone", "dark") => MASTER_TONE_DARK,
-                    ("tone", "bright") => -MASTER_TONE_DARK,
-                    ("tone", "flat") | (_, "off") => 0.0,
+                    ("tilt", "dark") => MASTER_TILT_DARK,
+                    ("tilt", "bright") => -MASTER_TILT_DARK,
+                    ("tilt", "flat") | (_, "off") => 0.0,
                     (_, other) => {
-                        let ok = if n == "tone" { "a number from -1 to 1, `dark`, `bright` or `flat`" } else { "a number from 0 to 1 or `off`" };
+                        let ok = if n == "tilt" { "a number from -1 to 1, `dark`, `bright` or `flat`" } else { "a number from 0 to 1 or `off`" };
                         self.err(Diagnostic::error(m.span, format!("`{n} {other}`: {ok}")).help(master_example(n)));
                         return None;
                     }
@@ -3525,12 +3525,12 @@ impl<'a> Compiler<'a> {
                 };
                 Some(("mixer".to_string(), JsonValue::Object(JsonObject::new()), master_key(n), a, b, vec![]))
             }
-            "tone" => {
+            "tilt" => {
                 let tilt = |c: &mut Self, v: &Num| -> Option<f64> {
                     if (-1.0..=1.0).contains(&v.value) || crate::perform::is_live(v) {
                         Some(v.value)
                     } else {
-                        c.err(Diagnostic::error(v.span, "a tone is -1 (dark) to 1 (bright), 0 flat").found(v.span.text(c.src).to_string()).help("master: tone -0.4   master: tone dark"));
+                        c.err(Diagnostic::error(v.span, "a tilt is -1 (dark) to 1 (bright), 0 flat").found(v.span.text(c.src).to_string()).help("master: tilt -0.4   master: tilt dark"));
                         None
                     }
                 };
@@ -3632,8 +3632,9 @@ impl<'a> Compiler<'a> {
 pub const MASTER_TRIM_DB: f64 = 12.0;
 /// `master: comp on`: the amount a bare switch gives (djrust `fx::master_bus::COMP_ON`).
 pub const MASTER_COMP_ON: f64 = 0.5;
-/// `master: tone dark` (`bright` is its opposite; djrust `fx::bus_color::TONE_DARK`).
-pub const MASTER_TONE_DARK: f64 = -0.5;
+/// `master: tilt dark` (`bright` is its opposite; djrust `fx::bus_color::TONE_DARK`). The language's word is `tilt`
+/// (the acid voice's `tone=` is another knob); the `mixer` key stays `master_tone`, djrust's bus op `tone`.
+pub const MASTER_TILT_DARK: f64 = -0.5;
 
 /// The `mixer` param a master bus line sets.
 fn master_key(n: &str) -> &'static str {
@@ -3642,7 +3643,7 @@ fn master_key(n: &str) -> &'static str {
         "comp" => "master_comp",
         "loudness" => "master_loudness",
         "tape" => "master_tape",
-        "tone" => "master_tone",
+        "tilt" => "master_tone",
         "noise" => "master_noise",
         _ => "master_limit",
     }
@@ -3653,7 +3654,7 @@ fn master_example(n: &str) -> &'static str {
         "trim" => "master: trim +2db",
         "comp" => "master: comp 0.5",
         "tape" => "master: tape 0.3",
-        "tone" => "master: tone dark",
+        "tilt" => "master: tilt dark",
         "noise" => "master: noise 0.2",
         "loudness" => "master: loudness -14lufs",
         _ => "master: limit -1dbtp",

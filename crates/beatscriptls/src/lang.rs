@@ -173,7 +173,7 @@ pub fn action_doc(w: &str) -> &'static str {
         "loudness" => "the master bus's loudness stage (`master:` only): a slow gain that rides the mix to a target, -30 to -6 LUFS, or `off` (the default). `master: loudness -14lufs`",
         "limit" => "the master bus's true-peak limiter (`master:` only): the ceiling, -12 to 0 dBTP, or `off`. On at -1 dBTP when a program says nothing. `master: limit -1dbtp`",
         "tape" => "the master bus's tape (`master:` only), 0 (off) to 1: a soft saturation that adds harmonics and rounds transients, no louder. `master: tape 0.3`, `master: tape off`",
-        "tone" => "the master bus's tone (`master:` only): a tilt around 800 Hz, -1 dark to 1 bright, 0 flat; `dark` is -0.5, `bright` 0.5. `master: tone dark`, `master: tone -0.3 -> 0 over 16 bars`",
+        "tilt" => "the master bus's tilt (`master:` only): a tilt around 800 Hz, -1 dark to 1 bright, 0 flat; `dark` is -0.5, `bright` 0.5. `master: tilt dark`, `master: tilt -0.3 -> 0 over 16 bars`",
         "noise" => "the master bus's hiss bed (`master:` only), 0 (none) to 1: -84 + 48 x noise dBFS (-60 at 0.5), the same hiss on every player. `master: noise 0.25`",
         "low" | "mid" | "high" => "an EQ band, in dB",
         "crossfader" => "the crossfader, -1 (A) to 1 (B)",

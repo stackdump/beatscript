@@ -3,10 +3,10 @@
 
 ## Unreleased
 
-### The mix bus's colour: `master: tape`, `tone`, `noise`, a standing character (2026-12-17)
+### The mix bus's colour: `master: tape`, `tilt`, `noise`, a standing character (2026-12-17)
 - **Three master lines**, all optional, for the "smear" an ACE cover or a tape machine puts on a mix, standing for the whole
   program (or a section), not fired on a bar: `master: tape 0.3` (a soft saturation with unity small-signal gain: harmonics,
-  transients rounded, no louder; `off`), `master: tone -0.3` (a tilt around 800 Hz, -1 dark to 1 bright, up to 4 dB a side,
+  transients rounded, no louder; `off`), `master: tilt -0.3` (a tilt around 800 Hz, -1 dark to 1 bright, up to 4 dB a side,
   and below 0 a gentle lowpass; `dark` = -0.5, `bright` = 0.5, `flat` = 0) and `master: noise 0.2` (a hiss bed at
   -84 + 48 x noise dBFS, the same hiss on every player; `off`). With `master: reverb` (verb) and `master: comp` (glue) they
   are the five lines of a character (BEATSCRIPT.md, "Colour: a standing mix character"). Each ramps, takes an lfo, holds
@@ -16,10 +16,13 @@
   engine-calls.js `mapCall` (the page), `browser.rs` (the render, `listen`) and djhost `beatscript_render` (the booth's
   arrangement). At 0 a stage changes no sample: **a program with no colour line renders as before, byte for byte** (the
   render pins hold), and its text and CID are what they were.
-- `check` holds each value to its range and says the nearest; `tape`, `tone` and `noise` are words only on a `master:` line
-  (free names elsewhere). `listen`'s `master_bus` gains `colour`: the least and greatest `reverb`, `tape`, `tone` and
+- `check` holds each value to its range and says the nearest; `tape`, `tilt` and `noise` are words only on a `master:` line
+  (free names elsewhere). `listen`'s `master_bus` gains `colour`: the least and greatest `reverb`, `tape`, `tilt` and
   `noise` heard. Grammar, LSP hover and completion, highlighting, the registry's `mixer` noun, cheat sheet (the Control
   table), BEATSCRIPT.md. Parity repros 35-38.
+- **The word is `tilt`** (Matt, 2026-12-19): the run that built it called it `master: tone`; it is `tilt` so it is not the
+  acid voice's `tone=`, which is another knob. The `mixer` key stays `master_tone` and djrust's bus op `tone`, so the page,
+  the render and the booth map it as before.
 - **Not added:** a width (chorus/detune) knob, which on the sum would smear the kick and bass too, and a sidechain
   "breath" on the bus compressor, which `duck` already does.
 ### `deck A: shift N`: a deck displaced in its section, carried across the bar lines (2026-12-17)

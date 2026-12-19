@@ -322,7 +322,7 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "loudness" ( value | "off" )                    (* master: target LUFS, off by default *)
             | "limit" ( value | "off" )                       (* master: ceiling dBTP, -1 by default *)
             | ( "tape" | "noise" ) ( change | "off" )         (* master: colour, 0 .. 1: saturation, a hiss bed *)
-            | "tone" ( change | "dark" | "bright" | "flat" )  (* master: colour, a tilt, -1 dark .. 1 bright *)
+            | "tilt" ( change | "dark" | "bright" | "flat" )  (* master: colour, a tilt, -1 dark .. 1 bright *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
@@ -565,7 +565,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 | `level`, `low`, `mid`, `high` | — | yes (the strip) | `level` only (the master level) | — |
 | `trim` | — | yes (the strip's trim) | yes (the master bus's trim) | — |
 | `comp`, `loudness`, `limit` | — | — | yes (the master bus) | — |
-| `tape`, `tone`, `noise` | — | — | yes (the master bus's colour) | — |
+| `tape`, `tilt`, `noise` | — | — | yes (the master bus's colour) | — |
 | `tempo` | yes (a place, not a repeat) | — | — | yes (with a time word) |
 | `duck`, `mix` | yes (they name their decks) | — | — | yes |
 | `sing "words" on melody` | yes (the only deck that has the role) | yes | — | — |
@@ -710,7 +710,7 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `master: comp 0.5` / `comp on` / `comp off` | `mixer {master_comp: 0.5}` / `0.5` / `0` (put back at 0 after a `for`) |
 | `master: loudness -14lufs` / `loudness off` | `mixer {master_loudness: -14}` / `"off"` (put back off after a `for`) |
 | `master: limit -1dbtp` / `limit off` | `mixer {master_limit: -1}` / `"off"` (put back at -1 after a `for`) |
-| `master: tape 0.3` / `tone dark` / `noise 0.2` | `mixer {master_tape: 0.3}` / `{master_tone: -0.5}` / `{master_noise: 0.2}`: the bus's colour (`tape off`, `noise off`; `tone -1` to `1`, `dark` -0.5, `bright` 0.5, `flat` 0; each put back at 0 after a `for`) |
+| `master: tape 0.3` / `tilt dark` / `noise 0.2` | `mixer {master_tape: 0.3}` / `{master_tone: -0.5}` / `{master_noise: 0.2}`: the bus's colour (`tape off`, `noise off`; `tilt -1` to `1`, `dark` -0.5, `bright` 0.5, `flat` 0; each put back at 0 after a `for`) |
 | `crossfader 1` | `mixer {crossfader: 1}` |
 | `duck B under A.kick 6db` | `trick {action: on, deck: B, kind: pump, source: A, amount: 0.499, div: 16}` (put back with `trick {action: off, ...}`) |
 | `mix { A level 0.7, A eq low -3 }` | `mixer {deck: A, volume: 0.7}`, `mixer {deck: A, low: 0.4375}`; in a section the mixer is read first with `mixer {}` and put back when the section ends |
@@ -780,7 +780,7 @@ its colour stages, which come first on the master bus, before the trim:
 master: reverb 0.3     verb: the decks' strip reverb, always on, with its tail (0 .. 1, "Control")
 master: comp 0.5       glue: the bus compressor ("The master bus")
 master: tape 0.3       saturation: harmonics, and transients rounded (0 off .. 1)
-master: tone dark      a tilt around 800 Hz: -1 dark .. 1 bright, 0 flat; `dark` is -0.5, `bright` 0.5
+master: tilt dark      a tilt around 800 Hz: -1 dark .. 1 bright, 0 flat; `dark` is -0.5, `bright` 0.5
 master: noise 0.2      a hiss bed: -84 + 48 x noise dBFS (0 none, -60 at 0.5)
 ```
 
@@ -788,17 +788,17 @@ master: noise 0.2      a hiss bed: -84 + 48 x noise dBFS (0 none, -60 at 0.5)
   at 0.5 comes out 1 dB down at 0.3, 6 dB down at 1), adding odd and even harmonics, and a lowpass from 20 kHz (0) to 8 kHz
   (1) rounds the tops of transients. It is not `drive`, the FX unit's waveshaper, which squares a sound and pins it at
   -9 dBFS: tape is the gentle one, for a whole mix.
-- **`tone`** tilts the mix around 800 Hz, up to 4 dB each side; below 0 a gentle lowpass closes too (20 kHz at 0, 6 kHz at
+- **`tilt`** tilts the mix around 800 Hz, up to 4 dB each side; below 0 a gentle lowpass closes too (20 kHz at 0, 6 kHz at
   -1). It is not `filter`, which sweeps.
 - **`noise`** is the same hiss on every player: a hash of the frames since it switched on, not a random source.
-- Each is 0 to 1 (`tone` -1 to 1), ramps (`master: tape 0 -> 0.5 over 16 bars`), takes an lfo, holds (`for N bars`, then
+- Each is 0 to 1 (`tilt` -1 to 1), ramps (`master: tape 0 -> 0.5 over 16 bars`), takes an lfo, holds (`for N bars`, then
   put back at 0), and at 0 changes no sample: **a program with no colour line renders exactly as it did, and its text and
   CID are what they were.** `check` refuses a value out of range, and says the nearest.
 - **A section overrides it for itself.** A program's own line sets the character from the start; a `master:` line in a
   section sets it from that section's first bar, every time the section plays, and stays until another line sets it. So a
   program whose sections each say their own (`section verse { master: reverb 0.1 }`, `section drop { master: reverb 0.4 }`)
   has a drier verse and a wetter drop wherever the arrangement puts them.
-- `listen` reports the character it heard: `master_bus.colour`, the least and greatest `reverb`, `tape`, `tone` and `noise`
+- `listen` reports the character it heard: `master_bus.colour`, the least and greatest `reverb`, `tape`, `tilt` and `noise`
   in the window, beside the settings the program left. The browser, the offline render and the booth's render run the same
   engine code (djrust `fx::bus_color`), sent as the same `master_bus` live op.
 - **Not here:** a stereo width (chorus or detune) would smear the kick and the bass too on the sum, and wants a voice's own

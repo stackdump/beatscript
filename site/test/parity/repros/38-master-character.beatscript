@@ -4,18 +4,18 @@ tempo 128
 master: reverb 0.25
 master: comp 0.5
 master: tape 0.3
-master: tone -0.2
+master: tilt -0.2
 master: noise 0.3
 section verse 4 bars {
   deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~
   deck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass
   master: reverb 0.1
-  master: tone 0
+  master: tilt 0
 }
 section drop 4 bars {
   deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~
   deck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass | harmony <chord(am) chord(f) chord(c) chord(g)> inst=warm-pad
   master: reverb 0.4
-  master: tone -0.5
+  master: tilt -0.5
 }
 arrange verse drop

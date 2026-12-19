@@ -1,8 +1,8 @@
 #! beatscript 2
-# the master bus colour: the tone, dark then swept bright
+# the master bus colour: the tilt, dark then swept bright
 tempo 128
 deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~
 deck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass | harmony <chord(am) chord(f) chord(c) chord(g)> inst=warm-pad
-master: tone dark
-at bar 4: master: tone -0.5 -> 0.6 over 4 bars
+master: tilt dark
+at bar 4: master: tilt -0.5 -> 0.6 over 4 bars
 end at bar 8

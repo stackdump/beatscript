@@ -1,4 +1,4 @@
-//! The master bus's colour in the offline render (`render`, `listen`): `master: tape`, `tone` and `noise` reach the engine's
+//! The master bus's colour in the offline render (`render`, `listen`): `master: tape`, `tilt` and `noise` reach the engine's
 //! bus (djrust `fx::bus_color`) through the same `master_bus` live op the page sends, the same text renders the same samples
 //! every time, each knob does what it says, a section's own line overrides the program's for that section, and `listen`
 //! reports the colour it heard. A program with no colour line renders as before: `render_moves.rs`'s pins hold.
@@ -77,7 +77,7 @@ fn with(lines: &str) -> String {
 
 #[test]
 fn the_same_text_renders_the_same_samples() {
-    let t = with("master: tape 0.4\nmaster: tone dark\nmaster: noise 0.5\n");
+    let t = with("master: tape 0.4\nmaster: tilt dark\nmaster: noise 0.5\n");
     assert_eq!(hex(&render(&t)), hex(&render(&t)));
 }
 
@@ -85,7 +85,7 @@ fn the_same_text_renders_the_same_samples() {
 fn colour_off_is_no_colour() {
     // every knob at its rest renders the samples of the program with no colour line
     let dry = render(&with(""));
-    let off = render(&with("master: tape 0\nmaster: tone flat\nmaster: noise off\n"));
+    let off = render(&with("master: tape 0\nmaster: tilt flat\nmaster: noise off\n"));
     assert_eq!(hex(&dry), hex(&off));
 }
 
@@ -98,10 +98,10 @@ fn tape_rounds_the_peaks() {
 }
 
 #[test]
-fn a_dark_tone_takes_the_highs_down_and_a_bright_one_up() {
+fn a_dark_tilt_takes_the_highs_down_and_a_bright_one_up() {
     let dry = left(&render(&with("")));
-    let dark = left(&render(&with("master: tone -1\n")));
-    let bright = left(&render(&with("master: tone 1\n")));
+    let dark = left(&render(&with("master: tilt -1\n")));
+    let bright = left(&render(&with("master: tilt 1\n")));
     let h = |x: &[f64]| db(rms(&highs(x, 3000.0)));
     let (d, k, b) = (h(&dry), h(&dark), h(&bright));
     assert!(k < d - 3.0 && b > d + 2.0, "highs: dry {d:.1}, dark {k:.1}, bright {b:.1} dB");
@@ -121,7 +121,7 @@ fn noise_lays_a_hiss_bed_at_its_level() {
 #[test]
 fn a_section_overrides_the_programs_colour_for_itself() {
     // the program is dark; the second section is bright for itself: its highs are up against the first's
-    let t = "#! beatscript 2\ntempo 120\nmaster: tone -0.8\nsection one 2 bars {\n  deck A: hihat x x x x x x x x x x x x x x x x\n}\nsection two 2 bars {\n  deck A: hihat x x x x x x x x x x x x x x x x\n  master: tone 0.8\n}\narrange one two\n";
+    let t = "#! beatscript 2\ntempo 120\nmaster: tilt -0.8\nsection one 2 bars {\n  deck A: hihat x x x x x x x x x x x x x x x x\n}\nsection two 2 bars {\n  deck A: hihat x x x x x x x x x x x x x x x x\n  master: tilt 0.8\n}\narrange one two\n";
     let x = left(&render(t));
     let bar = (4.0 * 60.0 / 120.0 * f64::from(SR)) as usize;
     let h = highs(&x, 3000.0);
@@ -131,7 +131,7 @@ fn a_section_overrides_the_programs_colour_for_itself() {
 
 #[test]
 fn listen_reports_the_colour_it_heard() {
-    let t = "#! beatscript 2\ntempo 120\nmaster: reverb 0.3\nmaster: tape 0.25\nmaster: tone -0.2\nsection one 2 bars {\n  deck A: kick x ~ x ~ | hihat ~ x ~ x\n}\nsection two 2 bars {\n  deck A: kick x x x x | hihat x x x x\n  master: tone -0.6\n  master: noise 0.3\n}\narrange one two\n";
+    let t = "#! beatscript 2\ntempo 120\nmaster: reverb 0.3\nmaster: tape 0.25\nmaster: tilt -0.2\nsection one 2 bars {\n  deck A: kick x ~ x ~ | hihat ~ x ~ x\n}\nsection two 2 bars {\n  deck A: kick x x x x | hihat x x x x\n  master: tilt -0.6\n  master: noise 0.3\n}\narrange one two\n";
     let lo = listen::ListenOptions { budget_seconds: 0.0, ..listen::ListenOptions::default() };
     let v = listen::listen(t, &lo).unwrap_or_else(|e| panic!("{}", e.message));
     let c = v.get("master_bus").and_then(|b| b.get("colour")).unwrap_or_else(|| panic!("no colour in {}", v.js_stringified()));
@@ -140,10 +140,10 @@ fn listen_reports_the_colour_it_heard() {
         (a[0].as_f64().unwrap(), a[1].as_f64().unwrap())
     };
     assert_eq!(range("tape"), (0.25, 0.25));
-    assert_eq!(range("tone"), (-0.6, -0.2));
+    assert_eq!(range("tilt"), (-0.6, -0.2));
     assert_eq!(range("reverb"), (0.3, 0.3));
     assert_eq!(range("noise").1, 0.3);
     // and the settings as the program left them
     let bus = v.get("master_bus").unwrap();
-    assert_eq!(bus.get("tone").and_then(JsonValue::as_f64), Some(-0.6));
+    assert_eq!(bus.get("tilt").and_then(JsonValue::as_f64), Some(-0.6));
 }
