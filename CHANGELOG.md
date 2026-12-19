@@ -25,6 +25,7 @@
   the render and the booth map it as before.
 - **Not added:** a width (chorus/detune) knob, which on the sum would smear the kick and bass too, and a sidechain
   "breath" on the bus compressor, which `duck` already does.
+
 ### `deck A: shift N`: a deck displaced in its section, carried across the bar lines (2026-12-17)
 - **What was missing.** A cover that held a half-beat push for whole sections (static-floor GAPS.md, gap 4) could only be
   written as `~ * rot 2`: `rot` turns each bar inside itself (a pre-echo from the bar's own end at every section start),
@@ -38,6 +39,7 @@
   site/ that `check` accepts was compared, base against branch). `shift` stays a free name everywhere but after `deck X:`.
 - Docs: BEATSCRIPT.md "Deck shift", the targets and Control tables, the grammar (`headed`); the cheat sheet shows the line.
   Tests: crates/djlive/tests/deck_shift.rs, and `a_shifted_deck_plays_two_sixteenths_late` in beatscript-cli's section_grid.
+
 ### `vary(p, depth, seed)`: a line that writes a new bar every bar over a fixed skeleton (2026-12-17)
 - **Why.** Basslines transcribed from played covers follow a rhythm template and the chord roots and write a new bar
   every bar: the best 1- to 8-bar cycle of lets still misses 5 to 9 notes a bar. Writing them note for note is 32 lets a
@@ -58,6 +60,7 @@
   the language server's signature and argument names, the card lexer, the Blocks parameter names, BEATSCRIPT.md
   ("Pattern transforms") and so the cheat sheet, and the ontology's generated vocabulary. Programs that do not use it keep
   their CIDs. Tests: crates/djlive/tests/vary.rs.
+
 ### `tone=` on the acid voice: a round, dark bass that still takes `!` and `^` (2026-12-17)
 - **Why.** The Static Floor covers turned the root's open 303 into a closed, round bass (harmonics 2.0 to 2.8 times f0, brighter
   section by section), which `acid` at its lowest `cutoff=` still overshoots (3.0 to 3.9) and `sub-bass` matches but plays with
@@ -66,6 +69,7 @@
   default), mixed between; on every note's binding as `"tone"` only when set. One knob of a voice that has the marks, rather
   than the acid knobs on every bass voice: no other voice changes, the knob steps per section like `cutoff=`, and the saw at
   100 is the voice to the sample. Not a reserved word. Programs without it keep their text and CID (`cid_pins`).
+
 ### `swing=` on a part: swing per part, and so per section (2026-12-17)
 - **Why.** The Static Floor covers swing their hats and not their clap, by an amount that changes from section to section
   (+0.05 to +0.10 of a sixteenth); `swing` was only a setting of the whole program, on every deck.
@@ -74,6 +78,7 @@
   bindings only when set, and the engine (djrust `NoteExpr::late`) holds each back that long. A section's lines carry their
   own `swing=`, which is the per-section swing; a `swing` statement inside a `section { }` is not added (see the run's notes).
   Programs without it keep their text and CID (`cid_pins`).
+
 ### `gain=` on a part: a level per part inside a deck (2026-12-17)
 - **Why.** The Static Floor covers (val run b1428b42) hold their pad 12 to 18 dB further up against the mix than `vel=127` lets a
   `warm-pad` reach, and `level`/`trim` act on a whole deck, so a pad sharing a deck with the drums could not be brought up alone.
@@ -82,6 +87,7 @@
   velocity opens. A part parameter and not a `mix { A.harmony +8db }` block: the level sits by the voice and the velocities it
   moves, a section's line says its own, and no new way to name a part is needed. `gain` is not reserved: `let gain = ...` still
   names a value. Programs without it keep their text and CID (`cid_pins`).
+
 ### Sections keep their first bar on a threaded engine (2026-12-18)
 - **Fix: on the booth (and any engine that relocates on a worker), every section after the first played a bar short** when a
   part set a `kit=`/`sound=`: the retarget reached the deck after the section went in at the bar line but before its first
