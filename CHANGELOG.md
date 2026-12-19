@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+### `swing=` on a part: swing per part, and so per section (2026-12-17)
+- **Why.** The Static Floor covers swing their hats and not their clap, by an amount that changes from section to section
+  (+0.05 to +0.10 of a sixteenth); `swing` was only a setting of the whole program, on every deck.
+- **Now** `deck A: hihat drophat swing=0.2 | clap clap2`: the part's odd sixteenths sound `s / 2` of a sixteenth late (the
+  program's `swing` scale), on top of the program's. The net carries `"late"` (hundredths of a sixteenth) on those notes'
+  bindings only when set, and the engine (djrust `NoteExpr::late`) holds each back that long. A section's lines carry their
+  own `swing=`, which is the per-section swing; a `swing` statement inside a `section { }` is not added (see the run's notes).
+  Programs without it keep their text and CID (`cid_pins`).
 ### `gain=` on a part: a level per part inside a deck (2026-12-17)
 - **Why.** The Static Floor covers (val run b1428b42) hold their pad 12 to 18 dB further up against the mix than `vel=127` lets a
   `warm-pad` reach, and `level`/`trim` act on a whole deck, so a pad sharing a deck with the drums could not be brought up alone.
