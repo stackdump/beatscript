@@ -66,6 +66,7 @@ pub const PART_PARAMS: &[(&str, &str, &str)] = &[
     ("env", "the acid voice's envelope knob, 0..100: how far each strike opens the filter, 100 is 6 octaves (default 45)", "env=${1:45}"),
     ("accent", "the acid voice's accent knob, 0..100: how much an accented note `!` opens the filter and is louder (default 80)", "accent=${1:80}"),
     ("drive", "the acid voice's drive knob, 0..100: how hard the oscillator drives the filter's saturation (default 0, clean)", "drive=${1:25}"),
+    ("tone", "the acid voice's tone knob, 0..100: its oscillator from a sine (0, round and dark) to the saw or square (100, the default); accents and slides still play", "tone=${1:30}"),
     ("bright", "the resonator voice's brightness, 0..100: how bright the strike is and how long the high partials ring", "bright=${1:60}"),
     ("structure", "the resonator voice's structure, 0..100: the string's pluck place, or a body's partials (0 harmonic, 50 its own, 100 stretched)", "structure=${1:50}"),
     ("exciter", "what strikes the resonator voice: noise (a burst, the default) or impulse (a click)", "exciter=${1|noise,impulse|}"),

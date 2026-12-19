@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+### `tone=` on the acid voice: a round, dark bass that still takes `!` and `^` (2026-12-17)
+- **Why.** The Static Floor covers turned the root's open 303 into a closed, round bass (harmonics 2.0 to 2.8 times f0, brighter
+  section by section), which `acid` at its lowest `cutoff=` still overshoots (3.0 to 3.9) and `sub-bass` matches but plays with
+  no accents or slides.
+- **Now** `inst=acid tone=10 cutoff=200`: a sixth acid knob, the oscillator from a sine (0) to the saw or square (100, the
+  default), mixed between; on every note's binding as `"tone"` only when set. One knob of a voice that has the marks, rather
+  than the acid knobs on every bass voice: no other voice changes, the knob steps per section like `cutoff=`, and the saw at
+  100 is the voice to the sample. Not a reserved word. Programs without it keep their text and CID (`cid_pins`).
 ### `swing=` on a part: swing per part, and so per section (2026-12-17)
 - **Why.** The Static Floor covers swing their hats and not their clap, by an amount that changes from section to section
   (+0.05 to +0.10 of a sixteenth); `swing` was only a setting of the whole program, on every deck.
