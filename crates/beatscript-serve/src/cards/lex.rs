@@ -16,7 +16,7 @@ const KEYWORDS: &[&str] = &[
 const ROLES: &[&str] = &["kick", "snare", "hihat", "hat", "clap", "rim", "tom", "perc", "ride", "crash", "bass", "sub", "melody", "harmony", "lead", "pad", "arp", "chords", "stab", "drums", "fx"];
 const ACTIONS: &[&str] = &[
     "filter", "reverb", "level", "resonance", "move", "wheel", "swap", "delay", "pan", "volume", "mute", "unmute", "solo", "load", "play", "pause", "rotate", "transpose", "reverse", "octave", "slow",
-    "fast", "degrade", "humanize", "lp", "hp", "bp", "off",
+    "fast", "degrade", "humanize", "vary", "lp", "hp", "bp", "off",
 ];
 
 /// `^[A-Za-z_$][A-Za-z0-9_$#-]*` at the start of `s`: the match length (0 = none).

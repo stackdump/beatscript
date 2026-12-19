@@ -230,6 +230,8 @@ fn call_period(c: &Call) -> Option<u64> {
                 rp.checked_mul(turns).filter(|p| *p <= crate::compile::MAX_SONG_BARS)
             }
         },
+        // a new bar every bar for `bars` bars (vary.rs), with the line's own cycle
+        "vary" => lcm(pats()?, crate::vary::cycle_bars(c)),
         // (the answer to a pattern comes round when the call and the reply both have)
         name if crate::answer::ANSWERS.contains(&name) => pats(),
         _ => Some(1),
@@ -551,9 +553,9 @@ pub const GENERATORS: [&str; 6] = ["e", "euclid", "markov", "arp", "chord", "aga
 pub const AGAINST_RINGS: usize = 8;
 pub const AGAINST_HITS: i64 = 64;
 /// Calls that take a pattern and give another.
-pub const TRANSFORMS: [&str; 10] = ["transpose", "octave", "reverse", "rotate", "every", "degrade", "slow", "fast", "humanize", "maybe"];
+pub const TRANSFORMS: [&str; 11] = ["transpose", "octave", "reverse", "rotate", "every", "degrade", "slow", "fast", "humanize", "maybe", "vary"];
 
-fn hash32(parts: &[i64]) -> u32 {
+pub(crate) fn hash32(parts: &[i64]) -> u32 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for p in parts {
         for b in p.to_le_bytes() {
@@ -786,6 +788,7 @@ fn eval_transform(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
             out
         }
         "maybe" => crate::chance::eval_maybe(c, cycle, ctx),
+        "vary" => crate::vary::eval_vary(c, cycle, ctx),
         _ => {
             // humanize(riff, seed [, amount])
             if !arity(c, ctx, "humanize(riff, 7) or humanize(riff, 7, 12): a pattern, a seed, how far velocities wander", 1, 3, n_pos) {
@@ -1005,7 +1008,7 @@ fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
         }
         other => {
             let mut d = Diagnostic::error(c.name.span, format!("`{other}` is not a generator"))
-                .expected(&["e(k, n)", "against(3, 4)", "markov(key, density)", "arp(chord, mode, n)", "chord(chord)", "transpose(p, n)", "reverse(p)", "rotate(p, n)", "every(n, p)", "degrade(p, a)", "slow(p, n)", "fast(p, n)", "octave(p, n)", "humanize(p, seed)", "rests(p, q)"])
+                .expected(&["e(k, n)", "against(3, 4)", "markov(key, density)", "arp(chord, mode, n)", "chord(chord)", "transpose(p, n)", "reverse(p)", "rotate(p, n)", "every(n, p)", "degrade(p, a)", "slow(p, n)", "fast(p, n)", "octave(p, n)", "humanize(p, seed)", "vary(p, depth, seed)", "rests(p, q)"])
                 .found(format!("`{other}`"));
             if let Some(n) = crate::parse::nearest(other, GENERATORS.iter().chain(TRANSFORMS.iter()).chain(crate::sugar::CALLS.iter()).chain(crate::answer::ANSWERS.iter()).copied()) {
                 d = d.help(format!("did you mean `{n}`?"));

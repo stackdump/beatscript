@@ -28,6 +28,7 @@ export function signature(fn, args) {
     case 'fast': case 'ply': return [null, 'times'];
     case 'humanize': return [null, 'seed', 'amount'];
     case 'maybe': return [null, 'chance', 'seed'];
+    case 'vary': return [null, 'depth', 'seed', 'bars'];
     case 'off': return [null, 'steps', 'semitones'];
     case 'poly': return first != null && isNumber(first) ? ['steps'] : [];
     default: return [];
