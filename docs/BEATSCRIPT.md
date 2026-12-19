@@ -1232,33 +1232,34 @@ Terms like generators; a pattern is given as `[...]`, a `let` name, or another t
 
 | call | does |
 |---|---|
-| `transpose(p, n)` / `octave(p, n)` | `n` semitones / octaves up (a hit in a tonal part is its root first) |
+| `transpose(p, n)` / `octave(p, n)` | `n` semitones / octaves up (a tonal part's `x` is its root) |
 | `reverse(p)` / `rotate(p, n)` | the steps backwards / moved `n` steps along |
-| `every(n, p)` / `every(n, p, q)` | `p` on every `n`th bar (the 4th, 8th ...), `q` (or a rest) on the others |
+| `every(n, p)` / `every(n, p, q)` | `p` on every `n`th bar, `q` (or a rest) on the others |
 | `degrade(p, a)` / `degrade(p, a, seed)` | drops the share `a` of the hits: seeded, so the same text is the same hits |
 | `slow(p, n)` / `fast(p, n)` | `p` stretched over `n` bars / played `n` times a bar |
 | `humanize(p, seed)` / `humanize(p, seed, amount)` | velocities wander by up to `amount` (default 10), seeded |
-| `maybe(p, prob)` / `maybe(p, prob, seed)` | keeps each hit of `p` with chance `prob` (0 to 1): `p` with `?prob` on every hit |
+| `maybe(p, prob)` / `maybe(p, prob, seed)` | keeps each hit with chance `prob` (0 to 1): `?prob` on every hit |
 | `rests(p)` / `rests(p, q)` | a hit on each step where `p` rests / `q` kept there |
-| `vary(p, depth)` / `vary(p, depth, seed)` / `vary(p, depth, seed, bars)` | a new bar every bar for `bars` bars (default 8) over the skeleton of `p`: accents, slides and the steps on the beat stay; each bar re-picks the share `depth` (0 to 1) of the other notes among the key's notes within a fifth, and may move one a sixteenth. Seeded; tonal parts only |
+| `vary(p, a, seed)` | a new bar each bar: `!`, `^`, beats kept; `a` of the rest re-picked in key |
 | `ply(p, n)` | each step of `p` `n` times in its slot (`*n` on each) |
 | `palindrome(p)` | `p`, then `p` backwards: `<[p] reverse(p)>` |
 | `iter(p, n)` | `p` a `1/n` of its steps later each bar |
 | `off(p, n)` / `off(p, n, k)` | `p` and a copy `n` steps later (`k` semitones up) |
-| `poly(p, q ...)` / `poly(n, p, q ...)` | each walked `n` steps a bar (the first's count when left out), stacked |
+| `poly(p, q ...)` / `poly(n, p, q ...)` | each walked `n` steps a bar (default: the first's), stacked |
 
-**`vary`**, in full: a played bassline follows a rhythm and the chord roots and writes a new bar over them every bar;
-`vary(rd, 0.4, 7)` says that of the line `rd`. Its **skeleton** stays as written in every bar: each accented step (`!`),
-each slide (`^`) and each step on the beat (the 1st, 5th, 9th and 13th sixteenth), and nothing new lands on a beat. Each
-of its other notes, the **passing notes**, is re-picked with the chance `depth` in each bar: a note of the key in force
-within a fifth of it (never itself), steps of the scale and tones of the chord first. The chord is the key's triad on
-the skeleton note before it in the bar (the first one when none is before it, the tonic when the bar has none), so a line
-whose beats are the chord roots passes through each chord. A re-picked note moves a sixteenth, earlier or later, with
-the chance 1/4, when `p` leaves that step empty and it is not a beat (never a note that shares its step, is off the sixteenth
-grid, or is the note a slide leads into). The part comes round after `bars` bars (1 to 64, default 8), or when `p`'s own
-alternations and those bars both have (`vary(<a b c>, 0.4, 7)` is 24 bars). `depth` 0 is `p` every bar. Every choice is
-a hash of (seed, bar, step, note), so the same text is the same notes and the same CID; with no seed the part's is used
-(of its deck and its text). On a drum part it is an error: vary its hits with `degrade` or `maybe`.
+**`vary`**, in full: `vary(p, depth)`, `vary(p, depth, seed)` or `vary(p, depth, seed, bars)`. A played bassline
+follows a rhythm and the chord roots and writes a new bar over them every bar; `vary(rd, 0.4, 7)` says that of the
+line `rd`. Its **skeleton** stays as written in every bar: each accented step (`!`), each slide (`^`) and each step on
+the beat (the 1st, 5th, 9th and 13th sixteenth), and nothing new lands on a beat. Each of its other notes, the
+**passing notes**, is re-picked with the chance `depth` in each bar: a note of the key in force within a fifth of it
+(never itself), steps of the scale and tones of the chord first. The chord is the key's triad on the skeleton note
+before it in the bar (the first one when none is before it, the tonic when the bar has none), so a line whose beats
+are the chord roots passes through each chord. A re-picked note moves a sixteenth, earlier or later, with the chance
+1/4, when `p` leaves that step empty and it is not a beat (never a note that shares its step, is off the sixteenth
+grid, or is the note a slide leads into). The part comes round after `bars` bars (1 to 64, default 8), or when `p`'s
+own alternations and those bars both have (`vary([<a b c>], 0.4, 7)` is 24 bars). `depth` 0 is `p` every bar. Every
+choice is a hash of (seed, bar, step, note), so the same text is the same notes and the same CID; with no seed the
+part's is used (of its deck and its text). On a drum part it is an error: vary its hits with `degrade` or `maybe`.
 
 ```
 key d
