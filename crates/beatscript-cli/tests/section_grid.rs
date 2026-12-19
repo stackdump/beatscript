@@ -133,3 +133,27 @@ fn each_section_starts_on_its_first_bar() {
     }
     assert_eq!(per_bar, [1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4]);
 }
+
+/// `deck A: shift 2` (docs/BEATSCRIPT.md "Deck shift"): three 4-bar sections of the same kick, each with its deck shifted two
+/// sixteenths: every kick sounds on steps 2, 6, 10 and 14 of its bar, within the tolerance of the grid.
+#[test]
+fn a_shifted_deck_plays_two_sixteenths_late() {
+    let text = sections(3, 4, "let four = x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~\n", "kick four kit=drums\n  deck A: shift 2");
+    let hits = on_grid(&onsets(&render(&text)));
+    let steps: Vec<i64> = hits.iter().map(|(k, _)| *k).collect();
+    let want: Vec<i64> = (0..48).map(|b| b * 4 + 2).collect();
+    assert_eq!(steps, want, "a kick two sixteenths after every beat of the 12 bars");
+    assert!(hits.iter().all(|(_, ms)| ms.abs() <= TOL_MS), "{hits:?}");
+}
+
+/// A hit on the last sixteenth, shifted 2, is carried over the bar line to step 1 of the next bar; the first bar of each
+/// section opens with it too (the tail of the section's cycle, what its loop played just before).
+#[test]
+fn a_shift_carries_the_last_sixteenth_over_the_bar_line() {
+    let text = sections(3, 4, "let last = ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ x\n", "kick last kit=drums\n  deck A: shift 2");
+    let hits = on_grid(&onsets(&render(&text)));
+    let steps: Vec<i64> = hits.iter().map(|(k, _)| *k).collect();
+    let want: Vec<i64> = (0..12).map(|b| b * 16 + 1).collect();
+    assert_eq!(steps, want, "step 1 of every bar");
+    assert!(hits.iter().all(|(_, ms)| ms.abs() <= TOL_MS), "{hits:?}");
+}

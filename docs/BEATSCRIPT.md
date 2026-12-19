@@ -325,7 +325,8 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
             | "loop" ( arith "beats" | "off" )                  (* deck X: a slip loop, `for` lets go [booth] *)
-            | "jump" ( arith ( "beats" | "bars" ) | NAME "." NAME ) ;   (* deck X: a beat jump, back when negative; or to a cue point [booth] *)
+            | "jump" ( arith ( "beats" | "bars" ) | NAME "." NAME )     (* deck X: a beat jump, back when negative; or to a cue point [booth] *)
+            | "shift" arith ;                                 (* deck X: its parts N sixteenths later, across bar lines; no time word *)
 STEM        = "drums" | "bass" | "vocals" | "other" ;          (* a net deck's: its drum roles, bass, the melody (the lead), the rest *)
 engine      = "crossfader" change                             (* no target, or control: *)
             | "tempo" tempo                                   (* at bar 16: tempo 128 -> 140 over 4 bars *)
@@ -565,6 +566,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 | `tempo` | yes (a place, not a repeat) | — | — | yes (with a time word) |
 | `duck`, `mix` | yes (they name their decks) | — | — | yes |
 | `sing "words" on melody` | yes (the only deck that has the role) | yes | — | — |
+| `shift N` | — | yes (no time word: in its section, or outside every section for all of them) | — | — |
 | a `def`'s call | yes (the deck is an argument) | — | — | — |
 
 A line that puts an action on a target that does not take it is an error that says which targets do. `control:` is the
@@ -711,6 +713,7 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `deck B: sing "words" on melody` | `vocal {action: create, lyrics: ..., notes: [...], ...}`, then `vocal {action: to_row, play: true}` (the browser: a sung part in deck B's net, docs/beatscript/phonemes.md) |
 | `at bar 16: tempo 128 -> 140 over 4 bars` | no call of its own: a tempo is an event of the program's tempo map; the runtime sets the decks' tempo (`deck {action: tempo, deck: A, bpm: ...}`) each service pass |
 | `macro riser on A over 8 bars` | `effects {action: fire, target: A, id: riser, bars: 8}`: an entry of the DJ macro catalogue by name ("Macros", below), made a beat ahead so it starts on the line's bar |
+| `deck A: shift 2` | no call: every part of deck A in its section plays 2 sixteenths later, carried across the bar lines ("Deck shift", below) |
 
 A **ramp** `filter lp 2k -> 8k over 8 bars` sends the value afresh on every service pass, from the bar
 it starts on to the end of the span, so it moves smoothly inside the bars, and it ends where it says. A
@@ -1406,6 +1409,36 @@ file say it in words.
   every part that reads it plays both, one hard left and its twin hard right, each at the level the part had. What comes
   before `jux` in a chain works on both copies, what comes after on the right copy only; a chain has one `jux`. A sampled
   voice plays in the middle, and a kick or bass leaves it: `check` warns. See [Arrange mutations](https://beatscript.app/docs/arrange).
+
+### Deck shift
+
+`deck A: shift N` plays every part of deck A in its section `N` sixteenth steps later (`shift -1`: a sixteenth earlier),
+-15 to 15, a whole number (`shift +2` is `shift 2`). It is a displacement of the whole deck, as a cover holds a half-beat
+push for a whole section:
+
+```text
+section drop 16 bars {
+  deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ kit=drums | bass <a1 c2> | harmony <i VI>
+  deck A: shift 2                    # everything on A half a beat late: kicks on steps 2, 6, 10, 14
+}
+```
+
+- **Across the bar lines.** The deck's cycle (as many bars as its parts take to come round) is one ring of sixteenths, and
+  every hit moves `N` steps round it: a hit on step 15 shifted 2 is on step 1 of the **next** bar, a `<a b>` cycle keeps
+  its bar order, and a hit pushed past the cycle's last step comes round to its first. `rot n` (a mutation, or `rotate n`)
+  turns each bar inside itself instead: its first steps come from the end of the same bar.
+- **The section's first bar** opens with the tail of the cycle, what a loop of it played just before (a hit at step 15 of
+  the cycle's last bar is heard at step 1 of the section's first). A section of the same material after a shifted one is
+  the one carried on; after anything else it is a pick-up from the section's own end. With `shift -N`, the section's
+  last bar ends with the head of its cycle the same way.
+- **Every part of the deck**, however it is written: a `let`'s pattern or an inline one, drums, bass, chords, a chance
+  part (what it may play too), a `jux` twin, a placed part (`at bar 8: deck A: ...`), a line sung on its notes, and the song's own parts
+  (outside every section) while they play in that section. Deck B, and the deck's control lines (`filter`, `level` ...), do
+  not move.
+- **Where.** In a section, it is that section's; outside every section, it is every section's (and a program's with no
+  sections), and a section's own `shift` for that deck replaces it. One `shift` a deck a scope; it takes no time word or
+  `for` (a stretch that is shifted is a section of its own). `shift 0` plays what no `shift` plays.
+- `shift` is a word only after `deck A:`: a let, a section or a def may still be called `shift`.
 
 ### Start from a seed
 
