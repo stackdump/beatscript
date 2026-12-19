@@ -49,6 +49,11 @@
   The part comes round after `bars` bars (default 8, 1 to 64; with `p`'s own alternations, their lcm). Every choice is a
   hash of (seed, bar, step, note): the same text, the same notes, the same CID. `depth` 0 is `p`. On a drum part it is an
   error that points at `degrade` and `maybe`. `vary` is now a word a `let` cannot take (no program in the repo did).
+- **Decided** (Matt, 2026-12-19): `vary` changes the pitch only (the 1/4 chance of moving a re-picked note a sixteenth is
+  gone: timing is `deck A: shift N`'s), and it re-picks toward the section's numeral chord when the section has one (its
+  first tonal part with a Roman numeral, `harmony` first, read as a harmony part reads it, the chord sounding at that step;
+  that chord's tones may leave the key), else the key's triad on the skeleton note before, in the key, as built. `vary`
+  stays a reserved word and its seed optional.
 - **Where:** djlive `vary.rs` (and `pattern::TRANSFORMS`, its period), `answer::dice` (a `vary` with no seed is dice),
   the language server's signature and argument names, the card lexer, the Blocks parameter names, BEATSCRIPT.md
   ("Pattern transforms") and so the cheat sheet, and the ontology's generated vocabulary. Programs that do not use it keep

@@ -86,6 +86,8 @@ pub struct Ctx<'a> {
     /// The bar was more than a bar can hold ([`MAX_EVENTS`], [`MAX_READS`]) and the error is said: every term answers
     /// nothing from here on, so that the work stops instead of going on to the end of the multiplication.
     pub over: bool,
+    /// The chords the section's Roman numerals name, when it has any: what `vary` re-picks toward (vary.rs).
+    pub chords: Option<std::sync::Arc<crate::vary::SectionChords>>,
 }
 
 impl Ctx<'_> {

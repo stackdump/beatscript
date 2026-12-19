@@ -1,8 +1,9 @@
 //! `vary(p, depth)` / `vary(p, depth, seed)` / `vary(p, depth, seed, bars)`: a line that writes a new bar every bar over a
 //! fixed skeleton (docs/BEATSCRIPT.md, "Pattern transforms"). The skeleton of `p` (accented steps, steps on the beat,
 //! slides) stays as written; each bar re-picks the share `depth` of the other notes among the notes of the key, near the
-//! note it replaces, and may move one of them a sixteenth into an empty step. Decided by a hash of (seed, bar, step,
-//! note), so the same text is the same notes and the same CID.
+//! note it replaces, toward the section's numeral chord when it has one (else the key's triad on the skeleton note before).
+//! Only the pitch changes: every note stays on its step. Decided by a hash of (seed, bar, step, note), so the same text is
+//! the same notes and the same CID.
 
 mod common;
 
@@ -164,21 +165,65 @@ fn at_depth_one_every_passing_note_changes() {
 }
 
 #[test]
-fn a_moved_note_moves_one_sixteenth_into_an_empty_step() {
+fn only_the_pitch_changes_every_note_stays_on_its_step() {
+    // Matt, 2026-12-19: vary moves no onsets (timing is `deck A: shift N`'s): bar for bar the steps, accents and slides are
+    // the line's, in order, and only notes differ
     let w = written();
-    let steps: BTreeSet<u8> = w.iter().map(|h| h.0).collect();
-    let passing: BTreeSet<u8> = w.iter().filter(|h| !skeleton(&w).contains(h)).map(|h| h.0).collect();
-    let mut moved = 0;
-    for seed in 0..32 {
-        for bar in hits_of(&format!("bass vary(rd, 1, {seed})")) {
-            for h in bar.iter().filter(|h| !steps.contains(&h.0)) {
-                moved += 1;
-                assert!(passing.contains(&(h.0 + 1)) || (h.0 > 0 && passing.contains(&(h.0 - 1))), "seed {seed}: {h:?} is not a sixteenth from a passing note");
-                assert_ne!(h.0 % 4, 0, "never onto a beat");
+    let shape: Vec<(u8, bool, bool)> = w.iter().map(|h| (h.0, h.2, h.3)).collect();
+    for depth in ["0.4", "1"] {
+        for seed in 0..32 {
+            for (i, bar) in hits_of(&format!("bass vary(rd, {depth}, {seed})")).iter().enumerate() {
+                let got: Vec<(u8, bool, bool)> = bar.iter().map(|h| (h.0, h.2, h.3)).collect();
+                assert_eq!(got, shape, "depth {depth} seed {seed} bar {i}: the steps moved");
             }
         }
     }
-    assert!(moved > 0, "some notes move at depth 1");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// the chord: the section's numerals', else the key's triad on the skeleton
+
+/// A bass line in A minor varied at depth 1 with `seed`, in a section whose deck B plays `harmony` (none when empty).
+fn minor(harmony: &str, seed: u32) -> Vec<Vec<H>> {
+    let b = if harmony.is_empty() { String::new() } else { format!("  deck B: harmony {harmony}\n") };
+    bars(&ok(&format!("#! beatscript 2\ntempo 124\nkey am\nsection run 8 bars {{\n  deck A: bass vary([a1! ~ c2 e2 a1 ~ b1 c2 a1 ~ d2 e2 a1 ~ f2 g2], 1, {seed})\n{b}}}\narrange run\n")))
+}
+
+/// The pitch classes the passing notes (off the beat: the line has no accent off it and no slide) took over 24 seeds.
+fn passing_pcs(harmony: &str) -> Vec<u8> {
+    (0..24).flat_map(|seed| minor(harmony, seed).into_iter().flatten().filter(|h| h.0 % 4 != 0).map(|h| h.1 % 12)).collect()
+}
+
+#[test]
+fn with_a_numeral_in_the_section_vary_picks_toward_its_chord() {
+    // `harmony V` in A minor is E major (E G# B): its leading tone G# is not in the key, and vary may now pick it, and
+    // picks the chord's tones more often than the line without it does
+    let with = passing_pcs("V");
+    let without = passing_pcs("");
+    assert!(with.contains(&8), "the section's V brings G#: {with:?}");
+    let chord = |pcs: &[u8]| pcs.iter().filter(|p| [4u8, 8, 11].contains(p)).count() as f64 / pcs.len() as f64;
+    assert!(chord(&with) > chord(&without) + 0.1, "E G# B: {:.2} with the numeral, {:.2} without", chord(&with), chord(&without));
+    // a numeral that changes per bar is read per bar: `<i iv>` alternates A minor and D minor
+    for seed in 0..8 {
+        let b = minor("<i iv>", seed);
+        let picks = |bar: usize| b[bar].iter().filter(|h| h.0 % 4 != 0).map(|h| h.1 % 12).collect::<Vec<u8>>();
+        let d_minor = [2u8, 5, 9];
+        assert!(picks(0).iter().all(|p| [9u8, 11, 0, 2, 4, 5, 7].contains(p)), "seed {seed}: in key");
+        assert!(b.len() == 8 && picks(1).iter().all(|p| [9u8, 11, 0, 2, 4, 5, 7].contains(p) || d_minor.contains(p)));
+    }
+}
+
+#[test]
+fn with_no_numeral_vary_keeps_to_the_key_and_the_skeletons_triad() {
+    // no harmony, and a harmony written as a chord symbol (not a numeral): the section has no numeral chord, so every
+    // re-picked note is a note of A minor, as it always was
+    for harmony in ["", "chord(e)"] {
+        let pcs = passing_pcs(harmony);
+        assert!(!pcs.is_empty());
+        assert!(pcs.iter().all(|p| [9u8, 11, 0, 2, 4, 5, 7].contains(p)), "`{harmony}`: {pcs:?} leaves A minor");
+    }
+    // and the same text with and without a drum deck beside it is the same line: only a numeral changes the chord
+    assert_eq!(minor("", 3), bars(&ok("#! beatscript 2\ntempo 124\nkey am\nsection run 8 bars {\n  deck A: bass vary([a1! ~ c2 e2 a1 ~ b1 c2 a1 ~ d2 e2 a1 ~ f2 g2], 1, 3)\n  deck B: kick x ~ x ~\n}\narrange run\n")));
 }
 
 #[test]

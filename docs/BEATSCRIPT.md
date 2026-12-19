@@ -1281,7 +1281,7 @@ Terms like generators; a pattern is given as `[...]`, a `let` name, or another t
 | `humanize(p, seed)` / `humanize(p, seed, amount)` | velocities wander by up to `amount` (default 10), seeded |
 | `maybe(p, prob)` / `maybe(p, prob, seed)` | keeps each hit with chance `prob` (0 to 1): `?prob` on every hit |
 | `rests(p)` / `rests(p, q)` | a hit on each step where `p` rests / `q` kept there |
-| `vary(p, a, seed)` | a new bar each bar: `!`, `^`, beats kept; `a` of the rest re-picked in key |
+| `vary(p, a, seed)` | a new bar each bar: `!`, `^`, beats kept; `a` of the rest re-picked toward the chord |
 | `ply(p, n)` | each step of `p` `n` times in its slot (`*n` on each) |
 | `palindrome(p)` | `p`, then `p` backwards: `<[p] reverse(p)>` |
 | `iter(p, n)` | `p` a `1/n` of its steps later each bar |
@@ -1292,12 +1292,12 @@ Terms like generators; a pattern is given as `[...]`, a `let` name, or another t
 follows a rhythm and the chord roots and writes a new bar over them every bar; `vary(rd, 0.4, 7)` says that of the
 line `rd`. Its **skeleton** stays as written in every bar: each accented step (`!`), each slide (`^`) and each step on
 the beat (the 1st, 5th, 9th and 13th sixteenth), and nothing new lands on a beat. Each of its other notes, the
-**passing notes**, is re-picked with the chance `depth` in each bar: a note of the key in force within a fifth of it
-(never itself), steps of the scale and tones of the chord first. The chord is the key's triad on the skeleton note
-before it in the bar (the first one when none is before it, the tonic when the bar has none), so a line whose beats
-are the chord roots passes through each chord. A re-picked note moves a sixteenth, earlier or later, with the chance
-1/4, when `p` leaves that step empty and it is not a beat (never a note that shares its step, is off the sixteenth
-grid, or is the note a slide leads into). The part comes round after `bars` bars (1 to 64, default 8), or when `p`'s
+**passing notes**, is re-picked with the chance `depth` in each bar: a note within a fifth of it (never itself),
+steps and tones of the chord first. The chord is the section's own when a Roman numeral names one (`deck A: harmony
+i VI III VII`: the chord sounding at that step), and then its tones may leave the key (a `V` in a minor key brings
+its leading tone); with no numeral it is the key's triad on the skeleton note before it in the bar (the first one
+when none is before it, the tonic when the bar has none), among the notes of the key. Only the pitch changes: every
+note stays on its step (move a deck in time with `deck A: shift N`). The part comes round after `bars` bars (1 to 64, default 8), or when `p`'s
 own alternations and those bars both have (`vary([<a b c>], 0.4, 7)` is 24 bars). `depth` 0 is `p` every bar. Every
 choice is a hash of (seed, bar, step, note), so the same text is the same notes and the same CID; with no seed the
 part's is used (of its deck and its text). On a drum part it is an error: vary its hits with `degrade` or `maybe`.

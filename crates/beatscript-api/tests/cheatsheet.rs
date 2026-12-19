@@ -78,7 +78,7 @@ fn its_key_lines_are_btw_mds_own() {
         "| `arp(chord, mode, n)` | the chord's notes one at a time over `n` steps (default 8) in `up`, `down` or `updown`. Either takes `shift=n`: its notes `n` key degrees up (-21..21; `up n` writes it). |",
         "| `vel=90` / `vel=70..100` | 1..127 | velocity. A range gives each hit its own, by a hash of its place: the same text, the same velocities. |",
         "| `degrade(p, a)` / `degrade(p, a, seed)` | drops the share `a` of the hits: seeded, so the same text is the same hits |",
-        "| `vary(p, a, seed)` | a new bar each bar: `!`, `^`, beats kept; `a` of the rest re-picked in key |",
+        "| `vary(p, a, seed)` | a new bar each bar: `!`, `^`, beats kept; `a` of the rest re-picked toward the chord |",
         "- **`section name N bars { ... }`** and **`arrange a b c`**: the song is the sections in that order (a section",
         "  melody: rotate 1 | transpose <0 5 7 0>",
         "    stop when gen == 3",

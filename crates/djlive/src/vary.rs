@@ -3,13 +3,13 @@
 //!
 //! * **The skeleton stays as written:** every accented step (`!`), every slide (`^`) and every step on the beat (the 1st,
 //!   5th, 9th and 13th sixteenth of the bar). Nothing new lands on a beat.
-//! * **The passing notes** (every other note) are each re-picked with the chance `depth` (0 to 1), in every bar: a note of
-//!   the key in force within a fifth of the note it replaces (never that note), steps and chord tones first. The chord is
-//!   the triad of the key on the skeleton note before it in the bar (the first skeleton note when none is before it, the
-//!   key's tonic when the bar has none), so a line whose beats are the chord roots passes through that chord.
-//! * **A re-picked note may move** a sixteenth, earlier or later, with the chance 1/4, into a step that `p` leaves empty
-//!   in the bar and is not on a beat (and no other note has moved to); never a note that shares its step, is off the sixteenth grid, or follows a slide (the slide
-//!   would be held for another length).
+//! * **The passing notes** (every other note) are each re-picked with the chance `depth` (0 to 1), in every bar: a note
+//!   within a fifth of the note it replaces (never that note), steps and chord tones first. **The chord** is the section's
+//!   own when it has one ([`SectionChords`]: the chord a Roman numeral of the section names at that point, `harmony i VI
+//!   III VII`), and the candidates are then the key's notes and that chord's (a `V` in a minor key brings its leading
+//!   tone). With no numeral in the section it is the triad of the key on the skeleton note before the note (the first
+//!   skeleton note when none is before it, the key's tonic when the bar has none), among the key's notes.
+//! * **Only the pitch changes:** every note stays on its step (timing is `deck A: shift N`'s, and the pattern's own).
 //! * **The cycle** is `bars` bars (default 8, 1 to 64) and then comes round: bar `b` of the cycle is the same in every
 //!   pass. With `p`'s own alternations the part comes round when both have (`vary(<a b c>, 0.4, 7)` is 24 bars).
 //!
@@ -17,10 +17,95 @@
 //! and the same CID; the seed is the part's (its deck and text) when it is not written. `vary` is for tonal parts: a drum
 //! part has no notes of the key to pick, and is told to vary its hits with `degrade` or `maybe`.
 
-use crate::ast::{Arg, Call};
+use crate::ast::{Arg, Atom, Call, Seq, Term};
 use crate::diag::Diagnostic;
 use crate::music::Key;
 use crate::pattern::{self, Ctx, Ev, Sound};
+
+/// The chords a section's Roman numerals name, which `vary` re-picks its passing notes toward: the first tonal part of the
+/// section with a numeral in it (a `harmony` part first, then `arp`, `bass`, `melody`; the song's own parts with the
+/// section's), read bar by bar as a harmony part reads it, so a numeral is its whole chord.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SectionChords {
+    /// For each bar of that part's cycle, its chords in time order: where in the bar, and the pitch classes (0..12).
+    pub bars: Vec<Vec<(f64, Vec<i32>)>>,
+}
+
+impl SectionChords {
+    /// The chord in force at `at` in bar `cycle`: the last one struck at or before it in that bar, else the last one of the
+    /// bars before (round the cycle). None when the part strikes none.
+    pub fn at(&self, cycle: i64, at: f64) -> Option<&[i32]> {
+        let n = self.bars.len();
+        if n == 0 {
+            return None;
+        }
+        let b = cycle.rem_euclid(n as i64) as usize;
+        if let Some((_, pcs)) = self.bars[b].iter().rev().find(|(t, _)| *t <= at + 1e-9) {
+            return Some(pcs);
+        }
+        (1..=n).find_map(|k| self.bars[(b + n - k) % n].last()).map(|(_, pcs)| pcs.as_slice())
+    }
+}
+
+/// Whether the pattern has a Roman numeral in it (as a step, or as the chord of `chord( )` / `arp( )`).
+pub fn has_numeral(seq: &Seq) -> bool {
+    seq.terms.iter().any(term_has_numeral)
+}
+
+fn is_numeral(w: &str) -> bool {
+    crate::music::parse_note(w).is_none() && crate::scale::parse_roman(w).is_ok()
+}
+
+fn term_has_numeral(t: &Term) -> bool {
+    match &t.atom {
+        Atom::Note(w) => is_numeral(&w.text),
+        Atom::Group(seqs) | Atom::Deg(seqs) => seqs.iter().any(has_numeral),
+        Atom::Alt(ts) => ts.iter().any(term_has_numeral),
+        Atom::Call(c) => call_has_numeral(c),
+        Atom::Chance(c) => term_has_numeral(&c.term),
+        Atom::Choose(c) => c.options.iter().any(term_has_numeral),
+        Atom::Sized(s) => term_has_numeral(&s.term),
+        _ => false,
+    }
+}
+
+fn call_has_numeral(c: &Call) -> bool {
+    c.args.iter().any(|a| arg_has_numeral(a))
+}
+
+fn arg_has_numeral(a: &Arg) -> bool {
+    match a {
+        Arg::Word(w) => is_numeral(&w.text),
+        Arg::Pat(s) => has_numeral(s),
+        Arg::Call(c) => call_has_numeral(c),
+        Arg::Named(_, v) => arg_has_numeral(v),
+        Arg::Num(_) => false,
+    }
+}
+
+/// The section's chords from one bar's events of its numeral part: the notes struck together are a chord.
+pub fn chords_of_bar(evs: &[Ev]) -> Vec<(f64, Vec<i32>)> {
+    let mut out: Vec<(f64, Vec<i32>)> = Vec::new();
+    let mut notes: Vec<(f64, i32)> = evs
+        .iter()
+        .filter_map(|e| match e.sound {
+            Sound::Note(n) if e.at.is_finite() => Some(((e.at * 960.0).round() / 960.0, n.rem_euclid(12))),
+            _ => None,
+        })
+        .collect();
+    notes.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    for (at, pc) in notes {
+        match out.last_mut() {
+            Some((t, pcs)) if (*t - at).abs() < 1e-9 => {
+                if !pcs.contains(&pc) {
+                    pcs.push(pc);
+                }
+            }
+            _ => out.push((at, vec![pc])),
+        }
+    }
+    out
+}
 
 /// The bars a `vary` comes round in when its 4th argument is not written.
 pub const DEFAULT_BARS: i64 = 8;
@@ -76,18 +161,14 @@ pub(crate) fn eval_vary(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
     if depth == 0.0 {
         return evs;
     }
-    vary_bar(evs, depth, seed, cycle.rem_euclid(bars), ctx.key, root)
+    let chords = ctx.chords.clone();
+    vary_bar(evs, depth, seed, cycle.rem_euclid(bars), ctx.key, root, chords.as_deref().map(|c| (c, cycle)))
 }
 
 /// `at` on a multiple of `1/n` of the bar.
 fn on(at: f64, n: f64) -> bool {
     let q = at * n;
     (q - q.round()).abs() < 1e-6
-}
-
-/// The sixteenth `at` falls on (rounded).
-fn sixteenth(at: f64) -> i64 {
-    (at * 16.0).round() as i64
 }
 
 /// A hash as a share, 0 <= u < 1.
@@ -100,8 +181,9 @@ fn in_key(key: Key, n: i32) -> bool {
     key.intervals().contains(&pc)
 }
 
-/// One bar of the line with its passing notes re-picked (and some moved): bar `bar` of the cycle.
-fn vary_bar(mut evs: Vec<Ev>, depth: f64, seed: i64, bar: i64, key: Key, root: i32) -> Vec<Ev> {
+/// One bar of the line with its passing notes re-picked: bar `bar` of the cycle; `section` is the section's chords and the
+/// part's bar (its cycle) they are read at, when the section has any.
+fn vary_bar(mut evs: Vec<Ev>, depth: f64, seed: i64, bar: i64, key: Key, root: i32, section: Option<(&SectionChords, i64)>) -> Vec<Ev> {
     let pitch = |e: &Ev| match e.sound {
         Sound::Note(n) => n,
         Sound::Hit => root,
@@ -111,10 +193,7 @@ fn vary_bar(mut evs: Vec<Ev>, depth: f64, seed: i64, bar: i64, key: Key, root: i
     let mut order: Vec<usize> = (0..evs.len()).collect();
     order.sort_by(|&a, &b| evs[a].at.total_cmp(&evs[b].at).then(pitch(&evs[a]).cmp(&pitch(&evs[b]))));
     let anchors: Vec<(f64, i32)> = order.iter().map(|&i| &evs[i]).filter(|e| skeleton(e)).map(|e| (e.at, pitch(e))).collect();
-    // the sixteenths that sound in the bar as written, and those notes have moved to: a step a note moves out of stays taken,
-    // so a move is always into a step the line leaves empty
-    let mut taken: Vec<i64> = evs.iter().map(|e| sixteenth(e.at)).collect();
-    for (k, &i) in order.iter().enumerate() {
+    for &i in &order {
         let e = evs[i];
         if skeleton(&e) {
             continue;
@@ -124,13 +203,19 @@ fn vary_bar(mut evs: Vec<Ev>, depth: f64, seed: i64, bar: i64, key: Key, root: i
         if unit(pattern::hash32(&[seed, bar, at, i64::from(orig), 1])) >= depth {
             continue;
         }
-        // the chord: the key's triad on the skeleton note before this one
-        let anchor = anchors.iter().rev().find(|(a, _)| *a <= e.at + 1e-9).or(anchors.first()).map_or(root, |(_, n)| *n);
-        let chord: Vec<i32> = [0, 2, 4].iter().map(|k| key.shift_degrees(anchor, *k).rem_euclid(12)).collect();
+        // the chord: the section's numeral chord sounding here, else the key's triad on the skeleton note before this one
+        let own = section.and_then(|(c, cycle)| c.at(cycle, e.at));
+        let chord: Vec<i32> = match own {
+            Some(pcs) => pcs.to_vec(),
+            None => {
+                let anchor = anchors.iter().rev().find(|(a, _)| *a <= e.at + 1e-9).or(anchors.first()).map_or(root, |(_, n)| *n);
+                [0, 2, 4].iter().map(|k| key.shift_degrees(anchor, *k).rem_euclid(12)).collect()
+            }
+        };
         // the notes already sounding on this step (a chord's others): not picked twice
         let here: Vec<i32> = evs.iter().enumerate().filter(|(j, x)| *j != i && (x.at - e.at).abs() < 1e-9).map(|(_, x)| pitch(x)).collect();
         let cands: Vec<(i32, u32)> = (orig - REACH..=orig + REACH)
-            .filter(|n| *n != orig && (0..=127).contains(n) && in_key(key, *n) && !here.contains(n))
+            .filter(|n| *n != orig && (0..=127).contains(n) && (in_key(key, *n) || (own.is_some() && chord.contains(&n.rem_euclid(12)))) && !here.contains(n))
             .map(|n| {
                 let w = match (n - orig).abs() {
                     1..=2 => 4,
@@ -149,18 +234,6 @@ fn vary_bar(mut evs: Vec<Ev>, depth: f64, seed: i64, bar: i64, key: Key, root: i
                     break;
                 }
                 r -= w;
-            }
-        }
-        // a move: a sixteenth into an empty step that is not a beat, for a note alone on the grid that no slide leads into
-        let h = pattern::hash32(&[seed, bar, at, i64::from(orig), 3]);
-        let alone = here.is_empty();
-        let after_slide = k > 0 && evs[order[k - 1]].slide;
-        if unit(h) < 0.25 && alone && !after_slide && on(e.at, 16.0) {
-            let s = sixteenth(e.at);
-            let dirs = if h & 0x8000 == 0 { [-1, 1] } else { [1, -1] };
-            if let Some(t) = dirs.iter().map(|d| s + d).find(|t| (0..16).contains(t) && t % 4 != 0 && !taken.contains(t)) {
-                taken.push(t);
-                evs[i].at = t as f64 / 16.0;
             }
         }
     }

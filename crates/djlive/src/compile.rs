@@ -1152,7 +1152,7 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         crate::launch::enter_scene(&l.scene)
     });
     let lowered = expand::lower(&parsed, src, &mut diags);
-    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new(), cues: BTreeMap::new(), booth: false, clip_assets: rights.assets.iter().filter(|a| a.param.is_none()).map(|a| (a.name.clone(), a.src.clone())).collect(), clip_spans: BTreeMap::new(), speech: BTreeMap::new(), ace: BTreeMap::new() };
+    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new(), cues: BTreeMap::new(), booth: false, clip_assets: rights.assets.iter().filter(|a| a.param.is_none()).map(|a| (a.name.clone(), a.src.clone())).collect(), clip_spans: BTreeMap::new(), speech: BTreeMap::new(), ace: BTreeMap::new(), section_chords: None };
     c.settings(&parsed.program);
     let speech = c.spoken_samples(&parsed.program);
     let ace = c.ace_samples(&parsed.program);
@@ -1351,6 +1351,9 @@ pub(crate) struct Compiler<'a> {
     /// How many bars a pattern with chance is unrolled over in the scope being built: a section's length (up to a net),
     /// [`crate::chance::DEFAULT_BARS`] with no sections (F7).
     pub(crate) chance_bars: u32,
+    /// The chords the Roman numerals of the scope being built name (the section's, or the song's when it has no sections):
+    /// what a `vary` in it re-picks toward. None when no tonal part of it has a numeral.
+    pub(crate) section_chords: Option<std::sync::Arc<crate::vary::SectionChords>>,
     /// Every tempo the program says, in the order it said them: the top-level settings, then the lines (F3, tempo.rs).
     pub(crate) tempos: Vec<crate::tempo::TempoEvent>,
     /// The map of `tempos`, once every line is read ([`Compiler::settle_tempo`]).
@@ -1805,6 +1808,7 @@ impl<'a> Compiler<'a> {
         let global = self.gather(&lw.globals);
         let global_shift = self.shifts(&lw.globals);
         if !lw.arranged {
+            self.section_chords = self.numeral_chords(global.values().flatten(), key);
             for (deck, parts) in &global {
                 if let Some(mut ir) = self.deck(*deck, parts, key) {
                     shift_deck(&mut ir, global_shift.get(deck).copied().unwrap_or(0));
@@ -1812,6 +1816,7 @@ impl<'a> Compiler<'a> {
                     self.decks.insert(*deck, ir);
                 }
             }
+            self.section_chords = None;
             let decks = std::mem::take(&mut self.decks);
             self.sing_controls(&lw.globals, &decks);
             self.decks = decks;
@@ -1834,6 +1839,8 @@ impl<'a> Compiler<'a> {
                 self.tempo = Some(t);
             }
             let own = self.gather(&seg.lines);
+            // the section's numeral chords (a `vary` re-picks toward them): its own parts' first, then the song's
+            self.section_chords = self.numeral_chords(own.values().flatten().chain(global.values().flatten()), key);
             // `deck A: shift N`: the section's own, else the song's (outside every section)
             let mut shift = global_shift.clone();
             shift.extend(self.shifts(&seg.lines));
@@ -1868,6 +1875,7 @@ impl<'a> Compiler<'a> {
             lines.extend(seg.header_more.iter().copied());
             self.tempo = program_tempo;
             out.push(Segment { name: seg.name.clone(), start: seg.start, bars: seg.bars, decks, gen: None, header: seg.header, lines, chain: seg.chain });
+            self.section_chords = None;
         }
         self.sing_sections(&lw.segments, &out);
         self.sing_globals(&lw.globals, &out);
@@ -1918,6 +1926,27 @@ impl<'a> Compiler<'a> {
     }
 
     // ---- patterns
+
+    /// The chords the Roman numerals of a scope name (vary.rs [`crate::vary::SectionChords`]): its first tonal part with a
+    /// numeral in it, `harmony` before `arp`, `bass` and `melody` (in the order given), read bar by bar as a harmony part
+    /// in `key`, so each numeral is its whole chord. Nothing it says is reported: the part is compiled, and says it, as itself.
+    fn numeral_chords<'p>(&self, parts: impl Iterator<Item = &'p RawPart<'p>>, key: Key) -> Option<std::sync::Arc<crate::vary::SectionChords>> {
+        let parts: Vec<&RawPart> = parts.filter(|r| !r.part.right && crate::vary::has_numeral(&r.part.pattern)).collect();
+        let part = ["harmony", "arp", "bass", "melody"].iter().find_map(|role| parts.iter().find(|r| r.part.role.text == *role))?.part;
+        let (long, _) = crate::sugar::part(part);
+        let bars = crate::meter::part_bars(&long)?.clamp(1, MAX_SONG_BARS) as i64;
+        let mut table = crate::pattern::SpanTable::default();
+        let mut diags = Vec::new();
+        let seed = fnv(&format!("chords:{}", print::part(&long)));
+        let mut ctx = Ctx { key, octave: 4, vel: 100, seed, hit_root: Some(music::midi(key.tonic, 4)), src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("harmony", false), reads: 0, over: false, chords: None };
+        let mut out = crate::vary::SectionChords::default();
+        for c in 0..bars {
+            ctx.chance.bar = c;
+            ctx.chance.slot = Some((crate::rat::Rat::ZERO, crate::rat::Rat::ONE));
+            out.bars.push(crate::vary::chords_of_bar(&pattern::eval_part(&long.pattern, c, &mut ctx)));
+        }
+        out.bars.iter().any(|b| !b.is_empty()).then(|| std::sync::Arc::new(out))
+    }
 
     pub(crate) fn deck(&mut self, deck: Deck, written: &[RawPart], key: Key) -> Option<DeckIr> {
         // pattern sugar (`c2~3`, `x?`, `ply(..)`, `poly(..)` ...) is its longhand from here on (sugar.rs): the parts
@@ -2358,7 +2387,7 @@ impl<'a> Compiler<'a> {
             let mut cycles: Vec<Vec<Hit>> = vec![Vec::new(); period];
             let mut snapped = false;
             let hit_root = (!drum).then(|| music::midi(key.tonic, octave));
-            let mut ctx = Ctx { key, octave, vel: base_vel, seed, hit_root, src: self.src, diags, spans: table, chance: crate::chance::ChanceCtx { all, ..Default::default() }, scale: crate::scale::ScaleCtx::new(role, lead), reads: 0, over: false };
+            let mut ctx = Ctx { key, octave, vel: base_vel, seed, hit_root, src: self.src, diags, spans: table, chance: crate::chance::ChanceCtx { all, ..Default::default() }, scale: crate::scale::ScaleCtx::new(role, lead), reads: 0, over: false, chords: self.section_chords.clone() };
             // a part with a cycle of its own (`hihat/12`) says `period * 16 / N` cycles in the net, each `N` steps long
             for c in 0..crate::meter::cycles_in_net(period, cycle_steps) {
                 ctx.chance.bar = c as i64;
@@ -2741,7 +2770,7 @@ impl<'a> Compiler<'a> {
         let mut diags = Vec::new();
         let mut bars = Vec::new();
         {
-            let mut ctx = Ctx { key, octave: 3, vel: 100, seed: fnv(&print::seq(p)), hit_root: None, src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("kick", false), reads: 0, over: false };
+            let mut ctx = Ctx { key, octave: 3, vel: 100, seed: fnv(&print::seq(p)), hit_root: None, src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("kick", false), reads: 0, over: false, chords: None };
             for bar in 0..period {
                 ctx.chance.bar = bar as i64;
                 ctx.chance.slot = Some((crate::rat::Rat::ZERO, crate::rat::Rat::ONE));
