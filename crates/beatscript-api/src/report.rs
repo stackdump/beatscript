@@ -331,14 +331,20 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
     let docs = djlive::doc::doc_comments(text);
     let bars = length_bars(&c);
     // seconds: the bars it plays (an `end` cuts the timeline short) as four beats at the tempo, to the
-    // millisecond; None without a tempo (the decks keep their own) or for a program that plays on
+    // millisecond; through the tempo map where the tempo moves (a section's `tempo 60`, a ramp: each bar at its own
+    // tempo, as the runtime and the render play it); None without a tempo (the decks keep their own) or for a
+    // program that plays on
     let played = match (c.end, bars) {
         (Some(e), Some(b)) => Some(e.min(b)),
         (Some(e), None) => Some(e),
         (None, b) => b.filter(|_| c.looped),
     };
     let arrange = arrange_json(text, &c, &env);
-    let seconds = played.zip(c.tempo).map(|(b, t)| (f64::from(b) * 4.0 * 60.0 / t * 1000.0).round() / 1000.0);
+    let map = c.tempo_map();
+    let seconds = played.zip(c.tempo).map(|(b, t)| {
+        let s = if map.drives() { map.total_seconds(b) } else { f64::from(b) * 4.0 * 60.0 / t };
+        (s * 1000.0).round() / 1000.0
+    });
     // named arrangements add a `flow` key; a program without them has the report it always had
     let flow = c.flow.as_ref().map(|f| {
         obj([

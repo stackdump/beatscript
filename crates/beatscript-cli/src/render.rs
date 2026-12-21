@@ -25,7 +25,9 @@ use djengine::session::action::DeckAction;
 use djengine::session::arrangement::{ArrangeEvent, ArrangeOp, Arrangement};
 use djengine::session::DeckSource;
 use djhost::beatscript_env::BeatscriptEnv;
+use djhost::beatscript_tempo::Curve;
 use djhost::deck::offline::{arrangement_conductor, stand_on_start, ArrangeRenderOptions, OfflineConductor};
+use djhost::offline_moves::Clock;
 use djlive::ast::Deck;
 use djlive::compile::{Compiled, DeckIr};
 
@@ -202,16 +204,62 @@ fn num(x: f64) -> JsonValue {
 }
 
 // ---------------------------------------------------------------------------------------------
+// the tempo
+
+/// The render's tempo: one number, or (a program whose tempo moves: a section's `tempo 60`, `tempo 120 -> 90 over 4 bars`, `at bar
+/// 8: tempo 100`) the staircase of tempo-fader moves `djhost::beatscript_render::arrangement` plays ([`Curve`]). Every beat the
+/// render places in time (a section's load, a control line, the render's length and `--from-bar`) is a frame on its
+/// [`clock`](Tempo::clock), so a section after a slower one loads on its own bar line and the song is as long as its bars at
+/// their tempos. A program whose tempo is one number has the steady clock it always had.
+pub struct Tempo {
+    /// The staircase, where the program's tempo moves.
+    pub curve: Option<Curve>,
+    /// The program's tempo (120 when it says none): the clock where there is no curve.
+    pub bpm: f64,
+}
+
+impl Tempo {
+    /// The tempo of `c` (a program with no sections played for `flat_bars` bars), on the sections the render plays.
+    pub fn of(c: &Compiled, flat_bars: u32) -> Tempo {
+        let sets: Vec<djhost::beatscript_tempo::Set<'_>> = if c.arranged && !c.segments.is_empty() { c.segments.iter().map(|s| (s.start, s.bars, &s.decks)).collect() } else { vec![(0, flat_bars, &c.decks)] };
+        let beats = sets.last().map_or(64.0, |(s, b, _)| f64::from(s + b) * 4.0);
+        Tempo { curve: Curve::of(c, &sets, beats), bpm: c.tempo.unwrap_or(120.0) }
+    }
+
+    /// Beats to frames (and back) at `sr`.
+    pub fn clock(&self, sr: f64) -> Clock {
+        match &self.curve {
+            Some(cv) => cv.clock(sr),
+            None => Clock::steady(self.bpm, sr),
+        }
+    }
+
+    /// The tempo the arrangement starts at (the engine's, before the first fader move).
+    pub fn start_bpm(&self) -> f64 {
+        self.curve.as_ref().map_or(self.bpm, Curve::start_bpm)
+    }
+
+    /// The tempo an event at `beat` falls in (an arrangement event's `bpm`, as the desktop's arrangement tags it).
+    fn bpm_at(&self, beat: f64) -> f64 {
+        self.curve.as_ref().map_or(self.bpm, |cv| cv.bpm_at(beat))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // the arrangement, lazily
 
 /// What a section sets going, in the order `djhost::beatscript_render::arrangement` makes its events: the first
 /// section's decks are the arrangement's start; each later one loads its nets a bar ahead (so they land on
 /// its bar line), starts a deck that was not playing and stops one it does not use. The events come out in
 /// beat order already (a section's are at `4·start − 2`, `− 1`, `0`; the next section starts at least one
-/// bar on), and a test compares the whole run with `beatscript_render::arrangement`'s.
+/// bar on), and a test compares the whole run with `beatscript_render::arrangement`'s. Where the tempo moves, the
+/// tempo fader's moves ([`Curve::events`]) come out among them in beat order, a section's nets are made at the
+/// tempo the curve gives them ([`Curve::net_tempo`]), and every event says the tempo it falls in.
 struct Sections<'a> {
     sets: Vec<(u32, &'a BTreeMap<Deck, DeckIr>)>,
-    bpm: f64,
+    tempo: &'a Tempo,
+    /// The tempo fader's moves not handed out yet, in beat order (a stable sort: the desktop's order on a tie).
+    fader: std::collections::VecDeque<ArrangeEvent>,
     /// The next section to emit events for (>= 1).
     k: usize,
     pending: std::collections::VecDeque<ArrangeEvent>,
@@ -224,9 +272,14 @@ struct Sections<'a> {
 }
 
 impl<'a> Sections<'a> {
-    fn new(c: &'a Compiled, bars: u32) -> Sections<'a> {
+    fn new(c: &'a Compiled, bars: u32, tempo: &'a Tempo) -> Sections<'a> {
         let sets: Vec<(u32, &BTreeMap<Deck, DeckIr>)> = if c.arranged && !c.segments.is_empty() { c.segments.iter().map(|s| (s.start, &s.decks)).collect() } else { vec![(0, &c.decks)] };
-        Sections { sets, bpm: c.tempo.unwrap_or(120.0), k: 1, pending: Default::default(), sounds: Default::default(), beats: f64::from(bars) * 4.0, done: false }
+        let mut fader = tempo.curve.as_ref().map(Curve::events).unwrap_or_default();
+        fader.sort_by(|a, b| a.at.partial_cmp(&b.at).unwrap_or(std::cmp::Ordering::Equal));
+        for e in &mut fader {
+            e.bpm = tempo.bpm_at(e.at);
+        }
+        Sections { sets, tempo, fader: fader.into(), k: 1, pending: Default::default(), sounds: Default::default(), beats: f64::from(bars) * 4.0, done: false }
     }
 
     /// The decks of the first section: the arrangement's start.
@@ -247,10 +300,11 @@ impl<'a> Sections<'a> {
             self.k += 1;
             let (start, nets) = (self.sets[k].0, self.sets[k].1);
             let prev = self.sets[k - 1].1;
-            let bpm = self.bpm;
+            let net_tempo = self.tempo.curve.as_ref().and_then(|cv| cv.net_tempo(k));
+            let (load, bpm) = (f64::from(start) * 4.0 - 2.0, self.tempo.bpm_at(f64::from(start) * 4.0));
             for (d, ir) in nets.iter() {
-                let src = DeckSource::RawNets(ir.envelope(0));
-                self.pending.push_back(ArrangeEvent { at: f64::from(start) * 4.0 - 2.0, bpm, op: ArrangeOp::Deck(DeckAction::Load { deck: d.name().to_string(), source: src }), via: "btw".into(), text: format!("section at bar {start}: deck {}", d.name()) });
+                let src = DeckSource::RawNets(djhost::beatscript_tempo::envelope(ir, net_tempo));
+                self.pending.push_back(ArrangeEvent { at: load, bpm: self.tempo.bpm_at(load), op: ArrangeOp::Deck(DeckAction::Load { deck: d.name().to_string(), source: src }), via: "btw".into(), text: format!("section at bar {start}: deck {}", d.name()) });
                 self.sounds.push_back(sounds_of(d, ir));
                 // (on the section's bar line, as djhost::beatscript_render's: a deck that is not playing starts its net when it plays)
                 if !prev.contains_key(d) {
@@ -265,13 +319,23 @@ impl<'a> Sections<'a> {
         } else if !self.done {
             self.done = true;
             // the render runs to the last move's bar: a last event at the song's end keeps it as long as the song
-            self.pending.push_back(ArrangeEvent { at: self.beats - 0.01, bpm: self.bpm, op: ArrangeOp::Live { method: "cue".into(), params: JsonValue::Object(Default::default()) }, via: "btw".into(), text: "the end".into() });
+            self.pending.push_back(ArrangeEvent { at: self.beats - 0.01, bpm: self.tempo.bpm_at(self.beats - 0.01), op: ArrangeOp::Live { method: "cue".into(), params: JsonValue::Object(Default::default()) }, via: "btw".into(), text: "the end".into() });
         }
     }
 
     fn next(&mut self) -> Option<ArrangeEvent> {
         while self.pending.is_empty() && !self.done {
             self.fill();
+        }
+        // a fader move before the sections' next event (on a tie the section's first, the end last: the desktop's order)
+        let ending = self.done && self.pending.len() == 1;
+        let fader_first = match (self.fader.front(), self.pending.front()) {
+            (Some(f), Some(p)) => f.at < p.at || (ending && f.at <= p.at),
+            (Some(_), None) => true,
+            _ => false,
+        };
+        if fader_first {
+            return self.fader.pop_front();
         }
         self.pending.pop_front()
     }
@@ -294,13 +358,14 @@ fn sounds_of(d: &Deck, ir: &DeckIr) -> Vec<(String, String, String)> {
 pub fn full_arrangement(c: &Compiled) -> (Arrangement, f64) {
     let bars = if c.arranged { c.song_bars().unwrap_or(16) } else { 16 };
     let beats = f64::from(bars) * 4.0;
-    let mut s = Sections::new(c, bars);
+    let tempo = Tempo::of(c, bars);
+    let mut s = Sections::new(c, bars, &tempo);
     let (decks, playing) = s.start();
     let mut events = Vec::new();
     while let Some(e) = s.next() {
         events.push(e);
     }
-    let mut a = Arrangement::new(s.bpm, decks, events);
+    let mut a = Arrangement::new(tempo.start_bpm(), decks, events);
     a.start.playing = Some(playing);
     (a, beats)
 }
@@ -367,12 +432,12 @@ impl MacroCall {
     }
 }
 
-/// The beat (on the render's own clock, `bpm`) the engine starts an engagement asked for at `frame` on `deck`: its next bar line at
+/// The beat (on the render's own clock) the engine starts an engagement asked for at `frame` on `deck`: its next bar line at
 /// least the engine's lead ahead (`deck_grid_frame`'s rule), or at once when it is not playing.
-fn engagement_start(engine: &djengine::host::deck::engine::Engine, deck: &str, frame: i64, bpm: f64) -> f64 {
+fn engagement_start(engine: &djengine::host::deck::engine::Engine, deck: &str, frame: i64, clock: &Clock) -> f64 {
     const LEAD_FRAMES: f64 = 384.0;
     let sr = engine.sample_rate;
-    let at = |f: f64| f / (60.0 / bpm * sr);
+    let at = |f: f64| clock.beat_at(f.round() as i64);
     let Some(d) = engine.deck(deck) else { return at(frame as f64) };
     let Some(s) = d.beat_state(sr).filter(|s| s.bpm > 0.0 && d.playing) else { return at(frame as f64) };
     let fpb = 60.0 * sr / s.bpm;
@@ -394,10 +459,8 @@ pub struct Controls {
     unheard: Vec<String>,
     /// A macro line's place for its call: its control's key to (line, text).
     macro_lines: BTreeMap<String, (usize, String)>,
-    /// The tempo the render's clock runs at (a frame is a beat at it).
-    bpm: f64,
-    /// The render's sample rate (the moves' scheduler reads beats off frames at it).
-    sr: f64,
+    /// The render's clock: beats to frames on the program's tempo ([`Tempo::clock`]).
+    clock: Clock,
     /// The macro calls made so far, with what the engine said.
     pub macros: Vec<MacroCall>,
     /// Macro calls on a deck that did not play yet when they came due (a deck that comes in on the bar the macro starts on): the
@@ -480,15 +543,16 @@ fn next_bar_beat(beat: f64) -> f64 {
 }
 
 impl Controls {
-    /// The control lines of `c` in a render of `program_bars` bars at `sr`, on the program's tempo.
+    /// The control lines of `c` in a render of `program_bars` bars at `sr`, on the program's tempo ([`Tempo`]).
     pub fn new(c: &Compiled, program_bars: u32, sr: f64) -> Controls {
         let beats = f64::from(program_bars) * 4.0;
         let bpm = c.tempo.unwrap_or(120.0);
-        let frame_of = |beat: f64| -> i64 { (beat * 60.0 / bpm * sr).round() as i64 };
+        let clock = Tempo::of(c, program_bars).clock(sr);
+        let frame_of = |beat: f64| -> i64 { clock.frame_of(beat) };
         let mut moves: Vec<(i64, u8, usize, Move)> = Vec::new();
         let browser = browser::Browser::new(sr);
         if c.controls.is_empty() {
-            return Controls { moves, next: 0, unheard: Vec::new(), macro_lines: BTreeMap::new(), bpm, sr, macros: Vec::new(), deferred: Vec::new(), perform: None, browser, wheel: true, speech: None };
+            return Controls { moves, next: 0, unheard: Vec::new(), macro_lines: BTreeMap::new(), clock, macros: Vec::new(), deferred: Vec::new(), perform: None, browser, wheel: true, speech: None };
         }
         // the mixer and the transport, `duck` and `mix`: the arrangement's events, as the desktop's render makes them
         let (arr, left_out) = djhost::beatscript_render::control_events(c, bpm, beats, true);
@@ -514,7 +578,7 @@ impl Controls {
         moves.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
         // every move line on the booth's scheduler (the page's MoveScheduler is its port): a move starts on the line after the one
         // that armed it, and a vocoder handoff swaps the vocoder this render plays
-        let perform = djhost::offline_moves::ProgramMoves::every(c, beats, djhost::offline_moves::Clock::steady(bpm, sr), true);
+        let perform = djhost::offline_moves::ProgramMoves::every(c, beats, clock.clone(), true);
         // unheard: a line with a call none of these plays (a vocal, a `do` to another noun, a move that cannot act offline)
         let unplayed: BTreeSet<usize> = c
             .controls
@@ -541,7 +605,7 @@ impl Controls {
             let text = ctl.span.text(&c.source).lines().next().unwrap_or("").trim().to_string();
             macro_lines.insert(ctl.key.clone(), (line, text));
         }
-        Controls { moves, next: 0, unheard, macro_lines, bpm, sr, macros: Vec::new(), deferred: Vec::new(), perform, browser, wheel: true, speech: None }
+        Controls { moves, next: 0, unheard, macro_lines, clock, macros: Vec::new(), deferred: Vec::new(), perform, browser, wheel: true, speech: None }
     }
 
     /// The dry stems' timeline (export.rs): only the moves that start or stop a deck are kept, so every note the mix plays is
@@ -638,7 +702,7 @@ impl Controls {
     }
 
     fn frame_of(&self, beat: f64) -> i64 {
-        (beat * 60.0 / self.bpm * self.sr).round() as i64
+        self.clock.frame_of(beat)
     }
 
     /// The next frame after `frame` a control line is due on: the timeline's next move, a deferred macro's bar, or what the DJ
@@ -662,7 +726,7 @@ impl Controls {
             // a macro on a deck that does not play yet waits for it (`deferred`)
             if let Move::Net(djlive::nets::Event::Fire { target, .. }, beat, _) = &self.moves[i].3 {
                 if engine.deck(target).is_some_and(|d| !d.playing) {
-                    let deadline = (next_bar_beat(*beat) * 60.0 / self.bpm * engine.sample_rate).round() as i64;
+                    let deadline = self.clock.frame_of(next_bar_beat(*beat));
                     self.deferred.push((deadline, i));
                     continue;
                 }
@@ -671,9 +735,9 @@ impl Controls {
         }
         self.apply_deferred(None, frame, engine);
         // the moves: the scheduler's pass on the render's clock, every block (after the net's events, as beatscript_render's)
-        let (bpm, sr) = (self.bpm, self.sr);
+        let clock = &self.clock;
         if let Some(p) = self.perform.as_mut() {
-            p.run(engine, frame, &|b| (b * 60.0 / bpm * sr).round() as i64);
+            p.run(engine, frame, &|b| clock.frame_of(b));
         }
     }
 
@@ -722,7 +786,7 @@ impl Controls {
                 Move::Net(e, beat, key) => {
                     // a macro's call is kept, with where the engine starts it and what it said, for `listen`; a held one's release too
                     let start = match e {
-                        djlive::nets::Event::Fire { target, .. } => Some(engagement_start(engine, target, *f, self.bpm)),
+                        djlive::nets::Event::Fire { target, .. } => Some(engagement_start(engine, target, *f, &self.clock)),
                         _ => None,
                     };
                     let r = djhost::beatscript_render::apply_event(engine, e);
@@ -751,7 +815,10 @@ impl Controls {
 
 /// What a program is to render as, from its check.
 pub struct Plan {
+    /// The program's tempo (its first, where it moves).
     pub bpm: f64,
+    /// The tempo the render's clock follows (where the program's moves: the staircase).
+    pub tempo: Tempo,
     /// Bars the program is (an arranged song: its timeline once; `end at bar N`; else 16).
     pub program_bars: u32,
     /// Bars the render covers: `program_bars` capped at `--max-bars`.
@@ -782,7 +849,7 @@ pub fn plan(c: &Compiled, o: &Options) -> Result<Plan, RenderError> {
     if !c.arranged && c.end.is_none() {
         notes.push("the program has no end: 16 bars".to_string());
     }
-    Ok(Plan { bpm, program_bars, bars, arranged: c.arranged, notes })
+    Ok(Plan { bpm, tempo: Tempo::of(c, program_bars), program_bars, bars, arranged: c.arranged, notes })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -910,7 +977,8 @@ pub fn render_compiled(c: &Compiled, check_ms: f64, o: &Options, pcm: &mut dyn W
     let plan = plan(c, o)?;
     let sr = f64::from(o.sr);
     let bpm = plan.bpm;
-    let frame_of = |beat: f64| -> i64 { (beat * 60.0 / bpm * sr).round() as i64 };
+    let clock = plan.tempo.clock(sr);
+    let frame_of = |beat: f64| -> i64 { clock.frame_of(beat) };
     let want = frame_of(f64::from(plan.bars) * 4.0).max(1);
     if o.from_bar >= plan.bars {
         return Err(RenderError::new("usage", format!("--from-bar {}: the render has {} bar{}", o.from_bar, plan.bars, if plan.bars == 1 { "" } else { "s" })));
@@ -995,12 +1063,12 @@ pub trait Driver {
 /// The render's loop, once for every caller: `want` frames of `c` (`plan`) at `sr`, every section's moves and every
 /// control line on its exact frame, in blocks of at most [`BLOCK`].
 pub fn drive(c: &Compiled, plan: &Plan, sr: f64, want: i64, ctls: &mut Controls, d: &mut dyn Driver) -> Result<(), RenderError> {
-    let bpm = plan.bpm;
-    let frame_of = |beat: f64| -> i64 { (beat * 60.0 / bpm * sr).round() as i64 };
+    let clock = plan.tempo.clock(sr);
+    let frame_of = |beat: f64| -> i64 { clock.frame_of(beat) };
     // the engine on the first section
-    let mut secs = Sections::new(c, plan.program_bars);
+    let mut secs = Sections::new(c, plan.program_bars, &plan.tempo);
     let (decks, playing) = secs.start();
-    let mut arr = Arrangement::new(bpm, decks, Vec::new());
+    let mut arr = Arrangement::new(plan.tempo.start_bpm(), decks, Vec::new());
     arr.start.playing = Some(playing);
     if ctls.speech.is_some() {
         for label in [speech::STRIP, speech::VOX_STRIP] {

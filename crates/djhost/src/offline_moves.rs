@@ -80,8 +80,43 @@ impl Clock {
         c
     }
 
+    /// The clock of a tempo staircase (`(start beat, bpm)` steps in order, [`crate::beatscript_tempo::Curve::steps`]): each step's
+    /// tempo holds from its beat until the next step's. One step at beat 0 is [`Clock::steady`].
+    pub fn of_steps(steps: &[(f64, f64)], sr: f64) -> Clock {
+        let Some(first) = steps.first() else { return Clock::steady(120.0, sr) };
+        let mut c = Clock::steady(first.1, sr);
+        let (mut secs, mut t, mut bpm) = (0.0, 0.0, c.pieces[0].2);
+        for &(at, b) in &steps[1..] {
+            if !(b > 0.0) || b == bpm {
+                continue;
+            }
+            if at > t {
+                secs += (at - t) * 60.0 / bpm;
+                t = at;
+            }
+            bpm = b;
+            match c.pieces.last_mut() {
+                Some(last) if last.0 == t => *last = (t, secs, bpm),
+                _ => c.pieces.push((t, secs, bpm)),
+            }
+        }
+        c
+    }
+
     pub fn sample_rate(&self) -> f64 {
         self.sr
+    }
+
+    /// The seconds at the song's beat `beat`: the inverse of [`Clock::beat_at`].
+    pub fn seconds_at(&self, beat: f64) -> f64 {
+        let i = self.pieces.partition_point(|p| p.0 <= beat).max(1);
+        let (t, s, bpm) = self.pieces[i - 1];
+        s + (beat - t) * 60.0 / bpm
+    }
+
+    /// The frame the song's beat `beat` falls on (the nearest).
+    pub fn frame_of(&self, beat: f64) -> i64 {
+        (self.seconds_at(beat) * self.sr).round() as i64
     }
 
     fn piece(&self, frame: i64) -> (f64, f64, f64) {

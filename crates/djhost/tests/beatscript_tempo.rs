@@ -189,6 +189,27 @@ fn a_curve_beyond_the_faders_travel_is_held_at_the_edge_and_says_so() {
     near(&r.onsets, &expected_beats(&c, r.beats), 0.012, "in sections");
 }
 
+/// A section more than the fader's travel from the tempo before its bar line (120, then 60, then 120: the third would need the
+/// fader at +100 % of a net made at 60) was held at the edge and played at 90. Its nets are made at the tempo nearest the one
+/// before the line from which the fader reaches the whole section (80), set again just after they land: every kick on the map.
+#[test]
+fn a_section_past_the_faders_travel_from_the_one_before_lands_on_its_bar_line() {
+    let src = "tempo 120\nsection one 4 bars {\n  deck A: kick x x x x\n}\nsection two 4 bars {\n  tempo 60\n  deck A: kick x x x x\n}\nsection three 4 bars {\n  tempo 120\n  deck A: kick x x x x\n}\narrange one two three\n";
+    let c = compile(src);
+    assert!(beatscript_tempo::notes(&c).is_empty(), "{:?}", beatscript_tempo::notes(&c));
+    let (a, _) = arr_of(&c);
+    let tempo_of = |at: f64| {
+        a.events.iter().find(|e| e.at == at && e.op.op() == "load").and_then(|e| e.op.json().get("source").and_then(|s| s.get("share")).and_then(|s| s.get("tempo")).and_then(djengine::json::JsonValue::as_f64))
+    };
+    // two's nets at the tempo before its line (the fader takes them to 60); three's at 80, not 60
+    assert_eq!(tempo_of(14.0), Some(120.0));
+    assert_eq!(tempo_of(30.0), Some(80.0));
+    let r = render(&c);
+    assert!(r.refused.is_empty(), "{:?}", r.refused);
+    assert!((r.seconds - 32.0).abs() < 2.0 / SR, "{}", r.seconds);
+    near(&r.onsets, &expected_beats(&c, r.beats), 0.012, "120 / 60 / 120");
+}
+
 // ---- the same words in a `do` line, against the real registry
 
 #[test]

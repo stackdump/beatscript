@@ -430,7 +430,8 @@ fn job(text: &str, o: &ExportOptions) -> Result<Job, RenderError> {
     let ro = Options { sr: o.sr, max_bars: o.max_bars, ..Options::default() };
     let plan = plan(&c, &ro)?;
     let sr = f64::from(o.sr);
-    let want = ((f64::from(plan.bars) * 4.0 * 60.0 / plan.bpm * sr).round() as i64).max(1);
+    // (on the render's clock: where the tempo moves, each bar at its own)
+    let want = plan.tempo.clock(sr).frame_of(f64::from(plan.bars) * 4.0).max(1);
     let mut decks: Vec<String> = Vec::new();
     let mut add = |d: &str| {
         if !decks.iter().any(|x| x == d) {

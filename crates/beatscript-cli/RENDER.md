@@ -47,8 +47,12 @@ nothing on stdout. No disk, no network.
   a pass of its 25 ms loop; the render on the exact frame). A line none of these plays (a `do` call to another noun, a
   timed or performed vocal, a phrase sync's seed step) is named in the start event's `notes` (`not in this render: ...`, a
   move with why). The whole program's control timeline is built before the first chunk, so `--from-bar` and `--max-bars`
-  hear exactly what the full render does up to there. Not followed: a tempo curve (the render runs at the program's first
-  tempo). How close the render is to the page, program by program: site/PARITY.md.
+  hear exactly what the full render does up to there. How close the render is to the page, program by program: site/PARITY.md.
+- **Tempo** (since 2026-12-21): a program whose tempo moves (a section's `tempo 60`, a ramp, `at bar 16: tempo 140`) is
+  rendered as `djctl btw render` renders it, a staircase of tempo-fader moves (`djhost::beatscript_tempo::Curve`), and every
+  beat the render places (each section's load, every control line, the length and `--from-bar`) is a frame on that staircase's
+  clock: each bar lasts what its tempo says, and the song is as long as the tempo map's seconds (`check`'s `seconds`). The
+  start event's `bpm` is the program's first tempo. A program whose tempo is one number has the steady clock it always had.
 - **Spoken samples** (`sample NAME from say "..."`, docs/beatscript/ext-say.md; branch `feat/phonon-speech`): only in a build
   with the `speech` feature (`cargo build --release -p beatscript-cli --features speech`), which links the speech runtime
   (crates/beatscript-speech). Before the first chunk every clip comes from the clip cache (`$BEATSCRIPT_SPEECH_CACHE`) or is

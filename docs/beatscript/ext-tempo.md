@@ -109,7 +109,15 @@ rendering a kick on every beat and listening for where it falls: `crates/djhost/
   steps for a section start there;
 * a net **lands** on the tick before its bar line and the engine sets the deck to the new net's own tempo as it does, so the render makes each
   section's net (the first's apart) at the tempo the curve has just before its bar line: it lands exactly on the bar line, and the
-  fader moves it to where the curve is from there (a jump of tempo at a section line is exact too).
+  fader moves it to where the curve is from there (a jump of tempo at a section line is exact too). Where that tempo is more than
+  the fader's ±50 % from the section's own (120, then a section at 60, then one at 120 again), the section's nets are made at the
+  tempo nearest the one before the line from which the fader reaches the whole section (80 for the third: 60 is -25 %, 120 is
+  +50 %), and the fader is set again a millisecond after the net lands, which puts the net's first tick on its bar line (the
+  engine keeps the place in the tick).
+
+`beatscript render` (and `listen`, `export`) plays the same staircase: its sections, control lines, length and `--from-bar` are on
+the staircase's clock (`offline_moves::Clock::of_steps`), and its lazy arrangement equals `beatscript_render::arrangement`'s
+(crates/beatscript-cli/tests/section_tempo.rs).
 
 The fader reaches ±50 % of a net's tempo, no more (the engine's own limit): a curve in one net that goes further (`tempo 80 -> 200`
 with no sections) is held at the edge, and `djhost::beatscript_tempo::notes` (printed as `note:` lines by `djctl btw render`) says so and says the way out: sections,

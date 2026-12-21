@@ -29,6 +29,12 @@ const RANGES: [f64; 3] = [0.08, 0.16, 0.50];
 const STEP_BEATS: f64 = 0.25;
 /// The tempo a net has when its envelope says none.
 const NET_DEFAULT_BPM: f64 = 120.0;
+/// A net lands on the tick before its section's bar line: a sixteenth, in beats.
+const LAND_TICK_BEATS: f64 = 0.25;
+/// How long after a net lands the fader is set again, where the net is made off the tempo before its line (seconds, at that
+/// tempo): long enough to be after the landing on any sample rate, short enough that the tick it plays at the net's own
+/// tempo in between moves the first new tick by a third of it at most.
+const LAND_AGAIN_S: f64 = 0.001;
 
 /// What a section is, to the curve: where it begins (in beats) and the nets it loads.
 pub type Set<'a> = (u32, u32, &'a BTreeMap<Deck, DeckIr>);
@@ -75,16 +81,55 @@ impl Curve {
         // exactly on its bar line when its own tempo is the one the tick before it was played at: the render makes each
         // section's nets (but the first's) at the tempo the curve has just before their bar line, whatever the program's
         // own is, and the fader moves them to where the curve is.
+        //
+        // A section whose tempo is far from the one before it (`tempo 60` after 120, then `tempo 120` again) cannot be made at
+        // the tempo before its bar line: the fader would have to double the net's own tempo, past its travel. Its nets are then
+        // made at the tempo nearest the one before the line from which the fader reaches every step of the section's window (its
+        // own lead included, which the fader then plays at the tempo before the line): 120 -> 60 -> 120 makes the third
+        // section's nets at 80 (60 is -25 %, 120 is +50 %). Such a net lands a tick of its own tempo after the tick before
+        // the line, not a tick of the tempo the fader plays there (the engine takes the net's own tempo as it lands), so the
+        // fader is set again just after it lands ([`LAND_AGAIN_S`]): the engine keeps the place in the tick, and the first
+        // tick of the new net is on the bar line to a fraction of a millisecond.
         let tempo_before = |beat: f64| steps.iter().rev().find(|s| s.0 < beat - 1e-9).map(|s| s.1);
-        let net_tempos: Vec<Option<f64>> = (0..sets.len()).map(|k| if k == 0 { None } else { tempo_before(f64::from(sets[k].0) * 4.0) }).collect();
+        let window = |k: usize| (asked(k), if k + 1 < sets.len() { asked(k + 1) } else { beats }.min(beats));
+        let inside_of = |k: usize| -> Vec<(f64, f64)> {
+            let (w0, w1) = window(k);
+            steps.iter().copied().filter(|s| s.0 >= w0 - 1e-9 && s.0 < w1 - 1e-9).collect()
+        };
+        let top = RANGES[RANGES.len() - 1];
+        let reaches = |base: f64, inside: &[(f64, f64)]| inside.iter().all(|s| (s.1 / base - 1.0).abs() <= top + 1e-9);
+        let net_tempos: Vec<Option<f64>> = (0..sets.len())
+            .map(|k| {
+                if k == 0 {
+                    return None;
+                }
+                let before = tempo_before(f64::from(sets[k].0) * 4.0)?;
+                let inside = inside_of(k);
+                if reaches(before, &inside) {
+                    return Some(before);
+                }
+                // every base from which the fader reaches every step: [max / (1 + top), min / (1 - top)]
+                let (lo, hi) = inside.iter().fold((f64::INFINITY, 0.0f64), |(lo, hi), s| (lo.min(s.1), hi.max(s.1)));
+                let (from, to) = (hi / (1.0 + top), lo / (1.0 - top));
+                Some(if from <= to { before.clamp(from, to) } else { before })
+            })
+            .collect();
         let mut events = Vec::new();
         let mut notes = Vec::new();
         for (k, (start, _bars, nets)) in sets.iter().enumerate() {
-            let (w0, w1) = (asked(k), if k + 1 < sets.len() { asked(k + 1) } else { beats }.min(beats));
+            let line = f64::from(*start) * 4.0;
+            // (a net made off the tempo before its line: where it lands, and the fader is set again)
+            let before = if k == 0 { None } else { tempo_before(line) };
+            let land_again = match (net_tempos[k], before) {
+                (Some(n), Some(b)) if (n - b).abs() > 1e-9 && line - LAND_TICK_BEATS < beats => Some(line - LAND_TICK_BEATS + LAND_AGAIN_S * b / 60.0),
+                _ => None,
+            };
+            let (w0, _) = window(k);
             if w0 >= beats {
                 continue;
             }
-            let inside: Vec<&(f64, f64)> = steps.iter().filter(|s| s.0 >= w0 - 1e-9 && s.0 < w1 - 1e-9).collect();
+            let inside_steps = inside_of(k);
+            let inside: Vec<&(f64, f64)> = inside_steps.iter().collect();
             for (deck, ir) in nets.iter() {
                 let base = net_tempos[k].or(ir.tempo).unwrap_or(NET_DEFAULT_BPM);
                 // the step that is furthest from the net's own tempo, on whichever side (the note names that tempo itself: the
@@ -112,6 +157,13 @@ impl Curve {
                         last = Some(pitch);
                     }
                 }
+                if let Some(at) = land_again {
+                    // the fader where the step it lands in has it
+                    if let Some((_, bpm)) = inside.iter().rev().find(|s| s.0 <= at + 1e-9) {
+                        let pitch = ((bpm / base - 1.0) / range).clamp(-1.0, 1.0);
+                        events.push(event(at, ArrangeOp::Deck(DeckAction::Param { deck: deck.name().to_string(), name: "pitch".into(), value: pitch }), format!("deck {} tempo {} (its net has landed)", deck.name(), round(*bpm))));
+                    }
+                }
             }
         }
         Some(Curve { steps, net_tempos, events, notes })
@@ -131,6 +183,17 @@ impl Curve {
     /// The moves of the tempo fader, to be added to the arrangement's events.
     pub fn events(&self) -> Vec<ArrangeEvent> {
         self.events.clone()
+    }
+
+    /// The staircase: (start beat, the constant tempo of the step), in order.
+    pub fn steps(&self) -> &[(f64, f64)] {
+        &self.steps
+    }
+
+    /// The render's clock on the staircase (beats to frames at `sr`): where every event of the arrangement falls, as
+    /// `Arrangement::seconds_at` reads the tempos [`Curve::tag`] gives them.
+    pub fn clock(&self, sr: f64) -> crate::offline_moves::Clock {
+        crate::offline_moves::Clock::of_steps(&self.steps, sr)
     }
 
     /// The tempo of the step a beat is in.

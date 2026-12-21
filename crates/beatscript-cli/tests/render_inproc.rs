@@ -354,14 +354,15 @@ fn the_lazy_arrangement_is_the_one_the_desktop_renders() {
             same += 1;
             continue;
         }
-        // The desktop's render now carries the mixer's control lines (filter and level ramps, `do` calls, timed moves, a tempo
-        // curve: djhost::beatscript_render, ext-render.md); beatscript's lazy render does not yet (its plan says so in `notes`), so a program
-        // with such lines is the one place the two differ. A program with none must still be equal.
-        let carries_controls = !c.controls.is_empty() || c.tempo_map.drives();
-        assert!(carries_controls, "{name}: the arrangement differs and the program has no control line or tempo curve");
+        // The desktop's render carries the mixer's control lines in its arrangement (filter and level ramps, `do` calls, timed
+        // moves: djhost::beatscript_render, ext-render.md); beatscript's lazy render plays them beside it (`Controls`), so a
+        // program with such lines is the one place the two differ. A tempo curve is in both (the same staircase of fader moves,
+        // the same nets, every event's `bpm`: section_tempo.rs), so a program with no control line must be equal, curve or not.
+        let carries_controls = !c.controls.is_empty();
+        assert!(carries_controls, "{name}: the arrangement differs and the program has no control line (tempo curve: {})", c.tempo_map.drives());
         differing.push(name);
     }
-    println!("lazy arrangement: {same} equal, {} differ only by control lines / tempo curve: {differing:?}", differing.len());
+    println!("lazy arrangement: {same} equal, {} differ only by control lines: {differing:?}", differing.len());
     assert!(same >= 5, "only {same} programs have the desktop's arrangement");
 }
 

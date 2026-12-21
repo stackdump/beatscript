@@ -3,6 +3,26 @@
 
 ## Unreleased
 
+### `beatscript render` follows the tempo: a section's `tempo 60`, a ramp, an `at bar N: tempo` (2026-12-21)
+- **The bug** (found 2026-12-20): the CLI render clocked the whole song at the program's first tempo. A section's `tempo 60` did
+  slow the engine (its nets carry the tempo), but every beat the CLI placed in time (the render's length, `--from-bar`, each
+  section's load, the control lines, the moves' clock) was a frame at the first tempo. So after a slower section the next one
+  loaded early and the song was cut at `bars x 240 / first tempo`: 4 bars at 120 + 4 at 60 + 4 at 120 (32 s) rendered 24 s,
+  its second section cut to 2 of its 4 bars and its third loaded at 16 s. `check`'s `seconds` made the same mistake (24).
+- **Now** the render plays the tempo curve the desktop's render (`djhost::beatscript_render::arrangement`) plays: djhost's
+  staircase of tempo-fader moves (`beatscript_tempo::Curve`), each section's nets made at the tempo the curve gives them,
+  every event tagged with the tempo it falls in, and every beat placed on the staircase's clock
+  (`offline_moves::Clock::of_steps`). The repro is 32 s with every kick on its section's grid, a ramp is as long as the tempo
+  map to the frame, and the CLI's lazy arrangement of a tempo-changing program equals djhost's, event for event
+  (crates/beatscript-cli/tests/section_tempo.rs; the old pin in render_inproc.rs no longer excuses a tempo curve). `check`'s
+  `seconds` go through the tempo map (32). `listen`'s window and `export`'s length follow the same clock.
+- **djhost too:** a section whose tempo is more than the fader's ±50 % from the one before its bar line (60, then 120) was
+  held at the edge (the repro's third section played at 90). Its nets are now made at the tempo nearest the one before the
+  line from which the fader reaches the whole section (80 there), and the fader is set again a millisecond after the net
+  lands, so it lands on its bar line. A program the fader already reached gets the same arrangement as before.
+- A program whose tempo is one number renders **byte for byte as before** (md5 of the s16le stream, main against the branch:
+  acid-303, render-controls, perform-moves, macros, mix, shapes, deep-house-60). No program text, canonical form or CID changes.
+
 ### The mix bus's colour: `master: tape`, `tilt`, `noise`, a standing character (2026-12-17)
 - **Three master lines**, all optional, for the "smear" an ACE cover or a tape machine puts on a mix, standing for the whole
   program (or a section), not fired on a bar: `master: tape 0.3` (a soft saturation with unity small-signal gain: harmonics,

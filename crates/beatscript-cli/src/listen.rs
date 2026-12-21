@@ -392,20 +392,36 @@ fn r3(x: f64) -> JsonValue {
 // the tap
 
 /// The window in engine frames and its bars.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Window {
     from_bar: u32,
     bars: u32,
     /// Engine frames of a bar (the render's constant tempo).
     bar_frames: f64,
+    /// The render's clock where the program's tempo moves (a section's `tempo 60`, a ramp): a bar is not `bar_frames` there.
+    clock: Option<djhost::offline_moves::Clock>,
 }
 
 impl Window {
     fn start(&self) -> i64 {
-        (f64::from(self.from_bar) * self.bar_frames).round() as i64
+        self.frame_of_bar(f64::from(self.from_bar))
     }
     fn end(&self) -> i64 {
-        (f64::from(self.from_bar + self.bars) * self.bar_frames).round() as i64
+        self.frame_of_bar(f64::from(self.from_bar + self.bars))
+    }
+    /// The engine frame of a program bar (a fraction of one).
+    fn frame_of_bar(&self, bar: f64) -> i64 {
+        match &self.clock {
+            Some(c) => c.frame_of(bar * 4.0),
+            None => (bar * self.bar_frames).round() as i64,
+        }
+    }
+    /// Frames from the window's start to `bar` of the window (0-based), as a float.
+    fn frames_into(&self, bar: f64) -> f64 {
+        match &self.clock {
+            Some(_) => (self.frame_of_bar(f64::from(self.from_bar) + bar) - self.start()) as f64,
+            None => bar * self.bar_frames,
+        }
     }
 }
 
@@ -585,7 +601,7 @@ impl Tap for ListenTap {
             if bar >= self.win.bars {
                 break;
             }
-            let probe = w0 + ((f64::from(bar) + 0.25) * self.win.bar_frames).round() as i64;
+            let probe = w0 + self.win.frames_into(f64::from(bar) + 0.25).round() as i64;
             if probe >= b {
                 break;
             }
@@ -1071,12 +1087,12 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     }
     let sr = f64::from(lo.sr);
     let bar_frames = 4.0 * 60.0 / full.bpm * sr;
-    let win = Window { from_bar, bars, bar_frames };
+    let win = Window { from_bar, bars, bar_frames, clock: full.tempo.curve.is_some().then(|| full.tempo.clock(sr)) };
     let opts = Options { sr: lo.sr, format: Format::F32le, max_bars: from_bar + bars, from_bar: 0, chunk_ms: 1000, file: None };
 
     // the main pass (a deck of one part is that part: its spectrum is taken here; a deck of several, in the part passes)
     let all_roles = roles(c);
-    let mut tap = ListenTap::new(win, sr, true);
+    let mut tap = ListenTap::new(win.clone(), sr, true);
     tap.spec_for = Some(all_roles.iter().filter(|(_, r)| r.len() == 1).map(|(d, _)| d.name().to_string()).collect());
     let mut ev_sink = std::io::sink();
     let mut ev = Events::new(&mut ev_sink);
@@ -1088,7 +1104,7 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     let main_ms = t0.elapsed().as_secs_f64() * 1000.0;
     notes.extend(tap.notes.iter().cloned());
     let sub_frames = (sr * SUB_SECONDS) as usize;
-    let sub_of = |bar: u32| -> usize { ((f64::from(bar.saturating_sub(from_bar)) * bar_frames) / sub_frames as f64).round() as usize };
+    let sub_of = |bar: u32| -> usize { (win.frames_into(f64::from(bar.saturating_sub(from_bar))) / sub_frames as f64).round() as usize };
     let in_win: Vec<&Stretch> = all.iter().filter(|s| s.start < from_bar + bars && s.start + s.bars > from_bar).collect();
     let clip = |s: &Stretch| -> (u32, u32) { (s.start.max(from_bar), (s.start + s.bars).min(from_bar + bars)) };
 
@@ -1099,7 +1115,7 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     let mut part_meters: BTreeMap<(Deck, String), (Stats, bool)> = BTreeMap::new();
     // a part of a deck of several, as its own pass heard it (its bands)
     let mut part_specs: BTreeMap<(Deck, String), Meter> = BTreeMap::new();
-    let window_seconds = f64::from(from_bar + bars) * bar_frames / sr;
+    let window_seconds = if win.clock.is_some() { win.end() as f64 / sr } else { f64::from(from_bar + bars) * bar_frames / sr };
     let mut spent = 0.0;
     let mut skipped_parts = 0;
     let keys = duck_keys(c);
@@ -1134,7 +1150,7 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
                 }
                 spent += window_seconds;
                 let v = solo(c, &roles, k, measure.as_ref(), &whole);
-                let mut pt = ListenTap::new(win, sr, false);
+                let mut pt = ListenTap::new(win.clone(), sr, false);
                 let mut ev = Events::new(&mut ev_sink);
                 render::render_compiled(&v, check_ms, &opts, &mut std::io::sink(), &mut ev, t0, &mut pt)?;
                 for m in pt.stems.values_mut() {
@@ -1165,7 +1181,7 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     w.set("from_bar", JsonValue::int(i64::from(from_bar) + 1));
     w.set("bars", JsonValue::int(i64::from(bars)));
     w.set("program_bars", JsonValue::int(i64::from(full.program_bars)));
-    w.set("seconds", r3(f64::from(bars) * bar_frames / sr));
+    w.set("seconds", r3(win.frames_into(f64::from(bars)) / sr));
     out.set("window", JsonValue::Object(w));
 
     // master
