@@ -787,8 +787,10 @@ html.blk-sheet-open, html.blk-sheet-open body { overscroll-behavior: none; }
 .view-timeline .stage > .ed, .view-timeline .stage > .blk { display: none; }
 .tl { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #12141a; color: #dbe0e6; overflow: hidden; --tl-lane: 30px; --tl-strip: 22px; --tl-part: #fab833; --tl-audio: #4fb3bf; --tl-dim: #8c949e; --tl-panel: #1c1f26; }
 .tl[hidden] { display: none; }
-.tl-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.tl-grid { position: relative; min-width: 100%; padding-bottom: 12px; font-size: 12px; }
+.tl { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); box-sizing: border-box; } /* the notch, on its side */
+/* a tap on the lanes seeks: it pans and taps, never zooms (two quick taps), selects text or flashes grey */
+.tl-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: manipulation; }
+.tl-grid { position: relative; min-width: 100%; padding-bottom: 12px; font-size: 12px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .tl-row { display: flex; height: var(--tl-lane); }
 .tl-head { height: var(--tl-strip); position: sticky; top: 0; z-index: 3; background: #12141a; }
 .tl-ruler { height: 16px; position: sticky; top: var(--tl-strip); z-index: 3; background: #12141a; border-bottom: 1px solid #2a2e38; }
@@ -808,9 +810,20 @@ html.blk-sheet-open, html.blk-sheet-open body { overscroll-behavior: none; }
 .tl-blk.k-private { background: transparent; border: 1px dashed var(--tl-dim); color: var(--tl-dim); }
 .tl-chip { position: absolute; top: 9px; height: 12px; min-width: 4px; box-sizing: border-box; margin-left: -1px; padding: 0 4px; border-radius: 6px; background: #3a3f4b; color: var(--tl-dim); font-size: 9.5px; line-height: 12px; white-space: nowrap; overflow: hidden; }
 .tl-chip.rep { width: 4px; padding: 0; opacity: .4; }
+.tl-chip.sub.rep { width: 2px; } /* fires within a bar: a tick at each beat it lands on */
 .tl-ph { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--tl-part); z-index: 4; pointer-events: none; will-change: transform; }
 .tl-ph[hidden] { display: none; }
 .tl[data-seek="on"] .tl-track { cursor: pointer; }
+/* the bars a render does not hold, and those after the song's end: shaded, said in words in their title */
+.tl-veil { position: absolute; top: 0; bottom: 0; z-index: 1; pointer-events: none; background: repeating-linear-gradient(135deg, rgba(18,20,26,.62) 0 6px, rgba(18,20,26,.78) 6px 12px); }
+.tl-veil.cut { border-left: 1px dashed var(--tl-dim); }
+.tl-veil span { position: sticky; left: calc(var(--tl-label, 120px) + 8px); display: inline-block; margin: calc(var(--tl-strip) + 20px) 0 0 8px; padding: 1px 6px; border-radius: 3px; background: var(--tl-panel); color: var(--tl-dim); font-size: 11px; white-space: nowrap; }
+/* the bar under a mouse, and the bar a tap went to (for a moment): its number and section */
+.tl-guide { position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; pointer-events: none; background: rgba(250,184,51,.07); will-change: transform; }
+.tl-where { position: absolute; top: calc(var(--tl-strip) + 1px); z-index: 5; pointer-events: none; padding: 0 6px; border-radius: 3px; background: #2a2414; border: 1px solid #4a3f1f; color: #ffe2a0; font-size: 11px; line-height: 14px; white-space: nowrap; transform: translateX(4px); }
+.tl-where.end { transform: translateX(calc(-100% - 4px)); } /* near the end: on the bar's left, never past the lanes */
+.tl-where.flash { background: var(--tl-part); border-color: var(--tl-part); color: #12141a; font-weight: 600; }
+.tl-guide[hidden], .tl-where[hidden] { display: none; }
 .tl-note { flex: none; margin: 8px 10px 0; padding: 6px 10px; border-radius: 4px; background: var(--tl-panel); border: 1px solid #2a2e38; color: #dbe0e6; font-size: 12.5px; }
 .tl-note[hidden] { display: none; }
 .tl-empty { padding: 16px 12px; color: var(--tl-dim); }
@@ -822,6 +835,11 @@ html.blk-sheet-open, html.blk-sheet-open body { overscroll-behavior: none; }
 .tl[data-layout="compact"] .tl-lab { padding: 0 4px; font-size: 10px; }
 .tl[data-layout="compact"] .tl-blk { top: 3px; bottom: 3px; padding: 0 3px; font-size: 9.5px; line-height: calc(var(--tl-lane) - 8px); }
 .tl[data-layout="compact"] .tl-chip { top: 5px; }
+/* a short screen on its side (a phone in landscape: the header takes the rest): the full labels over thin lanes */
+.tl[data-layout="short"] { --tl-lane: 22px; --tl-strip: 20px; }
+.tl[data-layout="short"] .tl-blk { top: 3px; bottom: 3px; font-size: 10px; line-height: calc(var(--tl-lane) - 8px); }
+.tl[data-layout="short"] .tl-chip { top: 5px; }
+.tl[data-layout="short"] .tl-lab { font-size: 10.5px; }
 
 /* ---- the landing (js/landing.js): a new visitor's player, in the stage in place of the editor ----------------------------
    html.hero-on is set while it shows: the header row and every view of the editor (code, Blocks and its phone list, the Timeline,
@@ -869,5 +887,7 @@ html.hero-on .hdr, html.hero-on .stage > :not(.hero) { display: none !important;
    screen the bar's and the panels' fields are 16px. The code editor keeps its size (its text and its highlight share --fs). At the end of the
    sheet, so it wins over the fields' own sizes (.linkrow input, .hero-genre select). */
 @media (pointer: coarse) {
+  /* the header's view switch, Follow and Hide are a thumb's size on a touch screen, an iPad on its side too */
+  .hdr .view-seg button, .hdr #btn-follow, .hdr #btn-hide-code { min-height: 44px; }
   .top select, .hero select, .hero input, .hero-genre select, .drawer .linkrow input, .pop .linkrow input, .drawer input:not([type=range]):not([type=checkbox]):not([type=radio]), .drawer select, .drawer textarea, .pop input, .pop select, .pop textarea { font-size: 16px; }
 }

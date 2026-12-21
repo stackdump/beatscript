@@ -1205,7 +1205,7 @@ export class App {
     this.noteDraft(text, report);
     if (this.driver.run !== this._lastRun) {
       this._lastRun = this.driver.run;
-      this.upNext.startTrack(this._queuedItem, report, 0);
+      this.upNext.startTrack(this._queuedItem, report, 0, this.secondsOf(text, report));
       this._queuedItem = null;
       this.runId++;
       this.follow.reset();
@@ -1235,6 +1235,77 @@ export class App {
     this.renderHeader(null, true);
     this.updateTransport();
     this.emit('stop');
+  }
+
+  // ---- the program's clock: the engine's tempo map ---------------------------------------------------------------------------------
+
+  /**
+   * The engine's Timeline of `text` (wasm.js newTimeline, BeatscriptTimeline: the text checked once, then its view, the section
+   * under a bar and its tempo map), kept for the last few texts asked for (the editor's and the one playing), so the Timeline
+   * view, the time line and the queue's minutes share one; null when the module predates it. Throws, and keeps nothing, for a
+   * text that does not check (what it imports may be on its way: asked again after the next check, it may).
+   */
+  programTimeline(text) {
+    const bs = this.beatscript;
+    if (!bs || !bs.newTimeline || typeof text !== 'string') return null;
+    const had = this.keptTimeline(text);
+    if (had) return had;
+    const cache = this._timelines || (this._timelines = []);
+    const tl = bs.newTimeline(text);
+    cache.unshift({ text, tl });
+    while (cache.length > 3) cache.pop().tl.free();
+    return tl;
+  }
+
+  /** The engine's Timeline of `text` if the page has it already (programTimeline), else null: it checks nothing. */
+  keptTimeline(text) {
+    const cache = this._timelines || [];
+    const i = cache.findIndex((e) => e.text === text && !e.tl.freed);
+    if (i < 0) return null;
+    const [e] = cache.splice(i, 1);
+    cache.unshift(e);
+    return e.tl;
+  }
+
+  /**
+   * The second bar `bar` (from 0) of `text` starts at, through the engine's tempo map, as a function (the Timeline is asked
+   * for only when it is called); null when the module predates it, and the program's first tempo for a text it will not take.
+   */
+  secondsOf(text, report) {
+    if (!this.beatscript || !this.beatscript.newTimeline) return null;
+    const tempo = Number(report && report.tempo) > 0 ? Number(report.tempo) : 120;
+    return (bar) => {
+      let tl = null;
+      try { tl = this.programTimeline(text); } catch { tl = null; }
+      return tl ? tl.barSeconds(bar) : (bar * 240) / tempo;
+    };
+  }
+
+  /**
+   * Seconds into the program the live engine plays, at the frame's bar (the runtime's whole bar, the marks's fraction), through
+   * the program's tempo map: a song that loops goes round it. A module without the tempo map: the frame's tempo, as before.
+   */
+  engineSeconds(f) {
+    const st = f.status;
+    const mb = f.marks && typeof f.marks.bar === 'number' && Number.isFinite(f.marks.bar) ? f.marks.bar : null;
+    const bar = Math.max(0, st.bar + (mb != null ? mb - Math.floor(mb) : 0));
+    // a frame never checks a text: the Timeline the page keeps, else asked for once, when the page is idle (a check of a very
+    // long program takes seconds); until then the frame's tempo
+    const text = this.driver && this.driver.evalText;
+    const tl = this.keptTimeline(text);
+    if (!tl) {
+      if (this._clockAsked !== text && typeof text === 'string') {
+        this._clockAsked = text;
+        const ask = () => { try { this.programTimeline(text); } catch { /* the time line keeps the frame's tempo */ } };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(ask, { timeout: 1500 }); else setTimeout(ask, 0);
+      }
+      return f.grid && f.grid.bpm ? (bar * 240) / f.grid.bpm : null;
+    }
+    const v = tl.view();
+    const song = v && v.loops && v.song_bars > 0 ? v.song_bars : 0;
+    if (!song) return tl.barSeconds(bar);
+    const passes = Math.floor(bar / song);
+    return passes * tl.barSeconds(song) + tl.barSeconds(bar - passes * song);
   }
 
   setSourcePref(src) {
@@ -1610,7 +1681,7 @@ export class App {
     let cur = null;
     if (playing && f) {
       if (this.player) cur = this.player.mediaTime();
-      else if (f.status && f.status.bar != null && f.grid && f.grid.bpm) cur = (f.status.bar * 4 * 60) / f.grid.bpm;
+      else if (f.status && f.status.bar != null) cur = this.engineSeconds(f);
     }
     if (cur == null) cur = 0; // stopped (or not yet sounding): 0:00 / <length>
     this.setText(el, secs ? `${fmtTime(cur)} / ${fmtTime(secs)}` : fmtTime(cur));
@@ -1792,9 +1863,13 @@ export class App {
     return d;
   }
 
-  /** The strip under the header: {kind, text|html, actions:[{label, run, primary}]}; null clears it. */
+  /**
+   * The strip under the header: {kind, text|html, actions:[{label, run, primary}], from}; null clears it. `from` names who put it
+   * up (bannerFrom), so a part of the page clears only its own.
+   */
   banner(b) {
     const el = this.el.banner;
+    el.dataset.from = (b && b.from) || '';
     if (!b || (this.record && !this.stage)) {
       el.hidden = true;
       el.replaceChildren();
@@ -1808,6 +1883,11 @@ export class App {
       return btn;
     }));
     el.hidden = false;
+  }
+
+  /** Who put up the strip under the header ('' for none, or a banner that did not say). */
+  bannerFrom() {
+    return this.el.banner.hidden ? '' : this.el.banner.dataset.from || '';
   }
 
   // ---- events for the session link and the panels ---------------------------------------------------------------------------------------

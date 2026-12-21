@@ -111,6 +111,7 @@ check(p.state === 'playing' && Math.abs(p.duration - frames / 44100) < 1e-9, `th
 check(p.loop === true, 'a looping song loops its render');
 p.echo([{ op: 'play', deck: 'A', on: true }]);
 ctx.currentTime = 1.875; // one bar at 128
+check(p.grid().beat === 0, "the run's first grid is bar 0, wherever the audio is (a run takes the first beat it is given for its start)");
 check(Math.abs(p.grid().beat - 4) < 1e-9, `the clock is the audio position: one bar in is beat 4 (${p.grid().beat})`);
 p.stop();
 check(p.state === 'stopped' && p.transport === null, 'Stop disposes the playback');

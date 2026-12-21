@@ -1953,8 +1953,9 @@ through the program's tempo (a section's own, a curve; 120 before the first). `n
 answers all of it for that program: `json()` (the view's bytes), `section_at(bar)` (the index in `sections` of the section under a
 bar, -1 for none), `playhead(bar)` (where the playhead is drawn for the song at a bar: a song held to its length, a program that
 plays on round its drawing), `snap_bar(bar)` and `bar_seconds(bar)`; `free()` it when the text changes. beatscript.app's Timeline
-draws this view; a tap on it seeks a render of the program (the Render source) to that second. The engine and the stream cannot
-start from a bar, so there a tap does nothing.
+draws this view; a tap on it seeks a render of the program (the Render source) to that second, and the render's length, the clock
+it plays on and the header's bar are that tempo map's too. The engine and the stream cannot start from a bar, so there a tap says
+so, with a button for the Render source; a render holds at most 256 bars and 600 s, and a tap after that is refused, in words.
 
 ## Audio on a deck
 

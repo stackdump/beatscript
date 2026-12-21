@@ -515,7 +515,8 @@ export class BeatscriptTrack extends HTMLElement {
     this.transport = pb.transport;
     const playback = pb.playback;
     this.transport.onended = () => this.ended();
-    this.rendered = { plan, sections: rep.sections || [], frames: r.frames, sampleRate: r.sampleRate, seconds: r.seconds, bars: r.bars, loops: r.loops, ms: r.ms, via, playback, cid: rep.cid, notes: r.notes, lead: r.lead };
+    // the position line reads the render's own clock (the engine's tempo map, render.js), as the editor's render source does
+    this.rendered = { plan: r.clock ? { ...plan, bars: r.bars, seconds: r.seconds, clock: r.clock } : plan, sections: rep.sections || [], frames: r.frames, sampleRate: r.sampleRate, seconds: r.seconds, bars: r.bars, loops: r.loops, ms: r.ms, via, playback, cid: rep.cid, notes: r.notes, lead: r.lead };
     this.loopBox.checked = !!r.loops;
     this.seek.max = String(r.seconds);
     this.seek.removeAttribute('disabled');

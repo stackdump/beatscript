@@ -3,12 +3,14 @@
 // The Timeline is READ-ONLY (docs/TIMELINE.md §8.8, Matt 2026-12-03: the editor / DAW view is the desktop's; the web and the
 // phone show the program). WHAT it draws is the engine's, not this file's: `beatscript_timeline_view(text)` (djlive::view,
 // docs/BEATSCRIPT.md "The timeline view") gives the section plays, the lanes with their labels, every block with its length and
-// whether its sound is private, every bar a chip fires on, and how many bars to draw (`song_bars`, the plays-on window
-// included). The ruler's step and the bar a tap lands on are the engine's too (`beatscript_ruler_step`, `beatscript_snap_bar`).
-// Nothing here reads the program's text. This file only turns that view into rows for the DOM, and keeps what is the page's
-// own: how wide a bar is, where the playhead is (from the runtime's status, as the header has it), following it, a still tap,
-// and the phone's layout. A private sample's block is a labelled placeholder ("name · private"), never a stand-in waveform; a
-// part block is a pattern placeholder (its text), never a waveform either (open question 9.4).
+// whether its sound is private, every bar a chip fires on, how many bars to draw (`extent`), how long the song is (`song_bars`,
+// null when it plays on) and its seconds. The ruler's step, the section under a bar, where the playhead is drawn (a song held to
+// its length, a program that plays on round its drawing), the bar a tap lands on and the second it starts at are the engine's
+// too (`beatscript_ruler_step`, BeatscriptTimeline). Nothing here reads the program's text. This file only turns that view into
+// rows for the DOM, and keeps what is the page's own: how wide a bar is, the song position the runtime's status gives (as the
+// header has it), following it, a still tap, what the page says about a tap, and the phone's layout. A private sample's block is
+// a labelled placeholder ("name · private"), never a stand-in waveform; a part block is a pattern placeholder (its text), never
+// a waveform either (open question 9.4).
 //
 // Bars are the song's, from 0, as the view counts them; the runtime's status() counts song_bar from 1; people read bars from 1.
 
@@ -20,9 +22,20 @@ export const ROTATE_HINT = 'Rotate for timeline';
 export const TAP_SLOP_PX = 8;
 /** A press held longer than this is not a tap. */
 export const TAP_MS = 600;
+/** A screen shorter than this (css px) on its side draws the lanes thin (a phone on its side: the header takes the rest). */
+export const SHORT_PX = 500;
+/** How long the bar and section a tap went to stay on screen (ms): long enough to see a mis-tap and tap again. */
+export const SEEK_SHOW_MS = 1800;
 
 function num(v, d = 0) {
   return typeof v === 'number' && Number.isFinite(v) ? v : d;
+}
+
+/** A place in bars from 0 as people read it: `bar 9`, or `bar 9 beat 3` within a bar. */
+function beatWords(at) {
+  const bar = Math.floor(at);
+  const beat = Math.floor((at - bar) * 4 + 1e-9);
+  return `bar ${human(bar)}${beat > 0 ? ` beat ${beat + 1}` : ''}`;
 }
 
 /** A bar from 0 as people read it (from 1); a bar that is not whole keeps its fraction's first place. */
@@ -34,16 +47,18 @@ const human = (bar) => {
 /**
  * The view's rows for the DOM, from the engine's view (`beatscript.timeline-view/1`, parsed). Null for anything that is not one.
  *
- * { bars, playsOn, songBars, cid, sections: [{name, start, bars, shade}], lanes: [{id, label, kind, blocks: [...], chips: [...]}] }
+ * { bars, playsOn, songBars, seconds, cid, sections: [{name, start, bars, shade}], lanes: [{id, label, kind, blocks: [...], chips: [...]}] }
  *   block: {start, bars, label, kind: part|audio|private, section, title}
  *   chip:  {label, call, at: [bar...], bars, title}
  * Each block and chip goes to its lane's row (the view lists them lane by lane); a lane the view does not list is drawn under its
- * id, not dropped. `bars` is the view's song_bars (at least 1): how far the drawing goes.
+ * id, not dropped. `bars` is the view's `extent` (at least 1): how far the drawing goes; `songBars` its `song_bars`, the song's
+ * length (null when it plays on), and `seconds` its `seconds` (null when it plays on or has no tempo).
  */
 export function drawing(view) {
   if (!view || typeof view !== 'object' || !Array.isArray(view.lanes)) return null;
-  const songBars = Math.max(0, num(view.song_bars));
-  const bars = Math.max(1, songBars);
+  const songBars = typeof view.song_bars === 'number' && Number.isFinite(view.song_bars) && view.song_bars > 0 ? view.song_bars : null;
+  const bars = Math.max(1, num(view.extent, songBars || 0));
+  const seconds = typeof view.seconds === 'number' && Number.isFinite(view.seconds) && view.seconds >= 0 ? view.seconds : null;
   const sections = (Array.isArray(view.sections) ? view.sections : [])
     .filter((s) => s && typeof s.name === 'string')
     .map((s, i) => ({ name: s.name, start: num(s.start), bars: num(s.bars), shade: i % 2 }));
@@ -76,23 +91,25 @@ export function drawing(view) {
     if (!at.length) continue;
     const label = typeof c.label === 'string' ? c.label : String(c.call || '');
     const more = at.length > 1 ? ` and ${at.length - 1} more` : '';
+    // a chip that fires within a bar (`every 1/2`) is at a fraction of one: its bar and the beat it lands on
+    const sub = at.some((x) => !Number.isInteger(x));
     laneFor(c.lane).chips.push({
-      label, call: typeof c.call === 'string' ? c.call : '', at, bars: num(c.bars, 0),
-      title: `${label} · bar ${human(Math.floor(at[0]))}${more}`,
+      label, call: typeof c.call === 'string' ? c.call : '', at, bars: num(c.bars, 0), sub,
+      title: `${label} · ${beatWords(at[0])}${more}`,
     });
   }
-  return { bars, playsOn: view.plays_on === true, songBars, cid: typeof view.cid === 'string' ? view.cid : '', sections, lanes };
+  return { bars, playsOn: view.plays_on === true, songBars, seconds, cid: typeof view.cid === 'string' ? view.cid : '', sections, lanes };
 }
 
 /**
- * Where the playhead is, in song bars from 0 (fractional), from the runtime's status() and marks(); null when nothing plays.
- * The whole bar is status's song_bar (from 1; `bar`, from 0, for a program with no song), the fraction marks's `bar` (bars
- * since the run started, fractional: status's beat_in_bar is not filled by every source). A song that ends is held to its
- * length; one that plays on wraps on the drawing's window.
+ * Where the song is, in bars from 0 (fractional), as the runtime's status() and marks() say; null when nothing plays. The whole
+ * bar is status's song_bar (from 1; `bar`, from 0, for a program with no song), the fraction marks's `bar` (bars since the run
+ * started, fractional: status's beat_in_bar is not filled by every source). Where the playhead is drawn for it (a song held to
+ * its length, a program that plays on round its drawing) is the engine's: BeatscriptTimeline.playhead.
  */
-export function playheadBar(status, model, marks) {
+export function songPosition(status, marks) {
   const st = status || {};
-  if (!st.running || !model) return null;
+  if (!st.running) return null;
   const mb = marks && typeof marks.bar === 'number' && Number.isFinite(marks.bar) ? marks.bar : null;
   const frac = mb != null ? mb - Math.floor(mb) : 0;
   let pos;
@@ -100,15 +117,40 @@ export function playheadBar(status, model, marks) {
   else if (typeof st.bar === 'number') pos = st.bar + frac;
   else if (mb != null) pos = mb;
   else return null;
-  if (!Number.isFinite(pos) || pos < 0) return 0;
-  if (model.playsOn) return pos % model.bars;
-  return Math.min(pos, model.bars);
+  return Number.isFinite(pos) && pos > 0 ? pos : 0;
 }
 
-/** Which drawn section band (index into model.sections) the bar is under, or -1. */
-export function sectionAt(model, bar) {
-  if (!model || bar == null) return -1;
-  return model.sections.findIndex((s) => bar >= s.start && bar < s.start + s.bars);
+/** The words for a bar (from 0) and the section it is in, as people read them: `bar 13 · build`. */
+export function whereLabel(bar, section) {
+  const b = Math.floor(num(bar)) + 1;
+  return `bar ${b}${typeof section === 'string' && section ? ` · ${section}` : ''}`;
+}
+
+/** The note over the lanes past the end of a render that holds only `bars` of `songBars` bars (null when it holds them all). */
+export function renderCutNote(bars, songBars) {
+  const b = Math.floor(num(bars));
+  return b > 0 && num(songBars) > b ? `The render covers bars 1–${b}: the shaded bars after it are not in it.` : null;
+}
+
+/**
+ * What the page says when a still tap lands on the lanes and cannot seek, or null when it can (or there is nothing to say).
+ * {text, action: 'render' | 'play' | null}: an action is a button beside the words. `s`: {pref (the source chosen: auto,
+ * engine, stream, render), canRender (this program can be rendered here), rendering (a render of it is on its way), playing
+ * (something sounds), render (a render plays), same (what plays is the drawn program), bar (the tapped bar, from 0),
+ * renderedBars (the bars a render that plays holds)}.
+ */
+export function seekHint(s) {
+  const o = s || {};
+  if (o.render && o.same && num(o.renderedBars) > 0 && num(o.bar) >= num(o.renderedBars)) {
+    return { text: `The render stops at bar ${Math.floor(num(o.renderedBars))}: tap a bar before it.`, action: null };
+  }
+  if (o.render && o.same) return null;
+  if (o.canRender === false) return { text: 'Seeking a bar needs the Render source, which can’t play this program here.', action: null };
+  if (o.rendering) return { text: 'The render is on its way: a tap seeks once it plays.', action: null };
+  if (o.render) return { text: 'What plays is another program: play this one to seek in it.', action: 'play' };
+  if (o.pref !== 'render') return { text: 'Seeking a bar needs the Render source.', action: 'render' };
+  if (o.playing) return { text: 'This is not playing from its render: play it again to seek.', action: 'play' };
+  return { text: 'Press Play: a tap then seeks the render.', action: 'play' };
 }
 
 /** css px per bar: the lanes fill the width they have, down to MIN_BAR_PX a bar, past which they scroll sideways. */
@@ -149,14 +191,15 @@ export function followScroll(x, scroll, view, content) {
 
 /**
  * How the Timeline is laid out on this screen. Desktop (a fine pointer, or a wide screen): 'full', as it always was. A phone
- * (coarse pointer and a narrow side under 600 css px) in landscape: 'full'; in portrait: 'compact' (a compact fallback with
- * the "Rotate for timeline" hint over it).
+ * (coarse pointer and a narrow side under 600 css px) in portrait: 'compact' (a compact fallback with the "Rotate for
+ * timeline" hint over it). A screen on its side shorter than SHORT_PX (a phone in landscape, a squat window): 'short', the
+ * full labels over thin lanes, so more of them fit under the header.
  */
 export function timelineLayout({ width, height, coarse }) {
   const w = num(width), hgt = num(height);
   const phone = !!coarse && Math.min(w, hgt) < 600;
-  if (!phone) return 'full';
-  return hgt > w ? 'compact' : 'full';
+  if (phone && hgt > w) return 'compact';
+  return w >= hgt && hgt > 0 && hgt < SHORT_PX ? 'short' : 'full';
 }
 
 /**

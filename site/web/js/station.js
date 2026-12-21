@@ -27,7 +27,7 @@ import { createEngine } from './engine.js';
 import { Driver, EngineSource } from './driver.js';
 import { PresenceTracker, pauseReason, pauseMessage, playBars } from './queue-model.js';
 import { SessionLink } from './session.js';
-import { renderPlan, statusAt } from './render-model.js';
+import { renderPlan, statusAt, clockSeconds, RENDER_LIMITS } from './render-model.js';
 import {
   RenderTracker, playlistRows, playSource, renderLabel, fmtTime, nameOf, genreOf, tempoOf, keyOf, totalTime, renderToStart,
   moveItem, removeItem, parseAdd, PLAYBACK_MODES, trackTitle, segueTitle, trackForm,
@@ -405,10 +405,30 @@ class Radio {
     let rep = null;
     try { rep = this.beatscript ? this.beatscript.check(text) : null; } catch { rep = null; }
     if (rep && cid) {
-      const plan = renderPlan(rep);
+      const plan = this.planOf(text, rep);
       this.learn(cid, text, { report: rep, seconds: plan.seconds, bpm: rep.tempo || m.bpm, plan });
     }
     return rep;
+  }
+
+  /**
+   * One pass of a program on its tempo map (render-model.js renderPlan, through the engine's BeatscriptTimeline: the server's
+   * render is timed on it too): its length, and the clock the position line and the queue's minutes read. A module without
+   * the tempo map: the program's first tempo, as before.
+   */
+  planOf(text, rep) {
+    const bs = this.beatscript;
+    let tl = null;
+    try { tl = bs && bs.newTimeline && typeof text === 'string' ? bs.newTimeline(text) : null; } catch { tl = null; }
+    if (!tl) return renderPlan(rep);
+    try {
+      const v = tl.view();
+      return renderPlan(rep, RENDER_LIMITS, (b) => tl.barSeconds(b), typeof v.tempo === 'number' ? v.tempo : null);
+    } catch {
+      return renderPlan(rep);
+    } finally {
+      tl.free();
+    }
   }
 
   /** Render mode: start the render (while someone listens) and wait for it; failed or too long: the item plays live. */
@@ -524,8 +544,11 @@ class Radio {
     // a live item is watched until the engine plays it (watchLive)
     this.liveWatch = p.source === 'render' ? null : { key: d.key, since: Date.now(), heard: false, tries: 0 };
     const rep = p.report || {};
-    this.target = d.kind === 'queue' ? playBars(d.item, rep) : playBars(null, rep);
-    this.plan_ = renderPlan(rep);
+    const known = d.cid && this.meta.get(d.cid);
+    this.plan_ = (known && known.plan) || this.planOf(p.text, rep);
+    const clock = this.plan_.clock;
+    const secondsAt = clock ? (b) => clockSeconds(clock, b) : null;
+    this.target = d.kind === 'queue' ? playBars(d.item, rep, secondsAt) : playBars(null, rep, secondsAt);
     this.banner(null);
     this.render();
   }
@@ -702,7 +725,9 @@ class Radio {
       // engine was asked: installing a program's nets takes a moment before its bar 0 sounds
       const songBar = st.song_bar ?? bar + 1;
       const inBar = Number.isFinite(g.beat) && g.beat > 0 ? (g.beat % 4) : 0;
-      this.pos = { elapsed: Math.max(0, ((songBar - 1) * 4 + inBar) * 60 / bpm), total: this.handoff.bridging ? null : (this.plan_ && this.plan_.seconds), section: st.section || '', sectionBar: st.section_bar, sectionBars: st.section_bars, songBar: st.song_bar ?? bar + 1, bpm };
+      const at = songBar - 1 + inBar / 4;
+      const elapsed = this.plan_ && this.plan_.clock ? clockSeconds(this.plan_.clock, at) : (at * 240) / bpm;
+      this.pos = { elapsed: Math.max(0, elapsed), total: this.handoff.bridging ? null : (this.plan_ && this.plan_.seconds), section: st.section || '', sectionBar: st.section_bar, sectionBars: st.section_bars, songBar: st.song_bar ?? bar + 1, bpm };
       this.marks = f.marks;
     }
     this.handoff.frame({ bar });

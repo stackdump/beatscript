@@ -31,14 +31,18 @@ export const FEATURES = Object.freeze({
   ls: ['BeatscriptLs', false],
   /** a program's spoken samples (`from say`); without it the page plays a program without them */
   speech: ['beatscript_speech', false],
-  /** the Timeline's view (djlive::view); without it the Timeline says to reload */
+  /** the Timeline's view (djlive::view) */
   timelineView: ['beatscript_timeline_view', false],
   /** the Timeline's ruler step at a bar's width */
   rulerStep: ['beatscript_ruler_step', false],
-  /** the bar a tap on the Timeline lands on; without it (or barSeconds) a tap does not seek */
+  /** the bar a tap on the Timeline lands on */
   snapBar: ['beatscript_snap_bar', false],
-  /** the seconds a bar starts at, through the program's tempo: where a tap seeks a render to */
+  /** the seconds a bar starts at, through the program's tempo map */
   barSeconds: ['beatscript_bar_seconds', false],
+  /** one program's Timeline, checked once: its view, the section under a bar, the playhead, a tap's bar and the tempo map
+   * (every bar-to-second the page works out: the render's clock, the time line, a seek); without it the Timeline says to
+   * reload and a render is timed at the program's first tempo */
+  newTimeline: ['BeatscriptTimeline', false],
 });
 
 /** Each export's name before the rename (btw -> beatscript): read when the new name is not there. */
@@ -120,6 +124,7 @@ export function makeFacade(mod, wasmUrl = null) {
   const rulerStep = f('beatscript_ruler_step');
   const snapBar = f('beatscript_snap_bar');
   const barSeconds = f('beatscript_bar_seconds');
+  const Timeline = f('BeatscriptTimeline');
   const Run = f('BeatscriptRun');
   const Ls = f('BeatscriptLs');
   let lastText = null;
@@ -152,6 +157,12 @@ export function makeFacade(mod, wasmUrl = null) {
     snapBar: snapBar ? (bar, songBars) => snapBar(bar, songBars) : null,
     /** Seconds from bar 0 to `bar` through the program's tempo; throws for a text that does not check. */
     barSeconds: barSeconds ? (text, bar) => barSeconds(text, bar) : null,
+    /**
+     * One program's Timeline (BeatscriptTimeline: the text checked once): {json(), view(), sectionAt(bar), playhead(bar),
+     * snapBar(bar), barSeconds(bar), free(), freed}. Bars are from 0; sectionAt is an index into the view's sections, -1 for none. Throws
+     * `line:col: message` for a text that does not check; null when the module predates it (and in the mock).
+     */
+    newTimeline: Timeline ? (text) => wrapTimeline(new Timeline(text)) : null,
     /** [[start16, end16, class], ...] */
     highlight(text) {
       if (text === lastText) return lastSpans;
@@ -165,6 +176,26 @@ export function makeFacade(mod, wasmUrl = null) {
     /** The language service (BeatscriptLs, crates/beatscriptls) when the module has it; null in the mock or an older module. */
     ls: Ls ? () => new Ls() : null,
   };
+}
+
+function wrapTimeline(raw) {
+  const t = {
+    raw,
+    freed: false,
+    json: () => raw.json(),
+    /** the view, parsed (once) */
+    view: () => t._view || (t._view = JSON.parse(raw.json())),
+    sectionAt: (bar) => raw.section_at(bar),
+    playhead: (bar) => raw.playhead(bar),
+    snapBar: (bar) => raw.snap_bar(bar),
+    barSeconds: (bar) => raw.bar_seconds(bar),
+    free() {
+      if (t.freed) return;
+      t.freed = true;
+      if (raw.free) raw.free();
+    },
+  };
+  return t;
 }
 
 function wrapRun(raw) {
