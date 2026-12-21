@@ -8,6 +8,14 @@ fn json<T: serde::Serialize>(v: &T) -> String {
     serde_json::to_string(v).unwrap_or_else(|e| format!("{{\"error\":{:?}}}", e.to_string()))
 }
 
+/// Runs once as the module is instantiated: a panic is written to the console (console.error, with its message and
+/// place) before it becomes the trap the page sees, "RuntimeError: unreachable". The page's recovery from that trap
+/// (blocks.js `_trapped`) is unchanged; the console now says which panic it was.
+#[wasm_bindgen(start)]
+pub fn start() {
+    console_error_panic_hook::set_once();
+}
+
 #[wasm_bindgen]
 pub fn contract_version() -> u32 {
     CONTRACT_VERSION

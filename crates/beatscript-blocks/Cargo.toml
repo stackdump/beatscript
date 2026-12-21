@@ -28,6 +28,9 @@ uniffi = { version = "0.32", optional = true }
 # A caret, not an exact pin: djweb pins the exact version (=0.2.129, the installed CLI) and this workspace's Cargo.lock follows
 # it, while a crate that links this one as a git dependency (djmobile) keeps its own resolution.
 wasm-bindgen = "0.2.100"
+# A panic logs its message and place to the console before the trap ("RuntimeError: unreachable" says nothing more); wasm.rs
+# start() sets it once per instance.
+console_error_panic_hook = "0.1.7"
 
 [[bin]]
 name = "blocks-codegen"
