@@ -3,6 +3,25 @@
 
 ## Unreleased
 
+### beatscript.app's Timeline draws the engine's view, and a tap seeks a render (2026-12-21)
+- **The Timeline draws `beatscript_timeline_view(text)`** (djlive::view, docs/BEATSCRIPT.md "The timeline view"), the bytes the
+  booth embeds, in place of the check's report worked over in JS. `js/timeline-model.js` no longer reads the program's text: lane
+  labels, how far to draw and the plays-on window, 0-bar blocks, `every N` chips and which samples are private (a regex over the
+  text, before) are the engine's. It keeps the page's own geometry (a bar's width, the ruler's bars, the playhead from the
+  runtime's status, following it, a still tap, the phone's layout). The ruler labels every `beatscript_ruler_step(px)` bars (1, 2,
+  4 ..., at least 32 px apart; it was every 4, 8 or 16). Otherwise it looks and behaves as before. A block's tooltip no longer
+  names its line (the view has no spans), and a spoken sample's clip (say-phonon-140) is no longer drawn as private. A program
+  that imports another, or a stored one, is not drawn yet (the view is checked with nothing to look names up in): it says so.
+- **A still tap on the lanes seeks**, as the booth's Timeline does, while a render of the drawn program plays (the Render
+  source): to the start of the tapped bar (`beatscript_snap_bar`), at the second the new `beatscript_bar_seconds(text, bar)`
+  gives through the program's tempo; forward, the runtime counts on to it; back, a fresh run catches up. A swipe scrolls the
+  lanes, a tap on a label does nothing, and on the engine or the stream a tap does nothing: the runtime cannot start from a bar
+  yet (that is the debugger design's virtual program clock, docs/design/BEATSCRIPT-DEBUGGER.md §4.2).
+- Tests: site/test/unit.mjs (the drawing of a view; the geometry; the module's view equals the engine's goldens byte for byte;
+  every example's view against its check; bar seconds against the check's length) and site/test/timeline-browser.mjs (the
+  view's bytes and sha256, the ruler's step, a tap that seeks forward and back on a render, a swipe and a label that do not, no
+  seek on the engine). No program's text, CID, nets or audio change.
+
 ### `beatscript render` follows the tempo: a section's `tempo 60`, a ramp, an `at bar N: tempo` (2026-12-21)
 - **The bug** (found 2026-12-20): the CLI render clocked the whole song at the program's first tempo. A section's `tempo 60` did
   slow the engine (its nets carry the tempo), but every beat the CLI placed in time (the render's length, `--from-bar`, each

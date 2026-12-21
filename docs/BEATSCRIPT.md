@@ -1932,7 +1932,10 @@ far as the furthest thing it places, else 16 bars, and a part that plays the who
 it fires on: an `every N` repeats to the end of its section's play (else the drawing's), at most 64 times. A block is `private`
 when its sample is `restricted-private`, or the program is restricted and declares no such sample; its label is then
 `NAME · private` and nothing more. Absent values are `null`, never NaN. `beatscript_ruler_step(px_per_bar)` is the bar ruler's
-label step (1, 2, 4 ... 64 bars, labels at least 32 px apart) and `beatscript_snap_bar(bar, song_bars)` the bar a tap lands on.
+label step (1, 2, 4 ... 64 bars, labels at least 32 px apart), `beatscript_snap_bar(bar, song_bars)` the bar a tap lands on, and
+`beatscript_bar_seconds(text, bar)` the second that bar starts at, through the program's tempo (a section's own, a curve; 120
+before the first). beatscript.app's Timeline draws this view; a tap on it seeks a render of the program (the Render source) to
+that second. The engine and the stream cannot start from a bar, so there a tap does nothing.
 
 ## Audio on a deck
 

@@ -31,6 +31,14 @@ export const FEATURES = Object.freeze({
   ls: ['BeatscriptLs', false],
   /** a program's spoken samples (`from say`); without it the page plays a program without them */
   speech: ['beatscript_speech', false],
+  /** the Timeline's view (djlive::view); without it the Timeline says to reload */
+  timelineView: ['beatscript_timeline_view', false],
+  /** the Timeline's ruler step at a bar's width */
+  rulerStep: ['beatscript_ruler_step', false],
+  /** the bar a tap on the Timeline lands on; without it (or barSeconds) a tap does not seek */
+  snapBar: ['beatscript_snap_bar', false],
+  /** the seconds a bar starts at, through the program's tempo: where a tap seeks a render to */
+  barSeconds: ['beatscript_bar_seconds', false],
 });
 
 /** Each export's name before the rename (btw -> beatscript): read when the new name is not there. */
@@ -108,6 +116,10 @@ export function makeFacade(mod, wasmUrl = null) {
   const station = f('beatscript_station');
   const speech = f('beatscript_speech');
   const highlight = f('beatscript_highlight');
+  const timelineView = f('beatscript_timeline_view');
+  const rulerStep = f('beatscript_ruler_step');
+  const snapBar = f('beatscript_snap_bar');
+  const barSeconds = f('beatscript_bar_seconds');
   const Run = f('BeatscriptRun');
   const Ls = f('BeatscriptLs');
   let lastText = null;
@@ -132,6 +144,14 @@ export function makeFacade(mod, wasmUrl = null) {
     station: station ? (req) => j(station(JSON.stringify(req || {}))) : null,
     /** A program's spoken samples, as JSON text ({ok, clips:[{name,text,voice,voice_id,voice_sha256,seed}]}); null when the module predates them. */
     speech: speech ? (text) => speech(text) : null,
+    /** The Timeline's view of a program, as JSON text (`beatscript.timeline-view/1`, the bytes the booth embeds); throws `line:col: message` for a text that does not check. null when the module predates it (and in the mock). */
+    timelineView: timelineView ? (text) => timelineView(text) : null,
+    /** The ruler's label step (1, 2, 4 ... 64 bars) at `px` css px a bar. */
+    rulerStep: rulerStep ? (px) => rulerStep(px) : null,
+    /** The bar (from 0) a tap at `bar` (fractional) lands on, within a song of `songBars` bars. */
+    snapBar: snapBar ? (bar, songBars) => snapBar(bar, songBars) : null,
+    /** Seconds from bar 0 to `bar` through the program's tempo; throws for a text that does not check. */
+    barSeconds: barSeconds ? (text, bar) => barSeconds(text, bar) : null,
     /** [[start16, end16, class], ...] */
     highlight(text) {
       if (text === lastText) return lastSpans;

@@ -810,6 +810,7 @@ html.blk-sheet-open, html.blk-sheet-open body { overscroll-behavior: none; }
 .tl-chip.rep { width: 4px; padding: 0; opacity: .4; }
 .tl-ph { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--tl-part); z-index: 4; pointer-events: none; will-change: transform; }
 .tl-ph[hidden] { display: none; }
+.tl[data-seek="on"] .tl-track { cursor: pointer; }
 .tl-note { flex: none; margin: 8px 10px 0; padding: 6px 10px; border-radius: 4px; background: var(--tl-panel); border: 1px solid #2a2e38; color: #dbe0e6; font-size: 12.5px; }
 .tl-note[hidden] { display: none; }
 .tl-empty { padding: 16px 12px; color: var(--tl-dim); }

@@ -3333,7 +3333,7 @@ test('rename: djweb exports only the new names, and each had an old one the faca
     assert.ok(now && names.includes(now), `${old} is ${now}, which djweb exports`);
   }
   // an export added after the rename has no old name (the legacy shim's tab predates it)
-  const AFTER_RENAME = ['beatscript_speech', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar'];
+  const AFTER_RENAME = ['beatscript_speech', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds'];
   for (const n of names) assert.ok(LEGACY[n] || AFTER_RENAME.includes(n), `${n} has its old name in LEGACY`);
 });
 
@@ -3349,9 +3349,12 @@ test('wasm facade: every feature the page looks for is found in the module djweb
   for (const k of ['know', 'generate', 'ls']) assert.equal(typeof facade2[k], 'function', `${k} is on`);
   assert.equal(typeof facade2.station, 'function');
   // the module of the release before, under its old names: the same features
-  // (less spoken samples, added after the rename: an old module has no beatscript_speech, and the page plays without them)
+  // (less those added after the rename: an old module has no beatscript_speech, and the page plays without them; nor the
+  // Timeline's view, and the Timeline says to reload)
+  const added = ['speech', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds'];
   const old = Object.fromEntries(names.filter((n) => LEGACY[n]).map((n) => [LEGACY[n], stub[n]]));
-  assert.deepEqual(featuresOf(old).found, f.found.filter((k) => k !== 'speech'));
+  assert.deepEqual(featuresOf(old).found, f.found.filter((k) => !added.includes(k)));
+  for (const k of added) assert.equal(FEATURES[k][1], false, `${k} is optional: a module from before it still loads`);
   assert.equal(exportOf(old, 'beatscript_check'), stub.beatscript_check);
   // a module without a required export is refused, by name, never a page that quietly cannot check
   assert.throws(() => makeFacade({ ...stub, beatscript_check: undefined }), /lacks check \(beatscript_check\)/);
@@ -4856,86 +4859,71 @@ test('top-bar modes: generate and radio are one group with one active tab (compo
   }
 });
 
-// ---- Timeline (js/timeline.js): the read-only view's model from check's `timeline` report -------------------------------------
+// ---- Timeline (js/timeline.js): the engine's view (beatscript_timeline_view) drawn; the page's own geometry -------------------
 {
   const tm = await J('timeline-model.js');
-  // a report as the checker gives it (crates/djlive/src/timeline.rs to_json): two sections, a part lane, an audio lane with a
-  // private sample, a control lane with an `every` chip
+  // a view as the engine gives it (crates/djlive/src/view.rs to_json, `beatscript.timeline-view/1`): two sections, a part lane, an
+  // audio lane with a private sample, a control lane whose `every 2` chip the engine has already spread over its section
   const fixture = () => ({
-    ok: true, song_bars: 16, seconds: 30, restricted: true,
-    sections: [{ name: 'intro', start: 0, bars: 8 }, { name: 'drop', start: 8, bars: 8 }],
-    timeline: {
-      lanes: [
-        { id: 'A.kick', target: 'A', role: 'kick', inst: null, route: null, kind: 'part' },
-        { id: 'B.bass', target: 'B', role: 'bass', inst: 'sub-bass', route: null, kind: 'part' },
-        { id: 'row.vox_a', target: 'row', role: null, inst: null, route: 'vocoder', kind: 'audio' },
-        { id: 'ctl.master', target: 'master', role: null, inst: null, route: null, kind: 'control' },
-      ],
-      blocks: [
-        { lane: 'A.kick', section: 'intro', play: 0, start: 0, bars: 8, line: 4, col: 3, text: 'kick x ~ x ~', params: {}, placed: false },
-        { lane: 'A.kick', section: 'drop', play: 1, start: 8, bars: 8, line: 7, col: 3, let: 'four(kk)', params: {}, placed: false },
-        { lane: 'B.bass', section: 'drop', play: 1, start: 8, bars: 8, line: 8, col: 3, text: 'bass a2 e2', params: {}, placed: false },
-        { lane: 'row.vox_a', section: 'drop', play: 1, start: 8, bars: 8, line: 9, col: 3, text: 'row: clip vox_a', sample: 'vox_a', params: {}, placed: true },
-        { lane: 'row.pad', section: 'intro', play: 0, start: 0, bars: 4, line: 5, col: 3, text: 'row: clip pad', sample: 'pad', params: {}, placed: true },
-      ],
-      chips: [{ lane: 'ctl.master', section: 'drop', play: 1, start: 8, every: 2, line: 10, col: 3, text: 'master: filter lp 800', call: 'filter' }],
-    },
+    schema: 'beatscript.timeline-view/1', cid: 'zFixture', version: 2, tempo: 128, song_bars: 16, plays_on: false, loops: false,
+    sections: [{ name: 'intro', play: 0, start: 0, bars: 8 }, { name: 'drop', play: 1, start: 8, bars: 8 }],
+    lanes: [
+      { id: 'A.kick', kind: 'part', label: 'A · kick', target: 'A', role: 'kick', inst: null, route: null },
+      { id: 'B.bass', kind: 'part', label: 'B · bass · sub-bass', target: 'B', role: 'bass', inst: 'sub-bass', route: null },
+      { id: 'row.vox_a', kind: 'audio', label: 'row · → vocoder', target: 'row', role: null, inst: null, route: 'vocoder' },
+      { id: 'ctl.master', kind: 'control', label: 'master', target: 'master', role: null, inst: null, route: null },
+    ],
+    blocks: [
+      { lane: 'A.kick', section: 'intro', play: 0, start: 0, bars: 8, label: 'kick x ~ x ~', private: false },
+      { lane: 'A.kick', section: 'drop', play: 1, start: 8, bars: 8, label: 'four(kk)', private: false },
+      { lane: 'B.bass', section: 'drop', play: 1, start: 8, bars: 8, label: 'bass a2 e2', private: false },
+      { lane: 'row.vox_a', section: 'drop', play: 1, start: 8, bars: 8, label: 'vox_a · private', private: true },
+      { lane: 'row.pad', section: 'intro', play: 0, start: 0, bars: 4, label: 'row: clip pad', private: false },
+    ],
+    chips: [{ lane: 'ctl.master', call: 'filter', label: 'master: filter lp 800', at: [8, 10, 12, 14], bars: null }],
   });
-  const TEXT = 'use restricted\nsample vox_a from "sha256:9f2c" license restricted-private else bright-pluck\nloop pad from "sha256:aa" license cc0\n';
 
-  test('timeline-model: lanes, labels and blocks from the report; a private sample is a labelled placeholder', () => {
-    const m = tm.timelineModel(fixture(), TEXT);
+  test('timeline-model: the drawing is the engine\'s view, lane by lane; nothing in it is worked out again', () => {
+    const m = tm.drawing(fixture());
     assert.equal(m.bars, 16);
+    assert.equal(m.songBars, 16);
     assert.equal(m.playsOn, false);
+    assert.equal(m.cid, 'zFixture');
     assert.deepEqual(m.sections.map((s) => [s.name, s.start, s.bars, s.shade]), [['intro', 0, 8, 0], ['drop', 8, 8, 1]]);
-    assert.deepEqual(m.lanes.map((l) => l.label), ['A · kick', 'B · bass · sub-bass', 'row · → vocoder', 'master', 'row.pad']);
+    // the labels are the engine's, as given (a lane it does not list is drawn under its id, never dropped)
+    assert.deepEqual(m.lanes.map((l) => [l.label, l.kind]), [['A · kick', 'part'], ['B · bass · sub-bass', 'part'], ['row · → vocoder', 'audio'], ['master', 'control'], ['row.pad', 'part']]);
     const kick = m.lanes[0].blocks;
     assert.deepEqual(kick.map((b) => [b.start, b.bars, b.label, b.kind]), [[0, 8, 'kick x ~ x ~', 'part'], [8, 8, 'four(kk)', 'part']]);
+    assert.equal(kick[1].title, 'four(kk) · drop · bars 9–16', 'people read bars from 1');
+    // privacy is the engine's flag: the block is a labelled placeholder, never the sound
     const vox = m.lanes[2].blocks[0];
-    assert.equal(vox.label, 'vox_a · private', 'never the sound: the name and "private"');
     assert.equal(vox.kind, 'private');
-    // a sample declared in the text with an open licence is an audio block, even in a restricted program
-    const pad = m.lanes[4].blocks[0];
-    assert.equal(pad.kind, 'audio');
-    assert.equal(pad.label, 'row: clip pad');
-    assert.match(kick[1].title, /four\(kk\) · drop · bars 9–16 \(line 7\)/);
-  });
-
-  test('timeline-model: a sample whose declaration is not in the text of a restricted program is drawn as private', () => {
-    const m = tm.timelineModel(fixture(), 'use restricted\n');
-    assert.equal(m.lanes[2].blocks[0].kind, 'private');
-    assert.equal(m.lanes[4].blocks[0].kind, 'private');
-    // an open program with no declaration: an audio block
-    const r = fixture(); r.restricted = false;
-    assert.equal(tm.timelineModel(r, '').lanes[4].blocks[0].kind, 'audio');
-    assert.deepEqual([...tm.privateAssets(TEXT)], ['vox_a']);
-    // no licence tag is a local file's default, restricted-private (assets.rs); `restricted` / `private` are its other spellings
-    assert.deepEqual([...tm.privateAssets('sample a from "~/a.wav" else bright-pluck\nloop b from "sha256:1" license private\nsample c from "sha256:2" license cc-by\n')].sort(), ['a', 'b']);
-    assert.deepEqual([...tm.declaredAssets(TEXT)].sort(), ['pad', 'vox_a']);
-  });
-
-  test('timeline-model: chips repeat every N bars to the end of their section, capped', () => {
-    const m = tm.timelineModel(fixture(), TEXT);
+    assert.equal(vox.label, 'vox_a · private');
+    // a chip is drawn at every bar the engine lists, and no other
     const c = m.lanes[3].chips[0];
     assert.deepEqual(c.at, [8, 10, 12, 14]);
     assert.equal(c.call, 'filter');
-    const r = fixture(); r.song_bars = 4096; r.sections = []; r.timeline.chips[0].every = 1;
-    assert.equal(tm.timelineModel(r, TEXT).lanes[3].chips[0].at.length, tm.MAX_REPEATS);
+    assert.equal(c.bars, 0);
+    assert.equal(c.title, 'master: filter lp 800 · bar 9 and 3 more');
+    // an audio lane's open sample is an audio block
+    const v = fixture(); v.blocks[3].private = false; v.blocks[3].label = 'vox_a';
+    assert.equal(tm.drawing(v).lanes[2].blocks[0].kind, 'audio');
   });
 
-  test('timeline-model: a program that plays on fills the window, and its playhead wraps', () => {
-    const r = { ok: true, song_bars: 0, sections: [], timeline: { lanes: [{ id: 'A.kick', target: 'A', role: 'kick', kind: 'part' }], blocks: [{ lane: 'A.kick', section: '', play: 0, start: 0, bars: 0, text: 'kick x' }], chips: [] } };
-    const m = tm.timelineModel(r, '');
+  test('timeline-model: a program that plays on is drawn in the engine\'s window, and its playhead wraps on it', () => {
+    const v = { schema: 'beatscript.timeline-view/1', cid: 'z', version: 2, tempo: null, song_bars: 16, plays_on: true, loops: false, sections: [], lanes: [{ id: 'A.kick', kind: 'part', label: 'A · kick' }], blocks: [{ lane: 'A.kick', section: '', play: 0, start: 0, bars: 16, label: 'kick x', private: false }], chips: [] };
+    const m = tm.drawing(v);
     assert.equal(m.playsOn, true);
-    assert.equal(m.bars, tm.PLAYS_ON_BARS);
-    assert.equal(m.lanes[0].blocks[0].bars, tm.PLAYS_ON_BARS, 'a 0-bar block plays the whole song: it fills the window');
-    assert.equal(tm.PLAYS_ON_BARS, 16, 'the iPad\'s and the Android app\'s window');
+    assert.equal(m.bars, 16);
+    assert.equal(m.lanes[0].blocks[0].bars, 16);
     assert.equal(tm.playheadBar({ running: true, bar: 18 }, m, { bar: 18.5 }), 2.5, 'wraps on the window');
     assert.equal(tm.playheadBar({ running: true, bar: 5 }, m, { bar: 5.25 }), 5.25);
+    // a view of no bars still draws one
+    assert.equal(tm.drawing({ ...v, song_bars: 0, plays_on: false }).bars, 1);
   });
 
   test('timeline-model: the playhead from status (song_bar from 1) and marks (the fraction); none when nothing plays', () => {
-    const m = tm.timelineModel(fixture(), TEXT);
+    const m = tm.drawing(fixture());
     assert.equal(tm.playheadBar(null, m), null);
     assert.equal(tm.playheadBar({ running: false, song_bar: 3 }, m), null);
     assert.equal(tm.playheadBar({ running: true, song_bar: 1 }, m, { bar: 0 }), 0);
@@ -4949,16 +4937,43 @@ test('top-bar modes: generate and radio are one group with one active tab (compo
     assert.equal(tm.sectionAt(m, null), -1);
   });
 
-  test('timeline-model: no timeline in the report (an older module, or a text that does not check): null', () => {
-    assert.equal(tm.timelineModel(null, ''), null);
-    assert.equal(tm.timelineModel({ ok: true, song_bars: 8 }, ''), null);
-    const r = fixture(); delete r.timeline.blocks; delete r.timeline.chips;
-    assert.equal(tm.timelineModel(r, '').lanes.length, 4, 'lanes with nothing placed still draw');
+  test('timeline-model: anything that is not a view draws nothing (the page says why instead)', () => {
+    assert.equal(tm.drawing(null), null);
+    assert.equal(tm.drawing({ ok: true, song_bars: 8 }), null, 'a check report is not a view');
+    const v = fixture(); delete v.blocks; delete v.chips;
+    assert.equal(tm.drawing(v).lanes.length, 4, 'lanes with nothing placed still draw');
+    const w = fixture(); w.chips[0].at = []; w.blocks[0].start = NaN;
+    const m = tm.drawing(w);
+    assert.equal(m.lanes[3].chips.length, 0, 'a chip with no bar is not drawn');
+    assert.equal(m.lanes[0].blocks[0].start, 0, 'never NaN in a style');
   });
 
-  test('timeline-model: bar width, follow scroll, the phone layout and the orientation lock', () => {
+  test('timeline-model: what moved into the engine is gone from the page (one source: the engine parses and decides)', () => {
+    for (const gone of ['timelineModel', 'privateAssets', 'declaredAssets', 'laneLabel', 'isPrivateBlock', 'blockLabel', 'PLAYS_ON_BARS', 'MAX_REPEATS']) {
+      assert.equal(tm[gone], undefined, `${gone} is the engine's now (djlive::view)`);
+    }
+    // neither file reads the program's text or the check's report to draw: the view is the engine's, of the text
+    for (const f of ['timeline-model.js', 'timeline.js']) {
+      // (the code, not its comments, which name the view's schema)
+      const src = fs.readFileSync(path.join(web, 'js', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      assert.doesNotMatch(src, /\.timeline\b|matchAll|license|\.check\(/, `${f} draws only the engine's view`);
+    }
+  });
+
+  test('timeline-model: bar width, ruler bars, a still tap, follow scroll, the phone layout and the orientation lock', () => {
     assert.equal(tm.barPx(16, 800), 50);
     assert.equal(tm.barPx(1000, 800), tm.MIN_BAR_PX, 'a long song scrolls sideways instead of squeezing');
+    assert.deepEqual(tm.rulerBars(16, 4), [0, 4, 8, 12, 16]);
+    assert.deepEqual(tm.rulerBars(5, 2), [0, 2, 4]);
+    assert.deepEqual(tm.rulerBars(3, 0), [0, 1, 2, 3], 'a step that is no number is 1');
+    assert.equal(tm.barAtX(125, 50), 2.5);
+    assert.equal(tm.barAtX(-1, 50), null, 'left of the lanes (the labels)');
+    assert.equal(tm.barAtX(10, 0), null);
+    assert.equal(tm.barAtX(NaN, 50), null);
+    assert.equal(tm.isTap({ dx: 3, dy: 4, ms: 120 }), true);
+    assert.equal(tm.isTap({ dx: 30, dy: 0, ms: 120 }), false, 'a drag is not a tap');
+    assert.equal(tm.isTap({ dx: 0, dy: 0, ms: 120, scrolled: 40 }), false, 'the lanes scrolled under it: a swipe');
+    assert.equal(tm.isTap({ dx: 0, dy: 0, ms: 2000 }), false, 'a long press is not a tap');
     assert.equal(tm.followScroll(100, 0, 400, 2000), 0, 'inside the view: no move');
     assert.equal(tm.followScroll(390, 0, 400, 2000), 290, 'past the right edge: a quarter in');
     assert.equal(tm.followScroll(1990, 0, 400, 2000), 1600, 'never past the end');
@@ -4976,20 +4991,68 @@ test('top-bar modes: generate and radio are one group with one active tab (compo
     assert.equal(tm.shouldLockLandscape({ phone: true, standalone: true, fullscreen: false, canLock: false }), false);
   });
 
-  test('timeline-model: every shipped example draws from the checker it runs on', { skip: !realWasm && 'needs the built wasm (site/web/wasm)' }, () => {
+  const needsWasm = !realWasm && 'needs the built wasm (site/web/wasm)';
+
+  test('timeline view: every shipped example draws from the module, the check\'s program to the bar', { skip: needsWasm }, () => {
     const dir = path.join(here, '..', 'examples');
+    let drawn = 0;
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.beatscript'))) {
       const text = fs.readFileSync(path.join(dir, f), 'utf8');
       const r = facade.check(text);
       if (!r.ok) continue;
-      assert.ok(r.timeline, `${f}: the report has a timeline`);
-      const m = tm.timelineModel(r, text);
+      const json = facade.timelineView(text);
+      const v = JSON.parse(json);
+      assert.equal(v.schema, 'beatscript.timeline-view/1', f);
+      assert.equal(v.cid, r.cid, `${f}: the view is of the program check names`);
+      const m = tm.drawing(v);
       assert.ok(m && m.bars >= 1, f);
+      if (r.song_bars > 0) assert.equal(m.bars, r.song_bars, `${f}: the drawing is the song`);
+      assert.deepEqual(v.sections.map((s) => s.name), r.sections.map((s) => s.name), `${f}: the check's sections, in order`);
+      assert.equal(v.lanes.length, r.timeline.lanes.length, `${f}: a lane for each of the check's`);
+      assert.equal(v.blocks.length, r.timeline.blocks.length, `${f}: a block for each of the check's`);
       for (const l of m.lanes) for (const b of l.blocks) {
         assert.ok(b.start >= 0 && b.bars > 0 && b.start + b.bars <= m.bars + 1e-9, `${f}: ${l.id} block inside the drawing`);
         assert.ok(b.label, `${f}: ${l.id} block has words`);
       }
-      if (r.song_bars > 0) assert.equal(m.bars, Math.max(r.song_bars, m.bars));
+      // the same program reformatted is the same view, byte for byte (it is a function of the CID)
+      const canon = r.canonical;
+      assert.equal(facade.timelineView(canon), json, `${f}: the canonical text draws the same bytes`);
+      drawn++;
+    }
+    assert.ok(drawn >= 10, `${drawn} examples drawn`);
+  });
+
+  test('timeline view: the module answers the engine\'s goldens byte for byte (crates/djlive/tests/fixtures/view)', { skip: needsWasm }, () => {
+    const repoRoot = path.join(here, '..', '..');
+    for (const [name, rel] of [['placed', 'examples/beatscript/placed.beatscript'], ['audio-stems', 'examples/beatscript/audio-stems.beatscript'], ['acid-chant', 'crates/beatscript-api/tests/timeline/acid-chant.bs']]) {
+      const want = fs.readFileSync(path.join(repoRoot, 'crates', 'djlive', 'tests', 'fixtures', 'view', `${name}.json`), 'utf8').replace(/\n$/, '');
+      assert.equal(facade.timelineView(fs.readFileSync(path.join(repoRoot, rel), 'utf8')), want, name);
+    }
+  });
+
+  test('timeline view: a text that does not check throws its first error; the ruler, the tap and the seek are the engine\'s', { skip: needsWasm }, () => {
+    assert.throws(() => facade.timelineView('deck A: kick x ~ x ~\ndeck Q: nonsense ((\n'), /^Error: 2:\d+: /);
+    assert.equal(facade.rulerStep(9), 4);
+    assert.equal(facade.rulerStep(32), 1);
+    assert.equal(facade.rulerStep(0), 64);
+    assert.equal(facade.rulerStep(NaN), 64);
+    assert.equal(facade.snapBar(46.5, 48), 46);
+    assert.equal(facade.snapBar(99, 48), 47);
+    assert.equal(facade.snapBar(-2, 48), 0);
+    assert.equal(facade.snapBar(NaN, 48), 0);
+    // a tap seeks a render to its bar's second: four beats a bar at the tempo, a section's own tempo included
+    const slow = 'tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad\n';
+    assert.equal(facade.barSeconds(slow, 4), 8);
+    assert.equal(facade.barSeconds(slow, 5), 12);
+    assert.equal(facade.barSeconds(slow, 0), 0);
+    assert.throws(() => facade.barSeconds('deck Q: nonsense ((\n', 1), /^Error: 1:/);
+    // the end of every shipped example is the check's length: a tap and the render agree on where a bar is
+    const dir = path.join(here, '..', 'examples');
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.beatscript'))) {
+      const text = fs.readFileSync(path.join(dir, f), 'utf8');
+      const r = facade.check(text);
+      if (!r.ok || !(r.seconds > 0) || !(r.song_bars > 0) || r.ends) continue;
+      assert.ok(Math.abs(facade.barSeconds(text, r.song_bars) - r.seconds) < 0.002, `${f}: bar ${r.song_bars} is ${r.seconds} s`);
     }
   });
 }

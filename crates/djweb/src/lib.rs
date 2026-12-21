@@ -156,6 +156,32 @@ pub fn beatscript_snap_bar(bar: f64, song_bars: u32) -> u32 {
     djlive::view::snap_bar(bar, song_bars)
 }
 
+/// Seconds from the song's bar 0 to `bar` (from 0, fractional) through the program's tempo map (a curve, a section's own tempo;
+/// 120 before its first tempo, as the render plays it): where a tap on the Timeline seeks a render of the program to. A bar that
+/// is not finite, or at or before 0: 0. A text that does not check throws its first error (`line:col: message`).
+#[wasm_bindgen]
+pub fn beatscript_bar_seconds(text: &str, bar: f64) -> Result<f64, JsError> {
+    init();
+    // a `gen@` call resolves here as it does in beatscript_timeline_view
+    beatscript_api::generate::install();
+    bar_seconds(text, bar).map_err(|e| JsError::new(&e))
+}
+
+fn bar_seconds(text: &str, bar: f64) -> Result<f64, String> {
+    let chk = djlive::check(text);
+    match chk.compiled {
+        Some(c) if bar.is_finite() => Ok(c.tempo_map().seconds_at_f(bar)),
+        Some(_) => Ok(0.0),
+        None => Err(match chk.diagnostics.iter().find(|d| d.is_error()) {
+            Some(d) => {
+                let (line, col, _) = d.position(text);
+                format!("{line}:{col}: {}", d.message)
+            }
+            None => "the program does not check".into(),
+        }),
+    }
+}
+
 /// The compact grammar, generated from docs/BEATSCRIPT.md (markdown).
 #[wasm_bindgen]
 pub fn beatscript_cheatsheet() -> String {
@@ -355,6 +381,25 @@ mod tests {
         }
         assert_eq!(crate::beatscript_ruler_step(9.0), djlive::view::ruler_step(9.0));
         assert_eq!(crate::beatscript_snap_bar(7.9, 8), 7);
+    }
+
+    /// Where a tap seeks a render to: the tempo map's seconds at the bar (4 beats a bar), a section's own tempo included; nothing
+    /// before bar 0, and a text that does not check says its first error.
+    #[test]
+    fn bar_seconds_is_the_tempo_maps() {
+        let text = "tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad\n";
+        let at = |bar: f64| crate::bar_seconds(text, bar).expect("it checks");
+        assert_eq!(at(0.0), 0.0);
+        assert_eq!(at(1.0), 2.0, "a bar of 4 beats at 120 is 2 s");
+        assert_eq!(at(4.0), 8.0);
+        assert_eq!(at(5.0), 12.0, "the ballad section's bar at 60 is 4 s");
+        assert_eq!(at(-3.0), 0.0);
+        assert_eq!(at(f64::NAN), 0.0);
+        assert_eq!(at(f64::INFINITY), 0.0);
+        let c = djlive::check(text).compiled.expect("it checks");
+        assert_eq!(at(6.5), c.tempo_map().seconds_at_f(6.5));
+        let err = crate::bar_seconds("deck A: kick x ~ x ~\ndeck Q: nonsense ((\n", 1.0).unwrap_err();
+        assert!(err.starts_with("2:"), "{err}");
     }
 
     #[test]
