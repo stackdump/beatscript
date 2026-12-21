@@ -19,7 +19,7 @@ import { prefGet, prefSet } from './prefs.js';
 import {
   viewOf, initialCamera, touchTablet, paletteTabs, toWorld, rectToCss, touchIntent, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
   MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel, focusCamera, crumbBack,
-  followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS, focusTweenFrom, FOCUS_EASE_SECS,
+  followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS, focusTweenFrom, FOCUS_EASE_SECS, singleFlight,
 } from './blocks-model.js';
 
 import {
@@ -33,8 +33,17 @@ const STUB = '../blocks/stub/beatscript_blocks.js';
 /** Said once per browser, on the first Blocks edit of a text that was not in the formatter's layout. */
 export const FORMAT_NOTE = 'Blocks writes the program in its standard layout, so this edit also tidied the spacing. The program is the same; undo puts the old text back.';
 
-/** The workspace package: the built one, else the stub. {mod, kind: 'wasm'|'stub'}. */
-export async function loadBlocks({ stub = false, fresh = 0 } = {}) {
+/**
+ * The workspace package: the built one, else the stub. {mod, kind: 'wasm'|'stub'}. One load per instance however many ask
+ * at once (singleFlight): boot and the Code | Blocks switch both ask, and two overlapping inits of one module break it.
+ */
+export function loadBlocks({ stub = false, fresh = 0 } = {}) {
+  return loadShared({ stub, fresh });
+}
+
+const loadShared = singleFlight(loadOnce, ({ stub, fresh }) => `${stub ? 'stub' : 'pkg'}:${fresh}`);
+
+async function loadOnce({ stub, fresh }) {
   // fresh: a new instance of the module (its own wasm memory), after the last one trapped (BlocksView._trapped)
   const q = fresh ? `?instance=${fresh}` : '';
   if (!stub) {
@@ -145,7 +154,11 @@ export class BlocksView {
       if (typeof ws.set_palette === 'function') ws.set_palette(!this.mobile);
       if (typeof ws.set_trash === 'function') ws.set_trash(trash);
       if (typeof ws.set_palette_tabs === 'function') ws.set_palette_tabs(tabs);
-    } catch { /* an older package */ }
+    } catch (err) {
+      // an older package lacks a setter (the typeof checks above): a throw here is the workspace trapping, so start it again now
+      console.warn('beatscript: blocks chrome', err);
+      this._trapped(err);
+    }
     this._trash = trash;
     this._tabs = tabs;
   }

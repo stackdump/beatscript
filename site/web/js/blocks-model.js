@@ -418,3 +418,25 @@ export function easeCamera(a, b, t) {
   const e = k * k * (3 - 2 * k);
   return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, zoom: a.zoom + (b.zoom - a.zoom) * e };
 }
+
+/**
+ * One load per key: a call while that key's load is under way, or after it is done, gets the same promise; a load that
+ * fails is forgotten, so the next call tries again. The Blocks package's wasm-bindgen init is not safe to run twice at once
+ * on one module (`if (wasm !== undefined)` is all it checks): two overlapping inits make two instances, the second takes
+ * the module's `wasm` from under the first, and a workspace made in the first is then read and freed in the second's
+ * memory. The page asks for the package from boot (`init`) and from the Code | Blocks switch (`setView`), which overlap
+ * when Blocks is chosen while the page is still starting (blocks.js loadBlocks).
+ */
+export function singleFlight(load, keyOf = (a) => JSON.stringify(a)) {
+  const loads = new Map();
+  return (arg) => {
+    const k = keyOf(arg);
+    let p = loads.get(k);
+    if (!p) {
+      p = (async () => load(arg))();
+      loads.set(k, p);
+      p.catch(() => { if (loads.get(k) === p) loads.delete(k); });
+    }
+    return p;
+  };
+}

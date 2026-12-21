@@ -126,3 +126,27 @@ fn line_targets_are_labels() {
     let var = dl.ops.iter().find_map(|o| match o { Op::Text { text, color, .. } if text == "$deck" => Some(*color), _ => None });
     assert_eq!(var, Some(beatscript_blocks::layout::color(Category::Variable)), "a $deck in a target keeps the variable colour");
 }
+
+#[test]
+fn the_hosts_chrome_before_its_first_layout_folds_the_palette_on_every_program() {
+    // the page sets its chrome on a new workspace before it has laid one out (blocks.js `_chrome`: set_palette, set_trash,
+    // set_palette_tabs, whose relayout uses the workspace's own starting viewport). The 'capacity overflow' trap that came
+    // through this path in WebKit was the page's (two inits of the package at once, js/blocks-model.js singleFlight), not
+    // this arithmetic: it holds for every program, and the next real layout replaces that geometry
+    let mut tried = 0;
+    for (name, src) in common::corpus().into_iter().chain([("empty".to_string(), String::new())]) {
+        let Ok(mut ws) = Workspace::from_text(&src) else { continue };
+        ws.set_palette(true);
+        ws.set_trash(true);
+        ws.set_palette_tabs(true);
+        let g = ws.geometry();
+        assert!(g.palette.is_empty(), "{name}: folded to its tabs at once");
+        assert!(!g.palette_tabs.is_empty() && g.palette_panel.w > 0.0 && g.palette_panel.w < 120.0, "{name}: only the tabs");
+        assert!(g.rects.values().all(|r| r.x.is_finite() && r.y.is_finite() && r.w >= 0.0 && r.h >= 0.0), "{name}: a piece's box");
+        let dl = ws.layout(Viewport { x: 0.0, y: 0.0, w: 667.2, h: 955.2, scale: 1.25, play: None });
+        assert!(!dl.ops.is_empty(), "{name}: the first real layout draws");
+        assert!(ws.geometry().palette_panel.h > 955.0, "{name}: the real viewport's height");
+        tried += 1;
+    }
+    assert!(tried >= 70, "{tried}");
+}

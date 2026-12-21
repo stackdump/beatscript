@@ -4356,6 +4356,39 @@ test('blocks-model: the long-press menu, the clipboard, the playing step, a piec
   assert.equal(bm.pieceForDiag('not json', 1, 1), null);
 });
 
+test('blocks-model: the package loads once however many ask at once (boot and the Blocks switch overlap)', async () => {
+  const bm = await J('blocks-model.js');
+  // the wasm-bindgen init run twice at once on one module made two instances, and a workspace made in the first was freed
+  // in the second's memory: the 'capacity overflow' / 'unreachable' trap on opening Blocks while the page was starting
+  let started = 0;
+  const gates = [];
+  const load = bm.singleFlight(({ stub, fresh }) => {
+    started++;
+    return new Promise((resolve, reject) => gates.push({ resolve, reject, fresh, stub }));
+  }, ({ stub, fresh }) => `${stub ? 'stub' : 'pkg'}:${fresh}`);
+  const boot = load({ stub: false, fresh: 0 });
+  const click = load({ stub: false, fresh: 0 });
+  assert.equal(started, 1, 'the second ask while the first loads does not start a second load');
+  assert.equal(boot, click, 'both get the one load');
+  gates[0].resolve({ kind: 'wasm', n: 1 });
+  assert.deepEqual(await click, { kind: 'wasm', n: 1 });
+  assert.equal(await load({ stub: false, fresh: 0 }), await boot, 'after it loaded: the same package, no new load');
+  assert.equal(started, 1);
+  // a restart after a trap asks for a fresh instance: its own load
+  const again = load({ stub: false, fresh: 1 });
+  assert.equal(started, 2);
+  gates[1].resolve({ kind: 'wasm', n: 2 });
+  assert.deepEqual(await again, { kind: 'wasm', n: 2 });
+  // a load that fails is forgotten: the next ask tries again
+  const bad = load({ stub: true, fresh: 0 });
+  gates[2].reject(new Error('offline'));
+  await assert.rejects(bad, /offline/);
+  const retry = load({ stub: true, fresh: 0 });
+  assert.equal(started, 4, 'a failed load is tried again');
+  gates[3].resolve({ kind: 'stub' });
+  assert.deepEqual(await retry, { kind: 'stub' });
+});
+
 test('blocks-model: a finger on a piece: a tap within its jitter, a quick swipe scrolls, a press held first drags', async () => {
   const bm = await J('blocks-model.js');
   // inside the finger's slack nothing has happened, however long it is held (a tap stays a tap)
