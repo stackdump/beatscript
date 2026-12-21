@@ -1,0 +1,459 @@
+//! The timeline **view**: what a view that draws a program against bars needs, and nothing it would have to work out itself
+//! (beatscript.app's Timeline, the booth's, the phone's). It is the `timeline` report of `check` (timeline.rs) settled into the
+//! picture: sections in the order the arrange plays them, lanes with their labels, blocks with their length and whether their
+//! sound is private, and each control chip with every bar it fires on.
+//!
+//! It is **derived and CID-pure**: built by checking the program's canonical text, so the same CID always gives the same view,
+//! byte for byte, however the text was spaced or commented, and nothing in it (no span, no line or column, no diagnostic) moves
+//! when the source does. No program's CID, nets or audio move for it. JSON (`View::to_json`, keys in this order, `null` for an
+//! absent value, never NaN):
+//!
+//! ```text
+//! {"schema":"beatscript.timeline-view/1","cid","version","tempo","song_bars","plays_on","loops",
+//!  "sections":[{"name","play","start","bars"}],
+//!  "lanes":[{"id","kind","label","target","role","inst","route"}],      kind: part | audio | control
+//!  "blocks":[{"lane","section","play","start","bars","label","private"}],
+//!  "chips":[{"lane","call","label","at":[bar...],"bars"}]}
+//! ```
+//!
+//! Bars are the song's, counted from 0. `play` is the index of the play of the arrangement (a section played twice is two
+//! entries, two plays), the same index a block carries. `song_bars` is the song's length (`check`'s `song_bars`); a program that
+//! plays on with no end (`plays_on`) is drawn as far as the furthest thing it places (rounded up to a bar), else in a window of
+//! [`PLAYS_ON_BARS`]. A block of 0 bars (a line outside every section of a program that plays on) fills to the drawing's end. A
+//! chip's `at` is its start and, for an `every N`, each repeat to the end of its section's play (else of the drawing), at most
+//! [`MAX_REPEATS`]. A block is `private` when its sample's rights are `restricted-private` (assets.rs), or when the program is
+//! restricted and the sample is none it declares (a spoken sample is no asset, and never private).
+
+use djengine::json::{JsonObject, JsonValue};
+
+use crate::assets::AssetRights;
+use crate::compile::{check, Compiled};
+
+/// The view's schema: a change to its shape is a new number.
+pub const SCHEMA: &str = "beatscript.timeline-view/1";
+/// The window, in bars, a program that plays on with no end is drawn in when nothing it places says how far to draw.
+pub const PLAYS_ON_BARS: u32 = 16;
+/// Most bars one `every N` chip is drawn at (a long song with `every 1` would be hundreds of marks).
+pub const MAX_REPEATS: usize = 64;
+/// The least room, in css px, between two labels of the bar ruler.
+pub const RULER_MIN_PX: f64 = 32.0;
+/// The ruler's widest step, in bars.
+pub const RULER_MAX_STEP: u32 = 64;
+
+/// The program as a view draws it (see the module's docs).
+#[derive(Clone, Debug, PartialEq)]
+pub struct View {
+    /// The program's CID ([`crate::program_cid`] of its canonical text, `Compiled::cid`).
+    pub cid: String,
+    /// The language version, 1 or 2, as `check` says.
+    pub version: u8,
+    /// The program's `tempo` (None: it sets none).
+    pub tempo: Option<f64>,
+    /// The song's length in bars; for a program that plays on with no end, the window it is drawn in.
+    pub song_bars: u32,
+    /// `song_bars` is the drawing's window, not the arrangement's length: the program plays on.
+    pub plays_on: bool,
+    pub loops: bool,
+    /// Each play of a section, in arrange order (a section's stretches and generations are one play).
+    pub sections: Vec<VSection>,
+    pub lanes: Vec<VLane>,
+    /// Lane by lane (in `lanes` order), by start within a lane.
+    pub blocks: Vec<VBlock>,
+    /// Lane by lane (in `lanes` order), as the program writes them within a lane.
+    pub chips: Vec<VChip>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VSection {
+    pub name: String,
+    /// The play of the arrangement (0-based, in order): a block of this play says the same number.
+    pub play: u32,
+    pub start: u32,
+    pub bars: u32,
+}
+
+impl VSection {
+    /// The bar after its last.
+    fn end(&self) -> f64 {
+        f64::from(self.start) + f64::from(self.bars)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VLane {
+    /// `B.bass`, `row.vox_a`, `A.eden`, `ctl.master` ...
+    pub id: String,
+    /// `part`, `audio` or `control`.
+    pub kind: &'static str,
+    /// What the lane is called: target · role · inst, and → route (`B · bass · sub-bass`, `row · vox_a · → vocoder`, `master`).
+    pub label: String,
+    pub target: String,
+    pub role: Option<String>,
+    pub inst: Option<String>,
+    pub route: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VBlock {
+    pub lane: String,
+    /// The section it plays in ("" for a line outside every section).
+    pub section: String,
+    pub play: u32,
+    pub start: u32,
+    /// A block that plays the whole of a song that plays on (0 bars in `check`'s report) fills the window.
+    pub bars: u32,
+    /// The part as the canonical text writes it, the `let` / `def` call that made it, or its sample's name; a private
+    /// sample's block is `NAME · private`, never more.
+    pub label: String,
+    pub private: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VChip {
+    pub lane: String,
+    /// The line's call: `filter`, `vocoder`, `deck`, `mute` ...
+    pub call: String,
+    /// The control line as the canonical text writes it.
+    pub label: String,
+    /// Every bar it fires on, from 0 (fractional for a time finer than a bar).
+    pub at: Vec<f64>,
+    /// How long it holds, for a line with a `for`.
+    pub bars: Option<f64>,
+}
+
+/// Why a text has no view: it does not check. The first error, and where it is (1-based, the column in characters).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewError {
+    pub message: String,
+    pub line: usize,
+    pub col: usize,
+}
+
+impl core::fmt::Display for ViewError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}:{}: {}", self.line, self.col, self.message)
+    }
+}
+
+impl std::error::Error for ViewError {}
+
+fn compiled(src: &str) -> Result<Compiled, ViewError> {
+    let chk = check(src);
+    match chk.compiled {
+        Some(c) => Ok(c),
+        None => Err(match chk.diagnostics.iter().find(|d| d.is_error()) {
+            Some(d) => {
+                let (line, col, _) = d.position(src);
+                ViewError { message: d.message.clone(), line, col }
+            }
+            None => ViewError { message: "the program does not check".into(), line: 0, col: 0 },
+        }),
+    }
+}
+
+/// The view of a program (see the module's docs). Checked with nothing to look names up in ([`check`]: no registry, so a booth's
+/// own calls check), then again from its canonical text, so the view depends on the CID alone.
+pub fn view(src: &str) -> Result<View, ViewError> {
+    let first = compiled(src)?;
+    let c = if first.text == src { first } else {
+        let c = compiled(&first.text)?;
+        if c.cid != first.cid {
+            return Err(ViewError { message: "the canonical text checks to another program".into(), line: 0, col: 0 });
+        }
+        c
+    };
+    Ok(of(&c))
+}
+
+/// The song's length as `check`'s `song_bars` says it: the arrangement's, or where a program with no sections ends.
+fn length(c: &Compiled) -> u32 {
+    if c.arranged && !c.flat_clock {
+        c.song_bars()
+    } else {
+        c.end
+    }
+    .unwrap_or(0)
+}
+
+/// The sections `check` reports (the stretches of one section merged, a repeated one listed each time), each with its play.
+fn sections(c: &Compiled) -> Vec<VSection> {
+    let mut out: Vec<VSection> = Vec::new();
+    if !c.arranged || c.flat_clock {
+        return out;
+    }
+    // the plays as timeline.rs counts them: a segment that chains is the play before it
+    let mut play: Option<u32> = None;
+    let mut next = 0u32;
+    for s in &c.segments {
+        let p = match (s.chain, play) {
+            (true, Some(p)) => p,
+            _ => {
+                next += 1;
+                next - 1
+            }
+        };
+        play = Some(p);
+        // a segment with no `section` header is the program's own timeline (an evolve with no sections)
+        if s.header.is_none() {
+            continue;
+        }
+        match out.last_mut() {
+            Some(last) if s.chain => last.bars = last.bars.saturating_add(s.bars),
+            _ => out.push(VSection { name: s.name.clone(), play: p, start: s.start, bars: s.bars }),
+        }
+    }
+    out
+}
+
+/// target · role · inst, then → route; the id when there is none of them.
+fn lane_label(target: &str, role: Option<&str>, inst: Option<&str>, route: Option<&str>, id: &str) -> String {
+    let mut parts: Vec<String> = [Some(target), role, inst].into_iter().flatten().filter(|s| !s.is_empty()).map(str::to_string).collect();
+    if let Some(r) = route.filter(|r| !r.is_empty()) {
+        parts.push(format!("→ {r}"));
+    }
+    if parts.is_empty() {
+        id.to_string()
+    } else {
+        parts.join(" · ")
+    }
+}
+
+/// Is the sound of a sample private? Its declaration says `restricted-private` (a local file with no `license` is); a name the
+/// program declares no asset for (it came from an import, a generated clip) is private when the program is restricted. A
+/// spoken sample is no asset: never private.
+fn private_sample(name: &str, c: &Compiled) -> bool {
+    match c.rights.assets.iter().find(|a| a.param.is_none() && a.name == name) {
+        Some(a) => a.rights == AssetRights::RestrictedPrivate,
+        None => !c.speech.iter().any(|s| s.name == name) && c.rights.restricted(),
+    }
+}
+
+/// The view of a compiled program. [`view`] is what a host calls: this one is CID-pure only for a `Compiled` of a canonical text.
+pub fn of(c: &Compiled) -> View {
+    let tl = &c.timeline;
+    let len = length(c);
+    let plays_on = len == 0;
+    // how far the drawing goes: the song; for a program that plays on, as far as the furthest thing it places, else the window
+    let song_bars = if plays_on {
+        let mut extent = 0.0f64;
+        for b in &tl.blocks {
+            extent = extent.max(f64::from(b.start) + f64::from(b.bars));
+        }
+        for ch in &tl.chips {
+            extent = extent.max(ch.start + ch.bars.unwrap_or(0.0));
+        }
+        if extent > 0.0 {
+            ceil_bars(extent)
+        } else {
+            PLAYS_ON_BARS
+        }
+    } else {
+        len
+    };
+    let sections = sections(c);
+
+    let lanes: Vec<VLane> = tl
+        .lanes
+        .iter()
+        .map(|l| VLane {
+            id: l.id.clone(),
+            kind: l.kind,
+            label: lane_label(&l.target, l.role.as_deref(), l.inst.as_deref(), l.route.as_deref(), &l.id),
+            target: l.target.clone(),
+            role: l.role.clone(),
+            inst: l.inst.clone(),
+            route: l.route.clone(),
+        })
+        .collect();
+    let lane_at = |id: &str| lanes.iter().position(|l| l.id == id).unwrap_or(usize::MAX);
+
+    let mut blocks: Vec<(usize, VBlock)> = tl
+        .blocks
+        .iter()
+        .map(|b| {
+            let private = b.sample.as_deref().is_some_and(|s| !s.is_empty() && private_sample(s, c));
+            // a block of 0 bars plays the whole song where the song plays on: it fills the window
+            let bars = if b.bars > 0 { b.bars } else { song_bars.saturating_sub(b.start) };
+            let label = match (&b.sample, private) {
+                (Some(s), true) => format!("{s} · private"),
+                _ if !b.text.is_empty() => b.text.clone(),
+                (Some(s), false) => s.clone(),
+                (None, _) => String::new(),
+            };
+            (lane_at(&b.lane), VBlock { lane: b.lane.clone(), section: b.section.clone(), play: u32::try_from(b.play).unwrap_or(u32::MAX), start: b.start, bars, label, private })
+        })
+        .collect();
+    blocks.sort_by_key(|(l, b)| (*l, b.start));
+
+    let mut chips: Vec<(usize, VChip)> = tl
+        .chips
+        .iter()
+        .map(|ch| {
+            let mut at = vec![ch.start];
+            if let Some(every) = ch.every.filter(|&e| e > 0) {
+                // repeats to the end of its section's play, else the drawing's end
+                let end = ch
+                    .section
+                    .as_deref()
+                    .and_then(|name| sections.iter().find(|s| s.name == name && ch.start >= f64::from(s.start) && ch.start < s.end()))
+                    .map_or(f64::from(song_bars), VSection::end);
+                let step = f64::from(every);
+                let mut x = ch.start + step;
+                while x < end && at.len() < MAX_REPEATS {
+                    at.push(x);
+                    x += step;
+                }
+            }
+            (lane_at(&ch.lane), VChip { lane: ch.lane.clone(), call: ch.call.clone(), label: ch.text.clone(), at, bars: ch.bars })
+        })
+        .collect();
+    chips.sort_by_key(|(l, _)| *l);
+
+    View {
+        cid: c.cid.clone(),
+        version: crate::version::of_canonical(&c.text).number() as u8,
+        tempo: c.tempo,
+        song_bars,
+        plays_on,
+        loops: c.looped,
+        sections,
+        lanes,
+        blocks: blocks.into_iter().map(|(_, b)| b).collect(),
+        chips: chips.into_iter().map(|(_, c)| c).collect(),
+    }
+}
+
+/// `ceil` of a positive, finite number of bars, as a bar count (no float maths past the comparison).
+fn ceil_bars(x: f64) -> u32 {
+    if x.is_nan() || x <= 0.0 {
+        return 0;
+    }
+    if x >= f64::from(u32::MAX) {
+        return u32::MAX;
+    }
+    let whole = x as u32;
+    if f64::from(whole) < x {
+        whole + 1
+    } else {
+        whole
+    }
+}
+
+fn opt_str(s: &Option<String>) -> JsonValue {
+    s.clone().map_or(JsonValue::Null, JsonValue::str)
+}
+
+fn opt_num(n: Option<f64>) -> JsonValue {
+    n.filter(|x| x.is_finite()).map_or(JsonValue::Null, JsonValue::Number)
+}
+
+fn uint(n: u32) -> JsonValue {
+    JsonValue::int(i64::from(n))
+}
+
+impl View {
+    /// The view as JSON (`beatscript.timeline-view/1`, keys in a fixed order: see the module's docs).
+    pub fn to_json(&self) -> String {
+        self.to_value().js_stringified()
+    }
+
+    /// [`View::to_json`] as a value.
+    pub fn to_value(&self) -> JsonValue {
+        let sections = self
+            .sections
+            .iter()
+            .map(|s| JsonValue::Object(JsonObject::from_pairs([("name", JsonValue::str(s.name.clone())), ("play", uint(s.play)), ("start", uint(s.start)), ("bars", uint(s.bars))])))
+            .collect();
+        let lanes = self
+            .lanes
+            .iter()
+            .map(|l| {
+                JsonValue::Object(JsonObject::from_pairs([
+                    ("id", JsonValue::str(l.id.clone())),
+                    ("kind", JsonValue::str(l.kind)),
+                    ("label", JsonValue::str(l.label.clone())),
+                    ("target", JsonValue::str(l.target.clone())),
+                    ("role", opt_str(&l.role)),
+                    ("inst", opt_str(&l.inst)),
+                    ("route", opt_str(&l.route)),
+                ]))
+            })
+            .collect();
+        let blocks = self
+            .blocks
+            .iter()
+            .map(|b| {
+                JsonValue::Object(JsonObject::from_pairs([
+                    ("lane", JsonValue::str(b.lane.clone())),
+                    ("section", JsonValue::str(b.section.clone())),
+                    ("play", uint(b.play)),
+                    ("start", uint(b.start)),
+                    ("bars", uint(b.bars)),
+                    ("label", JsonValue::str(b.label.clone())),
+                    ("private", JsonValue::Bool(b.private)),
+                ]))
+            })
+            .collect();
+        let chips = self
+            .chips
+            .iter()
+            .map(|c| {
+                JsonValue::Object(JsonObject::from_pairs([
+                    ("lane", JsonValue::str(c.lane.clone())),
+                    ("call", JsonValue::str(c.call.clone())),
+                    ("label", JsonValue::str(c.label.clone())),
+                    ("at", JsonValue::Array(c.at.iter().map(|&x| opt_num(Some(x))).collect())),
+                    ("bars", opt_num(c.bars)),
+                ]))
+            })
+            .collect();
+        JsonValue::Object(JsonObject::from_pairs([
+            ("schema", JsonValue::str(SCHEMA)),
+            ("cid", JsonValue::str(self.cid.clone())),
+            ("version", JsonValue::int(i64::from(self.version))),
+            ("tempo", opt_num(self.tempo)),
+            ("song_bars", uint(self.song_bars)),
+            ("plays_on", JsonValue::Bool(self.plays_on)),
+            ("loops", JsonValue::Bool(self.loops)),
+            ("sections", JsonValue::Array(sections)),
+            ("lanes", JsonValue::Array(lanes)),
+            ("blocks", JsonValue::Array(blocks)),
+            ("chips", JsonValue::Array(chips)),
+        ]))
+    }
+
+    /// The first section whose bars hold `bar` (from 0, fractional), or None (before or after every section, NaN, no sections).
+    pub fn section_at(&self, bar: f64) -> Option<&VSection> {
+        if bar.is_nan() {
+            return None;
+        }
+        self.sections.iter().find(|s| bar >= f64::from(s.start) && bar < s.end())
+    }
+}
+
+/// The bar ruler's label step at `px_per_bar` css px a bar: the least of 1, 2, 4 ... 64 bars that puts two labels at least
+/// [`RULER_MIN_PX`] apart; 64 for a width that is not a positive number.
+pub fn ruler_step(px_per_bar: f64) -> u32 {
+    if px_per_bar.is_nan() || px_per_bar <= 0.0 {
+        return RULER_MAX_STEP;
+    }
+    let mut step = 1u32;
+    while step < RULER_MAX_STEP && f64::from(step) * px_per_bar < RULER_MIN_PX {
+        step *= 2;
+    }
+    step
+}
+
+/// The bar a tap at `bar` (from 0, fractional) seeks to: the start of the bar it is in, within the song (0 to
+/// `song_bars - 1`; 0 for NaN, a negative bar or a song of no bars).
+pub fn snap_bar(bar: f64, song_bars: u32) -> u32 {
+    let last = song_bars.saturating_sub(1);
+    if bar.is_nan() || bar <= 0.0 {
+        return 0;
+    }
+    if bar >= f64::from(last) {
+        return last;
+    }
+    // 0 < bar < last: the cast floors
+    bar as u32
+}

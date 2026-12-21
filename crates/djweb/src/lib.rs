@@ -133,6 +133,29 @@ pub fn beatscript_highlight(text: &str) -> String {
     beatscript_api::highlight_json_utf16(text)
 }
 
+/// `timeline_view(text)`: the program as the Timeline draws it, `beatscript.timeline-view/1` JSON (djlive::view, docs/BEATSCRIPT.md
+/// "The timeline view"): sections, lanes, blocks and chips, from the canonical text, so the same CID is the same bytes. The
+/// booth embeds the same view. A text that does not check throws its first error (`line:col: message`).
+#[wasm_bindgen]
+pub fn beatscript_timeline_view(text: &str) -> Result<String, JsError> {
+    init();
+    // a `gen@` call resolves here as it does in beatscript_check (web_env installs the seeded generator; this does not wait for it)
+    beatscript_api::generate::install();
+    djlive::view::view(text).map(|v| v.to_json()).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// The bar ruler's label step at `px_per_bar` css px a bar: 1, 2, 4 ... 64 bars, labels at least 32 px apart (djlive::view).
+#[wasm_bindgen]
+pub fn beatscript_ruler_step(px_per_bar: f64) -> u32 {
+    djlive::view::ruler_step(px_per_bar)
+}
+
+/// The bar a tap at `bar` (from 0, fractional) seeks to: the start of its bar, 0 to `song_bars - 1` (djlive::view).
+#[wasm_bindgen]
+pub fn beatscript_snap_bar(bar: f64, song_bars: u32) -> u32 {
+    djlive::view::snap_bar(bar, song_bars)
+}
+
 /// The compact grammar, generated from docs/BEATSCRIPT.md (markdown).
 #[wasm_bindgen]
 pub fn beatscript_cheatsheet() -> String {
@@ -316,6 +339,22 @@ mod tests {
         assert!(all.contains(r#""kind":"gen""#) && all.contains(r#""range":{"start":{"line":3,"character":10}"#) && all.contains("let bed_1 = "), "{all}");
         let copy = beatscriptls::wasm::request(&mut ls, "workspace/executeCommand", r#"{"command":"beatscript.expand.copy","arguments":[{"uri":"main","position":{"line":3,"character":12}}]}"#);
         assert!(copy.contains(r##""text":"# from: gen@2 techno seed=42 section=drop part=bass -> z"##), "{copy}");
+    }
+
+    /// The timeline view's exports are djlive::view's, byte for byte (the error path throws a JsError, which needs a JS host).
+    #[test]
+    fn the_timeline_view_exports_are_djlive_view() {
+        let text = "tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\narrange verse verse\n";
+        let want = djlive::view::view(text).expect("it checks").to_json();
+        let got = crate::beatscript_timeline_view(text);
+        // the export set its panic hook (a console import): put the default one back, so a failing assertion says what failed
+        let _ = std::panic::take_hook();
+        match got {
+            Ok(j) => assert_eq!(j, want),
+            Err(_) => panic!("beatscript_timeline_view refused a program that checks"),
+        }
+        assert_eq!(crate::beatscript_ruler_step(9.0), djlive::view::ruler_step(9.0));
+        assert_eq!(crate::beatscript_snap_bar(7.9, 8), 7);
     }
 
     #[test]

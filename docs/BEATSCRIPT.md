@@ -1911,6 +1911,29 @@ made it); `line` and `col` count from 1 and `span` is the byte range (and its UT
 patching exactly that span. A **chip** is a control line (a filter ramp, a call, a mute, a vocoder state) with its start bar and its
 length when it has a `for`. `play` is the index of the play of the arrangement a block belongs to (a section played twice is two).
 
+### The timeline view
+
+The **timeline view** (`beatscript_timeline_view(text)` in the page's module, `djlive::view` in Rust) is the `timeline` report
+settled into what a view draws: section plays in arrange order, lanes with their labels, each block's length and whether its
+sound is private, and every bar a chip fires on. Like the report it is **derived**: built from the canonical text, so it is a
+function of the CID alone (a reformatted or recommented copy gives the same bytes), and it carries no span, line or diagnostic,
+which are the editor's. beatscript.app and the booth draw the same view.
+
+```text
+{"schema":"beatscript.timeline-view/1","cid","version","tempo","song_bars","plays_on","loops",
+ "sections":[{"name","play","start","bars"}],
+ "lanes":[{"id","kind","label","target","role","inst","route"}],       label "B · bass · sub-bass", "row · vox_a · → vocoder"
+ "blocks":[{"lane","section","play","start","bars","label","private"}],
+ "chips":[{"lane","call","label","at":[bar...],"bars"}]}
+```
+
+Bars count from 0, as the report's do, and `play` is the report's. A program that plays on with no end (`plays_on`) is drawn as
+far as the furthest thing it places, else 16 bars, and a part that plays the whole of it fills that. A chip's `at` lists each bar
+it fires on: an `every N` repeats to the end of its section's play (else the drawing's), at most 64 times. A block is `private`
+when its sample is `restricted-private`, or the program is restricted and declares no such sample; its label is then
+`NAME · private` and nothing more. Absent values are `null`, never NaN. `beatscript_ruler_step(px_per_bar)` is the bar ruler's
+label step (1, 2, 4 ... 64 bars, labels at least 32 px apart) and `beatscript_snap_bar(bar, song_bars)` the bar a tap lands on.
+
 ## Audio on a deck
 
 A deck plays a recording (a stems set, or one file) the way it plays a net: the program names it once, names places in it, and
