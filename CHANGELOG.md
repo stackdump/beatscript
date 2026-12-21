@@ -43,7 +43,9 @@
   4 ..., at least 32 px apart; it was every 4, 8 or 16). A block's label is now the program's canonical spelling, since the view
   is built from the canonical text (`db1` reads `c#1`, `x?` reads `x?0.5`, `e(5,8)` reads `e(5, 8)`). A block's tooltip no longer
   names its line (the view has no spans), and a spoken sample's clip (say-phonon-140) is no longer drawn as private. A program
-  that imports another, or uses a stored one, draws as its check resolves it (the entry above).
+  that imports another, or uses a stored one, draws as its check resolves it (the entry above). A text that does not check, or
+  that the view cannot draw, leaves the last program that did on the lanes, with a note that says so (on a fresh page, the
+  starting example), under the header of the text in the editor.
 - **A still tap on the lanes seeks**, as the booth's Timeline does, while a render of the drawn program plays (the Render
   source): to the start of the tapped bar (`beatscript_snap_bar`), at the second the new `beatscript_bar_seconds(text, bar)`
   gives through the program's tempo; forward, the runtime counts on to it; back, a fresh run catches up. A swipe scrolls the
