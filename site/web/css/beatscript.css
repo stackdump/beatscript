@@ -55,11 +55,6 @@ beatscript-view[data-editor] { display: none; }
 /* a touch screen: a control answers a tap at once and two quick taps on it (play, +, a step) never zoom the page; specificity 0
    so every rule that sets touch-action (the canvas, the scrub handles: none) still wins */
 :where(button, a[href], input, select, textarea, label, summary, [role="button"]) { touch-action: manipulation; }
-/* iOS zooms the page into any field under 16px when it takes the focus (on an iPad the page then stays zoomed): on a touch
-   screen the bar's and the panels' fields are 16px. The code editor keeps its size (its text and its highlight share --fs). */
-@media (pointer: coarse) {
-  .top select, .hero select, .hero input, .drawer input:not([type=range]):not([type=checkbox]):not([type=radio]), .drawer select, .drawer textarea, .pop input, .pop select, .pop textarea { font-size: 16px; }
-}
 
 /* ---- top bar --------------------------------------------------------------------------------- */
 .top { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 46px; position: relative; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
@@ -315,7 +310,7 @@ a.tb { text-decoration: none; color: inherit; }
 .t-legal { display: flex; gap: 4px; font-size: 12px; white-space: nowrap; }
 .t-legal a { color: var(--faint); text-decoration: none; display: inline-flex; align-items: center; min-height: 24px; min-width: 24px; padding: 0 6px; }
 .t-legal a:hover, .t-legal a:focus-visible { color: var(--dim); text-decoration: underline; }
-.t-legal .t-fb { all: unset; box-sizing: border-box; cursor: pointer; color: var(--faint); display: inline-flex; align-items: center; min-height: 24px; min-width: 24px; padding: 0 6px; font: inherit; }
+.t-legal .t-fb { all: unset; touch-action: manipulation; box-sizing: border-box; cursor: pointer; color: var(--faint); display: inline-flex; align-items: center; min-height: 24px; min-width: 24px; padding: 0 6px; font: inherit; }
 .t-legal .t-fb:hover, .t-legal .t-fb:focus-visible { color: var(--dim); text-decoration: underline; }
 .t-legal .t-fb:focus-visible { outline: 2px solid var(--dim); outline-offset: 1px; }
 .t-legal .t-lic { color: var(--faint); display: inline-flex; align-items: center; padding: 0 6px; }
@@ -629,7 +624,7 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .blk-zoom .tb { min-width: 30px; justify-content: center; background: var(--panel); }
 .blk-hint { position: absolute; z-index: 6; max-width: min(360px, calc(100% - 24px)); padding: 6px 10px; border-radius: 5px; background: #1c2340; border: 1px solid var(--line-2, #2a3350); color: #dfe6ff; font-size: 13px; line-height: 1.5; }
 .blk-hint-name { color: #ffd23f; font: 700 12px var(--mono, monospace); }
-.blk-hint-link { all: unset; cursor: pointer; margin: 0 2px; padding: 1px 6px; border-radius: 4px; border: 1px solid #ffd23f; color: #ffd23f; font-family: var(--mono, monospace); font-size: 12px; }
+.blk-hint-link { all: unset; touch-action: manipulation; cursor: pointer; margin: 0 2px; padding: 1px 6px; border-radius: 4px; border: 1px solid #ffd23f; color: #ffd23f; font-family: var(--mono, monospace); font-size: 12px; }
 .blk-hint-link:hover, .blk-hint-link:focus-visible { background: #ffd23f; color: #10162a; }
 .blk-field { position: absolute; z-index: 5; box-sizing: border-box; padding: 2px 8px; border-radius: 5px; border: 2px solid #ffd23f; background: #10162a; color: #fff; font-family: var(--mono, monospace); outline: none; }
 .blk-rejected .blk-canvas { animation: blk-shake .28s ease-in-out; }
@@ -676,9 +671,10 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
    header keeps the labelled one (.blk-m-head below) */
 .blk-zoom .blk-style { background: var(--panel); }
 .blk-zoom .blk-style .lbl { display: none; }
+.blk-zoom .blk-style .gl-ic { font: inherit; color: inherit; } /* the same size and ink as + − ⌂ */
 .blk-stylemenu { position: absolute; right: 10px; top: 46px; z-index: 7; width: min(330px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; background: #1c2340; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 10px 28px rgba(0,0,0,0.5); }
 .blk-stylemenu[hidden] { display: none; }
-.blk-style-opt { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; color: #dfe6ff; }
+.blk-style-opt { all: unset; touch-action: manipulation; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; color: #dfe6ff; }
 .blk-style-opt:hover { background: rgba(255,255,255,0.06); }
 .blk-style-opt:focus-visible { outline: 2px solid var(--accent, #61afef); outline-offset: 1px; }
 .blk-style-opt[aria-checked="true"] { border-color: #ffd23f; background: rgba(255,210,63,0.08); }
@@ -716,13 +712,13 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .blk-m .blk-stylemenu { position: absolute; left: 10px; right: 10px; top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: calc(100% - 20px); overflow: auto; z-index: 8; }
 .blk-m-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 8px 8px calc(24px + env(safe-area-inset-bottom, 0px)); }
 .blk-row { position: relative; display: flex; align-items: stretch; margin: 3px 0 0; padding-left: calc(var(--d, 0) * 14px); min-width: 0; --c: #8c959f; }
-.blk-row-main { all: unset; box-sizing: border-box; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 10px; cursor: pointer; border-left: 6px solid var(--c); border-radius: 6px 0 0 6px; background: var(--panel); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+.blk-row-main { all: unset; touch-action: manipulation; box-sizing: border-box; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 10px; cursor: pointer; border-left: 6px solid var(--c); border-radius: 6px 0 0 6px; background: var(--panel); color: var(--ink); -webkit-tap-highlight-color: transparent; }
 .blk-row-main:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 @supports (background: color-mix(in srgb, red 10%, blue)) { .blk-row-main, .blk-row-more { background: color-mix(in srgb, var(--c) 20%, var(--panel)); } }
 .blk-row-head { display: block; font: 13px/1.4 var(--mono, monospace); overflow-wrap: anywhere; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .blk-row[data-kind="Comment"] .blk-row-main, .blk-row[data-kind="Header"] .blk-row-main { min-height: 40px; padding-top: 5px; padding-bottom: 5px; color: var(--dim); }
 .blk-row[data-kind="Comment"] .blk-row-head, .blk-row[data-kind="Header"] .blk-row-head { font-size: 12px; -webkit-line-clamp: 2; }
-.blk-row-more { all: unset; box-sizing: border-box; flex: none; width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--dim); font-size: 22px; line-height: 1; }
+.blk-row-more { all: unset; touch-action: manipulation; box-sizing: border-box; flex: none; width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--dim); font-size: 22px; line-height: 1; }
 .blk-row-more:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 .blk-row.sel .blk-row-main { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 .blk-row.err .blk-row-main { box-shadow: inset 0 0 0 2px #e5383b; }
@@ -752,7 +748,7 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .blk-sheet-grip i { display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--dim); opacity: .6; }
 .blk-sheet-row { display: flex; align-items: center; gap: 8px; }
 .blk-sheet-crumbs { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 2px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-.blk-crumb { all: unset; box-sizing: border-box; flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 8px; font-size: 14px; color: var(--link); cursor: pointer; }
+.blk-crumb { all: unset; touch-action: manipulation; box-sizing: border-box; flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 8px; font-size: 14px; color: var(--link); cursor: pointer; }
 .blk-crumb.cur { color: var(--ink); cursor: default; font-weight: 700; }
 .blk-crumb:focus-visible { outline: 2px solid var(--link); border-radius: 4px; }
 .blk-crumb-sep { color: var(--dim); }
@@ -760,11 +756,11 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .blk-add { position: fixed; left: 0; right: 0; bottom: 0; z-index: 42; height: calc(min(66dvh, 600px) + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; padding: 0 0 env(safe-area-inset-bottom, 0px); display: flex; flex-direction: column; background: var(--panel); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px rgba(0,0,0,.55); }
 .blk-add-title { flex: none; padding: 0 14px 6px; font-size: 13px; color: var(--dim); }
 .blk-add-tabs { flex: none; display: flex; gap: 6px; padding: 0 10px 8px; overflow-x: auto; scrollbar-width: none; }
-.blk-add-tab { all: unset; box-sizing: border-box; flex: none; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 22px; border: 1px solid var(--line-2, #2a3350); font-size: 14px; cursor: pointer; }
+.blk-add-tab { all: unset; touch-action: manipulation; box-sizing: border-box; flex: none; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 22px; border: 1px solid var(--line-2, #2a3350); font-size: 14px; cursor: pointer; }
 .blk-add-tab[aria-selected="true"] { background: var(--link); color: #0b1020; border-color: var(--link); font-weight: 700; }
 .blk-add-tab:focus-visible, .blk-add-item:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 .blk-add-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 12px; touch-action: pan-y; }
-.blk-add-item { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 52px; margin: 4px 0; padding: 12px 14px; border-radius: 10px; background: var(--stage); border: 1px solid var(--line-2, #2a3350); cursor: pointer; }
+.blk-add-item { all: unset; touch-action: manipulation; box-sizing: border-box; display: block; width: 100%; min-height: 52px; margin: 4px 0; padding: 12px 14px; border-radius: 10px; background: var(--stage); border: 1px solid var(--line-2, #2a3350); cursor: pointer; }
 .blk-add-item code { font: 13px/1.4 var(--mono, monospace); overflow-wrap: anywhere; }
 html.blk-sheet-open, html.blk-sheet-open body { overscroll-behavior: none; }
 /* the four looks, on the list */
@@ -867,3 +863,10 @@ html.hero-on .hdr, html.hero-on .stage > :not(.hero) { display: none !important;
 }
 @media (max-height: 640px) and (min-width: 481px) { .hero { justify-content: flex-start; gap: 12px; } .hero-play { width: 104px; height: 104px; } }
 @media (prefers-reduced-motion: reduce) { .hero-play.busy::after { animation: none; border-right-color: var(--amber-2); opacity: .6; } }
+
+/* iOS zooms the page into any field under 16px when it takes the focus (on an iPad the page then stays zoomed): on a touch
+   screen the bar's and the panels' fields are 16px. The code editor keeps its size (its text and its highlight share --fs). At the end of the
+   sheet, so it wins over the fields' own sizes (.linkrow input, .hero-genre select). */
+@media (pointer: coarse) {
+  .top select, .hero select, .hero input, .hero-genre select, .drawer .linkrow input, .pop .linkrow input, .drawer input:not([type=range]):not([type=checkbox]):not([type=radio]), .drawer select, .drawer textarea, .pop input, .pop select, .pop textarea { font-size: 16px; }
+}

@@ -79,6 +79,8 @@ a { color: var(--link); }
 .doc h1, .doc h2, .doc h3, .doc h4, .doc h5, .doc h6 { position: relative; }
 .anchor { position: absolute; left: -1.1em; width: 1em; text-align: center; color: var(--faint); text-decoration: none; opacity: 0; font-weight: 400; }
 :is(h1, h2, h3, h4, h5, h6):hover > .anchor, .anchor:focus { opacity: 1; color: var(--link); }
+/* a touch screen has no hover to reveal a heading's link (a tablet is wide enough for the desktop layout): show it faintly */
+@media (hover: none) { .anchor { opacity: .5; } }
 .doc p, .doc ul, .doc ol { margin: 0 0 14px; }
 .doc li { margin: 3px 0; }
 .doc blockquote { margin: 0 0 14px; padding: 2px 14px; border-left: 3px solid var(--line); color: var(--dim); background: var(--panel-2); border-radius: 0 4px 4px 0; }
