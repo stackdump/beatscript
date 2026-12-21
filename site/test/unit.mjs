@@ -4371,6 +4371,25 @@ test('blocks-model: a finger on a piece: a tap within its jitter, a quick swipe 
   assert.equal(bm.touchIntent(3, 3, 10, { palette: true }), 'still');
 });
 
+test('blocks-model: a touch tablet starts its canvas zoomed in; a mouse and a phone do not', async () => {
+  const bm = await J('blocks-model.js');
+  assert.equal(bm.TOUCH_ZOOM, 1.25);
+  // a desktop (no touch) keeps zoom 1 at every width a canvas has
+  assert.deepEqual(bm.initialCamera(1440), { x: -8, y: -8, zoom: 1 });
+  assert.deepEqual(bm.initialCamera(834), { x: -8, y: -8, zoom: 1 });
+  // a touch tablet, portrait and landscape: TOUCH_ZOOM, so a step cell is 20x25 css px (16x20 world units)
+  assert.equal(bm.initialCamera(834, { touch: true }).zoom, 1.25);
+  assert.equal(bm.initialCamera(1194, { touch: true }).zoom, 1.25);
+  assert.equal(bm.initialCamera(1024, { touch: true }).zoom, 1.25);
+  // a canvas under 520 css px (a phone's sheet, a narrow split view) stays a little smaller, touch or not
+  assert.equal(bm.initialCamera(390, { touch: true }).zoom, 0.8);
+  assert.equal(bm.initialCamera(390).zoom, 0.8);
+  // which screens are touch tablets: a coarse pointer on the canvas layout; the phone's list is not one
+  assert.equal(bm.touchTablet(true, 'canvas'), true);
+  assert.equal(bm.touchTablet(true, 'list'), false);
+  assert.equal(bm.touchTablet(false, 'canvas'), false);
+});
+
 test('blocks-model: on a phone the starting camera puts the program just right of the folded palette', async () => {
   const bm = await J('blocks-model.js');
   const cam = { x: -8, y: -8, zoom: 0.8 };

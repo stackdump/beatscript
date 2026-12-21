@@ -17,10 +17,24 @@ export function clampZoom(z) {
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number.isFinite(z) ? z : 1));
 }
 
-/** The camera that starts a workspace: the world origin at a small margin, zoom 1 (a phone: a little smaller). */
-export function initialCamera(cssW) {
-  const zoom = cssW && cssW < 520 ? 0.8 : 1;
+/**
+ * The starting zoom of a touch tablet's canvas (a coarse pointer on a page wider than the phone's list): a step cell is
+ * 20x25 CSS px there instead of 16x20, a little easier to hit with a finger. A mouse keeps zoom 1.
+ */
+export const TOUCH_ZOOM = 1.25;
+
+/**
+ * The camera that starts a workspace: the world origin at a small margin, zoom 1 (a phone: a little smaller; a touch
+ * tablet, `touch`: TOUCH_ZOOM).
+ */
+export function initialCamera(cssW, { touch = false } = {}) {
+  const zoom = cssW && cssW < 520 ? 0.8 : touch ? TOUCH_ZOOM : 1;
   return { x: -8, y: -8, zoom };
+}
+
+/** A touch tablet: a coarse pointer on the canvas layout (wider than the phone's list). */
+export function touchTablet(coarse, layout) {
+  return !!coarse && layout === 'canvas';
 }
 
 /** CSS px over the canvas -> world. */

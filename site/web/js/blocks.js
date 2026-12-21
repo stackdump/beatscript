@@ -17,7 +17,7 @@ import { MobileBlocks } from './blocks-mobile.js';
 import { layoutChoice, backLabel, sheetCamera, historyKey, withoutHeader, onHiddenHeader, fieldParam } from './blocks-mobile-model.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
-  viewOf, initialCamera, toWorld, rectToCss, touchIntent, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
+  viewOf, initialCamera, touchTablet, toWorld, rectToCss, touchIntent, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
   MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel, focusCamera, crumbBack,
   followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS, focusTweenFrom, FOCUS_EASE_SECS,
 } from './blocks-model.js';
@@ -230,7 +230,21 @@ export class BlocksView {
   }
 
   _phone() {
-    return phoneLike(this.cssW, typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+    return phoneLike(this.cssW, this._coarse());
+  }
+
+  _coarse() {
+    return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  }
+
+  /** A touch tablet: a finger on the canvas (not the phone's list). Its canvas starts zoomed in (TOUCH_ZOOM). */
+  _touchTablet() {
+    return touchTablet(this._coarse(), this.mobile ? 'list' : 'canvas');
+  }
+
+  /** The ⌂ camera: the program's start, at the starting zoom of this screen (blocks-model.js initialCamera). */
+  _home(cssW) {
+    return initialCamera(cssW, { touch: this._touchTablet() });
   }
 
   /** Choose a look. `remember` stores it (a viewer's choice, per browser); the ?blocks-theme= of one load is not stored. */
@@ -433,7 +447,7 @@ export class BlocksView {
     try { this.wsCanonical = ws.to_text() === text; } catch { this.wsCanonical = true; }
     this._say(null);
     if (this.playhead >= 0 && typeof ws.set_playhead === 'function') { try { ws.set_playhead(this.playhead); } catch { /* an older package */ } }
-    if (fresh || !this.cam) { this.cam = initialCamera(this.cssW); this.fit = true; }
+    if (fresh || !this.cam) { this.cam = this._home(this.cssW); this.fit = true; }
     this.followKey = null;
     this.followState = null;
     this.camAnim = null;
@@ -555,7 +569,7 @@ export class BlocksView {
     if (this.mobile && !this.mob.sheetOpen) return; // the canvas is off screen until a piece is opened in the sheet
     const r = this.root.getBoundingClientRect();
     // a narrow page that changed width starts over from the fitted camera (the ⌂ button's), so the program stays in view
-    if (this.cam && this.cssW && Math.abs(r.width - this.cssW) > 1 && window.innerWidth < 760) { if (this.focus != null) this.refocus = true; else { this.cam = initialCamera(r.width); this.fit = true; } }
+    if (this.cam && this.cssW && Math.abs(r.width - this.cssW) > 1 && window.innerWidth < 760) { if (this.focus != null) this.refocus = true; else { this.cam = this._home(r.width); this.fit = true; } }
     this.cssW = Math.max(1, r.width);
     this.cssH = Math.max(1, r.height);
     this.dpr = window.devicePixelRatio || 1;
@@ -584,7 +598,7 @@ export class BlocksView {
       this.cam = easeCamera(this.camAnim.from, this.camAnim.to, t);
       if (t >= 1) this.camAnim = null; else this.draw();
     }
-    const cam = this.cam || initialCamera(this.cssW);
+    const cam = this.cam || this._home(this.cssW);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (!this.ws) { this.ops = []; return; }
@@ -641,7 +655,7 @@ export class BlocksView {
       // with the header gone the program starts lower: a camera at the start moves down by what the hat took, so no empty
       // band (once: a camera already moved, by this or by hand, stays)
       const drop = this.headerArea && list.bounds ? list.bounds.y - this.headerArea.y : 0;
-      const home = initialCamera(this.cssW);
+      const home = this._home(this.cssW);
       if (drop > 0 && Math.abs(cam2.y - home.y) < 0.5) cam2 = { ...cam2, y: home.y + drop };
       if (cam2 !== cam) { this.cam = cam2; this.paint(); return; }
     }
@@ -996,7 +1010,7 @@ export class BlocksView {
         // back to the start: out of any focus, the program's first stack in view
         if (this.focus != null && this.ws && typeof this.ws.set_focus === 'function') { try { this.ws.set_focus(0); } catch { /* an older package */ } this.focus = null; this.root.dataset.focus = ''; }
         this.camHome = null;
-        this.cam = initialCamera(this.cssW); this.fit = true;
+        this.cam = this._home(this.cssW); this.fit = true;
       }
       else this.cam = zoomAt(this.cam, this.cssW / 2, this.cssH / 2, z === 'in' ? 1.25 : 0.8);
       this.draw();
@@ -1019,7 +1033,7 @@ export class BlocksView {
       if (this.pointers.size > 2) return;
       if (this.menu) this._closeMenu();
       // a press where the hidden header was is the background's: it pans, the workspace never hears it
-      const w = toWorld(this.cam || initialCamera(this.cssW), p.x, p.y);
+      const w = toWorld(this.cam || this._home(this.cssW), p.x, p.y);
       if (onHiddenHeader(this.layoutList, this.headerArea, w.x, w.y)) { e.preventDefault(); return; }
       const fx = this._send('down', e, p);
       const q = this.pointers.get(e.pointerId);
@@ -1133,7 +1147,7 @@ export class BlocksView {
     // a page moved to a screen with another pixel ratio
     window.addEventListener('resize', () => { this._modeSync(); if (!this.root.hidden) this._resize(); });
     this.app.on((type, data) => {
-      if (type === 'program') { this.cam = initialCamera(this.cssW); this.fit = true; this.settled = []; this.landNext = null; this.sync(); } // another track: the ⌂ camera
+      if (type === 'program') { this.cam = this._home(this.cssW); this.fit = true; this.settled = []; this.landNext = null; this.sync(); } // another track: the ⌂ camera
       else if (type === 'check') this.sync();
       else if (type === 'frame') this._follow(data);
       else if (type === 'stop') this._follow(null);
@@ -1341,7 +1355,7 @@ export class BlocksView {
     const box = this.pieces.find((b) => b.piece_id === id);
     const rect = box ? box.rect : (this.ops.find((o) => o.op === 'path' && o.piece_id === id && o.bbox) || {}).bbox;
     if (!rect) return false;
-    this.cam = cameraFor(this.cam || initialCamera(this.cssW), rect, this.cssW, this.cssH);
+    this.cam = cameraFor(this.cam || this._home(this.cssW), rect, this.cssW, this.cssH);
     this.draw();
     this.canvas.focus({ preventScroll: true });
     return true;
