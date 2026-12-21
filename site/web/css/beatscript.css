@@ -52,6 +52,14 @@ kbd { font: 11px/1 var(--mono); padding: 2px 5px; border: 1px solid var(--line-2
 beatscript-view[data-editor] { display: none; }
 
 .app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; position: relative; }
+/* a touch screen: a control answers a tap at once and two quick taps on it (play, +, a step) never zoom the page; specificity 0
+   so every rule that sets touch-action (the canvas, the scrub handles: none) still wins */
+:where(button, a[href], input, select, textarea, label, summary, [role="button"]) { touch-action: manipulation; }
+/* iOS zooms the page into any field under 16px when it takes the focus (on an iPad the page then stays zoomed): on a touch
+   screen the bar's and the panels' fields are 16px. The code editor keeps its size (its text and its highlight share --fs). */
+@media (pointer: coarse) {
+  .top select, .hero select, .hero input, .drawer input:not([type=range]):not([type=checkbox]):not([type=radio]), .drawer select, .drawer textarea, .pop input, .pop select, .pop textarea { font-size: 16px; }
+}
 
 /* ---- top bar --------------------------------------------------------------------------------- */
 .top { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 46px; position: relative; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
@@ -664,8 +672,11 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .blk[data-theme="c"] { background: radial-gradient(120% 90% at 50% 0%, #1a2142 0%, #0d1226 70%); }
 /* the CRT: scanlines and a vignette over the pieces, still (no flicker), and never in the way of a press */
 .blk[data-theme="b"]::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.13) 2px, rgba(0,0,0,0.13) 3px), radial-gradient(120% 100% at 50% 50%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.5) 100%); }
-.blk-style { position: absolute; right: 10px; top: 46px; z-index: 4; background: var(--panel); min-height: 30px; }
-.blk-stylemenu { position: absolute; right: 10px; top: 82px; z-index: 7; width: min(330px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; background: #1c2340; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 10px 28px rgba(0,0,0,0.5); }
+/* Style: one compact glyph button at the end of the canvas's zoom bar (+ − ⌂ ◐), its menu under the bar; the list layout's
+   header keeps the labelled one (.blk-m-head below) */
+.blk-zoom .blk-style { background: var(--panel); }
+.blk-zoom .blk-style .lbl { display: none; }
+.blk-stylemenu { position: absolute; right: 10px; top: 46px; z-index: 7; width: min(330px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; background: #1c2340; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 10px 28px rgba(0,0,0,0.5); }
 .blk-stylemenu[hidden] { display: none; }
 .blk-style-opt { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; color: #dfe6ff; }
 .blk-style-opt:hover { background: rgba(255,255,255,0.06); }
@@ -678,10 +689,11 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
 .blk-sw i { display: block; width: 10px; height: 22px; border-radius: 3px; background: #888; }
 .blk-sw i.snd { width: 22px; background: #3a4468; position: relative; }
 .blk-style-snd[aria-checked="true"] .blk-sw i.snd { background: #5eead4; }
-/* a phone: the picker is under the thumb (bottom left, the bin is bottom right), and every row is a finger-sized target */
+/* a finger (a tablet, a phone): the bar's buttons and the menu's rows are finger-sized; the menu stays under the bar and scrolls
+   when the canvas is short (it was pinned bottom left, and with the bar's top set inline it stretched into a column over the palette) */
 @media (max-width: 520px), (pointer: coarse) {
-  .blk-style { right: auto; left: 10px; top: auto; bottom: 10px; min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 14px; }
-  .blk-stylemenu { right: 10px; left: 10px; top: auto; bottom: 62px; width: auto; max-height: calc(100% - 80px); overflow: auto; }
+  .blk-zoom .tb { min-width: 44px; min-height: 44px; font-size: 18px; }
+  .blk-stylemenu { max-height: calc(100% - 70px); overflow: auto; }
   .blk-style-opt { min-height: 56px; }
 }
 

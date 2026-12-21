@@ -59,7 +59,7 @@ section.rule:target{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent
 p.note{margin:6px 0;color:var(--dim)}
 pre.ebnf{margin:6px 0;padding:8px 10px;background:var(--code-bg);border-radius:6px;overflow-x:auto;white-space:pre}
 p.used{margin:6px 0 0;font-size:13px;color:var(--dim)}
-p.used a{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;margin-right:6px}
+p.used a{display:inline-block;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;margin-right:6px}
 dl.classes{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px}
 dl.classes dt{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-weight:600}
 dl.classes dt:target{color:var(--accent)}

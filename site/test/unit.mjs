@@ -4356,6 +4356,21 @@ test('blocks-model: the long-press menu, the clipboard, the playing step, a piec
   assert.equal(bm.pieceForDiag('not json', 1, 1), null);
 });
 
+test('blocks-model: a finger on a piece: a tap within its jitter, a quick swipe scrolls, a press held first drags', async () => {
+  const bm = await J('blocks-model.js');
+  // inside the finger's slack nothing has happened, however long it is held (a tap stays a tap)
+  assert.equal(bm.touchIntent(6, 4, 0), 'still');
+  assert.equal(bm.touchIntent(0, 0, 900), 'still');
+  // moved off its press before the lift: a swipe, the canvas scrolls
+  assert.equal(bm.touchIntent(0, -40, 60), 'pan');
+  assert.equal(bm.touchIntent(12, 0, bm.TOUCH_LIFT_MS - 1), 'pan');
+  // held still for the lift, then moved: the piece drags
+  assert.equal(bm.touchIntent(0, -40, bm.TOUCH_LIFT_MS), 'drag');
+  // the palette does not scroll: its pieces drag at once
+  assert.equal(bm.touchIntent(0, 40, 10, { palette: true }), 'drag');
+  assert.equal(bm.touchIntent(3, 3, 10, { palette: true }), 'still');
+});
+
 test('blocks-model: on a phone the starting camera puts the program just right of the folded palette', async () => {
   const bm = await J('blocks-model.js');
   const cam = { x: -8, y: -8, zoom: 0.8 };

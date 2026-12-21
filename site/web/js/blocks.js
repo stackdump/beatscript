@@ -17,7 +17,7 @@ import { MobileBlocks } from './blocks-mobile.js';
 import { layoutChoice, backLabel, sheetCamera, historyKey, withoutHeader, onHiddenHeader, fieldParam } from './blocks-mobile-model.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
-  viewOf, initialCamera, toWorld, rectToCss, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
+  viewOf, initialCamera, toWorld, rectToCss, touchIntent, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
   MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel, focusCamera, crumbBack,
   followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS, focusTweenFrom, FOCUS_EASE_SECS,
 } from './blocks-model.js';
@@ -34,17 +34,19 @@ const STUB = '../blocks/stub/beatscript_blocks.js';
 export const FORMAT_NOTE = 'Blocks writes the program in its standard layout, so this edit also tidied the spacing. The program is the same; undo puts the old text back.';
 
 /** The workspace package: the built one, else the stub. {mod, kind: 'wasm'|'stub'}. */
-export async function loadBlocks({ stub = false } = {}) {
+export async function loadBlocks({ stub = false, fresh = 0 } = {}) {
+  // fresh: a new instance of the module (its own wasm memory), after the last one trapped (BlocksView._trapped)
+  const q = fresh ? `?instance=${fresh}` : '';
   if (!stub) {
     try {
-      const mod = await import(PKG);
+      const mod = await import(PKG + q);
       await mod.default();
       return { mod, kind: 'wasm' };
     } catch (e) {
       console.info('beatscript: the blocks package is not built here; using its stand-in', e && e.message);
     }
   }
-  const mod = await import(STUB);
+  const mod = await import(STUB + q);
   await mod.default();
   return { mod, kind: 'stub' };
 }
@@ -150,22 +152,24 @@ export class BlocksView {
     if (this.focus == null || !this.ws || typeof this.ws.set_focus !== 'function') return false;
     const back = crumbBack(this.crumbs);
     this._manual();
-    try { this._apply(this.ws.set_focus(back == null ? 0 : back)); } catch (err) { console.warn('beatscript: blocks focus', err); }
+    try { this._apply(this.ws.set_focus(back == null ? 0 : back)); } catch (err) { console.warn('beatscript: blocks focus', err); this._trapped(err); }
     return true;
   }
 
   /** The back control shows in a focus, saying where it goes, top left under the breadcrumb bar and right of the palette. */
   _backChip() {
     const b = this.backBtn;
-    // the host's own buttons (zoom, style) sit under the breadcrumb bar while it is there, so they never cover its crumbs
+    // the host's own bar (zoom and style) sits under the breadcrumb bar while it is there, so it never covers its crumbs; the
+    // style menu opens under the bar (the bar is 44 px tall on a touch screen, 30 with a mouse)
     if (!this.mobile && this.cam) {
       const bar = this.focus != null || (this.crumbs && this.crumbs.length) ? Math.round(40 * this.cam.zoom) : 0;
       const top = bar ? bar + 8 : 10;
-      if (this._zoomTop !== top) {
+      const menuTop = top + (this.zoomBox.offsetHeight || 30) + 6;
+      if (this._zoomTop !== top || this._menuTop !== menuTop) {
         this._zoomTop = top;
+        this._menuTop = menuTop;
         this.zoomBox.style.top = `${top}px`;
-        if (this.styleBtn) this.styleBtn.style.top = `${top + 36}px`;
-        if (this.styleMenu) this.styleMenu.style.top = `${top + 72}px`;
+        if (this.styleMenu) this.styleMenu.style.top = `${menuTop}px`;
       }
     }
     const on = this.focus != null && !this.mobile && !!this.cam;
@@ -181,7 +185,9 @@ export class BlocksView {
 
   _placeStyle() {
     if (!this.styleBtn) return;
-    if (this.mobile) { this.mob.head.append(this.styleBtn); this.mob.el.append(this.styleMenu); } else this.root.append(this.styleBtn, this.styleMenu);
+    // the list's header has room for the labelled button; on the canvas it is the last glyph of the zoom bar (+ − ⌂ ◐)
+    if (this.mobile) { this.mob.head.append(this.styleBtn); this.mob.el.append(this.styleMenu); this.styleMenu.style.top = ''; this._menuTop = null; }
+    else { this.zoomBox.append(this.styleBtn); this.root.append(this.styleMenu); }
   }
 
   // ---- the look: themes, the landing effect (blocks-theme.js, blocks-skin.js) -----------------------------------------------------
@@ -260,8 +266,8 @@ export class BlocksView {
     menu.append(this.soundBox);
     this.styleMenu = menu;
     this.styleBtn = h('button', { type: 'button', class: 'tb tb-sm blk-style', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'Style: how the pieces look and land', 'aria-label': 'Style' },
-      h('span', { 'aria-hidden': 'true' }, '✦ '), h('span', { class: 'lbl' }, 'Style'));
-    this.root.append(this.styleBtn, menu);
+      h('span', { class: 'gl-ic', 'aria-hidden': 'true' }, '◐'), h('span', { class: 'lbl' }, 'Style'));
+    this.root.append(menu); // the button: _placeStyle
     const close = () => { menu.hidden = true; this.styleBtn.setAttribute('aria-expanded', 'false'); };
     this.styleBtn.addEventListener('click', () => { menu.hidden = !menu.hidden; this.styleBtn.setAttribute('aria-expanded', String(!menu.hidden)); });
     menu.addEventListener('click', (e) => {
@@ -354,6 +360,8 @@ export class BlocksView {
 
   async show(focus) {
     if (!this.pkg) {
+      // the package is several MB of wasm: on a tablet it takes seconds the first time, so say so rather than show an empty canvas
+      this._say('Loading blocks…');
       try {
         const stub = /(?:^|[?&])blocks=stub(?:&|$)/.test(location.search);
         this.pkg = await loadBlocks({ stub });
@@ -362,6 +370,7 @@ export class BlocksView {
         this._say('Blocks could not load in this browser. The code editor has the whole program.');
         return;
       }
+      this._say('');
       this.root.dataset.pkg = this.pkg.kind;
       this._fillCatalogue();
     }
@@ -452,7 +461,7 @@ export class BlocksView {
       } else if (fresh && typeof this.ws.diagnostics === 'function') {
         this.ws.diagnostics();
       }
-    } catch (e) { console.warn('beatscript: blocks diagnostics', e); }
+    } catch (e) { console.warn('beatscript: blocks diagnostics', e); this._trapped(e); }
     this.draw();
   }
 
@@ -497,6 +506,41 @@ export class BlocksView {
     void this.root.offsetWidth; // restart the animation
     this.root.classList.add('blk-rejected');
     if (this.app.toast) this.app.toast(why || 'That piece does not fit there.', 'info');
+  }
+
+  /**
+   * A call into the workspace trapped (a panic in the package: WebAssembly.RuntimeError "unreachable"), or failed because an
+   * earlier one did (wasm-bindgen's "recursive use of an object": the trap left its borrow held). Every later call would fail
+   * the same way and the canvas would stay empty until a reload, so start again: a fresh instance of the package, the
+   * workspace read again from the editor's text (which the trap never touched). Twice at most per page; then say so.
+   * Returns whether the error was one of these.
+   */
+  _trapped(err) {
+    const msg = String((err && err.message) || err || '');
+    const trap = (typeof WebAssembly !== 'undefined' && err instanceof WebAssembly.RuntimeError) || /recursive use of an object|unreachable/i.test(msg);
+    if (!trap || !this.pkg) return false;
+    if (this._recovering) return true;
+    this._recovering = true;
+    this.ws = null; // not freed: freeing a trapped workspace fails the same way
+    this.wsText = null;
+    const n = (this._restarts = (this._restarts || 0) + 1);
+    const kind = this.pkg.kind;
+    setTimeout(async () => {
+      try {
+        if (n > 2) {
+          this._say('Blocks stopped working on this program. The code editor has the whole program; reload the page to try Blocks again.', true);
+          return;
+        }
+        console.warn(`beatscript: the blocks workspace stopped (${msg.slice(0, 80)}); starting it again from the text`);
+        this.pkg = await loadBlocks({ stub: kind === 'stub', fresh: n });
+        this._fillCatalogue();
+        this.sync(true);
+      } catch (e) {
+        console.warn('beatscript: blocks restart', e);
+        this._say('Blocks stopped working. The code editor has the whole program; reload the page to try Blocks again.', true);
+      } finally { this._recovering = false; }
+    }, 0);
+    return true;
   }
 
   _say(text, error = false) {
@@ -545,7 +589,7 @@ export class BlocksView {
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (!this.ws) { this.ops = []; return; }
     let list;
-    try { list = parsed(this.ws.layout(JSON.stringify(viewport(cam, this.cssW, this.cssH, this.ratio))), { ops: [] }); } catch (e) { console.warn('beatscript: blocks layout', e); list = { ops: [] }; }
+    try { list = parsed(this.ws.layout(JSON.stringify(viewport(cam, this.cssW, this.cssH, this.ratio))), { ops: [] }); } catch (e) { console.warn('beatscript: blocks layout', e); this._trapped(e); list = { ops: [] }; }
     // the #! header lines are not blocks: they stay in the text and the CID, and the code view shows them. The workspace's hat
     // and its lines leave the display list; a press where they were pans (blocks-mobile-model.js withoutHeader)
     const wh = withoutHeader(list);
@@ -915,6 +959,14 @@ export class BlocksView {
 
   // ---- input ----------------------------------------------------------------------------------------------------------------------
 
+  /** Is the CSS point over the palette's panel (pinned at the left; its pieces drag at once, it does not scroll)? */
+  _inPalette(p) {
+    const pp = this.palettePanel;
+    if (!pp || !(pp.w > 0) || !this.cam) return false;
+    const r = rectToCss(this.cam, pp);
+    return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+  }
+
   _local(e) {
     const r = this.canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -924,7 +976,7 @@ export class BlocksView {
     if (!this.ws) return { hit: false };
     if (this.dirty) this.paint();
     let raw;
-    try { raw = this.ws.pointer(JSON.stringify(pointerOf(kind, this.cam, p.x, p.y, e))); } catch (err) { console.warn('beatscript: blocks pointer', err); return { hit: false }; }
+    try { raw = this.ws.pointer(JSON.stringify(pointerOf(kind, this.cam, p.x, p.y, e))); } catch (err) { console.warn('beatscript: blocks pointer', err); this._trapped(err); return { hit: false }; }
     const fx = this._apply(raw);
     if (fx.focusChanged) this._manual(); // a tap into a piece or on a crumb: the user is looking somewhere
     return fx;
@@ -972,6 +1024,10 @@ export class BlocksView {
       const fx = this._send('down', e, p);
       const q = this.pointers.get(e.pointerId);
       q.captured = fx.hit;
+      // a finger on a piece: the workspace hears its moves only once it is a drag (blocks-model.js touchIntent)
+      q.t0 = performance.now();
+      q.palette = this._inPalette(p);
+      q.lifted = !q.touch;
       e.preventDefault();
       if (fx.hit) this._pressed(p);
       if (!fx.hit) return;
@@ -996,6 +1052,23 @@ export class BlocksView {
         this.draw();
         return;
       }
+      if (q.captured && !q.lifted) {
+        const intent = touchIntent(p.x - q.start.x, p.y - q.start.y, performance.now() - q.t0, { palette: q.palette });
+        if (intent === 'still') return; // a finger's jitter: a tap stays a tap
+        if (intent === 'pan') {
+          // a swipe that began on a piece: it scrolls the canvas, and the piece is let go untouched
+          if (q.timer) { clearTimeout(q.timer); q.timer = 0; }
+          this._send('cancel', e, q.start);
+          q.captured = false;
+          q.panning = true;
+          this.pressId = 0;
+          this._manual();
+          this.cam = panBy(this.cam, p.x - q.start.x, p.y - q.start.y);
+          this.draw();
+          return;
+        }
+        q.lifted = true;
+      }
       if (q.captured) { this._send('move', e, p); return; }
       // nothing under the press: the camera follows the drag
       if (!q.panning && isDrag(p.x - q.start.x, p.y - q.start.y, q.touch)) q.panning = true;
@@ -1009,7 +1082,9 @@ export class BlocksView {
       this.pressId = 0;
       if (this.pinchFrom) { if (this.pointers.size < 2) this.pinchFrom = null; return; }
       // holdSettled: the repaint inside the up must not take the layout with the piece in the air as the one it landed from
-      if (q.captured) { this.holdSettled = true; this._released(this._local(e)); this._send(kind, e, this._local(e)); this.holdSettled = false; }
+      // a finger that never left its slack is a tap where it pressed (the workspace saw no move)
+      const at = q.lifted ? this._local(e) : q.start;
+      if (q.captured) { this.holdSettled = true; this._released(at); this._send(kind, e, at); this.holdSettled = false; }
       else if (q.panning) this.canvas.style.cursor = '';
       else if (this.focus != null && kind === 'up' && !this.mobile) this._exitFocus(); // a click or tap on empty canvas inside a focus: one step back out
     };
@@ -1215,7 +1290,7 @@ export class BlocksView {
       this.followKey = key;
       this.playhead = step;
       let st;
-      try { st = parsed(this.ws.follow(JSON.stringify({ step: step < 0 ? null : step, spans })), null); } catch (e) { console.warn('beatscript: blocks follow', e); st = null; }
+      try { st = parsed(this.ws.follow(JSON.stringify({ step: step < 0 ? null : step, spans })), null); } catch (e) { console.warn('beatscript: blocks follow', e); this._trapped(e); st = null; }
       this.followState = st;
       if (this.mobile && st) this.mob.live(st, on && !(this.followPause && performance.now() / 1000 < this.followPause.until));
       if (st && st.redraw) this.draw();
@@ -1253,7 +1328,7 @@ export class BlocksView {
     if (step === this.playhead) return;
     this.playhead = step;
     if (!this.ws || !this.shown || typeof this.ws.set_playhead !== 'function') return;
-    try { this._apply(this.ws.set_playhead(step)); } catch (e) { console.warn('beatscript: blocks playhead', e); }
+    try { this._apply(this.ws.set_playhead(step)); } catch (e) { console.warn('beatscript: blocks playhead', e); this._trapped(e); }
   }
 
   /** Bring the piece a problem (line, col) is on into view, and select nothing else. True when there was one. */
@@ -1284,7 +1359,7 @@ export class BlocksView {
         const id = m.pieceId;
         this._closeMenu();
         if (!this.ws) return;
-        try { this._apply(this.ws.act(id, a)); } catch (e) { console.warn('beatscript: blocks menu', e); }
+        try { this._apply(this.ws.act(id, a)); } catch (e) { console.warn('beatscript: blocks menu', e); this._trapped(e); }
         if (a === 'duplicate' || a === 'delete') this.canvas.focus({ preventScroll: true });
       });
       el.append(b);
@@ -1361,7 +1436,7 @@ export class BlocksView {
       tip = h('div', { class: 'blk-hint', role: 'note' }, pname ? h('b', { class: 'blk-hint-name' }, pname) : null, pname && edit.hint ? ' ' : null, edit.hint ? h('span', {}, edit.hint) : null);
       for (const l of edit.links) {
         const b = h('button', { type: 'button', class: 'blk-hint-link', 'data-piece': String(l.pieceId) }, l.label);
-        b.addEventListener('click', () => { this._closeField(false); try { this._apply(this.ws.reveal(l.pieceId)); } catch (e) { console.warn('beatscript: blocks reveal', e); } });
+        b.addEventListener('click', () => { this._closeField(false); try { this._apply(this.ws.reveal(l.pieceId)); } catch (e) { console.warn('beatscript: blocks reveal', e); this._trapped(e); } });
         tip.append(' ', b);
       }
       // a press on the hint must not blur the picker before the click lands
@@ -1393,7 +1468,7 @@ export class BlocksView {
     f.el.remove();
     if (f.tip) f.tip.remove();
     if (commit && this.ws && v !== f.initial) {
-      try { this._apply(this.ws.edit_field(f.pieceId, v)); } catch (e) { console.warn('beatscript: blocks field', e); }
+      try { this._apply(this.ws.edit_field(f.pieceId, v)); } catch (e) { console.warn('beatscript: blocks field', e); this._trapped(e); }
     }
   }
 

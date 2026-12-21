@@ -203,6 +203,19 @@ export function pointerOf(kind, cam, cx, cy, ev = {}) {
   return { kind, x: w.x, y: w.y, pointer_id: ev.pointerId ?? 0 };
 }
 
+/**
+ * A finger pressed on a piece of the program and moved: scroll or drag? A finger that moves off its press within
+ * TOUCH_LIFT_MS is a swipe, and the canvas scrolls; one held still that long has lifted the piece, and the move drags it
+ * (the way a tablet's own lists tell a scroll from a drag). The palette's pieces drag at once: the palette does not scroll.
+ * Inside isStill's slack nothing has happened yet: the workspace hears no move, so a tap with a finger's jitter stays a tap.
+ * Returns 'still' | 'pan' | 'drag'.
+ */
+export const TOUCH_LIFT_MS = 200;
+export function touchIntent(dx, dy, heldMs, { palette = false } = {}) {
+  if (isStill(dx, dy, true)) return 'still';
+  return palette || heldMs >= TOUCH_LIFT_MS ? 'drag' : 'pan';
+}
+
 /** A move far enough to be a drag of the camera rather than a tap: px in CSS (a finger needs more slack than a mouse). */
 export function isDrag(dx, dy, touch) {
   return Math.hypot(dx, dy) > (touch ? 8 : 4);
