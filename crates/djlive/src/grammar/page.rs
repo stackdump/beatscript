@@ -60,10 +60,10 @@ p.note{margin:6px 0;color:var(--dim)}
 pre.ebnf{margin:6px 0;padding:8px 10px;background:var(--code-bg);border-radius:6px;overflow-x:auto;white-space:pre}
 p.used{margin:6px 0 0;font-size:13px;color:var(--dim)}
 p.used a{display:inline-block;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;margin-right:6px}
-dl.classes{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px}
+dl.classes{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px}
 dl.classes dt{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-weight:600}
 dl.classes dt:target{color:var(--accent)}
-dl.classes dd{margin:0;color:var(--dim)}
+dl.classes dd{margin:0;min-width:0;overflow-wrap:anywhere;color:var(--dim)}
 footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.85rem;opacity:.8}"#;
 
 /// Who authored a program and what rights it has: the link every page of the site ends with (beatscript.app/authorship).
