@@ -5038,3 +5038,55 @@ test('top-bar modes: generate and radio are one group with one active tab (compo
     }
   });
 }
+
+test('keyhint: the ⌘↵ / Esc hint waits on a touch screen for a hardware keyboard\'s first key; a mouse always has it', async () => {
+  const kh = await J('keyhint.js');
+  assert.equal(kh.hintHidden(false, false), false, 'a mouse: shown');
+  assert.equal(kh.hintHidden(true, false), true, 'a touch screen: hidden');
+  assert.equal(kh.hintHidden(true, true), false, 'a touch screen after a hardware key: shown');
+  const none = { layoutH: 1194, visualH: 1194 }; // no on-screen keyboard up
+  const soft = { layoutH: 1194, visualH: 790 }; // the on-screen keyboard is up
+  // an on-screen keyboard's composition is never a hardware key
+  assert.equal(kh.hardwareKey({ key: 'a', isComposing: true }, none), false);
+  assert.equal(kh.hardwareKey({ key: 'Unidentified', keyCode: 229 }, none), false);
+  assert.equal(kh.hardwareKey({ key: 'Process' }, none), false);
+  assert.equal(kh.hardwareKey({ key: 'Dead' }, none), false);
+  assert.equal(kh.hardwareKey({ key: 'a', keyCode: 229 }, none), false);
+  // a letter: a hardware key only with no on-screen keyboard up
+  assert.equal(kh.hardwareKey({ key: 'a', keyCode: 65 }, none), true);
+  assert.equal(kh.hardwareKey({ key: 'a', keyCode: 65 }, soft), false);
+  assert.equal(kh.hardwareKey({ key: 'a', keyCode: 65 }, null), true, 'no visualViewport: taken at its word');
+  // keys an on-screen keyboard does not have count even with it up
+  for (const e of [{ key: 'Enter', metaKey: true }, { key: 'Escape' }, { key: 'ArrowUp' }, { key: 's', ctrlKey: true }, { key: 'F5' }, { key: 'Meta' }])
+    assert.equal(kh.hardwareKey(e, soft), true, JSON.stringify(e));
+  // installKeyHint: a fake page
+  const mkRoot = () => { const c = new Set(); return { c, classList: { toggle: (n, on) => (on ? c.add(n) : c.delete(n)), add: (n) => c.add(n) } }; };
+  const mkWin = (coarse) => {
+    const ls = new Map();
+    return { ls, innerHeight: 1194, visualViewport: { height: 1194, scale: 1 }, matchMedia: () => ({ matches: coarse }),
+      addEventListener: (t, f) => ls.set(t, f), removeEventListener: (t) => ls.delete(t) };
+  };
+  const mkStore = (v = null) => { const m = new Map(v ? [[kh.HW_KEY, v]] : []); return { getItem: (k) => m.get(k) ?? null, setItem: (k, x) => m.set(k, x), m }; };
+  // a mouse: shown from the start, nothing listens
+  let root = mkRoot(), win = mkWin(false), store = mkStore();
+  assert.equal(kh.installKeyHint(root, { win, store }), null);
+  assert.ok(root.c.has(kh.SHOW_CLASS));
+  // a touch screen: hidden; the on-screen keyboard's keys leave it hidden; a hardware key shows it and is remembered
+  root = mkRoot(); win = mkWin(true); store = mkStore();
+  assert.ok(kh.installKeyHint(root, { win, store }));
+  assert.ok(!root.c.has(kh.SHOW_CLASS));
+  win.visualViewport.height = 790;
+  win.ls.get('keydown')({ key: 'a', keyCode: 65 });
+  assert.ok(!root.c.has(kh.SHOW_CLASS), 'typed on the on-screen keyboard');
+  win.ls.get('keydown')({ key: 'Unidentified', keyCode: 229 });
+  assert.ok(!root.c.has(kh.SHOW_CLASS));
+  win.visualViewport.height = 1194;
+  win.ls.get('keydown')({ key: 'Enter', metaKey: true });
+  assert.ok(root.c.has(kh.SHOW_CLASS), 'a hardware key');
+  assert.equal(store.m.get(kh.HW_KEY), '1');
+  assert.equal(win.ls.has('keydown'), false, 'it stops listening');
+  // the same session, another load: shown from the start
+  root = mkRoot(); win = mkWin(true);
+  assert.equal(kh.installKeyHint(root, { win, store }), null);
+  assert.ok(root.c.has(kh.SHOW_CLASS));
+});

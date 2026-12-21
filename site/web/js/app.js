@@ -28,6 +28,7 @@ import { pageMode } from './stage-model.js';
 import { installStage } from './stage.js';
 import { openShared, installPwa } from './pwa.js';
 import { Background } from './background.js';
+import { installKeyHint } from './keyhint.js';
 import { PresenceTracker, UpNext, pauseMessage } from './queue-model.js';
 import { Assist } from './assist.js';
 import { BlocksView } from './blocks.js';
@@ -123,6 +124,7 @@ export class App {
     this.dom();
     const mod = $('k-mod');
     if (mod && !/Mac|iPhone|iPad/.test(navigator.platform || '')) mod.textContent = 'Ctrl';
+    installKeyHint(document.documentElement); // a touch screen: the ⌘↵ / Esc hint waits for a hardware keyboard's first key
     this.editor = new Editor($('ed'), {
       onInput: (t, o) => this.onInput(t, o),
       onEval: () => this.play('eval'),

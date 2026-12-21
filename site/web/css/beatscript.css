@@ -249,6 +249,7 @@ a.tb { text-decoration: none; color: inherit; }
 .transport > * { flex-shrink: 0; }
 .transport > .t-status, .transport > .spacer { flex-shrink: 1; }
 .transport.fit-hint .t-hint { display: none; }
+@media (pointer: coarse) { html:not(.kbd-hw) .t-hint { display: none; } } /* a touch screen: shown from a hardware keyboard's first key (js/keyhint.js) */
 .transport.fit-hint .t-level input { width: 80px; }
 .transport.fit-status .st-long { display: none; }
 .transport.fit-status .st-short { display: inline; }
