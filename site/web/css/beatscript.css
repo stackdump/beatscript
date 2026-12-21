@@ -869,6 +869,12 @@ html.hero-on .hdr, html.hero-on .stage > :not(.hero) { display: none !important;
 @media (max-height: 640px) and (min-width: 481px) { .hero { justify-content: flex-start; gap: 12px; } .hero-play { width: 104px; height: 104px; } }
 @media (prefers-reduced-motion: reduce) { .hero-play.busy::after { animation: none; border-right-color: var(--amber-2); opacity: .6; } }
 
+/* a finger on the top toolbar: its buttons (generate, share and the menu button; not the menu's rows, which fit.js moves
+   tools into) are 44 px targets, as a phone's already are. Only the bar: the footer's legal links and the inline links on
+   /grammar and the radio stay as they are. */
+@media (pointer: coarse) {
+  .top > .tb, .top > .tools > .tb { min-height: 44px; min-width: 44px; justify-content: center; }
+}
 /* iOS zooms the page into any field under 16px when it takes the focus (on an iPad the page then stays zoomed): on a touch
    screen the bar's and the panels' fields are 16px. The code editor's is --fs, 16px on a touch tablet (above, with the phone sizes). At the end of the
    sheet, so it wins over the fields' own sizes (.linkrow input, .hero-genre select). */
