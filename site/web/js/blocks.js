@@ -17,7 +17,7 @@ import { MobileBlocks } from './blocks-mobile.js';
 import { layoutChoice, backLabel, sheetCamera, historyKey, withoutHeader, onHiddenHeader, fieldParam } from './blocks-mobile-model.js';
 import { prefGet, prefSet } from './prefs.js';
 import {
-  viewOf, initialCamera, touchTablet, toWorld, rectToCss, touchIntent, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
+  viewOf, initialCamera, touchTablet, paletteTabs, toWorld, rectToCss, touchIntent, zoomAt, panBy, pinch, viewport, backing, wheel, parsed, effectsOf, diagsOf, pointerOf, isDrag,
   MENU_LABELS, LONG_PRESS_MS, isStill, playStep, cameraFor, pieceForDiag, fitCamera, paletteBounds, firstPiece, reveal, cellLabel, focusCamera, crumbBack,
   followSpans, followCamera, easeCamera, FOLLOW_PAUSE_SECS, FOLLOW_EASE_SECS, focusTweenFrom, FOCUS_EASE_SECS,
 } from './blocks-model.js';
@@ -140,11 +140,14 @@ export class BlocksView {
     const ws = this.ws;
     if (!ws) return;
     const trash = !this.mobile && this.focus == null;
+    const tabs = this._paletteTabs();
     try {
       if (typeof ws.set_palette === 'function') ws.set_palette(!this.mobile);
       if (typeof ws.set_trash === 'function') ws.set_trash(trash);
+      if (typeof ws.set_palette_tabs === 'function') ws.set_palette_tabs(tabs);
     } catch { /* an older package */ }
     this._trash = trash;
+    this._tabs = tabs;
   }
 
   /** Back out one level of a focus: the breadcrumb's last-but-one, or the program (what Escape and a tap on empty canvas do). */
@@ -240,6 +243,11 @@ export class BlocksView {
   /** A touch tablet: a finger on the canvas (not the phone's list). Its canvas starts zoomed in (TOUCH_ZOOM). */
   _touchTablet() {
     return touchTablet(this._coarse(), this.mobile ? 'list' : 'canvas');
+  }
+
+  /** A touch tablet held upright: the palette is its tabs (blocks-model.js paletteTabs), not a panel 40% of the width. */
+  _paletteTabs() {
+    return paletteTabs(this._coarse(), this.mobile ? 'list' : 'canvas', window.innerWidth, window.innerHeight);
   }
 
   /** The ⌂ camera: the program's start, at the starting zoom of this screen (blocks-model.js initialCamera). */
@@ -618,7 +626,14 @@ export class BlocksView {
     this.crumbs = Array.isArray(list.crumbs) ? list.crumbs : [];
     this.palettePanel = list.palette_panel || null;
     this.nav = { back: !!list.can_back, forward: !!list.can_forward }; // the history of views visited (view state: never the text)
-    if (!!this._trash !== (!this.mobile && this.focus == null)) this._chrome();
+    const tabs = this._paletteTabs();
+    if (!!this._trash !== (!this.mobile && this.focus == null) || this._tabs !== tabs) {
+      // the trash comes and goes with a focus; the palette's tabs with a tablet's turn (upright: tabs, sideways: the panel).
+      // A turn lays the palette out anew, so the view starts over beside it: the ⌂ camera, or the focus fitted again.
+      const turned = this._tabs !== tabs;
+      this._chrome();
+      if (turned) { if (this.focus != null) this.refocus = true; else { this.cam = this._home(this.cssW); this.fit = true; } this.draw(); return; }
+    }
     this._backChip();
     if (this.mobile) {
       if (this.mob.sheetOpen) this.mob.afterLayout();
@@ -633,7 +648,7 @@ export class BlocksView {
       let cam2 = null;
       if (this.focus != null) {
         if (!this.camHome) this.camHome = { ...cam };
-        cam2 = this.mobile ? sheetCamera(list, this.cssW, this.cssH) : focusCamera(list, this.cssW, this.cssH, this.camHome.zoom);
+        cam2 = this.mobile ? sheetCamera(list, this.cssW, this.cssH) : focusCamera(list, this.cssW, this.cssH, this.camHome.zoom, this._tabs);
         this.focusZoom = cam2 ? cam2.zoom : 0;
         if (this.mobile && cam2) this.mob.fit(list.bounds, cam2.zoom);
       } else if (this.camHome) {
@@ -651,7 +666,7 @@ export class BlocksView {
     if (this.fit) {
       // a starting camera: on a phone, the program just right of the folded palette (the crate starts it at x 374)
       this.fit = false;
-      let cam2 = fitCamera(cam, list, this.cssW);
+      let cam2 = fitCamera(cam, list, this.cssW, this._tabs);
       // with the header gone the program starts lower: a camera at the start moves down by what the hat took, so no empty
       // band (once: a camera already moved, by this or by hand, stays)
       const drop = this.headerArea && list.bounds ? list.bounds.y - this.headerArea.y : 0;

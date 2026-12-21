@@ -77,6 +77,10 @@ impl WasmWorkspace {
     pub fn set_palette(&mut self, on: bool) {
         self.inner.set_palette(on)
     }
+    /// Fold the palette to its tabs whatever the viewport's width (a tablet held upright); off: only a narrow viewport folds it.
+    pub fn set_palette_tabs(&mut self, on: bool) {
+        self.inner.set_palette_tabs(on)
+    }
     /// Draw the trash (a bin); off for a phone's sheet.
     pub fn set_trash(&mut self, on: bool) {
         self.inner.set_trash(on)

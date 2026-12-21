@@ -37,6 +37,15 @@ export function touchTablet(coarse, layout) {
   return !!coarse && layout === 'canvas';
 }
 
+/**
+ * The palette as its tabs whatever the width (the workspace's set_palette_tabs): a touch tablet held upright (the page
+ * taller than wide), where the open palette would take some 40% of the width. Sideways, and with a mouse, it is the panel
+ * (it still folds by itself when zoomed in past NARROW_WORLD).
+ */
+export function paletteTabs(coarse, layout, pageW, pageH) {
+  return touchTablet(coarse, layout) && pageH > pageW;
+}
+
 /** CSS px over the canvas -> world. */
 export function toWorld(cam, cx, cy) {
   return { x: cam.x + cx / cam.zoom, y: cam.y + cy / cam.zoom };
@@ -243,8 +252,8 @@ export const NARROW_WORLD = 730;
  * palette (pinned to the viewport's left, chrome path ops with piece 0), the same top and zoom. A wide screen, or a list
  * with no bounds, keeps `cam`: there the program already starts right of the open palette.
  */
-export function fitCamera(cam, list, cssW) {
-  if (!list || !list.bounds || !(cssW / cam.zoom < NARROW_WORLD)) return cam;
+export function fitCamera(cam, list, cssW, tabs = false) {
+  if (!list || !list.bounds || !(tabs || cssW / cam.zoom < NARROW_WORLD)) return cam;
   let pal = 0;
   for (const o of list.ops || []) {
     if (o.op === 'path' && o.piece_id === 0 && o.bbox && Math.abs(o.bbox.x - cam.x) < 2 && o.bbox.w < cssW / cam.zoom / 2) pal = Math.max(pal, o.bbox.x + o.bbox.w - cam.x);
@@ -309,16 +318,16 @@ export const FOCUS_EASE_SECS = 0.32;
  * (FOCUS_ZOOM_MAX, and FOCUS_ZOOM_STEP times `fromZoom`) so a small piece does not fill an empty screen. Null when there
  * is nothing to fit.
  */
-export function focusCamera(list, cssW, cssH, fromZoom = 1) {
+export function focusCamera(list, cssW, cssH, fromZoom = 1, tabs = false) {
   const b = list && list.bounds;
   if (!b || !(b.w > 0) || !(b.h > 0) || !(cssW > 0) || !(cssH > 0)) return null;
   const pad = 24;
   const fit = (pw) => Math.min(cssW / (b.w + pw + 2 * pad), cssH / (b.h + CRUMB_BAR + 2 * pad));
-  let zoom = fit(PALETTE_W);
+  let zoom = fit(tabs ? PALETTE_TABS_W : PALETTE_W);
   if (cssW / zoom < NARROW_WORLD) zoom = fit(PALETTE_TABS_W);
   const cap = Math.min(FOCUS_ZOOM_MAX, Math.max(1, (fromZoom > 0 ? fromZoom : 1) * FOCUS_ZOOM_STEP));
   zoom = clampZoom(Math.max(0.6, Math.min(cap, zoom)));
-  const pw = cssW / zoom < NARROW_WORLD ? PALETTE_TABS_W : PALETTE_W;
+  const pw = tabs || cssW / zoom < NARROW_WORLD ? PALETTE_TABS_W : PALETTE_W;
   return { x: b.x - pw - pad, y: b.y - CRUMB_BAR - pad, zoom };
 }
 

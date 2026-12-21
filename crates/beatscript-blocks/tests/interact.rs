@@ -260,6 +260,35 @@ fn on_a_phone_the_palette_folds_to_its_tabs() {
     assert!(w.geometry().palette.is_empty(), "the open tab folds it again");
 }
 
+#[test]
+fn a_host_can_ask_for_the_palettes_tabs_on_a_wide_viewport() {
+    let mut w = Workspace::from_text(SRC).unwrap();
+    // a tablet held upright at zoom 1.25: 1024 css px is 819 units, wide enough for the open palette
+    let upright = Viewport { x: 0.0, y: 0.0, w: 819.0, h: 1000.0, scale: 1.25, play: None };
+    w.layout(upright);
+    assert!(!w.geometry().palette.is_empty(), "wide: the palette is open");
+    assert!(w.geometry().palette_panel.w > 300.0);
+    w.set_palette_tabs(true);
+    assert!(w.geometry().palette.is_empty(), "asked: folded at once, before the next layout");
+    w.layout(upright);
+    assert!(w.geometry().palette.is_empty(), "asked: no templates");
+    assert!(w.geometry().palette_panel.w < 120.0, "asked: only the tabs");
+    // a tap on a tab opens it; a tap on the open group's tab folds it again, as on a phone
+    let (_, tab) = w.geometry().palette_tabs.iter().find(|(g, _)| g == "Parts").cloned().unwrap();
+    tap(&mut w, tab.x + 3.0, tab.y + 3.0);
+    w.layout(upright);
+    assert!(!w.geometry().palette.is_empty(), "open on a tap of a tab");
+    let (_, tab) = w.geometry().palette_tabs.iter().find(|(g, _)| g == "Parts").cloned().unwrap();
+    tap(&mut w, tab.x + 3.0, tab.y + 3.0);
+    w.layout(upright);
+    assert!(w.geometry().palette.is_empty(), "the open tab folds it again");
+    // turned off (the tablet turned sideways): the side panel again
+    w.set_palette_tabs(false);
+    w.layout(upright);
+    assert!(!w.geometry().palette.is_empty(), "off: the open palette");
+    assert!(w.geometry().palette_panel.w > 300.0);
+}
+
 const TONAL: &str = "#! beatscript 2\n#! name: t\ntempo 120\nkey am\n\nsection a 4 bars {\n  deck A: kick x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ kit=909 | bass x ~ x ~ x ~ x ~ x ~ x ~ x ~ x ~ inst=bass oct=3\n}\narrange a\n";
 
 fn tap(w: &mut Workspace, x: f32, y: f32) -> Effects {

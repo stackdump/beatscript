@@ -4390,6 +4390,32 @@ test('blocks-model: a touch tablet starts its canvas zoomed in; a mouse and a ph
   assert.equal(bm.touchTablet(false, 'canvas'), false);
 });
 
+test('blocks-model: a touch tablet held upright gets the palette as its tabs; sideways, and with a mouse, the panel', async () => {
+  const bm = await J('blocks-model.js');
+  // iPad Pro 11 and 12.9 upright: tabs; sideways: the panel
+  assert.equal(bm.paletteTabs(true, 'canvas', 834, 1194), true);
+  assert.equal(bm.paletteTabs(true, 'canvas', 1024, 1366), true);
+  assert.equal(bm.paletteTabs(true, 'canvas', 1194, 834), false);
+  assert.equal(bm.paletteTabs(true, 'canvas', 1366, 1024), false);
+  // a mouse (a tall desktop window too) and the phone's list never ask for them
+  assert.equal(bm.paletteTabs(false, 'canvas', 900, 1400), false);
+  assert.equal(bm.paletteTabs(false, 'canvas', 1440, 900), false);
+  assert.equal(bm.paletteTabs(true, 'list', 390, 844), false);
+  // with the tabs asked for, a wide canvas fits the program right of them as a narrow one does
+  const cam = { x: -8, y: -8, zoom: 1.25 };
+  const list = { bounds: { x: 374, y: 20, w: 600, h: 400 }, ops: [{ op: 'path', piece_id: 0, bbox: { x: -8, y: -8, w: 96, h: 1100 } }] };
+  assert.equal(bm.fitCamera(cam, list, 1024), cam, '819 units across: no fit without the tabs');
+  assert.deepEqual(bm.fitCamera(cam, list, 1024, true), { x: 374 - 96 - 8, y: -8, zoom: 1.25 });
+  // a focus beside the tabs: the piece starts right of the tab strip, not of the 344-unit panel
+  const piece = { bounds: { x: 1000, y: 200, w: 300, h: 200 } };
+  const upright = bm.focusCamera(piece, 1024, 1300, 1.25, true);
+  assert.equal(upright.x, 1000 - bm.PALETTE_TABS_W - 24);
+  // the same tablet sideways (no tabs asked for, room for the panel): beside the panel
+  const sideways = bm.focusCamera(piece, 1366, 1000, 1.25);
+  assert.equal(sideways.x, 1000 - bm.PALETTE_W - 24);
+  assert.equal(bm.focusCamera(piece, 1366, 1000, 1.25, false).x, sideways.x);
+});
+
 test('blocks-model: on a phone the starting camera puts the program just right of the folded palette', async () => {
   const bm = await J('blocks-model.js');
   const cam = { x: -8, y: -8, zoom: 0.8 };

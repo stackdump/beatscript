@@ -139,6 +139,8 @@ as it was.
 The **palette** is a set of template pieces in groups (Settings, Blocks, Deck, Parts, Patterns, Params, Mix, Notes),
 drawn down the left of the viewport with a row of group tabs. Dragging a template makes a new piece. Tapping a tab shows
 its group. On a narrow viewport (under about 730 units) the palette folds to its tabs, and tapping a tab opens it.
+`set_palette_tabs(true)` folds it the same way whatever the width: the site asks for it on a touch tablet held upright,
+where the open palette would take some 40% of the screen.
 
 ## Pickers
 

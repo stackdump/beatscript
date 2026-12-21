@@ -71,6 +71,8 @@ pub struct Workspace {
     playhead: Option<u32>,
     /// On a narrow viewport the palette is its tabs until one is tapped.
     palette_open: bool,
+    /// The host asked for the palette's tabs whatever the viewport's width (`set_palette_tabs`).
+    palette_tabs: bool,
     diag_cache: RefCell<Option<(String, Diagnostics)>>,
     /// The piece the view is focused on (only it is laid out); none: the program.
     focus: Option<PieceId>,
@@ -115,6 +117,7 @@ impl Workspace {
             selected: None,
             playhead: None,
             palette_open: false,
+            palette_tabs: false,
             diag_cache: RefCell::new(None),
             focus: None,
             trail: None,
@@ -158,6 +161,17 @@ impl Workspace {
 
     pub fn set_palette(&mut self, on: bool) {
         self.show_palette = on;
+    }
+
+    /// Fold the palette to its tabs whatever the viewport's width, as a narrow viewport does (off by default: then it folds
+    /// only under about 730 units). A tablet held upright asks for it: the open palette would take some 40% of its width.
+    /// Turning it on folds an open palette; a tap on a tab opens it, and a tap on the open group's tab folds it again.
+    pub fn set_palette_tabs(&mut self, on: bool) {
+        if on != self.palette_tabs {
+            self.palette_tabs = on;
+            self.palette_open = false;
+            self.relayout();
+        }
     }
 
     pub fn palette(&self) -> &Palette {
@@ -479,9 +493,9 @@ impl Workspace {
         self.layout_with(viewport, true)
     }
 
-    /// Is the viewport narrow enough (a phone) that the palette folds to its tabs?
+    /// Is the viewport narrow enough (a phone) that the palette folds to its tabs, or has the host asked for its tabs?
     fn palette_narrow(&self) -> bool {
-        self.last_vp.w < 2.0 * layout::PALETTE_W + 40.0
+        self.palette_tabs || self.last_vp.w < 2.0 * layout::PALETTE_W + 40.0
     }
 
     fn layout_with(&mut self, viewport: Viewport, with_diagnostics: bool) -> DisplayList {
