@@ -390,6 +390,10 @@ a.tb { text-decoration: none; color: inherit; }
 /* a phone's code: one size smaller and a narrower gutter, so a 16-step pattern line (`let kicks = x ~ ~ ~ ...`, 47 columns) fits a 412 px
    screen whole, with its columns in line; a longer line, or a 360 px screen, scrolls sideways (the code does not wrap there) */
 @media (max-width: 430px) { :root { --fs: 12px; --lh: 19px; --gut-w: 54px; --padx: 8px; } }
+/* a touch tablet's code: 16px, so iOS does not zoom the page into the editor when it takes the focus (it zooms into any field
+   under 16px). The textarea and its highlight overlay both take --fs, so they stay in line; the viewport keeps pinch-zoom (no
+   maximum-scale). A phone (480 px and under) keeps its smaller size, so its 47-column pattern lines still fit the screen. */
+@media (pointer: coarse) and (min-width: 481px) { :root { --fs: 16px; --lh: 24px; } }
 
 /* ---- a phone (under 480 px): the bar is stop/play, what is playing, the problems and a caret; the rest is in the sheet ---------------
    The bar keeps one row: [play] [status: an icon and a word] [problems: a dot and a count] ... [gear] [caret]. The sound source is
@@ -865,7 +869,7 @@ html.hero-on .hdr, html.hero-on .stage > :not(.hero) { display: none !important;
 @media (prefers-reduced-motion: reduce) { .hero-play.busy::after { animation: none; border-right-color: var(--amber-2); opacity: .6; } }
 
 /* iOS zooms the page into any field under 16px when it takes the focus (on an iPad the page then stays zoomed): on a touch
-   screen the bar's and the panels' fields are 16px. The code editor keeps its size (its text and its highlight share --fs). At the end of the
+   screen the bar's and the panels' fields are 16px. The code editor's is --fs, 16px on a touch tablet (above, with the phone sizes). At the end of the
    sheet, so it wins over the fields' own sizes (.linkrow input, .hero-genre select). */
 @media (pointer: coarse) {
   .top select, .hero select, .hero input, .hero-genre select, .drawer .linkrow input, .pop .linkrow input, .drawer input:not([type=range]):not([type=checkbox]):not([type=radio]), .drawer select, .drawer textarea, .pop input, .pop select, .pop textarea { font-size: 16px; }
