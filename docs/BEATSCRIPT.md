@@ -1915,27 +1915,46 @@ length when it has a `for`. `play` is the index of the play of the arrangement a
 
 The **timeline view** (`beatscript_timeline_view(text)` in the page's module, `djlive::view` in Rust) is the `timeline` report
 settled into what a view draws: section plays in arrange order, lanes with their labels, each block's length and whether its
-sound is private, and every bar a chip fires on. Like the report it is **derived**: built from the canonical text, so it is a
-function of the CID alone (a reformatted or recommented copy gives the same bytes), and it carries no span, line or diagnostic,
-which are the editor's. beatscript.app and the booth draw the same view.
+sound is private, every bar a chip fires on, how far to draw and how long the song is. Like the report it is **derived**: built
+from the canonical text, so it is a function of the CID alone (a reformatted or recommented copy gives the same bytes, and a
+block's label is the canonical text's spelling), and it carries no span, line or diagnostic, which are the editor's.
+beatscript.app and the booth draw the same view.
 
 ```text
-{"schema":"beatscript.timeline-view/1","cid","version","tempo","song_bars","plays_on","loops",
+{"schema":"beatscript.timeline-view/1","cid","version","tempo","tempo_changes","song_bars","seconds","extent","plays_on","loops",
  "sections":[{"name","play","start","bars"}],
  "lanes":[{"id","kind","label","target","role","inst","route"}],       label "B · bass · sub-bass", "row · vox_a · → vocoder"
  "blocks":[{"lane","section","play","start","bars","label","private"}],
  "chips":[{"lane","call","label","at":[bar...],"bars"}]}
 ```
 
-Bars count from 0, as the report's do, and `play` is the report's. A program that plays on with no end (`plays_on`) is drawn as
-far as the furthest thing it places, else 16 bars, and a part that plays the whole of it fills that. A chip's `at` lists each bar
-it fires on: an `every N` repeats to the end of its section's play (else the drawing's), at most 64 times. A block is `private`
-when its sample is `restricted-private`, or the program is restricted and declares no such sample; its label is then
-`NAME · private` and nothing more. Absent values are `null`, never NaN. `beatscript_ruler_step(px_per_bar)` is the bar ruler's
-label step (1, 2, 4 ... 64 bars, labels at least 32 px apart), `beatscript_snap_bar(bar, song_bars)` the bar a tap lands on, and
-`beatscript_bar_seconds(text, bar)` the second that bar starts at, through the program's tempo (a section's own, a curve; 120
-before the first). beatscript.app's Timeline draws this view; a tap on it seeks a render of the program (the Render source) to
-that second. The engine and the stream cannot start from a bar, so there a tap does nothing.
+Bars count from 0, as the report's do, and `play` is the report's. It says two lengths, which are different things:
+
+- `song_bars` is **the song's length**, as `check` says it (an arrangement's, or where a program with no sections ends), and
+  `seconds` how long it plays, as `check` says it (through the tempo map, to the millisecond; `null` for a program that says no
+  tempo). Both are `null` for a program that plays on with no end (`plays_on`). A host takes these for the song.
+- `extent` is **how many bars to draw**: the song (a program that plays on: 16 bars), and further where a block or a chip is
+  placed past it, its own bar included. A shell draws `extent` bars.
+
+`tempo` is the one tempo the song plays at, from its first bar to its last; it is `null` when the program says none (the host's
+clock) or when the tempo moves, which `tempo_changes` says (a section's own `tempo`, a curve, a timed `at bar N: tempo`): a booth
+whose track has one grid refuses such a program. A part that plays the whole of a program that plays on fills the drawing. A
+chip's `at` lists each bar it fires on: an `every` repeats by its exact step (`every 2 beats` is every half bar) to the end of its
+section's play (else of the song, else of the drawing), at most 64 times; its `bars` is its `for`, else its ramp's `over`. A block
+is `private` when its sample is `restricted-private`, or the program is restricted and declares no such sample; its label is then
+`NAME · private` and nothing more. Absent values are `null`, never NaN.
+
+The view resolves what `check` resolves: a `gen@` call with the seeded generator, and, on the page, an `import` or a `use` of a
+stored program from the programs the page knows (`beatscript_know`). The booth knows none, so there such a program has no view
+(in Rust, `beatscript_api::view::view` is the booth's call, `view_known` the page's). `beatscript_ruler_step(px_per_bar)` is the
+bar ruler's label step (1, 2, 4 ... bars, a power of two however long the song, so labels are at least 32 px apart),
+`beatscript_snap_bar(bar, song_bars)` the bar a tap lands on, and `beatscript_bar_seconds(text, bar)` the second that bar starts at,
+through the program's tempo (a section's own, a curve; 120 before the first). `new BeatscriptTimeline(text)` checks a text once and
+answers all of it for that program: `json()` (the view's bytes), `section_at(bar)` (the index in `sections` of the section under a
+bar, -1 for none), `playhead(bar)` (where the playhead is drawn for the song at a bar: a song held to its length, a program that
+plays on round its drawing), `snap_bar(bar)` and `bar_seconds(bar)`; `free()` it when the text changes. beatscript.app's Timeline
+draws this view; a tap on it seeks a render of the program (the Render source) to that second. The engine and the stream cannot
+start from a bar, so there a tap does nothing.
 
 ## Audio on a deck
 

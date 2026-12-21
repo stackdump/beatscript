@@ -3,15 +3,47 @@
 
 ## Unreleased
 
+### The timeline view: the song's length apart from how far to draw, its seconds and tempo, `every` finer than a bar, and the page's stored programs (2026-12-21)
+- **Two lengths** (`beatscript.timeline-view/1`: never released, so its number stays). `song_bars` is now the song's length as
+  `check` says it, and `null` for a program that plays on (it was the 16-bar drawing window there). The new `extent` is how many
+  bars to draw: the song (or that window), and further where a block or a chip is placed past it. A chip at bar 10 of a 4-bar
+  song, or a delay held `for 20 bars` from bar 2, was drawn off the end; now the drawing holds them, and the song is still 4
+  bars. A program that plays on is drawn at least 16 bars (it was as far as its furthest line, so `at bar 5 for 2 bars` drew 7).
+- **Seconds and tempo.** The new `seconds` is `check`'s (one rule, `Compiled::report_seconds`, which `check`'s report now calls
+  too; its bytes do not move), so a corner can say the length from the bytes it draws. `tempo` is the one tempo the song plays
+  at (it was the first `tempo`, even where a section changed it), and the new `tempo_changes` says when it moves, so a booth whose
+  track has one grid can refuse such a program.
+- **`every` finer than a bar** repeats by its own step: `every 2 beats` every half bar, `every 1/16 bar` every sixteenth (at most
+  64 marks), where the view rounded the step up to a whole bar. `check`'s report keeps its whole-bar `every`. A ramp's chip lasts
+  its `over` (`filter lp 400 -> 6k over 8 bars` is 8 bars long) where the line has no `for`.
+- **The ruler** goes on doubling past 64 bars (128, 256 ... up to 2^31), so a very long song on a narrow strip has its labels at
+  least 32 px apart, and few of them. The steps up to 64 are as they were.
+- **What the view resolves.** `beatscript_timeline_view` and `beatscript_bar_seconds` resolve an `import` or a `use` of a stored
+  program from the programs the page knows, as its `check` does, so `borrowed-by-name` draws once the page has the program it
+  borrows. The booth knows none, so there such a program has no view. `beatscript_api::view::view` is the booth's call: it
+  installs the seeded generator as the page's does, so a `gen@` program draws the same bytes in both; `view_known` is the page's.
+- **`BeatscriptTimeline`** (new in the module): one check of a text, and what the page asks of it while it plays: `json()`,
+  `section_at(bar)`, `playhead(bar)` (a song held to its length, a program that plays on round its drawing), `snap_bar(bar)` and
+  `bar_seconds(bar)`, so the page works none of it out.
+- The view still checks a text that is not canonical twice (the text, then its canonical text). A check of the text as written
+  labels blocks as it spells them (`e(4,16)`, `x?`), and about a quarter of the CC0 programs would draw other labels than their
+  canonical text's; crates/djlive/tests/view.rs pins it.
+- Tests: crates/djlive/tests/view.rs (the goldens re-blessed for the new keys and the ramps' lengths, and two new: timing,
+  follow; the raw and canonical text of every CC0 program give one view; extent, tempo, seconds, sub-bar `every`, ramps, the
+  ruler for any length, section index, playhead and snap), crates/beatscript-api/tests/view.rs (the view's length and seconds
+  are check's for every example; the page's and the booth's calls draw one view, a `gen@` one too; a stored program the page
+  knows), djweb (the class, and the exports equal the booth's call). No program's text, CID, nets or audio change.
+
 ### beatscript.app's Timeline draws the engine's view, and a tap seeks a render (2026-12-21)
 - **The Timeline draws `beatscript_timeline_view(text)`** (djlive::view, docs/BEATSCRIPT.md "The timeline view"), the bytes the
   booth embeds, in place of the check's report worked over in JS. `js/timeline-model.js` no longer reads the program's text: lane
   labels, how far to draw and the plays-on window, 0-bar blocks, `every N` chips and which samples are private (a regex over the
   text, before) are the engine's. It keeps the page's own geometry (a bar's width, the ruler's bars, the playhead from the
   runtime's status, following it, a still tap, the phone's layout). The ruler labels every `beatscript_ruler_step(px)` bars (1, 2,
-  4 ..., at least 32 px apart; it was every 4, 8 or 16). Otherwise it looks and behaves as before. A block's tooltip no longer
+  4 ..., at least 32 px apart; it was every 4, 8 or 16). A block's label is now the program's canonical spelling, since the view
+  is built from the canonical text (`db1` reads `c#1`, `x?` reads `x?0.5`, `e(5,8)` reads `e(5, 8)`). A block's tooltip no longer
   names its line (the view has no spans), and a spoken sample's clip (say-phonon-140) is no longer drawn as private. A program
-  that imports another, or a stored one, is not drawn yet (the view is checked with nothing to look names up in): it says so.
+  that imports another, or uses a stored one, draws as its check resolves it (the entry above).
 - **A still tap on the lanes seeks**, as the booth's Timeline does, while a render of the drawn program plays (the Render
   source): to the start of the tapped bar (`beatscript_snap_bar`), at the second the new `beatscript_bar_seconds(text, bar)`
   gives through the program's tempo; forward, the runtime counts on to it; back, a fresh run catches up. A swipe scrolls the

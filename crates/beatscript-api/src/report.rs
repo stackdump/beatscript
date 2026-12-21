@@ -264,15 +264,6 @@ fn arrange_json(text: &str, c: &Compiled, env: &djlive::env::Env) -> Option<Json
     Some(JsonValue::Object(JsonObject::from_pairs(fields)))
 }
 
-/// How long the program is in bars: the timeline of a song, or where a program with no sections says it ends.
-fn length_bars(c: &Compiled) -> Option<u32> {
-    if c.arranged && !c.flat_clock {
-        c.song_bars()
-    } else {
-        c.end
-    }
-}
-
 fn rights_flags(r: &RightsReport) -> (bool, bool) {
     (r.uses_assets(), r.restricted())
 }
@@ -329,22 +320,11 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
     };
     let (uses_assets, restricted) = rights_flags(&c.rights);
     let docs = djlive::doc::doc_comments(text);
-    let bars = length_bars(&c);
-    // seconds: the bars it plays (an `end` cuts the timeline short) as four beats at the tempo, to the
-    // millisecond; through the tempo map where the tempo moves (a section's `tempo 60`, a ramp: each bar at its own
-    // tempo, as the runtime and the render play it); None without a tempo (the decks keep their own) or for a
-    // program that plays on
-    let played = match (c.end, bars) {
-        (Some(e), Some(b)) => Some(e.min(b)),
-        (Some(e), None) => Some(e),
-        (None, b) => b.filter(|_| c.looped),
-    };
+    // how long it is: the timeline of a song, or where a program with no sections says it ends; and the seconds it plays, to the
+    // millisecond, through the tempo map (djlive's, which the timeline view says too: one rule)
+    let bars = c.report_bars();
     let arrange = arrange_json(text, &c, &env);
-    let map = c.tempo_map();
-    let seconds = played.zip(c.tempo).map(|(b, t)| {
-        let s = if map.drives() { map.total_seconds(b) } else { f64::from(b) * 4.0 * 60.0 / t };
-        (s * 1000.0).round() / 1000.0
-    });
+    let seconds = c.report_seconds();
     // named arrangements add a `flow` key; a program without them has the report it always had
     let flow = c.flow.as_ref().map(|f| {
         obj([

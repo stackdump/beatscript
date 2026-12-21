@@ -134,17 +134,78 @@ pub fn beatscript_highlight(text: &str) -> String {
 }
 
 /// `timeline_view(text)`: the program as the Timeline draws it, `beatscript.timeline-view/1` JSON (djlive::view, docs/BEATSCRIPT.md
-/// "The timeline view"): sections, lanes, blocks and chips, from the canonical text, so the same CID is the same bytes. The
-/// booth embeds the same view. A text that does not check throws its first error (`line:col: message`).
+/// "The timeline view"): sections, lanes, blocks and chips, how far to draw (`extent`) and how long the song is (`song_bars`,
+/// `seconds`), from the canonical text, so the same CID is the same bytes. Built as `check` resolves the program's references
+/// (beatscript_api::view::view_known): a `gen@` call with the seeded generator, an `import` or a `use` of a stored program from
+/// the programs the page knows (`beatscript_know`). The booth embeds the same view (beatscript_api::view::view, the same bytes
+/// for every program that names no stored one). A text that does not check throws its first error (`line:col: message`).
 #[wasm_bindgen]
 pub fn beatscript_timeline_view(text: &str) -> Result<String, JsError> {
     init();
-    // a `gen@` call resolves here as it does in beatscript_check (web_env installs the seeded generator; this does not wait for it)
-    beatscript_api::generate::install();
-    djlive::view::view(text).map(|v| v.to_json()).map_err(|e| JsError::new(&e.to_string()))
+    beatscript_api::view::view_known(text).map(|v| v.to_json()).map_err(|e| JsError::new(&e.to_string()))
 }
 
-/// The bar ruler's label step at `px_per_bar` css px a bar: 1, 2, 4 ... 64 bars, labels at least 32 px apart (djlive::view).
+/// The Timeline of one program, checked once (as `beatscript_timeline_view` checks it), and what the page asks of it while it
+/// plays, so the page works none of it out: its view (`json`, the same bytes), the section under the playhead (`section_at`),
+/// where the playhead is drawn (`playhead`: a song held to its length, a program that plays on round its drawing), the bar a
+/// tap lands on (`snap_bar`) and the second that bar starts at (`bar_seconds`, through the program's tempo map). `new` throws
+/// the text's first error (`line:col: message`); `free()` it when the text changes.
+#[wasm_bindgen]
+pub struct BeatscriptTimeline {
+    view: djlive::view::View,
+    tempo: djlive::tempo::TempoMap,
+}
+
+#[wasm_bindgen]
+impl BeatscriptTimeline {
+    #[wasm_bindgen(constructor)]
+    pub fn new(text: &str) -> Result<BeatscriptTimeline, JsError> {
+        init();
+        Self::of(text).map_err(|e| JsError::new(&e))
+    }
+
+    /// The view: `beatscript_timeline_view`'s bytes.
+    pub fn json(&self) -> String {
+        self.view.to_json()
+    }
+
+    /// The index in the view's `sections` of the section that holds `bar` (from 0, fractional), -1 for none.
+    pub fn section_at(&self, bar: f64) -> i32 {
+        self.view.section_index(bar).and_then(|i| i32::try_from(i).ok()).unwrap_or(-1)
+    }
+
+    /// Where the playhead is drawn, in bars from 0, for the song at `bar` (from 0, fractional, as the runtime counts the song):
+    /// a song held to 0..song_bars, a program that plays on round its drawing (`bar` modulo `extent`); 0 for NaN or before 0.
+    pub fn playhead(&self, bar: f64) -> f64 {
+        self.view.playhead(bar)
+    }
+
+    /// The bar a tap at `bar` (from 0, fractional) seeks to: the start of its bar, within the song (a program that plays on:
+    /// its drawing).
+    pub fn snap_bar(&self, bar: f64) -> u32 {
+        self.view.snap(bar)
+    }
+
+    /// Seconds from the song's bar 0 to `bar` (from 0, fractional) through the program's tempo map, as `beatscript_bar_seconds`
+    /// gives them (0 for a bar that is not finite, or at or before 0).
+    pub fn bar_seconds(&self, bar: f64) -> f64 {
+        if bar.is_finite() {
+            self.tempo.seconds_at_f(bar)
+        } else {
+            0.0
+        }
+    }
+}
+
+impl BeatscriptTimeline {
+    fn of(text: &str) -> Result<BeatscriptTimeline, String> {
+        let c = beatscript_api::view::checked_known(text).map_err(|e| e.to_string())?;
+        Ok(BeatscriptTimeline { view: djlive::view::of(&c), tempo: c.tempo_map().clone() })
+    }
+}
+
+/// The bar ruler's label step at `px_per_bar` css px a bar: 1, 2, 4 ... bars (powers of two, up to 2^31), labels at least 32 px
+/// apart however long the song (djlive::view).
 #[wasm_bindgen]
 pub fn beatscript_ruler_step(px_per_bar: f64) -> u32 {
     djlive::view::ruler_step(px_per_bar)
@@ -158,17 +219,18 @@ pub fn beatscript_snap_bar(bar: f64, song_bars: u32) -> u32 {
 
 /// Seconds from the song's bar 0 to `bar` (from 0, fractional) through the program's tempo map (a curve, a section's own tempo;
 /// 120 before its first tempo, as the render plays it): where a tap on the Timeline seeks a render of the program to. A bar that
-/// is not finite, or at or before 0: 0. A text that does not check throws its first error (`line:col: message`).
+/// is not finite, or at or before 0: 0. Checked as `beatscript_timeline_view` checks (a stored program the page knows, a `gen@`
+/// call). A text that does not check throws its first error (`line:col: message`).
 #[wasm_bindgen]
 pub fn beatscript_bar_seconds(text: &str, bar: f64) -> Result<f64, JsError> {
     init();
-    // a `gen@` call resolves here as it does in beatscript_timeline_view
-    beatscript_api::generate::install();
     bar_seconds(text, bar).map_err(|e| JsError::new(&e))
 }
 
 fn bar_seconds(text: &str, bar: f64) -> Result<f64, String> {
-    let chk = djlive::check(text);
+    // a `gen@` call resolves here as it does in beatscript_timeline_view, and a stored program the page knows
+    beatscript_api::generate::install();
+    let chk = djlive::compile::check_with(text, &beatscript_api::view::known_env());
     match chk.compiled {
         Some(c) if bar.is_finite() => Ok(c.tempo_map().seconds_at_f(bar)),
         Some(_) => Ok(0.0),
@@ -367,7 +429,8 @@ mod tests {
         assert!(copy.contains(r##""text":"# from: gen@2 techno seed=42 section=drop part=bass -> z"##), "{copy}");
     }
 
-    /// The timeline view's exports are djlive::view's, byte for byte (the error path throws a JsError, which needs a JS host).
+    /// The timeline view's exports are djlive::view's, byte for byte (the error path throws a JsError, which needs a JS host), and
+    /// the booth's call (beatscript_api::view::view) gives the same bytes: for a program that names nothing, and for a `gen@` one.
     #[test]
     fn the_timeline_view_exports_are_djlive_view() {
         let text = "tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\narrange verse verse\n";
@@ -381,6 +444,38 @@ mod tests {
         }
         assert_eq!(crate::beatscript_ruler_step(9.0), djlive::view::ruler_step(9.0));
         assert_eq!(crate::beatscript_snap_bar(7.9, 8), 7);
+        // a generated program: the page and the booth draw the same bytes (both install the seeded generator)
+        let gen = "#! beatscript 2\ntempo 128\nkey c\nlet bed = gen@2 techno seed=42 section=drop part=bass\nsection groove 4 bars {\n  deck A: bass bed\n}\narrange groove\n";
+        let page = crate::beatscript_timeline_view(gen);
+        let _ = std::panic::take_hook();
+        let booth = beatscript_api::view::view(gen).expect("the booth draws a gen@ program").to_json();
+        match page {
+            Ok(j) => assert_eq!(j, booth),
+            Err(_) => panic!("beatscript_timeline_view refused a gen@ program"),
+        }
+        assert!(booth.contains("\"lane\":\"A.bass\""), "{booth}");
+    }
+
+    /// The Timeline class: one check, the view's bytes, and the section, playhead, snap and seconds the view and the tempo map give.
+    #[test]
+    fn the_timeline_class_answers_from_one_view() {
+        let text = "#! beatscript 2\ntempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad verse\n";
+        let t = crate::BeatscriptTimeline::of(text).expect("it checks");
+        let v = djlive::view::view(text).unwrap();
+        assert_eq!(t.json(), v.to_json());
+        assert_eq!((t.section_at(0.0), t.section_at(4.5), t.section_at(11.99), t.section_at(12.0), t.section_at(-1.0), t.section_at(f64::NAN)), (0, 1, 2, -1, -1, -1));
+        assert_eq!((t.playhead(5.5), t.playhead(99.0), t.playhead(-2.0), t.playhead(f64::NAN)), (5.5, 12.0, 0.0, 0.0));
+        assert_eq!((t.snap_bar(5.7), t.snap_bar(40.0), t.snap_bar(f64::NAN)), (5, 11, 0));
+        assert_eq!((t.bar_seconds(4.0), t.bar_seconds(5.0), t.bar_seconds(f64::INFINITY)), (8.0, 12.0, 0.0));
+        assert_eq!(t.bar_seconds(9.5), crate::bar_seconds(text, 9.5).unwrap());
+        // the tempo moves: no one tempo, and the song's seconds through the map (4 bars x 2 s, then the ballad's 60 holds on
+        // into the verse after it: 8 x 4 s)
+        assert!(t.json().contains("\"tempo\":null,\"tempo_changes\":true,\"song_bars\":12,\"seconds\":40,\"extent\":12,"), "{}", t.json());
+        // a program that plays on: its playhead goes round the drawing, a tap snaps within it
+        let on = crate::BeatscriptTimeline::of("tempo 120\ndeck A: kick x ~ x ~\n").unwrap();
+        assert!(on.json().contains("\"song_bars\":null,\"seconds\":null,\"extent\":16,\"plays_on\":true,"), "{}", on.json());
+        assert_eq!((on.playhead(17.25), on.playhead(16.0), on.snap_bar(40.0)), (1.25, 0.0, 15));
+        assert!(matches!(crate::BeatscriptTimeline::of("deck A: kick x ~ x ~\ndeck Q: nonsense ((\n"), Err(e) if e.starts_with("2:")));
     }
 
     /// Where a tap seeks a render to: the tempo map's seconds at the bar (4 beats a bar), a section's own tempo included; nothing

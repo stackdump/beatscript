@@ -1,21 +1,27 @@
-//! The timeline view (djlive::view, docs/BEATSCRIPT.md "The timeline view"): goldens for three CC0 programs, the same bytes for
-//! a reformatted copy (the view is a function of the CID), a section played twice, a program that plays on, `every` chips and
-//! their cap, private samples, and the ruler step and tap snap at their edges. `BEATSCRIPT_BLESS=1 cargo test -p djlive --test
-//! view` rewrites the goldens (tests/fixtures/view/*.json).
+//! The timeline view (djlive::view, docs/BEATSCRIPT.md "The timeline view"): goldens for five CC0 programs, the same bytes for
+//! a reformatted copy and for the raw and the canonical text of every CC0 program (the view is a function of the CID), a section
+//! played twice, a program that plays on, the drawing's extent past the song, the tempo and the song's seconds, `every` chips
+//! (whole and finer than a bar) and their cap, a ramp's length, private samples, and the ruler step, the tap snap, the section
+//! and the playhead at their edges. `BEATSCRIPT_BLESS=1 cargo test -p djlive --test view` rewrites the goldens
+//! (tests/fixtures/view/*.json).
 
 mod common;
 
 use common::{reformat, Rng};
-use djlive::view::{ruler_step, snap_bar, view, View, MAX_REPEATS, PLAYS_ON_BARS, SCHEMA};
+use djlive::view::{ruler_step, snap_bar, view, View, MAX_REPEATS, PLAYS_ON_BARS, RULER_MAX_STEP, RULER_MIN_PX, SCHEMA};
 
 /// The goldens: CC0 programs of this repo (a name, the file from the workspace root).
-const GOLDENS: [(&str, &str); 3] = [
+const GOLDENS: [(&str, &str); 5] = [
     // placed parts, a part mute chip
     ("placed", "examples/beatscript/placed.beatscript"),
     // an audio value (stems, cc0) on a deck, cue points, a looped arrange, filter ramps
     ("audio-stems", "examples/beatscript/audio-stems.beatscript"),
     // a private sample on the loop row routed to the vocoder, def calls, placed parts
     ("acid-chant", "crates/beatscript-api/tests/timeline/acid-chant.bs"),
+    // time words finer than a bar: `every 1/2 bar from 1`, a ramp `over 2 beats`, `at bar 7 beat 5/2`
+    ("timing", "examples/beatscript/timing.beatscript"),
+    // a program that plays on, with `every 1/16 bar` (capped at MAX_REPEATS)
+    ("follow", "examples/beatscript/follow.beatscript"),
 ];
 
 fn root() -> std::path::PathBuf {
@@ -32,16 +38,29 @@ fn ok(src: &str) -> View {
 
 /// Every example that checks with nothing to look names up in (a `gen@`, an `import` or a stored program needs a host).
 fn examples() -> Vec<(String, String)> {
-    let dir = root().join("examples/beatscript");
+    examples_in("examples/beatscript")
+}
+
+fn examples_in(rel: &str) -> Vec<(String, String)> {
+    let dir = root().join(rel);
     let mut out: Vec<(String, String)> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|x| x == "beatscript"))
-        .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap()))
+        .map(|p| (format!("{rel}/{}", p.file_name().unwrap().to_string_lossy()), std::fs::read_to_string(&p).unwrap()))
         .filter(|(_, t)| djlive::check(t).ok())
         .collect();
     out.sort();
     out
+}
+
+/// Every CC0 program of the repo that checks with no host: examples/beatscript, examples/, site/examples and the goldens.
+fn every_cc0_program() -> Vec<(String, String)> {
+    let mut all = examples_in("examples/beatscript");
+    all.extend(examples_in("examples"));
+    all.extend(examples_in("site/examples"));
+    all.extend(GOLDENS.iter().map(|(n, r)| (n.to_string(), read(r))));
+    all
 }
 
 #[test]
@@ -65,7 +84,7 @@ fn golden_views() {
 fn the_json_has_its_keys_in_order_and_says_null_never_nan() {
     let j = ok(&read(GOLDENS[1].1)).to_json();
     assert!(j.starts_with(&format!("{{\"schema\":\"{SCHEMA}\",\"cid\":\"z")), "{j}");
-    let keys = ["\"cid\"", "\"version\"", "\"tempo\"", "\"song_bars\"", "\"plays_on\"", "\"loops\"", "\"sections\"", "\"lanes\"", "\"blocks\"", "\"chips\""];
+    let keys = ["\"cid\"", "\"version\"", "\"tempo\"", "\"tempo_changes\"", "\"song_bars\"", "\"seconds\"", "\"extent\"", "\"plays_on\"", "\"loops\"", "\"sections\"", "\"lanes\"", "\"blocks\"", "\"chips\""];
     let at: Vec<usize> = keys.iter().map(|k| j.find(k).unwrap_or_else(|| panic!("no {k}"))).collect();
     assert!(at.windows(2).all(|w| w[0] < w[1]), "keys out of order: {j}");
     assert!(j.contains("{\"name\":\"intro\",\"play\":0,\"start\":0,\"bars\":8}"), "{j}");
@@ -75,8 +94,8 @@ fn the_json_has_its_keys_in_order_and_says_null_never_nan() {
     assert!(!j.contains("NaN") && !j.contains("Infinity"), "{j}");
     // a tempo with a fraction prints as JS prints it
     assert!(j.contains("\"tempo\":133.47,"), "{j}");
-    // a program with no tempo says null
-    assert!(ok("deck A: kick x ~ x ~\n").to_json().contains("\"tempo\":null,"));
+    // a program with no tempo says null, and no seconds (check says none: the decks keep their own)
+    assert!(ok("deck A: kick x ~ x ~\nend at bar 4\n").to_json().contains("\"tempo\":null,\"tempo_changes\":false,\"song_bars\":4,\"seconds\":null,\"extent\":4,"));
     // nothing an editor needs: no span, line or column, no diagnostics
     for k in ["\"span\"", "\"line\"", "\"col\"", "\"diagnostics\"", "\"text\""] {
         assert!(!j.contains(k), "{k} in the view: {j}");
@@ -91,7 +110,9 @@ fn the_goldens_say_what_check_says() {
     assert_eq!(v.cid, djlive::program_cid(&c.text));
     assert_eq!(v.version, 2);
     assert_eq!(v.tempo, Some(136.0));
-    assert_eq!((v.song_bars, v.plays_on, v.loops), (32, false, false));
+    assert_eq!((v.song_bars, v.extent, v.plays_on, v.loops), (Some(32), 32, false, false));
+    assert_eq!((v.tempo_changes, v.seconds), (false, Some(56.471)), "32 bars at 136, to the millisecond, as check says");
+    assert_eq!(v.seconds, c.report_seconds());
     let secs: Vec<(&str, u32, u32, u32)> = v.sections.iter().map(|s| (s.name.as_str(), s.play, s.start, s.bars)).collect();
     assert_eq!(secs, [("intro", 0, 0, 8), ("chant", 1, 8, 8), ("drop", 2, 16, 16)]);
     // the lanes are timeline.rs's, in its order, each labelled
@@ -154,7 +175,8 @@ fn a_reformatted_copy_has_the_same_view_byte_for_byte() {
     let messy = src.replace("deck A: kick x ~ x ~\n", "deck A:   kick   x ~ x ~     # four on the floor, nearly\n\n").replace("tempo 124\n", "#! name: placed again\ntempo   124   # moderato\n");
     assert_ne!(messy, src);
     assert_eq!(ok(&messy).to_json(), ok(&src).to_json());
-    // and every example that checks, written out again token by token with other whitespace, comments and spellings
+    // and every example that checks, written out again token by token with other whitespace, comments and spellings (the raw
+    // and canonical text of every CC0 program: the_raw_and_the_canonical_text_have_one_view_and_one_check_would_not_do)
     let mut rng = Rng(0x5eed_7171_0000_0001);
     for (name, text) in examples().into_iter().chain(GOLDENS.iter().map(|(n, r)| (n.to_string(), read(r)))) {
         let want = ok(&text).to_json();
@@ -164,6 +186,31 @@ fn a_reformatted_copy_has_the_same_view_byte_for_byte() {
             assert_eq!(v.to_json(), want, "{name}: a reformatted copy has another view\n{again}");
         }
     }
+}
+
+/// CORE-1: the raw text and its canonical text have one view, byte for byte, for every CC0 program; and a view built from the raw
+/// text's own check would not be that view (a block's label is the text at its span), which is why `view` checks the canonical
+/// text again when it is given another text.
+#[test]
+fn the_raw_and_the_canonical_text_have_one_view_and_one_check_would_not_do() {
+    let mut would_differ = Vec::new();
+    for (name, text) in every_cc0_program() {
+        let raw = djlive::check(&text).compiled.unwrap();
+        let v = ok(&text);
+        assert_eq!(v.to_json(), ok(&raw.text).to_json(), "{name}: the raw and the canonical text have other views");
+        assert_eq!(v, djlive::view::of(&djlive::check(&raw.text).compiled.unwrap()), "{name}");
+        if djlive::view::of(&raw).to_json() != v.to_json() {
+            would_differ.push(name);
+        }
+    }
+    // labels as the source spells them: `e(4,16)`, `x?`, against the canonical `e(4, 16)`, `x?0.5`
+    assert!(!would_differ.is_empty(), "one check of the raw text would do: view() could skip its second check");
+    let src = "deck A: kick e(4,16) | hihat ~ x ~ x?\n";
+    let first = djlive::view::of(&djlive::check(src).compiled.unwrap());
+    let v = ok(src);
+    assert_eq!(first.blocks[0].label, "kick e(4,16)");
+    assert_eq!(v.blocks[0].label, "kick e(4, 16)");
+    assert_eq!(v.blocks[1].label, "hihat ~ x ~ x?0.5");
 }
 
 #[test]
@@ -183,7 +230,7 @@ fn a_section_played_twice_is_two_plays() {
     let v = ok(src);
     let secs: Vec<(&str, u32, u32, u32)> = v.sections.iter().map(|s| (s.name.as_str(), s.play, s.start, s.bars)).collect();
     assert_eq!(secs, [("verse", 0, 0, 4), ("hook", 1, 4, 8), ("verse", 2, 12, 4)]);
-    assert_eq!((v.song_bars, v.plays_on), (16, false));
+    assert_eq!((v.song_bars, v.extent, v.plays_on), (Some(16), 16, false));
     let kick: Vec<(&str, u32, u32, u32)> = v.blocks.iter().filter(|b| b.lane == "A.kick").map(|b| (b.section.as_str(), b.play, b.start, b.bars)).collect();
     assert_eq!(kick, [("verse", 0, 0, 4), ("hook", 1, 4, 8), ("verse", 2, 12, 4)]);
     // section_at: the first section holding the bar
@@ -195,28 +242,75 @@ fn a_section_played_twice_is_two_plays() {
     assert_eq!(v.section_at(-0.5), None);
     assert_eq!(v.section_at(f64::NAN), None);
     assert_eq!(v.section_at(f64::INFINITY), None);
+    // section_index: the same section, as its index (a shell marks that row)
+    assert_eq!((v.section_index(0.0), v.section_index(4.0), v.section_index(12.5), v.section_index(16.0), v.section_index(f64::NAN)), (Some(0), Some(1), Some(2), None, None));
+    // the playhead: held to the song (16 bars); a tap snaps within it
+    assert_eq!((v.playhead(3.5), v.playhead(16.0), v.playhead(40.0), v.playhead(-1.0), v.playhead(f64::NAN), v.playhead(f64::INFINITY)), (3.5, 16.0, 16.0, 0.0, 0.0, 16.0));
+    assert_eq!((v.snap(3.5), v.snap(40.0), v.snap(-1.0)), (3, 15, 0));
 }
 
 #[test]
 fn a_program_that_plays_on_is_drawn_in_its_window() {
     let v = ok("tempo 120\ndeck A: kick x ~ x ~\ndeck B: bass a1 ~ c2 ~\n");
     assert!(v.plays_on);
-    assert_eq!(v.song_bars, PLAYS_ON_BARS);
+    // it has no length: the song's bars and seconds say so; the drawing is the window
+    assert_eq!((v.song_bars, v.seconds, v.extent), (None, None, PLAYS_ON_BARS));
     assert!(v.sections.is_empty());
     assert_eq!(v.section_at(0.0), None);
     // a part that plays the whole song (0 bars in check's report) fills the window
     assert!(v.blocks.iter().all(|b| (b.start, b.bars) == (0, PLAYS_ON_BARS)), "{:?}", v.blocks);
-    assert!(v.to_json().contains("\"song_bars\":16,\"plays_on\":true,"));
-    // something placed says how far to draw (beatscript.app's Timeline does the same): past the window, or short of it
+    assert!(v.to_json().contains("\"tempo\":120,\"tempo_changes\":false,\"song_bars\":null,\"seconds\":null,\"extent\":16,\"plays_on\":true,"), "{}", v.to_json());
+    // the playhead goes round the drawing; a tap snaps within it
+    assert_eq!((v.playhead(17.5), v.playhead(16.0), v.playhead(3.0), v.playhead(f64::INFINITY)), (1.5, 0.0, 3.0, 0.0));
+    assert_eq!(v.snap(99.0), 15);
+    // something placed past the window draws further, its own bar included; something short of it leaves the window
     let w = ok("tempo 120\ndeck A: kick x ~ x ~\nat bar 20: master: filter lp 800\n");
-    assert_eq!((w.plays_on, w.song_bars), (true, 20));
+    assert_eq!((w.plays_on, w.song_bars, w.extent), (true, None, 21));
     assert_eq!(w.chips[0].at, [20.0]);
-    assert!(w.blocks.iter().all(|b| b.bars == 20), "{:?}", w.blocks);
+    assert!(w.blocks.iter().all(|b| b.bars == 21), "{:?}", w.blocks);
     let n = ok("tempo 120\ndeck A: kick x ~ x ~\nat bar 5 for 2 bars: master: filter lp 800\n");
-    assert_eq!((n.plays_on, n.song_bars), (true, 7));
+    assert_eq!((n.plays_on, n.extent), (true, PLAYS_ON_BARS));
     // a song that ends is not played on
     let s = ok("tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\narrange verse\n");
-    assert_eq!((s.plays_on, s.song_bars), (false, 4));
+    assert_eq!((s.plays_on, s.song_bars, s.extent, s.seconds), (false, Some(4), 4, Some(8.0)));
+}
+
+/// The song's length and the drawing's are two things (CORE-9): a chip placed past the end of an arranged song is drawn, and the
+/// song is still as long as its arrangement (what a host takes for its length).
+#[test]
+fn a_chip_past_the_songs_end_is_drawn_and_the_song_keeps_its_length() {
+    let v = ok("tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\narrange verse\nat bar 10: master: filter lp 800\nat bar 2 for 20 bars: master: delay 0.2\n");
+    assert_eq!((v.song_bars, v.seconds, v.plays_on), (Some(4), Some(8.0), false));
+    assert_eq!(v.extent, 22, "the delay holds to bar 22");
+    let at: Vec<(&str, &[f64], Option<f64>)> = v.chips.iter().map(|c| (c.call.as_str(), c.at.as_slice(), c.bars)).collect();
+    assert_eq!(at, [("filter", &[10.0][..], None), ("delay", &[2.0][..], Some(20.0))]);
+    assert!(v.chips.iter().all(|c| c.at.iter().all(|&a| a < f64::from(v.extent))), "every chip is inside the drawing");
+    // a chip alone past the end: its bar is drawn (bars 0 to 10)
+    let one = ok("tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\narrange verse\nat bar 10: master: filter lp 800\n");
+    assert_eq!((one.song_bars, one.extent), (Some(4), 11));
+    // the blocks are the song's: the drawing does not stretch them
+    assert!(one.blocks.iter().all(|b| b.start + b.bars <= 4), "{:?}", one.blocks);
+    // the playhead stops at the song's end, not the drawing's
+    assert_eq!(one.playhead(9.0), 4.0);
+}
+
+/// `tempo` is the one tempo a song plays at; `tempo_changes` says it moves; `seconds` is check's, through the tempo map.
+#[test]
+fn the_tempo_is_one_number_or_says_it_moves() {
+    let steady = ok("tempo 124\nsection main 8 bars {\n  deck A: kick x ~ x ~\n}\narrange main\n");
+    assert_eq!((steady.tempo, steady.tempo_changes, steady.seconds), (Some(124.0), false, Some(15.484)));
+    // a section's own tempo: no one tempo, and the seconds go through the map (4 bars at 120, 4 at 60)
+    let moves = ok("tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad\n");
+    assert_eq!((moves.tempo, moves.tempo_changes, moves.song_bars, moves.seconds), (None, true, Some(8), Some(24.0)));
+    // a curve
+    let curve = ok("tempo 100 -> 130 over 8 bars\nsection main 8 bars {\n  deck A: kick x ~ x ~\n}\narrange main\n");
+    assert_eq!((curve.tempo, curve.tempo_changes), (None, true));
+    let c = djlive::check("tempo 100 -> 130 over 8 bars\nsection main 8 bars {\n  deck A: kick x ~ x ~\n}\narrange main\n").compiled.unwrap();
+    assert_eq!(curve.seconds, c.report_seconds());
+    assert_eq!(curve.seconds, Some((c.tempo_map().total_seconds(8u32) * 1000.0).round() / 1000.0));
+    // no tempo at all: the host's clock, and no seconds
+    let none = ok("section main 8 bars {\n  deck A: kick x ~ x ~\n}\narrange main\n");
+    assert_eq!((none.tempo, none.tempo_changes, none.song_bars, none.seconds), (None, false, Some(8), None));
 }
 
 #[test]
@@ -242,6 +336,41 @@ fn every_chips_repeat_to_their_sections_end_and_are_capped() {
     assert!(ok(&read(GOLDENS[0].1)).chips.iter().all(|c| c.at.len() == 1));
 }
 
+/// A step finer than a bar repeats by itself (BSAPP-14): `every 2 beats` every half bar, `every 1/16 bar` every sixteenth, capped;
+/// check's report still says the whole bars it always said (`every: 1`).
+#[test]
+fn every_chips_finer_than_a_bar_repeat_by_their_own_step() {
+    let half = "tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n  every 2 beats from 1: master: delay 0.2\n}\nsection hook 4 bars {\n  deck A: kick x x x x\n}\narrange verse hook\n";
+    let v = ok(half);
+    let d = v.chips.iter().find(|c| c.call == "delay").unwrap();
+    assert_eq!(d.at, [1.0, 1.5, 2.0, 2.5, 3.0, 3.5], "every half bar from bar 1 to the verse's end");
+    let c = djlive::check(half).compiled.unwrap();
+    let ch = c.timeline.chips.iter().find(|c| c.call == "delay").unwrap();
+    assert_eq!((ch.every, ch.step), (Some(1), Some(0.5)), "the report keeps its whole bars; the view has the step");
+    assert!(c.timeline.to_json(&c.text).js_stringified().contains("\"every\":1,"), "check's report is unchanged");
+    // a sixteenth of a bar, in a program that plays on: from its first sixteenth, capped at MAX_REPEATS (it was one mark)
+    let f = ok(&read("examples/beatscript/follow.beatscript"));
+    let r = f.chips.iter().find(|c| c.call == "reverb").unwrap();
+    assert_eq!(r.at.len(), MAX_REPEATS);
+    assert!(r.at.iter().enumerate().all(|(k, &x)| x == (k + 1) as f64 / 16.0), "{:?}", r.at);
+    // timing.beatscript: `every 1/2 bar from 1` in the drop (bars 4 to 12): bar 5, 5.5 ... 11.5
+    let t = ok(&read("examples/beatscript/timing.beatscript"));
+    let lv = t.chips.iter().find(|c| c.call == "level").unwrap();
+    assert_eq!(lv.at.first().copied(), Some(5.0));
+    assert_eq!(lv.at.last().copied(), Some(11.5));
+    assert!(lv.at.windows(2).all(|w| w[1] - w[0] == 0.5), "{:?}", lv.at);
+}
+
+/// A ramp's chip lasts its `over` (a `for` wins where a line has both).
+#[test]
+fn a_ramp_chip_lasts_its_over() {
+    let v = ok("tempo 120\nsection main 8 bars {\n  deck A: kick x ~ x ~\n  master: filter lp 300 -> 2k over 8 bars\n  at bar 2: master: reverb 0.1 -> 0.7 over 2 beats\n  at bar 4 for 1 bars: master: delay 0.1 -> 0.5 over 2 bars\n  at bar 6: master: level 0.5\n}\narrange main\n");
+    let bars: Vec<(&str, Option<f64>)> = v.chips.iter().map(|c| (c.call.as_str(), c.bars)).collect();
+    assert_eq!(bars, [("filter", Some(8.0)), ("reverb", Some(0.5)), ("delay", Some(1.0)), ("level", None)]);
+    let t = ok(&read("examples/beatscript/timing.beatscript"));
+    assert_eq!(t.chips.iter().find(|c| c.call == "filter").map(|c| c.bars), Some(Some(0.5)), "`over 2 beats`");
+}
+
 #[test]
 fn a_text_that_does_not_check_has_no_view_and_says_where() {
     let e = view("tempo 120\ndeck A: kick x ~ x ~\ndeck B: bass a1 inst=\n").unwrap_err();
@@ -253,16 +382,29 @@ fn a_text_that_does_not_check_has_no_view_and_says_where() {
 
 #[test]
 fn the_ruler_steps_by_powers_of_two_so_labels_have_room() {
-    let cases = [(64.0, 1), (32.0, 1), (31.9, 2), (16.0, 2), (15.0, 4), (8.0, 4), (7.9, 8), (4.0, 8), (2.0, 16), (1.0, 32), (0.5, 64), (0.1, 64), (1e-9, 64), (f64::INFINITY, 1)];
+    // the steps a song of a few hundred bars uses are as they were: 1, 2, 4 ... 64
+    let cases = [(64.0, 1), (32.0, 1), (31.9, 2), (16.0, 2), (15.0, 4), (8.0, 4), (7.9, 8), (4.0, 8), (2.0, 16), (1.0, 32), (0.5, 64), (f64::INFINITY, 1)];
     for (px, step) in cases {
         assert_eq!(ruler_step(px), step, "{px} px a bar");
-        if step < 64 {
-            assert!(f64::from(step) * px >= 32.0);
+        assert!(f64::from(step) * px >= RULER_MIN_PX);
+    }
+    // a long song on a narrow strip goes on doubling (AND-1): 128, 256 ... never labels closer than 32 px
+    assert_eq!((ruler_step(0.25), ruler_step(0.1), ruler_step(0.01)), (128, 512, 4096));
+    assert_eq!(ruler_step(1e-9), RULER_MAX_STEP, "the widest step");
+    assert_eq!(RULER_MAX_STEP, 1 << 31);
+    // any length a u32 counts, on any strip 64 px wide or more: labels at least 32 px apart, and few of them
+    for bars in [1u32, 16, 64, 100, 1824, 100_000, 1 << 24, i32::MAX as u32, u32::MAX] {
+        for width in [64.0, 120.0, 390.0, 800.0, 1440.0, 2252.0] {
+            let px = width / f64::from(bars);
+            let step = ruler_step(px);
+            assert!(f64::from(step) * px >= RULER_MIN_PX, "{bars} bars on {width} px: step {step}");
+            let labels = f64::from(bars) / f64::from(step);
+            assert!(labels <= width / RULER_MIN_PX + 1.0, "{bars} bars on {width} px: {labels} labels");
         }
     }
     // no width to speak of: the widest step, never a panic or a loop
     for px in [0.0, -1.0, -0.0, f64::NAN, f64::NEG_INFINITY] {
-        assert_eq!(ruler_step(px), 64, "{px}");
+        assert_eq!(ruler_step(px), RULER_MAX_STEP, "{px}");
     }
 }
 
@@ -288,4 +430,14 @@ fn a_tap_snaps_to_its_bars_start_inside_the_song() {
     assert_eq!(snap_bar(5.0, 0), 0);
     assert_eq!(snap_bar(f64::NAN, 0), 0);
     assert_eq!(snap_bar(3.7, u32::MAX), 3);
+}
+
+/// A `gen@` call needs the seeded generator, which djlive does not hold: with none installed (this process installs none) the
+/// view refuses it, as `check` does. The hosts install it (beatscript_api::view, the booth's call and the page's), so a `gen@`
+/// program draws the same everywhere (crates/beatscript-api/tests/view.rs).
+#[test]
+fn a_gen_program_needs_the_hosts_generator() {
+    let gen = "#! beatscript 2\ntempo 128\nkey c\nlet bed = gen@2 techno seed=42 section=drop part=bass\nsection groove 4 bars {\n  deck A: bass bed\n}\narrange groove\n";
+    assert!(!djlive::check(gen).ok());
+    assert!(view(gen).is_err());
 }

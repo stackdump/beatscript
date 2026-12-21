@@ -1,7 +1,7 @@
 //! The timeline **view**: what a view that draws a program against bars needs, and nothing it would have to work out itself
 //! (beatscript.app's Timeline, the booth's, the phone's). It is the `timeline` report of `check` (timeline.rs) settled into the
 //! picture: sections in the order the arrange plays them, lanes with their labels, blocks with their length and whether their
-//! sound is private, and each control chip with every bar it fires on.
+//! sound is private, each control chip with every bar it fires on, how far to draw, and how long the song is in bars and seconds.
 //!
 //! It is **derived and CID-pure**: built by checking the program's canonical text, so the same CID always gives the same view,
 //! byte for byte, however the text was spaced or commented, and nothing in it (no span, no line or column, no diagnostic) moves
@@ -9,7 +9,7 @@
 //! absent value, never NaN):
 //!
 //! ```text
-//! {"schema":"beatscript.timeline-view/1","cid","version","tempo","song_bars","plays_on","loops",
+//! {"schema":"beatscript.timeline-view/1","cid","version","tempo","tempo_changes","song_bars","seconds","extent","plays_on","loops",
 //!  "sections":[{"name","play","start","bars"}],
 //!  "lanes":[{"id","kind","label","target","role","inst","route"}],      kind: part | audio | control
 //!  "blocks":[{"lane","section","play","start","bars","label","private"}],
@@ -17,17 +17,27 @@
 //! ```
 //!
 //! Bars are the song's, counted from 0. `play` is the index of the play of the arrangement (a section played twice is two
-//! entries, two plays), the same index a block carries. `song_bars` is the song's length (`check`'s `song_bars`); a program that
-//! plays on with no end (`plays_on`) is drawn as far as the furthest thing it places (rounded up to a bar), else in a window of
-//! [`PLAYS_ON_BARS`]. A block of 0 bars (a line outside every section of a program that plays on) fills to the drawing's end. A
-//! chip's `at` is its start and, for an `every N`, each repeat to the end of its section's play (else of the drawing), at most
-//! [`MAX_REPEATS`]. A block is `private` when its sample's rights are `restricted-private` (assets.rs), or when the program is
-//! restricted and the sample is none it declares (a spoken sample is no asset, and never private).
+//! entries, two plays), the same index a block carries. Two lengths, which are different things:
+//!
+//! - `song_bars` is **the song's length** as `check` says it (an arrangement's, or where a program with no sections ends), and
+//!   `seconds` how long it plays as `check` says it (through the tempo map, to the millisecond; `null` when the program says no
+//!   tempo). Both are `null` for a program that plays on with no end (`plays_on`). This is what a host takes for the song.
+//! - `extent` is **how far to draw**: the song (else a window of [`PLAYS_ON_BARS`]), and further where a block or a chip is
+//!   placed past it (a chip at bar 10 of a 4-bar song: its bar is drawn). A shell draws `extent` bars, never `song_bars`.
+//!
+//! `tempo` is the one tempo the song plays at, from its first bar to its last; `null` when the program says none (the host's
+//! clock) or when it changes, and then `tempo_changes` says it moves (a section's own `tempo`, a curve, a timed `at bar N:
+//! tempo`). A block of 0 bars (a line outside every section of a program that plays on) fills to the drawing's end. A chip's `at`
+//! is its start and, for an `every`, each repeat by its exact step (`every 2 beats` is every half bar) to the end of its
+//! section's play (else of the song, else of the drawing), at most [`MAX_REPEATS`]; its `bars` is its `for`, else its ramp's
+//! `over`. A block is `private` when its sample's rights are `restricted-private` (assets.rs), or when the program is restricted
+//! and the sample is none it declares (a spoken sample is no asset, and never private).
 
 use djengine::json::{JsonObject, JsonValue};
 
 use crate::assets::AssetRights;
-use crate::compile::{check, Compiled};
+use crate::compile::{check_with, Compiled};
+use crate::env::Env;
 
 /// The view's schema: a change to its shape is a new number.
 pub const SCHEMA: &str = "beatscript.timeline-view/1";
@@ -37,8 +47,9 @@ pub const PLAYS_ON_BARS: u32 = 16;
 pub const MAX_REPEATS: usize = 64;
 /// The least room, in css px, between two labels of the bar ruler.
 pub const RULER_MIN_PX: f64 = 32.0;
-/// The ruler's widest step, in bars.
-pub const RULER_MAX_STEP: u32 = 64;
+/// The ruler's widest step, in bars: the largest power of two a `u32` holds, so a ruler of any song a `u32` counts is labelled
+/// at least [`RULER_MIN_PX`] apart on a strip 64 px wide or more.
+pub const RULER_MAX_STEP: u32 = 1 << 31;
 
 /// The program as a view draws it (see the module's docs).
 #[derive(Clone, Debug, PartialEq)]
@@ -47,11 +58,22 @@ pub struct View {
     pub cid: String,
     /// The language version, 1 or 2, as `check` says.
     pub version: u8,
-    /// The program's `tempo` (None: it sets none).
+    /// The one tempo the song plays at, from its first bar to its last (`TempoMap::constant_bpm`). None: the program says no
+    /// tempo (the host's clock), or its tempo changes (`tempo_changes`).
     pub tempo: Option<f64>,
-    /// The song's length in bars; for a program that plays on with no end, the window it is drawn in.
-    pub song_bars: u32,
-    /// `song_bars` is the drawing's window, not the arrangement's length: the program plays on.
+    /// The tempo moves in the course of the song: a section's own `tempo`, a curve, a timed `at bar N: tempo`, or a first
+    /// tempo after bar 0 (`TempoMap::drives`).
+    pub tempo_changes: bool,
+    /// The song's length in bars, as `check` says it (`song_bars`): an arrangement's, or where a program with no sections ends.
+    /// None: it plays on.
+    pub song_bars: Option<u32>,
+    /// How long the song plays in seconds, as `check` says it (`seconds`, `Compiled::report_seconds`): through the tempo map, to
+    /// the millisecond. None: it plays on, or it says no tempo.
+    pub seconds: Option<f64>,
+    /// How many bars to draw: `song_bars` (a program that plays on: [`PLAYS_ON_BARS`]), and further where a block or a chip is
+    /// placed past it. At least 1.
+    pub extent: u32,
+    /// The program plays on with no end: `song_bars` and `seconds` are None.
     pub plays_on: bool,
     pub loops: bool,
     /// Each play of a section, in arrange order (a section's stretches and generations are one play).
@@ -117,7 +139,7 @@ pub struct VChip {
     pub label: String,
     /// Every bar it fires on, from 0 (fractional for a time finer than a bar).
     pub at: Vec<f64>,
-    /// How long it holds, for a line with a `for`.
+    /// How long it holds, for a line with a `for`; else how long its ramp moves (`over 8 bars`).
     pub bars: Option<f64>,
 }
 
@@ -137,8 +159,8 @@ impl core::fmt::Display for ViewError {
 
 impl std::error::Error for ViewError {}
 
-fn compiled(src: &str) -> Result<Compiled, ViewError> {
-    let chk = check(src);
+fn compiled(src: &str, env: &Env) -> Result<Compiled, ViewError> {
+    let chk = check_with(src, env);
     match chk.compiled {
         Some(c) => Ok(c),
         None => Err(match chk.diagnostics.iter().find(|d| d.is_error()) {
@@ -151,28 +173,35 @@ fn compiled(src: &str) -> Result<Compiled, ViewError> {
     }
 }
 
-/// The view of a program (see the module's docs). Checked with nothing to look names up in ([`check`]: no registry, so a booth's
-/// own calls check), then again from its canonical text, so the view depends on the CID alone.
+/// The view of a program (see the module's docs). Checked with nothing to look names up in ([`Env::none`]: no registry, so a
+/// booth's own calls check), then again from its canonical text, so the view depends on the CID alone.
 pub fn view(src: &str) -> Result<View, ViewError> {
-    let first = compiled(src)?;
-    let c = if first.text == src { first } else {
-        let c = compiled(&first.text)?;
-        if c.cid != first.cid {
-            return Err(ViewError { message: "the canonical text checks to another program".into(), line: 0, col: 0 });
-        }
-        c
-    };
-    Ok(of(&c))
+    view_with(src, &Env::none())
 }
 
-/// The song's length as `check`'s `song_bars` says it: the arrangement's, or where a program with no sections ends.
-fn length(c: &Compiled) -> u32 {
-    if c.arranged && !c.flat_clock {
-        c.song_bars()
-    } else {
-        c.end
+/// [`view`], checked against `env` (a host's: the programs an `import` or a `use` of a stored program names come from its
+/// snippets). Where `env` resolves nothing the program names, the view is [`view`]'s.
+pub fn view_with(src: &str, env: &Env) -> Result<View, ViewError> {
+    checked(src, env).map(|c| of(&c))
+}
+
+/// The program a view is built from: `src` checked, then its canonical text checked again (unless `src` is that text), so what
+/// comes back depends on the CID alone. A text that does not check gives its first error, where `src` has it.
+///
+/// Why twice: a block's label is the text at its span (timeline.rs), so a check of `src` labels blocks as `src` spells them
+/// (`kick e(4,16)`, `x?`) where the canonical text says `kick e(4, 16)`, `x?0.5`. About a quarter of the CC0 programs in
+/// `examples/` and `site/examples/` would draw other labels from their own text (tests/view.rs pins it). The first check is
+/// the one that says whether `src` checks, and where it does not; a text that is its canonical text is checked once.
+pub fn checked(src: &str, env: &Env) -> Result<Compiled, ViewError> {
+    let first = compiled(src, env)?;
+    if first.text == src {
+        return Ok(first);
     }
-    .unwrap_or(0)
+    let c = compiled(&first.text, env)?;
+    if c.cid != first.cid {
+        return Err(ViewError { message: "the canonical text checks to another program".into(), line: 0, col: 0 });
+    }
+    Ok(c)
 }
 
 /// The sections `check` reports (the stretches of one section merged, a repeated one listed each time), each with its play.
@@ -231,25 +260,18 @@ fn private_sample(name: &str, c: &Compiled) -> bool {
 /// The view of a compiled program. [`view`] is what a host calls: this one is CID-pure only for a `Compiled` of a canonical text.
 pub fn of(c: &Compiled) -> View {
     let tl = &c.timeline;
-    let len = length(c);
-    let plays_on = len == 0;
-    // how far the drawing goes: the song; for a program that plays on, as far as the furthest thing it places, else the window
-    let song_bars = if plays_on {
-        let mut extent = 0.0f64;
-        for b in &tl.blocks {
-            extent = extent.max(f64::from(b.start) + f64::from(b.bars));
-        }
-        for ch in &tl.chips {
-            extent = extent.max(ch.start + ch.bars.unwrap_or(0.0));
-        }
-        if extent > 0.0 {
-            ceil_bars(extent)
-        } else {
-            PLAYS_ON_BARS
-        }
-    } else {
-        len
-    };
+    let song_bars = c.report_bars().filter(|&b| b > 0);
+    let plays_on = song_bars.is_none();
+    // how far the drawing goes: the song (a program that plays on: the window), and every block and chip placed past it; a
+    // chip's own bar is drawn (a chip at bar 10 needs bars 0 to 10), and so is a block's first bar
+    let mut reach = 0.0f64;
+    for b in &tl.blocks {
+        reach = reach.max(f64::from(b.start) + f64::from(b.bars.max(1)));
+    }
+    for ch in &tl.chips {
+        reach = reach.max(ch.start + ch.bars.or(ch.over).unwrap_or(0.0)).max(ch.start.floor() + 1.0);
+    }
+    let extent = song_bars.unwrap_or(PLAYS_ON_BARS).max(ceil_bars(reach)).max(1);
     let sections = sections(c);
 
     let lanes: Vec<VLane> = tl
@@ -272,8 +294,8 @@ pub fn of(c: &Compiled) -> View {
         .iter()
         .map(|b| {
             let private = b.sample.as_deref().is_some_and(|s| !s.is_empty() && private_sample(s, c));
-            // a block of 0 bars plays the whole song where the song plays on: it fills the window
-            let bars = if b.bars > 0 { b.bars } else { song_bars.saturating_sub(b.start) };
+            // a block of 0 bars plays the whole song where the song plays on: it fills the drawing
+            let bars = if b.bars > 0 { b.bars } else { extent.saturating_sub(b.start) };
             let label = match (&b.sample, private) {
                 (Some(s), true) => format!("{s} · private"),
                 _ if !b.text.is_empty() => b.text.clone(),
@@ -290,30 +312,37 @@ pub fn of(c: &Compiled) -> View {
         .iter()
         .map(|ch| {
             let mut at = vec![ch.start];
-            if let Some(every) = ch.every.filter(|&e| e > 0) {
-                // repeats to the end of its section's play, else the drawing's end
+            if let Some(step) = ch.step.filter(|&e| e > 0.0 && e.is_finite()) {
+                // repeats by its exact step (`every 2 beats`: half a bar) to the end of its section's play, else of the song,
+                // else of the drawing; each repeat is the start plus a whole number of steps, so no error adds up
                 let end = ch
                     .section
                     .as_deref()
                     .and_then(|name| sections.iter().find(|s| s.name == name && ch.start >= f64::from(s.start) && ch.start < s.end()))
-                    .map_or(f64::from(song_bars), VSection::end);
-                let step = f64::from(every);
-                let mut x = ch.start + step;
-                while x < end && at.len() < MAX_REPEATS {
+                    .map_or(f64::from(song_bars.unwrap_or(extent)), VSection::end);
+                for k in 1..MAX_REPEATS {
+                    let x = ch.start + k as f64 * step;
+                    if x >= end {
+                        break;
+                    }
                     at.push(x);
-                    x += step;
                 }
             }
-            (lane_at(&ch.lane), VChip { lane: ch.lane.clone(), call: ch.call.clone(), label: ch.text.clone(), at, bars: ch.bars })
+            // how long it holds: its `for`, else its ramp's `over`
+            (lane_at(&ch.lane), VChip { lane: ch.lane.clone(), call: ch.call.clone(), label: ch.text.clone(), at, bars: ch.bars.or(ch.over) })
         })
         .collect();
     chips.sort_by_key(|(l, _)| *l);
 
+    let map = c.tempo_map();
     View {
         cid: c.cid.clone(),
         version: crate::version::of_canonical(&c.text).number() as u8,
-        tempo: c.tempo,
+        tempo: map.constant_bpm(),
+        tempo_changes: map.drives(),
         song_bars,
+        seconds: if plays_on { None } else { c.report_seconds() },
+        extent,
         plays_on,
         loops: c.looped,
         sections,
@@ -412,7 +441,10 @@ impl View {
             ("cid", JsonValue::str(self.cid.clone())),
             ("version", JsonValue::int(i64::from(self.version))),
             ("tempo", opt_num(self.tempo)),
-            ("song_bars", uint(self.song_bars)),
+            ("tempo_changes", JsonValue::Bool(self.tempo_changes)),
+            ("song_bars", self.song_bars.map_or(JsonValue::Null, uint)),
+            ("seconds", opt_num(self.seconds)),
+            ("extent", uint(self.extent)),
             ("plays_on", JsonValue::Bool(self.plays_on)),
             ("loops", JsonValue::Bool(self.loops)),
             ("sections", JsonValue::Array(sections)),
@@ -424,15 +456,41 @@ impl View {
 
     /// The first section whose bars hold `bar` (from 0, fractional), or None (before or after every section, NaN, no sections).
     pub fn section_at(&self, bar: f64) -> Option<&VSection> {
+        self.section_index(bar).map(|i| &self.sections[i])
+    }
+
+    /// [`View::section_at`] as its index in `sections` (a shell that keeps the sections' rows marks that one).
+    pub fn section_index(&self, bar: f64) -> Option<usize> {
         if bar.is_nan() {
             return None;
         }
-        self.sections.iter().find(|s| bar >= f64::from(s.start) && bar < s.end())
+        self.sections.iter().position(|s| bar >= f64::from(s.start) && bar < s.end())
+    }
+
+    /// Where the playhead is drawn for the song at `bar` (from 0, fractional, as the runtime counts the song): a song is held
+    /// to its length (0 to `song_bars`); a program that plays on goes round its drawing (`bar` modulo `extent`). 0 for NaN, a
+    /// bar before 0, or a program that plays on at an infinite bar.
+    pub fn playhead(&self, bar: f64) -> f64 {
+        if bar.is_nan() || bar <= 0.0 {
+            return 0.0;
+        }
+        match self.song_bars {
+            Some(n) => bar.min(f64::from(n)),
+            None if bar.is_finite() => bar % f64::from(self.extent.max(1)),
+            None => 0.0,
+        }
+    }
+
+    /// The bar a tap at `bar` (from 0, fractional) seeks to: the start of the bar it is in, within the song ([`snap_bar`] over
+    /// `song_bars`; a program that plays on, over its drawing).
+    pub fn snap(&self, bar: f64) -> u32 {
+        snap_bar(bar, self.song_bars.unwrap_or(self.extent))
     }
 }
 
-/// The bar ruler's label step at `px_per_bar` css px a bar: the least of 1, 2, 4 ... 64 bars that puts two labels at least
-/// [`RULER_MIN_PX`] apart; 64 for a width that is not a positive number.
+/// The bar ruler's label step at `px_per_bar` css px a bar: the least of 1, 2, 4 ... bars (a power of two, at most
+/// [`RULER_MAX_STEP`]) that puts two labels at least [`RULER_MIN_PX`] apart, so a long song on a narrow strip has few labels,
+/// never a crowd; the widest step for a width that is not a positive number.
 pub fn ruler_step(px_per_bar: f64) -> u32 {
     if px_per_bar.is_nan() || px_per_bar <= 0.0 {
         return RULER_MAX_STEP;

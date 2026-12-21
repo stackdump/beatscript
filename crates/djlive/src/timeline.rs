@@ -65,7 +65,13 @@ pub struct Chip {
     pub play: Option<usize>,
     pub start: f64,
     pub bars: Option<f64>,
+    /// The report's `every`: the step in whole bars (a step finer than a bar is rounded up to 1).
     pub every: Option<u32>,
+    /// The step of an `every`, exactly, in bars (`every 2 beats` is 0.5): what a view repeats the chip by. Not in the report.
+    pub step: Option<f64>,
+    /// How long a ramp on the line moves (`filter lp 300 -> 2k over 8 bars`), in bars: a view draws a chip with no `for` that
+    /// long. Not in the report.
+    pub over: Option<f64>,
     pub span: Span,
     pub text: String,
     /// The line's first word: `filter`, `vocoder`, `move`, `mute` ...
@@ -82,6 +88,28 @@ fn bar_of(t: Timing, seg_start: u32) -> (f64, Option<u32>) {
         Timing::NextMult(n) => (f64::from(n), None),
         Timing::EveryPos { step, from } => (from.to_f64(), Some(step.to_f64().ceil().max(1.0) as u32)),
     }
+}
+
+/// The step of an `every` exactly, in bars: `every 2 beats` is half a bar where [`bar_of`] (the report's `every`) says 1.
+fn step_of(t: Timing) -> Option<f64> {
+    match t {
+        Timing::Every(n) | Timing::EveryFrom(n, _) => Some(f64::from(n)),
+        Timing::EveryPos { step, .. } => Some(step.to_f64()),
+        _ => None,
+    }
+}
+
+/// How long the ramp a control line makes moves, in bars: `over 8 bars` of a change, a shaped ramp, a move, a macro, a `do` call
+/// or a timed `tempo` curve. None for a line that does not ramp (or ramps over no time).
+fn over_of(body: &Body) -> Option<f64> {
+    let d = match body {
+        Body::Action(Action::Move { over, .. } | Action::Change { over, .. } | Action::Macro { over, .. }) => over.as_ref().map(|(d, _)| *d),
+        Body::Action(Action::Shaped { motion: crate::shape::Motion::Ramp { over, .. }, .. }) => Some(over.0),
+        Body::Action(Action::Tempo(crate::tempo::TempoSpec::Ramp(r))) => Some(r.over),
+        Body::Do(d) => d.over.as_ref().map(|(d, _)| *d),
+        _ => None,
+    }?;
+    (!d.is_zero()).then(|| d.to_f64())
 }
 
 /// The span the view lights and patches for a flat line: the call that expanded it, outermost first (the text of the section), else
@@ -233,7 +261,7 @@ fn line_into(t: &mut Timeline, fl: &FlatLine, at: Option<(&String, usize, u32, u
             let (span, _) = home(fl, fl.span);
             let text = print::line(l);
             let call = l.body.call_name().map(str::to_string).unwrap_or_else(|| text.split_whitespace().next().unwrap_or("").to_string());
-            t.chips.push(Chip { lane: format!("ctl.{lane}"), section, play, start, bars, every, span, text, call });
+            t.chips.push(Chip { lane: format!("ctl.{lane}"), section, play, start, bars, every, step: step_of(fl.timing), over: over_of(&l.body), span, text, call });
         }
     }
 }
