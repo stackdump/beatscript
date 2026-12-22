@@ -3,6 +3,18 @@
 
 ## Unreleased
 
+### The booth's desk calls on every surface (2026-12-22)
+Lines written for the desktop booth's decks are read in one place (`djhost::desk_calls`) for the offline render, `beatscript
+render`, the page and the phone. No syntax, canonical text, net or CID changes. docs/beatscript/desk-calls.md.
+- **`do trick on|off|toggle|knob` is played** by the render, the server and the page (stutter, delay, wash, verb_freeze, tape_stop,
+  spin_back, half_time, double_time, filter, riser), on the grid `quant=` says, as the booth and the phone play it. It was left
+  out of all three (the page said so in its console, the render in its notes). **A program with such a line sounds different
+  from before**, so the render version moves to `r5` / `r5rs`. A `duck` line is as it was: the render plays it, the page does not.
+- **A split track that is not here** (`do deck seek`, `do deck stem_level`, `do key tempo` on a deck the program writes no part
+  for): `missing_reels` names the deck and the stems, for a host to say; the program's own parts play.
+- `Render::beside` no longer lists a line the arrangement carries (a trick, the master bus, a `duck`, a `mix`).
+- Tests: crates/djhost/tests/desk_calls.rs, crates/beatscript-cli/tests/browser_calls.rs, site/test/unit.mjs.
+
 ### Render version r4: every stored render is made again (2026-12-22)
 The server keeps a finished render by its CID and the render version, and the sound of many programs has changed (the next
 entries, and `kit=`), so the version moves: `r3` / `r3rs` to `r4` / `r4rs`, in the file names, the ETags and the page's URLs. A

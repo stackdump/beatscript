@@ -513,6 +513,7 @@ fn heard(ctl: &djlive::compile::Control, moves: &djhost::offline_moves::ProgramM
         match x.noun.as_str() {
             "mixer" => ["volume", "low", "mid", "high", "mute", "master", "crossfader", "gain", "filter", "master_trim", "master_comp", "master_loudness", "master_limit", "master_tape", "master_tone", "master_noise"].iter().any(|k| p.get(k).is_some()),
             "deck" => matches!(action, Some("play" | "stop" | "pause")),
+            "trick" => djhost::desk_calls::trick_params(p).is_some(),
             "inserts" | "wheel" => true,
             "speech" => cfg!(feature = "speech"),
             "fx" => browser::map_call("fx", p).ignored.is_none(),

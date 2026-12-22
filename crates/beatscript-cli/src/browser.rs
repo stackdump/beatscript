@@ -361,6 +361,17 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
                 skipped.push(format!("wheel {action}"));
             }
         }
+        // `do trick ...`: the engine's `trick` live op, as every host reads it (djhost desk_calls.rs); the page has no pump
+        "trick" => {
+            use djengine::fx::tricks::TrickKind;
+            let action = text(p, "action");
+            let kind = text(p, "kind").map(|k| k.trim().to_lowercase().replace(['-', ' '], "_")).filter(|k| !k.is_empty()).or_else(|| (action.as_deref() == Some("knob")).then(|| "filter".to_string()));
+            let pump = kind.as_deref().and_then(TrickKind::parse) == Some(TrickKind::Pump);
+            match djhost::desk_calls::trick_params(params).filter(|_| !pump) {
+                Some(q) => ops.push(live("trick", q)),
+                None => skipped.push(format!("trick {}", kind.or(action).unwrap_or_else(|| "?".into()))),
+            }
+        }
         other => skipped.push(other.to_string()),
     }
     Mapped { ops, ignored: (!skipped.is_empty()).then(|| skipped.join(", ")) }

@@ -220,8 +220,8 @@ fn knob_of(op: &DeckAction) -> Option<((String, String), f64)> {
 }
 
 /// The arrangement ops a registry call stands for: a `mixer` call (a strip's volume, EQ, mute, the master level, the
-/// crossfader, and the master bus: the engine's `master_bus` live op) or a deck's `play` / `stop`. None for anything else: the
-/// format has no op for it.
+/// crossfader, and the master bus: the engine's `master_bus` live op), a deck's `play` / `stop`, or a `trick` (the engine's `trick`
+/// live op, on the grid its `quant` says: [`crate::desk_calls::trick_params`]). None for anything else: the format has no op for it.
 fn call_ops(noun: &str, p: &JsonValue) -> Vec<ArrangeOp> {
     match noun {
         "mixer" => mixer_ops(noun, p).into_iter().map(ArrangeOp::Deck).chain(master_bus_op(p)).collect(),
@@ -233,6 +233,7 @@ fn call_ops(noun: &str, p: &JsonValue) -> Vec<ArrangeOp> {
                 _ => Vec::new(),
             }
         }
+        "trick" => crate::desk_calls::trick_params(p).map(|params| ArrangeOp::Live { method: "trick".into(), params }).into_iter().collect(),
         _ => Vec::new(),
     }
 }
@@ -517,7 +518,9 @@ pub struct LeftOut {
 }
 
 /// The control lines of a program a render is silent about: the arrangement has no op for an insert, a move, a vocal or most `do`
-/// calls. One entry a line of the text (a line a `def` or a `repeat` copies counts once), in the order of the text.
+/// calls. One entry a line of the text (a line a `def` or a `repeat` copies counts once), in the order of the text. The lines that
+/// only work a split track the render does not have (`do deck seek`, `stem_level`, `do key tempo` on a deck the program writes no
+/// part for) are one notice a deck ([`Render::missing`]) as well.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct NotInRender {
     pub lines: Vec<LeftOut>,
@@ -1173,6 +1176,9 @@ pub struct Render {
     pub refused: Vec<(f64, String)>,
     /// The control lines the net does not hold (key, why): not heard in this render.
     pub beside: Vec<(String, String)>,
+    /// The decks the program plays from a split track this render does not have ([`crate::desk_calls::missing_reels`]): their lines
+    /// (a seek, a stem's level, the key lock) are not in `beside`.
+    pub missing: Vec<crate::desk_calls::MissingReel>,
 }
 
 /// Apply one control event to the offline engine.
@@ -1375,15 +1381,25 @@ pub fn render_with(c: &Compiled, arr: &Arrangement, beats: f64, until: f64, samp
     }
     left.truncate(want);
     right.truncate(want);
-    // a move line played on the scheduler is heard: not beside; one that cannot act says why
-    let beside = match &moves {
-        None => net.residual,
-        Some(m) => net.residual.into_iter().filter(|(k, _)| !m.plays(k)).map(|(k, why)| match m.why_unplayed(&k) {
+    // a line the arrangement carries (a trick, the master bus) is heard: not beside; nor is one that only works a reel that is not
+    // here (its deck's notice says so); a move line played on the scheduler is heard too; one that cannot act says why
+    let missing = crate::desk_calls::missing_reels(c);
+    let said: BTreeSet<&str> = c
+        .controls
+        .iter()
+        .filter(|ctl| (carries_any(&ctl.effect) && uncarried(&ctl.effect).is_none()) || crate::desk_calls::stands_for(ctl, &missing))
+        .map(|ctl| ctl.key.as_str())
+        .collect();
+    let beside = net
+        .residual
+        .into_iter()
+        .filter(|(k, _)| !said.contains(k.as_str()) && !moves.as_ref().is_some_and(|m| m.plays(k)))
+        .map(|(k, why)| match moves.as_ref().and_then(|m| m.why_unplayed(&k)) {
             Some(w) => (k, w.to_string()),
             None => (k, why),
-        }).collect(),
-    };
-    Ok(Render { audio: RenderedAudio { sample_rate, left, right }, applied, refused, beside })
+        })
+        .collect();
+    Ok(Render { audio: RenderedAudio { sample_rate, left, right }, applied, refused, beside, missing })
 }
 
 #[cfg(test)]
