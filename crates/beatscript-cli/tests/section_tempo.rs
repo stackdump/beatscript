@@ -309,3 +309,19 @@ fn the_page_engine_plays_the_grid_the_render_does() {
     want.extend((0..16).map(|k| 24.0 + 0.5 * f64::from(k)));
     assert_onsets(&got, &want);
 }
+
+/// A part's `kit=` on the page's engine: the kit the render plays, sample for sample, and a different one for each name
+/// (djrust's `setKit` used to play the default for all of them: kit_render.rs).
+#[test]
+fn the_page_engine_plays_the_kit_the_render_does() {
+    let mut heard: Vec<Vec<f32>> = Vec::new();
+    for kit in ["drums", "drums-808", "drums-cr78"] {
+        let text = format!("#! beatscript 2\ntempo 120\nsection one 2 bars {{\n  deck A: kick x ~ ~ ~ kit={kit} | hihat ~ x ~ x kit={kit}\n}}\narrange one\nend after one\n");
+        let page = page_render(&text, 2.0);
+        let (x, _) = render(&text);
+        let first = page.iter().zip(&x).position(|(a, b)| a != b);
+        assert_eq!(first, None, "kit={kit}: the page and the render part at sample {first:?}");
+        assert!(!heard.contains(&page), "kit={kit} sounds as another kit does");
+        heard.push(page);
+    }
+}

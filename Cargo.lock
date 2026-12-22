@@ -1567,7 +1567,7 @@ dependencies = [
 [[package]]
 name = "djrust"
 version = "0.3.0"
-source = "git+https://github.com/stackdump/djrust?rev=1f1fecdf107f58986d94f37c0fb343869634eba6#1f1fecdf107f58986d94f37c0fb343869634eba6"
+source = "git+https://github.com/stackdump/djrust?rev=47da560cea8b750692e60fd3d1bf07e46bf9411e#47da560cea8b750692e60fd3d1bf07e46bf9411e"
 dependencies = [
  "cpal",
  "libc",
@@ -1585,7 +1585,7 @@ dependencies = [
 [[package]]
 name = "djrust-wallet"
 version = "0.1.0"
-source = "git+https://github.com/stackdump/djrust?rev=1f1fecdf107f58986d94f37c0fb343869634eba6#1f1fecdf107f58986d94f37c0fb343869634eba6"
+source = "git+https://github.com/stackdump/djrust?rev=47da560cea8b750692e60fd3d1bf07e46bf9411e#47da560cea8b750692e60fd3d1bf07e46bf9411e"
 dependencies = [
  "getrandom 0.2.17",
  "k256",
