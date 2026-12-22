@@ -193,6 +193,8 @@ export class AudioDecks {
         if (m.turn) this.turn = m.turn;
         switch (m.type) {
         case 'audioClock':
+            // (after a stop: a net whose own stop is still on its way would start the new program's clock at its old place)
+            if (m.fresh) { this.end(dj); for (const d of DECKS) dj.set_playing(d, false); }
             this.use = true;
             if (m.bpm > 0 && !this.clock) this.bpm = m.bpm;
             break;

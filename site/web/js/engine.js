@@ -487,7 +487,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
             const fresh = stopped;
             stopped = false;
             if (disposed || !audio.program(info)) return;
-            send({ type: 'audioClock', bpm: Number(info.tempo) || 120, turn: ++audioTurn });
+            send({ type: 'audioClock', bpm: Number(info.tempo) || 120, turn: ++audioTurn, fresh });
             if (fresh) audioNeed = audioTurn;
         },
         /** A program with a recording is on: the driver tells of the next bar's calls (audioAhead). */

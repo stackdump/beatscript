@@ -190,6 +190,22 @@ test('a file that is not here keeps its place in silence, and comes in there whe
   assert.ok(Math.abs(log[0][2] - 2) < 0.01, `a second later it is a second further: ${log[0][2]}`);
 });
 
+test('a program put on right after a stop does not take the old net for its clock', () => {
+  const playing = { A: false, B: true };
+  const { a, dj, go } = rig({ net: (d) => (playing[d] ? { pos: 5, bpm: 120 } : null) });
+  dj.set_playing = (d, on) => { playing[d] = on; };
+  a.message(dj, { type: 'audioEnd', turn: 1 });
+  a.message(dj, { type: 'audioClock', bpm: 100, turn: 2, fresh: true });
+  go(1280);
+  assert.equal(a.grid(), null, 'no clock until something of the new program sounds');
+  assert.equal(a.turn, 2);
+  // but a recording added to a program that plays goes by the net that plays
+  playing.B = true;
+  a.message(dj, { type: 'audioClock', bpm: 100, turn: 3, fresh: false });
+  go(1280);
+  assert.ok(a.grid().beat >= 1.25);
+});
+
 test('the end of the program stops the recordings and the clock; a net that lands takes the deck back', () => {
   const { a, dj, log, go } = rig();
   a.message(dj, { type: 'audioAt', at: null, deck: 'A', on: true, id: H, seconds: 0, rate: 1 });

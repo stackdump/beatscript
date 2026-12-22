@@ -226,10 +226,12 @@ async function main() {
     });
     const per = (n) => rows.filter((r) => r.bar === n);
     console.log(`  clicks by bar (offset from half a beat after the kick, ms): ${[0, 1, 2, 3, 4, 5, 6, 7].map((n) => `${n}: ${per(n).map((r) => r.ms.toFixed(1)).join(' ') || '-'}`).join(' | ')}`);
-    for (const n of [0, 1, 4, 5, 6, 7]) check(`bar ${n + 1}: the recording's four clicks, each on its half beat within 5 ms`, per(n).length === 4 && per(n).every((r) => Math.abs(r.ms) < 5), JSON.stringify(per(n)));
+    for (const n of [0, 1, 4, 5, 6, 7]) check(`bar ${n + 1}: the recording's four clicks, each on its half beat within 8 ms`, per(n).length === 4 && per(n).every((r) => Math.abs(r.ms) < 8), JSON.stringify(per(n)));
     for (const n of [2, 3]) check(`bar ${n + 1}: the recording rests`, per(n).length === 0, JSON.stringify(per(n)));
     check('it stops with the program', rows.every((r) => r.bar < 8), JSON.stringify(rows.filter((r) => r.bar >= 8)));
+    // (one click may have a lost block of 2.9 ms before it on a busy machine; the middle one may not)
     const all = rows.map((r) => r.ms);
+    check('and the middle one of them all within 4 ms', Math.abs(median(all)) < 4, `${median(all)}`);
     console.log(`  MEASURED OFFSET: median ${median(all).toFixed(2)} ms, spread ${(Math.max(...all) - Math.min(...all)).toFixed(2)} ms (the kick's own attack is in it)`);
     console.log(`  MEMORY: ${(mem.samples / 1048576).toFixed(1)} MB of samples for ${SECONDS} s; the engine's module ${(mem.engine / 1048576).toFixed(0)} MB; the page's heap ${(mem.heap / 1048576).toFixed(0)} MB`);
 
