@@ -634,11 +634,11 @@ hihat x*8?              a bare ? is ?0.5
 | `vel=90` / `vel=70..100` | 1..127 | velocity. A range gives each hit its own, by a hash of its place: the same text, the same velocities. |
 | `oct=2` | -1..8 | the part's octave. |
 | `len=3` | 1..16 | note length in steps (drums 1, tonal 2). |
-| `inst=sub-bass` | a name | the instrument. |
+| `inst=sub-bass` | a name | the instrument (drums: `kit=`). |
 | `seed=7` | a whole number | the seed of the part's generators (and of its chance terms, unless they say their own). |
 | `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `acid-bass` `^` slides unasked (60 ms) and `decay=` is its filter sweep. |
 | `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: filter floor, resonance, strike depth (100 is 6 octaves), accent `!` amount, drive, shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100; another voice ignores them (a warning). |
-| `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs; `decay=` is its ring. |
+| `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs; `decay=` is its ring (else `len=` scales it). |
 | `gain=+6db` | dB -24..24 | the part's level on top of `vel=`. |
 | `swing=0.2` | 0..1 | the part's own swing, on top of the program's. |
 | `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part: each chord voiced for the least motion from the one before; bare is on. |
@@ -648,7 +648,8 @@ Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`
 `gain=` is a part's level in whole dB on top of its velocities: a pad louder than `vel=127` makes it, or one part
 turned down inside its deck (`level` and `trim` move the whole deck). `gain=6` and `gain=6db` read the same and print
 `gain=+6db`. It moves the voice's amplitude, not what the velocity opens (an accent, a filter's velocity); a sampled voice,
-whose level is its velocity, takes it there and stops at 127. Each section's line says its own; it is not a reserved
+whose level is its velocity, takes it there and stops at 127. The mix's loudness stage evens out what plays alone, so a boost on
+a deck's only part is hard to hear; it moves the part against the others. Each section's line says its own; it is not a reserved
 word. (A clip's `gain=0.8` on a `row:` is a factor, not dB.)
 
 A **range** `a..b` is *any value from a to b*, only for a parameter of a part. A **ramp** `a -> b` is
@@ -922,8 +923,7 @@ there is no beat before it, and it starts on the next.
 family and length, never edited, so a stored program's `macro riser` means what it meant. A later catalogue is `macro@2`, a table
 beside it; the canonical text writes the version only when it is not 1 (`macro@1 riser` is `macro riser`). An unknown id is an error
 with the nearest (`macro rizer`: did you mean `riser`?), and an id only a later version has says which. `render` and `listen` play
-a macro line (`listen` names each in `macros`, with the bar it starts on and whether the engine played it); a browser tab does not,
-and lists it as not played here. `macro` is no reserved word.
+a macro line (`listen` names each in `macros`, with the bar it starts on and whether the engine played it), and so does a browser tab. `macro` is no reserved word.
 
 An `arrange { }` switches the control deck pass by pass: `~ control off` (its lines do not fire in the sections from here on),
 `~ control on`, `@ control off` (the next section only), `~ control freeze off` (the lines of one call), `~3 control off` (every
@@ -1326,7 +1326,9 @@ program that uses none of them is the program it was: same canonical text, same 
 - **Glide** `glide=N` (ms, 1 to 2000) on a tonal part: a slide `^` no longer only holds its note, the voice sounding
   it bends to the next note over N ms instead of striking again (legato, a 303 or an 808 slide). The next note is
   the next step that has one; the last step's slide glides into the first when the net comes round. Without
-  `glide=`, `^` holds as it always has, except on the acid voice (below), which slides by itself in 60 ms.
+  `glide=`, `^` holds as it always has, except on the acid voice (below), which slides by itself in 60 ms. A resonator
+  slides in the string or body that is still ringing (its ring goes on; a note louder than what is left of it is struck
+  again, on the way); a plucked, kalimba or sung voice strikes the next note at the pitch before it and bends in.
 - **Decay** `decay=N` (ms, 10 to 10000) on a tonal part: each note's tail is N ms whatever `len=` says (the time
   its level takes to fall to about a third), so a one-step 808 rings on. On the acid voice it is the 303's decay
   knob instead: how long the filter's sweep takes to fall; the note's length gates its level.
@@ -1353,7 +1355,7 @@ with its decisions: `docs/beatscript/ext-acid.md`. Example: `examples/beatscript
 `glide=`, `decay=` and `pitch-drop=` on a drum part are errors. Marks work on drums and tonal parts alike, in groups
 (`[x x]&` flams both), alternations and `deg( )`. The net carries them on each note's binding (`glide`, `decay`,
 `pitchDrop`, `ratchet`, `flam`; written only when set), and the engine plays them in the browser, the app and renders
-alike. Glide and pitch drop bend wavetable voices; a pluck or a sung voice strikes the note as written. Example:
+alike. Glide and pitch drop bend every tonal voice: a wavetable, a pluck, a sung vowel, a resonator. Example:
 `examples/beatscript/trap-expression.beatscript`.
 
 ### Arrange mutations
@@ -2379,7 +2381,8 @@ deck A: resonator a2 0.2 -> 0.6 over 8 bars
 - **The voice** is `inst=resonator-string` (Karplus-Strong: a delay line a period long, damped in its loop), `resonator-bell`,
   `resonator-bar` and `resonator-membrane` (modal: a bank of tuned two-pole resonators at the body's partials); `resonator` is the
   string. Its knobs are part params, 0 to 100: `bright=`, `structure=`, `mix=`, and `exciter=noise|impulse`; `decay=` is its ring
-  (ms to -60 dB). Every strike is the same samples for the same note and velocity.
+  (ms to -60 dB). With no `decay=`, `len=` scales the instrument's own ring (`len=2`, the default, is all of it, `len=1` half,
+  `len=8` four times). `gain=`, `glide=` with `^`, and `pitch-drop=` do what they do on any tonal voice. Every strike is the same samples for the same note and velocity.
 - **The insert** rings a deck's (or the master's) audio through a tuned body: a drum stem, a loop or a vocal sings at a pitch.
   `resonator BODY` picks the body, `resonator NOTE AMOUNT` tunes it (c1 to c7) and sets how much (0 to 1, a ramp or an lfo),
   `resonator decay X` and `resonator bright X` turn its ring, and `resonator off` lets it ring out.
@@ -3223,7 +3226,7 @@ voice; `acid-bass` and `acid` are a voice of their own, `acid-lead` is the gener
 |---|---|---|
 | `inst=wobble-lead` | a voice | the part's instrument. An unknown name is an **error with the nearest names**; a family word (`inst=reese`) plays the generic saw bass, with a **warning**. `inst=acid-bass` (`acid`) is a 303: `!` accents, `^` slides, the acid knobs |
 | `kit=drums-808` | a kit | a drum part's kit (set once the net has landed) |
-| `sound=synth:wobble-lead` | `own`, `synth`, `synth:NAME`, `inst:NAME` | the role's sound option on the deck, set once the net has landed (`DeckAction::SetRoleVoice`) |
+| `sound=synth:wobble-lead` | `own`, `synth`, `synth:NAME`, `inst:NAME` | the role's sound option (drums: only `kit:NAME`) |
 | `route=td3` | `td3` | a tonal part also fills the TD-3 editor's sixteen steps (note, octave shift, accent, slide, rest) once its net lands; `do td3 write confirm=true` sends it (a dry run unless confirmed) |
 
 A `sing` line (see "Sung lyrics") takes `voice=` from the same host: the formant presets (`robot`, `robot-choir`,
@@ -3814,7 +3817,7 @@ them, the FX unit's drive, the vocoder, **the Wheel** (the page's own voice), `k
 booth's move scheduler (docs/PERFORM.md, which the page's `MoveScheduler` ports), on the render's clock and never the wall
 clock: each lands on the next bar or phrase line after its line (the song's lines, counted from its first bar), as on the
 page, and a strip it muted is put back on the first phrase line after it. What the page does not play yet (a delay, a
-crush on a deck, a `macro` line, a `duck`) the render plays the booth's way. A line neither plays is named in its notes
+crush on a deck, a `duck`: `check` on the page warns at the line, for a value, a ramp or an lfo) the render plays the booth's way. A line neither plays is named in its notes
 (a `phrase_sync` that steps a seed: a program's deck plays its own nets, not a seed). A tempo curve is not followed (the
 render runs at the opening tempo).
 

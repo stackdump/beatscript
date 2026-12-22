@@ -155,7 +155,13 @@ pub fn family_sounds(families: &[String]) -> Vec<Value> {
 /// The dump tools/ontology/beatscript.py reads.
 pub fn sources() -> Value {
     let snapshot: Value = serde_json::from_str(beatscript_api::snapshot::SNAPSHOT_JSON).expect("snapshot.json");
-    let instruments: Value = serde_json::from_str(&beatscript_api::instruments_json()).expect("instruments json");
+    let mut instruments: Value = serde_json::from_str(&beatscript_api::instruments_json()).expect("instruments json");
+    // `unbound` is no longer offered as a voice (it never had a sound), but `inst=unbound` still checks and its IRI is
+    // published, and mapped from bitwrap's: the term stays
+    if let Some(v) = instruments["voices"].as_array_mut() {
+        v.push(json!("unbound"));
+        v.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+    }
     let tools = beatscript_tools();
     let auth: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).filter(|n| crate::mcp::tools::auth_tool(n)).collect();
     gojson::sorted_deep(json!({

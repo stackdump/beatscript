@@ -227,10 +227,12 @@ fn the_arrange_section_links_the_eight_line_example() {
 }
 
 #[test]
-fn it_teaches_macro_and_says_the_browser_does_not_play_it() {
+fn it_teaches_macro_and_says_what_the_browser_does_not_play() {
     let sheet = beatscript_api::cheatsheet();
     assert!(sheet.lines().any(|l| l == "macro riser on A over 8 bars"), "the Control table's line");
     assert!(sheet.contains("MACRO NAME"), "the grammar's alternative");
     let tail = sheet.split("## On beatscript.app").nth(1).expect("the closing note");
-    assert!(tail.contains("`queue`, `macro` (`render` and `listen` do) or the other sugar nouns: the page lists each as \"not played here\""), "the closing note");
+    assert!(tail.contains("The browser engine plays `wheel`, `macro` and `move`"), "the closing note");
+    assert!(tail.contains("does not play `duck`, `delay`, a deck's `crush` (`render` and `listen` do)"), "the closing note");
+    assert!(tail.contains("`queue` or the other sugar nouns: the page lists each as \"not played here\""), "the closing note");
 }

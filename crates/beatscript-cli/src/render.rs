@@ -972,6 +972,24 @@ pub trait Tap {
 pub struct NoTap;
 impl Tap for NoTap {}
 
+/// The instruments the program's `wheel load` lines name that the Wheel does not have, each once, in the program's order.
+fn missing_wheel_presets(c: &Compiled) -> Vec<String> {
+    let have = beatscript_api::wheel::preset_ids();
+    let mut out: Vec<String> = Vec::new();
+    for ctl in &c.controls {
+        let djlive::compile::Effect::Calls(calls) = ctl.effect.base() else { continue };
+        for call in calls.iter().filter(|x| x.noun == "wheel" && x.params.get("action").and_then(JsonValue::as_str) == Some("load")) {
+            if let Some(id) = call.params.get("preset").and_then(JsonValue::as_str).filter(|id| !have.contains(id)) {
+                let id = format!("`{id}`");
+                if !out.contains(&id) {
+                    out.push(id);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// [`render_to`] of a program already checked (`c` may be one `listen` made from a checked one), watched by `tap`.
 pub fn render_compiled(c: &Compiled, check_ms: f64, o: &Options, pcm: &mut dyn Write, ev: &mut Events, t0: Instant, tap: &mut dyn Tap) -> Result<Summary, RenderError> {
     let plan = plan(c, o)?;
@@ -1004,6 +1022,10 @@ pub fn render_compiled(c: &Compiled, check_ms: f64, o: &Options, pcm: &mut dyn W
             shown.push(format!("{} more", n - 3));
         }
         notes.insert(0, format!("not in this render: {n} control line{} (no offline op for it yet): {}", if n == 1 { "" } else { "s" }, shown.join(", ")));
+    }
+    let no_preset = missing_wheel_presets(c);
+    if !no_preset.is_empty() {
+        notes.insert(0, format!("the Wheel has no instrument {}: that `wheel load` loads nothing, and the Wheel is silent until one loads", no_preset.join(", ")));
     }
     let out_frames = (want - skip) as u64;
     let seconds = out_frames as f64 / sr;

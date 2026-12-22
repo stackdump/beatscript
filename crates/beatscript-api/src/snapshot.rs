@@ -146,6 +146,8 @@ pub fn browser_plays(noun: &str, p: &JsonValue) -> Result<(), String> {
             (Some("fire" | "release"), Some(_)) => Ok(()),
             (a, _) => Err(format!("`effects {}` (the Effects window is the booth's)", a.unwrap_or("?"))),
         },
+        // a `duck` line is the pump trick
+        "trick" if s("kind") == Some("pump") => Err("`duck` (the browser has no sidechain pump)".into()),
         // the Wheel: windwheel's tonewheel, the booth's own instrument (djweb src/wheel.rs), every action of the noun
         // (engine-calls.js `wheel`); `status` and `presets` ask and play nothing
         "wheel" => Ok(()),

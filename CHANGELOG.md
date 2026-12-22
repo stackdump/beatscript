@@ -3,6 +3,34 @@
 
 ## Unreleased
 
+### Nothing a program writes is ignored without a word (2026-12-22)
+An audit rendered every parameter, voice and control line against the same program without it, and found twelve places where a
+line that checked clean changed nothing. What the engine can play is heard now; what it cannot is a warning at its line and
+column. No syntax, canonical text, net or CID changes, and every program that checked still checks. **Some programs sound
+different from before**: the ones that use what is listed under "Heard now".
+
+Heard now (djrust `fix/silent-noops`):
+- **Short notes on slow pads.** A note's envelope is the difference of two decays, its own and the voice's attack, so where the
+  two met it was silence: `warm-pad` at 120 BPM with the default `len=2`, or with `decay=200`. A note's decay follows its length and
+  the tempo, so a pad could vanish at one tempo and not the next. The envelope now peaks at a sixth of the level or more (what
+  a decay 1.6 times the attack reaches). A note at or above that is the sample it was: every pad note of 8 steps or longer,
+  and of 4 steps up to 120 BPM.
+- **Resonator voices** take `gain=`, `len=` (the ring, when no `decay=` is written), `glide=` with `^`, and `pitch-drop=`.
+- **`glide=` and `pitch-drop=`** bend plucked, kalimba and sung voices too.
+- **Claps**: `drums-808`, `drums-breakbeat`, `drums-cr78`, `drums-v8` and `drums-lofi` have a clap each, and `drums-lofi` its own snare and
+  hats. `kit=drums` is the kit it was.
+- **`inst=airhorn`, `booj`, `metallic` and `noise-hit`** are voices of their own; they all played one plain saw.
+
+Said now, by `check`:
+- a tonal `inst=` or `sound=synth:NAME` / `inst:NAME` on a drum part; `sound=kit:NAME` on a tonal part, or with a kit the engine does not have;
+  `sound=cat:...` and `sf:...` anywhere (BeatScript plays no sampled sounds);
+- `inst=unbound`, which was listed and is not a voice (it is no longer listed);
+- `wheel load` of an instrument the Wheel does not have, which the render's notes say too;
+- on the page: a `duck`, and an `lfo` on a `delay` or a deck's `crush`, which only the render and the app play. A constant or a ramp
+  there was already warned about.
+
+Tests: crates/beatscript-cli/tests/silent_noops.rs; djrust tests/silent_noops.rs.
+
 ### `kit=` is heard (2026-12-22)
 - **The bug** (found by the daily loop, 2026-12-21): `kit=drums`, `kit=drums-808` and `kit=drums-cr78` rendered byte-identical
   audio. A part's `kit=` reaches the engine as `setKit NAME`, and the engine looked for an installed *sampled* kit of that name.

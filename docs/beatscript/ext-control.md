@@ -375,8 +375,6 @@ a tape stop sounds alike on all three (crates/beatscript-cli/tests/macro_parity.
 
 ## Not done
 
-- The browser engine does not play a macro line (beatscript.app lists it as not played here). djrust's wasm facade has
-  `Dj.engage(deck, id, mode)`; a worklet op for it is the second proposal below.
 - In the booth, djapp (djrust-vevr-se) has the registry's `effects fire` to answer: its Effects handler routes it to
   `djhost::fx_view::fire` once its copy of djhost has this commit.
 - A riser given a length is fired as the trick itself, so the Effects window's pad does not light for it (`engage` records only
@@ -402,7 +400,7 @@ in practice, make it the canonical form of a new format version (`#! btw 2`), th
 `#! beatscript 2`, docs/BEATSCRIPT.md "Versions". It did not change the canonical form of control lines; a control-deck form
 would now be a later version.)
 
-**Should beatscript.app play macro lines?** djrust's wasm facade already has `Dj.engage(deck, id, mode)` (`momentary`, `latch`
+**Should beatscript.app play macro lines?** Built since (2026-11-30: the engine's `effects` live op, CHANGELOG.md). As proposed: djrust's wasm facade already has `Dj.engage(deck, id, mode)` (`momentary`, `latch`
 or a number of bars), so a worklet op `{type: 'engage', deck, id, mode}` would play the catalogue in the browser: the bars entries
 as they are, the riser through the `trick` live op with its `bars`, a held one-shot with `Dj.release` after its bars. It is a few
 lines, but it cannot be heard from here (no browser in the build loop), so it is left for a pass with the page open.
