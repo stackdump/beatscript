@@ -185,10 +185,12 @@ export class AudioDecks {
         this.due = [];
         this.files = new Map(); // id -> seconds
         this.since = 0;
+        this.turn = 0; // the last stop or start of a program with a recording that was heard (engine.js audioTurn)
     }
 
     /** The page's audio messages. */
     message(dj, m) {
+        if (m.turn) this.turn = m.turn;
         switch (m.type) {
         case 'audioClock':
             this.use = true;

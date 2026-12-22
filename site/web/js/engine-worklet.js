@@ -390,6 +390,7 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                 this.sinceGrid = 0;
                 const g = { type: 'grid', t: currentTime, frame: this.frames, decks: { A: this.deckGrid(dj, 'A'), B: this.deckGrid(dj, 'B') } };
                 if (this.audio.use) g.clock = this.audio.grid();
+                if (this.audio.turn) g.turn = this.audio.turn;
                 this.port.postMessage(g);
                 if (pf) did += 'G';
             }

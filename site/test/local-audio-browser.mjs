@@ -260,6 +260,15 @@ async function main() {
     check('and it plays', await page.eval('!!(__app.engine.decks().A.playing && __app.engine.decks().B.playing)'), await page.eval('JSON.stringify(__app.engine.decks())'));
     await page.eval('__app.stop()');
 
+    // ---- stopped and played again at once: the last report of the run before is not taken for the new one's ----
+    let quiet = 0;
+    for (let k = 0; k < 8; k++) {
+      await page.click('#btn-play');
+      await page.waitFor('__app.engine.decks().A.playing && __app.engine.decks().B.playing', 3000).catch(() => { quiet++; });
+      await page.eval('__app.stop()');
+    }
+    check('stopped and played again at once, eight times: both decks play every time', quiet === 0, `${quiet} of 8 did not`);
+
     // ---- a start without the file, for whatever reason: the page looks again by itself ----
     await page.eval("(() => { const la = __app.localAudio, f = la.prepare; __app.engine.audioDrop(la.list()[0].hash); la.prepare = async () => { la.prepare = f; return { missing: [], errors: [], files: [] }; }; })()");
     await page.click('#btn-play');

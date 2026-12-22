@@ -102,6 +102,9 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
     const sending = new Map(); // hash -> what the worklet's answers about it go to
     const held = new Set(); // the hashes the worklet has
     let audioMemory = null; // {samples, engine} in bytes, as it last said
+    let stopped = false; // the program was stopped, and no other is on yet
+    let audioTurn = 0; // counts the stops and starts of programs with a recording; the worklet says in each report which it has heard
+    let audioNeed = 0; // a report from before this turn is of the program before: a new run that saw it would take its decks for started
     let servedBeat = null; // the clock as grid() last gave it to the runtime (null: no clock of a recording's)
     let readyInfo = null;
     const installs = new Map(); // id -> item
@@ -117,7 +120,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         switch (m.type) {
         case 'ready': clearTimeout(readyTimer); readyInfo = m; resolveReady(m); break;
         case 'grid':
-            grid = { t: m.t, frame: m.frame, decks: m.decks, clock: m.clock || null, at: performance.now() };
+            grid = { t: m.t, frame: m.frame, decks: m.decks, clock: m.clock || null, turn: m.turn || 0, at: performance.now() };
             // The audio thread's own report, delivered as an event (not a timer or a frame), so it keeps coming when the page is
             // hidden and its timers and animation frames are throttled. The page services the runtime from it then (background.js).
             // A report that is already old (a page that was frozen and is delivering its backlog) only updates `grid` above: the
@@ -481,7 +484,11 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
          * commands: the audio thread's clock has to run from its first beat.
          */
         audioProgram(info) {
-            if (!disposed && audio.program(info)) send({ type: 'audioClock', bpm: Number(info.tempo) || 120 });
+            const fresh = stopped;
+            stopped = false;
+            if (disposed || !audio.program(info)) return;
+            send({ type: 'audioClock', bpm: Number(info.tempo) || 120, turn: ++audioTurn });
+            if (fresh) audioNeed = audioTurn;
         },
         /** A program with a recording is on: the driver tells of the next bar's calls (audioAhead). */
         get audioOn() { return audio.on; },
@@ -500,7 +507,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                 grid.clock = null;
                 for (const k of DECKS) if (grid.decks[k] && grid.decks[k].audio) grid.decks[k].playing = false;
             }
-            send({ type: 'audioEnd' });
+            send({ type: 'audioEnd', turn: ++audioTurn });
         },
         /** The recordings the engine holds, by hash, and the memory they take: {ids, samples, engine} (bytes; null before the first). */
         audioHeld() { return { ids: [...held], samples: 0, engine: null, ...(audioMemory || {}) }; },
@@ -554,7 +561,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         /** Where the clock is: {deck, beat, bpm, playing:{A,B}} for the first deck that plays, else null. */
         grid() {
             servedBeat = null;
-            if (!grid) return null;
+            if (!grid || grid.turn < audioNeed) return null;
             if (audio.on && grid.clock) {
                 // a program with a recording: one count of beats for the whole program, whichever deck keeps it (audio-deck.js)
                 const c = grid.clock;
@@ -599,7 +606,8 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
 
         /** The program stopped: the vocoders it used go off and the extra instances away, the insert filters it used off, and its moves in flight are let go (the next program starts clean). */
         resetLive() {
-            engine.audioEnd();
+            if (audio.on) { engine.audioEnd(); audioNeed = audioTurn; }
+            stopped = true;
             if (wheelTouched && !disposed) {
                 // the program stopped: the wheel goes back to none loaded, held (the next program starts clean)
                 wheelTouched = false;
