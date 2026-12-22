@@ -101,8 +101,8 @@ Three answers to expect:
 
 - `detected` hears another tempo or key. Half-time, breakbeats and swing often read as a different tempo, and a minor key as its
   relative major. That is not an error by itself.
-- A louder `vel=` or `gain=` moves nothing. The deck is already at its own limiter: take the other parts of that deck down, or
-  move one to the other deck.
+- A louder `vel=` or `gain=` can move the numbers very little. Take the other parts of that deck down instead, or move one to the
+  other deck.
 - A drop is no louder than the build. That one is worth fixing: take the build down (`deck B: level 0.7`), not the drop up.
 
 ## 5. Compare all six
