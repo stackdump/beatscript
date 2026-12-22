@@ -23,6 +23,7 @@ pub mod automix_measure;
 pub mod clip_source;
 pub mod control_registry;
 pub mod control_socket;
+pub mod desk_calls;
 pub mod gear;
 pub mod fx_view;
 pub mod heos;

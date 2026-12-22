@@ -51,7 +51,9 @@ audio is the same up to when a call lands (the page acts within a 25 ms pass, th
 | `delay`, `crush` on a deck, the filter's mix (a value, a ramp or an lfo) | ignored; `check` warns | the booth's inserts | the booth's inserts (the render plays more) |
 | `macro` lines (`effects fire`/`release`) | played (djrust `live_op("effects")`, the DJ catalogue) | played (the same op) | played |
 | `duck` | ignored; `check` warns | played (the pump) | played (the render plays more) |
-| `phrase_sync` that steps a seed, `do trick`, `freeze`, a timed or performed vocal, `deck load/sync`, `queue`, `autodj`, `td3`, other nouns | ignored | not played | not played (named in the render's notes) |
+| `phrase_sync` that steps a seed, `freeze`, a timed or performed vocal, `deck load/sync`, `queue`, `autodj`, `td3`, other nouns | ignored | not played | not played (named in the render's notes) |
+| `do trick ...` (not the pump, not `td3_*`; 2026-12-22) | `trick` live op, on its `quant` | played (the same op) | played (the same op: djhost `desk_calls`) |
+| `do deck seek` / `stem_level` / `pitch_range`, `do key ...` (a split track on a deck) | ignored; `check` warns | not played (the deck and its stems named: `Render::missing`) | not played (named in the notes) |
 | a tempo curve or a section's own tempo | each section's net plays at its tempo; the `deck tempo` calls are ignored | the timeline at the opening tempo | the same: **a remaining gap** |
 
 A rule of the runtime the render now keeps too: a line that fires on a bar line is the last word on what it sets, so a ramp
@@ -272,7 +274,7 @@ From `engine-calls.js` and from the `ignored` events and console lines captured 
 | `inserts crush on A` / `on B` | `deck B: crush 0.6` (crush is honoured only on the master) |
 | `inserts <param>` | `do inserts set target=Master param=filter.mix value=0.5` (anything but `filter.sweep`, `reverb.mix`, `crush.mix`) |
 | `inserts on Wheel` | `do inserts ... target=Wheel` |
-| `trick` | `trick on deck=A kind=stutter` / `tape_stop` / `spin_back` / `filter` / ..., and `duck B under A.kick 6db` (a `pump` trick) |
+| `trick pump` | `duck B under A.kick 6db` (a `pump` trick). Every other trick plays since 2026-12-22 |
 | `freeze` | `freeze phrase bars=1`, `do freeze ...` |
 | `vocoder` | `do vocoder set mix=0 -> 0.8 over 8 bars`, `vocoder ...` |
 | `moves phrase_sync seed` | `move phrase_sync on B` with no `do=cut` (a program's deck plays its own nets, not a seed; every other move plays: engine-calls.js `MoveScheduler`) |

@@ -34,6 +34,10 @@
  *   effects   {action: fire | release, target A | B | Master | Wheel, id, bars? | latch?}  a `macro` line
  *             (docs/beatscript/ext-control.md): the DJ macro catalogue on the engine itself (djrust `live_op("effects", ..)`,
  *             `Engine::fire_effect`, the same call the booth's render and the phone make), engaged on the target's next bar
+ *   trick     {action: on | off | toggle | knob, kind, deck?, div | rise | amount | bars | beats | feedback | res?, quant?}
+ *             `do trick ...`: the engine's own performance tricks (djrust `live_op("trick", ..)`, `Engine::trick`), what the
+ *             booth's `trick` noun runs, on the grid `quant` says (now, beat, bar ...; none: the trick's own). The same reading as
+ *             the render's and the phone's (djhost desk_calls.rs `trick_params`)
  *   wheel     {action: load | key | sequence | brightness | play | pause | toggle | motor | level | interval | sync |
  *             step | follow | pluck | trigger | status | presets, ...}  the Wheel: windwheel's tonewheel, the booth's own
  *             instrument (djweb src/wheel.rs). One op per call, `{type:'wheel', action, params}`: engine.js has a load,
@@ -49,6 +53,8 @@
  *   so it is sung through the deck like any part and stops with the net.
  * IGNORED, with one console note per kind (and `check` warns about each where the program is written)
  *   inserts delay, filter mix, crush on a deck, delay time; the Wheel target
+ *   trick pump (a `duck` line, or the pump by name), trick status and the td3_* kinds (the hardware's)
+ *   deck seek | stem_level | pitch | pitch_range, key: they work a deck of audio (a split track), and the page has none
  *   vocal (a `sing` line that is timed or performed, `do vocal ...`), vocoder status / list / select / cycle_* / preset_*,
  *   a phrase_sync that steps a seed (do=seed, the default: a program's deck plays its own nets, not a seed; the booth's
  *   offline render does not play it either), a move on a deck other than A or B, moves status, loopsets, queue, autodj, td3,
@@ -71,6 +77,10 @@ const RESONATOR_KNOBS = ['resonator.pitch', 'resonator.model', 'resonator.decay'
 export const WHEEL_WINDS = new Set(['load', 'key', 'sequence', 'brightness']);
 const WHEEL_ACTIONS = new Set([...WHEEL_WINDS, 'play', 'pause', 'toggle', 'motor', 'level', 'interval', 'sync', 'step', 'follow', 'pluck', 'trigger']);
 const WHEEL_READS = new Set(['status', 'presets']);
+
+/** The words the engine reads as a trick (djrust `TrickKind::parse`), without the pump's and the hardware's (`td3_*`). */
+const TRICKS = new Set(['stutter', 'beat_repeat', 'repeat', 'delay', 'dub_delay', 'echo', 'throw', 'wash', 'wash_out', 'washout', 'reverb', 'tape_stop', 'tapestop', 'stop', 'brake', 'spin_back', 'spinback', 'rewind', 'backspin', 'half_time', 'halftime', 'half', 'double_time', 'doubletime', 'double', 'filter', 'filter_ride', 'ride', 'resonant_filter', 'riser', 'noise_riser', 'uplifter', 'sweep', 'verb_freeze', 'verbfreeze', 'reverb_freeze', 'space_freeze']);
+const FILTER_TRICKS = new Set(['filter', 'filter_ride', 'ride', 'resonant_filter']);
 
 /** The insert sweep knob's corners (mirror of djrust `fx::insert::sweep_corners`): {lp, hp} in Hz, or null. */
 export function sweepCorners(v) {
@@ -262,6 +272,19 @@ export function mapCall(noun, params) {
         const action = typeof p.action === 'string' ? p.action : 'status';
         if (WHEEL_ACTIONS.has(action)) ops.push({ type: 'wheel', action, params: JSON.stringify({ ...p, action }) });
         else if (!WHEEL_READS.has(action)) skipped.push(`wheel ${action}`);
+        break;
+    }
+    case 'trick': {
+        const str = (v) => (typeof v === 'string' ? v.trim() : '');
+        const { action } = p;
+        const kind = str(p.kind) || (action === 'knob' ? 'filter' : '');
+        const word = kind.toLowerCase().replace(/[- ]/g, '_');
+        const played = action === 'knob' ? FILTER_TRICKS.has(word) && Number.isFinite(num(p.value)) : ['on', 'off', 'toggle'].includes(action) && TRICKS.has(word);
+        if (!played) { skipped.push(`trick ${word || action || '?'}`); break; }
+        const q = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== null && v !== undefined));
+        q.kind = kind;
+        if (str(p.deck)) q.deck = str(p.deck).toUpperCase();
+        ops.push(live('trick', q));
         break;
     }
     default:

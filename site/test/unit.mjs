@@ -1087,15 +1087,15 @@ test('security: what becomes part of a URL path is checked first (CID, example n
   await api.exampleText('hand-dubstep-140-v4');
   await api.report('PqjBDf8367OflXp4zG-TKQ', {});
   assert.deepEqual(seen, [`GET /api/programs/${cid}`, `PUT /api/programs/${cid}`, `GET /api/render/${cid}/status`, `GET /api/lineage/${cid}`, 'GET /examples/hand-dubstep-140-v4.beatscript', 'POST /api/session/PqjBDf8367OflXp4zG-TKQ/report']);
-  assert.equal(api.renderUrl(cid), `/api/render/${cid}?format=wav&sr=44100&v=r4`);
-  assert.equal(api.renderUrl(cid, 'opus'), `/api/render/${cid}?format=opus&v=r4`);
-  assert.equal(api.renderUrl(cid, 'x&y=1', 7), `/api/render/${cid}?format=wav&sr=44100&v=r4`, 'format and rate are from a short list');
-  assert.equal(api.exportUrl(cid), `/api/render/${cid}?format=midi&v=r4.x1`);
-  assert.equal(api.exportUrl(cid, 'stems'), `/api/render/${cid}?format=stems&v=r4.x1`);
-  assert.equal(api.exportUrl(cid, 'stems-opus'), `/api/render/${cid}?format=stems-opus&v=r4.x1`);
-  assert.equal(api.exportUrl(cid, 'stems-dry'), `/api/render/${cid}?format=stems-dry&v=r4.x1`);
-  assert.equal(api.exportUrl(cid, 'stems-dry-opus'), `/api/render/${cid}?format=stems-dry-opus&v=r4.x1`);
-  assert.equal(api.exportUrl(cid, 'wav&x=1'), `/api/render/${cid}?format=midi&v=r4.x1`, 'an export format is from a short list');
+  assert.equal(api.renderUrl(cid), `/api/render/${cid}?format=wav&sr=44100&v=r5`);
+  assert.equal(api.renderUrl(cid, 'opus'), `/api/render/${cid}?format=opus&v=r5`);
+  assert.equal(api.renderUrl(cid, 'x&y=1', 7), `/api/render/${cid}?format=wav&sr=44100&v=r5`, 'format and rate are from a short list');
+  assert.equal(api.exportUrl(cid), `/api/render/${cid}?format=midi&v=r5.x1`);
+  assert.equal(api.exportUrl(cid, 'stems'), `/api/render/${cid}?format=stems&v=r5.x1`);
+  assert.equal(api.exportUrl(cid, 'stems-opus'), `/api/render/${cid}?format=stems-opus&v=r5.x1`);
+  assert.equal(api.exportUrl(cid, 'stems-dry'), `/api/render/${cid}?format=stems-dry&v=r5.x1`);
+  assert.equal(api.exportUrl(cid, 'stems-dry-opus'), `/api/render/${cid}?format=stems-dry-opus&v=r5.x1`);
+  assert.equal(api.exportUrl(cid, 'wav&x=1'), `/api/render/${cid}?format=midi&v=r5.x1`, 'an export format is from a short list');
   assert.equal(api.eventsUrl('PqjBDf8367OflXp4zG-TKQ'), '/api/session/PqjBDf8367OflXp4zG-TKQ/events');
   seen.length = 0;
   const badCids = ['', '../../api/info', `${cid}/../..`, `${cid}?x=1`, `${cid}#`, `${cid}%2f..`, 'zshort', `z${'1'.repeat(200)}`, 'a'.repeat(50), `${cid}\n`, '/etc/passwd', null, undefined, 5, { toString: () => cid }];
@@ -2406,6 +2406,18 @@ test('engine-calls: a macro line (effects fire / release) is the engine\'s own `
   assert.deepEqual(mapCall('effects', { action: 'fire', id: 'stutter' }), { ops: [op({ action: 'fire', id: 'stutter', target: 'A' })] }, 'no target: deck A');
   assert.deepEqual(mapCall('effects', { action: 'tap', id: 'riser' }), { ops: [], ignored: 'effects tap' });
   for (const p of [null, undefined, 3, {}, { action: 'fire' }, { action: 'fire', id: 3 }]) assert.equal(mapCall('effects', p).ops.length, 0);
+});
+
+test('engine-calls: `do trick` is the engine\'s own `trick` live op, quant and all, as the booth, the render and the phone fire it', () => {
+  const op = (params) => ({ ops: [{ type: 'live', method: 'trick', params: JSON.stringify(params) }] });
+  assert.deepEqual(mapCall('trick', { action: 'on', kind: 'riser', deck: 'b', bars: 4, amount: 0.2, quant: 'now' }), op({ action: 'on', amount: 0.2, bars: 4, deck: 'B', kind: 'riser', quant: 'now' }));
+  assert.deepEqual(mapCall('trick', { action: 'off', kind: 'delay', deck: 'A' }), op({ action: 'off', deck: 'A', kind: 'delay' }));
+  assert.deepEqual(mapCall('trick', { action: 'knob', deck: 'A', value: 0.3 }), op({ action: 'knob', deck: 'A', kind: 'filter', value: 0.3 }));
+  // the pump (a `duck` line) and the hardware's are not the page's; a reel's lines have no deck of audio here
+  assert.deepEqual(mapCall('trick', { action: 'on', kind: 'pump', deck: 'B', source: 'A' }), { ops: [], ignored: 'trick pump' });
+  assert.deepEqual(mapCall('trick', { action: 'on', kind: 'td3_slide', deck: 'A' }), { ops: [], ignored: 'trick td3_slide' });
+  assert.deepEqual(mapCall('deck', { action: 'seek', deck: 'A', seconds: 4 }), { ops: [], ignored: 'deck seek' });
+  for (const p of [null, undefined, 3, {}, { action: 'on' }, { action: 'on', kind: 3 }]) assert.equal(mapCall('trick', p).ops.length, 0);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
