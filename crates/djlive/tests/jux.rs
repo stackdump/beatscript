@@ -375,6 +375,9 @@ fn check_says_what_a_sampled_voice_and_a_crowded_deck_and_a_sung_line_do() {
     assert!(warns(sampled).iter().any(|w| w.contains("`jux` on `melody` with `sound=cat:piano`: a sampled voice plays in the middle")), "{:?}", warns(sampled));
     let synth = sampled.replace("sound=cat:piano", "sound=synth");
     assert!(!warns(&synth).iter().any(|w| w.contains("sampled")), "{:?}", warns(&synth));
+    // the kits `kit=` takes are synth kits: they can be placed to one side
+    let kit = "let p = x ~ x ~\nsection s 1 bars {\n  deck A: hihat p kit=drums-808\n}\narrange {\n  ~ p jux rev\n  s\n}\n";
+    assert!(!warns(kit).iter().any(|w| w.contains("sampled")), "{:?}", warns(kit));
     // more than four twinned parts in a deck
     let crowded = "key am\nlet p = a3 c4 ~ e4\nsection s 1 bars {\n  deck A: bass p | melody p | harmony p | arp p | kick p | snare p\n}\narrange {\n  ~ p jux rev\n  s\n}\n";
     assert!(warns(crowded).iter().any(|w| w.contains("deck A has 6 parts with a right copy (`jux`): each plays a second set of voices")), "{:?}", warns(crowded));

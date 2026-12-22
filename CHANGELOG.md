@@ -3,6 +3,19 @@
 
 ## Unreleased
 
+### `kit=` is heard (2026-12-22)
+- **The bug** (found by the daily loop, 2026-12-21): `kit=drums`, `kit=drums-808` and `kit=drums-cr78` rendered byte-identical
+  audio. A part's `kit=` reaches the engine as `setKit NAME`, and the engine looked for an installed *sampled* kit of that name.
+  Every kit BeatScript names is a synth kit, so it found none and played the default one, in the CLI render and in any host
+  that sends the same op (the page's `mapSound` does).
+- **Now** djrust plays the synth kit a deck's kit pick names (djrust `fix/synth-kit`: `synth_kit_pick` in `wave/runner.rs`). The op,
+  the nets, the canonical text and every CID are as they were. **A program with a `kit=` other than `drums` sounds different
+  from before**: it plays the kit it names. One with `kit=drums`, or none, renders as before.
+- A kit is the deck's, as `setKit` always was: when a deck's parts name different kits, the last part's is the one heard.
+- `check` no longer warns that `jux` on a part with `kit=drums-808` plays a sampled voice in the middle: it is a synth kit.
+- Tests: crates/beatscript-cli/tests/kit_render.rs; section_tempo.rs `the_page_engine_plays_the_kit_the_render_does` (the page's
+  engine, natively, sample for sample against the render); crates/djlive/tests/jux.rs; djrust tests/synth_kit_pick.rs.
+
 ### `beatscript render` follows the tempo: a section's `tempo 60`, a ramp, an `at bar N: tempo` (2026-12-21)
 - **The bug** (found 2026-12-20): the CLI render clocked the whole song at the program's first tempo. A section's `tempo 60` did
   slow the engine (its nets carry the tempo), but every beat the CLI placed in time (the render's length, `--from-bar`, each

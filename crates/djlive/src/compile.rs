@@ -2008,7 +2008,7 @@ impl<'a> Compiler<'a> {
                     match out.last_mut().filter(|_| r.part.right) {
                         Some(owner) => {
                             // a sampled voice plays on the sampler, which sits in the middle: both copies are heard there
-                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:")) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
+                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:") && !crate::seed::KITS.contains(&k)) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
                             if sampled {
                                 let what = owner.kit.as_deref().map(|k| format!("kit={k}")).or_else(|| owner.sound.as_deref().map(|s| format!("sound={s}"))).unwrap_or_default();
                                 self.diags.push(
