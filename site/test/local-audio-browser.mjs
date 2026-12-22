@@ -260,6 +260,14 @@ async function main() {
     check('and it plays', await page.eval('!!(__app.engine.decks().A.playing && __app.engine.decks().B.playing)'), await page.eval('JSON.stringify(__app.engine.decks())'));
     await page.eval('__app.stop()');
 
+    // ---- a start without the file, for whatever reason: the page looks again by itself ----
+    await page.eval("(() => { const la = __app.localAudio, f = la.prepare; __app.engine.audioDrop(la.list()[0].hash); la.prepare = async () => { la.prepare = f; return { missing: [], errors: [], files: [] }; }; })()");
+    await page.click('#btn-play');
+    await page.waitFor('__app.engine.decks().A.playing && __app.engine.decks().B.playing', 8000).catch(() => {});
+    check('a deck that started without its file gets it, and comes in', await page.eval('!!(__app.engine.decks().A.playing && __app.engine.audioHeld().ids.length === 1)'), await page.eval('JSON.stringify([__app.engine.decks(), __app.engine.audioHeld()])'));
+    check('and nobody is asked for a file that is here', (await banner(page)) === '', await banner(page));
+    await page.eval('__app.stop()');
+
     // ---- the browser cleared it ----
     await page.goto('about:blank'); // (an open page holds its database)
     await page.cdp('Storage.clearDataForOrigin', { origin: base, storageTypes: 'indexeddb' });

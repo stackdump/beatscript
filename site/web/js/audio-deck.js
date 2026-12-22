@@ -130,7 +130,8 @@ export class AudioCalls {
         for (const s of starts) {
             const a = this.armed.get(s.deck);
             this.armed.delete(s.deck);
-            if (a && a.at === at && a.key === JSON.stringify(s)) continue;
+            // (armed for an earlier line and only now asked for: the page was held up past a bar. It started on its line)
+            if (a && at !== null && a.at <= at && a.key === JSON.stringify(s)) continue;
             out.push({ type: 'audioAt', at, ...s });
         }
         return out;

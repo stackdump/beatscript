@@ -864,6 +864,8 @@ export class App {
       // a line the engine cannot play (a trick, a delay, a filter's resonance ...) is not a problem of the text, but it is not
       // heard either: say so beside the problems, so the strip does not read "no problems" over a program that plays without it
       if (engine.on) engine.on('ignored', (e) => { if (e && e.what && !this.engineNotes.has(e.what)) { this.engineNotes.add(e.what); this.renderProblems(); } });
+      // a deck started with no file to play: whatever way the program came on (or a first load that failed), the page looks again
+      if (engine.on) engine.on('audio-missing', () => this.findAudio());
       this.engine = engine;
       if (this.speech) this.speech.send(engine);
       this.watchStutter(engine);
@@ -1043,6 +1045,18 @@ export class App {
     try { r = await this.localAudio.prepare(text, this.engine, { playing: this.isPlaying(), live }); } catch (e) { this.toast(`Your audio could not be loaded: ${(e && e.message) || e}`, 'warn'); return []; }
     if (live()) for (const e of r.errors) this.toast(e, 'warn');
     return r.missing;
+  }
+
+  /** A recording was asked for and the engine does not have it: load it (it comes in where it would be by now), or ask for it. */
+  async findAudio() {
+    if (this._findingAudio) return;
+    this._findingAudio = true;
+    try {
+      await new Promise((res) => setTimeout(res, 0)); // (the program is only now being put on)
+      const text = this.driver.evalText;
+      const missing = text ? await this.prepareAudio(text) : [];
+      if (this.isPlaying() && this.driver.evalText === text) this.askForAudio(missing);
+    } finally { this._findingAudio = false; }
   }
 
   /** The strip that names what a program needs and this browser does not have, or away with it. */

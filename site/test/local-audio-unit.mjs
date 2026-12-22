@@ -105,6 +105,10 @@ test('a line is armed a bar early, once, and the runtime\'s own word for it is n
   assert.deepEqual(armed, [{ type: 'audioAt', at: 8, deck: 'A', on: true, id: H, seconds: 12, rate: 1.2 }]);
   assert.deepEqual(a.ahead(next, 6), [], 'said once');
   assert.deepEqual(a.asked(a.gather(next.calls).starts, 8.1), [], 'and not again when its line is crossed');
+  // the page was held up for more than a bar: what was armed began on its line, and is not begun again on a later one
+  const late = { bar: 3, calls: [call('seek', { seconds: 20 }), call('play')] };
+  a.ahead(late, 9);
+  assert.deepEqual(a.asked(a.gather(late.calls).starts, 16.5), []);
   // an edit is waiting: what was armed is taken back
   a.ahead({ bar: 3, calls: [call('pause')] }, 9);
   assert.deepEqual(a.ahead(null, 10), [{ type: 'audioCancel', deck: 'A' }]);
