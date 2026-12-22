@@ -32,12 +32,19 @@
 //! section's play (else of the song, else of the drawing), at most [`MAX_REPEATS`]; its `bars` is its `for`, else its ramp's
 //! `over`. A block is `private` when its sample's rights are `restricted-private` (assets.rs), or when the program is restricted
 //! and the sample is none it declares (a spoken sample is no asset, and never private).
+//!
+//! Beside the view, the program's [`Clock`]: its bars and its seconds both ways through its tempo map, as the runtime counts them
+//! (a song that loops goes round), and the status words at a second. A shell that plays the program by the second (a render, a
+//! stream) reads where the song is off it, never off a tempo of its own. It is not in the view's JSON (a host that only draws
+//! never needs it).
 
 use djengine::json::{JsonObject, JsonValue};
 
 use crate::assets::AssetRights;
 use crate::compile::{check_with, Compiled};
 use crate::env::Env;
+use crate::runtime::BEATS_PER_BAR;
+use crate::tempo::{TempoMap, DEFAULT_BPM};
 
 /// The view's schema: a change to its shape is a new number.
 pub const SCHEMA: &str = "beatscript.timeline-view/1";
@@ -485,6 +492,191 @@ impl View {
     /// `song_bars`; a program that plays on, over its drawing).
     pub fn snap(&self, bar: f64) -> u32 {
         snap_bar(bar, self.song_bars.unwrap_or(self.extent))
+    }
+}
+
+/// Within this many seconds before a beat, a time is on that beat: what a media clock rounds a seek to (an audio element's time
+/// just after a seek to a bar's first sample can read a hair before it, and floating point puts a bar line a hair early).
+pub const ON_BEAT_S: f64 = 1e-4;
+
+/// A program's **clock**: the second each bar starts at and the bar at each second, both ways through its tempo map (a section's
+/// own `tempo`, a curve; 120 before its first tempo, as the runtime and the render play it), four beats a bar
+/// ([`BEATS_PER_BAR`]). A player that keeps time in seconds (the audio of a render, a stream) tells the runtime where the song is
+/// by it, and a page reads its position line and its time line off it, so none of them works a tempo out. Two counts of bars:
+///
+/// - **the song's** ([`Clock::seconds_at`], [`Clock::bar_at`], [`Clock::bars_in`], [`Clock::status_at`]): one pass, from its
+///   first bar; past its end the last tempo holds.
+/// - **the runtime's** ([`Clock::run_seconds`], [`Clock::run_bar`], [`Clock::run_beat`], [`Clock::bpm_at`],
+///   [`Clock::bars_for`]): counted on from the first bar however many times a song that loops goes round, each pass on its
+///   tempo map from its bar 0, as the runtime plays it (its `bar`, where `song_bar` starts again). For a program that does not
+///   loop, the song's.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Clock {
+    tempo: TempoMap,
+    song_bars: Option<u32>,
+    loops: bool,
+    sections: Vec<VSection>,
+}
+
+/// The runtime's status words at a time in the song ([`Clock::status_at`]): what a position line says (embed-model.js reads
+/// them as it reads the runtime's own).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Status {
+    /// The song's bar, from 1.
+    pub song_bar: u32,
+    /// The bars the song has here (a render's, which may be fewer than the song's); None for a program that plays on.
+    pub song_bars: Option<u32>,
+    /// The section that plays then: its name, the bar in it (from 1) and its length.
+    pub section: Option<(String, u32, u32)>,
+}
+
+impl Status {
+    /// `{"song_bar","section","section_bar","section_bars"}` in a section, else `{"song_bar","song_bars"}` (no `song_bars` for a
+    /// program that plays on).
+    pub fn to_json(&self) -> String {
+        let mut o: Vec<(&str, JsonValue)> = vec![("song_bar", uint(self.song_bar))];
+        match &self.section {
+            Some((name, bar, bars)) => {
+                o.push(("section", JsonValue::str(name.clone())));
+                o.push(("section_bar", uint(*bar)));
+                o.push(("section_bars", uint(*bars)));
+            }
+            None => {
+                if let Some(n) = self.song_bars {
+                    o.push(("song_bars", uint(n)));
+                }
+            }
+        }
+        JsonValue::Object(JsonObject::from_pairs(o)).js_stringified()
+    }
+}
+
+/// The floor of a bar count that is not negative, as a whole number of bars (0 for NaN, at most `u32::MAX`).
+fn floor_bars(x: f64) -> u32 {
+    if x.is_nan() || x <= 0.0 {
+        return 0;
+    }
+    if x >= f64::from(u32::MAX) {
+        return u32::MAX;
+    }
+    x as u32
+}
+
+impl Clock {
+    /// The clock of a compiled program: its tempo map, the song's length (`song_bars`), whether it loops and its sections.
+    pub fn of(c: &Compiled) -> Clock {
+        Clock { tempo: c.tempo_map().clone(), song_bars: c.report_bars().filter(|&b| b > 0), loops: c.looped, sections: sections(c) }
+    }
+
+    /// One pass of a song that loops, in bars and in seconds; None for a program that does not go round.
+    fn pass(&self) -> Option<(f64, f64)> {
+        let n = self.song_bars.filter(|_| self.loops)?;
+        let secs = self.tempo.seconds_at(n);
+        (secs > 0.0 && secs.is_finite()).then_some((f64::from(n), secs))
+    }
+
+    /// Seconds from the song's first bar to `bar` (from 0, fractional); 0 at or before 0, and for a bar that is not finite.
+    pub fn seconds_at(&self, bar: f64) -> f64 {
+        if bar.is_finite() {
+            self.tempo.seconds_at_f(bar)
+        } else {
+            0.0
+        }
+    }
+
+    /// The song's bar (from 0, fractional) `seconds` after its first: the inverse of [`Clock::seconds_at`]. A time within
+    /// [`ON_BEAT_S`] before a beat is on that beat (a seek to a bar's start is in that bar). 0 at or before 0, and for a time
+    /// that is not finite.
+    pub fn bar_at(&self, seconds: f64) -> f64 {
+        if !seconds.is_finite() || seconds <= 0.0 {
+            return 0.0;
+        }
+        let bar = self.tempo.bar_at(seconds);
+        let beat = bar * BEATS_PER_BAR;
+        let next = beat.ceil();
+        if next > beat && self.tempo.seconds_at_f(next / BEATS_PER_BAR) - seconds <= ON_BEAT_S {
+            next / BEATS_PER_BAR
+        } else {
+            bar
+        }
+    }
+
+    /// The most whole bars of the song that fit in `seconds` (0 for none): what a render capped at so many seconds holds.
+    pub fn bars_in(&self, seconds: f64) -> u32 {
+        floor_bars(self.bar_at(seconds))
+    }
+
+    /// Seconds from the first bar to the runtime's bar `bar` (from 0, fractional): a song that loops goes round its tempo map
+    /// each pass. 0 at or before 0, and for a bar that is not finite.
+    pub fn run_seconds(&self, bar: f64) -> f64 {
+        if !bar.is_finite() || bar <= 0.0 {
+            return 0.0;
+        }
+        match self.pass() {
+            Some((n, secs)) => {
+                let k = (bar / n).floor();
+                k * secs + self.seconds_at(bar - k * n)
+            }
+            None => self.seconds_at(bar),
+        }
+    }
+
+    /// The runtime's bar (from 0, fractional) `seconds` after the first: the inverse of [`Clock::run_seconds`] (a song that
+    /// loops goes round), on a beat within [`ON_BEAT_S`] before it. 0 at or before 0, and for a time that is not finite.
+    pub fn run_bar(&self, seconds: f64) -> f64 {
+        if !seconds.is_finite() || seconds <= 0.0 {
+            return 0.0;
+        }
+        match self.pass() {
+            Some((n, secs)) => {
+                let k = (seconds / secs).floor();
+                k * n + self.bar_at(seconds - k * secs)
+            }
+            None => self.bar_at(seconds),
+        }
+    }
+
+    /// [`Clock::run_bar`] in beats ([`BEATS_PER_BAR`] a bar): the `beat` of the grid a player that keeps time in seconds gives
+    /// the runtime.
+    pub fn run_beat(&self, seconds: f64) -> f64 {
+        self.run_bar(seconds) * BEATS_PER_BAR
+    }
+
+    /// The tempo `seconds` after the first bar, at the runtime's bar there (a song that loops: at its bar in this pass); 120
+    /// before the program's first tempo.
+    pub fn bpm_at(&self, seconds: f64) -> f64 {
+        let bar = self.run_bar(seconds);
+        let bar = match self.pass() {
+            Some((n, _)) => bar - (bar / n).floor() * n,
+            None => bar,
+        };
+        self.tempo.declared_at_f(bar).unwrap_or(DEFAULT_BPM)
+    }
+
+    /// The whole bars, as the runtime counts them, a play of `seconds` takes: the first bar line at or past it (a play of so
+    /// many minutes ends on a bar line; a song that loops goes round); at least 1.
+    pub fn bars_for(&self, seconds: f64) -> u32 {
+        if !seconds.is_finite() || seconds <= 0.0 {
+            return 1;
+        }
+        let bar = self.run_bar(seconds);
+        // the bar line at `seconds` itself, or the next one (a bar a hair past a whole one is that one)
+        let whole = floor_bars(bar);
+        let up = if bar - f64::from(whole) > 1e-9 { whole.saturating_add(1) } else { whole };
+        up.max(1)
+    }
+
+    /// The runtime's status words at `seconds` into one pass of the song: the song's bar (from 1), held to `bars` (the bars a
+    /// render holds; 0: the song's), and the section that plays there, with the bar in it and its length; else the bars.
+    pub fn status_at(&self, seconds: f64, bars: u32) -> Status {
+        let cap = if bars > 0 { Some(bars) } else { self.song_bars };
+        let mut song_bar = floor_bars(self.bar_at(seconds)).saturating_add(1);
+        if let Some(c) = cap {
+            song_bar = song_bar.min(c.max(1));
+        }
+        let at = f64::from(song_bar - 1);
+        let section = self.sections.iter().find(|s| at >= f64::from(s.start) && at < s.end()).map(|s| (s.name.clone(), song_bar - s.start, s.bars));
+        Status { song_bar, song_bars: cap, section }
     }
 }
 

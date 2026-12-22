@@ -1952,9 +1952,14 @@ bar ruler's label step (1, 2, 4 ... bars, a power of two however long the song, 
 through the program's tempo (a section's own, a curve; 120 before the first). `new BeatscriptTimeline(text)` checks a text once and
 answers all of it for that program: `json()` (the view's bytes), `section_at(bar)` (the index in `sections` of the section under a
 bar, -1 for none), `playhead(bar)` (where the playhead is drawn for the song at a bar: a song held to its length, a program that
-plays on round its drawing), `snap_bar(bar)` and `bar_seconds(bar)`; `free()` it when the text changes. beatscript.app's Timeline
-draws this view; a tap on it seeks a render of the program (the Render source) to that second, and the render's length, the clock
-it plays on and the header's bar are that tempo map's too. The engine and the stream cannot start from a bar, so there a tap says
+plays on round its drawing), `snap_bar(bar)`, `bar_seconds(bar)` and `clock()`; `free()` it when the text changes. `clock()` is the
+program's `BeatscriptClock` (djlive `view::Clock`), which outlives the Timeline: the tempo map both ways, `seconds_at(bar)`,
+`bar_at(seconds)` (a time within 0.1 ms before a beat is on it) and `bars_in(seconds)`; the runtime's count, which goes round a song
+that loops, `run_seconds(bar)`, `run_bar(seconds)`, `run_beat(seconds)` (four beats a bar), `bpm_at(seconds)` and `bars_for(seconds)`
+(the whole bars a play of so many seconds takes); and `status_at(seconds, bars)`, the runtime's status words there (`song_bar`, and
+the section with its `section_bar` and `section_bars`, else `song_bars`). beatscript.app's Timeline draws this view; a tap on it seeks
+a render of the program (the Render source) to that second, and the render's length, the grid the render and the stream give the
+runtime, the header's bar, the time line and the queue's minutes are that clock's too: the page works out no tempo of its own. The engine and the stream cannot start from a bar, so there a tap says
 so, with a button for the Render source; a render holds at most 256 bars and 600 s, and a tap after that is refused, in words.
 
 ## Audio on a deck

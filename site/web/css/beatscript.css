@@ -57,7 +57,7 @@ beatscript-view[data-editor] { display: none; }
 :where(button, a[href], input, select, textarea, label, summary, [role="button"]) { touch-action: manipulation; }
 
 /* ---- top bar --------------------------------------------------------------------------------- */
-.top { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 46px; position: relative; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+.top { display: flex; align-items: center; gap: 8px; padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); min-height: 46px; position: relative; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--accent); font-weight: 650; font-size: 18px; letter-spacing: .2px; margin-right: 4px; }
 .brand-mark { width: 18px; height: 18px; border-radius: 4px; background:
   radial-gradient(circle at 4px 4px, var(--green) 0 1.6px, transparent 2px),
@@ -98,7 +98,7 @@ a.tb { text-decoration: none; color: inherit; }
 .gl-ic { font-family: var(--mono); font-size: 13px; color: var(--link); }
 
 /* ---- header row ------------------------------------------------------------------------------ */
-.hdr { display: flex; align-items: center; gap: 14px; padding: 0 14px; min-height: 36px; background: var(--panel-2); border-bottom: 1px solid var(--line-2); flex: none; position: relative; font-size: 13px; }
+.hdr { display: flex; align-items: center; gap: 14px; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); min-height: 36px; background: var(--panel-2); border-bottom: 1px solid var(--line-2); flex: none; position: relative; font-size: 13px; }
 .h-sec { font-weight: 600; color: var(--ink); white-space: nowrap; }
 .h-arrow { color: var(--amber-2); }
 .h-sec .nm { color: var(--amber); }
@@ -244,7 +244,7 @@ a.tb { text-decoration: none; color: inherit; }
 .roles li i { display: block; width: 46px; height: 5px; background: #1b2236; border-radius: 3px; overflow: hidden; }
 .roles li i b { display: block; height: 100%; width: 0; background: var(--amber); }
 .roles li.on { color: var(--ink); }
-.transport { position: relative; display: flex; align-items: center; gap: 12px; padding: 7px 14px; padding-bottom: max(7px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); flex: none; min-height: 54px; }
+.transport { position: relative; display: flex; align-items: center; gap: 12px; padding: 7px max(14px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: var(--panel); border-top: 1px solid var(--line); flex: none; min-height: 54px; }
 /* nothing in the bar is squeezed: only the status gives way, and when it would be cut the bar takes its next step (fit.js) */
 .transport > * { flex-shrink: 0; }
 .transport > .t-status, .transport > .spacer { flex-shrink: 1; }
@@ -316,6 +316,16 @@ a.tb { text-decoration: none; color: inherit; }
 .t-legal .t-lic { color: var(--faint); display: inline-flex; align-items: center; padding: 0 6px; }
 .t-level { display: inline-flex; align-items: center; gap: 8px; }
 .t-level input { width: 84px; accent-color: var(--accent); }
+/* a finger on the bar (an iPad, a phone on its side): Play, the sound settings and their sources, the level, feedback and the
+   decks' caret are 44 px targets on a coarse pointer, as a phone's already are (its own sizes, under 480 px, come after and
+   win); the logo's link too. A mouse is unchanged. */
+@media (pointer: coarse) {
+  .play { width: 44px; height: 44px; }
+  .t-gear { width: 44px; height: 44px; }
+  .transport .tb, .t-set .seg button, .t-legal .t-fb { min-width: 44px; min-height: 44px; justify-content: center; }
+  .t-level input { min-height: 44px; }
+  .top .brand { min-height: 44px; }
+}
 .meter { width: 44px; height: 6px; background: #0b0d12; border: 1px solid var(--line-2); border-radius: 3px; overflow: hidden; display: block; }
 .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--green), var(--amber) 80%, var(--red)); }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -374,12 +384,12 @@ a.tb { text-decoration: none; color: inherit; }
 /* ---- narrow screens: the editor first, the toolbars collapse ----------------------------------------------- */
 @media (max-width: 760px) {
   #btn-follow .lbl, .t-hint, .h-name, #btn-follow kbd { display: none; }
-  .top { gap: 6px; padding: 0 8px; }
+  .top { gap: 6px; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); }
   .brand { font-size: 16px; }
   .tb { padding: 7px 9px; }
-  .hdr { gap: 10px; padding: 0 10px; overflow: hidden; }
+  .hdr { gap: 10px; padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); overflow: hidden; }
   .h-bar { display: none; }
-  .transport { gap: 8px; padding: 6px 10px; }
+  .transport { gap: 8px; padding: 6px max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   .t-level input { width: 60px; }
   .meter { display: none; }
   .decks { flex-direction: column; }
@@ -396,13 +406,13 @@ a.tb { text-decoration: none; color: inherit; }
    behind the gear, the level in the sheet the caret opens (the same row, wrapped, over the decks); nothing in it is truncated. The problems
    strip above the bar is gone (its dot and count are in the bar; tapping them opens the list). Every control is at least 44 px. */
 @media (max-width: 480px) {
-  .top { min-height: 52px; gap: 2px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  .top { min-height: 52px; gap: 2px; }
   .top .spacer { display: none; }
   .brand { gap: 6px; margin-right: 2px; flex: none; }
   .pick { flex: 1 1 0; min-width: 160px; max-width: none; }
   .tb, .tb-sm { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 6px; }
   .pick select { min-height: 44px; }
-  .hdr { min-height: 44px; gap: 8px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .hdr { min-height: 44px; gap: 8px; }
   .hdr .spacer { display: none; }
   .hdr .h-state { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; } /* the Follow button stays on screen */
   .hdr .h-state:empty { display: none; } /* no gap for nothing: the room goes to the section's name */
@@ -423,7 +433,7 @@ a.tb { text-decoration: none; color: inherit; }
   .pr-row { min-height: 44px; padding: 10px 14px; }
   .pr-apply { min-height: 44px; padding: 8px 14px; }
 
-  .transport { flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 0; padding: 6px max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .transport { flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 0; }
   .play { order: 1; width: 48px; height: 48px; }
   .t-mark { order: 1; width: 44px; height: 44px; }
   .t-status { order: 2; min-height: 44px; flex: 0 1 auto; overflow: visible; font-size: 14px; }
@@ -655,6 +665,17 @@ footer.rights{margin:2rem auto 1.5rem;padding:0 1rem;max-width:72rem;font-size:.
   .hdr .view-seg { order: 6; flex: 1 1 0; min-width: 0; max-width: 420px; margin-left: 0; }
   .hdr .view-seg button { min-height: 44px; font-size: 13px; padding: 0 4px; }
   .hdr #btn-follow, .hdr #btn-hide-code { order: 7; flex: none; min-width: 44px; min-height: 44px; justify-content: center; }
+}
+/* a short screen on its side (the Timeline's 'short' layout: a phone in landscape, under 500 px tall) folds the header back to
+   one row in the Timeline: what plays gives way (an ellipsis) to the tabs and Follow, and the lanes get the height the second
+   row took (two rows were 77 of 390 px, and 6 of 8 lanes showed) */
+@media (max-width: 860px) and (max-height: 499.98px) and (orientation: landscape) {
+  html.view-timeline .hdr { flex-wrap: nowrap; padding-top: 0; padding-bottom: 0; }
+  html.view-timeline .hdr::before { display: none; }
+  html.view-timeline .hdr .h-sec { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.view-timeline .hdr .h-sec .h-pre { display: none; }
+  html.view-timeline .hdr .view-seg { flex: none; margin-left: auto; }
+  html.view-timeline .hdr .view-seg button { padding: 0 10px; }
 }
 .view-seg[hidden] { display: none; }
 .blk-menu { position: absolute; z-index: 6; display: flex; flex-direction: column; min-width: 160px; padding: 4px; gap: 2px; border-radius: 6px; background: #10162a; border: 1px solid var(--line-2, #2a3350); box-shadow: 0 6px 18px rgba(0,0,0,.45); }

@@ -8,8 +8,8 @@
 // the playhead, where the playhead is drawn (a song held to its length, a program that plays on round its drawing) and the bar
 // a tap lands on. Nothing here edits the program: no drag, resize, split, mute, solo or bake, no draft / apply bar
 // (docs/TIMELINE.md §8.8: the editor is the desktop's). A tap on the lanes seeks, as the booth's does, when what plays can seek:
-// a render of this very program (the Render source), which goes to the start of the tapped bar at the second the render's own
-// clock gives it (the engine's tempo map: render-model.js), so the tap, the playhead and the header are on one clock. The
+// a render of this very program (the Render source), which goes to the start of the tapped bar at the second the program's
+// clock gives it (the engine's BeatscriptClock: its tempo map), so the tap, the playhead and the header are on one clock. The
 // engine and the stream cannot start from a bar yet: there a tap says what would seek, with a button for it. A render holds at
 // most 256 bars / 600 s; the bars after it are shaded and a tap there is refused, in words. A mouse shows the bar and section
 // under the pointer; after a seek the bar and section it went to show for a moment, so a mis-tap is easy to see and redo.
@@ -227,11 +227,14 @@ export class TimelineView {
     }, h('span', null, s.name)));
     this.step = this.app.beatscript.rulerStep(px);
     const ticks = rulerBars(m.bars, this.step).map((b) => h('span', { class: 'tl-tick', style: { left: x(b) } }, b < m.bars ? String(b + 1) : ''));
-    // the corner says the song from the same view it draws: its bars and seconds (a program that plays on has neither)
-    const corner = m.songBars == null ? 'plays on' : `${m.songBars} bars${m.seconds != null ? ` · ${mmss(m.seconds)}` : ''}`;
-    this.cornerEl = h('div', { class: 'tl-lab tl-corner', title: corner }, corner);
+    // the corner says the song from the same view it draws: its bars, and on the ruler's row under them its seconds (a program
+    // that plays on has neither). Two short lines, so a narrow label column shows both whole: a tooltip is nothing to a finger
+    const bars = m.songBars == null ? 'plays on' : `${m.songBars} bars`;
+    const time = m.songBars != null && m.seconds != null ? mmss(m.seconds) : '';
+    const corner = time ? `${bars} · ${time}` : bars;
+    this.cornerEl = h('div', { class: 'tl-lab tl-corner', title: corner }, bars, time ? h('span', { class: 'sr' }, ` · ${time}`) : null);
     const head = h('div', { class: 'tl-row tl-head' }, this.cornerEl, h('div', { class: 'tl-track' }, ...secs));
-    const ruler = h('div', { class: 'tl-row tl-ruler', 'aria-hidden': 'true' }, h('div', { class: 'tl-lab' }), h('div', { class: 'tl-track' }, ...ticks));
+    const ruler = h('div', { class: 'tl-row tl-ruler', 'aria-hidden': 'true' }, h('div', { class: 'tl-lab tl-time', title: corner }, time), h('div', { class: 'tl-track' }, ...ticks));
 
     // the lanes
     const rows = m.lanes.map((lane) => {
@@ -330,7 +333,7 @@ export class TimelineView {
     const to = tl.snapBar(bar);
     // the render holds so many bars: a bar after them is not in it (refused, in words, by the caller)
     if (!(to < p.renderedBars)) return false;
-    // the second the render's own clock puts the bar at: the clock its playhead and the header run on (render-model.js)
+    // the second the program's clock puts the bar at: the engine's, which the render's grid, its playhead and the header run on
     const secs = p.secondsAt(to);
     if (!Number.isFinite(secs)) return false;
     p.seek(Math.min(secs + INTO_BAR_S, Math.max(secs, p.duration - INTO_BAR_S)));

@@ -8,6 +8,8 @@
 // that is in neither spelling is an error here, at load, never a feature that quietly turns off; an optional one is null and
 // the page has a fallback for it (FEATURES says which). (rename-to-beatscript: keep. This file spells the old names on purpose.)
 
+import { clockOf } from './render-model.js';
+
 const j = (s) => (typeof s === 'string' ? JSON.parse(s) : s);
 
 /** The module's exports the page uses: facade name -> [export, required]. An optional one's facade member is null when it is missing. */
@@ -39,9 +41,10 @@ export const FEATURES = Object.freeze({
   snapBar: ['beatscript_snap_bar', false],
   /** the seconds a bar starts at, through the program's tempo map */
   barSeconds: ['beatscript_bar_seconds', false],
-  /** one program's Timeline, checked once: its view, the section under a bar, the playhead, a tap's bar and the tempo map
-   * (every bar-to-second the page works out: the render's clock, the time line, a seek); without it the Timeline says to
-   * reload and a render is timed at the program's first tempo */
+  /** one program's Timeline, checked once: its view, the section under a bar, the playhead, a tap's bar and its clock (the
+   * engine's tempo map: every bar-to-second and second-to-bar the page reads, the render's and the stream's grid, the time
+   * line, a seek, the position line); without it the Timeline says to reload, a render is refused and the stream and the time
+   * line keep no song position */
   newTimeline: ['BeatscriptTimeline', false],
 });
 
@@ -159,8 +162,9 @@ export function makeFacade(mod, wasmUrl = null) {
     barSeconds: barSeconds ? (text, bar) => barSeconds(text, bar) : null,
     /**
      * One program's Timeline (BeatscriptTimeline: the text checked once): {json(), view(), sectionAt(bar), playhead(bar),
-     * snapBar(bar), barSeconds(bar), free(), freed}. Bars are from 0; sectionAt is an index into the view's sections, -1 for none. Throws
-     * `line:col: message` for a text that does not check; null when the module predates it (and in the mock).
+     * snapBar(bar), barSeconds(bar), clock(), free(), freed}. Bars are from 0; sectionAt is an index into the view's sections, -1
+     * for none; clock() is the program's clock (render-model.js clockOf: a BeatscriptClock, kept after the Timeline is freed).
+     * Throws `line:col: message` for a text that does not check; null when the module predates it (and in the mock).
      */
     newTimeline: Timeline ? (text) => wrapTimeline(new Timeline(text)) : null,
     /** [[start16, end16, class], ...] */
@@ -189,6 +193,12 @@ function wrapTimeline(raw) {
     playhead: (bar) => raw.playhead(bar),
     snapBar: (bar) => raw.snap_bar(bar),
     barSeconds: (bar) => raw.bar_seconds(bar),
+    /** the program's clock, once (its own wasm object: it outlives this Timeline's free) */
+    clock() {
+      if (t._clock) return t._clock;
+      if (typeof raw.clock !== 'function') throw new Error('this page\'s module predates the engine\'s clock (BeatscriptClock): reload the page');
+      return (t._clock = clockOf(raw.clock()));
+    },
     free() {
       if (t.freed) return;
       t.freed = true;

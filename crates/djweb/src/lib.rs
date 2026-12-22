@@ -148,12 +148,13 @@ pub fn beatscript_timeline_view(text: &str) -> Result<String, JsError> {
 /// The Timeline of one program, checked once (as `beatscript_timeline_view` checks it), and what the page asks of it while it
 /// plays, so the page works none of it out: its view (`json`, the same bytes), the section under the playhead (`section_at`),
 /// where the playhead is drawn (`playhead`: a song held to its length, a program that plays on round its drawing), the bar a
-/// tap lands on (`snap_bar`) and the second that bar starts at (`bar_seconds`, through the program's tempo map). `new` throws
-/// the text's first error (`line:col: message`); `free()` it when the text changes.
+/// tap lands on (`snap_bar`), the second that bar starts at (`bar_seconds`, through the program's tempo map) and the program's
+/// clock (`clock`, a [`BeatscriptClock`] that outlives it). `new` throws the text's first error (`line:col: message`); `free()`
+/// it when the text changes.
 #[wasm_bindgen]
 pub struct BeatscriptTimeline {
     view: djlive::view::View,
-    tempo: djlive::tempo::TempoMap,
+    clock: djlive::view::Clock,
 }
 
 #[wasm_bindgen]
@@ -189,18 +190,78 @@ impl BeatscriptTimeline {
     /// Seconds from the song's bar 0 to `bar` (from 0, fractional) through the program's tempo map, as `beatscript_bar_seconds`
     /// gives them (0 for a bar that is not finite, or at or before 0).
     pub fn bar_seconds(&self, bar: f64) -> f64 {
-        if bar.is_finite() {
-            self.tempo.seconds_at_f(bar)
-        } else {
-            0.0
-        }
+        self.clock.seconds_at(bar)
+    }
+
+    /// The program's clock (djlive::view::Clock): a copy of its own, so a player keeps it after this Timeline is freed.
+    pub fn clock(&self) -> BeatscriptClock {
+        BeatscriptClock { clock: self.clock.clone() }
     }
 }
 
 impl BeatscriptTimeline {
     fn of(text: &str) -> Result<BeatscriptTimeline, String> {
         let c = beatscript_api::view::checked_known(text).map_err(|e| e.to_string())?;
-        Ok(BeatscriptTimeline { view: djlive::view::of(&c), tempo: c.tempo_map().clone() })
+        Ok(BeatscriptTimeline { view: djlive::view::of(&c), clock: djlive::view::Clock::of(&c) })
+    }
+}
+
+/// One program's clock (djlive::view::Clock), from [`BeatscriptTimeline::clock`]: its bars and its seconds both ways through
+/// its tempo map, four beats a bar, so a page that plays the program by the second (a render, a stream) tells the runtime where
+/// the song is, and reads its position line and its time line, without a tempo of its own. The song's count (`seconds_at`,
+/// `bar_at`, `bars_in`, `status_at`: one pass) and the runtime's (`run_seconds`, `run_bar`, `run_beat`, `bpm_at`, `bars_for`: a
+/// song that loops goes round its tempo map each pass). Bars are from 0; a time within 0.1 ms before a beat is on it.
+#[wasm_bindgen]
+pub struct BeatscriptClock {
+    clock: djlive::view::Clock,
+}
+
+#[wasm_bindgen]
+impl BeatscriptClock {
+    /// Seconds from the song's first bar to `bar` (0 at or before 0, or not finite).
+    pub fn seconds_at(&self, bar: f64) -> f64 {
+        self.clock.seconds_at(bar)
+    }
+
+    /// The song's bar `seconds` after its first (the inverse of `seconds_at`).
+    pub fn bar_at(&self, seconds: f64) -> f64 {
+        self.clock.bar_at(seconds)
+    }
+
+    /// The most whole bars of the song that fit in `seconds`.
+    pub fn bars_in(&self, seconds: f64) -> u32 {
+        self.clock.bars_in(seconds)
+    }
+
+    /// Seconds from the first bar to the runtime's bar `bar` (a song that loops goes round).
+    pub fn run_seconds(&self, bar: f64) -> f64 {
+        self.clock.run_seconds(bar)
+    }
+
+    /// The runtime's bar `seconds` after the first (the inverse of `run_seconds`).
+    pub fn run_bar(&self, seconds: f64) -> f64 {
+        self.clock.run_bar(seconds)
+    }
+
+    /// The runtime's beat `seconds` after the first: the grid's `beat`.
+    pub fn run_beat(&self, seconds: f64) -> f64 {
+        self.clock.run_beat(seconds)
+    }
+
+    /// The tempo `seconds` after the first bar: the grid's `bpm`.
+    pub fn bpm_at(&self, seconds: f64) -> f64 {
+        self.clock.bpm_at(seconds)
+    }
+
+    /// The whole bars (the runtime's) a play of `seconds` takes: the first bar line at or past it, at least 1.
+    pub fn bars_for(&self, seconds: f64) -> u32 {
+        self.clock.bars_for(seconds)
+    }
+
+    /// The runtime's status words at `seconds` into one pass, the song's bar held to `bars` (0: the song's), as JSON:
+    /// `{"song_bar","section","section_bar","section_bars"}`, else `{"song_bar","song_bars"}`.
+    pub fn status_at(&self, seconds: f64, bars: u32) -> String {
+        self.clock.status_at(seconds, bars).to_json()
     }
 }
 
@@ -476,6 +537,30 @@ mod tests {
         assert!(on.json().contains("\"song_bars\":null,\"seconds\":null,\"extent\":16,\"plays_on\":true,"), "{}", on.json());
         assert_eq!((on.playhead(17.25), on.playhead(16.0), on.snap_bar(40.0)), (1.25, 0.0, 15));
         assert!(matches!(crate::BeatscriptTimeline::of("deck A: kick x ~ x ~\ndeck Q: nonsense ((\n"), Err(e) if e.starts_with("2:")));
+    }
+
+    /// The clock the Timeline hands out is djlive::view::Clock's, and outlives the Timeline: the song's bars and seconds both ways,
+    /// the runtime's count round a song that loops, the grid's beat and tempo, and the status words.
+    #[test]
+    fn the_clock_class_is_the_engines_clock() {
+        let text = "#! beatscript 2\ntempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad\nloop\n";
+        let t = crate::BeatscriptTimeline::of(text).expect("it checks");
+        let k = t.clock();
+        drop(t);
+        let c = djlive::view::Clock::of(&djlive::check(text).compiled.unwrap());
+        for x in [0.0, 3.5, 4.0, 9.25, 12.0, 30.0, -1.0, f64::NAN] {
+            assert_eq!(k.seconds_at(x).to_bits(), c.seconds_at(x).to_bits(), "seconds_at({x})");
+            assert_eq!(k.run_seconds(x).to_bits(), c.run_seconds(x).to_bits(), "run_seconds({x})");
+            assert_eq!(k.bar_at(x).to_bits(), c.bar_at(x).to_bits(), "bar_at({x})");
+            assert_eq!(k.run_bar(x).to_bits(), c.run_bar(x).to_bits(), "run_bar({x})");
+            assert_eq!(k.run_beat(x).to_bits(), c.run_beat(x).to_bits(), "run_beat({x})");
+            assert_eq!(k.bpm_at(x).to_bits(), c.bpm_at(x).to_bits(), "bpm_at({x})");
+            assert_eq!((k.bars_in(x), k.bars_for(x)), (c.bars_in(x), c.bars_for(x)), "bars({x})");
+            assert_eq!(k.status_at(x, 8), c.status_at(x, 8).to_json(), "status_at({x})");
+        }
+        // one pass is 4 x 2 s + 4 x 4 s: the second pass starts at 24 s, at 120 again
+        assert_eq!((k.run_seconds(8.0), k.run_bar(26.0), k.run_beat(26.0), k.bpm_at(26.0)), (24.0, 9.0, 36.0, 120.0));
+        assert_eq!(k.status_at(12.0, 0), r#"{"song_bar":6,"section":"ballad","section_bar":2,"section_bars":4}"#);
     }
 
     /// Where a tap seeks a render to: the tempo map's seconds at the bar (4 beats a bar), a section's own tempo included; nothing

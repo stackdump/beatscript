@@ -3,15 +3,37 @@
 
 ## Unreleased
 
+### beatscript.app: one clock, the engine's; the phone's header, the notch and a finger's targets (2026-12-21)
+- **The engine's clock (`BeatscriptClock`).** `BeatscriptTimeline.clock()` hands out the program's clock (djlive `view::Clock`):
+  its tempo map both ways, the runtime's count round a song that loops, the grid's beat and tempo at a second, the bars a play of
+  so many seconds takes and the status words at a second. The stream's grid is on it (it took the first tempo: on
+  examples/beatscript/tempo.beatscript the playhead and the header fell behind the music), and so are the render's grid, length,
+  cut and progress, the position line, the engine's time line, a seek, the queue's minutes and the radio's elapsed time.
+  `render-model.js` keeps no tempo arithmetic: `programClock`, `constantSeconds`, `clockSeconds`, `clockBeat`, `clockBar`,
+  `clockBpm`, `barsIn` and `barsFor` are gone, and `renderPlan(report, limits, clock)` and `statusAt(seconds, plan)` take the
+  engine's clock (`clockOf`), never a guess at a tempo: a page without the clock does not render, its stream gives no grid and
+  its time line no time. The `./render-model` export of @stackdump/beatscript-player changes with it. The JS and the wasm ship
+  together.
+- **A phone on its side**: in the Timeline the header is one row again (two rows were 77 of 390 px, and 6 of 8 lanes showed).
+- **The corner** says the song's bars on one line and its time on the ruler's row under them, both whole: it was cut to an
+  ellipsis on a phone and for a long song on a desktop, with the rest only in a tooltip a finger cannot open.
+- **The notch at every width**: the top bar, the header and the transport pad for `safe-area-inset-left/right` (and the
+  transport for the bottom) at every width, not only under 480 px: a phone on its side is wider than that.
+- **A finger's targets**: under a coarse pointer Play, the sound settings and their sources, the level, feedback, the decks'
+  caret and the logo's link are 44 px.
+- Tests: crates/djlive/tests/view.rs (the clock both ways, round a loop, against every example's check and view),
+  crates/djweb (`BeatscriptClock` is the engine's, bit for bit), site/test/unit.mjs (the plan needs the clock, the stream's and
+  the render's grid on two tempos and round a loop, the queue's minutes, the facade's clock, the notch in the sheet),
+  site/test/timeline-browser.mjs (the header's one row and every lane at 844 x 390, the targets, the corner whole).
+
 ### beatscript.app on the tempo map: the render, its clock, the header and a seek; a tap says what it does (2026-12-21)
 - **One clock, the engine's tempo map.** Every place the page turns bars into seconds or back reads
-  `BeatscriptTimeline.bar_seconds` (`js/render-model.js` `programClock`): a browser render's length, frames, cut at 600 s and
+  `BeatscriptTimeline`'s tempo map (its `clock()`, above): a browser render's length, frames, cut at 600 s and
   progress, the clock it gives the runtime (so the header's bar and section and the follow view), the card's position line, a
   seek, the engine's time line, the queue's "N minutes" and the radio's plan and position. They all took the program's first
   tempo: on examples/beatscript/tempo.beatscript a render was 96 s of a 77.96 s song, and a tap on bar 13, 25 or 37 read bar 11,
   20 or 29 in the header (paused, bar 31 read bar 24). Now the render is 77.96 s and the header reads the bar tapped, playing and
-  paused. A song at one tempo is timed as before, frame for frame. A page whose module predates `BeatscriptTimeline` (the JS and
-  the wasm deploy apart) plans at the first tempo, as before (`constantSeconds`, the one fallback). The in-browser engine still
+  paused. A song at one tempo is timed as before, frame for frame. The in-browser engine still
   plays a ramp at its start tempo (`deck tempo` is not in it), so a ramp's audio and the map differ by up to a bar there.
 - **A seek lands in its bar.** At 140 the start of bar 41 is 159.99999999999997 beats, and a seek there read bar 40 and the
   section before; a bar's first sample is now that bar, and a seek goes a millisecond in. Paused, the playhead and the header go

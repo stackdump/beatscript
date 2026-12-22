@@ -1,7 +1,8 @@
 // The stream source: /api/render/<cid>?format=wav, read chunk by chunk with a ReadableStream reader,
 // decoded by WavStream and scheduled gaplessly on one AudioContext (each AudioBufferSourceNode starts
-// exactly where the one before it ends). Its grid() is derived from the AudioContext's clock and the
-// program's tempo, so BeatscriptRun can run on it in virtual mode and the markers follow what is heard.
+// exactly where the one before it ends). Its grid() is the AudioContext's clock read on the program's clock (the engine's:
+// BeatscriptClock, its tempo map, so a section's own tempo or a curve is where the music is), so BeatscriptRun can run on it in
+// virtual mode and the markers, the header and the Timeline's playhead follow what is heard.
 //
 // Injected for tests: `context` (anything with currentTime, sampleRate, createBuffer, createBufferSource)
 // and `fetchFn`.
@@ -15,11 +16,12 @@ const MAX_AHEAD = 24; // seconds scheduled ahead of the clock before the reader 
 const START_DELAY = 0.06;
 
 export class StreamPlayer {
-  constructor({ context, destination, url, bpm = 120, fetchFn = (...a) => fetch(...a), onChange = () => {} }) {
+  /** clock: the program's (render-model.js clockOf, the engine's: BeatscriptTimeline.clock()); none: no grid. */
+  constructor({ context, destination, url, clock = null, fetchFn = (...a) => fetch(...a), onChange = () => {} }) {
     this.ctx = context;
     this.dest = destination || context.destination;
     this.url = url;
-    this.bpm = bpm || 120;
+    this.clock = clock;
     this.fetchFn = fetchFn;
     this.onChange = onChange;
     this.wav = new WavStream();
@@ -56,7 +58,6 @@ export class StreamPlayer {
     const hh = res.headers;
     const h = { get: (n) => hh.get(`X-Beatscript-${n}`) ?? hh.get(`X-Btw-${n}`) };
     this.info = { cid: h.get('Cid'), seconds: Number(h.get('Seconds')) || null, cache: h.get('Cache'), bpm: Number(h.get('Bpm')) || null };
-    if (this.info.bpm) this.bpm = this.info.bpm;
     if (!res.body || !res.body.getReader) throw new ApiError({ code: 'network', message: 'this browser cannot stream a response' });
     this._pump(res.body.getReader()).catch((e) => {
       if (this.stopped) return;
@@ -142,13 +143,15 @@ export class StreamPlayer {
   }
 
   /**
-   * The clock BeatscriptRun runs on: beat = media seconds x tempo / 60. null until the first sound and until BeatscriptRun has
-   * played a deck (virtual mode): the runtime puts the program's bar 0 on the first grid it sees with a clock, so
-   * a grid before its `play` command would make every bar count one late.
+   * The clock BeatscriptRun runs on: the engine's beat and tempo at the media seconds, on the program's clock (a tempo that
+   * moves is where the music is, not the first tempo's bar). null without a clock, until the first sound and until
+   * BeatscriptRun has played a deck (virtual mode): the runtime puts the program's bar 0 on the first grid it sees with a
+   * clock, so a grid before its `play` command would make every bar count one late.
    */
   grid() {
-    if (this.t0 == null || !(this.playing.A || this.playing.B)) return null;
-    return { deck: 'A', beat: (this.mediaTime() * this.bpm) / 60, bpm: this.bpm, playing: { ...this.playing } };
+    if (!this.clock || this.t0 == null || !(this.playing.A || this.playing.B)) return null;
+    const t = this.mediaTime();
+    return { deck: 'A', beat: this.clock.runBeat(t), bpm: this.clock.bpmAt(t), playing: { ...this.playing } };
   }
 
   /** Seconds of audio scheduled ahead of the clock. */

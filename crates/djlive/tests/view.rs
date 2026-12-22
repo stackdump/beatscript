@@ -2,13 +2,14 @@
 //! a reformatted copy and for the raw and the canonical text of every CC0 program (the view is a function of the CID), a section
 //! played twice, a program that plays on, the drawing's extent past the song, the tempo and the song's seconds, `every` chips
 //! (whole and finer than a bar) and their cap, a ramp's length, private samples, and the ruler step, the tap snap, the section
-//! and the playhead at their edges. `BEATSCRIPT_BLESS=1 cargo test -p djlive --test view` rewrites the goldens
+//! and the playhead at their edges; the program's clock (both ways through the tempo map, a song that loops going round, the
+//! status words) against check and the view on every CC0 program. `BEATSCRIPT_BLESS=1 cargo test -p djlive --test view` rewrites the goldens
 //! (tests/fixtures/view/*.json).
 
 mod common;
 
 use common::{reformat, Rng};
-use djlive::view::{ruler_step, snap_bar, view, View, MAX_REPEATS, PLAYS_ON_BARS, RULER_MAX_STEP, RULER_MIN_PX, SCHEMA};
+use djlive::view::{ruler_step, snap_bar, view, Clock, View, MAX_REPEATS, PLAYS_ON_BARS, RULER_MAX_STEP, RULER_MIN_PX, SCHEMA};
 
 /// The goldens: CC0 programs of this repo (a name, the file from the workspace root).
 const GOLDENS: [(&str, &str); 5] = [
@@ -440,4 +441,101 @@ fn a_gen_program_needs_the_hosts_generator() {
     let gen = "#! beatscript 2\ntempo 128\nkey c\nlet bed = gen@2 techno seed=42 section=drop part=bass\nsection groove 4 bars {\n  deck A: bass bed\n}\narrange groove\n";
     assert!(!djlive::check(gen).ok());
     assert!(view(gen).is_err());
+}
+
+fn clock(src: &str) -> Clock {
+    let chk = djlive::check(src);
+    let msgs: Vec<String> = chk.diagnostics.iter().map(|d| d.message.clone()).collect();
+    Clock::of(&chk.compiled.unwrap_or_else(|| panic!("it does not check: {msgs:?}\n{src}")))
+}
+
+/// 4 bars at 120 (2 s a bar), then a section of 4 at 60 (4 s a bar).
+const TWO_TEMPOS: &str = "tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad\n";
+
+/// The clock turns the song's bars into seconds and back on the tempo map (a section's own tempo), says the status words a
+/// position line reads, the tempo at a second, the bars a render of so many seconds holds and the bars a play of so many takes.
+#[test]
+fn the_clock_is_the_tempo_map_both_ways() {
+    let c = clock(TWO_TEMPOS);
+    assert_eq!([c.seconds_at(4.0), c.seconds_at(5.0), c.seconds_at(4.5), c.seconds_at(0.0), c.seconds_at(-1.0), c.seconds_at(f64::NAN)], [8.0, 12.0, 10.0, 0.0, 0.0, 0.0]);
+    assert_eq!([c.bar_at(12.0), c.bar_at(10.0), c.bar_at(1.0), c.bar_at(0.0), c.bar_at(-3.0), c.bar_at(f64::NAN), c.bar_at(f64::INFINITY)], [5.0, 4.5, 0.5, 0.0, 0.0, 0.0, 0.0]);
+    // a time a hair before a beat (a media clock's rounding of a seek) is on it; a beat's length before it is not
+    assert_eq!(c.bar_at(12.0 - 5e-5), 5.0);
+    assert!(c.bar_at(12.0 - 2e-4) < 5.0);
+    assert_eq!([c.bpm_at(1.0), c.bpm_at(9.0), c.bpm_at(0.0)], [120.0, 60.0, 120.0]);
+    // a render capped at 10 s holds 4 bars (the fifth ends at 12 s); at 24 s, all 8
+    assert_eq!([c.bars_in(10.0), c.bars_in(24.0), c.bars_in(8.0), c.bars_in(0.0)], [4, 8, 4, 0]);
+    // a play of 8 s is 4 bars, of 10 s the bar line after it, 5; nothing is 1
+    assert_eq!([c.bars_for(8.0), c.bars_for(10.0), c.bars_for(0.0), c.bars_for(f64::NAN)], [4, 5, 1, 1]);
+    // the status words: the section, the bar in it and its length; held to the bars there are
+    let st = |t: f64, bars: u32| c.status_at(t, bars).to_json();
+    assert_eq!(st(0.0, 8), r#"{"song_bar":1,"section":"verse","section_bar":1,"section_bars":4}"#);
+    assert_eq!(st(9.5, 8), r#"{"song_bar":5,"section":"ballad","section_bar":1,"section_bars":4}"#);
+    assert_eq!(st(12.0, 8), r#"{"song_bar":6,"section":"ballad","section_bar":2,"section_bars":4}"#, "bar 6 starts at 12 s");
+    assert_eq!(st(24.0, 8), r#"{"song_bar":8,"section":"ballad","section_bar":4,"section_bars":4}"#, "the end is the last bar");
+    assert_eq!(st(24.0, 0), st(24.0, 8), "0: the song's bars");
+    assert_eq!(st(9.5, 3), r#"{"song_bar":3,"section":"verse","section_bar":3,"section_bars":4}"#, "a render of 3 bars");
+    // a program with no sections: the bars, or none for one that plays on
+    let flat = clock("tempo 120\ndeck A: kick x ~ x ~\n");
+    assert_eq!(flat.status_at(5.0, 16).to_json(), r#"{"song_bar":3,"song_bars":16}"#);
+    assert_eq!(flat.status_at(5.0, 0).to_json(), r#"{"song_bar":3}"#);
+    // one tempo: a bar's start is that bar exactly, whatever the floating point (bar 41 at 140 is not 159.99999999999997 beats)
+    let fixed = clock("tempo 140\nsection main 68 bars {\n  deck A: kick x ~ x ~\n}\narrange main\n");
+    assert_eq!(fixed.run_beat((40.0 * 240.0) / 140.0), 160.0);
+    assert_eq!(fixed.bar_at((40.0 * 240.0) / 140.0 - 2e-5), 40.0);
+    assert_eq!(fixed.seconds_at(68.0), (68.0 * 240.0) / 140.0);
+    // a program that says no tempo plays at 120, as the render plays it
+    let none = clock("section main 8 bars {\n  deck A: kick x ~ x ~\n}\narrange main\n");
+    assert_eq!((none.seconds_at(8.0), none.bar_at(3.0), none.bpm_at(3.0)), (16.0, 1.5, 120.0));
+}
+
+/// A song that loops goes round its tempo map each pass, as the runtime plays it: the runtime's bar counts on, the song's does
+/// not, and the tempo at a second is the one of that pass.
+#[test]
+fn the_runtimes_count_goes_round_a_song_that_loops() {
+    // one pass: 2 bars at 120 (4 s) and 2 at 60 (8 s), 12 s
+    let src = "tempo 120\nsection verse 2 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 2 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad\nloop\n";
+    let c = clock(src);
+    assert_eq!([c.run_seconds(4.0), c.run_seconds(5.0), c.run_seconds(6.5), c.run_seconds(8.0)], [12.0, 14.0, 18.0, 24.0]);
+    assert_eq!([c.run_bar(12.0), c.run_bar(14.0), c.run_bar(18.0), c.run_bar(24.0 - 5e-5)], [4.0, 5.0, 6.5, 8.0]);
+    assert_eq!([c.run_beat(14.0), c.bpm_at(14.0), c.bpm_at(20.0)], [20.0, 120.0, 60.0], "the second pass starts at 120 again");
+    assert_eq!(c.bars_for(13.0), 5, "a play of 13 s ends on the bar line after it, in the second pass");
+    // the song's count does not go round: past its end the last tempo holds
+    assert_eq!([c.seconds_at(5.0), c.bar_at(14.0)], [16.0, 4.5]);
+    // a song that does not loop: the runtime's count is the song's
+    let once = clock(TWO_TEMPOS);
+    for x in [0.5, 4.0, 7.25, 11.0] {
+        assert_eq!(once.run_seconds(x), once.seconds_at(x));
+    }
+    for t in [1.0, 9.0, 23.0, 40.0] {
+        assert_eq!(once.run_bar(t), once.bar_at(t));
+    }
+}
+
+/// On every CC0 program: the song's length on the clock is check's seconds, every bar's start is that bar both ways (and in the
+/// status words), and the status words' sections are the view's.
+#[test]
+fn every_programs_clock_agrees_with_check_and_its_view() {
+    let mut timed = 0;
+    for (name, src) in every_cc0_program() {
+        let c = djlive::check(&src).compiled.unwrap();
+        let k = Clock::of(&c);
+        let v = ok(&src);
+        let Some(bars) = v.song_bars else { continue };
+        // check's seconds: the bars it plays (an `end` cuts the song short), one pass
+        if let Some(secs) = v.seconds {
+            let played = f64::from(c.end.map_or(bars, |e| e.min(bars)));
+            assert!((k.seconds_at(played) - secs).abs() < 0.002, "{name}: {} against check's {secs}", k.seconds_at(played));
+            timed += 1;
+        }
+        for b in 0..bars.min(300) {
+            let t = k.seconds_at(f64::from(b));
+            assert!((k.bar_at(t) - f64::from(b)).abs() < 1e-9, "{name}: bar {b} at {t} s is {}", k.bar_at(t));
+            let st = k.status_at(t + 0.001, bars);
+            assert_eq!(st.song_bar, b + 1, "{name}: bar {}", b + 1);
+            let want = v.section_at(f64::from(b)).map(|s| (s.name.clone(), b + 1 - s.start, s.bars));
+            assert_eq!(st.section, want, "{name}: bar {}", b + 1);
+        }
+    }
+    assert!(timed >= 10, "{timed} programs timed");
 }

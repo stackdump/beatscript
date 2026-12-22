@@ -9,8 +9,6 @@
 //
 // Pure: the clock, the document and the network are passed in, so test/unit.mjs runs it on a fake clock.
 
-import { barsFor, constantSeconds } from './render-model.js';
-
 export const PAUSE = Object.freeze({
   idleHidden: 'idle_hidden',
   audioSuspended: 'audio_suspended',
@@ -99,14 +97,17 @@ export function passBars(report) {
 
 /**
  * How many bars an item plays before the queue advances, or null for "until it ends". An item's bars win, then its
- * minutes (rounded up to a whole bar, so the change lands on a bar line), through `secondsAt`, the second each bar of the
- * program starts at (the engine's tempo map, BeatscriptTimeline.bar_seconds; without one, a module older than it, the
- * program's first tempo); a looping program without either plays one pass of its arrangement. A program that ends by
- * itself plays to its end unless the item gives a length.
+ * minutes (rounded up to a whole bar, so the change lands on a bar line), on `clock`, the program's (the engine's:
+ * render-model.js clockOf, its barsFor; a function that returns it is asked only for an item of minutes); a looping program
+ * without either (or with minutes and no clock) plays one pass of its arrangement. A program that ends by itself plays to its
+ * end unless the item gives a length.
  */
-export function playBars(item, report, secondsAt = null) {
+export function playBars(item, report, clock = null) {
   if (item && item.bars > 0) return Math.round(item.bars);
-  if (item && item.minutes > 0) return barsFor(typeof secondsAt === 'function' ? secondsAt : constantSeconds(report && report.tempo), item.minutes * 60);
+  if (item && item.minutes > 0) {
+    const c = typeof clock === 'function' ? clock() : clock;
+    if (c) return c.barsFor(item.minutes * 60);
+  }
   if (report && report.loops) return passBars(report);
   return null;
 }
@@ -157,11 +158,11 @@ export class UpNext {
   }
 
   /**
-   * A program started playing: item is the queue item it came from (null: something else, e.g. an MCP load); `secondsAt` the
-   * second each of its bars starts at (playBars).
+   * A program started playing: item is the queue item it came from (null: something else, e.g. an MCP load); `clock` its
+   * clock, or a function that gives it (playBars).
    */
-  startTrack(item, report, bar = 0, secondsAt = null) {
-    this.track = { item: item || null, target: playBars(item, report, secondsAt), startBar: bar, asked: false };
+  startTrack(item, report, bar = 0, clock = null) {
+    this.track = { item: item || null, target: playBars(item, report, clock), startBar: bar, asked: false };
   }
 
   /** One frame: {bar, ended}. Advances when the play length is reached (on the bar line) or the program has ended. */

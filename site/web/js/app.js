@@ -1047,7 +1047,8 @@ export class App {
   async playStream(text, report, live = () => true) {
     await this.ensureStored(report, text);
     if (!live()) return; // stopped while the program was stored
-    const player = new StreamPlayer({ context: this.ctx, destination: this.master, url: this.api.renderUrl(report.cid, 'wav', this.ctx && this.ctx.sampleRate), bpm: report.tempo || 120, onChange: () => this.updateTransport() });
+    // the program's clock (the engine's tempo map): the stream's grid is where the music is, whatever its tempo does
+    const player = new StreamPlayer({ context: this.ctx, destination: this.master, url: this.api.renderUrl(report.cid, 'wav', this.ctx && this.ctx.sampleRate), clock: this.programClock(text).clock, onChange: () => this.updateTransport() });
     this.pendingPlayer = player;
     this.updateTransport();
     try {
@@ -1096,8 +1097,11 @@ export class App {
     }
     const module = await this.compiledModule();
     if (!live()) return; // stopped while the module compiled
+    // the program's clock (the engine's tempo map): the render's grid, its seconds and a tap's are on it
+    const { clock, error } = this.programClock(text);
+    if (!clock) throw new Error(`The render needs the program's clock, which this page could not build${error ? `: ${error}` : ''}.`);
     const v = Number(this.el.level.value);
-    const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, cache: this.renderCache, volume: v * v, onChange: () => this.updateTransport() });
+    const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, clock, cache: this.renderCache, volume: v * v, onChange: () => this.updateTransport() });
     if (this.pendingPlayer) this.pendingPlayer.stop();
     this.pendingPlayer = player;
     this.updateTransport();
@@ -1205,7 +1209,7 @@ export class App {
     this.noteDraft(text, report);
     if (this.driver.run !== this._lastRun) {
       this._lastRun = this.driver.run;
-      this.upNext.startTrack(this._queuedItem, report, 0, this.secondsOf(text, report));
+      this.upNext.startTrack(this._queuedItem, report, 0, () => this.programClock(text).clock);
       this._queuedItem = null;
       this.runId++;
       this.follow.reset();
@@ -1268,44 +1272,39 @@ export class App {
   }
 
   /**
-   * The second bar `bar` (from 0) of `text` starts at, through the engine's tempo map, as a function (the Timeline is asked
-   * for only when it is called); null when the module predates it, and the program's first tempo for a text it will not take.
+   * The program's clock of `text` (the engine's: its Timeline's BeatscriptClock, render-model.js clockOf), as {clock, error}:
+   * clock null, with the engine's words in `error`, for a text its Timeline will not take (or a module without one).
    */
-  secondsOf(text, report) {
-    if (!this.beatscript || !this.beatscript.newTimeline) return null;
-    const tempo = Number(report && report.tempo) > 0 ? Number(report.tempo) : 120;
-    return (bar) => {
-      let tl = null;
-      try { tl = this.programTimeline(text); } catch { tl = null; }
-      return tl ? tl.barSeconds(bar) : (bar * 240) / tempo;
-    };
+  programClock(text) {
+    try {
+      const tl = this.programTimeline(text);
+      return tl ? { clock: tl.clock(), error: null } : { clock: null, error: 'this module has no BeatscriptTimeline' };
+    } catch (e) {
+      return { clock: null, error: (e && e.message) || String(e) };
+    }
   }
 
   /**
-   * Seconds into the program the live engine plays, at the frame's bar (the runtime's whole bar, the marks's fraction), through
-   * the program's tempo map: a song that loops goes round it. A module without the tempo map: the frame's tempo, as before.
+   * Seconds into the program the live engine plays, at the frame's bar (the runtime's whole bar, the marks's fraction), on the
+   * program's clock (a song that loops goes round it: the engine's). null until the page has the program's Timeline.
    */
   engineSeconds(f) {
     const st = f.status;
     const mb = f.marks && typeof f.marks.bar === 'number' && Number.isFinite(f.marks.bar) ? f.marks.bar : null;
     const bar = Math.max(0, st.bar + (mb != null ? mb - Math.floor(mb) : 0));
     // a frame never checks a text: the Timeline the page keeps, else asked for once, when the page is idle (a check of a very
-    // long program takes seconds); until then the frame's tempo
+    // long program takes seconds); until then no time
     const text = this.driver && this.driver.evalText;
     const tl = this.keptTimeline(text);
     if (!tl) {
       if (this._clockAsked !== text && typeof text === 'string') {
         this._clockAsked = text;
-        const ask = () => { try { this.programTimeline(text); } catch { /* the time line keeps the frame's tempo */ } };
+        const ask = () => { try { this.programTimeline(text); } catch { /* the time line shows no time */ } };
         if (typeof requestIdleCallback === 'function') requestIdleCallback(ask, { timeout: 1500 }); else setTimeout(ask, 0);
       }
-      return f.grid && f.grid.bpm ? (bar * 240) / f.grid.bpm : null;
+      return null;
     }
-    const v = tl.view();
-    const song = v && v.loops && v.song_bars > 0 ? v.song_bars : 0;
-    if (!song) return tl.barSeconds(bar);
-    const passes = Math.floor(bar / song);
-    return passes * tl.barSeconds(song) + tl.barSeconds(bar - passes * song);
+    return tl.clock().runSeconds(bar);
   }
 
   setSourcePref(src) {

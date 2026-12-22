@@ -64,6 +64,8 @@ const tapLabel = async () => { const r = await page.rect('#tl .tl-lane .tl-lab')
 // under the last lane, where nothing is drawn (the grid's padding, or the scroller's empty space)
 const tapBelow = async (bar) => { const p = await barPoint(bar); const y = await page.eval(`(()=>{ const ls=[...document.querySelectorAll('#tl .tl-lane')]; const sc=document.querySelector('#tl .tl-scroll').getBoundingClientRect(); const last=ls.at(-1).getBoundingClientRect(); return Math.min(sc.bottom - 2, last.bottom + 8) })()`); await press(p.x, y); };
 const header = () => page.eval(`document.getElementById('h-bar').textContent`);
+// the corner's two lines (the song's bars over its time, on the ruler's row): each whole, never cut to an ellipsis
+const cornerFit = () => page.eval(`(()=>{ const c=document.querySelector('#tl .tl-corner'), t=document.querySelector('#tl .tl-time'); if (!c || !t) return { ok: false }; const fit=(e)=>e.scrollWidth <= e.clientWidth + 1; return { ok: fit(c) && fit(t) && /^\\d+ bars$/.test(c.firstChild.textContent) && /^\\d+:\\d\\d$/.test(t.textContent), text: c.textContent, bars: [c.scrollWidth, c.clientWidth], time: [t.scrollWidth, t.clientWidth] } })()`);
 const state = () => page.eval(`(()=>{ const a=${A}; const v=id=>{const e=document.getElementById(id); return e && getComputedStyle(e).display !== 'none' && !e.hidden}; return { text: a.editor.text, cid: a.report && a.report.cid, ed: v('ed'), blk: v('blk'), tl: v('tl'), pressed: ['view-code','view-blocks','view-timeline'].filter(id=>document.getElementById(id).getAttribute('aria-pressed')==='true') }; })()`);
 
 await page.goto(`${base}/`);
@@ -253,6 +255,14 @@ await page.shot(path.join(SHOTS, 'timeline-refused.png'));
 await page.eval(`${A}.loadExample('trance-138', { quiet: true })`, true);
 await frame();
 check('a good text again: the note goes', (await tl()).note === '');
+{
+  const DEEP = fs.readFileSync(path.join(here, '..', '..', 'examples', 'beatscript', 'deep-house-60.beatscript'), 'utf8');
+  await page.eval(`(()=>{ ${A}.setProgram(${JSON.stringify(DEEP)}, { name: 'deep-house-60', quiet: true, keepHash: true }); return true })()`);
+}
+await page.waitFor(`document.querySelector('#tl .tl-time') && /:/.test(document.querySelector('#tl .tl-time').textContent)`, 8000).catch(() => {});
+{ const c = await cornerFit(); check(`desktop: the corner says the song's bars and time whole, on two lines ("${c.text}")`, c.ok, JSON.stringify(c)); }
+await page.eval(`${A}.loadExample('trance-138', { quiet: true })`, true);
+await frame();
 
 const errs = page.errors();
 check('no console errors on desktop', errs.length === 0, JSON.stringify(errs.slice(0, 3)));
@@ -260,7 +270,7 @@ check('no console errors on desktop', errs.length === 0, JSON.stringify(errs.sli
 // ---- 5. a phone: landscape gets the lanes; portrait the compact fallback with the hint ----
 await page.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 await page.cdp('Emulation.setEmitTouchEventsForMouse', { enabled: true, configuration: 'mobile' });
-for (const [w, hgt, name] of [[915, 412, 'phone-landscape'], [412, 915, 'phone-portrait']]) {
+for (const [w, hgt, name] of [[915, 412, 'phone-landscape'], [844, 390, 'phone-landscape-844'], [412, 915, 'phone-portrait']]) {
   await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hgt, deviceScaleFactor: 2, mobile: true, screenOrientation: w > hgt ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
   await page.goto(`${base}/?view=timeline`);
   await ready();
@@ -274,6 +284,10 @@ for (const [w, hgt, name] of [[915, 412, 'phone-landscape'], [412, 915, 'phone-p
     check(`${name}: the full labels over thin lanes, no hint (coarse pointer: ${coarse})`, t.layout === 'short' && !t.hint && t.lanes.length > 0, JSON.stringify({ layout: t.layout, hint: t.hint }));
     const vis = await page.eval(`(()=>{ const sc=document.querySelector('#tl .tl-scroll').getBoundingClientRect(); return [...document.querySelectorAll('#tl .tl-lane')].filter(l=>{ const r=l.getBoundingClientRect(); return r.top >= sc.top - 1 && r.bottom <= sc.bottom + 1 }).length + '/' + document.querySelectorAll('#tl .tl-lane').length })()`);
     console.log(`       ${name}: ${vis} lanes in view`);
+    // the header folds back to one row on a phone on its side, so the lanes get the height (two rows were 77 px at 844 x 390,
+    // and the Timeline 173 px of 390)
+    const hgts = await page.eval(`({ hdr: Math.round(document.querySelector('.hdr').getBoundingClientRect().height), tl: Math.round(document.querySelector('#tl .tl-scroll').getBoundingClientRect().height), screen: innerHeight })`);
+    check(`${name}: the header is one row (${hgts.hdr} px) and the Timeline has over half the screen (${hgts.tl} of ${hgts.screen} px, ${vis} lanes)`, hgts.hdr <= 50 && hgts.tl > hgts.screen / 2, JSON.stringify({ ...hgts, vis }));
   }
   else {
     check(`${name}: the compact fallback with the hint (coarse pointer: ${coarse})`, t.layout === 'compact' && t.hint && t.lanes.length > 0, JSON.stringify({ layout: t.layout, hint: t.hint }));
@@ -282,6 +296,9 @@ for (const [w, hgt, name] of [[915, 412, 'phone-landscape'], [412, 915, 'phone-p
   check(`${name}: the page does not scroll sideways`, !overflow);
   { const z = await segSizes(); check(`${name}: Code, Blocks and Timeline are one size and shape`, sameSize(z), JSON.stringify(z)); }
   { const hs = await page.eval(`['view-code','view-blocks','view-timeline','btn-follow'].map(id=>{ const e=document.getElementById(id); return e && !e.hidden ? Math.round(e.getBoundingClientRect().height) : 44 })`); check(`${name}: the view switch and Follow are 44 px under a coarse pointer (${hs.join(', ')})`, !coarse || hs.every((x) => x >= 44), JSON.stringify(hs)); }
+  // the transport's targets and the logo's link are a finger's size too (those on screen: a phone's sheet holds the rest)
+  { const ts = await page.eval(`['#btn-play','#btn-sound','#level','#btn-decks','#btn-feedback','.top .brand'].map(q=>{ const e=document.querySelector(q); const r=e && e.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? [q, Math.round(r.width), Math.round(r.height)] : null }).filter(Boolean)`); check(`${name}: the transport's buttons, the level and the logo are 44 px targets under a coarse pointer (${ts.map((x) => x.join(' ')).join(', ')})`, !coarse || (ts.length >= 3 && ts.every(([q, wd, ht]) => ht >= 44 && (q === '.top .brand' || q === '#level' || wd >= 44))), JSON.stringify(ts)); }
+  { const c = await cornerFit(); check(`${name}: the corner says the song's bars and time whole ("${c.text}")`, c.ok, JSON.stringify(c)); }
   if (w < hgt) await hdrShot('view-switch-phone.png');
   check(`${name}: Follow is on screen`, await page.eval(`(()=>{ const f=[...document.querySelectorAll('.hdr button')].find(b=>/follow/i.test(b.textContent)||/follow/i.test(b.title||'')); if (!f) return false; const r=f.getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth + 1 })()`));
   check(`${name}: the Timeline button is on screen`, await page.eval(`(()=>{ const r=document.getElementById('view-timeline').getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth + 1 })()`));

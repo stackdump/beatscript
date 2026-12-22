@@ -25,8 +25,15 @@ const dist = process.env.BEATSCRIPT_PLAYER_DIST || fs.mkdtempSync(path.join(os.t
 if (!process.env.BEATSCRIPT_PLAYER_DIST) execFileSync(process.execPath, [path.join(here, '..', 'player', 'build.mjs'), '--wasm', wasmDir, '--out', dist], { stdio: 'inherit' });
 
 const { renderProgram } = await import(pathToFileURL(path.join(dist, 'beatscript-render.js')).href);
-const { framesOf, wav, pcm16, renderPlan } = await import(pathToFileURL(path.join(dist, 'render-model.js')).href);
+const { framesOf, wav, pcm16, renderPlan, clockOf } = await import(pathToFileURL(path.join(dist, 'render-model.js')).href);
 const module = await WebAssembly.compile(fs.readFileSync(path.join(wasmDir, 'beatscript_bg.wasm')));
+// the engine's check and clock of a text (a plan is on the program's clock, its Timeline's)
+const glue = await import(pathToFileURL(path.join(wasmDir, 'beatscript.js')).href);
+glue.initSync({ module });
+const planOf = (text) => {
+  const tl = new glue.BeatscriptTimeline(text);
+  try { return renderPlan(JSON.parse(glue.beatscript_check(text)), undefined, clockOf(tl.clock())); } finally { tl.free(); }
+};
 
 const SR = 44100;
 const failures = [];
@@ -108,10 +115,10 @@ for (const c of CASES) {
 // the chorus of the looping song has no melody: the second half is quieter on deck B's register? Simpler and exact: the
 // render of the looping song is its two sections, so it is as long as both, and the cap holds a long song to 256 bars
 {
-  const long = `tempo 200\n${DRUMS}section a 200 bars {\n  deck A: kick four\n}\nsection b 200 bars {\n  deck A: hihat offs\n}\narrange a b\n`;
-  const plan = renderPlan({ ok: true, tempo: 200, arranged: true, song_bars: 400, loops: false });
+  const long = `tempo 200\n${DRUMS}section verse 200 bars {\n  deck A: kick four\n}\nsection chorus 200 bars {\n  deck A: hihat offs\n}\narrange verse chorus\n`;
+  const plan = planOf(long);
   check(plan.bars === 256 && plan.cut === 'bars', `the cap: a 400-bar song at 200 renders 256 bars (${plan.bars}, cut ${plan.cut})`);
-  const slow = renderPlan({ ok: true, tempo: 60, arranged: true, song_bars: 200, loops: false });
+  const slow = planOf(`tempo 60\n${DRUMS}section verse 200 bars {\n  deck A: kick four\n}\narrange verse\n`);
   check(slow.bars === 150 && slow.cut === 'seconds', `the cap: 200 bars at 60 is 800 s, cut to 600 s, 150 bars (${slow.bars}, cut ${slow.cut})`);
   if (process.env.BEATSCRIPT_RENDER_LONG) {
     const r = await renderProgram({ module, text: long, sampleRate: SR });
