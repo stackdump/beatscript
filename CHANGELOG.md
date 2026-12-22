@@ -40,6 +40,10 @@ Said now, by `check`:
 
 Tests: crates/beatscript-cli/tests/silent_noops.rs; djrust tests/silent_noops.rs.
 
+The audit is a test now, crates/beatscript-cli/tests/every_feature_is_heard.rs: about 600 short programs, each documented
+parameter, macro, voice, kit and control line with and without, in the render and on the page's engine. A line that changes
+nothing and is not said fails it, and so does a documented word with no case. What still does nothing is listed there with why.
+
 ### `kit=` is heard (2026-12-22)
 - **The bug** (found by the daily loop, 2026-12-21): `kit=drums`, `kit=drums-808` and `kit=drums-cr78` rendered byte-identical
   audio. A part's `kit=` reaches the engine as `setKit NAME`, and the engine looked for an installed *sampled* kit of that name.
