@@ -58,10 +58,12 @@ export class RenderPlayer {
   /**
    * context/destination: the page's AudioContext and level node (Web Audio playback); module: the compiled
    * WebAssembly.Module; text and report: the program and its check; clock: the program's clock (render-model.js clockOf, the
-   * engine's: BeatscriptTimeline.clock()); cache: a RenderCache; volume: 0..1 for the <audio> element (which does not go
-   * through the page's level node); render: renderOnce (injected for tests).
+   * engine's: BeatscriptTimeline.clock()) when the page has it, else null: the render brings it (the Worker that rendered it
+   * checked the program, and its result carries the clock's data, which `clockFrom` rebuilds: the facade's clockFromData), so
+   * the page never checks the program on its own thread to play it; cache: a RenderCache; volume: 0..1 for the <audio> element
+   * (which does not go through the page's level node); render: renderOnce (injected for tests).
    */
-  constructor({ context, destination, module, text, report, clock, cache = null, volume = 1, onChange = () => {}, render = renderOnce, element = true }) {
+  constructor({ context, destination, module, text, report, clock = null, clockFrom = null, cache = null, volume = 1, onChange = () => {}, render = renderOnce, element = true }) {
     this.kind = 'render';
     this.ctx = context;
     this.dest = destination || (context && context.destination);
@@ -74,10 +76,12 @@ export class RenderPlayer {
     this.onChange = onChange;
     this.renderFn = render;
     this.element = element;
-    this.clock = clock; // the program's (the engine's tempo map)
-    this.plan = renderPlan(report, RENDER_LIMITS, clock);
-    this.loops = this.plan.loops; // the program loops itself: the runtime goes round with the audio
-    this.progress = { fraction: 0, bars: 0, totalBars: this.plan.bars };
+    this.clockFrom = clockFrom;
+    this.clock = null; // the program's (the engine's tempo map): given, or the render's
+    this.plan = null; // renderPlan on that clock
+    this.loops = false; // the program loops itself: the runtime goes round with the audio
+    if (clock) this._onClock(clock);
+    this.progress = { fraction: 0, bars: 0, totalBars: this.plan ? this.plan.bars : 0 };
     this.pb = null; // render-client.js playable
     this.rendered = null; // {seconds, frames, bars, ms, via, playback, cached}
     this.error = null;
@@ -121,6 +125,20 @@ export class RenderPlayer {
       if (this.stopped) return;
       if (this.cache && this.cid) this.cache.put(this.cid, r);
     }
+    if (!this.clock) {
+      // the render's clock: the engine's, from the data of the one the Worker checked the program for
+      let clock = null;
+      let why = 'the render brought none';
+      if (r.clockData && typeof this.clockFrom === 'function') {
+        try { clock = this.clockFrom(r.clockData); } catch (e) { why = (e && e.message) || String(e); }
+      } else if (r.clockData) why = 'this page cannot rebuild it';
+      if (!clock) {
+        this.error = new Error(`The render needs the program's clock, which this page could not have: ${why}.`);
+        this._emit();
+        throw this.error;
+      }
+      this._onClock(clock);
+    }
     this.progress = { fraction: 1, bars: r.bars, totalBars: r.bars };
     this.pb = await playable(r, { ctx: () => this.ctx, out: () => this.dest, element: this.element });
     if (this.stopped) { this.pb.release(); this.pb = null; return; }
@@ -131,6 +149,13 @@ export class RenderPlayer {
     this.rendered = { seconds: r.seconds, frames: r.frames, bars: r.bars, ms: r.ms, via, playback: this.pb.playback, cached, notes: r.notes || [] };
     if (play) await this.play();
     else { this.paused = true; this._emit(); }
+  }
+
+  /** The program's clock is here: the plan (one pass, its cut) is on it. */
+  _onClock(clock) {
+    this.clock = clock;
+    this.plan = renderPlan(this.report, RENDER_LIMITS, clock);
+    this.loops = this.plan.loops;
   }
 
   /** Start the rendered audio (after start({play: false})). A browser that wants a fresh gesture leaves it paused. */
@@ -164,7 +189,7 @@ export class RenderPlayer {
   }
 
   get duration() {
-    return this.rendered ? this.rendered.seconds : this.plan.seconds;
+    return this.rendered ? this.rendered.seconds : this.plan ? this.plan.seconds : 0;
   }
 
   /**

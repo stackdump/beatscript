@@ -9,7 +9,7 @@
 mod common;
 
 use common::{reformat, Rng};
-use djlive::view::{ruler_step, snap_bar, view, Clock, View, MAX_REPEATS, PLAYS_ON_BARS, RULER_MAX_STEP, RULER_MIN_PX, SCHEMA};
+use djlive::view::{ruler_step, snap_bar, view, Clock, View, CLOCK_SCHEMA, MAX_REPEATS, PLAYS_ON_BARS, RULER_MAX_STEP, RULER_MIN_PX, SCHEMA};
 
 /// The goldens: CC0 programs of this repo (a name, the file from the workspace root).
 const GOLDENS: [(&str, &str); 5] = [
@@ -538,4 +538,75 @@ fn every_programs_clock_agrees_with_check_and_its_view() {
         }
     }
     assert!(timed >= 10, "{timed} programs timed");
+}
+
+/// The clock's answers at a spread of bars and seconds (bars and seconds as bits, so "the same" is to the last digit).
+fn answers(c: &Clock, bars: u32) -> Vec<String> {
+    let mut out = Vec::new();
+    let end = f64::from(bars.max(16));
+    let secs = c.run_seconds(end * 2.0).max(1.0);
+    for i in 0..=200 {
+        let x = end * 2.0 * f64::from(i) / 200.0;
+        let t = secs * f64::from(i) / 200.0;
+        out.push(format!(
+            "{i}: {} {} {} {} {} {} {} {} {} {} {}",
+            c.seconds_at(x).to_bits(),
+            c.run_seconds(x).to_bits(),
+            c.bar_at(t).to_bits(),
+            c.run_bar(t).to_bits(),
+            c.run_beat(t).to_bits(),
+            c.bpm_at(t).to_bits(),
+            c.bars_in(t),
+            c.bars_for(t),
+            c.status_at(t, 0).to_json(),
+            c.status_at(t, bars / 2).to_json(),
+            c.tempo().map_or(0, f64::to_bits),
+        ));
+    }
+    for x in [-1.0, f64::NAN, f64::INFINITY, 1e12] {
+        out.push(format!("{} {} {} {}", c.seconds_at(x).to_bits(), c.bar_at(x).to_bits(), c.run_bar(x).to_bits(), c.bars_for(x)));
+    }
+    out
+}
+
+/// A clock built where it is not read (a Worker) is handed on as its data, and the clock that data rebuilds answers everything
+/// the same, to the bit, on every CC0 program and on each kind of tempo (a curve of each shape, a section's own tempo, a timed
+/// tempo, a song that loops, none): without the program, and without a check.
+#[test]
+fn a_clocks_data_rebuilds_the_same_clock() {
+    let mut progs = every_cc0_program();
+    for (i, shape) in ["", " exp", " log", " s-curve", " step 4"].iter().enumerate() {
+        progs.push((format!("curve{i}"), format!("tempo 100 -> 130 over 6 bars{shape}\nsection main 8 bars {{\n  deck A: kick x ~ x ~\n}}\narrange main\n")));
+    }
+    progs.push(("two-tempos".into(), TWO_TEMPOS.into()));
+    progs.push(("two-tempos-loop".into(), format!("{TWO_TEMPOS}loop\n")));
+    progs.push(("timed".into(), "tempo 120\nat bar 3 beat 2: tempo 90 -> 140 over 3/2 bar log\ndeck A: kick x ~ x ~\nend at bar 9\n".into()));
+    progs.push(("no-tempo".into(), "section main 8 bars {\n  deck A: kick x ~ x ~\n}\narrange main\n".into()));
+    progs.push(("plays-on".into(), "tempo 133\ndeck A: kick x ~ x ~\n".into()));
+    let mut moving = 0;
+    for (name, src) in progs {
+        let chk = djlive::check(&src);
+        let Some(c) = chk.compiled else { panic!("{name} does not check: {:?}", chk.diagnostics.iter().map(|d| d.message.clone()).collect::<Vec<_>>()) };
+        let k = Clock::of(&c);
+        let data = k.data();
+        assert!(data.starts_with(&format!("{{\"schema\":\"{CLOCK_SCHEMA}\",\"tempos\":[")), "{name}: {data}");
+        let back = Clock::from_data(&data).unwrap_or_else(|e| panic!("{name}: {e}\n{data}"));
+        assert_eq!(back.data(), data, "{name}: the data of the rebuilt clock is the same");
+        let bars = c.report_bars().unwrap_or(16);
+        assert_eq!(answers(&back, bars), answers(&k, bars), "{name}");
+        // its one tempo is the view's
+        let v = djlive::view::of(&c);
+        assert_eq!(k.tempo(), v.tempo, "{name}");
+        if v.tempo_changes {
+            moving += 1;
+        }
+    }
+    assert!(moving >= 8, "{moving} programs whose tempo moves");
+    // data that is not a clock's says so
+    for bad in ["", "{}", "[1]", r#"{"schema":"beatscript.timeline-view/1"}"#, r#"{"schema":"beatscript.clock/1","tempos":[{"at":"1/0","from":120,"to":120,"over":"0/1","shape":"linear"}],"song_bars":null,"loops":false,"sections":[]}"#, r#"{"schema":"beatscript.clock/1","tempos":[{"at":"0/1","from":120,"to":120,"over":"0/1","shape":"wobble"}],"song_bars":null,"loops":false,"sections":[]}"#, r#"{"schema":"beatscript.clock/1","tempos":[],"song_bars":2.5,"loops":false,"sections":[]}"#] {
+        assert!(Clock::from_data(bad).is_err(), "{bad}");
+    }
+    // the clock of a program that says no tempo: 120 a bar of 2 s, no one tempo, from data that names no tempo at all
+    let none = Clock::from_data(r#"{"schema":"beatscript.clock/1","tempos":[],"song_bars":8,"loops":false,"sections":[]}"#).unwrap();
+    assert_eq!((none.seconds_at(8.0), none.tempo(), none.bpm_at(3.0)), (16.0, None, 120.0));
 }

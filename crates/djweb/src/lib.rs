@@ -263,6 +263,36 @@ impl BeatscriptClock {
     pub fn status_at(&self, seconds: f64, bars: u32) -> String {
         self.clock.status_at(seconds, bars).to_json()
     }
+
+    /// The one tempo the song plays at (the view's `tempo`); none (undefined) when its tempo moves or it says no tempo.
+    pub fn tempo(&self) -> Option<f64> {
+        self.clock.tempo()
+    }
+
+    /// The clock's own data (`beatscript.clock/1` JSON, djlive::view::Clock::data): what a Worker that checked the program hands
+    /// the page, which rebuilds the clock from it (`BeatscriptClock.from_data`) without checking the program again.
+    pub fn data(&self) -> String {
+        self.clock.data()
+    }
+
+    /// The clock `data` says (`data()`'s, from this module or another instance of it, a Worker's): every answer the same, to the
+    /// bit, without the program or a check. Throws for data that is not a clock's.
+    pub fn from_data(data: &str) -> Result<BeatscriptClock, JsError> {
+        Self::of_data(data).map_err(|e| JsError::new(&e))
+    }
+}
+
+impl BeatscriptClock {
+    fn of_data(data: &str) -> Result<BeatscriptClock, String> {
+        djlive::view::Clock::from_data(data).map(|clock| BeatscriptClock { clock })
+    }
+}
+
+/// The beats in a bar, as the engine counts them (djlive's `BEATS_PER_BAR`): what a page that names the beat a place within a bar
+/// falls on counts in (the Timeline's words for a chip that fires within a bar), so it keeps no count of its own.
+#[wasm_bindgen]
+pub fn beatscript_beats_per_bar() -> f64 {
+    djlive::runtime::BEATS_PER_BAR
 }
 
 /// The bar ruler's label step at `px_per_bar` css px a bar: 1, 2, 4 ... bars (powers of two, up to 2^31), labels at least 32 px
@@ -561,6 +591,19 @@ mod tests {
         // one pass is 4 x 2 s + 4 x 4 s: the second pass starts at 24 s, at 120 again
         assert_eq!((k.run_seconds(8.0), k.run_bar(26.0), k.run_beat(26.0), k.bpm_at(26.0)), (24.0, 9.0, 36.0, 120.0));
         assert_eq!(k.status_at(12.0, 0), r#"{"song_bar":6,"section":"ballad","section_bar":2,"section_bars":4}"#);
+        // its data rebuilds it (a Worker's clock, handed to the page): the same answers, to the bit
+        let back = crate::BeatscriptClock::of_data(&k.data()).expect("a clock's data");
+        assert_eq!(back.data(), k.data());
+        for x in [0.0, 3.5, 4.0, 9.25, 12.0, 26.0, 30.0, -1.0, f64::NAN] {
+            assert_eq!((back.seconds_at(x).to_bits(), back.run_bar(x).to_bits(), back.run_beat(x).to_bits(), back.bpm_at(x).to_bits()), (k.seconds_at(x).to_bits(), k.run_bar(x).to_bits(), k.run_beat(x).to_bits(), k.bpm_at(x).to_bits()), "{x}");
+            assert_eq!((back.bars_in(x), back.bars_for(x), back.status_at(x, 0)), (k.bars_in(x), k.bars_for(x), k.status_at(x, 0)), "{x}");
+        }
+        // the tempo moves: no one tempo; a steady one is the view's
+        assert_eq!((k.tempo(), back.tempo()), (None, None));
+        let steady = crate::BeatscriptTimeline::of("tempo 126\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\narrange verse\n").unwrap().clock();
+        assert_eq!(steady.tempo(), Some(126.0));
+        assert!(crate::BeatscriptClock::of_data("{}").is_err());
+        assert_eq!(crate::beatscript_beats_per_bar(), 4.0);
     }
 
     /// Where a tap seeks a render to: the tempo map's seconds at the bar (4 beats a bar), a section's own tempo included; nothing

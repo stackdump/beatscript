@@ -25,7 +25,9 @@ export const RENDER_LIMITS = Object.freeze({ maxBars: 256, maxSeconds: 600 });
  *   runSeconds(bar), runBar(seconds), runBeat(seconds), bpmAt(seconds), barsFor(seconds)   the runtime's: a song that loops
  *                                                                                       goes round its tempo map each pass
  * statusAt answers the runtime's status words ({song_bar, section, section_bar, section_bars}, else {song_bar, song_bars}), the
- * song's bar held to `bars` (0: the song's). null for no clock.
+ * song's bar held to `bars` (0: the song's). tempo() is the one tempo the song plays at (the view's `tempo`), null when it moves
+ * or the program says none; data() is the clock's own data (`beatscript.clock/1`), which BeatscriptClock.from_data rebuilds it
+ * from (a Worker's clock: clock-client.js). null for no clock.
  */
 export function clockOf(raw) {
   if (!raw) return null;
@@ -40,6 +42,11 @@ export function clockOf(raw) {
     bpmAt: (seconds) => raw.bpm_at(seconds),
     barsFor: (seconds) => raw.bars_for(seconds),
     statusAt: (seconds, bars = 0) => JSON.parse(raw.status_at(seconds, Math.max(0, Math.floor(Number(bars) || 0)))),
+    tempo: () => {
+      const t = typeof raw.tempo === 'function' ? raw.tempo() : null;
+      return typeof t === 'number' && Number.isFinite(t) ? t : null;
+    },
+    data: () => (typeof raw.data === 'function' ? raw.data() : null),
     free() { if (raw.free) raw.free(); },
   };
 }

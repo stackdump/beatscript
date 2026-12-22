@@ -1957,7 +1957,14 @@ program's `BeatscriptClock` (djlive `view::Clock`), which outlives the Timeline:
 `bar_at(seconds)` (a time within 0.1 ms before a beat is on it) and `bars_in(seconds)`; the runtime's count, which goes round a song
 that loops, `run_seconds(bar)`, `run_bar(seconds)`, `run_beat(seconds)` (four beats a bar), `bpm_at(seconds)` and `bars_for(seconds)`
 (the whole bars a play of so many seconds takes); and `status_at(seconds, bars)`, the runtime's status words there (`song_bar`, and
-the section with its `section_bar` and `section_bars`, else `song_bars`). beatscript.app's Timeline draws this view; a tap on it seeks
+the section with its `section_bar` and `section_bars`, else `song_bars`); `tempo()`, the one tempo the song plays at (the view's
+`tempo`: none when it moves or the program names none). `data()` is the clock's own data, and `BeatscriptClock.from_data(data)`
+rebuilds the same clock from it, every answer the same to the bit, without a check:
+`{"schema":"beatscript.clock/1","tempos":[{"at","from","to","over","shape"}],"song_bars","loops","sections":[{"name","play","start","bars"}]}`
+(`at` and `over` exact fractions of a bar, `"n/d"`; `shape` a curve's name, `linear`, `exp`, `log`, `s-curve` or `step N`;
+`song_bars` null when the program plays on). beatscript.app checks a program in a Worker to take its clock this way, so pressing
+Play never checks it on the page's thread for the clock. `beatscript_beats_per_bar()` is the runtime's beats a bar (4).
+beatscript.app's Timeline draws this view; a tap on it seeks
 a render of the program (the Render source) to that second, and the render's length, the grid the render and the stream give the
 runtime, the header's bar, the time line and the queue's minutes are that clock's too: the page works out no tempo of its own. The engine and the stream cannot start from a bar, so there a tap says
 so, with a button for the Render source; a render holds at most 256 bars and 600 s, and a tap after that is refused, in words.

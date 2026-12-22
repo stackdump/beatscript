@@ -16,12 +16,16 @@ const MAX_AHEAD = 24; // seconds scheduled ahead of the clock before the reader 
 const START_DELAY = 0.06;
 
 export class StreamPlayer {
-  /** clock: the program's (render-model.js clockOf, the engine's: BeatscriptTimeline.clock()); none: no grid. */
+  /**
+   * clock: the program's (render-model.js clockOf, the engine's: BeatscriptTimeline.clock()); none: no grid until setClock
+   * brings it (the page has it made off its thread, clock-client.js: the sound does not wait for it).
+   */
   constructor({ context, destination, url, clock = null, fetchFn = (...a) => fetch(...a), onChange = () => {} }) {
     this.ctx = context;
     this.dest = destination || context.destination;
     this.url = url;
     this.clock = clock;
+    this.anchor = false; // the next grid is the run's bar 0 (a clock that came after the sound: setClock)
     this.fetchFn = fetchFn;
     this.onChange = onChange;
     this.wav = new WavStream();
@@ -40,6 +44,19 @@ export class StreamPlayer {
     this._pendingFrames = 0;
     this._abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
     this._lastState = '';
+  }
+
+  /**
+   * The program's clock, come while the stream already sounds (it was being made off the page's thread): from now on there is a
+   * grid. Its first is bar 0, then where the music is, so the runtime starts the program at its bar 0 and counts the bars to
+   * there (as a render's seek before its run had a grid): the first grid a run sees is its start, and that is not wherever the
+   * music has got to by now. A clock the player has already keeps it (the same program's).
+   */
+  setClock(clock) {
+    if (!clock || this.clock || this.stopped) return;
+    this.clock = clock;
+    this.anchor = true;
+    this.onChange('clock');
   }
 
   /** Echo BeatscriptRun's commands into the playing flags (virtual mode: the commands themselves are discarded). */
@@ -146,10 +163,15 @@ export class StreamPlayer {
    * The clock BeatscriptRun runs on: the engine's beat and tempo at the media seconds, on the program's clock (a tempo that
    * moves is where the music is, not the first tempo's bar). null without a clock, until the first sound and until
    * BeatscriptRun has played a deck (virtual mode): the runtime puts the program's bar 0 on the first grid it sees with a
-   * clock, so a grid before its `play` command would make every bar count one late.
+   * clock, so a grid before its `play` command would make every bar count one late. A clock that came late (setClock): bar 0
+   * first, then the music's place.
    */
   grid() {
     if (!this.clock || this.t0 == null || !(this.playing.A || this.playing.B)) return null;
+    if (this.anchor) {
+      this.anchor = false;
+      return { deck: 'A', beat: 0, bpm: this.clock.bpmAt(0), playing: { ...this.playing } };
+    }
     const t = this.mediaTime();
     return { deck: 'A', beat: this.clock.runBeat(t), bpm: this.clock.bpmAt(t), playing: { ...this.playing } };
   }

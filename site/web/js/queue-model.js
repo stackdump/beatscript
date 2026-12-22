@@ -162,7 +162,17 @@ export class UpNext {
    * clock, or a function that gives it (playBars).
    */
   startTrack(item, report, bar = 0, clock = null) {
-    this.track = { item: item || null, target: playBars(item, report, clock), startBar: bar, asked: false };
+    this.track = { item: item || null, report: report || null, target: playBars(item, report, clock), startBar: bar, asked: false };
+  }
+
+  /**
+   * The program's clock is here (the page had it made off its thread after the track started): an item of minutes is counted on
+   * it from now. Until it came that item played one pass of a looping program, or to the end of one that ends by itself.
+   */
+  clockReady(clock) {
+    const t = this.track;
+    if (!t || !clock || t.asked || !(t.item && t.item.minutes > 0) || t.item.bars > 0) return;
+    t.target = playBars(t.item, t.report, clock);
   }
 
   /** One frame: {bar, ended}. Advances when the play length is reached (on the bar line) or the program has ended. */

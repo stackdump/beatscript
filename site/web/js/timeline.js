@@ -164,7 +164,7 @@ export class TimelineView {
       let model = null;
       let json = null;
       if (tl) {
-        try { json = tl.json(); model = drawing(JSON.parse(json)); } catch (e) { err = e; model = null; }
+        try { json = tl.json(); model = drawing(JSON.parse(json), { beatsPerBar: this.app.beatscript && this.app.beatscript.beatsPerBar }); } catch (e) { err = e; model = null; }
       }
       if (model) {
         this.model = model;

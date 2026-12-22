@@ -31,10 +31,15 @@ function num(v, d = 0) {
   return typeof v === 'number' && Number.isFinite(v) ? v : d;
 }
 
-/** A place in bars from 0 as people read it: `bar 9`, or `bar 9 beat 3` within a bar. */
-function beatWords(at) {
+/**
+ * A place in bars from 0 as people read it: `bar 9`, or `bar 9 beat 3` within a bar, the beat counted in the engine's beats a
+ * bar (`beatsPerBar`: djweb beatscript_beats_per_bar, djlive::runtime::BEATS_PER_BAR). Without the engine's number it names the
+ * bar only: the page keeps no count of its own.
+ */
+function beatWords(at, beatsPerBar) {
   const bar = Math.floor(at);
-  const beat = Math.floor((at - bar) * 4 + 1e-9);
+  const per = typeof beatsPerBar === 'number' && Number.isFinite(beatsPerBar) && beatsPerBar > 0 ? beatsPerBar : null;
+  const beat = per ? Math.floor((at - bar) * per + 1e-9) : 0;
   return `bar ${human(bar)}${beat > 0 ? ` beat ${beat + 1}` : ''}`;
 }
 
@@ -52,9 +57,10 @@ const human = (bar) => {
  *   chip:  {label, call, at: [bar...], bars, title}
  * Each block and chip goes to its lane's row (the view lists them lane by lane); a lane the view does not list is drawn under its
  * id, not dropped. `bars` is the view's `extent` (at least 1): how far the drawing goes; `songBars` its `song_bars`, the song's
- * length (null when it plays on), and `seconds` its `seconds` (null when it plays on or has no tempo).
+ * length (null when it plays on), and `seconds` its `seconds` (null when it plays on or has no tempo). `beatsPerBar` is the
+ * engine's (the facade's beatsPerBar), what a chip's title counts the beat within a bar in; without it the title names the bar.
  */
-export function drawing(view) {
+export function drawing(view, { beatsPerBar = null } = {}) {
   if (!view || typeof view !== 'object' || !Array.isArray(view.lanes)) return null;
   const songBars = typeof view.song_bars === 'number' && Number.isFinite(view.song_bars) && view.song_bars > 0 ? view.song_bars : null;
   const bars = Math.max(1, num(view.extent, songBars || 0));
@@ -95,7 +101,7 @@ export function drawing(view) {
     const sub = at.some((x) => !Number.isInteger(x));
     laneFor(c.lane).chips.push({
       label, call: typeof c.call === 'string' ? c.call : '', at, bars: num(c.bars, 0), sub,
-      title: `${label} · ${beatWords(at[0])}${more}`,
+      title: `${label} · ${beatWords(at[0], beatsPerBar)}${more}`,
     });
   }
   return { bars, playsOn: view.plays_on === true, songBars, seconds, cid: typeof view.cid === 'string' ? view.cid : '', sections, lanes };

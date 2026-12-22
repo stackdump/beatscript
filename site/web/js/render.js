@@ -3,7 +3,7 @@
 //
 //   import { renderProgram } from './beatscript-render.js';
 //   const r = await renderProgram({ module, text, sampleRate: 44100, onProgress });
-//   // r: {left, right, sampleRate, frames, bars, bpm, seconds, loops, notes, cid, lead, ms}
+//   // r: {left, right, sampleRate, frames, bars, bpm, seconds, loops, notes, cid, lead, ms, clockData}
 //
 // How. createEngine is handed a context of our own: its audio node is the worklet's processor itself, constructed in
 // this realm (a Worker, the page or Node), joined to engine.js by a pair of in-process ports. The clock is the frames
@@ -17,7 +17,9 @@
 // The frames before the first deck starts (its net installing) are not kept: the render begins on the program's first
 // downbeat, and is exactly renderPlan's bars long (render-model.js: one pass; a looping song once; capped at 256 bars
 // and 600 s, as the site's /api/render), in seconds on the program's clock (the engine's tempo map, BeatscriptClock, as the
-// CLI's render is timed). The page plays the result on the same engine clock, its own (a Worker cannot hand one over).
+// CLI's render is timed). A Worker cannot hand a clock over, so the result carries the clock's own data (`clockData`,
+// BeatscriptClock.data()): the page rebuilds the same clock from it (BeatscriptClock.from_data) without checking the program on
+// its own thread, and plays the render on it.
 //
 // `module` is the compiled WebAssembly.Module of wasm/beatscript_bg.wasm. One render at a time in a realm (they share the
 // clock globals): a second waits for the first.
@@ -250,7 +252,7 @@ async function render({ module, text, sampleRate = 44100, limits = RENDER_LIMITS
       kept += n;
     }
     progress();
-    return { left, right, sampleRate, frames: total, bars: plan.bars, programBars: plan.programBars, bpm: plan.bpm, seconds: total / sampleRate, loops: plan.loops, cut: plan.cut, notes: plan.notes, cid: report.cid, sections: report.sections || [], lead, errors, ms: now() - t0 };
+    return { left, right, sampleRate, frames: total, bars: plan.bars, programBars: plan.programBars, bpm: plan.bpm, seconds: total / sampleRate, loops: plan.loops, cut: plan.cut, notes: plan.notes, cid: report.cid, sections: report.sections || [], lead, errors, ms: now() - t0, clockData: plan.clock.data() };
   } finally {
     try { if (engine) engine.dispose(); } catch { /* gone */ }
     // the processor's 'dispose' frees its Dj; deliver it, then nothing more

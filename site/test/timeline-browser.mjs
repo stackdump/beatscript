@@ -12,7 +12,9 @@
 // on a label or under the last lane does not; on the engine a tap says what would seek, with a Use render button. A song whose
 // tempo moves (examples/beatscript/tempo.beatscript, CC0): a tap on bar N reads bar N in the header and on the playhead, playing
 // and paused, and the render is as long as the check says. A program that uses a stored program's section (`use <cid>.drop`)
-// draws. A text that does not check clears the drawing and says why in words. Desktop has no rotate hint. A phone in landscape
+// draws. Stopped, the transport's tempo is the loaded program's (the engine's one tempo), none for one whose tempo moves, never
+// the last one that played. In Code view, Play builds no Timeline on the page's thread (the clock is made in a Worker) and the
+// render's playhead is the engine clock's bar. A text that does not check clears the drawing and says why in words. Desktop has no rotate hint. A phone in landscape
 // gets the full labels over thin lanes; in portrait a compact fallback with the "Rotate for timeline" hint; under a coarse
 // pointer the header's view switch and Follow are 44 px.
 // Screenshots: site/test/shots/timeline-*.png, and the header's view switch in view-switch-{desktop,phone}.png.
@@ -241,6 +243,55 @@ if (appeared) {
   const t = await tl();
   check(`a program that uses ${ex.cid.slice(0, 10)}….${ex.section} draws: sections ${JSON.stringify(t.sections)}, ${t.lanes.length} lanes, ${t.bars} bars, note "${t.note}"`, drew && t.note === '' && t.lanes.length > 0, JSON.stringify({ note: t.note }));
   await page.shot(path.join(SHOTS, 'timeline-uses-cid.png'));
+}
+
+// ---- 3e. stopped, the transport's tempo is the program loaded (the engine's one tempo), never the last one that played ----
+{
+  const bpm = () => page.eval(`document.getElementById('t-bpm').textContent`);
+  await page.eval(`${A}.loadExample('trance-138', { quiet: true })`, true);
+  await frame();
+  await page.click('#btn-play');
+  const heard = await page.waitFor(`${A}.isPlaying() && document.getElementById('t-bpm').textContent === '138 bpm'`, 15000).then(() => true, () => false);
+  check(`playing trance-138, the tempo is the runtime's ("${await bpm()}")`, heard);
+  await page.key('Escape');
+  await page.eval(`${A}.stop && ${A}.stop()`);
+  await page.waitFor('window.__timeline().playhead == null', 5000).catch(() => {});
+  const NINETY = '#! beatscript 2\n#! name: ninety\ntempo 90\ndeck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~\n';
+  await page.eval(`(()=>{ ${A}.setProgram(${JSON.stringify(NINETY)}, { name: 'ninety', quiet: true, keepHash: true }); return true })()`);
+  const ninety = await page.waitFor(`document.getElementById('t-bpm').textContent === '90 bpm'`, 8000).then(() => true, () => false);
+  check(`stopped, another program loaded: the tempo is its own ("${await bpm()}"), not the one that played`, ninety);
+  const MOVES = fs.readFileSync(path.join(here, '..', '..', 'examples', 'beatscript', 'tempo.beatscript'), 'utf8');
+  await page.eval(`(()=>{ ${A}.setProgram(${JSON.stringify(MOVES)}, { name: 'tempo', quiet: true, keepHash: true }); return true })()`);
+  await page.waitFor(`(()=>{ const a=${A}; return a.reportText === a.editor.text && (!a.clockFor || !!a.clockFor(a.reportText)) })()`, 8000).catch(() => {});
+  await frame();
+  const moves = await page.eval(`(()=>{ const a=${A}; return { shown: document.getElementById('t-bpm').textContent, tempo: a.clockFor && a.clockFor(a.reportText) ? a.clockFor(a.reportText).tempo() : 'no clock', view: window.__timeline() && window.__timeline().json && JSON.parse(window.__timeline().json).tempo } })()`);
+  check(`stopped, a program whose tempo moves: no one tempo, as the view says ("${moves.shown}", the engine's ${moves.tempo}, the view's ${moves.view})`, moves.shown === '' && moves.tempo === null && moves.view === null, JSON.stringify(moves));
+}
+
+// ---- 3f. Code view: pressing Play checks nothing on the page's thread (the clock is made in a Worker); the render plays on the engine's clock ----
+{
+  await page.click('#view-code');
+  await frame();
+  await page.eval(`(()=>{ const a=${A}, bs=a.beatscript; a.__tlBuilt = 0; if (!bs.__counted) { const f=bs.newTimeline; bs.newTimeline=(t)=>{ a.__tlBuilt++; return f(t); }; bs.__counted = true; } if (a.sourcePref !== 'render') a.setSourcePref('render'); return true })()`);
+  // two tempos (a section's own), a text this page has not drawn: no Timeline of it is kept
+  const TWO = '#! beatscript 2\n#! name: two tempos in code\ntempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~ | hihat ~ x ~ x\n}\narrange verse ballad\n';
+  await page.eval(`(()=>{ ${A}.setProgram(${JSON.stringify(TWO)}, { name: 'two tempos in code', quiet: true, keepHash: true }); return true })()`);
+  await frame();
+  const cleared = await page.eval(`${A}.__tlBuilt = 0`);
+  await page.click('#btn-play');
+  const playing = await page.waitFor(`(()=>{ const p=${A}.player; return !!(p && p.kind === 'render' && p.state === 'playing') })()`, 60000).then(() => true, () => false);
+  check('Code view: the render source plays the program', playing);
+  if (playing) {
+    await sleep(600);
+    const r = await page.eval(`(()=>{ const a=${A}, p=a.player; const t=p.mediaTime(); const built=a.__tlBuilt; const tl=a.beatscript.newTimeline(a.editor.text); try { const k=tl.clock(); return { built, clock: !!p.clock, t, mine: p.clock && p.clock.runBar(t), engine: k.runBar(t), at10: [p.clock && p.clock.runBar(10), k.runBar(10)], dur: [p.duration, k.runSeconds(8)] } } finally { tl.free() } })()`);
+    check(`Code view: Play built no Timeline on the page's thread (${r.built} built), and the render has the engine's clock`, cleared === 0 && r.built === 0 && r.clock, JSON.stringify(r));
+    check(`Code view: the render's playhead is the engine clock's bar (${r.mine && r.mine.toFixed(4)} at ${r.t.toFixed(2)} s; at 10 s ${r.at10.join(' = ')}; ${r.dur.join(' = ')} s long)`, r.mine === r.engine && r.at10[0] === r.at10[1] && r.at10[0] === 4.5 && Math.abs(r.dur[0] - r.dur[1]) < 0.01, JSON.stringify(r));
+  }
+  await page.key('Escape');
+  await page.eval(`${A}.stop && ${A}.stop()`);
+  await page.eval(`(()=>{ const a=${A}; if (a.sourcePref !== 'auto') a.setSourcePref(a.sourcePref); return true })()`);
+  await page.click('#view-timeline');
+  await page.waitFor('window.__timeline && window.__timeline().shown', 8000).catch(() => {});
 }
 
 // ---- 4. a text that does not check clears the drawing and says why, in words ----

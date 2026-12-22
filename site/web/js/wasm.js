@@ -46,6 +46,11 @@ export const FEATURES = Object.freeze({
    * line, a seek, the position line); without it the Timeline says to reload, a render is refused and the stream and the time
    * line keep no song position */
   newTimeline: ['BeatscriptTimeline', false],
+  /** a program's clock rebuilt from its data (BeatscriptClock.from_data: a Worker checked the program, clock-client.js); without it
+   * the page builds the clock on its own thread, as the Timeline does */
+  clockFromData: ['BeatscriptClock', false],
+  /** the beats in a bar, the engine's (what the Timeline's words for a beat within a bar count in); without it they name the bar */
+  beatsPerBar: ['beatscript_beats_per_bar', false],
 });
 
 /** Each export's name before the rename (btw -> beatscript): read when the new name is not there. */
@@ -128,6 +133,9 @@ export function makeFacade(mod, wasmUrl = null) {
   const snapBar = f('beatscript_snap_bar');
   const barSeconds = f('beatscript_bar_seconds');
   const Timeline = f('BeatscriptTimeline');
+  const Clock = f('BeatscriptClock');
+  const beatsPerBar = f('beatscript_beats_per_bar');
+  const bpb = beatsPerBar ? Number(beatsPerBar()) : NaN;
   const Run = f('BeatscriptRun');
   const Ls = f('BeatscriptLs');
   let lastText = null;
@@ -167,6 +175,14 @@ export function makeFacade(mod, wasmUrl = null) {
      * Throws `line:col: message` for a text that does not check; null when the module predates it (and in the mock).
      */
     newTimeline: Timeline ? (text) => wrapTimeline(new Timeline(text)) : null,
+    /**
+     * The program's clock from its data (`BeatscriptClock.data()`, `beatscript.clock/1`, as clock-worker.js posts it): the clock
+     * (render-model.js clockOf) whose every answer is the engine's, built without a check. Throws for data that is not a clock's;
+     * null when the module predates it.
+     */
+    clockFromData: Clock && typeof Clock.from_data === 'function' ? (data) => clockOf(Clock.from_data(data)) : null,
+    /** The beats in a bar, as the engine counts them; null when the module predates it. */
+    beatsPerBar: bpb > 0 ? bpb : null,
     /** [[start16, end16, class], ...] */
     highlight(text) {
       if (text === lastText) return lastSpans;

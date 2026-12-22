@@ -2912,6 +2912,257 @@ test('stream: the grid is the engine\'s clock at the media second: a section\'s 
   p.stop();
 });
 
+// ---- the clock off the page's thread (clock-client.js, clock-worker.js): Play never checks a program on the page's thread ----
+
+test('stream: a clock that comes after the sound (made off the page\'s thread) gives the grid then: bar 0 first, then where the music is', async () => {
+  const ctx = new FakeCtx();
+  const pieces = [wavHeader(), ...Array.from({ length: 12 }, (_, i) => pcm16(44100, 2, i + 1))];
+  const changes = [];
+  const p = new StreamPlayer({ context: ctx, url: '/x', fetchFn: fakeFetch(pieces), onChange: (s) => changes.push(s) });
+  await p.start();
+  await settle();
+  const t0 = ctx.starts[0].t;
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  ctx.currentTime = t0 + 3;
+  assert.equal(p.grid(), null, 'no clock yet: no grid, never a tempo of the page\'s own');
+  assert.equal(p.state, 'playing', 'the sound did not wait for the clock');
+  p.setClock(tempoClock(120));
+  assert.ok(changes.includes('clock'), 'the page is told (its transport shows the tempo then)');
+  ctx.currentTime = t0 + 5;
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [0, 120], 'the run\'s first grid is its bar 0 (a run takes the first beat it sees for its start)');
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [10, 120], 'then the music\'s place: the runtime counts the bars to it');
+  p.setClock(tempoClock(60));
+  assert.equal(p.grid().bpm, 120, 'a clock it has stays (the same program\'s)');
+  p.stop();
+  const q = new StreamPlayer({ context: ctx, url: '/x', fetchFn: fakeFetch(pieces) });
+  q.stop();
+  q.setClock(tempoClock(120));
+  assert.equal(q.clock, null, 'a stopped stream takes no clock');
+});
+
+test('stream: a late engine clock, rebuilt from its data, runs the runtime to the engine\'s bar at the media second', { skip: withWasm }, async () => {
+  const ctx = new FakeCtx();
+  const pieces = [wavHeader(), ...Array.from({ length: 12 }, (_, i) => pcm16(44100, 2, i + 1))];
+  const p = new StreamPlayer({ context: ctx, url: '/x', fetchFn: fakeFetch(pieces) });
+  await p.start();
+  await settle();
+  const t0 = ctx.starts[0].t;
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  const clock = facade.clockFromData(engineClock(TWO_TEMPOS).data());
+  p.setClock(clock);
+  ctx.currentTime = t0 + 10;
+  assert.equal(p.grid().beat, 0);
+  const g = p.grid();
+  assert.deepEqual([g.beat, g.bpm], [18, 60], 'the engine\'s clock: 16 beats at 120, then 2 at 60');
+  assert.equal(clock.runBar(p.mediaTime()), g.beat / 4, 'the playhead is the engine clock\'s runBar at the media second');
+  p.stop();
+});
+
+test('render source: no clock given, the render brings it (its result\'s clockData, rebuilt by the page): the plan, the grid and a bar\'s second are on it', async () => {
+  const ctx = fakeCtx();
+  const report = { cid: 'zL', tempo: 120, arranged: true, song_bars: 8, ok: true };
+  const asked = [];
+  const clockFrom = (d) => { asked.push(d); return tempoClock(120); };
+  const render = async () => ({ result: { ...fakeResult(8, 120), clockData: 'DATA' }, via: 'worker' });
+  const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, clockFrom, render, element: false });
+  assert.deepEqual([p.clock, p.plan, p.duration, p.state], [null, null, 0, 'rendering'], 'nothing is checked here to make a player');
+  await p.start();
+  assert.deepEqual(asked, ['DATA'], 'the clock is the render\'s own, from its data');
+  assert.deepEqual([p.plan.bars, p.plan.seconds, p.loops, p.secondsAt(4)], [8, 16, false, 8]);
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  p.grid();
+  ctx.currentTime = 3;
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [6, 120]);
+  p.stop();
+  // a render with no clock data (a worker from before it), or a page that cannot rebuild it: an error in words, nothing plays
+  const n = ctx.started.length;
+  const q = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report: { ...report, cid: 'zM' }, render: async () => ({ result: fakeResult(8, 120), via: 'worker' }), element: false });
+  await assert.rejects(q.start(), /needs the program's clock, which this page could not have: the render brought none/);
+  assert.equal(ctx.started.length, n);
+  // a clock given wins: the render's data is not asked for
+  const r = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report: { ...report, cid: 'zN' }, clock: tempoClock(120), clockFrom, render, element: false });
+  assert.equal(r.plan.seconds, 16);
+  await r.start();
+  assert.deepEqual(asked, ['DATA'], 'the given clock is kept');
+  r.stop();
+});
+
+test('render source: the render\'s clock data is the engine\'s clock: two tempos, rebuilt, give the engine\'s beat', { skip: withWasm }, async () => {
+  const ctx = fakeCtx();
+  const report = { ...facade.check(TWO_TEMPOS), cid: 'zTd' };
+  const result = { ...fakeResult(8, 120), seconds: 24, frames: 24000, left: new Float32Array(24000), right: new Float32Array(24000), clockData: engineClock(TWO_TEMPOS).data() };
+  const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: TWO_TEMPOS, report, clockFrom: facade.clockFromData, render: async () => ({ result, via: 'worker' }), element: false });
+  await p.start();
+  assert.equal(p.plan.seconds, 24);
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  p.grid();
+  ctx.currentTime = 10;
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [18, 60]);
+  assert.deepEqual([p.secondsAt(5), p.duration], [12, 24]);
+  p.stop();
+});
+
+test('the clock\'s data: the facade rebuilds the engine\'s clock from it (no check), every answer the same; tempo() and the beats a bar are the engine\'s', { skip: withWasm }, () => {
+  assert.equal(typeof facade.clockFromData, 'function');
+  assert.equal(facade.beatsPerBar, 4, 'djlive::runtime::BEATS_PER_BAR');
+  const texts = [TWO_TEMPOS, `${TWO_TEMPOS}loop\n`, 'tempo 126\ndeck A: kick x ~ x ~\n', 'tempo 100 -> 130 over 6 bars s-curve\ndeck A: kick x ~ x ~\nend at bar 12\n'];
+  for (const text of texts) {
+    const k = engineClock(text);
+    const d = k.data();
+    assert.match(d, /^\{"schema":"beatscript\.clock\/1",/);
+    const b = facade.clockFromData(d);
+    assert.equal(b.data(), d, 'the same data back');
+    for (let i = 0; i <= 60; i++) {
+      const s = i * 0.7;
+      const bar = i * 0.3;
+      assert.deepEqual([b.runBeat(s), b.bpmAt(s), b.barAt(s), b.runBar(s), b.barsIn(s), b.secondsAt(bar), b.runSeconds(bar), b.barsFor(s)], [k.runBeat(s), k.bpmAt(s), k.barAt(s), k.runBar(s), k.barsIn(s), k.secondsAt(bar), k.runSeconds(bar), k.barsFor(s)], `${text.split('\n')[0]} at ${s} s / bar ${bar}`);
+      assert.deepEqual(b.statusAt(s, 0), k.statusAt(s, 0));
+    }
+    assert.equal(b.tempo(), k.tempo());
+    assert.equal(k.tempo(), facade.newTimeline(text).view().tempo, 'tempo() is the view\'s tempo');
+  }
+  assert.equal(engineClock(TWO_TEMPOS).tempo(), null, 'a tempo that moves has no one tempo');
+  assert.equal(engineClock('tempo 126\ndeck A: kick x ~ x ~\n').tempo(), 126);
+  assert.throws(() => facade.clockFromData('{}'), /schema|clock/);
+  assert.throws(() => facade.clockFromData('not json'), /JSON/);
+});
+
+test('clock worker: it checks the text as the Timeline does, the programs it is told included, and posts the clock\'s data', { skip: withWasm }, async () => {
+  const posted = [];
+  const was = globalThis.self;
+  globalThis.self = { postMessage: (m) => posted.push(m) };
+  try {
+    await import(pathToFileURL(path.join(web, 'js', 'clock-worker.js')).href);
+    assert.deepEqual(posted.shift(), { type: 'ready' });
+    const module = new WebAssembly.Module(fs.readFileSync(path.join(web, 'wasm', 'beatscript_bg.wasm')));
+    self.onmessage({ data: { type: 'clock', id: 7, module, text: TWO_TEMPOS, known: [] } });
+    const done = posted.shift();
+    assert.deepEqual([done.type, done.id], ['done', 7]);
+    assert.equal(done.clock, engineClock(TWO_TEMPOS).data(), 'the Timeline\'s clock, byte for byte');
+    self.onmessage({ data: { type: 'clock', id: 8, module, text: 'tempo 120\ndeck A: kick x ~ ~ ~\n}', known: [] } });
+    const bad = posted.shift();
+    assert.deepEqual([bad.type, bad.id], ['failed', 8]);
+    assert.match(bad.error, /\d+:\d+/, 'the engine\'s words, where');
+  } finally {
+    globalThis.self = was;
+  }
+});
+
+/** A stand-in Worker: answers `clock` with `answer(text)` (data, or an Error), after `delay` ms. */
+function fakeClockWorker({ answer = (t) => `D:${t}`, delay = 0, ready = true } = {}) {
+  const w = { sent: [], terminated: false, onmessage: null, onerror: null };
+  w.postMessage = (m) => {
+    w.sent.push(m);
+    setTimeout(() => {
+      const a = answer(m.text);
+      w.onmessage({ data: a instanceof Error ? { type: 'failed', id: m.id, error: a.message } : { type: 'done', id: m.id, clock: a } });
+    }, delay);
+  };
+  w.terminate = () => { w.terminated = true; };
+  if (ready) setTimeout(() => w.onmessage && w.onmessage({ data: { type: 'ready' } }), 0);
+  return w;
+}
+
+test('clock source: a clock made in the Worker, rebuilt here from its data; asked once a text; have() never checks', async () => {
+  const { ClockSource } = await J('clock-client.js');
+  const w = fakeClockWorker({ answer: (t) => (t === 'bad' ? new Error('1:5: not a program') : `D:${t}`) });
+  const built = [];
+  const kept = [];
+  const known = [['zK', 'kick text']];
+  const cs = new ClockSource({ module: async () => 'MOD', fromData: (d) => ({ data: () => d }), known: () => known, build: (t) => built.push(t), onKeep: (t) => kept.push(t), spawn: () => w });
+  assert.equal(cs.have('a'), null);
+  const [c1, c2] = await Promise.all([cs.get('a'), cs.get('a')]);
+  assert.equal(c1, c2, 'one ask for one text');
+  assert.equal(c1.data(), 'D:a');
+  assert.deepEqual(w.sent.map((m) => [m.type, m.text, m.module, m.known]), [['clock', 'a', 'MOD', known]], 'the module and the programs the page knows go with it');
+  assert.equal(cs.have('a'), c1);
+  assert.deepEqual(kept, ['a'], 'the page is told when one is here');
+  assert.equal(await cs.get('bad'), null);
+  assert.equal(cs.error('bad'), '1:5: not a program');
+  assert.equal(await cs.get('bad'), null);
+  assert.equal(w.sent.length, 2, 'a text that did not check is not asked again while the page knows the same programs');
+  known.push(['zL', 'more']);
+  await cs.get('bad');
+  assert.equal(w.sent.length, 3, 'it is, once the page knows more');
+  assert.deepEqual(built, [], 'with a Worker, nothing is built on this thread');
+  cs.dispose();
+  assert.equal(w.terminated, true);
+});
+
+test('clock source: prefetch asks ahead, one waiting behind the one on its way, the newest; no Worker: get builds when idle, prefetch never', async () => {
+  const { ClockSource } = await J('clock-client.js');
+  const w = fakeClockWorker({ delay: 5 });
+  const cs = new ClockSource({ module: async () => 'MOD', fromData: (d) => ({ d }), spawn: () => w });
+  cs.prefetch('a');
+  await settle();
+  cs.prefetch('a');
+  cs.prefetch('b');
+  cs.prefetch('c');
+  cs.prefetch('d');
+  await settle();
+  await settle();
+  // 'a' was asked before the Worker was up; b and c were dropped for d while 'b'... only the newest waits
+  const asked = w.sent.map((m) => m.text);
+  assert.deepEqual(asked.filter((t) => t === 'a').length, 1);
+  assert.ok(asked.includes('d') && !asked.includes('c'), `the newest waits, the ones between are dropped: ${asked}`);
+  assert.equal(cs.have('d').d, 'D:d');
+  // no Worker: a get is built on this thread when the page is idle, a prefetch is not (it would check here)
+  const built = [];
+  const none = new ClockSource({ module: async () => 'MOD', fromData: (d) => d, build: (t) => { built.push(t); return { t }; }, spawn: () => null });
+  none.prefetch('x');
+  await settle();
+  assert.deepEqual(built, [], 'ahead: nothing checked here');
+  assert.deepEqual(await none.get('x'), { t: 'x' });
+  assert.deepEqual(built, ['x']);
+  // a module that cannot rebuild a clock (no BeatscriptClock.from_data): no Worker is started
+  let spawned = 0;
+  const old = new ClockSource({ module: async () => 'MOD', fromData: null, build: (t) => ({ t }), spawn: () => { spawned++; return w; } });
+  assert.deepEqual(await old.get('y'), { t: 'y' });
+  assert.equal(spawned, 0);
+  // a Worker that never says it is ready is let go, and the page builds here
+  const mute = fakeClockWorker({ ready: false });
+  const slow = new ClockSource({ module: async () => 'MOD', fromData: (d) => d, build: (t) => ({ t }), spawn: () => mute, readyMs: 20 });
+  assert.deepEqual(await slow.get('z'), { t: 'z' });
+  assert.equal(mute.terminated, true);
+});
+
+test('transport tempo: playing, the runtime\'s; stopped, the loaded program\'s one tempo (the engine\'s), none when it moves or before its clock, never what played before', () => {
+  const { transportTempo } = sourceModel;
+  const steady = { tempo: () => 126 };
+  const moving = { tempo: () => null };
+  assert.equal(transportTempo({ playing: true, grid: { bpm: 138 }, clock: steady }), 138);
+  assert.equal(transportTempo({ playing: true, grid: null, clock: steady }), null, 'no grid yet: no tempo, not a guess');
+  assert.equal(transportTempo({ playing: false, grid: { bpm: 138 }, clock: steady }), 126, 'stopped: the program loaded, not the grid that played');
+  assert.equal(transportTempo({ playing: false, grid: { bpm: 138 }, clock: moving }), null, 'a tempo that moves: none, as the view says');
+  assert.equal(transportTempo({ playing: false, clock: null }), null, 'its clock not here yet: none');
+  assert.equal(transportTempo(), null);
+});
+
+test('transport tempo: the engine\'s clock says it (one tempo, or none for one that moves)', { skip: withWasm }, () => {
+  const { transportTempo } = sourceModel;
+  assert.equal(transportTempo({ playing: false, grid: { bpm: 138 }, clock: engineClock('tempo 126\ndeck A: kick x ~ x ~\n') }), 126);
+  assert.equal(transportTempo({ playing: false, grid: { bpm: 138 }, clock: engineClock(TWO_TEMPOS) }), null);
+});
+
+test('up next: an item of minutes counts on the program\'s clock once it comes; one of bars, or one that has asked, keeps its length', () => {
+  const loop = { loops: true, song_bars: 24 };
+  const up = new Q.UpNext({ request: async () => ({}), play: async () => {} });
+  up.startTrack({ minutes: 1 }, loop, 0, null);
+  assert.equal(up.track.target, 24, 'no clock yet: one pass of the loop');
+  up.clockReady(tempoClock(120));
+  assert.equal(up.track.target, 30, '1 minute at 120 = 30 bars of 2 s');
+  up.startTrack({ bars: 8 }, loop, 0, null);
+  up.clockReady(tempoClock(120));
+  assert.equal(up.track.target, 8);
+  up.startTrack({ minutes: 1 }, loop, 0, null);
+  up.track.asked = true;
+  up.clockReady(tempoClock(120));
+  assert.equal(up.track.target, 24, 'it has asked for the next: the clock changes nothing');
+  up.startTrack(null, loop, 0, null);
+  up.clockReady(tempoClock(120));
+  assert.equal(up.track.target, 24);
+});
+
 test('source switch: render as a choice, remembered per browser; the stutter hint', () => {
   const pick = (o) => sourceModel.chooseSource({ engine: true, stream: true, render: true, trigger: 'eval', loops: false, ...o });
   assert.equal(pick({ pref: 'render' }), 'render');
@@ -3471,7 +3722,7 @@ test('rename: djweb exports only the new names, and each had an old one the faca
     assert.ok(now && names.includes(now), `${old} is ${now}, which djweb exports`);
   }
   // an export added after the rename has no old name (the legacy shim's tab predates it)
-  const AFTER_RENAME = ['beatscript_speech', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds', 'BeatscriptTimeline', 'BeatscriptClock'];
+  const AFTER_RENAME = ['beatscript_speech', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds', 'BeatscriptTimeline', 'BeatscriptClock', 'beatscript_beats_per_bar'];
   for (const n of names) assert.ok(LEGACY[n] || AFTER_RENAME.includes(n), `${n} has its old name in LEGACY`);
 });
 
@@ -3491,7 +3742,7 @@ test('wasm facade: every feature the page looks for is found in the module djweb
   // the module of the release before, under its old names: the same features
   // (less those added after the rename: an old module has no beatscript_speech, and the page plays without them; nor the
   // Timeline's view, and the Timeline says to reload)
-  const added = ['speech', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds', 'newTimeline'];
+  const added = ['speech', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds', 'newTimeline', 'clockFromData', 'beatsPerBar'];
   const old = Object.fromEntries(names.filter((n) => LEGACY[n]).map((n) => [LEGACY[n], stub[n]]));
   assert.deepEqual(featuresOf(old).found, f.found.filter((k) => !added.includes(k)));
   for (const k of added) assert.equal(FEATURES[k][1], false, `${k} is optional: a module from before it still loads`);
@@ -3688,11 +3939,13 @@ test('stage: ?record=1 is record mode exactly as before; ?view=stage is the same
   }
 });
 
-test('the notch at every width: each rule that pads the top bar, the header or the transport sideways keeps the safe area', () => {
+test('the notch at every width: each rule that pads the top bar, the header, the transport or the problems strip sideways keeps the safe area', () => {
   const css = fs.readFileSync(path.join(web, 'css', 'beatscript.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const seen = { base: 0, all: 0 };
+  const bars = ['.top', '.hdr', '.transport', '.pr-sum', '.pr-row', '.pr-fixes'];
+  const based = new Set();
   // every rule whose selector is the bar itself, in a media query or not; a base rule starts its line (the sheet indents nested ones)
-  for (const m of css.matchAll(/(^|[{};])([ \t]*)(\.top|\.hdr|\.transport)\s*\{([^}]*)\}/gm)) {
+  for (const m of css.matchAll(/(^|[{};])([ \t]*)(\.top|\.hdr|\.transport|\.pr-sum|\.pr-row|\.pr-fixes)\s*\{([^}]*)\}/gm)) {
     const base = m[1] === '' && m[2] === '';
     for (const d of m[4].split(';')) {
       const i = d.indexOf(':');
@@ -3700,12 +3953,13 @@ test('the notch at every width: each rule that pads the top bar, the header or t
       const v = d.slice(i + 1);
       if (!/^padding(-left|-right)?$/.test(k)) continue;
       seen.all++;
-      if (base) seen.base++;
+      if (base) { seen.base++; based.add(m[3]); }
       if (k !== 'padding-right') assert.match(v, /safe-area-inset-left/, `${m[3]} ${k}: ${v.trim()}`);
       if (k !== 'padding-left') assert.match(v, /safe-area-inset-right/, `${m[3]} ${k}: ${v.trim()}`);
     }
   }
-  assert.ok(seen.base >= 3, `the base rules of all three (outside any @media) pad for the notch: ${JSON.stringify(seen)}`);
+  // the problems strip is a full-width row under the code like the bars: its text and its fixes clear the notch too
+  assert.deepEqual(bars.filter((b) => !based.has(b)), [], `the base rules of each (outside any @media) pad for the notch: ${JSON.stringify(seen)}`);
   // and the bar clears the home indicator wherever it is padded
   for (const m of css.matchAll(/(^|[{}])\s*\.transport\s*\{([^}]*)\}/g)) if (/(^|;)\s*padding\s*:/.test(m[2])) assert.match(m[2], /padding:[^;]*safe-area-inset-bottom/);
 });
@@ -5079,7 +5333,11 @@ test('top-bar modes: generate and radio are one group with one active tab (compo
     const ch = mw.lanes[3].chips[0];
     assert.deepEqual([ch.sub, ch.at], [true, [8, 18.5]]);
     const x = fixture(); x.chips[0].at = [8.5, 9];
-    assert.equal(tm.drawing(x).lanes[3].chips[0].title, 'master: filter lp 800 · bar 9 beat 3 and 1 more');
+    assert.equal(tm.drawing(x, { beatsPerBar: 4 }).lanes[3].chips[0].title, 'master: filter lp 800 · bar 9 beat 3 and 1 more');
+    // the beats in a bar are the engine's (facade.beatsPerBar), never a count of the page's own: without it, the bar alone
+    assert.equal(tm.drawing(x).lanes[3].chips[0].title, 'master: filter lp 800 · bar 9 and 1 more');
+    assert.equal(tm.drawing(x, { beatsPerBar: 3 }).lanes[3].chips[0].title, 'master: filter lp 800 · bar 9 beat 2 and 1 more');
+    if (realWasm) assert.equal(tm.drawing(x, { beatsPerBar: facade.beatsPerBar }).lanes[3].chips[0].title, 'master: filter lp 800 · bar 9 beat 3 and 1 more');
   });
 
   test('timeline-model: a program that plays on is drawn in the engine\'s window (its extent); it has no length of its own', () => {

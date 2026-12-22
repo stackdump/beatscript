@@ -42,12 +42,17 @@ use djengine::json::{JsonObject, JsonValue};
 
 use crate::assets::AssetRights;
 use crate::compile::{check_with, Compiled};
+use crate::diag::Span;
 use crate::env::Env;
+use crate::rat::Rat;
 use crate::runtime::BEATS_PER_BAR;
-use crate::tempo::{TempoMap, DEFAULT_BPM};
+use crate::shape::Shape;
+use crate::tempo::{TempoEvent, TempoMap, DEFAULT_BPM};
 
 /// The view's schema: a change to its shape is a new number.
 pub const SCHEMA: &str = "beatscript.timeline-view/1";
+/// The schema of a [`Clock`]'s own data ([`Clock::data`]): a change to its shape is a new number.
+pub const CLOCK_SCHEMA: &str = "beatscript.clock/1";
 /// The window, in bars, a program that plays on with no end is drawn in when nothing it places says how far to draw.
 pub const PLAYS_ON_BARS: u32 = 16;
 /// Most bars one `every N` chip is drawn at (a long song with `every 1` would be hundreds of marks).
@@ -562,10 +567,107 @@ fn floor_bars(x: f64) -> u32 {
     x as u32
 }
 
+/// A rational number of bars as the clock's data says it: `n/d`, in lowest terms.
+fn rat_text(r: Rat) -> String {
+    format!("{}/{}", r.numer(), r.denom())
+}
+
+fn rat_of(v: Option<&JsonValue>, what: &str) -> Result<Rat, String> {
+    let s = v.and_then(JsonValue::as_str).ok_or_else(|| format!("the clock's data has no {what}"))?;
+    let (n, d) = s.split_once('/').ok_or_else(|| format!("the clock's {what} is not n/d: {s}"))?;
+    let (n, d) = (n.parse::<i64>().map_err(|_| format!("the clock's {what} is not n/d: {s}"))?, d.parse::<i64>().map_err(|_| format!("the clock's {what} is not n/d: {s}"))?);
+    Rat::new(n, d).map_err(|_| format!("the clock's {what} is not a number of bars: {s}"))
+}
+
+fn u32_of(v: Option<&JsonValue>, what: &str) -> Result<u32, String> {
+    let x = v.and_then(JsonValue::as_f64).ok_or_else(|| format!("the clock's data has no {what}"))?;
+    if x.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&x) {
+        Ok(x as u32)
+    } else {
+        Err(format!("the clock's {what} is not a whole number: {x}"))
+    }
+}
+
+fn f64_of(v: Option<&JsonValue>, what: &str) -> Result<f64, String> {
+    v.and_then(JsonValue::as_f64).filter(|x| x.is_finite()).ok_or_else(|| format!("the clock's data has no {what}"))
+}
+
 impl Clock {
     /// The clock of a compiled program: its tempo map, the song's length (`song_bars`), whether it loops and its sections.
     pub fn of(c: &Compiled) -> Clock {
         Clock { tempo: c.tempo_map().clone(), song_bars: c.report_bars().filter(|&b| b > 0), loops: c.looped, sections: sections(c) }
+    }
+
+    /// The one tempo the song plays at, from its first bar to its last: the view's `tempo` (`TempoMap::constant_bpm`). None when
+    /// the program says no tempo, or its tempo moves (the view's `tempo_changes`).
+    pub fn tempo(&self) -> Option<f64> {
+        self.tempo.constant_bpm()
+    }
+
+    /// The clock's own data as JSON ([`CLOCK_SCHEMA`]): the tempos of its tempo map, each where it begins (`at`, bars as `n/d`),
+    /// its first and last BPM (`from`, `to`), its ramp's length (`over`, bars as `n/d`, `0/1` for a plain tempo) and its shape;
+    /// the song's length (`song_bars`, `null` for a program that plays on), whether it loops, and its sections. What a host that
+    /// built the clock away from where it is read (a Worker) hands on; [`Clock::from_data`] rebuilds the same clock from it, every
+    /// answer the same to the bit, without the program or a check.
+    ///
+    /// ```text
+    /// {"schema":"beatscript.clock/1","tempos":[{"at","from","to","over","shape"}],"song_bars","loops","sections":[{"name","play","start","bars"}]}
+    /// ```
+    pub fn data(&self) -> String {
+        let tempos = self
+            .tempo
+            .events()
+            .iter()
+            .map(|e| {
+                JsonValue::Object(JsonObject::from_pairs([
+                    ("at", JsonValue::str(rat_text(e.at))),
+                    ("from", JsonValue::Number(e.from)),
+                    ("to", JsonValue::Number(e.to)),
+                    ("over", JsonValue::str(rat_text(e.over))),
+                    ("shape", JsonValue::str(e.shape.name())),
+                ]))
+            })
+            .collect();
+        let sections = self
+            .sections
+            .iter()
+            .map(|s| JsonValue::Object(JsonObject::from_pairs([("name", JsonValue::str(s.name.clone())), ("play", uint(s.play)), ("start", uint(s.start)), ("bars", uint(s.bars))])))
+            .collect();
+        JsonValue::Object(JsonObject::from_pairs([
+            ("schema", JsonValue::str(CLOCK_SCHEMA)),
+            ("tempos", JsonValue::Array(tempos)),
+            ("song_bars", self.song_bars.map_or(JsonValue::Null, uint)),
+            ("loops", JsonValue::Bool(self.loops)),
+            ("sections", JsonValue::Array(sections)),
+        ]))
+        .js_stringified()
+    }
+
+    /// The clock [`Clock::data`] gave: its tempo map built again from its tempos (so its seconds are the same, to the bit), the
+    /// song's length, whether it loops and its sections. An error, in words, for data that is not a clock's.
+    pub fn from_data(data: &str) -> Result<Clock, String> {
+        let v = JsonValue::parse(data).map_err(|e| format!("the clock's data is not JSON: {e}"))?;
+        if v.get("schema").and_then(JsonValue::as_str) != Some(CLOCK_SCHEMA) {
+            return Err(format!("the data is not a clock's ({CLOCK_SCHEMA})"));
+        }
+        let mut events = Vec::new();
+        for t in v.get("tempos").and_then(JsonValue::as_array).ok_or("the clock's data has no tempos")? {
+            let shape = t.get("shape").and_then(JsonValue::as_str).ok_or("a tempo of the clock's data has no shape")?;
+            let shape = Shape::from_name(shape).ok_or_else(|| format!("the clock's shape is none: {shape}"))?;
+            let (from, to) = (f64_of(t.get("from"), "tempo's from")?, f64_of(t.get("to"), "tempo's to")?);
+            events.push(TempoEvent::ramp(rat_of(t.get("at"), "tempo's at")?, from, to, rat_of(t.get("over"), "tempo's over")?, shape, Span::default()));
+        }
+        let song_bars = match v.get("song_bars") {
+            None | Some(JsonValue::Null) => None,
+            n => Some(u32_of(n, "song_bars")?),
+        };
+        let loops = v.get("loops").and_then(JsonValue::as_bool).ok_or("the clock's data has no loops")?;
+        let mut sections = Vec::new();
+        for s in v.get("sections").and_then(JsonValue::as_array).ok_or("the clock's data has no sections")? {
+            let name = s.get("name").and_then(JsonValue::as_str).ok_or("a section of the clock's data has no name")?.to_string();
+            sections.push(VSection { name, play: u32_of(s.get("play"), "section's play")?, start: u32_of(s.get("start"), "section's start")?, bars: u32_of(s.get("bars"), "section's bars")? });
+        }
+        Ok(Clock { tempo: TempoMap::new(events), song_bars, loops, sections })
     }
 
     /// One pass of a song that loops, in bars and in seconds; None for a program that does not go round.

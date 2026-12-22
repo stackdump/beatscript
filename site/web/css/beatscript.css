@@ -214,7 +214,7 @@ a.tb { text-decoration: none; color: inherit; }
 
 /* ---- problems ----------------------------------------------------------------------------------- */
 .problems { flex: none; background: var(--panel-2); border-top: 1px solid var(--line-2); }
-.pr-sum { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 6px 14px; font-size: 12.5px; color: var(--dim); min-height: 30px; }
+.pr-sum { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 6px max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left)); font-size: 12.5px; color: var(--dim); min-height: 30px; }
 .pr-sum:hover { background: rgba(255,255,255,.03); }
 .pr-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
 .pr-dot.error { background: var(--red); } .pr-dot.warn { background: var(--warn); }
@@ -222,7 +222,7 @@ a.tb { text-decoration: none; color: inherit; }
 .pr-chev { margin-left: auto; color: var(--faint); }
 .pr-sum[aria-expanded="true"] .pr-chev { transform: rotate(180deg); }
 .pr-list { list-style: none; margin: 0; padding: 0; max-height: 30vh; overflow: auto; border-top: 1px solid var(--line-2); }
-.pr-row { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #1b2340; padding: 8px 14px; font: 12.5px/1.45 var(--mono); }
+.pr-row { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #1b2340; padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); font: 12.5px/1.45 var(--mono); }
 .pr-row:hover, .pr-row.cur { background: rgba(255,255,255,.05); }
 .pr-row .pos { color: var(--link); margin-right: 8px; }
 .pr-row .sev-error { color: var(--red); } .pr-row .sev-warning { color: var(--warn); } .pr-row .sev-note { color: var(--warn); }
@@ -231,7 +231,7 @@ a.tb { text-decoration: none; color: inherit; }
 .pr-note { cursor: default; }
 .pr-row .more { display: block; color: var(--dim); padding-left: 3.4ch; }
 .pr-row .more.help { color: var(--amber); }
-.pr-fixes { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 14px 8px 3.4ch; border-bottom: 1px solid #1b2340; }
+.pr-fixes { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px max(14px, env(safe-area-inset-right)) 8px max(3.4ch, calc(env(safe-area-inset-left) + 3.4ch - 14px)); border-bottom: 1px solid #1b2340; }
 .pr-apply { font: 12px/1.3 var(--mono); color: var(--amber); background: none; border: 1px solid currentColor; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
 .pr-apply:hover, .pr-apply:focus-visible { background: rgba(255,255,255,.08); }
 
@@ -430,7 +430,7 @@ a.tb { text-decoration: none; color: inherit; }
   .problems:has(.pr-list[hidden]) { display: none; }
   .pr-sum { display: none; }
   .pr-list { max-height: 38vh; border-top: 1px solid var(--line-2); }
-  .pr-row { min-height: 44px; padding: 10px 14px; }
+  .pr-row { min-height: 44px; padding: 10px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); }
   .pr-apply { min-height: 44px; padding: 8px 14px; }
 
   .transport { flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 0; }

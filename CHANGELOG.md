@@ -3,6 +3,35 @@
 
 ## Unreleased
 
+### beatscript.app: Play makes no clock on the page's thread; the tempo shown stopped is the program's (2026-12-21)
+- **The clock is made in a Worker.** Pressing Play on the stream or a render built the program's Timeline (a full check of the
+  program) on the page's thread to take its clock: 4.2 s on examples/beatscript/deep-house-60.beatscript in Chromium, a
+  frozen page while the sound started. Now `clock-worker.js` checks the text as the Timeline does (the programs the page was
+  told included) after each check that passes, and hands back the clock's own data (`BeatscriptClock.data()`,
+  `beatscript.clock/1`: the tempo events, the song's length, whether it loops, the sections), which the page rebuilds with
+  `BeatscriptClock.from_data` (djlive `view::Clock::from_data`), every answer the same to the bit, without a check. A Timeline
+  the page already drew lends its clock. The sound starts at once: a stream whose clock is not here yet plays with no grid
+  (never a tempo of the page's own) and gets its song position when the clock comes (its first grid is bar 0, then where the
+  music is, so the runtime counts the bars to it); a render brings its clock (the render Worker checked the program, and its
+  result carries `clockData`). After that the playheads are the engine's clock (`clock.runBar(mediaTime)`), as before. The
+  engine's time line and the queue's "N minutes" take the same clock when it comes. A page with no Worker builds it as
+  before, once idle. The timeline view's JSON is unchanged, byte for byte.
+- **The tempo shown stopped is the loaded program's.** After another program was loaded while stopped (in the Timeline or
+  anywhere), the transport kept the last tempo that played. It now shows the loaded program's one tempo, the engine's
+  (`BeatscriptClock.tempo()`, the view's `tempo`), and nothing for a program whose tempo moves; playing, the runtime's.
+- **The beats in a bar are the engine's.** A chip's title (`bar 9 beat 3`) counts the beat in
+  `beatscript_beats_per_bar()` (djlive `runtime::BEATS_PER_BAR`), not a 4 of the page's own.
+- **The problems strip clears the notch** (`safe-area-inset-left/right`), as the top bar, the header and the transport do.
+- **The player package builds again**: `site/player/build.mjs` carries `speech-voices.js`, which the worklet imports.
+- Not changed: Play still checks the text on the page's thread (`runCheckNow`, 4.2 s on deep-house-60) and the runtime's
+  first `eval` and `service` run there too, as before this release; and the Timeline view still builds its Timeline on the
+  page's thread when it draws a program.
+- Tests: crates/djlive/tests/view.rs (a clock's data rebuilds the same clock for every example, curve and loop), crates/djweb
+  (`BeatscriptClock.from_data`, `tempo()`, `beatscript_beats_per_bar`), site/test/unit.mjs (the clock Worker, `ClockSource`, a
+  stream's late clock, a render's clock from its data, the transport's tempo, the queue's minutes on a late clock, the beat
+  count, the notch on the problems strip), site/test/timeline-browser.mjs (stopped, the tempo is the loaded program's; in Code
+  view Play builds no Timeline and the render's playhead is the engine clock's bar).
+
 ### beatscript.app: one clock, the engine's; the phone's header, the notch and a finger's targets (2026-12-21)
 - **The engine's clock (`BeatscriptClock`).** `BeatscriptTimeline.clock()` hands out the program's clock (djlive `view::Clock`):
   its tempo map both ways, the runtime's count round a song that loops, the grid's beat and tempo at a second, the bars a play of
