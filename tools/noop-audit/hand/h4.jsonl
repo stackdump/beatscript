@@ -1,0 +1,6 @@
+{"group": "prog", "id": "pad as shipped (108)", "text": "#! beatscript 2\ntempo 108\nkey am\ndeck B: harmony <i VI III VII> voice-lead\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "prog", "id": "pad len=4 (108)", "text": "#! beatscript 2\ntempo 108\nkey am\ndeck B: harmony <i VI III VII> voice-lead len=4\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "duck2", "id": "duck2/", "text": "#! beatscript 2\ntempo 100\ndeck B: kick x x x x\ndeck A: harmony [a3,c4,e4] inst=strings len=16\n\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "duck2", "id": "duck A under B.kick 12db", "text": "#! beatscript 2\ntempo 100\ndeck B: kick x x x x\ndeck A: harmony [a3,c4,e4] inst=strings len=16\nduck A under B.kick 12db\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "lfo2", "id": "lfo2/", "text": "#! beatscript 2\ntempo 100\ndeck A: melody a4 c5 e5 a5 inst=trance-lead\n\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "lfo2", "id": "deck A: delay lfo tri 1 bar center=0.5 depth=0.4", "text": "#! beatscript 2\ntempo 100\ndeck A: melody a4 c5 e5 a5 inst=trance-lead\ndeck A: delay lfo tri 1 bar center=0.5 depth=0.4\nend at bar 2\n", "page": true, "want": "differs"}

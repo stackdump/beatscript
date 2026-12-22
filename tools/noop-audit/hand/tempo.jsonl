@@ -1,0 +1,17 @@
+{"group": "tempo", "id": "120", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "119", "text": "#! beatscript 2\ntempo 119\ndeck B: harmony [a3,c4,e4] len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "121", "text": "#! beatscript 2\ntempo 121\ndeck B: harmony [a3,c4,e4] len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "124", "text": "#! beatscript 2\ntempo 124\ndeck B: harmony [a3,c4,e4] len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "60", "text": "#! beatscript 2\ntempo 60\ndeck B: harmony [a3,c4,e4] len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "90", "text": "#! beatscript 2\ntempo 90\ndeck B: harmony [a3,c4,e4] len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "140", "text": "#! beatscript 2\ntempo 140\ndeck B: harmony [a3,c4,e4] len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "240", "text": "#! beatscript 2\ntempo 240\ndeck B: harmony [a3,c4,e4] len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "60 len=1", "text": "#! beatscript 2\ntempo 60\ndeck B: harmony [a3,c4,e4] len=1\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "240 len=1", "text": "#! beatscript 2\ntempo 240\ndeck B: harmony [a3,c4,e4] len=1\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "60 len=4", "text": "#! beatscript 2\ntempo 60\ndeck B: harmony [a3,c4,e4] len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "tempo", "id": "240 len=4", "text": "#! beatscript 2\ntempo 240\ndeck B: harmony [a3,c4,e4] len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "deck", "id": "kick only", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x x x x\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "deck", "id": "kick and pad same deck", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x x x x | harmony [a3,c4,e4]\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "deck", "id": "kick A, pad B", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x x x x\ndeck B: harmony [a3,c4,e4]\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "deck", "id": "bass+pad B", "text": "#! beatscript 2\ntempo 120\ndeck B: bass a1 a1 c2 e2 | harmony [a3,c4,e4]\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "deck", "id": "bass B", "text": "#! beatscript 2\ntempo 120\ndeck B: bass a1 a1 c2 e2\nend at bar 2\n", "page": true, "want": "differs"}

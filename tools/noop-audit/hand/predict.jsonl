@@ -1,0 +1,8 @@
+{"group": "predict", "id": "160|harmony [a3,c4,e4] inst=pad", "text": "#! beatscript 2\ntempo 160\ndeck B: harmony [a3,c4,e4] inst=pad\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "predict", "id": "150|harmony [a3,c4,e4] inst=pad", "text": "#! beatscript 2\ntempo 150\ndeck B: harmony [a3,c4,e4] inst=pad\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "predict", "id": "90|melody a4 c5 e5 a5 inst=strings len=1", "text": "#! beatscript 2\ntempo 90\ndeck B: melody a4 c5 e5 a5 inst=strings len=1\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "predict", "id": "80|melody a4 c5 e5 a5 inst=strings len=1", "text": "#! beatscript 2\ntempo 80\ndeck B: melody a4 c5 e5 a5 inst=strings len=1\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "predict", "id": "96|melody a4 c5 e5 a5 inst=dark-pad len=2", "text": "#! beatscript 2\ntempo 96\ndeck B: melody a4 c5 e5 a5 inst=dark-pad len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "predict", "id": "110|melody a4 c5 e5 a5 inst=dark-pad len=2", "text": "#! beatscript 2\ntempo 110\ndeck B: melody a4 c5 e5 a5 inst=dark-pad len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "predict", "id": "100|melody a4 c5 e5 a5 inst=warm-pad len=8 decay=200", "text": "#! beatscript 2\ntempo 100\ndeck B: melody a4 c5 e5 a5 inst=warm-pad len=8 decay=200\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "predict", "id": "100|melody a4 c5 e5 a5 inst=warm-pad len=8 decay=400", "text": "#! beatscript 2\ntempo 100\ndeck B: melody a4 c5 e5 a5 inst=warm-pad len=8 decay=400\nend at bar 2\n", "page": true, "want": "differs"}

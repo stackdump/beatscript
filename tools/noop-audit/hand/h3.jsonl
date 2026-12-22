@@ -1,0 +1,31 @@
+{"group": "wh", "id": "wh/", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\n\nwheel play\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "wh", "id": "wheel load preset=music-box", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\nwheel load preset=music-box\nwheel play\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "wh", "id": "wheel load preset=nosuchpreset", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\nwheel load preset=nosuchpreset\nwheel play\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "wl", "id": "loaded", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\nwheel load preset=music-box\nwheel play\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "wl", "id": "wheel level db=-12", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\nwheel load preset=music-box\nwheel level db=-12\nwheel play\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "wl", "id": "wheel key root=C transpose=5", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\nwheel load preset=music-box\nwheel key root=C transpose=5\nwheel play\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "wl", "id": "wheel sequence notes=\"C E G B\"", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\nwheel load preset=music-box\nwheel sequence notes=\"C E G B\"\nwheel play\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "wl", "id": "wheel motor on=true speed=20", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\nwheel load preset=music-box\nwheel motor on=true speed=20\nwheel play\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "br", "id": "br/", "text": "#! beatscript 2\ntempo 100\ndeck A: snare x*4 | hihat x*8\ndeck A: resonator a3 1\n\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "br", "id": "bright 0.02", "text": "#! beatscript 2\ntempo 100\ndeck A: snare x*4 | hihat x*8\ndeck A: resonator a3 1\ndeck A: resonator bright 0.02\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "br", "id": "bright 0.98", "text": "#! beatscript 2\ntempo 100\ndeck A: snare x*4 | hihat x*8\ndeck A: resonator a3 1\ndeck A: resonator bright 0.98\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "brm", "id": "brm/", "text": "#! beatscript 2\ntempo 100\ndeck B: melody a3 c4 e4 a4 inst=big-saw\nmaster: resonator bell\nmaster: resonator a2 0.8\n\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "brm", "id": "bright 0.02", "text": "#! beatscript 2\ntempo 100\ndeck B: melody a3 c4 e4 a4 inst=big-saw\nmaster: resonator bell\nmaster: resonator a2 0.8\nmaster: resonator bright 0.02\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "brm", "id": "bright 0.98", "text": "#! beatscript 2\ntempo 100\ndeck B: melody a3 c4 e4 a4 inst=big-saw\nmaster: resonator bell\nmaster: resonator a2 0.8\nmaster: resonator bright 0.98\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "anch", "id": "anch/", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x x x x | bass a1 a1 c2 e2\nat bar 1: tempo 140\n\nend at bar 6\n", "page": true, "want": "differs"}
+{"group": "anch", "id": "at bar 2: macro tempo-anchor on A over 2 bars", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x x x x | bass a1 a1 c2 e2\nat bar 1: tempo 140\nat bar 2: macro tempo-anchor on A over 2 bars\nend at bar 6\n", "page": true, "want": "differs"}
+{"group": "solo", "id": "solo/", "text": "#! beatscript 2\ntempo 90\ndeck B: melody a4 c5 e5 a5 inst=trance-lead \nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "solo", "id": "gain=-6db", "text": "#! beatscript 2\ntempo 90\ndeck B: melody a4 c5 e5 a5 inst=trance-lead gain=-6db\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "solo", "id": "gain=+6db", "text": "#! beatscript 2\ntempo 90\ndeck B: melody a4 c5 e5 a5 inst=trance-lead gain=+6db\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "drums-only", "id": "drums-only/", "text": "#! beatscript 2\ntempo 100\ndeck B: snare ~ x ~ x | hihat x*8\n\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "drums-only", "id": "hard-left", "text": "#! beatscript 2\ntempo 100\ndeck B: snare ~ x ~ x | hihat x*8\nat bar 1: macro hard-left on B over 2 bars\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "drums-only", "id": "hard-right", "text": "#! beatscript 2\ntempo 100\ndeck B: snare ~ x ~ x | hihat x*8\nat bar 1: macro hard-right on B over 2 bars\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "drums-only", "id": "tighten", "text": "#! beatscript 2\ntempo 100\ndeck B: snare ~ x ~ x | hihat x*8\nat bar 1: macro tighten on B over 2 bars\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "subs", "id": "808-bass", "text": "#! beatscript 2\ntempo 90\ndeck B: bass a1 ~ e1 ~ inst=808-bass len=6\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "subs", "id": "sub-bass", "text": "#! beatscript 2\ntempo 90\ndeck B: bass a1 ~ e1 ~ inst=sub-bass len=6\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "subs", "id": "subdrop", "text": "#! beatscript 2\ntempo 90\ndeck B: bass a1 ~ e1 ~ inst=subdrop len=6\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "fm", "id": "drop-bass", "text": "#! beatscript 2\ntempo 90\ndeck B: bass a1 ~ e2 ~ inst=drop-bass len=6\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "fm", "id": "fm-bass", "text": "#! beatscript 2\ntempo 90\ndeck B: bass a1 ~ e2 ~ inst=fm-bass len=6\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "fm", "id": "bass", "text": "#! beatscript 2\ntempo 90\ndeck B: bass a1 ~ e2 ~ inst=bass len=6\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "plfo", "id": "crush B", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\ndeck B: melody a4 c5 e5 a5 inst=trance-lead\n\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "plfo", "id": "crush B lfo sine 1 bar center=0.5 depth=0.4", "text": "#! beatscript 2\ntempo 100\ndeck A: kick x ~ x ~ | snare ~ x ~ x\ndeck B: melody a4 c5 e5 a5 inst=trance-lead\ndeck B: crush lfo sine 1 bar center=0.5 depth=0.4\nend at bar 2\n", "page": true, "want": "differs"}

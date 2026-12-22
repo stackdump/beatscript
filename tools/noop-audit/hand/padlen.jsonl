@@ -1,0 +1,28 @@
+{"group": "am-pad", "id": "len=16", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=am-pad len=16\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "am-pad", "id": "len=1", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=am-pad len=1\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "am-pad", "id": "len=2", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=am-pad len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "am-pad", "id": "len=3", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=am-pad len=3\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "am-pad", "id": "len=4", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=am-pad len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "am-pad", "id": "len=8", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=am-pad len=8\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "warm-pad", "id": "len=16", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=warm-pad len=16\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "warm-pad", "id": "len=1", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=warm-pad len=1\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "warm-pad", "id": "len=2", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=warm-pad len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "warm-pad", "id": "len=3", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=warm-pad len=3\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "warm-pad", "id": "len=4", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=warm-pad len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "warm-pad", "id": "len=8", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=warm-pad len=8\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "dark-pad", "id": "len=16", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=dark-pad len=16\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "dark-pad", "id": "len=1", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=dark-pad len=1\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "dark-pad", "id": "len=2", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=dark-pad len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "dark-pad", "id": "len=3", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=dark-pad len=3\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "dark-pad", "id": "len=4", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=dark-pad len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "dark-pad", "id": "len=8", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=dark-pad len=8\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "strings", "id": "len=16", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=strings len=16\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "strings", "id": "len=1", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=strings len=1\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "strings", "id": "len=2", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=strings len=2\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "strings", "id": "len=3", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=strings len=3\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "strings", "id": "len=4", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=strings len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "strings", "id": "len=8", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=strings len=8\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "other", "id": "other/", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] \nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "other", "id": "decay=2000", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] decay=2000\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "other", "id": "len=2 vel=127", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] len=2 vel=127\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "other", "id": "[a3,c4,e4]*4", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4]*4\nend at bar 2\n", "page": true, "want": "differs"}
