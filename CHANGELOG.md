@@ -3,6 +3,19 @@
 
 ## Unreleased
 
+### Your audio: a file of your own plays in the browser, and stays there (2026-12-22)
+- **menu, your audio** (or a drop on the page) adds an audio file from the device. The page takes its SHA-256, decodes it, and shows its
+  name, its length and the `let NAME = audio "sha256:…"` line to insert. A program that names it plays it on its grid: `bpm`, `offset`,
+  cues, `at bar`, `for N bars`, rests and mixer lines (docs/beatscript/audio.md, "In the browser"). No new syntax.
+- The file never leaves the browser: it is kept in IndexedDB under its hash, with a remove button. No request carries it, its samples,
+  its name or its hash; site/test/local-audio-browser.mjs reads every request to say so.
+- A file that is missing is named, and the rest of the program plays. Decoded audio is capped (256 MB; 96 MB on a phone or tablet).
+- `check` no longer says that `deck file` and `deck seek` are not played in the browser; `stems` and `keylock` it still does.
+- **A program that names audio is private in the page even while it does not check.** "Play this on the phone" sent any text to the paired
+  phone, a private one too; it refuses one that names audio.
+- No syntax, canonical text, net or CID changes, and a program with no recording takes the path it took.
+- djrust: sample decks in the web module (`src/wasm/audio.rs`).
+
 ### Render version r4: every stored render is made again (2026-12-22)
 The server keeps a finished render by its CID and the render version, and the sound of many programs has changed (the next
 entries, and `kit=`), so the version moves: `r3` / `r3rs` to `r4` / `r4rs`, in the file names, the ETags and the page's URLs. A

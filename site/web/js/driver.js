@@ -6,6 +6,8 @@
 //   commands are discarded and `play` commands are echoed into its playing flags (virtual mode).
 // tick(now) is one pass: service, then marks and status. It is the only thing the frame loop calls.
 
+import { mayHaveAudio } from './audio-deck.js';
+
 export class EngineSource {
   constructor(engine) {
     this.kind = 'engine';
@@ -16,6 +18,17 @@ export class EngineSource {
   }
   handle(cmds) {
     if (cmds && cmds.length) this.engine.apply(cmds);
+  }
+  /** The program about to play, for the recordings it names (audio-deck.js): only a text that may name one is asked about. */
+  program(text, beatscript) {
+    if (!this.engine.audioProgram) return;
+    this.engine.audioProgram(beatscript && beatscript.audio && mayHaveAudio(text) ? beatscript.audio(text) : null);
+  }
+  /** After a pass, for a program with a recording: what the next bar line will ask, and the end of the program. */
+  after(run, marks) {
+    if (!this.engine.audioOn) return;
+    if (marks.ended) this.engine.audioEnd();
+    else if (run.ahead) this.engine.audioAhead(run.ahead());
   }
   stop() {
     // what the program set on the engine's own live units (the vocoder) is put back
@@ -99,6 +112,7 @@ export class Driver {
     }
     this.evalText = text;
     this.evalCid = res.cid || run.cid();
+    if (src.program) src.program(text, this.beatscript);
     this._st = null;
     return res;
   }
@@ -114,6 +128,7 @@ export class Driver {
     this.src = src;
     this.evalText = text;
     this.evalCid = (res && res.cid) || run.cid();
+    if (src.program) src.program(text, this.beatscript);
     this._st = null;
     // The same source played the run just stopped: its grid() is the last report from before the stop (both decks still
     // playing) until the engine reports again. A new run that sees that grid takes its decks for started and never sends its
@@ -134,6 +149,7 @@ export class Driver {
     const cmds = this.run.service(grid);
     this.src.handle(cmds);
     const marks = this.run.marks();
+    if (this.src.after) this.src.after(this.run, marks);
     this.last = { marks, status: this.statusFor(marks), grid, evalText: this.evalText };
     return this.last;
   }

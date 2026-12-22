@@ -238,6 +238,15 @@ impl Run {
         self.take_commands()
     }
 
+    /// What the next bar line will ask of the decks' recordings (`djlive::Live::deck_calls_ahead`): `{"bar": 8, "calls":
+    /// [{"op":"call","noun":"deck","params":{...}}, ...]}` or null. The same calls come from [`service`](Self::service) once
+    /// the line is crossed: a page with a recording to start gives them to its audio thread now, which starts it on the line.
+    pub fn ahead(&self) -> JsonValue {
+        let Some((bar, calls)) = self.live.deck_calls_ahead() else { return JsonValue::Null };
+        let calls = calls.into_iter().map(|c| obj([("op", "call".into()), ("noun", c.noun.into()), ("params", c.params)])).collect();
+        obj([("bar", JsonValue::int(bar)), ("calls", JsonValue::Array(calls))])
+    }
+
     fn take_commands(&mut self) -> JsonValue {
         JsonValue::Array(std::mem::take(&mut self.host.out))
     }
@@ -272,6 +281,10 @@ impl Run {
     pub fn service_str(&mut self, grid_json: &str) -> Result<String, String> {
         let g = GridIn::parse(grid_json)?;
         Ok(self.service(g.as_ref()).js_stringified())
+    }
+
+    pub fn ahead_str(&self) -> String {
+        self.ahead().js_stringified()
     }
 
     pub fn marks_str(&self) -> String {

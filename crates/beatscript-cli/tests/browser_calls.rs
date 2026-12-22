@@ -44,6 +44,16 @@ fn shape(op: &Op) -> JsonValue {
             }
             o(p)
         }
+        Op::Audio { deck, asset, seconds } => {
+            let mut p = vec![("type", "audio".into()), ("deck", deck.as_str().into())];
+            if let Some(a) = asset {
+                p.push(("asset", a.as_str().into()));
+            }
+            if let Some(s) = seconds {
+                p.push(("seconds", JsonValue::Number(*s)));
+            }
+            o(p)
+        }
         Op::Wheel { action, params } => o(vec![("type", "wheel".into()), ("action", action.as_str().into()), ("params", params.clone())]),
     }
 }
@@ -74,6 +84,14 @@ fn corpus() -> Vec<(String, JsonValue)> {
         ("deck", r#"{"action":"pause","deck":"B"}"#),
         ("deck", r#"{"action":"load","deck":"A","source":"techno:42"}"#),
         ("deck", r#"{"action":"play"}"#),
+        ("deck", r#"{"action":"file","deck":"A","asset":"sha256:00ff"}"#),
+        ("deck", r#"{"action":"file","deck":"A","path":"/x.wav"}"#),
+        ("deck", r#"{"action":"seek","deck":"B","seconds":86.077}"#),
+        ("deck", r#"{"action":"seek","deck":"B","seconds":"1.5"}"#),
+        ("deck", r#"{"action":"seek","deck":"B"}"#),
+        ("deck", r#"{"action":"tempo","deck":"A","bpm":128}"#),
+        ("deck", r#"{"action":"stems","deck":"A","asset":"sha256:00ff"}"#),
+        ("key", r#"{"action":"tempo","deck":"A","bpm":128}"#),
         ("inserts", r#"{"action":"on","target":"Master","effect":"filter","on":true}"#),
         ("inserts", r#"{"action":"on","target":"A","effect":"filter","on":false}"#),
         ("inserts", r#"{"action":"set","target":"Master","param":"filter.sweep","value":0.31}"#),

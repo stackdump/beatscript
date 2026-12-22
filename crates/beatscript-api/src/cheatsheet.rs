@@ -355,7 +355,7 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
             // (`sample` and `use restricted` are of a program that is never public: the page checks them, it cannot play them;
             // `use SOURCE as NAME` only names what a program can write in place, and BEATSCRIPT.md teaches it: the sheet is at its cap)
             // (the DJ tier's `cue` and `STEM` are the booth's, as its `[booth]` alternatives of `action` are: the closing note names them)
-            // (an audio value and the deck line that plays it are the booth's too: the browser has no sample deck)
+            // (an audio value and the deck line that plays it are never public either: docs/beatscript/audio.md teaches them)
             "MOVE" | "SPEC" | "import" | "sample" | "license" | "use" | "use_source" | "cue" | "STEM" | "play" | "stems" | "audio" | "secs" => continue,
             // (the audio row is the booth's, `row: clip NAME`: the browser has no loop row; a placed part and part mute play everywhere)
             // (and so are a spoken sample's `hits` on it, ext-say.md)

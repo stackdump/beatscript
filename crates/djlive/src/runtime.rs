@@ -822,6 +822,47 @@ impl Live {
         self.watch_fires();
     }
 
+    /// The `deck` calls due on the next bar line, and that bar: what a host whose player is a message away needs to know early, so
+    /// that a recording starts on the line and not when the page has heard that the line went by. A look, not a pass: nothing
+    /// fires, and the calls come again from [`service`](Self::service) when the line is crossed. None when nothing is due, when no
+    /// clock runs, and in the bar an edit is waiting to land (what is due then is the new program's to say).
+    pub fn deck_calls_ahead(&self) -> Option<(i64, Vec<Call>)> {
+        let run = self.running.as_ref()?;
+        if !self.anchored || self.staged.is_some() || run.landing.is_some() {
+            return None;
+        }
+        let l = self.line + 1;
+        let mut rel = l - run.clock0();
+        // a song that loops: the bar after its last is its first again, and its lines are to come again
+        let mut again = false;
+        if let (true, true, Some(total)) = (run.compiled.looped, run.compiled.arranged, run.compiled.song_bars()) {
+            if total > 0 && rel >= i64::from(total) && !run.compiled.flat_clock {
+                rel -= i64::from(total - run.compiled.loop_from.min(total));
+                again = true;
+            }
+        }
+        if run.compiled.end.is_some_and(|e| rel >= i64::from(e)) {
+            return None;
+        }
+        let calls: Vec<Call> = run
+            .items
+            .iter()
+            .filter(|it| match it.control.timing {
+                Timing::At(b) => rel == i64::from(b) && (again || !it.fired && l >= it.start_line),
+                // (a line with no time of its own is said again on the first bar of a lap)
+                Timing::Now => again,
+                _ => false,
+            })
+            .filter(|it| it.control.window.is_none_or(|(a, b)| rel >= i64::from(a) && rel < i64::from(b)))
+            .filter_map(|it| match &it.control.effect {
+                Effect::Calls(cs) => Some(cs.iter().filter(|c| c.noun == "deck").cloned()),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        (!calls.is_empty()).then_some((l, calls))
+    }
+
     /// Which hits have sounded since the last pass: the program's position (the published beat of the grid deck, the
     /// same clock everything here runs on) moved from `prev` to now, and every hit of the nets playing in between
     /// whose time fell in it is a firing. Nothing here touches the audio thread: the engine publishes where it is.

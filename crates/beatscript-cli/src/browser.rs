@@ -59,6 +59,9 @@ pub enum Op {
     Live { method: String, params: JsonValue, phrase: Option<(String, u32)> },
     /// A move for the page's `MoveScheduler` (here: the booth's scheduler plays the program's move lines).
     Move { action: String, kind: Option<String>, deck: Option<String>, bars: Option<u32>, cut: bool },
+    /// A recording from the listener's own device on a deck (js/local-audio.js): which (`file`), or the place in it (`seek`). The render
+    /// has no such file and refuses a program that names one before it gets here.
+    Audio { deck: String, asset: Option<String>, seconds: Option<f64> },
     /// A `wheel` call: the params as the line gave them, with its action.
     Wheel { action: String, params: JsonValue },
 }
@@ -195,6 +198,8 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
             Some(d @ ("A" | "B")) => match text(p, "action").as_deref() {
                 Some("play") => ops.push(Op::Play { deck: d.into(), on: true }),
                 Some("stop" | "pause") => ops.push(Op::Play { deck: d.into(), on: false }),
+                Some("file") if text(p, "asset").is_some_and(|a| a.starts_with("sha256:")) => ops.push(Op::Audio { deck: d.into(), asset: text(p, "asset"), seconds: None }),
+                Some("seek") if num(p.get("seconds")).is_finite() => ops.push(Op::Audio { deck: d.into(), asset: None, seconds: Some(num(p.get("seconds")).max(0.0)) }),
                 a => skipped.push(format!("deck {}", a.unwrap_or("undefined"))),
             },
             _ => skipped.push("deck without A or B".into()),
@@ -501,7 +506,7 @@ impl Browser {
 
     /// engine.js `post`: an op sent (a knob that has not moved is not sent again), and applied as the worklet applies it.
     fn post(&mut self, e: &mut Engine, op: &Op, dedupe: bool) {
-        if let Op::Move { .. } = op {
+        if let Op::Move { .. } | Op::Audio { .. } = op {
             return;
         }
         if dedupe {
@@ -526,7 +531,7 @@ impl Browser {
                     }
                     (key, params.canonical_js())
                 }
-                Op::Move { .. } | Op::Wheel { .. } => unreachable!("not posted"),
+                Op::Move { .. } | Op::Audio { .. } | Op::Wheel { .. } => unreachable!("not posted"),
             };
             if self.last.get(&key) == Some(&val) {
                 return;
@@ -566,7 +571,7 @@ impl Browser {
                     self.refused.push(format!("{method}: {w}"));
                 }
             }
-            Op::Move { .. } | Op::Wheel { .. } => {}
+            Op::Move { .. } | Op::Audio { .. } | Op::Wheel { .. } => {}
         }
     }
 

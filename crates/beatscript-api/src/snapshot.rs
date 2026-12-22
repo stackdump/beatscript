@@ -74,9 +74,15 @@ pub fn browser_plays(noun: &str, p: &JsonValue) -> Result<(), String> {
         }
         "deck" => match (deck_ok(s("deck")), s("action")) {
             (true, Some("play" | "stop" | "pause")) => Ok(()),
+            // a recording from this device (`deck A: NAME`, docs/beatscript/audio.md): one file, found by its hash, on the engine's
+            // sample deck (site/web/js/local-audio.js)
+            (true, Some("file")) if s("asset").is_some_and(|a| a.starts_with("sha256:")) => Ok(()),
+            (true, Some("seek")) if p.get("seconds").and_then(JsonValue::as_f64).is_some() => Ok(()),
+            (true, Some("stems" | "stem_select")) => Err("a set of stems (the browser plays one audio file on a deck: `let NAME = audio \"sha256:...\"`)".into()),
             (false, _) => Err("a deck other than A or B".into()),
-            (_, a) => Err(format!("`deck {}` (the browser plays, stops and pauses a deck)", a.unwrap_or("?"))),
+            (_, a) => Err(format!("`deck {}` (the browser plays, stops and pauses a deck, and plays a recording from a place in it)", a.unwrap_or("?"))),
         },
+        "key" if s("action") == Some("tempo") && deck_ok(s("deck")) => Err("a tempo that keeps the pitch (`keylock`): the browser plays the recording at the program's tempo and its pitch moves with it, as on a turntable".into()),
         "inserts" => {
             let target = s("target").unwrap_or("");
             let param = s("param").unwrap_or("");

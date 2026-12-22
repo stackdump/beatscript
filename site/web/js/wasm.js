@@ -33,6 +33,8 @@ export const FEATURES = Object.freeze({
   ls: ['BeatscriptLs', false],
   /** a program's spoken samples (`from say`); without it the page plays a program without them */
   speech: ['beatscript_speech', false],
+  /** the recordings a program names (`let NAME = audio "sha256:..."`); without it the page plays a program without them */
+  audio: ['beatscript_audio', false],
   /** the Timeline's view (djlive::view) */
   timelineView: ['beatscript_timeline_view', false],
   /** the Timeline's ruler step at a bar's width */
@@ -127,6 +129,7 @@ export function makeFacade(mod, wasmUrl = null) {
   const generate = f('beatscript_generate');
   const station = f('beatscript_station');
   const speech = f('beatscript_speech');
+  const audio = f('beatscript_audio');
   const highlight = f('beatscript_highlight');
   const timelineView = f('beatscript_timeline_view');
   const rulerStep = f('beatscript_ruler_step');
@@ -160,6 +163,8 @@ export function makeFacade(mod, wasmUrl = null) {
     station: station ? (req) => j(station(JSON.stringify(req || {}))) : null,
     /** A program's spoken samples, as JSON text ({ok, clips:[{name,text,voice,voice_id,voice_sha256,seed}]}); null when the module predates them. */
     speech: speech ? (text) => speech(text) : null,
+    /** The recordings a program names: {ok, tempo, files:[{name,kind,sha256,bpm,key,offset,keylock,license}]}; null when the module predates them. */
+    audio: audio ? (text) => j(audio(text)) : null,
     /** The Timeline's view of a program, as JSON text (`beatscript.timeline-view/1`, the bytes the booth embeds); throws `line:col: message` for a text that does not check. null when the module predates it (and in the mock). */
     timelineView: timelineView ? (text) => timelineView(text) : null,
     /** The ruler's label step (1, 2, 4 ... 64 bars) at `px` css px a bar. */
@@ -234,6 +239,8 @@ function wrapRun(raw) {
     marks: () => j(raw.marks()),
     status: () => j(raw.status()),
     cid: () => raw.running_cid() || null,
+    /** what the next bar line will ask of the decks' recordings ({bar, calls} or null), a bar early; null when the module predates it */
+    ahead: () => (typeof raw.ahead === 'function' ? j(raw.ahead()) : null),
     free() {
       if (raw.free) raw.free();
     },
