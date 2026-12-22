@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+### Render version r4: every stored render is made again (2026-12-22)
+The server keeps a finished render by its CID and the render version, and the sound of many programs has changed (the next
+entries, and `kit=`), so the version moves: `r3` / `r3rs` to `r4` / `r4rs`, in the file names, the ETags and the page's URLs. A
+program is rendered again the first time it is asked for. Files of `r3` stay on disk and are not served.
+
 ### `check` says when a deck names two kits (2026-12-22)
 - A deck has one drum kit, and the last one named is heard on all its drum parts. `check` now warns at each `kit=` (line:col) of a
   deck that is not the one heard, and names the one that is. Nothing else changes: the same programs check, with the same sound
