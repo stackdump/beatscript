@@ -87,7 +87,7 @@ impl Catalog for CatalogView {
     fn voices(&self) -> Vec<String> {
         let mut v: Vec<String> = djengine::wave::instruments::InstrumentTable::shared().names().into_iter().map(str::to_string).collect();
         v.extend(djengine::fx::formant::instrument_names().iter().map(|s| s.to_string()));
-        v.extend(djengine::gen::tables::BeatsTables::shared().stinger_instrument_set.iter().cloned());
+        v.extend(djengine::gen::tables::BeatsTables::shared().stinger_instrument_set.iter().filter(|s| *s != "unbound").cloned());
         v.sort();
         v.dedup();
         v

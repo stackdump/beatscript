@@ -989,13 +989,25 @@ pub fn check_report(src: &str, env: &Env) -> Check {
     check_mode(src, env, false)
 }
 
+/// A name the engine's tables hold for "no instrument": once listed among the voices, it never had a sound of its own.
+/// Accepted, with a warning, so a stored program that wrote it still checks.
+const NOT_A_VOICE: &str = "unbound";
+
 /// Where the host's engine cannot play a line's calls (Registry::plays), a warning at the line: capability-aware, so a
 /// program that checks is not silently different where it plays.
 fn capability_warnings(c: &Compiler, diags: &mut Vec<Diagnostic>) {
     let Some(reg) = c.env.registry else { return };
     let mut seen: std::collections::BTreeSet<(usize, String)> = std::collections::BTreeSet::new();
     for ctl in &c.controls {
-        let calls: Vec<(&str, &JsonValue)> = match ctl.effect.base() {
+        let effect = ctl.effect.base();
+        // what a duck and an lfo send (an lfo's call with its first value in it: a constant there is judged the same way)
+        let sent: Vec<Call> = match effect {
+            Effect::Duck(d) => vec![d.on_call(d.bpm.unwrap_or(120.0))],
+            Effect::Lfo(l) => l.prelude.iter().cloned().chain(std::iter::once(l.call_at(0.0))).collect(),
+            _ => Vec::new(),
+        };
+        let calls: Vec<(&str, &JsonValue)> = match effect {
+            Effect::Duck(_) | Effect::Lfo(_) => sent.iter().map(|x| (x.noun.as_str(), &x.params)).collect(),
             Effect::Calls(cs) => cs.iter().map(|x| (x.noun.as_str(), &x.params)).collect(),
             Effect::Ramp(r) => r.prelude.iter().map(|x| (x.noun.as_str(), &x.params)).chain(std::iter::once((r.noun.as_str(), &r.base))).collect(),
             _ => Vec::new(),
@@ -1006,6 +1018,8 @@ fn capability_warnings(c: &Compiler, diags: &mut Vec<Diagnostic>) {
                     // (a macro line plays in the offline render and listen: the booth has not got `effects fire` yet)
                     let help = if noun == "effects" && matches!(params.get("action").and_then(JsonValue::as_str), Some("fire" | "release")) {
                         "it checks, and `render` and `listen` play it; here the line does nothing"
+                    } else if matches!(effect, Effect::Duck(_) | Effect::Lfo(_)) {
+                        "it checks, and `render`, `listen` and the BeatScript app (the booth) play it; here the line does nothing"
                     } else {
                         "it checks, and plays in the BeatScript app (the booth); here the line does nothing"
                     };
@@ -2049,18 +2063,32 @@ impl<'a> Compiler<'a> {
         }
         let Some(cat) = self.env.catalog else { return true };
         let voices = cat.voices();
+        let fam = cat.families();
+        if drum {
+            // a drum part's sound is its kit: `inst=` names one too, and any other voice changes nothing
+            if cat.kits().iter().any(|k| k == name) {
+                return true;
+            }
+            if voices.iter().any(|v| v == name) || name == NOT_A_VOICE || fam.iter().any(|f| name.contains(f.as_str())) {
+                self.diags.push(
+                    Diagnostic::warning(w.span, format!("`{name}` is not a drum kit: on a drum part `inst=` does nothing with it, and the part plays its kit"))
+                        .help(format!("name a kit, `kit={}` (`btw instruments` lists them), or play the voice on a tonal part", pick(name, &cat.kits()))),
+                );
+                return true;
+            }
+        }
         if voices.iter().any(|v| v == name) {
             return true;
         }
-        let fam = cat.families();
+        if name == NOT_A_VOICE {
+            self.diags.push(Diagnostic::warning(w.span, format!("`{name}` is not a voice: it plays the engine's plain saw")).help("name a voice (`btw instruments` lists them), or leave `inst=` out for the part's own"));
+            return true;
+        }
         if let Some(f) = fam.iter().find(|f| name.contains(f.as_str())) {
             self.diags.push(
                 Diagnostic::warning(w.span, format!("`{name}` has no voice of its own: it plays the generic `{f}` family voice (a plain one)"))
                     .help(format!("a voice with a sound of its own: {} (`btw instruments` lists them all)", pick(name, &voices))),
             );
-            return true;
-        }
-        if drum && cat.kits().iter().any(|k| k == name) {
             return true;
         }
         let mut all = voices.clone();
@@ -2087,22 +2115,38 @@ impl<'a> Compiler<'a> {
         false
     }
 
-    /// `sound=own|synth|synth:NAME|inst:NAME|cat:...`: a role's sound option.
-    pub(crate) fn check_sound(&mut self, w: &Word) -> bool {
-        if self.env.catalog.is_none() {
-            return true;
-        }
+    /// `sound=own|synth|synth:NAME|inst:NAME|kit:NAME|cat:...`: a role's sound option. One that is well formed and changes
+    /// nothing on this part (a voice on a drum part, a kit or a sampled sound on a tonal one) is a warning.
+    pub(crate) fn check_sound(&mut self, w: &Word, drum: bool) -> bool {
+        let Some(cat) = self.env.catalog else { return true };
         let t = w.text.as_str();
         if matches!(t, "own" | "synth") {
             return true;
         }
         if let Some(name) = t.strip_prefix("synth:").or_else(|| t.strip_prefix("inst:")) {
-            return self.check_voice(&Word { text: name.to_string(), span: w.span }, false);
+            let said = self.diags.len();
+            let ok = self.check_voice(&Word { text: name.to_string(), span: w.span }, false);
+            if ok && drum {
+                self.diags.truncate(said);
+                self.diags.push(Diagnostic::warning(w.span, format!("`sound={t}` does nothing on a drum part: it plays its kit")).help("a drum part's sound is `kit=NAME` (`btw instruments` lists the kits)"));
+            }
+            return ok;
         }
-        if t.starts_with("cat:") || t.starts_with("sf:") || t.starts_with("kit:") {
+        if let Some(kit) = t.strip_prefix("kit:") {
+            let kits = cat.kits();
+            if !drum {
+                self.diags.push(Diagnostic::warning(w.span, format!("`sound={t}` does nothing on a tonal part: a kit is for kick, snare, hihat and clap")).help("a tonal part takes `inst=NAME`"));
+            } else if !kits.iter().any(|k| k == kit) {
+                self.diags.push(Diagnostic::warning(w.span, format!("`{kit}` is not a drum kit: the part keeps the kit it has")).help(format!("a kit the engine has: {} (`btw instruments` lists them all)", pick(kit, &kits))));
+            }
             return true;
         }
-        self.err(Diagnostic::error(w.span, format!("`{t}` is not a sound option")).expected(&["own", "synth", "synth:NAME", "inst:NAME", "cat:CATEGORY"]).found(format!("`{t}`")));
+        if t.starts_with("cat:") || t.starts_with("sf:") {
+            let instead = if drum { "`kit=NAME`" } else { "`inst=NAME`" };
+            self.diags.push(Diagnostic::warning(w.span, format!("`sound={t}` does nothing: it asks for a sampled sound, and BeatScript plays the engine's own voices")).help(format!("{instead} names one (`btw instruments` lists them all)")));
+            return true;
+        }
+        self.err(Diagnostic::error(w.span, format!("`{t}` is not a sound option")).expected(&["own", "synth", "synth:NAME", "inst:NAME", "kit:NAME"]).found(format!("`{t}`")));
         false
     }
 
@@ -2211,7 +2255,7 @@ impl<'a> Compiler<'a> {
                                 false
                             }
                             "kit" => self.check_kit(w),
-                            "sound" => self.check_sound(w),
+                            "sound" => self.check_sound(w, drum),
                             _ => {
                                 if w.text != "td3" {
                                     self.err(Diagnostic::error(w.span, format!("`{}` is not somewhere a part can be routed", w.text)).expected(&["td3"]).found(format!("`{}`", w.text)));

@@ -48,9 +48,9 @@ audio is the same up to when a call lands (the page acts within a 25 ms pass, th
 | `move filter_exit` / `echo_out` | MoveScheduler (a port of the booth's `Moves`): from the bar line after the arming one | the control net: a bar earlier (repro 22) | the booth's `Moves`: as the page |
 | `move loop_roll` / `bass_swap` / `phrase_sync do=cut` | MoveScheduler | the booth's `Moves` | the booth's `Moves` |
 | `move vocoder_handoff` | the vocoder swapped on the deck's phrase line | not played | the booth's `Moves` (vocoder swap) |
-| `delay`, `crush` on a deck, the filter's mix | ignored | the booth's inserts | the booth's inserts (the render plays more) |
+| `delay`, `crush` on a deck, the filter's mix (a value, a ramp or an lfo) | ignored; `check` warns | the booth's inserts | the booth's inserts (the render plays more) |
 | `macro` lines (`effects fire`/`release`) | played (djrust `live_op("effects")`, the DJ catalogue) | played (the same op) | played |
-| `duck` | ignored | played (the pump) | played (the render plays more) |
+| `duck` | ignored; `check` warns | played (the pump) | played (the render plays more) |
 | `phrase_sync` that steps a seed, `do trick`, `freeze`, a timed or performed vocal, `deck load/sync`, `queue`, `autodj`, `td3`, other nouns | ignored | not played | not played (named in the render's notes) |
 | a tempo curve or a section's own tempo | each section's net plays at its tempo; the `deck tempo` calls are ignored | the timeline at the opening tempo | the same: **a remaining gap** |
 

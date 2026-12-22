@@ -136,6 +136,10 @@ fn bool_word(t: &str) -> Option<bool> {
 /// cannot call them (R-11).
 const MOVES_THE_PROGRAM: [&str; 6] = ["eval", "stop", "load", "open", "replay", "perform"];
 
+/// The Wheel's instruments (`wheel load preset=NAME`): windwheel's built-in presets, which this crate does not depend on
+/// (beatscript-api's `wheel::preset_ids` is the engine's own list, and a test holds this one to it).
+pub const WHEEL_PRESETS: [&str; 9] = ["bowed-rope", "cmaj7-hoop", "drop-chimes", "hoop-looper", "marble-run", "music-box", "pendulum", "slide", "spring-bass"];
+
 /// The call (or ramp) a `do` line stands for.
 pub fn compile_do(d: &DoCall, env: &Env, src: &str, diags: &mut Vec<Diagnostic>, seg_end: Option<u32>) -> Option<Effect> {
     let noun_word = &d.noun;
@@ -355,6 +359,17 @@ pub fn compile_do(d: &DoCall, env: &Env, src: &str, diags: &mut Vec<Diagnostic>,
         base.remove(&field);
         let shape = d.shape.map_or(crate::shape::Shape::Linear, |(s, _)| s);
         return Some(Effect::Ramp(Ramp { prelude: Vec::new(), noun: canonical_noun, base: JsonValue::Object(base), field, from, to, bars, shape }));
+    }
+    if canonical_noun == "wheel" && verb.as_deref() == Some("load") {
+        if let Some(id) = o.get("preset").and_then(JsonValue::as_str).filter(|id| !WHEEL_PRESETS.contains(id)) {
+            let at = d.params.iter().find(|p| p.name.text == "preset").map(|p| p.value.span()).or_else(|| d.positional.first().map(|(_, sp)| *sp)).unwrap_or(noun_word.span);
+            let all: Vec<String> = WHEEL_PRESETS.iter().map(|s| s.to_string()).collect();
+            let near = suggest(id, &all, 1).first().map(|n| format!("did you mean `{n}`? ")).unwrap_or_default();
+            diags.push(
+                Diagnostic::warning(at, format!("the Wheel has no instrument `{id}`: nothing is loaded, and the wheel lines after it play what was loaded before (nothing, if this is the first)"))
+                    .help(format!("{near}the instruments: {}", WHEEL_PRESETS.join(", "))),
+            );
+        }
     }
     Some(Effect::Calls(vec![Call { noun: canonical_noun, params: JsonValue::Object(o) }]))
 }

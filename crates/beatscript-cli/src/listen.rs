@@ -1676,7 +1676,8 @@ mod tests {
 
     /// The mix (mix.rs) of first-beat, as numbers taken 2026-11-24 (it has no control lines, so how the render plays those
     /// does not move it): the master's loudness, true peak, dynamics, bands and stereo; the parts' bands and centroids; the
-    /// kick and the sub bass sharing 60-250 Hz all through; the pad 26 LU under the mix; the targets; and the warnings, in
+    /// kick and the sub bass sharing 60-250 Hz all through; the pad, which the engine left 26 LU under the mix until its short
+    /// notes were heard (djrust, 2026-12-22: the numbers with the pad in them are from then); the targets; and the warnings, in
     /// the order to fix them. The same text gives the same answer.
     #[test]
     fn mix_golden_numbers_of_first_beat() {
@@ -1691,10 +1692,10 @@ mod tests {
         near(&v, "master/plr_db", 11.8, 0.5); // 12.5 before the limiter, as the crest
         near(&v, "master/short_term_max_lufs", -12.2, 0.3);
         near(&v, "master/lra", 0.6, 0.5);
-        for (band, want) in [("sub", -24.1), ("low", -14.6), ("low_mid", -32.7), ("mid", -43.0), ("high_mid", -35.0), ("high", -33.9)] {
+        for (band, want) in [("sub", -24.1), ("low", -14.6), ("low_mid", -28.3), ("mid", -33.2), ("high_mid", -35.0), ("high", -33.9)] {
             near(&v, &format!("master/bands/{band}"), want, 1.0);
         }
-        near(&v, "master/centroid_hz", 231.0, 15.0);
+        near(&v, "master/centroid_hz", 242.0, 15.0);
         near(&v, "master/width", 0.0, 0.02);
         near(&v, "master/correlation", 1.0, 0.02);
         let kick = part(&v, "A", "kick");
@@ -1706,17 +1707,17 @@ mod tests {
         near(hat, "bands/high", -29.8, 1.0);
         near(part(&v, "A", "snare"), "centroid_hz", 1701.0, 60.0);
         near(part(&v, "B", "bass"), "bands/low", -16.3, 1.0);
-        near(part(&v, "B", "harmony"), "lufs", -38.7, 1.0);
+        near(part(&v, "B", "harmony"), "lufs", -17.1, 1.0);
         near(part(&v, "B", "harmony"), "width", 0.14, 0.05);
         let clashes = v.get("clashes").and_then(JsonValue::as_array).expect("clashes");
         assert_eq!(clashes.len(), 1, "{}", v.canonical_js());
         assert_eq!(clashes[0].get("parts").map(JsonValue::canonical_js).as_deref(), Some(r#"["B.bass","A.kick"]"#));
         assert_eq!(clashes[0].get("band").and_then(JsonValue::as_str), Some("low"));
         assert_eq!(clashes[0].get("bars").map(JsonValue::canonical_js).as_deref(), Some("[[1,8]]"));
-        near(&v, "targets/lufs_delta", 1.3, 0.3);
+        near(&v, "targets/lufs_delta", 1.2, 0.3);
         assert_eq!(at(&v, "targets/met").and_then(JsonValue::as_bool), Some(false));
         // (no `true_peak` warning: the master bus's limiter keeps it at the ceiling)
-        assert_eq!(ids(&v), ["clash:A.kick/B.bass:low", "buried:B.harmony", "loudness:high"], "{}", v.canonical_js());
+        assert_eq!(ids(&v), ["clash:A.kick/B.bass:low", "loudness:high"], "{}", v.canonical_js());
         let w = v.get("warnings").map(JsonValue::canonical_js).unwrap_or_default();
         assert!(w.contains("duck B under A.kick 6db") && w.contains("`master: level 0.87` gives the room back to the peaks"), "{w}");
         assert_eq!(without_ms(&listen(FIRST_BEAT, &lo).unwrap()), without_ms(&v), "the same text, the same answer");
@@ -1737,8 +1738,8 @@ mod tests {
         assert_eq!(c.get("introduced").map(JsonValue::canonical_js).as_deref(), Some("[]"), "{}", c.canonical_js());
         let bass = c.get("parts").and_then(JsonValue::as_array).and_then(|a| a.iter().find(|p| p.get("part").and_then(JsonValue::as_str) == Some("bass"))).cloned().expect("the bass moved");
         assert!(at(&bass, "bands/low").and_then(JsonValue::as_f64).is_some_and(|d| d < -0.5), "{}", c.canonical_js());
-        // the bass a little lower brings the master within 1 LU of the target too: that warning goes as well
-        assert!(c.get("summary").and_then(JsonValue::as_str).is_some_and(|s| s.ends_with("2 warnings fixed, 0 introduced, 1 kept")), "{}", c.canonical_js());
+        // the bass a little lower brings the master within 1 LU of the target too: that warning goes as well, and none is left
+        assert!(c.get("summary").and_then(JsonValue::as_str).is_some_and(|s| s.ends_with("2 warnings fixed, 0 introduced, 0 kept")), "{}", c.canonical_js());
         assert!(fixed.contains("LU over the streaming target"), "{}", c.canonical_js());
     }
 
@@ -1768,14 +1769,16 @@ mod tests {
     #[test]
     fn mix_golden_numbers_of_hand_dubstep_v4() {
         let v = listen(DUBSTEP_V4, &ListenOptions::default()).unwrap_or_else(|e| panic!("{e:?}"));
-        near(&v, "master/lufs", -15.8, 0.5);
-        near(&v, "master/true_peak_db", -0.8, 0.5);
-        near(&v, "master/lra", 10.9, 1.5);
-        near(&v, "master/short_term_max_lufs", -12.2, 0.5);
-        for (band, want) in [("sub", -27.8), ("low", -22.0), ("low_mid", -24.2), ("mid", -25.8), ("high_mid", -35.5), ("high", -44.3)] {
+        // (its warm-pad chords are heard since djrust 2026-12-22: it was -15.8, and the loudness warning with it)
+        near(&v, "master/lufs", -14.0, 0.5);
+        near(&v, "master/true_peak_db", -0.9, 0.5);
+        near(&v, "master/lra", 9.9, 1.5);
+        near(&v, "master/short_term_max_lufs", -11.8, 0.5);
+        for (band, want) in [("sub", -27.8), ("low", -20.0), ("low_mid", -22.1), ("mid", -24.8), ("high_mid", -35.7), ("high", -44.3)] {
             near(&v, &format!("master/bands/{band}"), want, 1.5);
         }
-        near(&v, "master/centroid_hz", 377.0, 40.0);
+        near(&v, "master/centroid_hz", 345.0, 40.0);
+        near(part(&v, "B", "harmony"), "lufs", -16.9, 1.0);
         let bass = part(&v, "A", "bass");
         near(bass, "bands/sub", -21.1, 1.5);
         near(bass, "centroid_hz", 76.0, 10.0);
@@ -1788,10 +1791,11 @@ mod tests {
         assert_eq!(first.get("parts").map(JsonValue::canonical_js).as_deref(), Some(r#"["A.bass","A.kick"]"#), "{}", v.canonical_js());
         assert_eq!(first.get("band").and_then(JsonValue::as_str), Some("sub"));
         let ids = ids(&v);
-        // the master bus's limiter keeps its true peak under the ceiling (2026-12-13), so the loudness is said last, and alone
+        // the loudness meets the target; the master bus's limiter holds the peaks to within a tenth of a dB of the ceiling
+        // (-0.9 dBTP measured), which is all that is left to say
         assert_eq!(ids.first().map(String::as_str), Some("clash:A.bass/A.kick:sub"), "{ids:?}");
-        assert!(!ids.iter().any(|i| i == "true_peak"), "{ids:?}");
-        assert_eq!(ids.last().map(String::as_str), Some("loudness:low"), "{ids:?}");
+        assert!(!ids.iter().any(|i| i.starts_with("loudness") || i.starts_with("buried")), "{ids:?}");
+        near(&v, "targets/lufs_delta", 0.0, 0.5);
         let w = v.get("warnings").map(JsonValue::canonical_js).unwrap_or_default();
         assert!(w.contains("put the bass on a deck of its own and `duck` it under A.kick"), "{w}");
     }

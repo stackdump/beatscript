@@ -33,6 +33,12 @@ const FADE_S: f64 = 0.010;
 /// The most the booth's feeder renders at once (djhost::wheel `CHUNK`): the voice's block here.
 pub const BLOCK: usize = 256;
 
+/// The instruments a `wheel load preset=NAME` may name, as the voice has them (djlive's `WHEEL_PRESETS` is this list,
+/// for the check; beatscript-cli's tests/silent_noops.rs holds the two together).
+pub fn preset_ids() -> Vec<&'static str> {
+    windwheel::presets::PRESETS.iter().map(|(id, _)| *id).collect()
+}
+
 // ---- the voicing (djhost::wheel::Voicing, the same numbers) ----
 
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -26,6 +26,19 @@ pub const TABLE_PATH: &str = "crates/beatscript-api/src/voice_levels.rs";
 /// How far (dB) a measured level may be from the table's before `--check` fails.
 pub const TOLERANCE_DB: f64 = 0.75;
 
+/// Where the engine now plays a voice away from the table, and where it plays it. The table is seeded@7's: a program that
+/// says `gen@7` is expanded with those numbers, so they never move under it. A row here is checked like the table's; the
+/// next generator version takes a table measured again, and empties this.
+///
+/// - `strings` as a lead (djrust, 2026-12-22): a one-step note is as short as the voice's attack, which left it nearly
+///   silent; it is heard now, and the hook is 1 dB louder.
+const MOVED: &[VoiceLevel] = &[VoiceLevel { role: "lead", voice: "strings", lo: -36.4, hi: -30.4, alt: -30.2 }];
+
+/// The levels the engine is held to: the table with [`MOVED`] over it.
+fn expected() -> Vec<VoiceLevel> {
+    LEVELS.iter().map(|l| *MOVED.iter().find(|m| m.role == l.role && m.voice == l.voice).unwrap_or(l)).collect()
+}
+
 /// The velocity a role is probed at (the higher of its two: its working velocity).
 pub fn probe_vel(role: &str) -> i64 {
     PROBE_VEL.iter().find(|(r, _)| *r == role).map_or(24, |(_, v)| *v)
@@ -194,7 +207,7 @@ pub fn main(args: Vec<String>) -> i32 {
         return 0;
     }
     if check {
-        let d = drift(&rows, LEVELS, tol);
+        let d = drift(&rows, &expected(), tol);
         if d.is_empty() {
             println!("voice levels: {} (role, voice) pairs within {tol} dB of the table ({PROBE})", rows.len());
             return 0;
@@ -221,7 +234,7 @@ mod tests {
     #[test]
     fn voice_levels_match_the_table() {
         let rows = measure_all().unwrap();
-        let d = drift(&rows, LEVELS, TOLERANCE_DB);
+        let d = drift(&rows, &expected(), TOLERANCE_DB);
         assert!(d.is_empty(), "voice levels drifted from {TABLE_PATH}; regenerate with `beatscript voice-levels --write {TABLE_PATH}`:\n{}", d.join("\n"));
     }
 

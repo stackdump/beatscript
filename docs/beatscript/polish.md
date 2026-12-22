@@ -34,33 +34,31 @@ The `first-beat` example (eight bars: a kick, snare and hats on deck A, a sub ba
 trimmed:
 
 ```json
-{"master": {"lufs": -12.7, "true_peak_db": -0.2, "crest_db": 13.8, "plr_db": 12.5, "lra": 0.6,
-            "bands": {"sub": -24.1, "low": -14.6, "low_mid": -32.7, "mid": -43, "high_mid": -35, "high": -33.9},
-            "centroid_hz": 231, "width": 0, "correlation": 1},
+{"master": {"lufs": -12.8, "true_peak_db": -1, "crest_db": 13.1, "plr_db": 11.8, "lra": 0.7,
+            "bands": {"sub": -24.1, "low": -14.9, "low_mid": -28.4, "mid": -33.5, "high_mid": -35, "high": -33.9},
+            "centroid_hz": 246, "width": 0.01, "correlation": 0.99},
  "clashes": [{"parts": ["B.bass", "A.kick"], "band": "low", "hz": "60-250 Hz", "bars": [[1, 8]], "overlap": 0.54, "gap_db": 1.9}],
- "targets": {"name": "streaming", "lufs": -14, "true_peak_db": -1, "lufs_delta": 1.3, "true_peak_delta": 0.8, "met": false},
+ "targets": {"name": "streaming", "lufs": -14, "true_peak_db": -1, "lufs_delta": 1.2, "true_peak_delta": 0, "met": false},
  "warnings": [
    "deck B bass and deck A kick clash at 60-250 Hz (low) in bars 1-8: `duck B under A.kick 6db`, or `mix { B eq low -6 }` (on all of deck B)",
-   "deck B harmony is 26 LU under the mix and barely heard: raise its `vel=`",
-   "the master's true peak is -0.2 dBTP, over the streaming ceiling of -1 dBTP: take 1.3 dB off (`master: level 0.86`), which also brings it to the target",
-   "the master is -12.7 LUFS, 1.3 LU over the streaming target of -14 LUFS, which turns it down by as much: the true peak's `master: level 0.86` fixes both"],
- "warning_ids": ["clash:A.kick/B.bass:low", "buried:B.harmony", "true_peak", "loudness:high"]}
+   "the master is -12.8 LUFS, 1.2 LU over the streaming target of -14 LUFS, which turns it down by as much: `master: level 0.87` gives the room back to the peaks"],
+ "warning_ids": ["clash:A.kick/B.bass:low", "loudness:high"]}
 ```
 
 Nothing is silent and nothing clips, so the clash is first. Add `duck B under A.kick 6db` and listen with `compare` set to
 the first version:
 
 ```json
-{"compare": {"summary": "master -12.7 -> -13.1 LUFS (-0.4); true peak -0.2 -> -0.3 dBTP; 2 warnings fixed, 0 introduced, 2 kept",
-             "parts": [{"deck": "B", "part": "bass", "lufs": -0.6, "bands": {"sub": -2.7, "low": -0.6}}],
+{"compare": {"summary": "master -12.8 -> -13.1 LUFS (-0.3); true peak -1 -> -1.1 dBTP; 2 warnings fixed, 0 introduced, 0 kept",
+             "parts": [{"deck": "B", "part": "bass", "lufs": -0.6, "bands": {"sub": -2.6, "low": -0.6}}],
              "fixed": ["deck B bass and deck A kick clash at 60-250 Hz (low) in bars 1-8: ...",
-                       "the master is -12.7 LUFS, 1.3 LU over the streaming target of -14 LUFS, ..."],
+                       "the master is -12.8 LUFS, 1.2 LU over the streaming target of -14 LUFS, ..."],
              "introduced": []}}
 ```
 
-The duck cleared the clash, and taking the bass down on every kick brought the master within a LU of the target too.
-Next come the pad (raise its `vel=`), then the true peak (`master: level`, last, because every change before it moves
-the peaks), each with a listen and a compare.
+The duck cleared the clash, and taking the bass down on every kick brought the master within a LU of the target too, so
+nothing is left to fix. When a loudness or true-peak warning does stay, fix it last (`master: level`): every change before it
+moves the peaks. Each change gets a listen and a compare.
 
 ## What it measures
 

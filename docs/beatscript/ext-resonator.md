@@ -25,7 +25,11 @@ deck B: bass a1 ~ ~ e1 inst=resonator-membrane decay=500 bright=30
 
 | param | does |
 |---|---|
-| `decay=1800` | the ring: ms to -60 dB (10 to 10000; default the instrument's). High partials die sooner by `bright=` |
+| `decay=1800` | the ring: ms to -60 dB (10 to 10000; default the instrument's, scaled by `len=`). High partials die sooner by `bright=` |
+| `len=8` | with no `decay=`: the instrument's own ring times `len` / 2, so the default (2 steps) is the ring it has, `len=1` half of it and `len=8` four times |
+| `gain=-6db` | the part's level, as on any voice |
+| `glide=80` with `^` | the note sounding slides to the next in the same string or body, which rings on; a louder note tops it up |
+| `pitch-drop=12` | each strike starts that many semitones high and falls onto its pitch in 50 ms |
 | `bright=65` | 0 to 100: how bright the strike is and how long the high partials ring (the string's loop filter; the body's high modes) |
 | `structure=20` | 0 to 100: the string's pluck place (a comb on the strike: 0 at the end, 100 the middle); a body's partials, from harmonic (0) through its own (50) to stretched (100) |
 | `exciter=impulse` | what strikes it: `noise` (a burst, the default) or `impulse` (a click, cleaner and more bell-like) |
