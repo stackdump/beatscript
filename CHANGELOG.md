@@ -3,6 +3,15 @@
 
 ## Unreleased
 
+### `check` says when a deck names two kits (2026-12-22)
+- A deck has one drum kit, and the last one named is heard on all its drum parts. `check` now warns at each `kit=` (line:col) of a
+  deck that is not the one heard, and names the one that is. Nothing else changes: the same programs check, with the same sound
+  and the same CIDs. BEATSCRIPT.md ("Sounds") and the editor's hover said "a drum part's kit"; they say it is the deck's.
+- A form's own `kit=`s are not said where a program only refers to it (`arrange from template(canon, ...)`); written out, they are.
+- The `canon` form and four pinned example programs (canon-of-fate, full-fathom-five, rag-rondo, such-stuff-as-dreams-122-reference)
+  name two kits on deck A. They are as they were (another `kit=` is another CID); each example's comments say which kit is heard.
+- Tests: crates/djlive/tests/kit_conflict.rs, template.rs; crates/beatscript-cli/tests/silent_noops.rs.
+
 ### Nothing a program writes is ignored without a word (2026-12-22)
 An audit rendered every parameter, voice and control line against the same program without it, and found twelve places where a
 line that checked clean changed nothing. What the engine can play is heard now; what it cannot is a warning at its line and

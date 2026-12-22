@@ -3225,9 +3225,12 @@ voice; `acid-bass` and `acid` are a voice of their own, `acid-lead` is the gener
 | param | takes | does |
 |---|---|---|
 | `inst=wobble-lead` | a voice | the part's instrument. An unknown name is an **error with the nearest names**; a family word (`inst=reese`) plays the generic saw bass, with a **warning**. `inst=acid-bass` (`acid`) is a 303: `!` accents, `^` slides, the acid knobs |
-| `kit=drums-808` | a kit | a drum part's kit (set once the net has landed) |
+| `kit=drums-808` | a kit | the deck's one drum kit (the last named) |
 | `sound=synth:wobble-lead` | `own`, `synth`, `synth:NAME`, `inst:NAME` | the role's sound option (drums: only `kit:NAME`) |
 | `route=td3` | `td3` | a tonal part also fills the TD-3 editor's sixteen steps (note, octave shift, accent, slide, rest) once its net lands; `do td3 write confirm=true` sends it (a dry run unless confirmed) |
+
+A deck has **one drum kit**. It is named on a drum part, and every drum part on the deck plays it: where parts name different kits
+the last one named is heard on all of them, and `check` warns at each of the others. For two kits at once, use both decks.
 
 A `sing` line (see "Sung lyrics") takes `voice=` from the same host: the formant presets (`robot`, `robot-choir`,
 `android`, `choir-aah`, `choir-ooh`, `soprano`, `bass-choir`, `talkbox`, `klatt`, `klatt-robot`) and the neural names (`alto`, `tenor`,

@@ -581,6 +581,17 @@ fn a_template_program_is_canonical_and_reformat_stable() {
     }
 }
 
+/// The pinned programs whose deck A names two kits, and the one heard: written before `check` said so, and never edited (another
+/// `kit=` is another CID). The rest of `w`, with the kit warnings there exactly when the program is one of them.
+fn but_for_its_kits(name: &str, w: Vec<String>) -> Vec<String> {
+    let two = [("canon-of-fate", "drums-lofi"), ("full-fathom-five", "drums-lofi"), ("rag-rondo", "drums-lofi"), ("such-stuff-as-dreams-122-reference", "drums-cr78")];
+    let heard = two.iter().find(|(n, _)| *n == name).map(|(_, k)| format!("deck A plays the last one named, `{k}`"));
+    let (kits, rest): (Vec<String>, Vec<String>) = w.into_iter().partition(|m| m.contains("a deck has one drum kit"));
+    assert_eq!(!kits.is_empty(), heard.is_some(), "{name}: {kits:?}");
+    assert!(kits.iter().all(|m| m.ends_with(heard.as_deref().unwrap_or_default())), "{name}: {kits:?}");
+    rest
+}
+
 /// The registry: the names and each template's example is a program that checks.
 #[test]
 fn every_template_has_a_checking_example() {
@@ -708,7 +719,7 @@ fn a_forms_reference_is_the_program_it_names() {
         assert_eq!(compiled(&src).cid, cid, "{}: {name}", t.name);
         // a check-clean holdout: no warning, but for the one the program was written with (its code is never edited, so an
         // escape for the words cannot be added; the day the lexicon has them, this says so)
-        let w = warnings(&src);
+        let w = but_for_its_kits(name, warnings(&src));
         let known: &[&str] = if name == "full-fathom-five" { &["not in the BeatScript lexicon, sounded out by the rules: `full` /f uh l/, `five` /f ie v/"] } else { &[] };
         assert_eq!(w, known, "{name}: its warnings moved (update the holdout and the comment in the file)");
         // and it carries its source: in its comments, and as linked data beside it (isBasedOn the public-domain works)
@@ -746,7 +757,7 @@ fn the_found_phrases_reference_programs_are_the_programs_the_page_names() {
     for (name, cid, known) in found {
         let src = std::fs::read_to_string(dir.join(format!("{name}.beatscript"))).unwrap_or_else(|_| panic!("examples/beatscript/{name}.beatscript"));
         assert_eq!(compiled(&src).cid, *cid, "{name}");
-        assert_eq!(warnings(&src), *known, "{name}: its warnings moved (update the holdout and the comment in the file)");
+        assert_eq!(but_for_its_kits(name, warnings(&src)), *known, "{name}: its warnings moved (update the holdout and the comment in the file)");
         assert!(src.lines().filter(|l| l.starts_with("# ")).any(|l| l.to_ascii_lowercase().contains("public domain")), "{name} says where its words are from");
         let ld = djengine::json::JsonValue::parse(&std::fs::read_to_string(dir.join(format!("{name}.jsonld"))).unwrap_or_else(|_| panic!("examples/beatscript/{name}.jsonld"))).unwrap();
         assert_eq!(ld.get("identifier").and_then(|v| v.as_str()), Some(*cid), "{name}.jsonld");
