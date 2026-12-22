@@ -9,6 +9,8 @@
 # outside the `drm_*` glob so it holds steady. Linked data: such-stuff-as-dreams-122-reference.jsonld (isBasedOn The Tempest).
 # Known: `check` warns that `such`, `stuff`, `dreams`, `little` and `rounded` are not in the lexicon (sounded out by the rules). The
 # program is pinned as it is, warnings included: an escape would change its code and so its CID.
+# Known: `check` warns that deck A's `kit=drums-v8` is not heard (a deck has one kit, the last named): `drums-cr78` plays all of deck A's
+# drums; another `kit=` would change its CID too.
 # Not the template-based such-stuff-as-dreams-122.beatscript (that one is `template(deep-house, @tempest_such_stuff)`); this is the
 # hand-written program, its canonical text unchanged, CID z4EBG9j94aGDk5revau2rGjEE46x9bebqNtKwiUyPqGZy7TRHCj (comment lines are not part of it).
 tempo 122

@@ -9,6 +9,8 @@
 # mirror | vel 2`) between the contrasting strains `maple` and `trio`, with cross-morphs between the strains.
 # Known (the program's own record): the master clips about 0.1 ms in the rag sections, and `up 1` / `down 1` flatten the
 # Entertainer's d# passing tones to d (degrees of the key have no sharps).
+# Known: `check` warns that deck A's `kit=drums` is not heard (a deck has one kit, the last named): `drums-lofi` plays
+# all of deck A's drums. The program is pinned as it is, as another `kit=` would change its CID.
 # Hand-written 2026-11-22; the program below is its canonical text unchanged, CID
 # z4EBG9izzm3asNWWapjXtPFSZoPzgyj4cKjPELrw4jvrhdjPxrW (these comment lines are not part of it).
 tempo 122

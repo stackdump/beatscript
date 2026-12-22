@@ -167,3 +167,12 @@ fn what_the_page_does_not_play_is_said_for_a_duck_and_an_lfo() {
         assert!(!w.iter().any(|(_, _, m)| m.contains("does not play this")), "{l}: {w:?}");
     }
 }
+
+#[test]
+fn a_kit_that_is_not_heard_is_said_and_one_the_engine_does_not_have_is_never_the_one_heard() {
+    let unheard = |t: &str| warnings(t).into_iter().filter(|w| w.2.contains("a deck has one drum kit")).count();
+    warns(&one("kick x ~ ~ ~ kit=drums-808 | hihat ~ x ~ x kit=drums-cr78"), "drums-808", "is not heard");
+    warns(&one("kick x ~ ~ ~ sound=kit:drums-808 | hihat ~ x ~ x kit=drums-cr78"), "kit:drums-808", "is not heard");
+    assert_eq!(unheard(&one("kick x ~ ~ ~ kit=drums-808 | hihat ~ x ~ x sound=kit:nosuchkit")), 0);
+    assert_eq!(unheard(&one("kick x ~ ~ ~ kit=drums-808 | bass c2 ~ ~ ~ sound=kit:drums-cr78")), 0);
+}

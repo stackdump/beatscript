@@ -9,6 +9,8 @@
 # then `down 1`, `decay`; the voice crossed onto the shaker and the hats with one-shot `@ vox xfer`.
 # Known: `check` warns that `full` and `five` are not in the lexicon (sounded out by the rules as /f uh l/ and /f ie v/). The
 # program is pinned as it is, warning included: an escape would change its code and so its CID.
+# Known: `check` warns that deck A's `kit=drums` is not heard (a deck has one kit, the last named): `drums-lofi` plays
+# all of deck A's drums. The program is pinned as it is, as another `kit=` would change its CID.
 # Hand-written 2026-11-22; the program below is its canonical text unchanged, CID
 # z4EBG9j3xZiLH5Sa8EnFW5sg2WuSPRuMbBaTr3JHeQjfWWE7Ug9 (these comment lines are not part of it).
 tempo 112

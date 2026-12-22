@@ -1030,6 +1030,9 @@ fn capability_warnings(c: &Compiler, diags: &mut Vec<Diagnostic>) {
     }
 }
 
+/// What `one_kit`'s warning says, whichever kits they are.
+const ONE_KIT: &str = "a deck has one drum kit";
+
 fn check_mode(src: &str, env: &Env, enforce: bool) -> Check {
     let mut chk = check_mode_in(src, env, enforce, None);
     // the lineage header lines (tree.rs): comments to the language and never in the CID, but a malformed one is an error at its
@@ -1099,6 +1102,8 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         };
         // (a scene of a program that holds references is the scene of what they stand for)
         let mut chk = crate::gen::with_generated(&generated, || check_mode_in(&exp.text, env, enforce, scene));
+        // (two kits on a deck is the reference's own affair: its `kit=` is not in this text, to change)
+        chk.diagnostics.retain(|d| !(d.message.contains(ONE_KIT) && exp.edits.iter().any(|(_, new)| new.start <= d.span.start && d.span.end <= new.end)));
         for d in &mut chk.diagnostics {
             d.span = exp.back(d.span);
         }
@@ -2048,7 +2053,38 @@ impl<'a> Compiler<'a> {
                 );
             }
         }
+        if ok {
+            self.one_kit(deck, parts);
+        }
         ok.then_some(DeckIr { deck, period: period as usize, parts: out, tempo: self.tempo, swing: self.swing, key: self.key })
+    }
+
+    /// A deck has one drum kit (`setKit`, set once per part that names one, in [`DeckIr::sounds`]' order): where its parts name
+    /// different ones the last is heard on all of them, so each other one is said.
+    fn one_kit(&mut self, deck: Deck, parts: &[RawPart]) {
+        let mut named: Vec<(&Word, &Word, &str)> = Vec::new();
+        // (a right copy, `jux`, has its part's params and sends nothing of its own)
+        for r in parts.iter().filter(|r| !r.part.right) {
+            // `sound=kit:NAME` is the same op as `kit=NAME`, sent before it
+            for param in ["sound", "kit"] {
+                for pr in r.part.params.iter().filter(|p| p.name.text == param) {
+                    let ParamValue::Word(w) = &pr.value else { continue };
+                    // (a `sound=kit:` on a tonal part, or of a kit the engine does not have, sets none: `check_sound` said so)
+                    let sets = |k: &&str| matches!(r.part.role.text.as_str(), "kick" | "snare" | "hihat" | "clap") && self.env.catalog.map_or(true, |c| c.kits().iter().any(|x| x == k));
+                    let kit = if param == "kit" { Some(w.text.as_str()) } else { w.text.strip_prefix("kit:").filter(sets) };
+                    if let Some(k) = kit {
+                        named.push((&r.part.role, w, k.strip_prefix("synth:").unwrap_or(k)));
+                    }
+                }
+            }
+        }
+        let Some(&(_, _, heard)) = named.last() else { return };
+        for (role, w, kit) in named.iter().filter(|(_, _, k)| *k != heard) {
+            self.diags.push(
+                Diagnostic::warning(w.span, format!("`{kit}` on `{}` is not heard: {ONE_KIT}, and deck {} plays the last one named, `{heard}`", role.text, deck.name()))
+                    .help("name one kit on the deck, or put this part on the other deck"),
+            );
+        }
     }
 
     /// `inst=name` against the engine's voices: an exact one, a family word (it plays the family's
