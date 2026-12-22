@@ -102,3 +102,18 @@ export function stuttering(now, was) {
 }
 
 export const STUTTER_HINT = 'Audio stuttering? Try render.';
+
+/**
+ * The tempo the transport shows (app.js updateTransport): while a program plays, the runtime's now (its grid's bpm, which a
+ * tempo that moves moves); stopped, the loaded program's one tempo as the engine has it (its clock's tempo(): the Timeline's
+ * `tempo`), and none when that tempo moves or the clock is not here yet (playing with no grid yet: none). Never what played before: a stopped page shows the
+ * program it has, not the last grid it ran. `grid` is the runtime's last grid, `clock` the loaded program's (null: none yet).
+ */
+export function transportTempo({ playing = false, grid = null, clock = null } = {}) {
+    if (playing) {
+        const b = grid && Number(grid.bpm);
+        return b > 0 ? b : null; // no grid yet (a stream whose clock is on its way): no tempo, not a guess
+    }
+    const t = clock && typeof clock.tempo === 'function' ? clock.tempo() : null;
+    return typeof t === 'number' && t > 0 ? t : null;
+}

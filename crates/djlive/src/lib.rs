@@ -70,6 +70,7 @@ pub mod timeline;
 pub mod tree;
 pub mod uses;
 pub mod vary;
+pub mod view;
 
 pub use compile::{check, program_cid, Check, Compiled};
 pub use diag::{Diagnostic, Severity, Span};

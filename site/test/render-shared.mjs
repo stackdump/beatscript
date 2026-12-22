@@ -94,9 +94,14 @@ check(abortName === 'AbortError', `a stopped render rejects with an AbortError (
 
 // ---- RenderPlayer on the real render (Web Audio transport on a clock set by hand)
 const { RenderPlayer, RenderCache } = await import(pathToFileURL(path.join(root, 'js', 'render-player.js')).href);
+const { clockOf } = await import(pathToFileURL(path.join(root, 'js', 'render-model.js')).href);
 const glue = await import(pathToFileURL(path.join(root, 'wasm', 'beatscript.js')).href);
 glue.initSync({ module });
 const report = JSON.parse(glue.beatscript_check(TEXT));
+// the program's clock, the engine's (the page's is its Timeline's)
+const tl = new glue.BeatscriptTimeline(TEXT);
+const clock = clockOf(tl.clock());
+tl.free();
 const ctx = {
   currentTime: 0, sampleRate: 44100, destination: {}, resume: async () => {},
   createBuffer(ch, n, sr) { return { length: n, sampleRate: sr, duration: n / sr, copyToChannel() {} }; },
@@ -105,16 +110,17 @@ const ctx = {
 let renders = 0;
 const counted = (...args) => { renders++; return client.renderOnce(...args); };
 const cache = new RenderCache();
-const p = new RenderPlayer({ context: ctx, destination: {}, module, text: TEXT, report, cache, render: counted, element: false });
+const p = new RenderPlayer({ context: ctx, destination: {}, module, text: TEXT, report, clock, cache, render: counted, element: false });
 await p.start();
 check(p.state === 'playing' && Math.abs(p.duration - frames / 44100) < 1e-9, `the player plays the render: ${p.duration.toFixed(3)} s`);
 check(p.loop === true, 'a looping song loops its render');
 p.echo([{ op: 'play', deck: 'A', on: true }]);
 ctx.currentTime = 1.875; // one bar at 128
+check(p.grid().beat === 0, "the run's first grid is bar 0, wherever the audio is (a run takes the first beat it is given for its start)");
 check(Math.abs(p.grid().beat - 4) < 1e-9, `the clock is the audio position: one bar in is beat 4 (${p.grid().beat})`);
 p.stop();
 check(p.state === 'stopped' && p.transport === null, 'Stop disposes the playback');
-const q = new RenderPlayer({ context: ctx, destination: {}, module, text: TEXT, report, cache, render: counted, element: false });
+const q = new RenderPlayer({ context: ctx, destination: {}, module, text: TEXT, report, clock, cache, render: counted, element: false });
 await q.start();
 check(renders === 1 && q.rendered.cached === true, `the same CID plays from the cache: ${renders} render`);
 q.stop();

@@ -649,7 +649,7 @@ test('stream: chunks are scheduled gaplessly, each starting where the one before
   const ctx = new FakeCtx();
   const sr = 44100;
   const pieces = [wavHeader(), ...Array.from({ length: 12 }, (_, i) => pcm16(11025, 2, i + 1))]; // 12 x 250 ms
-  const p = new StreamPlayer({ context: ctx, url: '/x', bpm: 120, fetchFn: fakeFetch(pieces, { 'X-Btw-Seconds': '3', 'X-Btw-Cid': 'zX' }) });
+  const p = new StreamPlayer({ context: ctx, url: '/x', clock: tempoClock(120), fetchFn: fakeFetch(pieces, { 'X-Btw-Seconds': '3', 'X-Btw-Cid': 'zX' }) });
   await p.start();
   await settle();
   assert.ok(ctx.starts.length >= 2);
@@ -667,6 +667,8 @@ test('stream: chunks are scheduled gaplessly, each starting where the one before
   assert.equal(p.grid().beat, 0, 'before the clock reaches the first sound the beat is 0');
   ctx.currentTime = t0 + 1;
   assert.ok(Math.abs(p.grid().beat - 2) < 1e-9, '120 bpm: one second is two beats');
+  const bare = Object.assign(new StreamPlayer({ context: ctx, url: '/x', fetchFn: fakeFetch([]) }), { t0, playing: { A: true, B: false } });
+  assert.equal(bare.grid(), null, 'sounding with no clock: no grid, never a guess at the tempo');
   assert.deepEqual(p.grid().playing, { A: true, B: false });
   assert.equal(p.state, 'playing');
   ctx.currentTime = t0 + 99;
@@ -679,7 +681,7 @@ test('stream: the first buffer starts on a sample of the context, so the seams b
   ctx.sampleRate = 48000;
   ctx.currentTime = 1.2345678;
   const pieces = [wavHeader({ sampleRate: 48000 }), ...Array.from({ length: 6 }, (_, i) => pcm16(12000, 2, i + 1))];
-  const p = new StreamPlayer({ context: ctx, url: '/x', bpm: 120, fetchFn: fakeFetch(pieces) });
+  const p = new StreamPlayer({ context: ctx, url: '/x', clock: tempoClock(120), fetchFn: fakeFetch(pieces) });
   await p.start();
   await settle();
   assert.ok(ctx.starts.length >= 2);
@@ -834,7 +836,7 @@ test('stream: an underrun re-anchors the next chunk and takes the gap off the me
     ok: true, status: 200, headers: { get: () => null },
     body: { getReader() { let i = 0; return { read: async () => { if (i < chunks.length) return { done: false, value: chunks[i++] }; if (i === chunks.length) { i++; await gate; return { done: false, value: pcm16(44100, 2, 9) }; } return { done: true }; }, cancel: async () => {} }; } },
   });
-  const p = new StreamPlayer({ context: ctx, url: '/x', bpm: 60, fetchFn });
+  const p = new StreamPlayer({ context: ctx, url: '/x', clock: tempoClock(60), fetchFn });
   await p.start();
   await settle();
   const t0 = ctx.starts[0].t;
@@ -1571,8 +1573,18 @@ test('queue: pauseReason is the server rule (audio, hidden + idle, consecutive t
 test('queue: play length: bars, minutes on a bar line, one pass of a loop, or the end', () => {
   const loop = { loops: true, tempo: 120, song_bars: 24 };
   assert.equal(Q.playBars({ bars: 16 }, loop), 16);
-  assert.equal(Q.playBars({ minutes: 1 }, { tempo: 120 }), 30, '1 minute at 120 = 30 bars of 2 s');
-  assert.equal(Q.playBars({ minutes: 0.1 }, { tempo: 128 }), 4, 'rounded up to a whole bar');
+  assert.equal(Q.playBars({ minutes: 1 }, { tempo: 120 }, tempoClock(120)), 30, '1 minute at 120 = 30 bars of 2 s');
+  assert.equal(Q.playBars({ minutes: 0.1 }, { tempo: 128 }, tempoClock(128)), 4, 'rounded up to a whole bar');
+  // on the program's clock (the engine's: its barsFor), asked for only for an item of minutes
+  let asked = 0;
+  const lazy = () => { asked++; return { barsFor: (s) => (s === 12 ? 5 : NaN) }; };
+  assert.equal(Q.playBars({ minutes: 0.2 }, { tempo: 120 }, lazy), 5, 'the clock says 12 s is bar 5\'s end (6 bars at the first tempo)');
+  assert.equal(Q.playBars({ bars: 3 }, { tempo: 120 }, lazy), 3);
+  assert.equal(asked, 1);
+  // no clock: minutes are never a guess at a tempo; a loop plays a pass, else to the end
+  assert.equal(Q.playBars({ minutes: 0.2 }, { tempo: 120 }), null);
+  assert.equal(Q.playBars({ minutes: 0.2 }, { loops: true, song_bars: 24 }, () => null), 24);
+  assert.equal(Q.barSeconds, undefined, 'no fixed-tempo copy of a bar\'s seconds: the engine\'s tempo map');
   assert.equal(Q.playBars({}, loop), 24, 'a loop plays one arrangement pass');
   assert.equal(Q.playBars({}, { loops: true, sections: [{ bars: 8 }, { bars: 4 }] }), 12);
   assert.equal(Q.playBars({}, { loops: true }), 32);
@@ -2601,8 +2613,29 @@ test('embed: the doc line is the playing section\'s doc comment, from the progra
 
 const renderModel = await import(pathToFileURL(path.join(here, '..', 'web', 'js', 'render-model.js')).href);
 
+/**
+ * A clock of one tempo, for the tests of the page's own arithmetic that run without the module. The page's clock is the engine's
+ * (BeatscriptClock, render-model.js clockOf): the tests with the module (needsWasm) check it, two tempos and a loop included.
+ */
+function tempoClock(bpm = 120) {
+  const bar = 240 / bpm;
+  return {
+    secondsAt: (b) => b * bar, barAt: (s) => s / bar, barsIn: (s) => Math.floor(s / bar + 1e-9), runSeconds: (b) => b * bar,
+    runBar: (s) => s / bar, runBeat: (s) => (s / bar) * 4, bpmAt: () => bpm, barsFor: (s) => Math.max(1, Math.ceil(s / bar - 1e-9)),
+    statusAt: (s, bars) => ({ song_bar: Math.min(Math.floor(s / bar) + 1, bars || Infinity) }), free() {},
+  };
+}
+const withWasm = !realWasm && 'needs the built wasm (site/web/wasm)';
+/** The engine's clock of a text (BeatscriptTimeline.clock(): it outlives the Timeline). */
+function engineClock(text) {
+  const tl = facade.newTimeline(text);
+  try { return tl.clock(); } finally { tl.free(); }
+}
+/** 4 bars at 120 (2 s a bar), then a section at 60 (4 s a bar); with `loop`, round again. */
+const TWO_TEMPOS = 'tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad\n';
+
 test('player render: one pass is beatscript render\'s plan (a song once, `end at bar N`, else 16), capped at 256 bars and 600 s', () => {
-  const plan = renderModel.renderPlan;
+  const plan = (r, limits) => renderModel.renderPlan(r, limits, tempoClock(r.tempo || 120));
   assert.deepEqual([plan({ tempo: 120, arranged: true, song_bars: 32 }).bars, plan({ tempo: 120, arranged: true, song_bars: 32 }).cut], [32, null]);
   assert.equal(plan({ tempo: 120, arranged: true, song_bars: 32, end_bar: 10 }).bars, 10, 'an end cuts the song');
   assert.equal(plan({ tempo: 120, arranged: false, end_bar: 7 }).bars, 7);
@@ -2617,6 +2650,11 @@ test('player render: one pass is beatscript render\'s plan (a song once, `end at
   assert.deepEqual([slow.bars, slow.cut], [150, 'seconds'], '200 bars at 60 is 800 s: 600 s is 150 bars');
   assert.equal(plan({ tempo: 120, arranged: true, song_bars: 32 }, { maxBars: 8, maxSeconds: 600 }).bars, 8);
   assert.equal(slow.seconds, 600);
+  // no plan without the program's clock: never a guess at its tempo (the one-tempo fallbacks are gone)
+  assert.throws(() => renderModel.renderPlan({ tempo: 120, arranged: true, song_bars: 8 }), TypeError);
+  for (const gone of ['constantSeconds', 'programClock', 'clockSeconds', 'clockBeat', 'clockBar', 'clockBpm', 'barsIn', 'barsFor']) {
+    assert.equal(renderModel[gone], undefined, `render-model.js has no ${gone}: the engine's clock answers it`);
+  }
 });
 
 test('player render: frames are beatscript\'s frame_of; 16-bit samples round half away from zero and clamp', () => {
@@ -2638,16 +2676,47 @@ test('player render: the WAV is RIFF/WAVE, 16-bit stereo PCM, little-endian, the
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => v.getInt16(44 + 2 * i, true)), [0, 16384, 32767, -16384, -32768, 0]);
 });
 
-test('player render: the position line at a time in the render, in the runtime\'s status words', () => {
-  const plan = renderModel.renderPlan({ tempo: 120, arranged: true, song_bars: 12 });
-  const secs = [{ name: 'intro', start: 0, bars: 4 }, { name: 'drop', start: 4, bars: 8 }];
-  // a bar at 120 is 2 s
-  assert.deepEqual(renderModel.statusAt(0, plan, secs), { song_bar: 1, section: 'intro', section_bar: 1, section_bars: 4 });
-  assert.deepEqual(renderModel.statusAt(9.5, plan, secs), { song_bar: 5, section: 'drop', section_bar: 1, section_bars: 8 });
-  assert.deepEqual(embedModel.positionModel(renderModel.statusAt(23.99, plan, secs), secs, true), { sec: 'drop 2/2', bar: 'bar 8/8' });
-  assert.deepEqual(renderModel.statusAt(5, renderModel.renderPlan({ tempo: 120 }), []), { song_bar: 3, song_bars: 16 });
+test('player render: the position line is the clock\'s status words at the render\'s second, held to the bars it holds', () => {
+  const asked = [];
+  const clock = { ...tempoClock(120), statusAt: (s, bars) => { asked.push([s, bars]); return { song_bar: 1 }; } };
+  const plan = renderModel.renderPlan({ tempo: 120, arranged: true, song_bars: 12 }, renderModel.RENDER_LIMITS, clock);
+  renderModel.statusAt(-3, plan);
+  renderModel.statusAt(9.5, plan);
+  assert.deepEqual(asked, [[0, 12], [9.5, 12]], 'the engine answers; nothing before the first bar');
   assert.equal(renderModel.clock(0), '0:00');
   assert.equal(renderModel.clock(125.9), '2:05');
+});
+
+test('player render: the plan, its cut and the position line are the engine\'s clock (a section\'s own tempo), not the first tempo\'s', { skip: withWasm }, () => {
+  const report = facade.check(TWO_TEMPOS);
+  const plan = renderModel.renderPlan(report, renderModel.RENDER_LIMITS, engineClock(TWO_TEMPOS));
+  assert.deepEqual([plan.bars, plan.seconds, plan.cut], [8, 24, null], '4 x 2 s + 4 x 4 s, not 8 x 2 s');
+  assert.equal(renderModel.framesAt(plan.seconds, 44100), 24 * 44100);
+  const secs = report.sections;
+  assert.deepEqual(renderModel.statusAt(0, plan), { song_bar: 1, section: 'verse', section_bar: 1, section_bars: 4 });
+  assert.deepEqual(renderModel.statusAt(9.5, plan), { song_bar: 5, section: 'ballad', section_bar: 1, section_bars: 4 });
+  assert.deepEqual(renderModel.statusAt(12, plan), { song_bar: 6, section: 'ballad', section_bar: 2, section_bars: 4 }, 'bar 6 starts at 12 s');
+  assert.deepEqual(embedModel.positionModel(renderModel.statusAt(23.99, plan), secs, true), { sec: 'ballad 2/2', bar: 'bar 4/4' });
+  // the clock, both ways: a bar's start is that bar, whatever the media clock rounded
+  const c = plan.clock;
+  assert.deepEqual([c.secondsAt(5), c.secondsAt(4.5), c.secondsAt(0)], [12, 10, 0]);
+  assert.deepEqual([c.barAt(12), c.barAt(12 - 5e-5), c.barAt(10)], [5, 5, 4.5]);
+  assert.deepEqual([c.bpmAt(1), c.bpmAt(10)], [120, 60]);
+  // the cut at maxSeconds counts the clock's seconds: 10 s holds 4 bars here (the fifth ends at 12 s), not 5
+  const cut = renderModel.renderPlan(report, { maxBars: 256, maxSeconds: 10 }, c);
+  assert.deepEqual([cut.bars, cut.cut, cut.seconds], [4, 'seconds', 8]);
+  // the whole bars a play of so many seconds takes: the first bar line at or past it
+  assert.deepEqual([c.barsFor(8), c.barsFor(10), c.barsFor(0)], [4, 5, 1]);
+  // a song that loops goes round its tempo map: the second pass starts at 24 s, at 120 again
+  const round = engineClock(`${TWO_TEMPOS}loop\n`);
+  assert.deepEqual([round.runSeconds(8), round.runBar(26), round.runBeat(26), round.bpmAt(26), round.runSeconds(9)], [24, 9, 36, 120, 26]);
+  // a tempo that never moves: the clock is that tempo, exactly as before (frames, bars at a bar line)
+  const fixedText = 'tempo 140\nsection groove 68 bars {\n  deck A: kick x ~ x ~\n}\narrange groove\n';
+  const fixed = renderModel.renderPlan(facade.check(fixedText), renderModel.RENDER_LIMITS, engineClock(fixedText));
+  assert.equal(fixed.seconds, (68 * 240) / 140);
+  assert.equal(renderModel.framesAt(fixed.seconds, 44100), renderModel.framesOf(68, 140, 44100));
+  assert.equal(fixed.clock.runBeat((40 * 240) / 140), 160, 'a seek to bar 41 is in bar 41 (not 159.99999999999997 beats)');
+  assert.equal(fixed.clock.barAt((40 * 240) / 140 - 2e-5), 40);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -2698,7 +2767,7 @@ test('render source: renders once a CID, then plays from the cache; Stop is sile
   const render = async (_m, _t, { onProgress }) => { renders++; onProgress({ fraction: 0.5, bars: 2, totalBars: 4 }); return { result: fakeResult(4, 120), via: 'worker' }; };
   const report = { cid: 'zA', tempo: 120, arranged: true, song_bars: 4, ok: true };
   const seen = [];
-  const p1 = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, cache, render, element: false, onChange: (s) => seen.push(s) });
+  const p1 = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, clock: tempoClock(120), cache, render, element: false, onChange: (s) => seen.push(s) });
   assert.equal(p1.state, 'rendering');
   await p1.start();
   assert.equal(renders, 1);
@@ -2707,14 +2776,14 @@ test('render source: renders once a CID, then plays from the cache; Stop is sile
   const src = ctx.started.at(-1);
   p1.stop();
   assert.deepEqual([p1.state, src.stopped, p1.transport], ['stopped', true, null], 'Stop: the source is stopped there and then');
-  const p2 = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, cache, render, element: false });
+  const p2 = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, clock: tempoClock(120), cache, render, element: false });
   await p2.start();
   assert.deepEqual([renders, p2.rendered.cached], [1, true], 'the same CID plays its cached render: no second render');
   p2.stop();
   // a new CID renders; a Stop while it renders aborts it and nothing plays
   let aborted = false;
   const slow = (_m, _t, { signal }) => new Promise((_res, rej) => signal.addEventListener('abort', () => { aborted = true; rej(Object.assign(new Error('stopped'), { name: 'AbortError' })); }));
-  const p3 = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 'u', report: { ...report, cid: 'zB' }, cache, render: slow, element: false });
+  const p3 = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, clock: tempoClock(120), text: 'u', report: { ...report, cid: 'zB' }, cache, render: slow, element: false });
   const n = ctx.started.length;
   const going = p3.start();
   p3.stop();
@@ -2725,11 +2794,12 @@ test('render source: renders once a CID, then plays from the cache; Stop is sile
 test('render source: the clock BeatscriptRun runs on is the audio position; forward seeks count on, back restarts on a fresh run from bar 0', async () => {
   const ctx = fakeCtx();
   const report = { cid: 'zC', tempo: 120, arranged: true, song_bars: 8, ok: true };
-  const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, render: async () => ({ result: fakeResult(8, 120), via: 'page' }), element: false });
+  const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, clock: tempoClock(120), render: async () => ({ result: fakeResult(8, 120), via: 'page' }), element: false });
   await p.start();
   assert.equal(p.grid(), null, 'no grid before the runtime has played a deck (its bar 0 is the first grid it sees)');
   p.echo([{ op: 'play', deck: 'A', on: true }]);
   ctx.currentTime = 3; // 3 s at 120 = 6 beats
+  assert.equal(p.grid().beat, 0, "the run's first grid is bar 0 wherever the audio is: a run takes the first beat it is given for its start");
   assert.equal(p.grid().beat, 6);
   assert.equal(p.mediaTime(), 3);
   p.seek(10); // forward: no restart
@@ -2749,13 +2819,29 @@ test('render source: the clock BeatscriptRun runs on is the audio position; forw
   p.stop();
 });
 
+test('render source: a seek before the run has had a grid (a tap as the render comes in, paused or playing) still starts the run at bar 0, then counts on to the seek', async () => {
+  const ctx = fakeCtx();
+  const report = { cid: 'zS', tempo: 120, arranged: true, song_bars: 8, ok: true };
+  const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, clock: tempoClock(120), render: async () => ({ result: fakeResult(8, 120), via: 'page' }), element: false });
+  await p.start();
+  p.pause();
+  p.seek(p.secondsAt(5)); // bar 6, before the runtime has sent its play
+  assert.equal(p.epoch, 0, 'forward: no fresh run');
+  assert.equal(p.grid(), null);
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  assert.equal(p.grid().beat, 0, "bar 0 first: else the seek's beat would be the run's bar 0, and a paused render would hold it there");
+  assert.equal(p.grid().beat, 20, 'then bar 6');
+  p.stop();
+});
+
 test('render source: a looping song goes round with the audio; a song that does not loop restarts its run when the loop wraps', async () => {
   const mk = async (loops) => {
     const ctx = fakeCtx();
     const report = { cid: 'zL', tempo: 120, arranged: true, song_bars: 4, loops, ok: true };
-    const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, render: async () => ({ result: fakeResult(4, 120), via: 'page' }), element: false });
+    const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, clock: tempoClock(120), render: async () => ({ result: fakeResult(4, 120), via: 'page' }), element: false });
     await p.start();
     p.echo([{ op: 'play', deck: 'A', on: true }]);
+    p.grid(); // the run's first grid: bar 0
     return { ctx, p };
   };
   const a = await mk(true);
@@ -2772,6 +2858,309 @@ test('render source: a looping song goes round with the audio; a song that does 
   b.ctx.currentTime = 8.5;
   assert.equal(b.p.grid(), null);
   assert.equal(b.p.epoch, 1, 'the wrap starts a fresh run, from bar 0');
+});
+
+test('render source: the clock is the program\'s, the engine\'s (its tempo map): the beat, the tempo, a bar\'s second and how far it goes', { skip: withWasm }, async () => {
+  const ctx = fakeCtx();
+  const report = { ...facade.check(TWO_TEMPOS), cid: 'zT' };
+  const result = { ...fakeResult(8, 120), seconds: 24, frames: 24000, left: new Float32Array(24000), right: new Float32Array(24000) };
+  const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: TWO_TEMPOS, report, clock: engineClock(TWO_TEMPOS), render: async () => ({ result, via: 'page' }), element: false });
+  assert.equal(p.secondsAt(5), null, 'nothing before it is rendered');
+  assert.equal(p.plan.seconds, 24, 'the plan is the clock\'s');
+  await p.start();
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  p.grid(); // the run's first grid: bar 0
+  ctx.currentTime = 3;
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [6, 120]);
+  ctx.currentTime = 10; // 8 s for the 16 beats at 120, then 2 beats at 60
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [18, 60]);
+  assert.deepEqual([p.secondsAt(5), p.secondsAt(4), p.renderedBars, p.duration], [12, 8, 8, 24]);
+  p.seek(p.secondsAt(6));
+  assert.equal(p.grid().beat, 24, 'a seek to bar 7 is bar 7 on the clock the runtime counts by');
+  p.stop();
+});
+
+test('render source: a looping song on two tempos goes round the engine\'s clock with the audio', { skip: withWasm }, async () => {
+  const ctx = fakeCtx();
+  const text = `${TWO_TEMPOS}loop\n`;
+  const report = { ...facade.check(text), cid: 'zR' };
+  const result = { ...fakeResult(8, 120), seconds: 24, frames: 24000, left: new Float32Array(24000), right: new Float32Array(24000) };
+  const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text, report, clock: engineClock(text), render: async () => ({ result, via: 'page' }), element: false });
+  await p.start();
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  p.grid();
+  ctx.currentTime = 23.5;
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [31.5, 60]);
+  ctx.currentTime = 25; // 1 s into the second pass: back at 120
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [34, 120], 'the second pass is the song again, its first tempo');
+  assert.equal(p.epoch, 0);
+  p.stop();
+});
+
+test('stream: the grid is the engine\'s clock at the media second: a section\'s own tempo is where the music is', { skip: withWasm }, async () => {
+  const ctx = new FakeCtx();
+  const pieces = [wavHeader(), ...Array.from({ length: 12 }, (_, i) => pcm16(44100, 2, i + 1))]; // 12 x 1 s
+  const p = new StreamPlayer({ context: ctx, url: '/x', clock: engineClock(TWO_TEMPOS), fetchFn: fakeFetch(pieces) });
+  await p.start();
+  await settle();
+  const t0 = ctx.starts[0].t;
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  ctx.currentTime = t0 + 3;
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [6, 120]);
+  ctx.currentTime = t0 + 10; // 8 s for the 16 beats at 120, then 2 beats at 60 (the first tempo would say 20)
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [18, 60]);
+  p.stop();
+});
+
+// ---- the clock off the page's thread (clock-client.js, clock-worker.js): Play never checks a program on the page's thread ----
+
+test('stream: a clock that comes after the sound (made off the page\'s thread) gives the grid then: bar 0 first, then where the music is', async () => {
+  const ctx = new FakeCtx();
+  const pieces = [wavHeader(), ...Array.from({ length: 12 }, (_, i) => pcm16(44100, 2, i + 1))];
+  const changes = [];
+  const p = new StreamPlayer({ context: ctx, url: '/x', fetchFn: fakeFetch(pieces), onChange: (s) => changes.push(s) });
+  await p.start();
+  await settle();
+  const t0 = ctx.starts[0].t;
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  ctx.currentTime = t0 + 3;
+  assert.equal(p.grid(), null, 'no clock yet: no grid, never a tempo of the page\'s own');
+  assert.equal(p.state, 'playing', 'the sound did not wait for the clock');
+  p.setClock(tempoClock(120));
+  assert.ok(changes.includes('clock'), 'the page is told (its transport shows the tempo then)');
+  ctx.currentTime = t0 + 5;
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [0, 120], 'the run\'s first grid is its bar 0 (a run takes the first beat it sees for its start)');
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [10, 120], 'then the music\'s place: the runtime counts the bars to it');
+  p.setClock(tempoClock(60));
+  assert.equal(p.grid().bpm, 120, 'a clock it has stays (the same program\'s)');
+  p.stop();
+  const q = new StreamPlayer({ context: ctx, url: '/x', fetchFn: fakeFetch(pieces) });
+  q.stop();
+  q.setClock(tempoClock(120));
+  assert.equal(q.clock, null, 'a stopped stream takes no clock');
+});
+
+test('stream: a late engine clock, rebuilt from its data, runs the runtime to the engine\'s bar at the media second', { skip: withWasm }, async () => {
+  const ctx = new FakeCtx();
+  const pieces = [wavHeader(), ...Array.from({ length: 12 }, (_, i) => pcm16(44100, 2, i + 1))];
+  const p = new StreamPlayer({ context: ctx, url: '/x', fetchFn: fakeFetch(pieces) });
+  await p.start();
+  await settle();
+  const t0 = ctx.starts[0].t;
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  const clock = facade.clockFromData(engineClock(TWO_TEMPOS).data());
+  p.setClock(clock);
+  ctx.currentTime = t0 + 10;
+  assert.equal(p.grid().beat, 0);
+  const g = p.grid();
+  assert.deepEqual([g.beat, g.bpm], [18, 60], 'the engine\'s clock: 16 beats at 120, then 2 at 60');
+  assert.equal(clock.runBar(p.mediaTime()), g.beat / 4, 'the playhead is the engine clock\'s runBar at the media second');
+  p.stop();
+});
+
+test('render source: no clock given, the render brings it (its result\'s clockData, rebuilt by the page): the plan, the grid and a bar\'s second are on it', async () => {
+  const ctx = fakeCtx();
+  const report = { cid: 'zL', tempo: 120, arranged: true, song_bars: 8, ok: true };
+  const asked = [];
+  const clockFrom = (d) => { asked.push(d); return tempoClock(120); };
+  const render = async () => ({ result: { ...fakeResult(8, 120), clockData: 'DATA' }, via: 'worker' });
+  const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report, clockFrom, render, element: false });
+  assert.deepEqual([p.clock, p.plan, p.duration, p.state], [null, null, 0, 'rendering'], 'nothing is checked here to make a player');
+  await p.start();
+  assert.deepEqual(asked, ['DATA'], 'the clock is the render\'s own, from its data');
+  assert.deepEqual([p.plan.bars, p.plan.seconds, p.loops, p.secondsAt(4)], [8, 16, false, 8]);
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  p.grid();
+  ctx.currentTime = 3;
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [6, 120]);
+  p.stop();
+  // a render with no clock data (a worker from before it), or a page that cannot rebuild it: an error in words, nothing plays
+  const n = ctx.started.length;
+  const q = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report: { ...report, cid: 'zM' }, render: async () => ({ result: fakeResult(8, 120), via: 'worker' }), element: false });
+  await assert.rejects(q.start(), /needs the program's clock, which this page could not have: the render brought none/);
+  assert.equal(ctx.started.length, n);
+  // a clock given wins: the render's data is not asked for
+  const r = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: 't', report: { ...report, cid: 'zN' }, clock: tempoClock(120), clockFrom, render, element: false });
+  assert.equal(r.plan.seconds, 16);
+  await r.start();
+  assert.deepEqual(asked, ['DATA'], 'the given clock is kept');
+  r.stop();
+});
+
+test('render source: the render\'s clock data is the engine\'s clock: two tempos, rebuilt, give the engine\'s beat', { skip: withWasm }, async () => {
+  const ctx = fakeCtx();
+  const report = { ...facade.check(TWO_TEMPOS), cid: 'zTd' };
+  const result = { ...fakeResult(8, 120), seconds: 24, frames: 24000, left: new Float32Array(24000), right: new Float32Array(24000), clockData: engineClock(TWO_TEMPOS).data() };
+  const p = new renderPlayerMod.RenderPlayer({ context: ctx, destination: {}, module: {}, text: TWO_TEMPOS, report, clockFrom: facade.clockFromData, render: async () => ({ result, via: 'worker' }), element: false });
+  await p.start();
+  assert.equal(p.plan.seconds, 24);
+  p.echo([{ op: 'play', deck: 'A', on: true }]);
+  p.grid();
+  ctx.currentTime = 10;
+  assert.deepEqual([p.grid().beat, p.grid().bpm], [18, 60]);
+  assert.deepEqual([p.secondsAt(5), p.duration], [12, 24]);
+  p.stop();
+});
+
+test('the clock\'s data: the facade rebuilds the engine\'s clock from it (no check), every answer the same; tempo() and the beats a bar are the engine\'s', { skip: withWasm }, () => {
+  assert.equal(typeof facade.clockFromData, 'function');
+  assert.equal(facade.beatsPerBar, 4, 'djlive::runtime::BEATS_PER_BAR');
+  const texts = [TWO_TEMPOS, `${TWO_TEMPOS}loop\n`, 'tempo 126\ndeck A: kick x ~ x ~\n', 'tempo 100 -> 130 over 6 bars s-curve\ndeck A: kick x ~ x ~\nend at bar 12\n'];
+  for (const text of texts) {
+    const k = engineClock(text);
+    const d = k.data();
+    assert.match(d, /^\{"schema":"beatscript\.clock\/1",/);
+    const b = facade.clockFromData(d);
+    assert.equal(b.data(), d, 'the same data back');
+    for (let i = 0; i <= 60; i++) {
+      const s = i * 0.7;
+      const bar = i * 0.3;
+      assert.deepEqual([b.runBeat(s), b.bpmAt(s), b.barAt(s), b.runBar(s), b.barsIn(s), b.secondsAt(bar), b.runSeconds(bar), b.barsFor(s)], [k.runBeat(s), k.bpmAt(s), k.barAt(s), k.runBar(s), k.barsIn(s), k.secondsAt(bar), k.runSeconds(bar), k.barsFor(s)], `${text.split('\n')[0]} at ${s} s / bar ${bar}`);
+      assert.deepEqual(b.statusAt(s, 0), k.statusAt(s, 0));
+    }
+    assert.equal(b.tempo(), k.tempo());
+    assert.equal(k.tempo(), facade.newTimeline(text).view().tempo, 'tempo() is the view\'s tempo');
+  }
+  assert.equal(engineClock(TWO_TEMPOS).tempo(), null, 'a tempo that moves has no one tempo');
+  assert.equal(engineClock('tempo 126\ndeck A: kick x ~ x ~\n').tempo(), 126);
+  assert.throws(() => facade.clockFromData('{}'), /schema|clock/);
+  assert.throws(() => facade.clockFromData('not json'), /JSON/);
+});
+
+test('clock worker: it checks the text as the Timeline does, the programs it is told included, and posts the clock\'s data', { skip: withWasm }, async () => {
+  const posted = [];
+  const was = globalThis.self;
+  globalThis.self = { postMessage: (m) => posted.push(m) };
+  try {
+    await import(pathToFileURL(path.join(web, 'js', 'clock-worker.js')).href);
+    assert.deepEqual(posted.shift(), { type: 'ready' });
+    const module = new WebAssembly.Module(fs.readFileSync(path.join(web, 'wasm', 'beatscript_bg.wasm')));
+    self.onmessage({ data: { type: 'clock', id: 7, module, text: TWO_TEMPOS, known: [] } });
+    const done = posted.shift();
+    assert.deepEqual([done.type, done.id], ['done', 7]);
+    assert.equal(done.clock, engineClock(TWO_TEMPOS).data(), 'the Timeline\'s clock, byte for byte');
+    self.onmessage({ data: { type: 'clock', id: 8, module, text: 'tempo 120\ndeck A: kick x ~ ~ ~\n}', known: [] } });
+    const bad = posted.shift();
+    assert.deepEqual([bad.type, bad.id], ['failed', 8]);
+    assert.match(bad.error, /\d+:\d+/, 'the engine\'s words, where');
+  } finally {
+    globalThis.self = was;
+  }
+});
+
+/** A stand-in Worker: answers `clock` with `answer(text)` (data, or an Error), after `delay` ms. */
+function fakeClockWorker({ answer = (t) => `D:${t}`, delay = 0, ready = true } = {}) {
+  const w = { sent: [], terminated: false, onmessage: null, onerror: null };
+  w.postMessage = (m) => {
+    w.sent.push(m);
+    setTimeout(() => {
+      const a = answer(m.text);
+      w.onmessage({ data: a instanceof Error ? { type: 'failed', id: m.id, error: a.message } : { type: 'done', id: m.id, clock: a } });
+    }, delay);
+  };
+  w.terminate = () => { w.terminated = true; };
+  if (ready) setTimeout(() => w.onmessage && w.onmessage({ data: { type: 'ready' } }), 0);
+  return w;
+}
+
+test('clock source: a clock made in the Worker, rebuilt here from its data; asked once a text; have() never checks', async () => {
+  const { ClockSource } = await J('clock-client.js');
+  const w = fakeClockWorker({ answer: (t) => (t === 'bad' ? new Error('1:5: not a program') : `D:${t}`) });
+  const built = [];
+  const kept = [];
+  const known = [['zK', 'kick text']];
+  const cs = new ClockSource({ module: async () => 'MOD', fromData: (d) => ({ data: () => d }), known: () => known, build: (t) => built.push(t), onKeep: (t) => kept.push(t), spawn: () => w });
+  assert.equal(cs.have('a'), null);
+  const [c1, c2] = await Promise.all([cs.get('a'), cs.get('a')]);
+  assert.equal(c1, c2, 'one ask for one text');
+  assert.equal(c1.data(), 'D:a');
+  assert.deepEqual(w.sent.map((m) => [m.type, m.text, m.module, m.known]), [['clock', 'a', 'MOD', known]], 'the module and the programs the page knows go with it');
+  assert.equal(cs.have('a'), c1);
+  assert.deepEqual(kept, ['a'], 'the page is told when one is here');
+  assert.equal(await cs.get('bad'), null);
+  assert.equal(cs.error('bad'), '1:5: not a program');
+  assert.equal(await cs.get('bad'), null);
+  assert.equal(w.sent.length, 2, 'a text that did not check is not asked again while the page knows the same programs');
+  known.push(['zL', 'more']);
+  await cs.get('bad');
+  assert.equal(w.sent.length, 3, 'it is, once the page knows more');
+  assert.deepEqual(built, [], 'with a Worker, nothing is built on this thread');
+  cs.dispose();
+  assert.equal(w.terminated, true);
+});
+
+test('clock source: prefetch asks ahead, one waiting behind the one on its way, the newest; no Worker: get builds when idle, prefetch never', async () => {
+  const { ClockSource } = await J('clock-client.js');
+  const w = fakeClockWorker({ delay: 5 });
+  const cs = new ClockSource({ module: async () => 'MOD', fromData: (d) => ({ d }), spawn: () => w });
+  cs.prefetch('a');
+  await settle();
+  cs.prefetch('a');
+  cs.prefetch('b');
+  cs.prefetch('c');
+  cs.prefetch('d');
+  await settle();
+  await settle();
+  // 'a' was asked before the Worker was up; b and c were dropped for d while 'b'... only the newest waits
+  const asked = w.sent.map((m) => m.text);
+  assert.deepEqual(asked.filter((t) => t === 'a').length, 1);
+  assert.ok(asked.includes('d') && !asked.includes('c'), `the newest waits, the ones between are dropped: ${asked}`);
+  assert.equal(cs.have('d').d, 'D:d');
+  // no Worker: a get is built on this thread when the page is idle, a prefetch is not (it would check here)
+  const built = [];
+  const none = new ClockSource({ module: async () => 'MOD', fromData: (d) => d, build: (t) => { built.push(t); return { t }; }, spawn: () => null });
+  none.prefetch('x');
+  await settle();
+  assert.deepEqual(built, [], 'ahead: nothing checked here');
+  assert.deepEqual(await none.get('x'), { t: 'x' });
+  assert.deepEqual(built, ['x']);
+  // a module that cannot rebuild a clock (no BeatscriptClock.from_data): no Worker is started
+  let spawned = 0;
+  const old = new ClockSource({ module: async () => 'MOD', fromData: null, build: (t) => ({ t }), spawn: () => { spawned++; return w; } });
+  assert.deepEqual(await old.get('y'), { t: 'y' });
+  assert.equal(spawned, 0);
+  // a Worker that never says it is ready is let go, and the page builds here
+  const mute = fakeClockWorker({ ready: false });
+  const slow = new ClockSource({ module: async () => 'MOD', fromData: (d) => d, build: (t) => ({ t }), spawn: () => mute, readyMs: 20 });
+  assert.deepEqual(await slow.get('z'), { t: 'z' });
+  assert.equal(mute.terminated, true);
+});
+
+test('transport tempo: playing, the runtime\'s; stopped, the loaded program\'s one tempo (the engine\'s), none when it moves or before its clock, never what played before', () => {
+  const { transportTempo } = sourceModel;
+  const steady = { tempo: () => 126 };
+  const moving = { tempo: () => null };
+  assert.equal(transportTempo({ playing: true, grid: { bpm: 138 }, clock: steady }), 138);
+  assert.equal(transportTempo({ playing: true, grid: null, clock: steady }), null, 'no grid yet: no tempo, not a guess');
+  assert.equal(transportTempo({ playing: false, grid: { bpm: 138 }, clock: steady }), 126, 'stopped: the program loaded, not the grid that played');
+  assert.equal(transportTempo({ playing: false, grid: { bpm: 138 }, clock: moving }), null, 'a tempo that moves: none, as the view says');
+  assert.equal(transportTempo({ playing: false, clock: null }), null, 'its clock not here yet: none');
+  assert.equal(transportTempo(), null);
+});
+
+test('transport tempo: the engine\'s clock says it (one tempo, or none for one that moves)', { skip: withWasm }, () => {
+  const { transportTempo } = sourceModel;
+  assert.equal(transportTempo({ playing: false, grid: { bpm: 138 }, clock: engineClock('tempo 126\ndeck A: kick x ~ x ~\n') }), 126);
+  assert.equal(transportTempo({ playing: false, grid: { bpm: 138 }, clock: engineClock(TWO_TEMPOS) }), null);
+});
+
+test('up next: an item of minutes counts on the program\'s clock once it comes; one of bars, or one that has asked, keeps its length', () => {
+  const loop = { loops: true, song_bars: 24 };
+  const up = new Q.UpNext({ request: async () => ({}), play: async () => {} });
+  up.startTrack({ minutes: 1 }, loop, 0, null);
+  assert.equal(up.track.target, 24, 'no clock yet: one pass of the loop');
+  up.clockReady(tempoClock(120));
+  assert.equal(up.track.target, 30, '1 minute at 120 = 30 bars of 2 s');
+  up.startTrack({ bars: 8 }, loop, 0, null);
+  up.clockReady(tempoClock(120));
+  assert.equal(up.track.target, 8);
+  up.startTrack({ minutes: 1 }, loop, 0, null);
+  up.track.asked = true;
+  up.clockReady(tempoClock(120));
+  assert.equal(up.track.target, 24, 'it has asked for the next: the clock changes nothing');
+  up.startTrack(null, loop, 0, null);
+  up.clockReady(tempoClock(120));
+  assert.equal(up.track.target, 24);
 });
 
 test('source switch: render as a choice, remembered per browser; the stutter hint', () => {
@@ -3333,7 +3722,7 @@ test('rename: djweb exports only the new names, and each had an old one the faca
     assert.ok(now && names.includes(now), `${old} is ${now}, which djweb exports`);
   }
   // an export added after the rename has no old name (the legacy shim's tab predates it)
-  const AFTER_RENAME = ['beatscript_speech'];
+  const AFTER_RENAME = ['beatscript_speech', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds', 'BeatscriptTimeline', 'BeatscriptClock', 'beatscript_beats_per_bar'];
   for (const n of names) assert.ok(LEGACY[n] || AFTER_RENAME.includes(n), `${n} has its old name in LEGACY`);
 });
 
@@ -3348,10 +3737,15 @@ test('wasm facade: every feature the page looks for is found in the module djweb
   const facade2 = makeFacade(stub);
   for (const k of ['know', 'generate', 'ls']) assert.equal(typeof facade2[k], 'function', `${k} is on`);
   assert.equal(typeof facade2.station, 'function');
+  // a module whose Timeline predates the engine's clock (its JS and wasm deployed apart) says so, in words, never a tempo of ours
+  assert.throws(() => facade2.newTimeline('tempo 120\n').clock(), /predates the engine's clock \(BeatscriptClock\): reload/);
   // the module of the release before, under its old names: the same features
-  // (less spoken samples, added after the rename: an old module has no beatscript_speech, and the page plays without them)
+  // (less those added after the rename: an old module has no beatscript_speech, and the page plays without them; nor the
+  // Timeline's view, and the Timeline says to reload)
+  const added = ['speech', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds', 'newTimeline', 'clockFromData', 'beatsPerBar'];
   const old = Object.fromEntries(names.filter((n) => LEGACY[n]).map((n) => [LEGACY[n], stub[n]]));
-  assert.deepEqual(featuresOf(old).found, f.found.filter((k) => k !== 'speech'));
+  assert.deepEqual(featuresOf(old).found, f.found.filter((k) => !added.includes(k)));
+  for (const k of added) assert.equal(FEATURES[k][1], false, `${k} is optional: a module from before it still loads`);
   assert.equal(exportOf(old, 'beatscript_check'), stub.beatscript_check);
   // a module without a required export is refused, by name, never a page that quietly cannot check
   assert.throws(() => makeFacade({ ...stub, beatscript_check: undefined }), /lacks check \(beatscript_check\)/);
@@ -3545,6 +3939,31 @@ test('stage: ?record=1 is record mode exactly as before; ?view=stage is the same
   }
 });
 
+test('the notch at every width: each rule that pads the top bar, the header, the transport or the problems strip sideways keeps the safe area', () => {
+  const css = fs.readFileSync(path.join(web, 'css', 'beatscript.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const seen = { base: 0, all: 0 };
+  const bars = ['.top', '.hdr', '.transport', '.pr-sum', '.pr-row', '.pr-fixes'];
+  const based = new Set();
+  // every rule whose selector is the bar itself, in a media query or not; a base rule starts its line (the sheet indents nested ones)
+  for (const m of css.matchAll(/(^|[{};])([ \t]*)(\.top|\.hdr|\.transport|\.pr-sum|\.pr-row|\.pr-fixes)\s*\{([^}]*)\}/gm)) {
+    const base = m[1] === '' && m[2] === '';
+    for (const d of m[4].split(';')) {
+      const i = d.indexOf(':');
+      const k = d.slice(0, i).trim();
+      const v = d.slice(i + 1);
+      if (!/^padding(-left|-right)?$/.test(k)) continue;
+      seen.all++;
+      if (base) { seen.base++; based.add(m[3]); }
+      if (k !== 'padding-right') assert.match(v, /safe-area-inset-left/, `${m[3]} ${k}: ${v.trim()}`);
+      if (k !== 'padding-left') assert.match(v, /safe-area-inset-right/, `${m[3]} ${k}: ${v.trim()}`);
+    }
+  }
+  // the problems strip is a full-width row under the code like the bars: its text and its fixes clear the notch too
+  assert.deepEqual(bars.filter((b) => !based.has(b)), [], `the base rules of each (outside any @media) pad for the notch: ${JSON.stringify(seen)}`);
+  // and the bar clears the home indicator wherever it is padded
+  for (const m of css.matchAll(/(^|[{}])\s*\.transport\s*\{([^}]*)\}/g)) if (/(^|;)\s*padding\s*:/.test(m[2])) assert.match(m[2], /padding:[^;]*safe-area-inset-bottom/);
+});
+
 test('stage: record mode\'s lamps are the pixels they were (lampStyle with no palette); the stage\'s light ground lights out of white', async () => {
   const { lampPalette, STAGE } = await J('stage-model.js');
   // pinned: the demo video's over-lamp colours at a few intensities (markers-model.js before the stage view)
@@ -3713,7 +4132,7 @@ test('mock: a link opens to the formatted program (comments kept), and a share l
 
 test('stream: X-Beatscript-* headers are read first, the X-Btw-* an older server sends after', async () => {
   const ctx = new FakeCtx();
-  const p = new StreamPlayer({ context: ctx, url: '/x', bpm: 120, fetchFn: fakeFetch([wavHeader(), pcm16(4410)], { 'X-Beatscript-Cid': 'zNew', 'X-Btw-Cid': 'zOld', 'X-Btw-Seconds': '2', 'X-Beatscript-Bpm': '128' }) });
+  const p = new StreamPlayer({ context: ctx, url: '/x', fetchFn: fakeFetch([wavHeader(), pcm16(4410)], { 'X-Beatscript-Cid': 'zNew', 'X-Btw-Cid': 'zOld', 'X-Btw-Seconds': '2', 'X-Beatscript-Bpm': '128' }) });
   await p.start();
   await settle();
   assert.deepEqual([p.info.cid, p.info.seconds, p.info.bpm], ['zNew', 2, 128]);
@@ -4934,109 +5353,145 @@ test('top-bar modes: generate and radio are one group with one active tab (compo
   }
 });
 
-// ---- Timeline (js/timeline.js): the read-only view's model from check's `timeline` report -------------------------------------
+// ---- Timeline (js/timeline.js): the engine's view (beatscript_timeline_view) drawn; the page's own geometry -------------------
 {
   const tm = await J('timeline-model.js');
-  // a report as the checker gives it (crates/djlive/src/timeline.rs to_json): two sections, a part lane, an audio lane with a
-  // private sample, a control lane with an `every` chip
+  // a view as the engine gives it (crates/djlive/src/view.rs to_json, `beatscript.timeline-view/1`): two sections, a part lane, an
+  // audio lane with a private sample, a control lane whose `every 2` chip the engine has already spread over its section
   const fixture = () => ({
-    ok: true, song_bars: 16, seconds: 30, restricted: true,
-    sections: [{ name: 'intro', start: 0, bars: 8 }, { name: 'drop', start: 8, bars: 8 }],
-    timeline: {
-      lanes: [
-        { id: 'A.kick', target: 'A', role: 'kick', inst: null, route: null, kind: 'part' },
-        { id: 'B.bass', target: 'B', role: 'bass', inst: 'sub-bass', route: null, kind: 'part' },
-        { id: 'row.vox_a', target: 'row', role: null, inst: null, route: 'vocoder', kind: 'audio' },
-        { id: 'ctl.master', target: 'master', role: null, inst: null, route: null, kind: 'control' },
-      ],
-      blocks: [
-        { lane: 'A.kick', section: 'intro', play: 0, start: 0, bars: 8, line: 4, col: 3, text: 'kick x ~ x ~', params: {}, placed: false },
-        { lane: 'A.kick', section: 'drop', play: 1, start: 8, bars: 8, line: 7, col: 3, let: 'four(kk)', params: {}, placed: false },
-        { lane: 'B.bass', section: 'drop', play: 1, start: 8, bars: 8, line: 8, col: 3, text: 'bass a2 e2', params: {}, placed: false },
-        { lane: 'row.vox_a', section: 'drop', play: 1, start: 8, bars: 8, line: 9, col: 3, text: 'row: clip vox_a', sample: 'vox_a', params: {}, placed: true },
-        { lane: 'row.pad', section: 'intro', play: 0, start: 0, bars: 4, line: 5, col: 3, text: 'row: clip pad', sample: 'pad', params: {}, placed: true },
-      ],
-      chips: [{ lane: 'ctl.master', section: 'drop', play: 1, start: 8, every: 2, line: 10, col: 3, text: 'master: filter lp 800', call: 'filter' }],
-    },
+    schema: 'beatscript.timeline-view/1', cid: 'zFixture', version: 2, tempo: 128, tempo_changes: false, song_bars: 16, seconds: 30, extent: 16, plays_on: false, loops: false,
+    sections: [{ name: 'intro', play: 0, start: 0, bars: 8 }, { name: 'drop', play: 1, start: 8, bars: 8 }],
+    lanes: [
+      { id: 'A.kick', kind: 'part', label: 'A · kick', target: 'A', role: 'kick', inst: null, route: null },
+      { id: 'B.bass', kind: 'part', label: 'B · bass · sub-bass', target: 'B', role: 'bass', inst: 'sub-bass', route: null },
+      { id: 'row.vox_a', kind: 'audio', label: 'row · → vocoder', target: 'row', role: null, inst: null, route: 'vocoder' },
+      { id: 'ctl.master', kind: 'control', label: 'master', target: 'master', role: null, inst: null, route: null },
+    ],
+    blocks: [
+      { lane: 'A.kick', section: 'intro', play: 0, start: 0, bars: 8, label: 'kick x ~ x ~', private: false },
+      { lane: 'A.kick', section: 'drop', play: 1, start: 8, bars: 8, label: 'four(kk)', private: false },
+      { lane: 'B.bass', section: 'drop', play: 1, start: 8, bars: 8, label: 'bass a2 e2', private: false },
+      { lane: 'row.vox_a', section: 'drop', play: 1, start: 8, bars: 8, label: 'vox_a · private', private: true },
+      { lane: 'row.pad', section: 'intro', play: 0, start: 0, bars: 4, label: 'row: clip pad', private: false },
+    ],
+    chips: [{ lane: 'ctl.master', call: 'filter', label: 'master: filter lp 800', at: [8, 10, 12, 14], bars: null }],
   });
-  const TEXT = 'use restricted\nsample vox_a from "sha256:9f2c" license restricted-private else bright-pluck\nloop pad from "sha256:aa" license cc0\n';
 
-  test('timeline-model: lanes, labels and blocks from the report; a private sample is a labelled placeholder', () => {
-    const m = tm.timelineModel(fixture(), TEXT);
+  test('timeline-model: the drawing is the engine\'s view, lane by lane; nothing in it is worked out again', () => {
+    const m = tm.drawing(fixture());
     assert.equal(m.bars, 16);
+    assert.equal(m.songBars, 16);
+    assert.equal(m.seconds, 30, 'the song\'s seconds are the view\'s (the engine\'s tempo map)');
     assert.equal(m.playsOn, false);
+    assert.equal(m.cid, 'zFixture');
     assert.deepEqual(m.sections.map((s) => [s.name, s.start, s.bars, s.shade]), [['intro', 0, 8, 0], ['drop', 8, 8, 1]]);
-    assert.deepEqual(m.lanes.map((l) => l.label), ['A · kick', 'B · bass · sub-bass', 'row · → vocoder', 'master', 'row.pad']);
+    // the labels are the engine's, as given (a lane it does not list is drawn under its id, never dropped)
+    assert.deepEqual(m.lanes.map((l) => [l.label, l.kind]), [['A · kick', 'part'], ['B · bass · sub-bass', 'part'], ['row · → vocoder', 'audio'], ['master', 'control'], ['row.pad', 'part']]);
     const kick = m.lanes[0].blocks;
     assert.deepEqual(kick.map((b) => [b.start, b.bars, b.label, b.kind]), [[0, 8, 'kick x ~ x ~', 'part'], [8, 8, 'four(kk)', 'part']]);
+    assert.equal(kick[1].title, 'four(kk) · drop · bars 9–16', 'people read bars from 1');
+    // privacy is the engine's flag: the block is a labelled placeholder, never the sound
     const vox = m.lanes[2].blocks[0];
-    assert.equal(vox.label, 'vox_a · private', 'never the sound: the name and "private"');
     assert.equal(vox.kind, 'private');
-    // a sample declared in the text with an open licence is an audio block, even in a restricted program
-    const pad = m.lanes[4].blocks[0];
-    assert.equal(pad.kind, 'audio');
-    assert.equal(pad.label, 'row: clip pad');
-    assert.match(kick[1].title, /four\(kk\) · drop · bars 9–16 \(line 7\)/);
-  });
-
-  test('timeline-model: a sample whose declaration is not in the text of a restricted program is drawn as private', () => {
-    const m = tm.timelineModel(fixture(), 'use restricted\n');
-    assert.equal(m.lanes[2].blocks[0].kind, 'private');
-    assert.equal(m.lanes[4].blocks[0].kind, 'private');
-    // an open program with no declaration: an audio block
-    const r = fixture(); r.restricted = false;
-    assert.equal(tm.timelineModel(r, '').lanes[4].blocks[0].kind, 'audio');
-    assert.deepEqual([...tm.privateAssets(TEXT)], ['vox_a']);
-    // no licence tag is a local file's default, restricted-private (assets.rs); `restricted` / `private` are its other spellings
-    assert.deepEqual([...tm.privateAssets('sample a from "~/a.wav" else bright-pluck\nloop b from "sha256:1" license private\nsample c from "sha256:2" license cc-by\n')].sort(), ['a', 'b']);
-    assert.deepEqual([...tm.declaredAssets(TEXT)].sort(), ['pad', 'vox_a']);
-  });
-
-  test('timeline-model: chips repeat every N bars to the end of their section, capped', () => {
-    const m = tm.timelineModel(fixture(), TEXT);
+    assert.equal(vox.label, 'vox_a · private');
+    // a chip is drawn at every bar the engine lists, and no other
     const c = m.lanes[3].chips[0];
     assert.deepEqual(c.at, [8, 10, 12, 14]);
     assert.equal(c.call, 'filter');
-    const r = fixture(); r.song_bars = 4096; r.sections = []; r.timeline.chips[0].every = 1;
-    assert.equal(tm.timelineModel(r, TEXT).lanes[3].chips[0].at.length, tm.MAX_REPEATS);
+    assert.equal(c.bars, 0);
+    assert.equal(c.title, 'master: filter lp 800 · bar 9 and 3 more');
+    // an audio lane's open sample is an audio block
+    const v = fixture(); v.blocks[3].private = false; v.blocks[3].label = 'vox_a';
+    assert.equal(tm.drawing(v).lanes[2].blocks[0].kind, 'audio');
+    // the drawing goes as far as the view's extent (a chip after the song's end), the song's length stays its own
+    const w = fixture(); w.extent = 20; w.chips[0].at = [8, 18.5];
+    const mw = tm.drawing(w);
+    assert.deepEqual([mw.bars, mw.songBars], [20, 16]);
+    // a chip within a bar (`every 1/2`): at its fraction, words with the beat
+    const ch = mw.lanes[3].chips[0];
+    assert.deepEqual([ch.sub, ch.at], [true, [8, 18.5]]);
+    const x = fixture(); x.chips[0].at = [8.5, 9];
+    assert.equal(tm.drawing(x, { beatsPerBar: 4 }).lanes[3].chips[0].title, 'master: filter lp 800 · bar 9 beat 3 and 1 more');
+    // the beats in a bar are the engine's (facade.beatsPerBar), never a count of the page's own: without it, the bar alone
+    assert.equal(tm.drawing(x).lanes[3].chips[0].title, 'master: filter lp 800 · bar 9 and 1 more');
+    assert.equal(tm.drawing(x, { beatsPerBar: 3 }).lanes[3].chips[0].title, 'master: filter lp 800 · bar 9 beat 2 and 1 more');
+    if (realWasm) assert.equal(tm.drawing(x, { beatsPerBar: facade.beatsPerBar }).lanes[3].chips[0].title, 'master: filter lp 800 · bar 9 beat 3 and 1 more');
   });
 
-  test('timeline-model: a program that plays on fills the window, and its playhead wraps', () => {
-    const r = { ok: true, song_bars: 0, sections: [], timeline: { lanes: [{ id: 'A.kick', target: 'A', role: 'kick', kind: 'part' }], blocks: [{ lane: 'A.kick', section: '', play: 0, start: 0, bars: 0, text: 'kick x' }], chips: [] } };
-    const m = tm.timelineModel(r, '');
+  test('timeline-model: a program that plays on is drawn in the engine\'s window (its extent); it has no length of its own', () => {
+    const v = { schema: 'beatscript.timeline-view/1', cid: 'z', version: 2, tempo: null, tempo_changes: false, song_bars: null, seconds: null, extent: 16, plays_on: true, loops: false, sections: [], lanes: [{ id: 'A.kick', kind: 'part', label: 'A · kick' }], blocks: [{ lane: 'A.kick', section: '', play: 0, start: 0, bars: 16, label: 'kick x', private: false }], chips: [] };
+    const m = tm.drawing(v);
     assert.equal(m.playsOn, true);
-    assert.equal(m.bars, tm.PLAYS_ON_BARS);
-    assert.equal(m.lanes[0].blocks[0].bars, tm.PLAYS_ON_BARS, 'a 0-bar block plays the whole song: it fills the window');
-    assert.equal(tm.PLAYS_ON_BARS, 16, 'the iPad\'s and the Android app\'s window');
-    assert.equal(tm.playheadBar({ running: true, bar: 18 }, m, { bar: 18.5 }), 2.5, 'wraps on the window');
-    assert.equal(tm.playheadBar({ running: true, bar: 5 }, m, { bar: 5.25 }), 5.25);
+    assert.deepEqual([m.bars, m.songBars, m.seconds], [16, null, null]);
+    assert.equal(m.lanes[0].blocks[0].bars, 16);
+    // a view of no bars still draws one
+    assert.equal(tm.drawing({ ...v, extent: 0, song_bars: 0, plays_on: false }).bars, 1);
   });
 
-  test('timeline-model: the playhead from status (song_bar from 1) and marks (the fraction); none when nothing plays', () => {
-    const m = tm.timelineModel(fixture(), TEXT);
-    assert.equal(tm.playheadBar(null, m), null);
-    assert.equal(tm.playheadBar({ running: false, song_bar: 3 }, m), null);
-    assert.equal(tm.playheadBar({ running: true, song_bar: 1 }, m, { bar: 0 }), 0);
-    assert.equal(tm.playheadBar({ running: true, song_bar: 9 }, m, { bar: 8.25 }), 8.25);
-    assert.equal(tm.playheadBar({ running: true, song_bar: 9 }, m), 8, 'no marks: the whole bar');
-    assert.equal(tm.playheadBar({ running: true }, m, { bar: 3.5 }), 3.5, 'no bar in status: the marks');
-    assert.equal(tm.playheadBar({ running: true, song_bar: 40 }, m, { bar: 39.5 }), 16, 'held at the end of a song that ends');
-    assert.equal(tm.playheadBar({ running: true }, m), null);
-    assert.equal(tm.sectionAt(m, 8.25), 1);
-    assert.equal(tm.sectionAt(m, 0), 0);
-    assert.equal(tm.sectionAt(m, null), -1);
+  test('timeline-model: where the song is, from status (song_bar from 1) and marks (the fraction); none when nothing plays', () => {
+    assert.equal(tm.songPosition(null), null);
+    assert.equal(tm.songPosition({ running: false, song_bar: 3 }), null);
+    assert.equal(tm.songPosition({ running: true, song_bar: 1 }, { bar: 0 }), 0);
+    assert.equal(tm.songPosition({ running: true, song_bar: 9 }, { bar: 8.25 }), 8.25);
+    assert.equal(tm.songPosition({ running: true, song_bar: 9 }), 8, 'no marks: the whole bar');
+    assert.equal(tm.songPosition({ running: true }, { bar: 3.5 }), 3.5, 'no bar in status: the marks');
+    assert.equal(tm.songPosition({ running: true, song_bar: 40 }, { bar: 39.5 }), 39.5, 'where it is drawn (held, wrapped) is the engine\'s: playhead');
+    assert.equal(tm.songPosition({ running: true }), null);
   });
 
-  test('timeline-model: no timeline in the report (an older module, or a text that does not check): null', () => {
-    assert.equal(tm.timelineModel(null, ''), null);
-    assert.equal(tm.timelineModel({ ok: true, song_bars: 8 }, ''), null);
-    const r = fixture(); delete r.timeline.blocks; delete r.timeline.chips;
-    assert.equal(tm.timelineModel(r, '').lanes.length, 4, 'lanes with nothing placed still draw');
+  test('timeline-model: what a tap says: the bar and section, the render\'s end, and what would seek', () => {
+    assert.equal(tm.whereLabel(12, 'build'), 'bar 13 · build');
+    assert.equal(tm.whereLabel(0, ''), 'bar 1');
+    assert.equal(tm.renderCutNote(256, 300), 'The render covers bars 1–256: the shaded bars after it are not in it.');
+    assert.equal(tm.renderCutNote(48, 48), null);
+    const hint = (o) => tm.seekHint({ pref: 'auto', canRender: true, rendering: false, playing: false, render: false, same: false, bar: 3, renderedBars: 0, ...o });
+    assert.equal(hint({ render: true, same: true, renderedBars: 48 }), null, 'a render of it plays: a tap seeks, nothing to say');
+    assert.deepEqual(hint({}), { text: 'Seeking a bar needs the Render source.', action: 'render' });
+    assert.deepEqual(hint({ playing: true }), { text: 'Seeking a bar needs the Render source.', action: 'render' }, 'the engine plays it');
+    assert.deepEqual(hint({ pref: 'render' }), { text: 'Press Play: a tap then seeks the render.', action: 'play' });
+    assert.equal(hint({ pref: 'render', rendering: true }).action, null, 'on its way: nothing to press');
+    assert.equal(hint({ render: true, same: false }).action, 'play', 'a render of another program');
+    assert.equal(hint({ canRender: false }).action, null, 'a program that cannot be rendered here: no button that cannot work');
+    assert.deepEqual(hint({ render: true, same: true, renderedBars: 256, bar: 280.5 }), { text: 'The render stops at bar 256: tap a bar before it.', action: null });
   });
 
-  test('timeline-model: bar width, follow scroll, the phone layout and the orientation lock', () => {
+  test('timeline-model: anything that is not a view draws nothing (the page says why instead)', () => {
+    assert.equal(tm.drawing(null), null);
+    assert.equal(tm.drawing({ ok: true, song_bars: 8 }), null, 'a check report is not a view');
+    const v = fixture(); delete v.blocks; delete v.chips;
+    assert.equal(tm.drawing(v).lanes.length, 4, 'lanes with nothing placed still draw');
+    const w = fixture(); w.chips[0].at = []; w.blocks[0].start = NaN;
+    const m = tm.drawing(w);
+    assert.equal(m.lanes[3].chips.length, 0, 'a chip with no bar is not drawn');
+    assert.equal(m.lanes[0].blocks[0].start, 0, 'never NaN in a style');
+  });
+
+  test('timeline-model: what moved into the engine is gone from the page (one source: the engine parses and decides)', () => {
+    for (const gone of ['timelineModel', 'privateAssets', 'declaredAssets', 'laneLabel', 'isPrivateBlock', 'blockLabel', 'PLAYS_ON_BARS', 'MAX_REPEATS', 'playheadBar', 'sectionAt']) {
+      assert.equal(tm[gone], undefined, `${gone} is the engine's now (djlive::view)`);
+    }
+    // neither file reads the program's text or the check's report to draw: the view is the engine's, of the text
+    for (const f of ['timeline-model.js', 'timeline.js']) {
+      // (the code, not its comments, which name the view's schema)
+      const src = fs.readFileSync(path.join(web, 'js', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      assert.doesNotMatch(src, /\.timeline\b|matchAll|license|\.check\(/, `${f} draws only the engine's view`);
+    }
+  });
+
+  test('timeline-model: bar width, ruler bars, a still tap, follow scroll, the phone layout and the orientation lock', () => {
     assert.equal(tm.barPx(16, 800), 50);
     assert.equal(tm.barPx(1000, 800), tm.MIN_BAR_PX, 'a long song scrolls sideways instead of squeezing');
+    assert.deepEqual(tm.rulerBars(16, 4), [0, 4, 8, 12, 16]);
+    assert.deepEqual(tm.rulerBars(5, 2), [0, 2, 4]);
+    assert.deepEqual(tm.rulerBars(3, 0), [0, 1, 2, 3], 'a step that is no number is 1');
+    assert.equal(tm.barAtX(125, 50), 2.5);
+    assert.equal(tm.barAtX(-1, 50), null, 'left of the lanes (the labels)');
+    assert.equal(tm.barAtX(10, 0), null);
+    assert.equal(tm.barAtX(NaN, 50), null);
+    assert.equal(tm.isTap({ dx: 3, dy: 4, ms: 120 }), true);
+    assert.equal(tm.isTap({ dx: 30, dy: 0, ms: 120 }), false, 'a drag is not a tap');
+    assert.equal(tm.isTap({ dx: 0, dy: 0, ms: 120, scrolled: 40 }), false, 'the lanes scrolled under it: a swipe');
+    assert.equal(tm.isTap({ dx: 0, dy: 0, ms: 2000 }), false, 'a long press is not a tap');
     assert.equal(tm.followScroll(100, 0, 400, 2000), 0, 'inside the view: no move');
     assert.equal(tm.followScroll(390, 0, 400, 2000), 290, 'past the right edge: a quarter in');
     assert.equal(tm.followScroll(1990, 0, 400, 2000), 1600, 'never past the end');
@@ -5044,8 +5499,12 @@ test('top-bar modes: generate and radio are one group with one active tab (compo
     assert.equal(tm.timelineLayout({ width: 1440, height: 900, coarse: false }), 'full', 'desktop unchanged');
     assert.equal(tm.timelineLayout({ width: 800, height: 1280, coarse: false }), 'full', 'a narrow desktop window is not a phone');
     assert.equal(tm.timelineLayout({ width: 412, height: 915, coarse: true }), 'compact', 'a phone upright: the compact fallback');
-    assert.equal(tm.timelineLayout({ width: 915, height: 412, coarse: true }), 'full', 'a phone on its side: the full lanes');
+    assert.equal(tm.timelineLayout({ width: 915, height: 412, coarse: true }), 'short', 'a phone on its side: the full labels on thin lanes');
+    assert.equal(tm.timelineLayout({ width: 844, height: 390, coarse: true }), 'short');
+    assert.equal(tm.timelineLayout({ width: 1200, height: 480, coarse: false }), 'short', 'a squat window too');
+    assert.equal(tm.timelineLayout({ width: 2252, height: 967, coarse: false }), 'full');
     assert.equal(tm.timelineLayout({ width: 1024, height: 1366, coarse: true }), 'full', 'a tablet: full');
+    assert.equal(tm.timelineLayout({ width: 1194, height: 834, coarse: true }), 'full', 'a tablet on its side: full');
     assert.equal(tm.ROTATE_HINT, 'Rotate for timeline');
     assert.equal(tm.shouldLockLandscape({ phone: true, standalone: true, fullscreen: false, canLock: true }), true);
     assert.equal(tm.shouldLockLandscape({ phone: true, standalone: false, fullscreen: true, canLock: true }), true);
@@ -5054,20 +5513,121 @@ test('top-bar modes: generate and radio are one group with one active tab (compo
     assert.equal(tm.shouldLockLandscape({ phone: true, standalone: true, fullscreen: false, canLock: false }), false);
   });
 
-  test('timeline-model: every shipped example draws from the checker it runs on', { skip: !realWasm && 'needs the built wasm (site/web/wasm)' }, () => {
+  const needsWasm = !realWasm && 'needs the built wasm (site/web/wasm)';
+
+  test('timeline view: every shipped example draws from the module, the check\'s program to the bar', { skip: needsWasm }, () => {
     const dir = path.join(here, '..', 'examples');
+    let drawn = 0;
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.beatscript'))) {
       const text = fs.readFileSync(path.join(dir, f), 'utf8');
       const r = facade.check(text);
       if (!r.ok) continue;
-      assert.ok(r.timeline, `${f}: the report has a timeline`);
-      const m = tm.timelineModel(r, text);
+      const json = facade.timelineView(text);
+      const v = JSON.parse(json);
+      assert.equal(v.schema, 'beatscript.timeline-view/1', f);
+      assert.equal(v.cid, r.cid, `${f}: the view is of the program check names`);
+      const m = tm.drawing(v);
       assert.ok(m && m.bars >= 1, f);
+      assert.equal(m.bars, Math.max(1, v.extent), `${f}: the drawing goes as far as the view says`);
+      if (v.song_bars != null) assert.equal(v.song_bars, r.song_bars, `${f}: the song's length is the check's`);
+      if (v.song_bars != null) assert.ok(m.bars >= v.song_bars, `${f}: the whole song is drawn`);
+      assert.deepEqual(v.sections.map((s) => s.name), r.sections.map((s) => s.name), `${f}: the check's sections, in order`);
+      assert.equal(v.lanes.length, r.timeline.lanes.length, `${f}: a lane for each of the check's`);
+      assert.equal(v.blocks.length, r.timeline.blocks.length, `${f}: a block for each of the check's`);
       for (const l of m.lanes) for (const b of l.blocks) {
         assert.ok(b.start >= 0 && b.bars > 0 && b.start + b.bars <= m.bars + 1e-9, `${f}: ${l.id} block inside the drawing`);
         assert.ok(b.label, `${f}: ${l.id} block has words`);
       }
-      if (r.song_bars > 0) assert.equal(m.bars, Math.max(r.song_bars, m.bars));
+      // the same program reformatted is the same view, byte for byte (it is a function of the CID)
+      const canon = r.canonical;
+      assert.equal(facade.timelineView(canon), json, `${f}: the canonical text draws the same bytes`);
+      drawn++;
+    }
+    assert.ok(drawn >= 10, `${drawn} examples drawn`);
+  });
+
+  test('timeline view: the module answers the engine\'s goldens byte for byte (crates/djlive/tests/fixtures/view)', { skip: needsWasm }, () => {
+    const repoRoot = path.join(here, '..', '..');
+    for (const [name, rel] of [['placed', 'examples/beatscript/placed.beatscript'], ['audio-stems', 'examples/beatscript/audio-stems.beatscript'], ['acid-chant', 'crates/beatscript-api/tests/timeline/acid-chant.bs']]) {
+      const want = fs.readFileSync(path.join(repoRoot, 'crates', 'djlive', 'tests', 'fixtures', 'view', `${name}.json`), 'utf8').replace(/\n$/, '');
+      assert.equal(facade.timelineView(fs.readFileSync(path.join(repoRoot, rel), 'utf8')), want, name);
+    }
+  });
+
+  test('timeline view: a text that does not check throws its first error; the ruler, the tap and the seek are the engine\'s', { skip: needsWasm }, () => {
+    assert.throws(() => facade.timelineView('deck A: kick x ~ x ~\ndeck Q: nonsense ((\n'), /^Error: 2:\d+: /);
+    assert.equal(facade.rulerStep(9), 4);
+    assert.equal(facade.rulerStep(32), 1);
+    assert.equal(facade.rulerStep(0), 2 ** 31, 'no width: one label (the engine\'s widest step)');
+    assert.equal(facade.rulerStep(NaN), 2 ** 31);
+    assert.equal(facade.snapBar(46.5, 48), 46);
+    assert.equal(facade.snapBar(99, 48), 47);
+    assert.equal(facade.snapBar(-2, 48), 0);
+    assert.equal(facade.snapBar(NaN, 48), 0);
+    // a tap seeks a render to its bar's second: four beats a bar at the tempo, a section's own tempo included
+    const slow = 'tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad\n';
+    assert.equal(facade.barSeconds(slow, 4), 8);
+    assert.equal(facade.barSeconds(slow, 5), 12);
+    assert.equal(facade.barSeconds(slow, 0), 0);
+    assert.throws(() => facade.barSeconds('deck Q: nonsense ((\n', 1), /^Error: 1:/);
+    // the end of every shipped example is the check's length: a tap and the render agree on where a bar is
+    const dir = path.join(here, '..', 'examples');
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.beatscript'))) {
+      const text = fs.readFileSync(path.join(dir, f), 'utf8');
+      const r = facade.check(text);
+      if (!r.ok || !(r.seconds > 0) || !(r.song_bars > 0) || r.ends) continue;
+      assert.ok(Math.abs(facade.barSeconds(text, r.song_bars) - r.seconds) < 0.002, `${f}: bar ${r.song_bars} is ${r.seconds} s`);
+    }
+  });
+
+  test('timeline view: one program\'s Timeline (BeatscriptTimeline), checked once: the view, the section, the playhead, a tap\'s bar, the tempo map', { skip: needsWasm }, () => {
+    const slow = 'tempo 120\nsection verse 4 bars {\n  deck A: kick x ~ x ~\n}\nsection ballad 4 bars {\n  tempo 60\n  deck A: kick x ~ x ~\n}\narrange verse ballad\n';
+    const tl = facade.newTimeline(slow);
+    assert.equal(tl.json(), facade.timelineView(slow), 'the view is beatscript_timeline_view\'s bytes');
+    const v = tl.view();
+    assert.deepEqual([v.tempo, v.tempo_changes, v.song_bars, v.seconds, v.extent], [null, true, 8, 24, 8]);
+    assert.deepEqual([4, 5, 8.5].map(tl.barSeconds), [8, 12, 26]);
+    assert.deepEqual([0, 4.5, 7.99, 8, -1, NaN].map(tl.sectionAt), [0, 1, 1, -1, -1, -1], 'the section under a bar is the engine\'s');
+    assert.deepEqual([3.5, 13, -2, NaN].map(tl.playhead), [3.5, 8, 0, 0], 'held to the song');
+    assert.deepEqual([6.7, 99, -1].map(tl.snapBar), [6, 7, 0]);
+    // its clock is the engine's (BeatscriptClock): one object, and it outlives the Timeline
+    const c = tl.clock();
+    assert.equal(tl.clock(), c);
+    tl.free();
+    tl.free();
+    assert.equal(tl.freed, true, 'freed once, and a second free is nothing');
+    assert.deepEqual([c.secondsAt(5), c.barAt(26), c.bpmAt(10), c.barsIn(23.9), c.barsFor(9)], [12, 8.5, 60, 7, 5], 'after the free');
+    assert.equal(c.statusAt(12).section, 'ballad');
+    assert.throws(() => facade.newTimeline('deck Q: nonsense ((\n'), /^Error: 1:/);
+  });
+
+  test('timeline view: a render of a program whose tempo moves is planned on the tempo map, as long as the check says (examples/beatscript/tempo.beatscript)', { skip: needsWasm }, () => {
+    const text = fs.readFileSync(path.join(here, '..', '..', 'examples', 'beatscript', 'tempo.beatscript'), 'utf8');
+    const r = facade.check(text);
+    const tl = facade.newTimeline(text);
+    const plan = renderModel.renderPlan(r, renderModel.RENDER_LIMITS, tl.clock());
+    assert.equal(tl.view().tempo, null, 'its tempo moves');
+    assert.ok(Math.abs(plan.seconds - r.seconds) < 0.002, `${plan.seconds} s, the check's ${r.seconds} s (to the ms)`);
+    assert.notEqual(Math.round((r.song_bars * 240) / r.tempo), Math.round(r.seconds), 'the first tempo\'s would be another length');
+    // every bar the Timeline shows is the second the render's clock plays it at, both ways; the grid's beat is the bar's
+    for (let bar = 0; bar < r.song_bars; bar++) {
+      const t = tl.barSeconds(bar);
+      assert.ok(Math.abs(plan.clock.secondsAt(bar) - t) < 1e-9, `bar ${bar + 1}`);
+      assert.equal(renderModel.statusAt(t + 0.001, plan).song_bar, bar + 1, `a seek to bar ${bar + 1} reads bar ${bar + 1}`);
+      assert.equal(renderModel.statusAt(t, plan).song_bar, bar + 1, `bar ${bar + 1}'s first sample is in it`);
+      assert.equal(Math.floor(plan.clock.runBeat(t + 0.001) / 4), bar, `the stream's and the render's grid are in bar ${bar + 1} there`);
+    }
+    tl.free();
+    // and every shipped example whose render is not cut: the plan's seconds are the check's
+    const dir = path.join(here, '..', 'examples');
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.beatscript'))) {
+      const t2 = fs.readFileSync(path.join(dir, f), 'utf8');
+      const r2 = facade.check(t2);
+      if (!r2.ok || !r2.arranged || !(r2.seconds > 0) || !(r2.song_bars > 0) || r2.end_bar) continue;
+      const tl2 = facade.newTimeline(t2);
+      const p2 = renderModel.renderPlan(r2, renderModel.RENDER_LIMITS, tl2.clock());
+      if (!p2.cut) assert.ok(Math.abs(p2.seconds - r2.seconds) < 0.002, `${f}: ${p2.seconds} s, the check's ${r2.seconds} s`);
+      tl2.free();
     }
   });
 }

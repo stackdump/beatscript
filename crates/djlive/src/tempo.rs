@@ -739,6 +739,33 @@ impl Compiled {
         self.length_bars().map(|b| self.tempo_map.total_seconds(b))
     }
 
+    /// How long the program is in bars as `check` reports it (`song_bars`): the timeline of a song, or where a program with no
+    /// sections says it ends (`end at bar N`). None: it plays on.
+    pub fn report_bars(&self) -> Option<u32> {
+        if self.arranged && !self.flat_clock {
+            self.song_bars()
+        } else {
+            self.end
+        }
+    }
+
+    /// How long the program plays in seconds as `check` reports it (`seconds`): the bars it plays (an `end` cuts the timeline
+    /// short; a song that loops, one pass) as four beats at the tempo, to the millisecond, through the tempo map where the
+    /// tempo moves (a section's `tempo 60`, a ramp: each bar at its own tempo, as the runtime and the render play it). None
+    /// without a tempo (the decks keep their own) or for a program that plays on. Rounded to the millisecond, so a curve's
+    /// closed form (a logarithm) prints the same on every platform.
+    pub fn report_seconds(&self) -> Option<f64> {
+        let played = match (self.end, self.report_bars()) {
+            (Some(e), Some(b)) => Some(e.min(b)),
+            (Some(e), None) => Some(e),
+            (None, b) => b.filter(|_| self.looped),
+        };
+        played.zip(self.tempo).map(|(b, t)| {
+            let s = if self.tempo_map.drives() { self.tempo_map.total_seconds(b) } else { f64::from(b) * 4.0 * 60.0 / t };
+            (s * 1000.0).round() / 1000.0
+        })
+    }
+
     /// `length: 3m42s with the tempo curve, 64 bars`, `length: 1m49s at 140, 64 bars`: what `check` says of the song's
     /// length (None for a program that plays on by itself, with no `end`).
     pub fn length_report(&self) -> Option<String> {

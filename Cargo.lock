@@ -1603,6 +1603,7 @@ dependencies = [
  "beatscript-api",
  "beatscriptls",
  "djhost",
+ "djlive",
  "djrust",
  "rtrb",
  "sha2 0.10.9",

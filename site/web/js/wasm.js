@@ -8,6 +8,8 @@
 // that is in neither spelling is an error here, at load, never a feature that quietly turns off; an optional one is null and
 // the page has a fallback for it (FEATURES says which). (rename-to-beatscript: keep. This file spells the old names on purpose.)
 
+import { clockOf } from './render-model.js';
+
 const j = (s) => (typeof s === 'string' ? JSON.parse(s) : s);
 
 /** The module's exports the page uses: facade name -> [export, required]. An optional one's facade member is null when it is missing. */
@@ -31,6 +33,24 @@ export const FEATURES = Object.freeze({
   ls: ['BeatscriptLs', false],
   /** a program's spoken samples (`from say`); without it the page plays a program without them */
   speech: ['beatscript_speech', false],
+  /** the Timeline's view (djlive::view) */
+  timelineView: ['beatscript_timeline_view', false],
+  /** the Timeline's ruler step at a bar's width */
+  rulerStep: ['beatscript_ruler_step', false],
+  /** the bar a tap on the Timeline lands on */
+  snapBar: ['beatscript_snap_bar', false],
+  /** the seconds a bar starts at, through the program's tempo map */
+  barSeconds: ['beatscript_bar_seconds', false],
+  /** one program's Timeline, checked once: its view, the section under a bar, the playhead, a tap's bar and its clock (the
+   * engine's tempo map: every bar-to-second and second-to-bar the page reads, the render's and the stream's grid, the time
+   * line, a seek, the position line); without it the Timeline says to reload, a render is refused and the stream and the time
+   * line keep no song position */
+  newTimeline: ['BeatscriptTimeline', false],
+  /** a program's clock rebuilt from its data (BeatscriptClock.from_data: a Worker checked the program, clock-client.js); without it
+   * the page builds the clock on its own thread, as the Timeline does */
+  clockFromData: ['BeatscriptClock', false],
+  /** the beats in a bar, the engine's (what the Timeline's words for a beat within a bar count in); without it they name the bar */
+  beatsPerBar: ['beatscript_beats_per_bar', false],
 });
 
 /** Each export's name before the rename (btw -> beatscript): read when the new name is not there. */
@@ -108,6 +128,14 @@ export function makeFacade(mod, wasmUrl = null) {
   const station = f('beatscript_station');
   const speech = f('beatscript_speech');
   const highlight = f('beatscript_highlight');
+  const timelineView = f('beatscript_timeline_view');
+  const rulerStep = f('beatscript_ruler_step');
+  const snapBar = f('beatscript_snap_bar');
+  const barSeconds = f('beatscript_bar_seconds');
+  const Timeline = f('BeatscriptTimeline');
+  const Clock = f('BeatscriptClock');
+  const beatsPerBar = f('beatscript_beats_per_bar');
+  const bpb = beatsPerBar ? Number(beatsPerBar()) : NaN;
   const Run = f('BeatscriptRun');
   const Ls = f('BeatscriptLs');
   let lastText = null;
@@ -132,6 +160,29 @@ export function makeFacade(mod, wasmUrl = null) {
     station: station ? (req) => j(station(JSON.stringify(req || {}))) : null,
     /** A program's spoken samples, as JSON text ({ok, clips:[{name,text,voice,voice_id,voice_sha256,seed}]}); null when the module predates them. */
     speech: speech ? (text) => speech(text) : null,
+    /** The Timeline's view of a program, as JSON text (`beatscript.timeline-view/1`, the bytes the booth embeds); throws `line:col: message` for a text that does not check. null when the module predates it (and in the mock). */
+    timelineView: timelineView ? (text) => timelineView(text) : null,
+    /** The ruler's label step (1, 2, 4 ... 64 bars) at `px` css px a bar. */
+    rulerStep: rulerStep ? (px) => rulerStep(px) : null,
+    /** The bar (from 0) a tap at `bar` (fractional) lands on, within a song of `songBars` bars. */
+    snapBar: snapBar ? (bar, songBars) => snapBar(bar, songBars) : null,
+    /** Seconds from bar 0 to `bar` through the program's tempo; throws for a text that does not check. */
+    barSeconds: barSeconds ? (text, bar) => barSeconds(text, bar) : null,
+    /**
+     * One program's Timeline (BeatscriptTimeline: the text checked once): {json(), view(), sectionAt(bar), playhead(bar),
+     * snapBar(bar), barSeconds(bar), clock(), free(), freed}. Bars are from 0; sectionAt is an index into the view's sections, -1
+     * for none; clock() is the program's clock (render-model.js clockOf: a BeatscriptClock, kept after the Timeline is freed).
+     * Throws `line:col: message` for a text that does not check; null when the module predates it (and in the mock).
+     */
+    newTimeline: Timeline ? (text) => wrapTimeline(new Timeline(text)) : null,
+    /**
+     * The program's clock from its data (`BeatscriptClock.data()`, `beatscript.clock/1`, as clock-worker.js posts it): the clock
+     * (render-model.js clockOf) whose every answer is the engine's, built without a check. Throws for data that is not a clock's;
+     * null when the module predates it.
+     */
+    clockFromData: Clock && typeof Clock.from_data === 'function' ? (data) => clockOf(Clock.from_data(data)) : null,
+    /** The beats in a bar, as the engine counts them; null when the module predates it. */
+    beatsPerBar: bpb > 0 ? bpb : null,
     /** [[start16, end16, class], ...] */
     highlight(text) {
       if (text === lastText) return lastSpans;
@@ -145,6 +196,32 @@ export function makeFacade(mod, wasmUrl = null) {
     /** The language service (BeatscriptLs, crates/beatscriptls) when the module has it; null in the mock or an older module. */
     ls: Ls ? () => new Ls() : null,
   };
+}
+
+function wrapTimeline(raw) {
+  const t = {
+    raw,
+    freed: false,
+    json: () => raw.json(),
+    /** the view, parsed (once) */
+    view: () => t._view || (t._view = JSON.parse(raw.json())),
+    sectionAt: (bar) => raw.section_at(bar),
+    playhead: (bar) => raw.playhead(bar),
+    snapBar: (bar) => raw.snap_bar(bar),
+    barSeconds: (bar) => raw.bar_seconds(bar),
+    /** the program's clock, once (its own wasm object: it outlives this Timeline's free) */
+    clock() {
+      if (t._clock) return t._clock;
+      if (typeof raw.clock !== 'function') throw new Error('this page\'s module predates the engine\'s clock (BeatscriptClock): reload the page');
+      return (t._clock = clockOf(raw.clock()));
+    },
+    free() {
+      if (t.freed) return;
+      t.freed = true;
+      if (raw.free) raw.free();
+    },
+  };
+  return t;
 }
 
 function wrapRun(raw) {

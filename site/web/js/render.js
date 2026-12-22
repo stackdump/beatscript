@@ -3,7 +3,7 @@
 //
 //   import { renderProgram } from './beatscript-render.js';
 //   const r = await renderProgram({ module, text, sampleRate: 44100, onProgress });
-//   // r: {left, right, sampleRate, frames, bars, bpm, seconds, loops, notes, cid, lead, ms}
+//   // r: {left, right, sampleRate, frames, bars, bpm, seconds, loops, notes, cid, lead, ms, clockData}
 //
 // How. createEngine is handed a context of our own: its audio node is the worklet's processor itself, constructed in
 // this realm (a Worker, the page or Node), joined to engine.js by a pair of in-process ports. The clock is the frames
@@ -16,14 +16,17 @@
 //
 // The frames before the first deck starts (its net installing) are not kept: the render begins on the program's first
 // downbeat, and is exactly renderPlan's bars long (render-model.js: one pass; a looping song once; capped at 256 bars
-// and 600 s, as the site's /api/render).
+// and 600 s, as the site's /api/render), in seconds on the program's clock (the engine's tempo map, BeatscriptClock, as the
+// CLI's render is timed). A Worker cannot hand a clock over, so the result carries the clock's own data (`clockData`,
+// BeatscriptClock.data()): the page rebuilds the same clock from it (BeatscriptClock.from_data) without checking the program on
+// its own thread, and plays the render on it.
 //
 // `module` is the compiled WebAssembly.Module of wasm/beatscript_bg.wasm. One render at a time in a realm (they share the
 // clock globals): a second waits for the first.
 
 import { createEngine } from './engine.js';
 import * as glue from '../wasm/beatscript.js';
-import { renderPlan, framesOf, RENDER_LIMITS } from './render-model.js';
+import { renderPlan, framesAt, clockOf, RENDER_LIMITS } from './render-model.js';
 
 const QUANTUM = 128;
 /** Frames between two services of the runtime (~23 ms at 44.1 kHz; the live page's loop is 25 ms, parity.html's 1024). */
@@ -135,6 +138,20 @@ export function renderProgram(opts) {
   return run;
 }
 
+/**
+ * The render's plan on the program's clock: BeatscriptTimeline(text) checks the text once and hands out its clock (the engine's
+ * tempo map: the second each bar starts at, and the bar at each second). A text it will not take is not rendered: it throws
+ * its first error.
+ */
+function enginePlan(text, report, limits) {
+  const tl = new glue.BeatscriptTimeline(text);
+  try {
+    return renderPlan(report, limits, clockOf(tl.clock()));
+  } finally {
+    try { tl.free(); } catch { /* freed */ }
+  }
+}
+
 async function render({ module, text, sampleRate = 44100, limits = RENDER_LIMITS, onProgress = null, signal = null, yieldMs = PROGRESS_MS } = {}) {
   if (!module) throw new Error('render: a compiled WebAssembly.Module is needed');
   const t0 = now();
@@ -145,9 +162,11 @@ async function render({ module, text, sampleRate = 44100, limits = RENDER_LIMITS
     throw new Error(d ? `line ${d.line}: ${d.message}` : 'the program does not check');
   }
   if (report.uses_assets) throw new Error('this program uses samples or loops, which the bundled engine has no files for');
-  const plan = renderPlan(report, limits);
-  const total = framesOf(plan.bars, plan.bpm, sampleRate);
-  const barFrames = ((240 / plan.bpm) * sampleRate);
+  // the program's clock is the engine's (BeatscriptClock: its tempo map); the render's length and its progress are that
+  // clock's, so a tempo that moves is not cut
+  const plan = enginePlan(text, report, limits);
+  const total = framesAt(plan.seconds, sampleRate);
+  const barsAt = (frames) => Math.min(plan.bars, plan.clock.barsIn(frames / sampleRate));
 
   const clock = { frame: 0 };
   const undo = clockGlobals(sampleRate, clock);
@@ -201,7 +220,7 @@ async function render({ module, text, sampleRate = 44100, limits = RENDER_LIMITS
     const maxLead = Math.round(MAX_LEAD_SECONDS * sampleRate);
     const progress = () => {
       if (onProgress) {
-        try { onProgress({ frames: kept, total, bars: Math.min(plan.bars, Math.floor(kept / barFrames + 1e-9)), totalBars: plan.bars, fraction: kept / total }); } catch { /* the caller's */ }
+        try { onProgress({ frames: kept, total, bars: barsAt(kept), totalBars: plan.bars, fraction: kept / total }); } catch { /* the caller's */ }
       }
     };
 
@@ -233,13 +252,14 @@ async function render({ module, text, sampleRate = 44100, limits = RENDER_LIMITS
       kept += n;
     }
     progress();
-    return { left, right, sampleRate, frames: total, bars: plan.bars, programBars: plan.programBars, bpm: plan.bpm, seconds: total / sampleRate, loops: plan.loops, cut: plan.cut, notes: plan.notes, cid: report.cid, sections: report.sections || [], lead, errors, ms: now() - t0 };
+    return { left, right, sampleRate, frames: total, bars: plan.bars, programBars: plan.programBars, bpm: plan.bpm, seconds: total / sampleRate, loops: plan.loops, cut: plan.cut, notes: plan.notes, cid: report.cid, sections: report.sections || [], lead, errors, ms: now() - t0, clockData: plan.clock.data() };
   } finally {
     try { if (engine) engine.dispose(); } catch { /* gone */ }
     // the processor's 'dispose' frees its Dj; deliver it, then nothing more
     await macrotask();
     if (made.processor && made.processor.dj) { try { made.processor.dj.free(); } catch { /* freed */ } made.processor.dj = null; }
     try { if (rt) rt.free(); } catch { /* freed */ }
+    try { plan.clock.free(); } catch { /* freed */ }
     undo();
   }
 }

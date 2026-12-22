@@ -87,9 +87,6 @@ export function pauseMessage(reason) {
   }
 }
 
-/** Seconds in one bar (16 steps = 4 beats). */
-export const barSeconds = (tempo) => 240 / (tempo > 0 ? tempo : 120);
-
 /** One pass of the arrangement in bars: the song length, else the sections' total, else 32 bars. */
 export function passBars(report) {
   if (!report) return 32;
@@ -100,12 +97,17 @@ export function passBars(report) {
 
 /**
  * How many bars an item plays before the queue advances, or null for "until it ends". An item's bars win, then its
- * minutes (rounded up to a whole bar, so the change lands on a bar line); a looping program without either plays one
- * pass of its arrangement. A program that ends by itself plays to its end unless the item gives a length.
+ * minutes (rounded up to a whole bar, so the change lands on a bar line), on `clock`, the program's (the engine's:
+ * render-model.js clockOf, its barsFor; a function that returns it is asked only for an item of minutes); a looping program
+ * without either (or with minutes and no clock) plays one pass of its arrangement. A program that ends by itself plays to its
+ * end unless the item gives a length.
  */
-export function playBars(item, report) {
+export function playBars(item, report, clock = null) {
   if (item && item.bars > 0) return Math.round(item.bars);
-  if (item && item.minutes > 0) return Math.max(1, Math.ceil((item.minutes * 60) / barSeconds(report && report.tempo)));
+  if (item && item.minutes > 0) {
+    const c = typeof clock === 'function' ? clock() : clock;
+    if (c) return c.barsFor(item.minutes * 60);
+  }
   if (report && report.loops) return passBars(report);
   return null;
 }
@@ -155,9 +157,22 @@ export class UpNext {
     return pauseReason(p, { auto: (this.view && this.view.auto_advanced) || 0, interactedSinceAdvance: !!interacted }, this.cfg);
   }
 
-  /** A program started playing: item is the queue item it came from (null: something else, e.g. an MCP load). */
-  startTrack(item, report, bar = 0) {
-    this.track = { item: item || null, target: playBars(item, report), startBar: bar, asked: false };
+  /**
+   * A program started playing: item is the queue item it came from (null: something else, e.g. an MCP load); `clock` its
+   * clock, or a function that gives it (playBars).
+   */
+  startTrack(item, report, bar = 0, clock = null) {
+    this.track = { item: item || null, report: report || null, target: playBars(item, report, clock), startBar: bar, asked: false };
+  }
+
+  /**
+   * The program's clock is here (the page had it made off its thread after the track started): an item of minutes is counted on
+   * it from now. Until it came that item played one pass of a looping program, or to the end of one that ends by itself.
+   */
+  clockReady(clock) {
+    const t = this.track;
+    if (!t || !clock || t.asked || !(t.item && t.item.minutes > 0) || t.item.bars > 0) return;
+    t.target = playBars(t.item, t.report, clock);
   }
 
   /** One frame: {bar, ended}. Advances when the play length is reached (on the bar line) or the program has ended. */

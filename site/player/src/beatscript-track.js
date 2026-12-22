@@ -362,7 +362,7 @@ export class BeatscriptTrack extends HTMLElement {
     let m;
     if (this.mode === 'render' && this.rendered && this.transport) {
       const t = this.transport.time;
-      m = this.playing ? positionModel(statusAt(t, this.rendered.plan, this.rendered.sections), this.rendered.sections, true) : { sec: t > 0 ? 'paused' : 'not playing', bar: '' };
+      m = this.playing ? positionModel(statusAt(t, this.rendered.plan), this.rendered.sections, true) : { sec: t > 0 ? 'paused' : 'not playing', bar: '' };
       if (document.activeElement !== this || this.shadowRoot.activeElement !== this.seek) this.seek.value = String(t);
       this.time.textContent = `${clock(t)} / ${clock(this.transport.duration)}`;
     } else {
@@ -484,8 +484,12 @@ export class BeatscriptTrack extends HTMLElement {
   /** Render one pass, encode it, and get its playback ready (the first Play in render mode). */
   async renderNow() {
     this.say('loading…');
-    const { module, rep } = await this.prepare();
-    const plan = renderPlan(rep, RENDER_LIMITS);
+    const { module, beatscript, rep } = await this.prepare();
+    // the program's clock (the engine's tempo map, BeatscriptTimeline.clock()): the position line reads it, never a tempo of ours
+    if (!beatscript.newTimeline) throw new Error('this module has no BeatscriptTimeline: the render has no clock');
+    const tl = beatscript.newTimeline(this.text);
+    let plan;
+    try { plan = renderPlan(rep, RENDER_LIMITS, tl.clock()); } finally { tl.free(); }
     this.abort = new AbortController();
     this.progress = { frames: 0, total: 1 };
     this.sec.textContent = 'rendering';
@@ -515,7 +519,9 @@ export class BeatscriptTrack extends HTMLElement {
     this.transport = pb.transport;
     const playback = pb.playback;
     this.transport.onended = () => this.ended();
-    this.rendered = { plan, sections: rep.sections || [], frames: r.frames, sampleRate: r.sampleRate, seconds: r.seconds, bars: r.bars, loops: r.loops, ms: r.ms, via, playback, cid: rep.cid, notes: r.notes, lead: r.lead };
+    // the position line reads the program's clock (the engine's), held to the bars the render holds, as the editor's render
+    // source does
+    this.rendered = { plan: { ...plan, bars: r.bars, seconds: r.seconds }, sections: rep.sections || [], frames: r.frames, sampleRate: r.sampleRate, seconds: r.seconds, bars: r.bars, loops: r.loops, ms: r.ms, via, playback, cid: rep.cid, notes: r.notes, lead: r.lead };
     this.loopBox.checked = !!r.loops;
     this.seek.max = String(r.seconds);
     this.seek.removeAttribute('disabled');

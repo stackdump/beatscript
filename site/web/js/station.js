@@ -27,7 +27,7 @@ import { createEngine } from './engine.js';
 import { Driver, EngineSource } from './driver.js';
 import { PresenceTracker, pauseReason, pauseMessage, playBars } from './queue-model.js';
 import { SessionLink } from './session.js';
-import { renderPlan, statusAt } from './render-model.js';
+import { renderPlan, statusAt, RENDER_LIMITS } from './render-model.js';
 import {
   RenderTracker, playlistRows, playSource, renderLabel, fmtTime, nameOf, genreOf, tempoOf, keyOf, totalTime, renderToStart,
   moveItem, removeItem, parseAdd, PLAYBACK_MODES, trackTitle, segueTitle, trackForm,
@@ -405,10 +405,29 @@ class Radio {
     let rep = null;
     try { rep = this.beatscript ? this.beatscript.check(text) : null; } catch { rep = null; }
     if (rep && cid) {
-      const plan = renderPlan(rep);
-      this.learn(cid, text, { report: rep, seconds: plan.seconds, bpm: rep.tempo || m.bpm, plan });
+      const plan = this.planOf(text, rep);
+      this.learn(cid, text, { report: rep, bpm: rep.tempo || m.bpm, plan, ...(plan ? { seconds: plan.seconds } : {}) });
     }
     return rep;
+  }
+
+  /**
+   * One pass of a program on its clock (render-model.js renderPlan, on the engine's: its BeatscriptTimeline's, the tempo map the
+   * server's render is timed on too): its length, and the clock the position line and the queue's minutes read. null when the
+   * engine will not build the program's Timeline (then the radio shows no length and no section, never a guess).
+   */
+  planOf(text, rep) {
+    const bs = this.beatscript;
+    let tl = null;
+    try { tl = bs && bs.newTimeline && typeof text === 'string' ? bs.newTimeline(text) : null; } catch { tl = null; }
+    if (!tl) return null;
+    try {
+      return renderPlan(rep, RENDER_LIMITS, tl.clock());
+    } catch {
+      return null; // a module from before the engine's clock (its JS and wasm deployed apart)
+    } finally {
+      tl.free();
+    }
   }
 
   /** Render mode: start the render (while someone listens) and wait for it; failed or too long: the item plays live. */
@@ -524,8 +543,10 @@ class Radio {
     // a live item is watched until the engine plays it (watchLive)
     this.liveWatch = p.source === 'render' ? null : { key: d.key, since: Date.now(), heard: false, tries: 0 };
     const rep = p.report || {};
-    this.target = d.kind === 'queue' ? playBars(d.item, rep) : playBars(null, rep);
-    this.plan_ = renderPlan(rep);
+    const known = d.cid && this.meta.get(d.cid);
+    this.plan_ = (known && known.plan) || this.planOf(p.text, rep);
+    const clock = this.plan_ ? this.plan_.clock : null;
+    this.target = d.kind === 'queue' ? playBars(d.item, rep, clock) : playBars(null, rep, clock);
     this.banner(null);
     this.render();
   }
@@ -683,12 +704,12 @@ class Radio {
     let ended = false;
     if (this.playingFrom === 'render' && this.audio) {
       const t = this.audio.currentTime || 0;
-      const plan = this.plan_ || { bpm: 120, bars: 16 };
-      const sections = (c && c.prepared.report && c.prepared.report.sections) || [];
-      const st = statusAt(t, plan, sections);
+      const plan = this.plan_;
+      // the engine's status words at the audio's second (its tempo map, its sections); no plan: no song position
+      const st = plan ? statusAt(t, plan) : { song_bar: 1 };
       bar = st.song_bar - 1;
       ended = this.audio.ended;
-      this.pos = { elapsed: t, total: this.audio.duration || plan.seconds, section: st.section || '', sectionBar: st.section_bar, sectionBars: st.section_bars, songBar: st.song_bar };
+      this.pos = { elapsed: t, total: this.audio.duration || (plan && plan.seconds), section: st.section || '', sectionBar: st.section_bar, sectionBars: st.section_bars, songBar: st.song_bar };
     } else if (this.driver) {
       const f = this.driver.tick();
       if (!f) return;
@@ -698,11 +719,13 @@ class Radio {
       ended = !!st.ended;
       const g = f.grid || {};
       const bpm = g.bpm || (c && c.desc.tempo) || (this.plan_ && this.plan_.bpm) || 120;
-      // elapsed: the song's position (whole bars, and the beat within the bar from the clock), not the time since the
-      // engine was asked: installing a program's nets takes a moment before its bar 0 sounds
+      // elapsed: the song's position (its whole bar, and the fraction of it the runtime's marks say) on the program's clock,
+      // not the time since the engine was asked: installing a program's nets takes a moment before its bar 0 sounds
       const songBar = st.song_bar ?? bar + 1;
-      const inBar = Number.isFinite(g.beat) && g.beat > 0 ? (g.beat % 4) : 0;
-      this.pos = { elapsed: Math.max(0, ((songBar - 1) * 4 + inBar) * 60 / bpm), total: this.handoff.bridging ? null : (this.plan_ && this.plan_.seconds), section: st.section || '', sectionBar: st.section_bar, sectionBars: st.section_bars, songBar: st.song_bar ?? bar + 1, bpm };
+      const mb = f.marks && typeof f.marks.bar === 'number' && Number.isFinite(f.marks.bar) ? f.marks.bar : null;
+      const at = songBar - 1 + (mb != null ? mb - Math.floor(mb) : 0);
+      const elapsed = this.plan_ ? this.plan_.clock.secondsAt(at) : null;
+      this.pos = { elapsed: elapsed == null ? null : Math.max(0, elapsed), total: this.handoff.bridging ? null : (this.plan_ && this.plan_.seconds), section: st.section || '', sectionBar: st.section_bar, sectionBars: st.section_bars, songBar: st.song_bar ?? bar + 1, bpm };
       this.marks = f.marks;
     }
     this.handoff.frame({ bar });

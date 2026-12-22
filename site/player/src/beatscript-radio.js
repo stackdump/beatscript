@@ -50,7 +50,7 @@ import {
 } from './js/station-model.js';
 import { fmtTime, nameOf, stationTitle } from './js/playlist-model.js';
 import { PresenceTracker, pauseReason, pauseMessage, playBars, passBars } from './js/queue-model.js';
-import { renderPlan } from './js/render-model.js';
+import { renderPlan, RENDER_LIMITS } from './js/render-model.js';
 import { positionModel } from './js/embed-model.js';
 
 const TICK_MS = 25;
@@ -435,8 +435,30 @@ export class BeatscriptRadio extends HTMLElement {
     if (m.report) return m.report;
     let rep = null;
     try { rep = this.beatscript ? this.beatscript.check(text) : null; } catch { rep = null; }
-    if (rep && rep.ok && cid) this.learn(cid, text, { report: rep, seconds: renderPlan(rep).seconds, bpm: rep.tempo });
+    if (rep && rep.ok && cid) {
+      const plan = this.planOf(text, rep);
+      this.learn(cid, text, { report: rep, bpm: rep.tempo, plan, ...(plan ? { seconds: plan.seconds } : {}) });
+    }
     return rep;
+  }
+
+  /**
+   * One pass of a program on its clock (render-model.js renderPlan, on the engine's: its BeatscriptTimeline's tempo map): its
+   * length and the clock the elapsed time reads. null when the engine will not build the program's Timeline (no length then,
+   * never a guess at a tempo).
+   */
+  planOf(text, rep) {
+    const bs = this.beatscript;
+    let tl = null;
+    try { tl = bs && bs.newTimeline && typeof text === 'string' ? bs.newTimeline(text) : null; } catch { tl = null; }
+    if (!tl) return null;
+    try {
+      return renderPlan(rep, RENDER_LIMITS, tl.clock());
+    } catch {
+      return null; // a module from before the engine's clock (its JS and wasm deployed apart)
+    } finally {
+      tl.free();
+    }
   }
 
   stationName() {
@@ -477,6 +499,7 @@ export class BeatscriptRadio extends HTMLElement {
       // engine's fade
       await this.settled();
       const report = this.reportOf(d.cid, d.text);
+      const plan = (d.cid && (this.meta.get(d.cid) || {}).plan) || (report && report.ok ? this.planOf(d.text, report) : null);
       const run = this.beatscript.newRun();
       const res = run.eval(d.text);
       if (!res || !res.ok) {
@@ -496,7 +519,7 @@ export class BeatscriptRadio extends HTMLElement {
         if (slot) this.dropSlot(slot);
         throw e;
       }
-      return { run, res, report, text: d.text, slot };
+      return { run, res, report, plan, text: d.text, slot };
     };
     return d;
   }
@@ -753,8 +776,12 @@ export class BeatscriptRadio extends HTMLElement {
     const inBar = Number.isFinite(g.beat) && g.beat > 0 ? g.beat % 4 : 0;
     const c = this.handoff.current;
     const bpm = g.bpm || (c && c.desc.tempo) || 120;
-    const plan = c && c.prepared && c.prepared.report ? renderPlan(c.prepared.report) : null;
-    this.pos = { status: st, sections: (c && c.prepared && c.prepared.report && c.prepared.report.sections) || [], elapsed: Math.max(0, (bar * 4 + inBar) * 60 / bpm), total: this.handoff.bridging ? null : plan && plan.seconds, bpm };
+    // elapsed and the length on the program's clock (the engine's tempo map; a song that loops goes round it): the runtime's
+    // bar and the fraction of it its marks say
+    const plan = c && c.prepared ? c.prepared.plan : null;
+    const mb = f.marks && typeof f.marks.bar === 'number' && Number.isFinite(f.marks.bar) ? f.marks.bar : null;
+    const elapsed = plan ? plan.clock.runSeconds(bar + (mb != null ? mb - Math.floor(mb) : 0)) : 0;
+    this.pos = { status: st, sections: (c && c.prepared && c.prepared.report && c.prepared.report.sections) || [], elapsed: Math.max(0, elapsed), total: this.handoff.bridging ? null : plan && plan.seconds, bpm };
     this.handoff.frame({ bar });
     if (!this.handoff.bridging && this.handoff.current) {
       const left = this.target != null ? this.target * 4 - (bar * 4 + inBar) : Infinity;

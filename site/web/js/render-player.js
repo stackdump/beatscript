@@ -4,8 +4,9 @@
 // No realtime engine runs while it plays, so a busy machine cannot make it underrun.
 //
 // Like the stream (stream-player.js) it is a clock for BeatscriptRun in virtual mode: grid() is the audio's own position
-// (currentTime) and the program's tempo, so the follow view, the header and the markers light up the code as the
-// engine's do. The page re-evaluates on a fresh run when the position goes backwards (a seek back, or the loop wrapping
+// (currentTime) read on the program's clock, the engine's (BeatscriptClock: its tempo map, a section's tempo, a curve; the
+// beat and the tempo there are the engine's answers), so the follow view, the header and the markers light up the code as the
+// engine's do, and a bar of the song is the same second here, in the render's length and on the Timeline. The page re-evaluates on a fresh run when the position goes backwards (a seek back, or the loop wrapping
 // a program that does not loop itself): `epoch` changes, and the fresh run's first grid is bar 0, the next one the
 // position, so the runtime counts the bars between (a forward jump) and paints where the audio is.
 //
@@ -56,10 +57,13 @@ export class RenderCache {
 export class RenderPlayer {
   /**
    * context/destination: the page's AudioContext and level node (Web Audio playback); module: the compiled
-   * WebAssembly.Module; text and report: the program and its check; cache: a RenderCache; volume: 0..1 for the <audio>
-   * element (which does not go through the page's level node); render: renderOnce (injected for tests).
+   * WebAssembly.Module; text and report: the program and its check; clock: the program's clock (render-model.js clockOf, the
+   * engine's: BeatscriptTimeline.clock()) when the page has it, else null: the render brings it (the Worker that rendered it
+   * checked the program, and its result carries the clock's data, which `clockFrom` rebuilds: the facade's clockFromData), so
+   * the page never checks the program on its own thread to play it; cache: a RenderCache; volume: 0..1 for the <audio> element
+   * (which does not go through the page's level node); render: renderOnce (injected for tests).
    */
-  constructor({ context, destination, module, text, report, cache = null, volume = 1, onChange = () => {}, render = renderOnce, element = true }) {
+  constructor({ context, destination, module, text, report, clock = null, clockFrom = null, cache = null, volume = 1, onChange = () => {}, render = renderOnce, element = true }) {
     this.kind = 'render';
     this.ctx = context;
     this.dest = destination || (context && context.destination);
@@ -72,10 +76,12 @@ export class RenderPlayer {
     this.onChange = onChange;
     this.renderFn = render;
     this.element = element;
-    this.bpm = (report && report.tempo) || 120;
-    this.plan = renderPlan(report, RENDER_LIMITS);
-    this.loops = this.plan.loops; // the program loops itself: the runtime goes round with the audio
-    this.progress = { fraction: 0, bars: 0, totalBars: this.plan.bars };
+    this.clockFrom = clockFrom;
+    this.clock = null; // the program's (the engine's tempo map): given, or the render's
+    this.plan = null; // renderPlan on that clock
+    this.loops = false; // the program loops itself: the runtime goes round with the audio
+    if (clock) this._onClock(clock);
+    this.progress = { fraction: 0, bars: 0, totalBars: this.plan ? this.plan.bars : 0 };
     this.pb = null; // render-client.js playable
     this.rendered = null; // {seconds, frames, bars, ms, via, playback, cached}
     this.error = null;
@@ -83,10 +89,12 @@ export class RenderPlayer {
     this.paused = false;
     this.endedFlag = false;
     this.playing = { A: false, B: false };
-    this.base = 0; // seconds of loops gone round (a looping program's beat goes on counting)
+    this.passes = 0; // times a looping program's render went round (its beat goes on counting)
     this.lastT = 0;
     this.epoch = 0;
-    this.anchor = false; // the next grid is bar 0 (a fresh run after a step back)
+    // the next grid is bar 0: a run takes the first beat it is given for its start, so its first is 0 (a fresh run after a
+    // step back, and a cold start: a seek before the run had a grid moved its bar 0 to the seek, and a paused one kept it there)
+    this.anchor = true;
     this._abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
     this._lastState = '';
   }
@@ -117,6 +125,20 @@ export class RenderPlayer {
       if (this.stopped) return;
       if (this.cache && this.cid) this.cache.put(this.cid, r);
     }
+    if (!this.clock) {
+      // the render's clock: the engine's, from the data of the one the Worker checked the program for
+      let clock = null;
+      let why = 'the render brought none';
+      if (r.clockData && typeof this.clockFrom === 'function') {
+        try { clock = this.clockFrom(r.clockData); } catch (e) { why = (e && e.message) || String(e); }
+      } else if (r.clockData) why = 'this page cannot rebuild it';
+      if (!clock) {
+        this.error = new Error(`The render needs the program's clock, which this page could not have: ${why}.`);
+        this._emit();
+        throw this.error;
+      }
+      this._onClock(clock);
+    }
     this.progress = { fraction: 1, bars: r.bars, totalBars: r.bars };
     this.pb = await playable(r, { ctx: () => this.ctx, out: () => this.dest, element: this.element });
     if (this.stopped) { this.pb.release(); this.pb = null; return; }
@@ -125,9 +147,15 @@ export class RenderPlayer {
     tr.volume = this.volume;
     tr.onended = () => { this.endedFlag = true; this._emit(); };
     this.rendered = { seconds: r.seconds, frames: r.frames, bars: r.bars, ms: r.ms, via, playback: this.pb.playback, cached, notes: r.notes || [] };
-    if (this.plan.bpm) this.bpm = this.plan.bpm;
     if (play) await this.play();
     else { this.paused = true; this._emit(); }
+  }
+
+  /** The program's clock is here: the plan (one pass, its cut) is on it. */
+  _onClock(clock) {
+    this.clock = clock;
+    this.plan = renderPlan(this.report, RENDER_LIMITS, clock);
+    this.loops = this.plan.loops;
   }
 
   /** Start the rendered audio (after start({play: false})). A browser that wants a fresh gesture leaves it paused. */
@@ -161,31 +189,46 @@ export class RenderPlayer {
   }
 
   get duration() {
-    return this.rendered ? this.rendered.seconds : this.plan.seconds;
+    return this.rendered ? this.rendered.seconds : this.plan ? this.plan.seconds : 0;
   }
 
-  /** The clock BeatscriptRun runs on: beat = (loops gone round + the audio's position) x tempo / 60; null until it sounds. */
+  /**
+   * The clock BeatscriptRun runs on: the engine's beat and tempo at the audio's position (and the passes a looping program's
+   * render went round: the engine's clock goes round the song with them); null until it sounds.
+   */
   grid() {
     const tr = this.transport;
-    if (!tr || this.stopped || !(this.playing.A || this.playing.B)) return null;
+    if (!tr || this.stopped || !(this.playing.A || this.playing.B) || !this.rendered) return null;
     const t = tr.time;
     if (t < this.lastT - BACK_EPS) {
       // the audio went back: a looping program goes round with it, anything else starts a fresh run at bar 0
-      if (this.loops && this.lastT > this.duration - 1) this.base += this.duration;
+      if (this.loops && this.lastT > this.duration - 1) this.passes++;
       else { this.lastT = t; this.restart(); return null; }
     }
     this.lastT = t;
     if (this.anchor) {
       this.anchor = false;
-      return { deck: 'A', beat: 0, bpm: this.bpm, playing: { ...this.playing } };
+      return { deck: 'A', beat: 0, bpm: this.clock.bpmAt(0), playing: { ...this.playing } };
     }
-    return { deck: 'A', beat: ((this.base + t) * this.bpm) / 60, bpm: this.bpm, playing: { ...this.playing } };
+    // the passes the render went round, on the program's clock (a pass of the render is its bars' seconds there)
+    const at = this.passes * this.clock.secondsAt(this.rendered.bars) + t;
+    return { deck: 'A', beat: this.clock.runBeat(at), bpm: this.clock.bpmAt(at), playing: { ...this.playing } };
+  }
+
+  /** The bars the render holds (the song, or as much of it as the render's limits let it render); 0 until rendered. */
+  get renderedBars() {
+    return this.rendered ? this.rendered.bars : 0;
+  }
+
+  /** The second bar `bar` (from 0) starts at in the render, on the program's clock; null until rendered. */
+  secondsAt(bar) {
+    return this.rendered ? this.clock.secondsAt(bar) : null;
   }
 
   /** The page evaluates the program again on a fresh run (it watches `epoch`); the next grid is that run's bar 0. */
   restart() {
     this.epoch++;
-    this.base = 0;
+    this.passes = 0;
     this.anchor = true;
     this.playing = { A: false, B: false };
     this.endedFlag = false;

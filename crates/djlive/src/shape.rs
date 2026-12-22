@@ -111,6 +111,17 @@ impl Shape {
     pub fn name(self) -> String {
         self.canonical().unwrap_or_else(|| "linear".into())
     }
+
+    /// The shape a [`Shape::name`] says (`linear`, `exp`, `log`, `s-curve`, `step N`); None for anything else.
+    pub fn from_name(w: &str) -> Option<Shape> {
+        match w {
+            "linear" => Some(Shape::Linear),
+            "exp" => Some(Shape::Exp),
+            "log" => Some(Shape::Log),
+            "s-curve" => Some(Shape::SCurve),
+            _ => w.strip_prefix("step ").and_then(|n| n.parse::<u32>().ok()).map(Shape::Step),
+        }
+    }
 }
 
 fn exp_curve(t: f64) -> f64 {

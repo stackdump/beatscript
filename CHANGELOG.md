@@ -16,6 +16,147 @@
 - Tests: crates/beatscript-cli/tests/kit_render.rs; section_tempo.rs `the_page_engine_plays_the_kit_the_render_does` (the page's
   engine, natively, sample for sample against the render); crates/djlive/tests/jux.rs; djrust tests/synth_kit_pick.rs.
 
+### beatscript.app: Play makes no clock on the page's thread; the tempo shown stopped is the program's (2026-12-21)
+- **The clock is made in a Worker.** Pressing Play on the stream or a render built the program's Timeline (a full check of the
+  program) on the page's thread to take its clock: 4.2 s on examples/beatscript/deep-house-60.beatscript in Chromium, a
+  frozen page while the sound started. Now `clock-worker.js` checks the text as the Timeline does (the programs the page was
+  told included) after each check that passes, and hands back the clock's own data (`BeatscriptClock.data()`,
+  `beatscript.clock/1`: the tempo events, the song's length, whether it loops, the sections), which the page rebuilds with
+  `BeatscriptClock.from_data` (djlive `view::Clock::from_data`), every answer the same to the bit, without a check. A Timeline
+  the page already drew lends its clock. The sound starts at once: a stream whose clock is not here yet plays with no grid
+  (never a tempo of the page's own) and gets its song position when the clock comes (its first grid is bar 0, then where the
+  music is, so the runtime counts the bars to it); a render brings its clock (the render Worker checked the program, and its
+  result carries `clockData`). After that the playheads are the engine's clock (`clock.runBar(mediaTime)`), as before. The
+  engine's time line and the queue's "N minutes" take the same clock when it comes. A page with no Worker builds it as
+  before, once idle. The timeline view's JSON is unchanged, byte for byte.
+- **The tempo shown stopped is the loaded program's.** After another program was loaded while stopped (in the Timeline or
+  anywhere), the transport kept the last tempo that played. It now shows the loaded program's one tempo, the engine's
+  (`BeatscriptClock.tempo()`, the view's `tempo`), and nothing for a program whose tempo moves; playing, the runtime's.
+- **The beats in a bar are the engine's.** A chip's title (`bar 9 beat 3`) counts the beat in
+  `beatscript_beats_per_bar()` (djlive `runtime::BEATS_PER_BAR`), not a 4 of the page's own.
+- **The problems strip clears the notch** (`safe-area-inset-left/right`), as the top bar, the header and the transport do.
+- **The player package builds again**: `site/player/build.mjs` carries `speech-voices.js`, which the worklet imports.
+- Not changed: Play still checks the text on the page's thread (`runCheckNow`, 4.2 s on deep-house-60) and the runtime's
+  first `eval` and `service` run there too, as before this release; and the Timeline view still builds its Timeline on the
+  page's thread when it draws a program.
+- Tests: crates/djlive/tests/view.rs (a clock's data rebuilds the same clock for every example, curve and loop), crates/djweb
+  (`BeatscriptClock.from_data`, `tempo()`, `beatscript_beats_per_bar`), site/test/unit.mjs (the clock Worker, `ClockSource`, a
+  stream's late clock, a render's clock from its data, the transport's tempo, the queue's minutes on a late clock, the beat
+  count, the notch on the problems strip), site/test/timeline-browser.mjs (stopped, the tempo is the loaded program's; in Code
+  view Play builds no Timeline and the render's playhead is the engine clock's bar).
+
+### beatscript.app: one clock, the engine's; the phone's header, the notch and a finger's targets (2026-12-21)
+- **The engine's clock (`BeatscriptClock`).** `BeatscriptTimeline.clock()` hands out the program's clock (djlive `view::Clock`):
+  its tempo map both ways, the runtime's count round a song that loops, the grid's beat and tempo at a second, the bars a play of
+  so many seconds takes and the status words at a second. The stream's grid is on it (it took the first tempo: on
+  examples/beatscript/tempo.beatscript the playhead and the header fell behind the music), and so are the render's grid, length,
+  cut and progress, the position line, the engine's time line, a seek, the queue's minutes and the radio's elapsed time.
+  `render-model.js` keeps no tempo arithmetic: `programClock`, `constantSeconds`, `clockSeconds`, `clockBeat`, `clockBar`,
+  `clockBpm`, `barsIn` and `barsFor` are gone, and `renderPlan(report, limits, clock)` and `statusAt(seconds, plan)` take the
+  engine's clock (`clockOf`), never a guess at a tempo: a page without the clock does not render, its stream gives no grid and
+  its time line no time. The `./render-model` export of @stackdump/beatscript-player changes with it. The JS and the wasm ship
+  together.
+- **A phone on its side**: in the Timeline the header is one row again (two rows were 77 of 390 px, and 6 of 8 lanes showed).
+- **The corner** says the song's bars on one line and its time on the ruler's row under them, both whole: it was cut to an
+  ellipsis on a phone and for a long song on a desktop, with the rest only in a tooltip a finger cannot open.
+- **The notch at every width**: the top bar, the header and the transport pad for `safe-area-inset-left/right` (and the
+  transport for the bottom) at every width, not only under 480 px: a phone on its side is wider than that.
+- **A finger's targets**: under a coarse pointer Play, the sound settings and their sources, the level, feedback, the decks'
+  caret and the logo's link are 44 px.
+- Tests: crates/djlive/tests/view.rs (the clock both ways, round a loop, against every example's check and view),
+  crates/djweb (`BeatscriptClock` is the engine's, bit for bit), site/test/unit.mjs (the plan needs the clock, the stream's and
+  the render's grid on two tempos and round a loop, the queue's minutes, the facade's clock, the notch in the sheet),
+  site/test/timeline-browser.mjs (the header's one row and every lane at 844 x 390, the targets, the corner whole).
+
+### beatscript.app on the tempo map: the render, its clock, the header and a seek; a tap says what it does (2026-12-21)
+- **One clock, the engine's tempo map.** Every place the page turns bars into seconds or back reads
+  `BeatscriptTimeline`'s tempo map (its `clock()`, above): a browser render's length, frames, cut at 600 s and
+  progress, the clock it gives the runtime (so the header's bar and section and the follow view), the card's position line, a
+  seek, the engine's time line, the queue's "N minutes" and the radio's plan and position. They all took the program's first
+  tempo: on examples/beatscript/tempo.beatscript a render was 96 s of a 77.96 s song, and a tap on bar 13, 25 or 37 read bar 11,
+  20 or 29 in the header (paused, bar 31 read bar 24). Now the render is 77.96 s and the header reads the bar tapped, playing and
+  paused. A song at one tempo is timed as before, frame for frame. The in-browser engine still
+  plays a ramp at its start tempo (`deck tempo` is not in it), so a ramp's audio and the map differ by up to a bar there.
+- **A seek lands in its bar.** At 140 the start of bar 41 is 159.99999999999997 beats, and a seek there read bar 40 and the
+  section before; a bar's first sample is now that bar, and a seek goes a millisecond in. Paused, the playhead and the header go
+  to the tapped bar at once and stay.
+- **The engine answers the Timeline.** The section under the playhead, where the playhead is drawn and the bar a tap lands on are
+  `BeatscriptTimeline`'s (one per text, kept by the page for the editor's program and the one playing: `app.programTimeline`), the
+  drawing goes as far as the view's `extent` and the corner says its `seconds`. `playheadBar` and `sectionAt` are gone from
+  timeline-model.js. A chip that fires within a bar is drawn at its fraction, a tick on each beat it lands on.
+- **A refused text clears the lanes**: never another program's lanes under this one's name. The note is in words ("This code
+  doesn't check yet...", "Fetching the programs this one uses...", "The Timeline can't draw this program yet."), with the engine's
+  line:col in its tooltip.
+- **A tap that cannot seek says why**, in the strip under the header, with a button: "Seeking a bar needs the Render source."
+  [Use render], "Press Play: a tap then seeks the render." [Play], and the rest (timeline-model.js `seekHint`). A render holds at
+  most 256 bars and 600 s: the bars after it are shaded and a tap there is refused ("The render stops at bar 256"), where it
+  went to the end of the audio; bars drawn after the song's end are shaded too. A tap under the last lane does nothing; the ruler
+  and the section strip still seek. After a seek the bar and section it went to show for a moment ("bar 21 · breakdown"), and a
+  mouse shows the bar and section under it.
+- **Follow (L) is the Timeline's too**: off, the lanes stay where they were put.
+- **Touch and small screens.** The lanes are `touch-action: manipulation` (two quick taps do not zoom) and do not select text,
+  call out or flash grey under a finger; the Timeline pads for the notch (`safe-area-inset-left/right`); a screen on its side
+  shorter than 500 px (a phone in landscape) keeps the full labels over 22 px lanes; under a coarse pointer the header's
+  Code | Blocks | Timeline, Follow and Hide are 44 px tall (an iPad on its side had them 23 px).
+- Tests: site/test/unit.mjs (the clock both ways, a plan and its cut on a tempo map, the frames, the position line, the render's
+  clock in RenderPlayer, the queue's minutes, the hint's words; with the module: `BeatscriptTimeline`'s answers, tempo.beatscript's
+  plan against its check and a seek to every bar of it, every example's plan against its check, the drawing to the `extent`) and
+  site/test/timeline-browser.mjs (the hint and Use render, a paused seek and the header, under the last lane, tempo.beatscript
+  playing and paused, a `use <cid>` program, a refused text cleared, the short layout, 44 px targets). No program's text, CID,
+  nets or audio change, nor the view's bytes.
+
+### The timeline view: the song's length apart from how far to draw, its seconds and tempo, `every` finer than a bar, and the page's stored programs (2026-12-21)
+- **Two lengths** (`beatscript.timeline-view/1`: never released, so its number stays). `song_bars` is now the song's length as
+  `check` says it, and `null` for a program that plays on (it was the 16-bar drawing window there). The new `extent` is how many
+  bars to draw: the song (or that window), and further where a block or a chip is placed past it. A chip at bar 10 of a 4-bar
+  song, or a delay held `for 20 bars` from bar 2, was drawn off the end; now the drawing holds them, and the song is still 4
+  bars. A program that plays on is drawn at least 16 bars (it was as far as its furthest line, so `at bar 5 for 2 bars` drew 7).
+- **Seconds and tempo.** The new `seconds` is `check`'s (one rule, `Compiled::report_seconds`, which `check`'s report now calls
+  too; its bytes do not move), so a corner can say the length from the bytes it draws. `tempo` is the one tempo the song plays
+  at (it was the first `tempo`, even where a section changed it), and the new `tempo_changes` says when it moves, so a booth whose
+  track has one grid can refuse such a program.
+- **`every` finer than a bar** repeats by its own step: `every 2 beats` every half bar, `every 1/16 bar` every sixteenth (at most
+  64 marks), where the view rounded the step up to a whole bar. `check`'s report keeps its whole-bar `every`. A ramp's chip lasts
+  its `over` (`filter lp 400 -> 6k over 8 bars` is 8 bars long) where the line has no `for`.
+- **The ruler** goes on doubling past 64 bars (128, 256 ... up to 2^31), so a very long song on a narrow strip has its labels at
+  least 32 px apart, and few of them. The steps up to 64 are as they were.
+- **What the view resolves.** `beatscript_timeline_view` and `beatscript_bar_seconds` resolve an `import` or a `use` of a stored
+  program from the programs the page knows, as its `check` does, so `borrowed-by-name` draws once the page has the program it
+  borrows. The booth knows none, so there such a program has no view. `beatscript_api::view::view` is the booth's call: it
+  installs the seeded generator as the page's does, so a `gen@` program draws the same bytes in both; `view_known` is the page's.
+- **`BeatscriptTimeline`** (new in the module): one check of a text, and what the page asks of it while it plays: `json()`,
+  `section_at(bar)`, `playhead(bar)` (a song held to its length, a program that plays on round its drawing), `snap_bar(bar)` and
+  `bar_seconds(bar)`, so the page works none of it out.
+- The view still checks a text that is not canonical twice (the text, then its canonical text). A check of the text as written
+  labels blocks as it spells them (`e(4,16)`, `x?`), and about a quarter of the CC0 programs would draw other labels than their
+  canonical text's; crates/djlive/tests/view.rs pins it.
+- Tests: crates/djlive/tests/view.rs (the goldens re-blessed for the new keys and the ramps' lengths, and two new: timing,
+  follow; the raw and canonical text of every CC0 program give one view; extent, tempo, seconds, sub-bar `every`, ramps, the
+  ruler for any length, section index, playhead and snap), crates/beatscript-api/tests/view.rs (the view's length and seconds
+  are check's for every example; the page's and the booth's calls draw one view, a `gen@` one too; a stored program the page
+  knows), djweb (the class, and the exports equal the booth's call). No program's text, CID, nets or audio change.
+
+### beatscript.app's Timeline draws the engine's view, and a tap seeks a render (2026-12-21)
+- **The Timeline draws `beatscript_timeline_view(text)`** (djlive::view, docs/BEATSCRIPT.md "The timeline view"), the bytes the
+  booth embeds, in place of the check's report worked over in JS. `js/timeline-model.js` no longer reads the program's text: lane
+  labels, how far to draw and the plays-on window, 0-bar blocks, `every N` chips and which samples are private (a regex over the
+  text, before) are the engine's. It keeps the page's own geometry (a bar's width, the ruler's bars, the playhead from the
+  runtime's status, following it, a still tap, the phone's layout). The ruler labels every `beatscript_ruler_step(px)` bars (1, 2,
+  4 ..., at least 32 px apart; it was every 4, 8 or 16). A block's label is now the program's canonical spelling, since the view
+  is built from the canonical text (`db1` reads `c#1`, `x?` reads `x?0.5`, `e(5,8)` reads `e(5, 8)`). A block's tooltip no longer
+  names its line (the view has no spans), and a spoken sample's clip (say-phonon-140) is no longer drawn as private. A program
+  that imports another, or uses a stored one, draws as its check resolves it (the entry above). A text that does not check, or
+  that the view cannot draw, clears the lanes and says why (the first entry above).
+- **A still tap on the lanes seeks**, as the booth's Timeline does, while a render of the drawn program plays (the Render
+  source): to the start of the tapped bar (`beatscript_snap_bar`), at the second the new `beatscript_bar_seconds(text, bar)`
+  gives through the program's tempo; forward, the runtime counts on to it; back, a fresh run catches up. A swipe scrolls the
+  lanes, a tap on a label does nothing, and on the engine or the stream a tap says what would seek (the first entry above): the
+  runtime cannot start from a bar yet (that is the debugger design's virtual program clock, docs/design/BEATSCRIPT-DEBUGGER.md §4.2).
+- Tests: site/test/unit.mjs (the drawing of a view; the geometry; the module's view equals the engine's goldens byte for byte;
+  every example's view against its check; bar seconds against the check's length) and site/test/timeline-browser.mjs (the
+  view's bytes and sha256, the ruler's step, a tap that seeks forward and back on a render, a swipe and a label that do not, no
+  seek on the engine). No program's text, CID, nets or audio change.
+
 ### `beatscript render` follows the tempo: a section's `tempo 60`, a ramp, an `at bar N: tempo` (2026-12-21)
 - **The bug** (found 2026-12-20): the CLI render clocked the whole song at the program's first tempo. A section's `tempo 60` did
   slow the engine (its nets carry the tempo), but every beat the CLI placed in time (the render's length, `--from-bar`, each

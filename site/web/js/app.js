@@ -16,12 +16,13 @@ import { RenderPlayer, RenderSource, RenderCache } from './render-player.js';
 import { headerModel, programName, arrangePlay, arrangeLabel } from './header-model.js';
 import { readProgramView, defineProgramView } from './program-ld.js';
 import { reportedMixer } from './mixer-model.js';
-import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT, transportStatus, sourceNote } from './source-model.js';
+import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT, transportStatus, transportTempo, sourceNote } from './source-model.js';
 import { describeError, diagLine, diagDetails, summary, ApiError, severityKind, isProblem, problemBadge } from './errors.js';
 import { suggestionsFor } from './suggest.js';
 import { h, debounce, fmtTime, shortCid, accountKind, mapCaret, clamp, CID_RE, MAX_LOAD_TEXT, trunc, cleanName, isLoopbackHost, marksPrivate, notForDistribution } from './util.js';
 import { fragmentOf, guardLink } from './link.js';
 import { Resolver } from './closure.js';
+import { ClockSource } from './clock-client.js';
 import { lineStarts, lineOf, makeByteMapper, spanRange } from './geometry.js';
 import { early, install } from './record.js';
 import { pageMode } from './stage-model.js';
@@ -378,6 +379,16 @@ export class App {
         know: this.beatscript.know ? (cid, text) => { const r = this.beatscript.know(cid, text); if (this.assist) this.assist.onKnown(); return r; } : null,
         onChange: () => this.checkSoon(),
       });
+      // the program's clock (the engine's tempo map), made in a Worker from the text (clock-client.js): pressing Play never
+      // checks a program on this thread, and a clock that comes while a stream plays gives it its song position then
+      this.clocks = new ClockSource({
+        module: () => this.compiledModule(),
+        fromData: this.beatscript.clockFromData,
+        known: () => (this.resolver ? [...this.resolver.texts] : []),
+        // no Worker in this page: the Timeline's clock, made here once the page is idle (only when something waits for it)
+        build: (text) => { const tl = this.programTimeline(text); return tl ? tl.clock() : null; },
+        onKeep: (text) => { if (text === this.reportText) this.updateTransport(); },
+      });
       this.driver = new Driver(this.beatscript);
       this.editor.setHighlighter((t) => this.beatscript.highlight(t));
       // completion, hover, fixes, the outline (assist.js): off in record mode, and where the module has no language service
@@ -668,6 +679,9 @@ export class App {
     this.editor.setDiagnostics(r.diagnostics || []);
     this.renderProblems();
     if (this.assist) this.assist.onChecked();
+    // its clock, ahead of a Play, off this thread; and the transport's tempo is this text's from now (none until its clock is here)
+    if (r.ok && this.clocks) this.clocks.prefetch(text);
+    this.updateTransport();
     this.emit('check');
     return r;
   }
@@ -1049,7 +1063,12 @@ export class App {
   async playStream(text, report, live = () => true) {
     await this.ensureStored(report, text);
     if (!live()) return; // stopped while the program was stored
-    const player = new StreamPlayer({ context: this.ctx, destination: this.master, url: this.api.renderUrl(report.cid, 'wav', this.ctx && this.ctx.sampleRate), bpm: report.tempo || 120, onChange: () => this.updateTransport() });
+    // the program's clock (the engine's tempo map): the stream's grid is where the music is, whatever its tempo does. When the
+    // page has it not yet, the sound starts now and the grid comes with the clock, made off this thread (clock-client.js):
+    // never a check here, and never a tempo of the page's own in the meantime
+    const clock = this.clockFor(text);
+    const player = new StreamPlayer({ context: this.ctx, destination: this.master, url: this.api.renderUrl(report.cid, 'wav', this.ctx && this.ctx.sampleRate), clock, onChange: () => this.updateTransport() });
+    if (!clock) this.clockSoon(text).then((c) => { if (c) player.setClock(c); });
     this.pendingPlayer = player;
     this.updateTransport();
     try {
@@ -1098,8 +1117,10 @@ export class App {
     }
     const module = await this.compiledModule();
     if (!live()) return; // stopped while the module compiled
+    // the program's clock (the engine's tempo map): the render's grid, its seconds and a tap's are on it. The page's if it has
+    // it, else the render's own: the Worker that renders checks the program, and the result carries its clock's data
     const v = Number(this.el.level.value);
-    const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, cache: this.renderCache, volume: v * v, onChange: () => this.updateTransport() });
+    const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, clock: this.clockFor(text), clockFrom: this.beatscript.clockFromData, cache: this.renderCache, volume: v * v, onChange: () => this.updateTransport() });
     if (this.pendingPlayer) this.pendingPlayer.stop();
     this.pendingPlayer = player;
     this.updateTransport();
@@ -1113,6 +1134,7 @@ export class App {
       this.updateTransport();
     }
     if (player.stopped || !live()) { player.stop(); return; } // Esc while it rendered
+    if (this.clocks && player.clock) this.clocks.keep(text, player.clock);
     const res = this.driver.evaluate(text, new RenderSource(player));
     if (!res.ok) {
       player.stop();
@@ -1207,7 +1229,14 @@ export class App {
     this.noteDraft(text, report);
     if (this.driver.run !== this._lastRun) {
       this._lastRun = this.driver.run;
-      this.upNext.startTrack(this._queuedItem, report, 0);
+      // a queued item's minutes are counted on the program's clock: now if the page has it, else when it comes
+      const clock = this.clockFor(text);
+      this.upNext.startTrack(this._queuedItem, report, 0, clock);
+      if (!clock) {
+        const up = this.upNext;
+        const track = up.track;
+        this.clockSoon(text).then((c) => { if (up.track === track) up.clockReady(c); });
+      }
       this._queuedItem = null;
       this.runId++;
       this.follow.reset();
@@ -1237,6 +1266,86 @@ export class App {
     this.renderHeader(null, true);
     this.updateTransport();
     this.emit('stop');
+  }
+
+  // ---- the program's clock: the engine's tempo map ---------------------------------------------------------------------------------
+
+  /**
+   * The engine's Timeline of `text` (wasm.js newTimeline, BeatscriptTimeline: the text checked once, then its view, the section
+   * under a bar and its tempo map), kept for the last few texts asked for (the editor's and the one playing), so the Timeline
+   * view, the time line and the queue's minutes share one; null when the module predates it. Throws, and keeps nothing, for a
+   * text that does not check (what it imports may be on its way: asked again after the next check, it may).
+   */
+  programTimeline(text) {
+    const bs = this.beatscript;
+    if (!bs || !bs.newTimeline || typeof text !== 'string') return null;
+    const had = this.keptTimeline(text);
+    if (had) return had;
+    const cache = this._timelines || (this._timelines = []);
+    const tl = bs.newTimeline(text);
+    cache.unshift({ text, tl });
+    while (cache.length > 3) cache.pop().tl.free();
+    // its clock is the program's: what plays it takes this one, and asks the Worker for none
+    if (this.clocks) { try { this.clocks.keep(text, tl.clock()); } catch { /* a module before the clock */ } }
+    return tl;
+  }
+
+  /** The engine's Timeline of `text` if the page has it already (programTimeline), else null: it checks nothing. */
+  keptTimeline(text) {
+    const cache = this._timelines || [];
+    const i = cache.findIndex((e) => e.text === text && !e.tl.freed);
+    if (i < 0) return null;
+    const [e] = cache.splice(i, 1);
+    cache.unshift(e);
+    return e.tl;
+  }
+
+  /**
+   * The program's clock of `text` (the engine's: a BeatscriptClock, render-model.js clockOf) if the page has it now: one made
+   * off this thread (clock-client.js), a render's, or its kept Timeline's; else null. It checks nothing.
+   */
+  clockFor(text) {
+    if (typeof text !== 'string') return null;
+    const had = this.clocks ? this.clocks.have(text) : null;
+    if (had) return had;
+    const tl = this.keptTimeline(text);
+    if (!tl) return null;
+    let c = null;
+    try { c = tl.clock(); } catch { return null; }
+    if (this.clocks) this.clocks.keep(text, c, false);
+    return c;
+  }
+
+  /**
+   * The program's clock of `text`, once it is here: a Promise (clockFor's, else made in the Worker, clock-client.js), null for a
+   * text it will not take. Nothing waits for it to start a sound.
+   */
+  clockSoon(text) {
+    const had = this.clockFor(text);
+    if (had) return Promise.resolve(had);
+    return this.clocks ? this.clocks.get(text) : Promise.resolve(null);
+  }
+
+  /**
+   * Seconds into the program the live engine plays, at the frame's bar (the runtime's whole bar, the marks's fraction), on the
+   * program's clock (a song that loops goes round it: the engine's). null until the page has the program's Timeline.
+   */
+  engineSeconds(f) {
+    const st = f.status;
+    const mb = f.marks && typeof f.marks.bar === 'number' && Number.isFinite(f.marks.bar) ? f.marks.bar : null;
+    const bar = Math.max(0, st.bar + (mb != null ? mb - Math.floor(mb) : 0));
+    // a frame never checks a text: the clock the page has, else asked for once (made in the Worker: a check of a very long
+    // program takes seconds); until then no time
+    const text = this.driver && this.driver.evalText;
+    const clock = this.clockFor(text);
+    if (!clock) {
+      if (this._clockAsked !== text && typeof text === 'string') {
+        this._clockAsked = text;
+        this.clockSoon(text);
+      }
+      return null;
+    }
+    return clock.runSeconds(bar);
   }
 
   setSourcePref(src) {
@@ -1598,7 +1707,8 @@ export class App {
     this.setText(el['t-detail'], s.detail ? `Now: ${s.detail}` : '');
     el['t-status'].dataset.kind = s.kind;
     el['t-status'].classList.toggle('busy', s.busy);
-    const bpm = (this.driver && this.driver.last && this.driver.last.grid && this.driver.last.grid.bpm) || (this.report && this.report.tempo);
+    // the tempo: the runtime's now while it plays; stopped, the loaded program's one tempo (the engine's), none when it moves
+    const bpm = transportTempo({ playing, grid: g || null, clock: this.report && this.report.ok ? this.clockFor(this.reportText) : null });
     this.setText(el['t-bpm'], bpm ? `${Math.round(bpm * 10) / 10} bpm` : '');
     if (this.bg) this.bg.sync();
     if (this.hero) this.hero.sync(); // the landing's Play is this bar's play, kept in step
@@ -1612,7 +1722,7 @@ export class App {
     let cur = null;
     if (playing && f) {
       if (this.player) cur = this.player.mediaTime();
-      else if (f.status && f.status.bar != null && f.grid && f.grid.bpm) cur = (f.status.bar * 4 * 60) / f.grid.bpm;
+      else if (f.status && f.status.bar != null) cur = this.engineSeconds(f);
     }
     if (cur == null) cur = 0; // stopped (or not yet sounding): 0:00 / <length>
     this.setText(el, secs ? `${fmtTime(cur)} / ${fmtTime(secs)}` : fmtTime(cur));
@@ -1794,9 +1904,13 @@ export class App {
     return d;
   }
 
-  /** The strip under the header: {kind, text|html, actions:[{label, run, primary}]}; null clears it. */
+  /**
+   * The strip under the header: {kind, text|html, actions:[{label, run, primary}], from}; null clears it. `from` names who put it
+   * up (bannerFrom), so a part of the page clears only its own.
+   */
   banner(b) {
     const el = this.el.banner;
+    el.dataset.from = (b && b.from) || '';
     if (!b || (this.record && !this.stage)) {
       el.hidden = true;
       el.replaceChildren();
@@ -1810,6 +1924,11 @@ export class App {
       return btn;
     }));
     el.hidden = false;
+  }
+
+  /** Who put up the strip under the header ('' for none, or a banner that did not say). */
+  bannerFrom() {
+    return this.el.banner.hidden ? '' : this.el.banner.dataset.from || '';
   }
 
   // ---- events for the session link and the panels ---------------------------------------------------------------------------------------
