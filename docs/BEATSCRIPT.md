@@ -634,11 +634,11 @@ hihat x*8?              a bare ? is ?0.5
 | `vel=90` / `vel=70..100` | 1..127 | velocity. A range gives each hit its own, by a hash of its place: the same text, the same velocities. |
 | `oct=2` | -1..8 | the part's octave. |
 | `len=3` | 1..16 | note length in steps (drums 1, tonal 2). |
-| `inst=sub-bass` | a name | the instrument (a drum part's is its `kit=`). |
+| `inst=sub-bass` | a name | the instrument (drums: `kit=`). |
 | `seed=7` | a whole number | the seed of the part's generators (and of its chance terms, unless they say their own). |
 | `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `acid-bass` `^` slides unasked (60 ms) and `decay=` is its filter sweep. |
 | `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: filter floor, resonance, strike depth (100 is 6 octaves), accent `!` amount, drive, shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100; another voice ignores them (a warning). |
-| `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs; `decay=` is its ring, and with none `len=` scales it. |
+| `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs; `decay=` is its ring (else `len=` scales it). |
 | `gain=+6db` | dB -24..24 | the part's level on top of `vel=`. |
 | `swing=0.2` | 0..1 | the part's own swing, on top of the program's. |
 | `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part: each chord voiced for the least motion from the one before; bare is on. |
@@ -3168,7 +3168,7 @@ voice; `acid-bass` and `acid` are a voice of their own, `acid-lead` is the gener
 |---|---|---|
 | `inst=wobble-lead` | a voice | the part's instrument. An unknown name is an **error with the nearest names**; a family word (`inst=reese`) plays the generic saw bass, with a **warning**. `inst=acid-bass` (`acid`) is a 303: `!` accents, `^` slides, the acid knobs |
 | `kit=drums-808` | a kit | a drum part's kit (set once the net has landed) |
-| `sound=synth:wobble-lead` | `own`, `synth`, `synth:NAME`, `inst:NAME` | the role's sound option on the deck, set once the net has landed; on a drum part only `kit:NAME` works (`check` warns) |
+| `sound=synth:wobble-lead` | `own`, `synth`, `synth:NAME`, `inst:NAME` | the role's sound option (drums: only `kit:NAME`) |
 | `route=td3` | `td3` | a tonal part also fills the TD-3 editor's sixteen steps (note, octave shift, accent, slide, rest) once its net lands; `do td3 write confirm=true` sends it (a dry run unless confirmed) |
 
 A `sing` line (see "Sung lyrics") takes `voice=` from the same host: the formant presets (`robot`, `robot-choir`,

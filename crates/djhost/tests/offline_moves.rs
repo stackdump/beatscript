@@ -31,7 +31,9 @@ fn example(name: &str) -> String {
 /// hash too (8fe55bde26ded6b86c0ebce47b9e75ce0a8ffbedea896395602a49e997b79176 was the older base's).
 /// Re-pinned for the master bus (2026-12-13): the limiter on at -1 dBTP by default delays the master by its lookahead; with the
 /// bus bypassed the render is 39c0767b3d64e45237cae21401f91d046f75a8141f45717904b9d50f648a00fb, the hash before it.
-const PIN_NO_MOVE: &str = "3ee44ad0fa4bb249b4135eefb7f521778a302e2a8dbb77b430544a1d63929432";
+/// Re-pinned for djrust bf87437 (2026-12-22): its warm-pad, at the default `len=2`, was silent and is heard. Its kick, snare, hihat
+/// and bass, and the whole program with `len=8` on the pad, render as before (3ee44ad0... was the pin with the silent pad).
+const PIN_NO_MOVE: &str = "dde140618e9add2696b64eaaae2e75504a9671be83bc9c8274f9dec5e36acb32";
 /// The program of `nets_render.rs`'s move test: the control net plays its filter exit, before the change and after.
 /// (the master bus as above; bypassed: f7951d198e78ea1cfee00b29854383d4405362c0168eaee7c0bf7993e5b7da6f)
 const PIN_NET_FILTER_EXIT: &str = "6b444362840b101cc0e8300f779af98c52b9662e7e9fa5fcb911786dba509117";
