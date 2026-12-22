@@ -147,15 +147,22 @@ const ONSETS = `(() => {
   let at = 0; for (const p of parts) { x.set(p, at); at += p.length; }
   const clicks = [], kicks = [];
   // a second difference: what is at 7 kHz (6 kHz played at 1.2) stands, a kick is 40 dB down
-  let quiet = 0;
-  for (let i = 2; i < n; i++) { const d = Math.abs(x[i] - 2 * x[i - 1] + x[i - 2]); if (d > 0.12) { if (quiet > sr * 0.05) clicks.push(i / sr); quiet = 0; } else quiet++; }
+  // (a click is a burst of 1 ms; one or two samples of it alone are the edge of a block the busy machine lost: a pop, counted apart)
+  let quiet = 0, pops = 0; const jump = (i) => i < n && Math.abs(x[i] - 2 * x[i - 1] + x[i - 2]) > 0.12;
+  for (let i = 2; i < n; i++) {
+    if (!jump(i)) { quiet++; continue; }
+    let many = 0; for (let k = 0; k < 40; k++) if (jump(i + k)) many++;
+    if (many < 8) { if (quiet > 100) pops++; quiet++; continue; } // (nor is the last of a click a pop)
+    if (quiet > sr * 0.05) clicks.push(i / sr);
+    quiet = 0;
+  }
   // the kick: 5 ms peaks of a 200 Hz low pass
   const w = Math.round(sr / 1000); let lp = 0, lp2 = 0, still = 0; const k = 1 - Math.exp(-2 * Math.PI * 300 / sr);
   let peak = 0; const env = [];
   for (let i = 0; i < n; i++) { lp += k * (x[i] - lp); lp2 += k * (lp - lp2); peak = Math.max(peak, Math.abs(lp2)); if (i % w === w - 1) { env.push(peak); peak = 0; } }
   const top = Math.max(...env);
   for (let i = 0; i < env.length; i++) { if (env[i] > top * 0.15) { if (still > 60) kicks.push((i * w) / sr); still = 0; } else still++; }
-  return { sr, seconds: n / sr, clicks, kicks, top };
+  return { sr, seconds: n / sr, pops, clicks, kicks, top };
 })()`;
 
 async function choose(page, sel, file) {
@@ -214,7 +221,7 @@ async function main() {
     await page.waitFor('!(__app.driver.last.marks.running) || __app.driver.last.marks.ended', 20000).catch(() => {});
     await sleep(1200);
     const o = await page.eval(ONSETS);
-    console.log(`  recorded ${o.seconds.toFixed(1)} s at ${o.sr} Hz; ${o.kicks.length} kicks, ${o.clicks.length} clicks`);
+    console.log(`  recorded ${o.seconds.toFixed(1)} s at ${o.sr} Hz; ${o.kicks.length} kicks, ${o.clicks.length} clicks; ${o.pops} pops`);
     // (a net goes round until the page has heard that the program ended: a kick or two more is what every program does)
     check('the kick plays all 8 bars', o.kicks.length >= 32 && o.kicks.length <= 35, `${o.kicks.length}: ${o.kicks.map((x) => x.toFixed(2)).join(' ')}`);
     // each click against the kick half a beat before it (a busy machine drops a block of the recording now and then: it takes the
