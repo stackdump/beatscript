@@ -22,6 +22,7 @@
     "desk-calls.md": "how each host reads the booth's own `do deck`, `do key` and `do trick` lines: check and the render's notes say it line by line",
     "ext-timing.md": "the language (sub-bar timing): check compiles it",
     "showcase.md": "one example track, not a feature",
+    "takes.md": "a method over check, listen, share and queue, with no tool of its own: the server's instructions name it (docs.rs holds that)",
     "start-here.md": "a person's first five minutes on the web page (press Play, change the tempo, where next): the page's controls, not a feature a tool calls"
   },
   "features": [
