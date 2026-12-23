@@ -133,7 +133,12 @@ class EmbedPlayer {
   stop() {
     clearInterval(this.timer);
     this.timer = 0;
-    if (this.run && this.engine) this.engine.apply(this.run.stop());
+    if (this.run && this.engine) {
+      // the runtime puts back what its lines held and lets the decks play on: they are stopped here, as the editor's driver does
+      this.engine.apply(this.run.stop());
+      this.engine.apply([{ op: 'play', deck: 'A', on: false }, { op: 'play', deck: 'B', on: false }]);
+      this.engine.resetLive();
+    }
     this.playing = false;
     this.paint();
   }

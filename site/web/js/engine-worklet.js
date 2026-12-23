@@ -7,12 +7,15 @@
  * (or, for a browser that will not clone a Module into a worklet, as {type:'wasm', bytes} on the port).
  *
  *   page -> worklet (port messages)
- *     {type:'install', id, deck, bytes}     DjComposer.prepare_share's bytes: Dj.begin_install; Dj.install_step takes it in
+ *     {type:'install', id, deck, bytes, tempo?}     DjComposer.prepare_share's bytes: Dj.begin_install; Dj.install_step takes it in
  *                                           a few KB per render quantum, so the audio never stops for a track.
- *                                           The track lands on the next bar when the deck plays, at once when it is stopped.
+ *                                           The track lands on the next bar when the deck plays, at once when it is stopped,
+ *                                           and there the deck takes its tempo (`tempo`, the program's on that line, else its own)
  *     {type:'load_share', id, deck, text}   the fallback with no composer: Dj.load_share compiles HERE, on the audio thread
  *                                           (the audio stops for the length of the compile)
- *     {type:'play', deck, on, atBar?}       Dj.set_playing; with atBar, on the next bar line of the deck that keeps the time
+ *     {type:'play', deck, on, atBar?, turn?}   Dj.set_playing; with atBar, on the next bar line of the deck that keeps the time
+ *                                           (deck-clock.js: to the sample). turn: said back in every report from here on
+ *     {type:'tempo', deck, bpm, nets}       Dj.set_tempo: the program's tempo curve, for the net the page went by (deck-clock.js)
  *     {type:'param', deck, name, value}     Dj.set_param (volume, gain, filter, eqLow, eqMid, eqHigh, mute, reverbWet ...)
  *     {type:'crossfader', value}            Dj.set_crossfader
  *     {type:'perform', deck, json}          Dj.perform (any DeckAction JSON: masterFx, master, setKit, setRoleVoice ...)
@@ -32,7 +35,7 @@
  *     {type:'dispose'}
  *   worklet -> page
  *     {type:'ready', version}               the module is up
- *     {type:'grid', t, frame, decks:{A:{loaded,playing,beat,bpm,tick,bar,section}, B:{...}}}   about every 25 ms
+ *     {type:'grid', t, frame, turn, decks:{A:{loaded,playing,beat,bpm,nets,tick,bar,section}, B:{...}}}   about every 25 ms
  *     {type:'installed', id, deck, answer, kb, steps, quanta}     the track is in the engine
  *     {type:'install-failed', id, deck, error}
  *     {type:'warn', message}   a call the engine refused
@@ -45,6 +48,7 @@ import './engine-polyfill.js';
 import { SpeechVoices } from './speech-voices.js';
 import * as glue from '../wasm/beatscript.js';
 import { MoveScheduler } from './engine-calls.js';
+import { DeckClock } from './deck-clock.js';
 
 const QUANTUM = 128;
 const CROSSFADER_CENTRE = 0.5; // both decks at full level, as on the desktop
@@ -52,12 +56,6 @@ const TICK_EVERY = 4; // quanta between Dj.tick() (the beat clock, landed compos
 const GRID_SECONDS = 0.025; // how often the page hears where the decks are
 const MIXER_SECONDS = 0.5; // how often it hears the mixer (mixer-model.js; MCP get reports it)
 const DEFAULT_BUDGET = 12 * 1024; // bytes of an install taken in per render quantum (a frame is never split: the biggest take 5-15 ms)
-
-/** `BeatState::of_net`: ticks from the top of the net for a deck's `state()` (tick, and position = tick + phase while it plays). */
-function ticksOf(s) {
-    const tick = Number(s.tick) || 0;
-    return tick === 0 ? 0 : Math.max(0, (Number(s.position) || tick) - 1);
-}
 
 class BeatscriptEngine extends AudioWorkletProcessor {
     constructor(options) {
@@ -72,7 +70,8 @@ class BeatscriptEngine extends AudioWorkletProcessor {
         this.sinceGrid = 0;
         this.sinceMixer = 0;
         this.installing = new Map(); // deck -> {id, quanta}
-        this.pending = []; // plays waiting for a bar line: {deck, on, leader, last, bar}
+        this.clock = new DeckClock(sampleRate); // the decks' places, and what is done on a bar line
+        this.turn = 0; // the page's last `turn` (a stop of every deck) this thread has acted on
         this.phrased = []; // live ops waiting for a phrase line: {method, params, deck, ticks, last, block}
         this.eqLow = { A: 0.5, B: 0.5 }; // the strips' low EQ as last set (a bass swap gives back what it cut)
         this.moves = new MoveScheduler(this.moveHost());
@@ -133,7 +132,8 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                 this.installing.delete(msg.deck); // begin_install drops what the deck had pending
                 try {
                     dj.begin_install(msg.deck, msg.bytes);
-                    this.installing.set(msg.deck, { id: msg.id, quanta: 0 });
+                    this.installing.set(msg.deck, { id: msg.id, quanta: 0, tempo: msg.tempo });
+                    this.clock.loading(msg.deck);
                 } catch (err) {
                     this.port.postMessage({ type: 'install-failed', id: msg.id, deck: msg.deck, error: String((err && err.message) || err) });
                 }
@@ -141,6 +141,8 @@ class BeatscriptEngine extends AudioWorkletProcessor {
             case 'load_share':
                 try {
                     const answer = dj.load_share(msg.deck, msg.text);
+                    this.clock.loading(msg.deck);
+                    this.clock.landed(dj, msg.deck, msg.tempo);
                     this.port.postMessage({ type: 'installed', id: msg.id, deck: msg.deck, answer, kb: 0, steps: 0, quanta: 0, inline: true });
                 } catch (err) {
                     this.port.postMessage({ type: 'install-failed', id: msg.id, deck: msg.deck, error: String((err && err.message) || err) });
@@ -148,14 +150,12 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                 break;
             case 'play': {
                 // atBar: on the next bar line of the deck that keeps the time (another playing deck for a start, the deck itself for a stop)
-                const other = msg.deck === 'A' ? 'B' : 'A';
-                const leader = msg.atBar ? (msg.on ? other : msg.deck) : null;
-                const pos = leader ? this.position(dj, leader) : null;
-                if (pos === null) { dj.set_playing(msg.deck, !!msg.on); break; }
-                this.pending = this.pending.filter((p) => p.deck !== msg.deck);
-                this.pending.push({ deck: msg.deck, on: !!msg.on, leader, last: pos, bar: Math.floor(pos / 16) });
+                if (msg.atBar) this.clock.setOnLine(dj, msg.deck, !!msg.on, msg.on ? (msg.deck === 'A' ? 'B' : 'A') : msg.deck);
+                else this.clock.set(dj, msg.deck, !!msg.on);
+                if (msg.turn) this.turn = msg.turn;
                 break;
             }
+            case 'tempo': this.clock.tempo(dj, msg.deck, Number(msg.bpm), msg.nets); break;
             case 'speechClips': this.speech.setClips(msg.clips); break;
             case 'speech': {
                 const note = this.speech.call(msg.params || {}, this.leadPlace(dj));
@@ -239,15 +239,10 @@ class BeatscriptEngine extends AudioWorkletProcessor {
         this.wheel.call(msg.params, tempo('A'), tempo('B'));
     }
 
-    /**
-     * A deck's place in its net, in ticks (16 to the bar), or null when it does not play. As `Engine::beat_state` (BeatState::of_net)
-     * reads it: the transport's tick counts the step being played from 1, so the place is (tick - 1) + how far into it; 0 before the first.
-     */
+    /** A deck's place in its net, in ticks (16 to the bar), or null when it does not play (deck-clock.js `place`). */
     position(dj, deck) {
-        try {
-            const s = JSON.parse(dj.state(deck));
-            return s.playing ? ticksOf(s) : null;
-        } catch { return null; }
+        const p = this.clock.place(dj, deck);
+        return p ? p.pos : null;
     }
 
     /**
@@ -273,18 +268,6 @@ class BeatscriptEngine extends AudioWorkletProcessor {
         };
     }
 
-    /** Apply the plays that were waiting for a bar line: the leader has crossed one (or wrapped to the top of a new net) since the last quantum. */
-    bars(dj) {
-        const keep = [];
-        for (const p of this.pending) {
-            const pos = this.position(dj, p.leader);
-            const crossed = pos === null || pos < p.last || Math.floor(pos / 16) !== p.bar;
-            if (crossed) dj.set_playing(p.deck, p.on);
-            else { p.last = pos; keep.push(p); }
-        }
-        this.pending = keep;
-    }
-
     /** Apply the live ops that were waiting for a phrase line of their deck. */
     phrases(dj) {
         const keep = [];
@@ -301,10 +284,8 @@ class BeatscriptEngine extends AudioWorkletProcessor {
     /** The leading deck's place for the spoken samples: {pos (ticks), bpm} of the first deck that plays, else null. */
     leadPlace(dj) {
         for (const d of ['A', 'B']) {
-            try {
-                const s = JSON.parse(dj.state(d));
-                if (s.playing) return { pos: ticksOf(s), bpm: Number(s.tempo) || 0 };
-            } catch { /* no deck */ }
+            const p = this.clock.place(dj, d);
+            if (p) return p;
         }
         return null;
     }
@@ -313,12 +294,14 @@ class BeatscriptEngine extends AudioWorkletProcessor {
     deckGrid(dj, deck) {
         let s;
         try { s = JSON.parse(dj.state(deck)); } catch { return null; }
+        const p = this.clock.place(dj, deck);
         return {
             loaded: !!s.loaded,
             playing: !!s.playing,
             // 16 ticks to the bar, 4 beats to the bar: a tick is a quarter beat
-            beat: ticksOf(s) / 4,
+            beat: (p ? p.pos : Math.max(0, (Number(s.tick) || 0) - 1)) / 4,
             bpm: Number(s.tempo) || 0,
+            nets: this.clock.decks[deck].nets,
             tick: Number(s.tick) || 0,
             bar: Number(s.bar) || 0,
             section: s.section || null,
@@ -342,11 +325,11 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                 if (pf) did += 'I';
             }
             if (pf) tI = Date.now();
-            if (this.pending.length) { this.bars(dj); if (pf) did += 'B'; }
             if (this.phrased.length) this.phrases(dj);
             if (this.moves.busy) this.moves.service(n / sampleRate);
             if (pf) tB = Date.now();
-            dj.render(out[0], out[1] || out[0]);
+            if (pf && this.clock.busy) did += 'B';
+            this.clock.render(dj, out[0], out[1] || out[0]);
             if (this.wheel) this.wheel.render_add(out[0], out[1] || out[0]);
             if (this.speech.busy) this.speech.renderAdd(out[0], out[1] || out[0], this.quanta % TICK_EVERY === 0 ? this.leadPlace(dj) : null);
             if (pf) tR = Date.now();
@@ -358,7 +341,7 @@ class BeatscriptEngine extends AudioWorkletProcessor {
             if (pf) tT = Date.now();
             if (this.sinceGrid >= GRID_SECONDS * sampleRate) {
                 this.sinceGrid = 0;
-                this.port.postMessage({ type: 'grid', t: currentTime, frame: this.frames, decks: { A: this.deckGrid(dj, 'A'), B: this.deckGrid(dj, 'B') } });
+                this.port.postMessage({ type: 'grid', t: currentTime, frame: this.frames, turn: this.turn, decks: { A: this.deckGrid(dj, 'A'), B: this.deckGrid(dj, 'B') } });
                 if (pf) did += 'G';
             }
             if (this.sinceMixer >= MIXER_SECONDS * sampleRate) {
@@ -391,6 +374,7 @@ class BeatscriptEngine extends AudioWorkletProcessor {
         const pend = this.installing.get(deck);
         this.installing.delete(deck);
         const id = pend ? pend.id : undefined;
+        if (!r.error) this.clock.landed(this.dj, deck, pend && pend.tempo);
         if (r.error) this.port.postMessage({ type: 'install-failed', id, deck, error: r.error });
         else this.port.postMessage({ type: 'installed', id, deck, answer: r.answer, kb: r.kb, steps: r.steps, quanta: pend ? pend.quanta : 0 });
     }

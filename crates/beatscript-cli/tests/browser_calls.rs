@@ -21,6 +21,7 @@ fn shape(op: &Op) -> JsonValue {
         Op::Crossfader(x) => o(vec![("type", "crossfader".into()), ("value", JsonValue::Number(*x))]),
         Op::Perform { deck, json } => o(vec![("type", "perform".into()), ("deck", deck.as_str().into()), ("json", json.clone())]),
         Op::Play { deck, on } => o(vec![("type", "play".into()), ("deck", deck.as_str().into()), ("on", JsonValue::Bool(*on))]),
+        Op::Tempo { deck, bpm } => o(vec![("type", "tempo".into()), ("deck", deck.as_str().into()), ("bpm", JsonValue::Number(*bpm))]),
         Op::Live { method, params, phrase } => {
             let mut p = vec![("type", "live".into()), ("method", method.as_str().into()), ("params", params.clone())];
             if let Some((d, b)) = phrase {
@@ -74,6 +75,9 @@ fn corpus() -> Vec<(String, JsonValue)> {
         ("deck", r#"{"action":"pause","deck":"B"}"#),
         ("deck", r#"{"action":"load","deck":"A","source":"techno:42"}"#),
         ("deck", r#"{"action":"play"}"#),
+        ("deck", r#"{"action":"tempo","deck":"A","bpm":97.5}"#),
+        ("deck", r#"{"action":"tempo","deck":"B","bpm":0}"#),
+        ("deck", r#"{"action":"tempo","deck":"B"}"#),
         ("inserts", r#"{"action":"on","target":"Master","effect":"filter","on":true}"#),
         ("inserts", r#"{"action":"on","target":"A","effect":"filter","on":false}"#),
         ("inserts", r#"{"action":"set","target":"Master","param":"filter.sweep","value":0.31}"#),
