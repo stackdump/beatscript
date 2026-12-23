@@ -121,3 +121,24 @@ fn round_a_loop_it_says_the_first_bar_again() {
     }
     assert_eq!(lines.iter().filter(|l| l.1.ends_with(&["seek 0.5".into(), "play".into()])).map(|l| l.0).collect::<Vec<_>>(), [6, 12]);
 }
+
+/// A net that is the last one playing keeps the clock to its last line, so it is not stopped ahead of it. With a recording in the
+/// program the audio thread's clock goes on without it (audio-deck.js), so it is: else its next hit is heard in the recording's section.
+#[test]
+fn a_net_that_leaves_the_recording_alone_is_stopped_on_its_line() {
+    let text = song("").replace("  deck A: tape @drop\n  deck B: kick x ~ x ~\n", "  deck A: tape @drop\n");
+    let mut run = Run::new();
+    let ev = run.eval(&text);
+    assert_eq!(ev.get("ok").and_then(JsonValue::as_bool), Some(true), "{}", ev.js_stringified());
+    run.service(None);
+    let mut said = Vec::new();
+    for k in 0..80 {
+        let beat = f64::from(k) / 4.0;
+        for c in run.service(Some(&grid(beat))).as_array().unwrap() {
+            if matches!(c.get("op").and_then(JsonValue::as_str), Some("stop_next")) {
+                said.push(beat);
+            }
+        }
+    }
+    assert_eq!(said, [12.0], "asked for in the bar before bar 4");
+}

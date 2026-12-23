@@ -154,6 +154,18 @@ pub fn browser_plays(noun: &str, p: &JsonValue) -> Result<(), String> {
         },
         // a `duck` line is the pump trick
         "trick" if s("kind") == Some("pump") => Err("`duck` (the browser has no sidechain pump)".into()),
+        // `do trick ...`: the engine's own tricks (engine-calls.js `trick`)
+        "trick" => {
+            use djengine::fx::tricks::TrickKind;
+            let action = s("action").unwrap_or("?");
+            let kind = s("kind").or((action == "knob").then_some("filter"));
+            match (action, kind.and_then(TrickKind::parse)) {
+                (_, Some(TrickKind::Pump)) => Err("`trick pump` (the browser has no sidechain pump)".into()),
+                (_, Some(k)) if k.is_gear() => Err(format!("the `{}` trick (it plays the booth's hardware)", k.name())),
+                ("on" | "off" | "toggle", Some(_)) | ("knob", Some(TrickKind::Filter)) => Ok(()),
+                (a, _) => Err(format!("`trick {}` (the browser fires, lets go of and toggles a trick)", kind.unwrap_or(a))),
+            }
+        }
         // the Wheel: windwheel's tonewheel, the booth's own instrument (djweb src/wheel.rs), every action of the noun
         // (engine-calls.js `wheel`); `status` and `presets` ask and play nothing
         "wheel" => Ok(()),

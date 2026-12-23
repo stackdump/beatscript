@@ -80,6 +80,22 @@ section three 4 bars {
 }
 arrange one two three
 `;
+// the recording alone (bars 0-1), with a net (2-3), alone (4) and resting with nothing else on (5), then the net alone (6-7)
+const turns = (hash) => program(hash).replace(/section one[\s\S]*/, `section one 2 bars {
+  deck A: tape
+}
+section two 2 bars {
+  deck A: tape @later
+  deck B: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~
+}
+section three 2 bars {
+  for 1 bars: deck A: tape @later
+}
+section four 2 bars {
+  deck B: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~
+}
+arrange one two three four
+`);
 const PLAIN = '#! beatscript 2\n#! name: Nothing to hide\ntempo 124\ndeck B: kick x ~ ~ ~ x ~ ~ ~\n';
 
 // ---- the servers: the page's own, and in front of it a proxy that keeps every request whole -------------------------------------
@@ -241,6 +257,30 @@ async function main() {
     check('and the middle one of them all within 4 ms', Math.abs(median(all)) < 4, `${median(all)}`);
     console.log(`  MEASURED OFFSET: median ${median(all).toFixed(2)} ms, spread ${(Math.max(...all) - Math.min(...all)).toFixed(2)} ms (the kick's own attack is in it)`);
     console.log(`  MEMORY: ${(mem.samples / 1048576).toFixed(1)} MB of samples for ${SECONDS} s; the engine's module ${(mem.engine / 1048576).toFixed(0)} MB; the page's heap ${(mem.heap / 1048576).toFixed(0)} MB`);
+
+    // ---- where a net and the recording take turns: the net joins it on its line, leaves it alone on one, and comes in where nothing plays
+    await page.eval('__app.stop()');
+    await sleep(800);
+    await setText(page, turns(HASH));
+    await page.eval('__rec.parts = []; true');
+    await page.click('#btn-play');
+    await page.waitFor("__app.driver.last && __app.driver.last.status && __app.driver.last.status.section === 'four'", 25000);
+    await page.waitFor('!(__app.driver.last.marks.running) || __app.driver.last.marks.ended', 20000).catch(() => {});
+    await sleep(1200);
+    const t = await page.eval(ONSETS);
+    // (counted from the first click, half a beat in)
+    const from = t.clicks[0] - beat / 2;
+    const near = (want, got) => want.map((w) => got.reduce((b, x) => (Math.abs(x - from - w * beat) < Math.abs(b) ? x - from - w * beat : b), Infinity) * 1000);
+    const range = (a, b, step = 1) => Array.from({ length: (b - a) / step }, (_, i) => a + i * step);
+    const wantKicks = [...range(8, 16), ...range(24, 32)], wantClicks = range(0, 20).map((k) => k + 0.5);
+    const kickMs = near(wantKicks, t.kicks), clickMs = near(wantClicks, t.clicks);
+    const extra = t.kicks.map((x) => (x - from) / beat).filter((b) => b < 31.5 && !wantKicks.some((w) => Math.abs(w - b) < 0.1));
+    const worst = (a) => a.reduce((b, x) => (Math.abs(x) > Math.abs(b) ? x : b), 0);
+    console.log(`  taking turns: the kicks within ${worst(kickMs).toFixed(1)} ms, the clicks within ${worst(clickMs).toFixed(1)} ms; ${t.pops} pops`);
+    check('a net that joins the recording, and one that comes in where nothing plays, are on the line (8 ms)', kickMs.every((x) => Math.abs(x) < 8), kickMs.map((x) => x.toFixed(1)).join(' '));
+    check('and none is heard where it is not written', extra.length === 0, extra.map((x) => x.toFixed(2)).join(' '));
+    check('the recording keeps its beat through all of it', clickMs.every((x) => Math.abs(x) < 8) && t.clicks.length === wantClicks.length, `${t.clicks.length} clicks: ${clickMs.map((x) => x.toFixed(1)).join(' ')}`);
+    await setText(page, program(HASH));
 
     // ---- what else a person does with it on: a mark, the panels, feedback, a half-typed line ----
     await page.eval('__app.stop()');

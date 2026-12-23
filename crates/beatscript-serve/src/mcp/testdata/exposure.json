@@ -19,6 +19,7 @@
     "ext-sing.md": "the language (sing): check compiles it; the lexicon and found-phrases rows cover what MCP adds",
     "ext-sugar.md": "the language (pattern sugar): check compiles it",
     "ext-tempo.md": "the language (tempo curves): check compiles it",
+    "desk-calls.md": "how each host reads the booth's own `do deck`, `do key` and `do trick` lines: check and the render's notes say it line by line",
     "ext-timing.md": "the language (sub-bar timing): check compiles it",
     "showcase.md": "one example track, not a feature",
     "start-here.md": "a person's first five minutes on the web page (press Play, change the tempo, where next): the page's controls, not a feature a tool calls"

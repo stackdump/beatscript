@@ -51,7 +51,9 @@ audio is the same up to when a call lands (the page acts within a 25 ms pass, th
 | `delay`, `crush` on a deck, the filter's mix (a value, a ramp or an lfo) | ignored; `check` warns | the booth's inserts | the booth's inserts (the render plays more) |
 | `macro` lines (`effects fire`/`release`) | played (djrust `live_op("effects")`, the DJ catalogue) | played (the same op) | played |
 | `duck` | ignored; `check` warns | played (the pump) | played (the render plays more) |
-| `phrase_sync` that steps a seed, `do trick`, `freeze`, a timed or performed vocal, `deck load/sync`, `queue`, `autodj`, `td3`, other nouns | ignored | not played | not played (named in the render's notes) |
+| `phrase_sync` that steps a seed, `freeze`, a timed or performed vocal, `deck load/sync`, `queue`, `autodj`, `td3`, other nouns | ignored | not played | not played (named in the render's notes) |
+| `do trick ...` (not the pump, not `td3_*`; 2026-12-22) | `trick` live op, on its `quant` | played (the same op) | played (the same op: djhost `desk_calls`) |
+| `do deck seek` / `stem_level` / `pitch_range`, `do key ...` (a split track on a deck) | ignored; `check` warns | not played (the deck and its stems named: `Render::missing`) | not played (named in the notes) |
 | a tempo curve or a section's own tempo | each section's net plays at its tempo; the `deck tempo` calls are ignored | the timeline at the opening tempo | the same: **a remaining gap** |
 
 A rule of the runtime the render now keeps too: a line that fires on a bar line is the last word on what it sets, so a ramp
@@ -100,9 +102,12 @@ examples above held to 1 LU and 3 dB a bar and 0.5 LU a song, with the known gap
    bar apart on the two sides from the second section on, and matrix-130's page outro ends a bar after the render's. The
    runtime loads a section's nets at phase 0 on its first bar as the render does (`sync_nets`), so the place to look is the
    page's net installer (`Dj::begin_install` / `install_step`) against the render's `Load` hand-over in djrust.
-2. **Tempo curves and a section's own tempo** (examples/beatscript/tempo.beatscript: 33 of 40 bars): the page's decks play
-   each section's net at its tempo and its sections follow deck A's bars; the render's timeline runs at the opening tempo.
-   Following it means a piecewise beat-to-frame map through the render (sections, the control timeline, the moves' clock).
+   **Most of it is gone since 2026-12-23**, when the page's decks began to start, stop and be counted on the bar line (deck-clock.js,
+   djlive's bar count). The worst bar, before and after: matrix-130 99 LU / 28.9 dB to 1.88 / 6.7 (its outro ends with the render's),
+   markers-demo 2.61 / 5.3 to 0.15 / 1.7. hand-dubstep-140-v4 is now at 0.58 / 2.5. trance-138, arrange-mutations and perform-moves were not measured again.
+2. **Tempo curves and a section's own tempo**: fixed on both sides. The render follows the program's tempo map (2026-12-21), and the page
+   plays a section's tempo from its bar line and a ramp as it goes (2026-12-23: `site/test/playback-browser.mjs`). The rows below that
+   name `tempo.beatscript` were measured before both.
 3. **What the render plays and the page does not**: a delay, a crush on a deck, `duck` (`macro` lines play on both since 2026-11-30). These are the page's
    gap (engine-calls.js IGNORED), not the render's.
 4. **When a call lands**: the page acts within a pass (25 ms live, 1024 frames in the harness), the render on the exact
@@ -272,7 +277,7 @@ From `engine-calls.js` and from the `ignored` events and console lines captured 
 | `inserts crush on A` / `on B` | `deck B: crush 0.6` (crush is honoured only on the master) |
 | `inserts <param>` | `do inserts set target=Master param=filter.mix value=0.5` (anything but `filter.sweep`, `reverb.mix`, `crush.mix`) |
 | `inserts on Wheel` | `do inserts ... target=Wheel` |
-| `trick` | `trick on deck=A kind=stutter` / `tape_stop` / `spin_back` / `filter` / ..., and `duck B under A.kick 6db` (a `pump` trick) |
+| `trick pump` | `duck B under A.kick 6db` (a `pump` trick). Every other trick plays since 2026-12-22 |
 | `freeze` | `freeze phrase bars=1`, `do freeze ...` |
 | `vocoder` | `do vocoder set mix=0 -> 0.8 over 8 bars`, `vocoder ...` |
 | `moves phrase_sync seed` | `move phrase_sync on B` with no `do=cut` (a program's deck plays its own nets, not a seed; every other move plays: engine-calls.js `MoveScheduler`) |

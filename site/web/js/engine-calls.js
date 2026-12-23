@@ -16,6 +16,7 @@
  *             {action: file, deck, asset: sha256:...} {action: seek, deck, seconds}   a recording from this device
  *                                             (js/local-audio.js) on the deck, and the place in it a play starts from: engine.js
  *                                             gathers a deck's file, seek, tempo and play into one start on the bar line
+ *             {action: tempo, deck, bpm}                                    the program's tempo curve, a pass at a time (deck-clock.js)
  *   inserts   target Master | A | B, effect filter   on / off, filter.sweep, filter.res -> that strip's insert chain (the
  *                                             booth's filter: djrust `live_op("inserts", ..)`, the same sweep and resonance
  *                                             curves; a ramp, `resonance 0.2 -> 0.4 over 8 bars`, is one `set` a pass)
@@ -37,6 +38,10 @@
  *   effects   {action: fire | release, target A | B | Master | Wheel, id, bars? | latch?}  a `macro` line
  *             (docs/beatscript/ext-control.md): the DJ macro catalogue on the engine itself (djrust `live_op("effects", ..)`,
  *             `Engine::fire_effect`, the same call the booth's render and the phone make), engaged on the target's next bar
+ *   trick     {action: on | off | toggle | knob, kind, deck?, div | rise | amount | bars | beats | feedback | res?, quant?}
+ *             `do trick ...`: the engine's own performance tricks (djrust `live_op("trick", ..)`, `Engine::trick`), what the
+ *             booth's `trick` noun runs, on the grid `quant` says (now, beat, bar ...; none: the trick's own). The same reading as
+ *             the render's and the phone's (djhost desk_calls.rs `trick_params`)
  *   wheel     {action: load | key | sequence | brightness | play | pause | toggle | motor | level | interval | sync |
  *             step | follow | pluck | trigger | status | presets, ...}  the Wheel: windwheel's tonewheel, the booth's own
  *             instrument (djweb src/wheel.rs). One op per call, `{type:'wheel', action, params}`: engine.js has a load,
@@ -52,11 +57,14 @@
  *   so it is sung through the deck like any part and stops with the net.
  * IGNORED, with one console note per kind (and `check` warns about each where the program is written)
  *   inserts delay, filter mix, crush on a deck, delay time; the Wheel target
+ *   trick pump (a `duck` line, or the pump by name), trick status and the td3_* kinds (the hardware's)
+ *   deck stem_level | pitch | pitch_range, key: they work a split track, and the page has none; a deck seek where the deck has no
+ *   recording from this device (engine.js says so)
  *   vocal (a `sing` line that is timed or performed, `do vocal ...`), vocoder status / list / select / cycle_* / preset_*,
  *   a phrase_sync that steps a seed (do=seed, the default: a program's deck plays its own nets, not a seed; the booth's
  *   offline render does not play it either), a move on a deck other than A or B, moves status, loopsets, queue, autodj, td3,
- *   `deck load|sync`, `deck tempo` on a deck that plays a net, a stems set (`deck stems`, `stem_select`), the key lock, mixer pfl / aux / headphone_*, a spoken sample routed to a vocoder (`speech` with route, and the
- *   vocoder set with modulator input:speech-vox: no input strip here), and any other noun
+ *   `deck load|sync`, a stems set (`deck stems`, `stem_select`), the key lock, mixer pfl / aux / headphone_*, a spoken sample
+ *   routed to a vocoder (`speech` with route, and the vocoder set with modulator input:speech-vox: no input strip here), and any other noun
  *   effects other than fire / release (the Effects window is the booth's)
  * The server's render (`beatscript render`: the stream, `listen`, the stems) reads every call through a port of this file
  * (crates/beatscript-cli/src/browser.rs, held to it op for op by tests/browser_calls.rs) on the same djrust engine, so it plays
@@ -74,6 +82,10 @@ const RESONATOR_KNOBS = ['resonator.pitch', 'resonator.model', 'resonator.decay'
 export const WHEEL_WINDS = new Set(['load', 'key', 'sequence', 'brightness']);
 const WHEEL_ACTIONS = new Set([...WHEEL_WINDS, 'play', 'pause', 'toggle', 'motor', 'level', 'interval', 'sync', 'step', 'follow', 'pluck', 'trigger']);
 const WHEEL_READS = new Set(['status', 'presets']);
+
+/** The words the engine reads as a trick (djrust `TrickKind::parse`), without the pump's and the hardware's (`td3_*`). */
+const TRICKS = new Set(['stutter', 'beat_repeat', 'repeat', 'delay', 'dub_delay', 'echo', 'throw', 'wash', 'wash_out', 'washout', 'reverb', 'tape_stop', 'tapestop', 'stop', 'brake', 'spin_back', 'spinback', 'rewind', 'backspin', 'half_time', 'halftime', 'half', 'double_time', 'doubletime', 'double', 'filter', 'filter_ride', 'ride', 'resonant_filter', 'riser', 'noise_riser', 'uplifter', 'sweep', 'verb_freeze', 'verbfreeze', 'reverb_freeze', 'space_freeze']);
+const FILTER_TRICKS = new Set(['filter', 'filter_ride', 'ride', 'resonant_filter']);
 
 /** The insert sweep knob's corners (mirror of djrust `fx::insert::sweep_corners`): {lp, hp} in Hz, or null. */
 export function sweepCorners(v) {
@@ -128,7 +140,7 @@ const decksOf = (target) => (target === 'Master' ? DECKS : DECKS.includes(target
 /**
  * One registry call as worklet ops. Returns `{ops: [...]}` or `{ops: [], ignored: 'why'}`.
  * Ops: {type:'param', deck, name, value} | {type:'crossfader', value} | {type:'perform', deck, json} |
- *      {type:'play', deck, on} | {type:'live', method, params, phrase?: {deck, bars}} (a djrust live op, at once or on
+ *      {type:'play', deck, on} | {type:'tempo', deck, bpm} | {type:'live', method, params, phrase?: {deck, bars}} (a djrust live op, at once or on
  *      the next phrase line of `deck`) | {type:'wheel', action, params} (the Wheel: params the call's own, as JSON).
  */
 export function mapCall(noun, params) {
@@ -166,6 +178,7 @@ export function mapCall(noun, params) {
         else if (p.action === 'stop' || p.action === 'pause') ops.push({ type: 'play', deck, on: false });
         else if (p.action === 'file' && typeof p.asset === 'string' && p.asset.startsWith('sha256:')) ops.push({ type: 'audio', deck, asset: p.asset });
         else if (p.action === 'seek' && Number.isFinite(num(p.seconds))) ops.push({ type: 'audio', deck, seconds: Math.max(0, num(p.seconds)) });
+        else if (p.action === 'tempo' && num(p.bpm) > 0) ops.push({ type: 'tempo', deck, bpm: num(p.bpm) });
         else skipped.push(`deck ${p.action}`);
         break;
     }
@@ -267,6 +280,19 @@ export function mapCall(noun, params) {
         const action = typeof p.action === 'string' ? p.action : 'status';
         if (WHEEL_ACTIONS.has(action)) ops.push({ type: 'wheel', action, params: JSON.stringify({ ...p, action }) });
         else if (!WHEEL_READS.has(action)) skipped.push(`wheel ${action}`);
+        break;
+    }
+    case 'trick': {
+        const str = (v) => (typeof v === 'string' ? v.trim() : '');
+        const { action } = p;
+        const kind = str(p.kind) || (action === 'knob' ? 'filter' : '');
+        const word = kind.toLowerCase().replace(/[- ]/g, '_');
+        const played = action === 'knob' ? FILTER_TRICKS.has(word) && Number.isFinite(num(p.value)) : ['on', 'off', 'toggle'].includes(action) && TRICKS.has(word);
+        if (!played) { skipped.push(`trick ${word || action || '?'}`); break; }
+        const q = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== null && v !== undefined));
+        q.kind = kind;
+        if (str(p.deck)) q.deck = str(p.deck).toUpperCase();
+        ops.push(live('trick', q));
         break;
     }
     default:

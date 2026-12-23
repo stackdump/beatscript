@@ -10,7 +10,9 @@
 //! Commands (JSON objects, in the order the runtime issued them):
 //!
 //! ```text
-//! {"op":"load_net","deck":"A","envelope":{...}}            a raw-nets share envelope for the deck
+//! {"op":"load_net","deck":"A","envelope":{...},"tempo":60} a raw-nets share envelope for the deck (`tempo`: the program's on the
+//!                                                          bar line it lands on; only from a program whose tempo moves)
+//! {"op":"stop_next","deck":"B"}                            the deck stops on the next bar line (a `play` off follows once it has gone by)
 //! {"op":"play","deck":"A","on":true}
 //! {"op":"sound","deck":"A","role":"bass","option":"synth:reese"}
 //! {"op":"call","noun":"inserts","params":{...}}            one call on the control-language registry
@@ -82,6 +84,8 @@ impl GridIn {
 struct QueueHost {
     grid: Option<Grid>,
     playing: BTreeMap<String, bool>,
+    /// The tempo the next `load_net` lands at, and its deck.
+    landing: Option<(String, f64)>,
     out: Vec<JsonValue>,
 }
 
@@ -99,8 +103,22 @@ impl LiveHost for QueueHost {
     }
 
     fn load_net(&mut self, deck: &str, envelope: &JsonValue) -> Result<(), String> {
-        self.out.push(obj([("op", "load_net".into()), ("deck", deck.into()), ("envelope", envelope.clone())]));
+        let mut c = obj([("op", "load_net".into()), ("deck", deck.into()), ("envelope", envelope.clone())]);
+        if let (Some((d, bpm)), JsonValue::Object(o)) = (self.landing.take(), &mut c) {
+            if d == deck {
+                o.set("tempo", JsonValue::Number(bpm));
+            }
+        }
+        self.out.push(c);
         Ok(())
+    }
+
+    fn landing_tempo(&mut self, deck: &str, bpm: f64) {
+        self.landing = Some((deck.to_string(), bpm));
+    }
+
+    fn stop_on_next_bar(&mut self, deck: &str) {
+        self.out.push(obj([("op", "stop_next".into()), ("deck", deck.into())]));
     }
 
     fn set_playing(&mut self, deck: &str, on: bool) {

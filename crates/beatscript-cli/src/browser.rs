@@ -55,6 +55,8 @@ pub enum Op {
     /// A deck action as JSON (`{"op":"masterFx","key":"crush-bits","value":0.6}`), on `deck`.
     Perform { deck: String, json: JsonValue },
     Play { deck: String, on: bool },
+    /// The program's tempo curve, a pass at a time, on the page's decks (the render's own tempo is its arrangement's: not applied here).
+    Tempo { deck: String, bpm: f64 },
     /// A djrust live op; with `phrase`, on the next phrase line (`bars` bars) of that deck.
     Live { method: String, params: JsonValue, phrase: Option<(String, u32)> },
     /// A move for the page's `MoveScheduler` (here: the booth's scheduler plays the program's move lines).
@@ -200,6 +202,7 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
                 Some("stop" | "pause") => ops.push(Op::Play { deck: d.into(), on: false }),
                 Some("file") if text(p, "asset").is_some_and(|a| a.starts_with("sha256:")) => ops.push(Op::Audio { deck: d.into(), asset: text(p, "asset"), seconds: None }),
                 Some("seek") if num(p.get("seconds")).is_finite() => ops.push(Op::Audio { deck: d.into(), asset: None, seconds: Some(num(p.get("seconds")).max(0.0)) }),
+                Some("tempo") if num(p.get("bpm")) > 0.0 => ops.push(Op::Tempo { deck: d.into(), bpm: num(p.get("bpm")) }),
                 a => skipped.push(format!("deck {}", a.unwrap_or("undefined"))),
             },
             _ => skipped.push("deck without A or B".into()),
@@ -366,6 +369,17 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
                 skipped.push(format!("wheel {action}"));
             }
         }
+        // `do trick ...`: the engine's `trick` live op, as every host reads it (djhost desk_calls.rs); the page has no pump
+        "trick" => {
+            use djengine::fx::tricks::TrickKind;
+            let action = text(p, "action");
+            let kind = text(p, "kind").map(|k| k.trim().to_lowercase().replace(['-', ' '], "_")).filter(|k| !k.is_empty()).or_else(|| (action.as_deref() == Some("knob")).then(|| "filter".to_string()));
+            let pump = kind.as_deref().and_then(TrickKind::parse) == Some(TrickKind::Pump);
+            match djhost::desk_calls::trick_params(params).filter(|_| !pump) {
+                Some(q) => ops.push(live("trick", q)),
+                None => skipped.push(format!("trick {}", kind.or(action).unwrap_or_else(|| "?".into()))),
+            }
+        }
         other => skipped.push(other.to_string()),
     }
     Mapped { ops, ignored: (!skipped.is_empty()).then(|| skipped.join(", ")) }
@@ -506,7 +520,7 @@ impl Browser {
 
     /// engine.js `post`: an op sent (a knob that has not moved is not sent again), and applied as the worklet applies it.
     fn post(&mut self, e: &mut Engine, op: &Op, dedupe: bool) {
-        if let Op::Move { .. } | Op::Audio { .. } = op {
+        if let Op::Move { .. } | Op::Audio { .. } | Op::Tempo { .. } = op {
             return;
         }
         if dedupe {
@@ -531,7 +545,7 @@ impl Browser {
                     }
                     (key, params.canonical_js())
                 }
-                Op::Move { .. } | Op::Audio { .. } | Op::Wheel { .. } => unreachable!("not posted"),
+                Op::Move { .. } | Op::Audio { .. } | Op::Wheel { .. } | Op::Tempo { .. } => unreachable!("not posted"),
             };
             if self.last.get(&key) == Some(&val) {
                 return;
@@ -571,7 +585,7 @@ impl Browser {
                     self.refused.push(format!("{method}: {w}"));
                 }
             }
-            Op::Move { .. } | Op::Audio { .. } | Op::Wheel { .. } => {}
+            Op::Move { .. } | Op::Audio { .. } | Op::Wheel { .. } | Op::Tempo { .. } => {}
         }
     }
 

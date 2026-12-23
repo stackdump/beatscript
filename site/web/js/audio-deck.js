@@ -6,7 +6,7 @@
  *   AudioCalls   on the page (engine.js): gathers the runtime's `deck` calls (file, tempo, seek, play, pause) into one start or
  *                stop a deck, says which bar line it is for, and arms it a bar early from `BeatscriptRun.ahead()`.
  *   AudioDecks   on the audio thread (engine-worklet.js): the program's beat clock, and the starts and stops that wait for a
- *                beat of it. The playing is the engine's own sample deck (djrust src/wasm/audio.rs), the booth's.
+ *                beat of it (`due`). The playing is the engine's own sample deck (djrust src/wasm/audio.rs), the booth's.
  *
  * WHY A CLOCK. The page hears of a bar line after it went by (a report every 25 ms, then a message back). A net does not
  * mind: it is loaded a bar early and lands by itself. A recording has to be started, so the start is sent early with the
@@ -15,7 +15,8 @@
  *
  * Beats here count up from the program's start and never go back. While a net plays the count follows it (a net that comes
  * round starts again from 0: the count takes the nearest beat with the same place in the bar); with recordings alone it runs
- * at the program's tempo. A program with no recording has no clock here, and nothing about it changes.
+ * at the program's tempo. A program with no recording has no clock here, and nothing about it changes. Where a net is, what a
+ * net does on a bar line and the cutting of a quantum are deck-clock.js's: `DeckClock.render` asks here for the recordings' part.
  */
 
 const DECKS = ['A', 'B'];
@@ -42,17 +43,6 @@ export function wrapSeconds(seconds, duration) {
     if (!(duration > 0)) return Math.max(0, seconds);
     const s = seconds % duration;
     return s < 0 ? s + duration : s;
-}
-
-/**
- * A playing net's place in ticks from its top, from `Dj.state()`: the counter names the step being played from 1, so the place is one
- * less, and how far into the step is in `position`. In the last step of the net the counter has gone round to 0 already: that is the
- * tick before the top (-1 and a part), not the top. (Taken for the top, every bar line at a net's end comes a 16th early.)
- */
-export function netTicks(s) {
-    const tick = Number(s.tick) || 0;
-    const position = Number(s.position) || 0;
-    return tick === 0 && position === 0 ? 0 : (position || tick) - 1;
 }
 
 // ---- the page's half ---------------------------------------------------------------------------------------------------------
@@ -172,8 +162,8 @@ export class AudioCalls {
 
 export class AudioDecks {
     /**
-     * host: {net(deck) -> {pos (ticks), bpm} | null while its net does not play, post(msg)}. `dj` is given to each call: the
-     * engine's audio_* methods, set_playing and render.
+     * host: {net(deck) -> {pos (ticks), bpm} | null while its net does not play, taken(deck): a recording has the deck now,
+     * post(msg)}. `dj` is given to each call: the engine's audio_* methods and set_playing.
      */
     constructor(sampleRate, host) {
         this.sr = sampleRate;
@@ -182,30 +172,28 @@ export class AudioDecks {
         this.bpm = 120; // the program's, until a net says
         this.clock = null; // {beat, lead}: running
         this.decks = { A: null, B: null }; // {id, on, silent, seconds, rate, from}: the deck holds a recording
-        this.due = [];
+        this.waits = []; // the starts and stops that wait for a beat
         this.files = new Map(); // id -> seconds
         this.since = 0;
-        this.turn = 0; // the last stop or start of a program with a recording that was heard (engine.js audioTurn)
     }
 
     /** The page's audio messages. */
     message(dj, m) {
-        if (m.turn) this.turn = m.turn;
         switch (m.type) {
         case 'audioClock':
             // (after a stop: a net whose own stop is still on its way would start the new program's clock at its old place)
-            if (m.fresh) { this.end(dj); for (const d of DECKS) dj.set_playing(d, false); }
+            if (m.fresh) { this.end(dj); for (const d of DECKS) { dj.set_playing(d, false); this.host.taken(d); } }
             this.use = true;
             if (m.bpm > 0 && !this.clock) this.bpm = m.bpm;
             break;
         case 'audioAt':
-            this.due = this.due.filter((d) => d.deck !== m.deck);
+            this.waits = this.waits.filter((d) => d.deck !== m.deck);
             this.follow(dj, true);
             // (for now, or for a line gone by: at once, in the quantum that is about to be rendered)
             if (m.at === null || m.at === undefined || !this.clock || m.at <= this.clock.beat + EPS) this.act(dj, m, m.at);
-            else this.due.push(m);
+            else this.waits.push(m);
             break;
-        case 'audioCancel': this.due = this.due.filter((d) => d.deck !== m.deck); break;
+        case 'audioCancel': this.waits = this.waits.filter((d) => d.deck !== m.deck); break;
         case 'audioEnd': this.end(dj); break;
         case 'audioBegin': case 'audioWrite': case 'audioFinish': this.file(dj, m); break;
         case 'audioDrop':
@@ -245,6 +233,9 @@ export class AudioDecks {
             if (d) { if (!d.silent) dj.set_playing(m.deck, false); d.on = false; }
             return;
         }
+        // (the net this deck had, an edit ago: a file that is not here leaves the deck silent, not on the net)
+        if (!this.decks[m.deck] && this.host.net(m.deck)) dj.set_playing(m.deck, false);
+        this.host.taken(m.deck);
         if (!this.clock) this.clock = { beat: 0, lead: m.deck };
         const from = at === null || at === undefined ? this.clock.beat : at;
         const late = Math.max(0, ((this.clock.beat - from) * 60) / this.bpm);
@@ -262,7 +253,7 @@ export class AudioDecks {
     /** A net has landed on `deck`: it is not a recording's any more. */
     leave(deck) {
         this.decks[deck] = null;
-        this.due = this.due.filter((d) => d.deck !== deck);
+        this.waits = this.waits.filter((d) => d.deck !== deck);
     }
 
     has(deck) { return !!this.decks[deck]; }
@@ -275,13 +266,25 @@ export class AudioDecks {
         return { playing: d.on && !d.silent, pos: beat * 4, bpm: this.bpm, beat };
     }
 
+    /**
+     * What deck-clock.js `place` says of a deck: undefined when it has no recording, null when its recording rests, else the
+     * program's clock (a file that is not here keeps its place in silence, and the time with it).
+     */
+    place(deck) {
+        const d = this.decks[deck];
+        return d ? (d.on ? this.program() : null) : undefined;
+    }
+
+    /** The program's clock as a deck's place, {pos (ticks), bpm}, or null. */
+    program() { return this.use && this.clock ? { pos: this.clock.beat * 4, bpm: this.bpm } : null; }
+
     /** The program's clock for the page, or null. */
     grid() { return this.clock ? { deck: this.clock.lead, beat: this.clock.beat, bpm: this.bpm } : null; }
 
     /** The program ended or stopped: the recordings stop, the clock goes. (The files stay: the next play wants them.) */
     end(dj) {
         for (const d of DECKS) if (this.decks[d] && this.decks[d].on) this.act(dj, { deck: d, on: false });
-        this.due = [];
+        this.waits = [];
         this.clock = null;
         this.use = false;
     }
@@ -305,25 +308,25 @@ export class AudioDecks {
         }
     }
 
-    /** One quantum: dj.render, cut where a start or a stop falls. */
-    render(dj, left, right) {
-        const n = left.length;
-        const near = this.due.length && this.clock && this.due.some((d) => ((d.at - this.clock.beat) * 60 * this.sr) / this.bpm < 8 * n);
-        this.follow(dj, near);
-        let i = 0;
-        while (i < n) {
-            let to = n;
-            if (this.clock) {
-                for (const d of [...this.due]) {
-                    const k = i + Math.round(((d.at - this.clock.beat) * 60 * this.sr) / this.bpm);
-                    if (k <= i) { this.due = this.due.filter((x) => x !== d); this.act(dj, d, d.at); } else if (k < to) to = k;
-                }
-            }
-            if (i === 0 && to === n) dj.render(left, right);
-            else dj.render(left.subarray(i, to), right.subarray(i, to));
-            if (this.clock) this.clock.beat += ((to - i) * this.bpm) / (60 * this.sr);
-            i = to;
+    /**
+     * Do what is due at the next frame, and say how many of the `n` frames to come can be rendered before the next thing is.
+     * `now`: a deck's bar line is near, so the net is asked where it is whatever the time since.
+     */
+    due(dj, n, now) {
+        const frames = (d) => Math.round(((d.at - this.clock.beat) * 60 * this.sr) / this.bpm);
+        this.follow(dj, now || (this.clock !== null && this.waits.some((d) => frames(d) < 1024)));
+        let next = n;
+        if (!this.clock) return next;
+        for (const d of [...this.waits]) {
+            const k = frames(d);
+            if (k <= 0) { this.waits = this.waits.filter((x) => x !== d); this.act(dj, d, d.at); } else if (k < next) next = k;
         }
+        return next;
+    }
+
+    /** `n` frames were rendered. */
+    advance(n) {
+        if (this.clock) this.clock.beat += (n * this.bpm) / (60 * this.sr);
         this.since += n;
     }
 }

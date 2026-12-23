@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const js = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'js');
 const M = await import(path.join(js, 'local-audio-model.js'));
 const D = await import(path.join(js, 'audio-deck.js'));
+const { DeckClock } = await import(path.join(js, 'deck-clock.js'));
 const U = await import(path.join(js, 'util.js'));
 const { LocalAudio } = await import(path.join(js, 'local-audio.js'));
 const { mapCall } = await import(path.join(js, 'engine-calls.js'));
@@ -69,10 +70,10 @@ test('a missing file is named plainly, and storage trouble is explained', () => 
   assert.match(M.storageWords({ name: 'no-storage' }), /private window/);
 });
 
-test('mapCall: a file and a place are ops; a path, a stems set and a net\'s tempo are still not played', () => {
+test('mapCall: a file and a place are ops; a path and a stems set are still not played', () => {
   assert.deepEqual(mapCall('deck', { action: 'file', deck: 'A', asset: `sha256:${H}` }).ops, [{ type: 'audio', deck: 'A', asset: `sha256:${H}` }]);
   assert.deepEqual(mapCall('deck', { action: 'seek', deck: 'B', seconds: 2 }).ops, [{ type: 'audio', deck: 'B', seconds: 2 }]);
-  for (const p of [{ action: 'file', path: '/x.wav' }, { action: 'stems', asset: `sha256:${H}` }, { action: 'tempo', bpm: 1 }]) assert.ok(mapCall('deck', { deck: 'A', ...p }).ignored);
+  for (const p of [{ action: 'file', path: '/x.wav' }, { action: 'stems', asset: `sha256:${H}` }]) assert.ok(mapCall('deck', { deck: 'A', ...p }).ignored);
 });
 
 test('the calls of a pass become one start, at the program\'s tempo over the recording\'s', () => {
@@ -116,13 +117,6 @@ test('a line is armed a bar early, once, and the runtime\'s own word for it is n
   assert.deepEqual(a.asked(a.gather([call('pause')]).starts, 12.3), [{ type: 'audioAt', at: 12, deck: 'A', on: false }]);
 });
 
-test('a net\'s last step is the one before its top, not the top', () => {
-  assert.equal(D.netTicks({ tick: 0, position: 0 }), 0, 'not begun');
-  assert.equal(D.netTicks({ tick: 1, position: 1.25 }), 0.25);
-  assert.equal(D.netTicks({ tick: 31, position: 31.5 }), 30.5);
-  assert.equal(D.netTicks({ tick: 0, position: 0.5 }), -0.5);
-});
-
 /** A Dj that writes down what it is asked, with the frame it was asked at. */
 function rig({ net = () => null } = {}) {
   const log = [];
@@ -135,8 +129,9 @@ function rig({ net = () => null } = {}) {
     audio_begin() {}, audio_write() {}, audio_finish() {}, audio_drop() {}, audio_bytes: () => 0, memory: () => 0,
   };
   const posted = [];
-  const a = new D.AudioDecks(48000, { net: (d) => net(d, frame), post: (m) => posted.push(m) });
-  const go = (frames) => { for (let i = 0; i < frames; i += 128) a.render(dj, new Float32Array(128), new Float32Array(128)); };
+  const a = new D.AudioDecks(48000, { net: (d) => net(d, frame), taken: (d) => c.taken(d), post: (m) => posted.push(m) });
+  const c = new DeckClock(48000, a);
+  const go = (frames) => { for (let i = 0; i < frames; i += 128) c.render(dj, new Float32Array(128), new Float32Array(128)); };
   a.message(dj, { type: 'audioClock', bpm: 120 });
   a.message(dj, { type: 'audioFinish', id: H, n: 1, frames: 48000 * 60 });
   return { a, dj, log, posted, go };
@@ -194,14 +189,13 @@ test('a program put on right after a stop does not take the old net for its cloc
   const playing = { A: false, B: true };
   const { a, dj, go } = rig({ net: (d) => (playing[d] ? { pos: 5, bpm: 120 } : null) });
   dj.set_playing = (d, on) => { playing[d] = on; };
-  a.message(dj, { type: 'audioEnd', turn: 1 });
-  a.message(dj, { type: 'audioClock', bpm: 100, turn: 2, fresh: true });
+  a.message(dj, { type: 'audioEnd' });
+  a.message(dj, { type: 'audioClock', bpm: 100, fresh: true });
   go(1280);
   assert.equal(a.grid(), null, 'no clock until something of the new program sounds');
-  assert.equal(a.turn, 2);
   // but a recording added to a program that plays goes by the net that plays
   playing.B = true;
-  a.message(dj, { type: 'audioClock', bpm: 100, turn: 3, fresh: false });
+  a.message(dj, { type: 'audioClock', bpm: 100, fresh: false });
   go(1280);
   assert.ok(a.grid().beat >= 1.25);
 });
@@ -212,7 +206,7 @@ test('the end of the program stops the recordings and the clock; a net that land
   a.message(dj, { type: 'audioAt', at: 40, deck: 'B', on: true, id: H, seconds: 0, rate: 1 });
   go(4800);
   a.leave('B');
-  assert.equal(a.due.length, 0);
+  assert.equal(a.waits.length, 0);
   a.message(dj, { type: 'audioEnd' });
   assert.deepEqual(log.at(-1).slice(1), ['A', false]);
   assert.equal(a.grid(), null);

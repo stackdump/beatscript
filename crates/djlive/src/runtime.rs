@@ -54,6 +54,14 @@ pub trait LiveHost {
     /// plays and at once when it is stopped.
     fn load_net(&mut self, deck: &str, envelope: &JsonValue) -> Result<(), String>;
     fn set_playing(&mut self, deck: &str, on: bool);
+    /// The next [`load_net`](Self::load_net) on `deck` lands where the program's tempo is `bpm` (its tempo curve on that bar line):
+    /// said just before that load, and only by a program whose tempo moves. A host whose decks take a new net's own tempo, or
+    /// take it before the net plays, sets this one on the line. The default leaves it to [`set_tempo`](Self::set_tempo).
+    fn landing_tempo(&mut self, _deck: &str, _bpm: f64) {}
+    /// `deck` has no net from the next bar line on: said once, a bar ahead, as a net's load is. `set_playing(deck, false)` still
+    /// comes once the line has gone by, for a host that acts at once; one whose player is a message away stops the deck on
+    /// the line with this. A `load_net` on the deck before the line takes it back.
+    fn stop_on_next_bar(&mut self, _deck: &str) {}
     /// Set a role's sound (`sound=synth:reese`) or a drum kit (`kit:drums-808`) on a deck whose net
     /// has landed. A host with no sounds to set leaves it.
     fn set_sound(&mut self, _deck: &str, _role: &str, _option: &str) -> Result<(), String> {
@@ -96,6 +104,14 @@ pub fn lines_crossed(prev: f64, cur: f64) -> i64 {
     } else {
         1
     }
+}
+
+/// [`lines_crossed`] when another deck keeps the count from this look on (a deck that comes in or goes out on a bar line): their
+/// beats have nothing to do with each other, but the decks are in step, so a place in the bar that went back is the line they
+/// changed over on. (Not counted, the program ran a bar behind its decks from there on.)
+fn line_crossed_between_decks(prev: f64, cur: f64) -> i64 {
+    let place = |b: f64| (b / BEATS_PER_BAR + EPS).rem_euclid(1.0);
+    i64::from(place(cur) + 0.5 < place(prev))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -419,6 +435,14 @@ struct Queued {
 }
 
 impl Running {
+    /// Whether a line of the program puts an audio file on a deck (audio.rs lowers `deck A: NAME` to it).
+    fn has_recording(&self) -> bool {
+        self.items.iter().any(|it| match it.control.effect.base() {
+            Effect::Calls(cs) => cs.iter().any(|c| c.noun == "deck" && c.params.get("action").and_then(JsonValue::as_str) == Some("file")),
+            _ => false,
+        })
+    }
+
     /// The program as written: what a launch is of and an edit replaces, whichever scene plays.
     fn written(&self) -> &Compiled {
         self.base.as_ref().unwrap_or(&self.compiled)
@@ -775,9 +799,7 @@ impl Live {
                 if !self.anchored {
                     self.anchored = true;
                 } else if let Some((d, prev)) = &self.last {
-                    if *d == g.deck {
-                        self.line += lines_crossed(*prev, g.beat);
-                    }
+                    self.line += if *d == g.deck { lines_crossed(*prev, g.beat) } else { line_crossed_between_decks(*prev, g.beat) };
                 }
                 // (the same epsilon as `lines_crossed`: a beat a hair short of a bar line is the bar line)
                 self.frac = ((g.beat / BEATS_PER_BAR) + EPS).fract().max(0.0);
@@ -1529,6 +1551,14 @@ impl Live {
         if restart {
             run.restarted = Some(target);
         }
+        // where the curve is on that line, for what lands there (`rel` has come round with a song that loops)
+        let map = run.compiled.tempo_map();
+        let lands_at = if map.drives() {
+            let at = if arranged && !run.compiled.flat_clock { rel } else { target - run.tempo0() };
+            map.declared_at_f(at.max(0) as f64).map(|b| (b * 1e6).round() / 1e6)
+        } else {
+            None
+        };
         for (deck, ir) in decks {
             let key = keys.get(deck).cloned().unwrap_or_default();
             if run.loaded.get(deck) == Some(&key) && !restart {
@@ -1536,6 +1566,9 @@ impl Live {
             }
             let phase = if ir.period > 1 { ((if arranged { rel - start } else { target.max(0) }) as usize) % ir.period } else { 0 };
             let env = ir.envelope(phase);
+            if let Some(bpm) = lands_at {
+                host.landing_tempo(deck.name(), bpm);
+            }
             match host.load_net(deck.name(), &env) {
                 Ok(()) => {
                     run.loaded.insert(*deck, key);
@@ -1558,6 +1591,11 @@ impl Live {
             if self.anchored && target > self.line {
                 run.stops.retain(|s| s.0 != d);
                 run.stops.push((d, target));
+                // (not the last ones playing: they keep the clock the program counts that line on. A program with a recording has a
+                // clock that goes on without a net)
+                if !decks.is_empty() || run.has_recording() {
+                    host.stop_on_next_bar(d.name());
+                }
             } else {
                 host.set_playing(d.name(), false);
             }

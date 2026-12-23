@@ -458,3 +458,15 @@ test('station: playOrder is the segue after the track that plays, then the next 
   assert.equal(b.n, 9);
   assert.equal(b.now, null);
 });
+
+// ---- the package -------------------------------------------------------------------------------------------------------------------
+
+test('package: every module the player\'s engine files import is in it', () => {
+  const build = fs.readFileSync(path.join(here, '..', 'player', 'build.mjs'), 'utf8');
+  const list = [...build.match(/const ENGINE = \[([\s\S]*?)\n?\];/)[1].replace(/\/\/.*$/gm, '').matchAll(/'([\w-]+\.js)'/g)].map((m) => m[1]);
+  assert.ok(list.includes('engine-worklet.js'));
+  for (const f of list) {
+    const text = fs.readFileSync(path.join(here, '..', 'web', 'js', f), 'utf8');
+    for (const m of text.matchAll(/^import\s(?:[^'"]*?from\s*)?['"]\.\/([\w-]+\.js)['"]/gm)) assert.ok(list.includes(m[1]), `${f} imports ${m[1]}`);
+  }
+});
