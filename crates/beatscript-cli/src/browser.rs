@@ -55,6 +55,8 @@ pub enum Op {
     /// A deck action as JSON (`{"op":"masterFx","key":"crush-bits","value":0.6}`), on `deck`.
     Perform { deck: String, json: JsonValue },
     Play { deck: String, on: bool },
+    /// The program's tempo curve, a pass at a time, on the page's decks (the render's own tempo is its arrangement's: not applied here).
+    Tempo { deck: String, bpm: f64 },
     /// A djrust live op; with `phrase`, on the next phrase line (`bars` bars) of that deck.
     Live { method: String, params: JsonValue, phrase: Option<(String, u32)> },
     /// A move for the page's `MoveScheduler` (here: the booth's scheduler plays the program's move lines).
@@ -195,6 +197,7 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
             Some(d @ ("A" | "B")) => match text(p, "action").as_deref() {
                 Some("play") => ops.push(Op::Play { deck: d.into(), on: true }),
                 Some("stop" | "pause") => ops.push(Op::Play { deck: d.into(), on: false }),
+                Some("tempo") if num(p.get("bpm")) > 0.0 => ops.push(Op::Tempo { deck: d.into(), bpm: num(p.get("bpm")) }),
                 a => skipped.push(format!("deck {}", a.unwrap_or("undefined"))),
             },
             _ => skipped.push("deck without A or B".into()),
@@ -512,7 +515,7 @@ impl Browser {
 
     /// engine.js `post`: an op sent (a knob that has not moved is not sent again), and applied as the worklet applies it.
     fn post(&mut self, e: &mut Engine, op: &Op, dedupe: bool) {
-        if let Op::Move { .. } = op {
+        if let Op::Move { .. } | Op::Tempo { .. } = op {
             return;
         }
         if dedupe {
@@ -537,7 +540,7 @@ impl Browser {
                     }
                     (key, params.canonical_js())
                 }
-                Op::Move { .. } | Op::Wheel { .. } => unreachable!("not posted"),
+                Op::Move { .. } | Op::Wheel { .. } | Op::Tempo { .. } => unreachable!("not posted"),
             };
             if self.last.get(&key) == Some(&val) {
                 return;
@@ -577,7 +580,7 @@ impl Browser {
                     self.refused.push(format!("{method}: {w}"));
                 }
             }
-            Op::Move { .. } | Op::Wheel { .. } => {}
+            Op::Move { .. } | Op::Wheel { .. } | Op::Tempo { .. } => {}
         }
     }
 

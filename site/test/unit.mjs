@@ -29,6 +29,7 @@ const { makeFacade } = await J('wasm.js');
 const { SHARE_RIGHTS, AUTHORSHIP_PATH } = await J('rights.js');
 const { mapCall, MoveScheduler } = await J('engine-calls.js');
 const { SpeechVoices } = await J('speech-voices.js');
+const { DeckClock } = await J('deck-clock.js');
 const mockMod = (await J('wasm-mock.js')).mockModule();
 
 // the real wasm when it is built, else the mock. BEATSCRIPT_REQUIRE_WASM=1 (a build host's run) makes a missing module a
@@ -1321,7 +1322,7 @@ test('engine worklet centres the crossfader when it builds the Dj (deck B is aud
   const posted = [];
   class AudioWorkletProcessor { constructor() { this.port = { postMessage: (m) => posted.push(m), onmessage: null }; } }
   const registerProcessor = (_n, c) => { Proc = c; };
-  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'MoveScheduler', 'SpeechVoices', src)(glue, AudioWorkletProcessor, registerProcessor, 48000, MoveScheduler, SpeechVoices);
+  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'MoveScheduler', 'SpeechVoices', 'DeckClock', src)(glue, AudioWorkletProcessor, registerProcessor, 48000, MoveScheduler, SpeechVoices, DeckClock);
   assert.ok(Proc, 'the worklet registers its processor');
   const p = new Proc();
   p.up(new Uint8Array(0));
@@ -4390,7 +4391,7 @@ test('engine worklet: a move op arms the MoveScheduler, which acts through the D
   let Proc;
   const glue = { initSync() {}, Dj, engine_version: () => 'test' };
   class AudioWorkletProcessor { constructor() { this.port = { postMessage: () => {}, onmessage: null }; } }
-  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', 'MoveScheduler', 'SpeechVoices', src)(glue, AudioWorkletProcessor, (_n, c) => { Proc = c; }, 48000, 0, MoveScheduler, SpeechVoices);
+  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', 'MoveScheduler', 'SpeechVoices', 'DeckClock', src)(glue, AudioWorkletProcessor, (_n, c) => { Proc = c; }, 48000, 0, MoveScheduler, SpeechVoices, DeckClock);
   const p = new Proc();
   p.up(new Uint8Array(0));
   calls.length = 0;
@@ -5694,4 +5695,210 @@ test('keyhint: the ⌘↵ / Esc hint waits on a touch screen for a hardware keyb
   root = mkRoot(); win = mkWin(true);
   assert.equal(kh.installKeyHint(root, { win, store }), null);
   assert.ok(root.c.has(kh.SHOW_CLASS));
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// deck-clock.js and engine.js: what a program does on a bar line, and Play right after Stop
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Two decks of djrust's net clock (wave/runner.rs), without the sound: `steps` is each step played, {deck, net, step, frame}. A net
+ * handed to a playing deck goes in as the bar's last step begins (that step still plays; the count is the new net's from there),
+ * and its tempo is the deck's from the hand-over and again as it goes in.
+ */
+class NetClocks {
+  constructor(sr = 48000) {
+    this.sr = sr;
+    this.frame = 0;
+    this.steps = [];
+    this.d = {};
+    for (const k of ['A', 'B']) this.d[k] = { playing: false, net: null, next: null, tick: 0, tempo: 120, base: 120, at: 0 };
+  }
+  spt(d) { return (this.sr * 60) / d.tempo / 4; }
+  state(k) {
+    const d = this.d[k];
+    return JSON.stringify({ playing: d.playing, tick: d.tick, position: d.tick + (d.playing ? d.at / this.spt(d) : 0), tempo: d.tempo, baseTempo: d.base });
+  }
+  set_tempo(k, bpm) { const d = this.d[k]; const f = d.at / this.spt(d); d.tempo = bpm; d.at = f * this.spt(d); }
+  hand(k, net, tempo) {
+    const d = this.d[k];
+    if (d.playing) d.next = { net, tempo }; else { d.net = net; d.tick = 0; }
+    d.base = tempo;
+    this.set_tempo(k, tempo);
+  }
+  set_playing(k, on) { const d = this.d[k]; if (on && !d.playing) d.at = this.spt(d) - 1; if (!on) d.tick = 0; d.playing = on; }
+  render(l) {
+    for (let i = 0; i < l.length; i++, this.frame++) {
+      for (const k of ['A', 'B']) {
+        const d = this.d[k];
+        if (!d.playing) continue;
+        d.at += 1;
+        if (d.at < this.spt(d)) continue;
+        d.at -= this.spt(d);
+        this.steps.push({ deck: k, net: d.net, step: d.tick % 16, frame: this.frame });
+        d.tick += 1;
+        if (d.next && d.tick % 16 === 0) { d.net = d.next.net; d.tick = 0; this.set_tempo(k, d.next.tempo); d.next = null; }
+      }
+    }
+  }
+  /** The frames `deck` began a bar on, of `net`. */
+  lines(deck, net) { return this.steps.filter((s) => s.deck === deck && s.net === net && s.step === 0).map((s) => s.frame); }
+}
+
+/** Render `seconds` in quanta, as the worklet does; `each(second)` before each. */
+function runClocks(dj, clock, seconds, each = () => {}) {
+  const l = new Float32Array(128);
+  const r = new Float32Array(128);
+  for (const end = dj.frame + seconds * dj.sr; dj.frame < end;) { each(dj.frame / dj.sr); clock.render(dj, l, r); }
+}
+
+test('deck clock: a deck that comes in on another\'s line starts on its first frame, where the other deck\'s net changes too', () => {
+  const dj = new NetClocks();
+  const c = new DeckClock(dj.sr);
+  dj.hand('A', 'one', 120);
+  c.set(dj, 'A', true);
+  runClocks(dj, c, 0.3, () => c.place(dj, 'A'));
+  dj.hand('A', 'two', 120);
+  c.landed(dj, 'A', null);
+  dj.hand('B', 'two', 120);
+  c.landed(dj, 'B', null);
+  c.setOnLine(dj, 'B', true, 'A');
+  runClocks(dj, c, 3);
+  assert.deepEqual(dj.lines('A', 'one'), [0]);
+  assert.deepEqual(dj.lines('A', 'two').slice(0, 1), [96000]);
+  assert.deepEqual(dj.lines('B', 'two').slice(0, 1), [96000]);
+  assert.equal(c.busy, false);
+});
+
+test('deck clock: the last step before a new net is the end of the old one, not the top of the new one', () => {
+  const dj = new NetClocks();
+  const c = new DeckClock(dj.sr);
+  dj.hand('A', 'one', 120);
+  c.set(dj, 'A', true);
+  const at = [];
+  runClocks(dj, c, 0.3, () => c.place(dj, 'A'));
+  dj.hand('A', 'two', 120);
+  c.landed(dj, 'A', null);
+  runClocks(dj, c, 1.9, (t) => at.push([t, c.place(dj, 'A').pos, c.decks.A.nets]));
+  for (const [t, pos, nets] of at) {
+    const bars = t < 2 - 1e-9 ? 0 : 16;
+    assert.ok(Math.abs(pos + (nets ? bars : 0) - t * 8) < 0.01, `at ${t} s: ${pos}`);
+    if (Math.abs(t - 2) > 0.003) assert.equal(nets, t < 2 ? 0 : 1, `at ${t} s`);
+  }
+  assert.ok(at.some(([t, pos]) => t > 1.9 && pos > 15.2), 'the last step was seen');
+});
+
+test('deck clock: a deck with no net from the line on plays its bar out and no more; a net on its way takes the stop back', () => {
+  for (const kept of [false, true]) {
+    const dj = new NetClocks();
+    const c = new DeckClock(dj.sr);
+    for (const d of ['A', 'B']) { dj.hand(d, 'one', 120); c.set(dj, d, true); }
+    runClocks(dj, c, 0.3);
+    c.setOnLine(dj, 'B', false, 'B');
+    if (kept) c.loading('B');
+    runClocks(dj, c, 3);
+    assert.equal(dj.steps.filter((s) => s.deck === 'B' && s.frame < 96000).length, 16);
+    assert.equal(dj.steps.some((s) => s.deck === 'B' && s.frame >= 96000), kept);
+    assert.ok(dj.steps.some((s) => s.deck === 'A' && s.frame === 96000), 'the other deck plays on');
+  }
+});
+
+test('deck clock: a net\'s tempo is the deck\'s from the line it lands on, to the sample, whichever way it goes', () => {
+  for (const [a, b, own] of [[120, 60, 60], [60, 120, 120], [97, 141.5, 100], [100, 100, 80]]) {
+    const dj = new NetClocks();
+    const c = new DeckClock(dj.sr);
+    dj.hand('A', 'one', a);
+    c.set(dj, 'A', true);
+    runClocks(dj, c, 0.3, () => c.place(dj, 'A'));
+    dj.hand('A', 'two', own);
+    c.landed(dj, 'A', b); // (the program's tempo there, which its net may not have)
+    dj.hand('B', 'two', own);
+    c.landed(dj, 'B', b);
+    c.setOnLine(dj, 'B', true, 'A');
+    const line = (240 / a) * dj.sr;
+    runClocks(dj, c, 240 / a + 240 / b + 0.1);
+    const near = (x, y, why) => assert.ok(Math.abs(x - y) <= 2, `${a} -> ${b}: ${why}: ${x}, not ${y}`);
+    near(dj.steps.filter((s) => s.net === 'one').at(-1).frame, (line * 15) / 16, 'the old net\'s last step');
+    for (const d of ['A', 'B']) {
+      const [first, second] = dj.lines(d, 'two');
+      near(first, line, `deck ${d}'s first bar`);
+      near(second, line + (240 / b) * dj.sr, `deck ${d}'s second bar`);
+    }
+  }
+});
+
+test('deck clock: the page\'s tempo is for the net it was told of; one kept for the line takes a ramp\'s passes', () => {
+  const dj = new NetClocks();
+  const c = new DeckClock(dj.sr);
+  dj.hand('A', 'one', 100);
+  c.set(dj, 'A', true);
+  runClocks(dj, c, 0.3);
+  c.tempo(dj, 'A', 110, 0);
+  assert.equal(dj.d.A.tempo, 110);
+  c.tempo(dj, 'A', 90, 1);
+  assert.equal(dj.d.A.tempo, 110, 'a report of another net');
+  dj.hand('A', 'two', 80);
+  c.landed(dj, 'A', null);
+  assert.equal(dj.d.A.tempo, 110, 'not before the line');
+  c.tempo(dj, 'A', 120, 0);
+  assert.equal(dj.d.A.tempo, 120);
+  runClocks(dj, c, 2.5);
+  assert.equal(dj.d.A.tempo, 80);
+});
+
+/** createEngine on a context of the test's own: what it posts to its worklet (batches opened), and the worklet's mouth. */
+async function fakeEngine() {
+  const { createEngine } = await J('engine.js');
+  const sent = [];
+  const port = { onmessage: null, postMessage(m) { for (const x of m.type === 'batch' ? m.msgs : [m]) sent.push(x); } };
+  const context = {
+    sampleRate: 48000, currentTime: 0, destination: {}, audioWorklet: { async addModule() {} },
+    createGain: () => ({ gain: { value: 1, setTargetAtTime() {} }, connect() {}, disconnect() {} }),
+    createBeatscriptNode() { queueMicrotask(() => port.onmessage({ data: { type: 'ready', version: 'test' } })); return { port, connect() {}, disconnect() {} }; },
+  };
+  const engine = await createEngine({ context, module: {}, composer: 'inline' });
+  const say = (data) => port.onmessage({ data });
+  const deck = (playing) => ({ loaded: true, playing, beat: 1, bpm: 120, nets: 0 });
+  return { engine, sent, say, report: (turn, a, b) => say({ type: 'grid', t: 0, frame: 0, turn, decks: { A: deck(a), B: deck(b) } }) };
+}
+
+test('engine: Play right after Stop is not shown the program that stopped, so both decks are started', async () => {
+  const { engine, sent, say, report } = await fakeEngine();
+  report(0, true, true);
+  assert.equal(engine.grid().deck, 'A');
+  // Stop, as the driver does it: what the runtime puts back, then both decks
+  engine.apply([]);
+  engine.apply([{ op: 'play', deck: 'A', on: false }, { op: 'play', deck: 'B', on: false }]);
+  assert.equal(engine.grid(), null, 'no clock from the moment of the stop');
+  await Promise.resolve();
+  const offs = sent.filter((m) => m.type === 'play');
+  assert.deepEqual(offs.map((m) => [m.deck, m.on, m.atBar, m.turn]), [['A', false, false, undefined], ['B', false, false, 1]]);
+  report(0, true, true); // sent before the worklet heard of the stop
+  assert.equal(engine.grid(), null, 'a report from before the stop is not news');
+  // the next program: its decks start at once, not on a line of the one before
+  sent.length = 0;
+  engine.apply(['A', 'B'].flatMap((deck) => [{ op: 'load_net', deck, envelope: {} }, { op: 'play', deck, on: true }]));
+  const loads = sent.filter((m) => m.type === 'load_share');
+  assert.equal(loads.length, 2);
+  for (const m of loads) say({ type: 'installed', id: m.id, deck: m.deck, quanta: 1 });
+  await Promise.resolve();
+  assert.deepEqual(sent.filter((m) => m.type === 'play').map((m) => [m.deck, m.on, m.atBar]), [['A', true, false], ['B', true, false]]);
+  report(1, false, false);
+  assert.equal(engine.grid(), null, 'nothing plays yet');
+  report(1, true, true);
+  assert.deepEqual(engine.grid().playing, { A: true, B: true });
+  engine.dispose();
+});
+
+test('engine: a deck that goes out is stopped on its line, one that stays keeps the clock, and a tempo names the net it is for', async () => {
+  const { engine, sent, report } = await fakeEngine();
+  report(0, true, true);
+  engine.grid();
+  engine.apply([{ op: 'stop_next', deck: 'B' }, { op: 'call', noun: 'deck', params: { action: 'tempo', deck: 'A', bpm: 101 } }]);
+  await Promise.resolve();
+  assert.deepEqual(sent.find((m) => m.type === 'play'), { type: 'play', deck: 'B', on: false, atBar: true });
+  assert.deepEqual(sent.find((m) => m.type === 'tempo'), { type: 'tempo', deck: 'A', bpm: 101, nets: 0 });
+  engine.apply([{ op: 'play', deck: 'B', on: false }]);
+  assert.equal(engine.grid().deck, 'A', 'one deck stopped is not a stop');
+  engine.dispose();
 });

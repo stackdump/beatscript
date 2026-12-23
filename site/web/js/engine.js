@@ -13,11 +13,14 @@
  * The page owns the `BeatscriptRun`, the loop and the markers; the engine owns the sound. `apply` takes the commands
  * `BeatscriptRun.service()` / `stop()` return (parsed):
  *
- *   {op:'load_net', deck, envelope}   a raw-nets share envelope. Prepared in a Worker (a second instance of the engine, so
- *                                     the audio thread never compiles), installed in the worklet a few KB per render
- *                                     quantum, and landed on the next bar (at once when the deck is stopped).
- *   {op:'play', deck, on}             waits for the loads that came with it (see ORDER); a deck that comes in or goes out while
- *                                     another plays does so on the next bar line, not at once (the runtime asks a bar early)
+ *   {op:'load_net', deck, envelope, tempo?}   a raw-nets share envelope. Prepared in a Worker (a second instance of the engine,
+ *                                     so the audio thread never compiles), installed in the worklet a few KB per render
+ *                                     quantum, and landed on the next bar (at once when the deck is stopped). tempo: the
+ *                                     program's on the bar line it lands on, from a program whose tempo moves.
+ *   {op:'play', deck, on}             waits for the loads that came with it (see ORDER); a deck that comes in while another plays
+ *                                     does so on the next bar line, not at once (the runtime asks a bar early)
+ *   {op:'stop_next', deck}            the deck stops on its next bar line (asked for in its last bar; a `play` off follows once
+ *                                     the line has gone by, and finds it stopped)
  *   {op:'sound', deck, role, option}  kit:NAME -> setKit, else setRoleVoice
  *   {op:'call', noun, params}         the registry call: engine-calls.js says which are honoured and which are ignored
  *
@@ -27,6 +30,10 @@
  * start together once all are prepared (so a section's decks land on the same bar line); a newer load for a deck
  * replaces an older one that has not started installing. A load that fails is reported (`on('error')`) and the commands
  * after it run anyway.
+ *
+ * STOP. When every deck is told to stop, what the worklet said before it heard that is of a program that is over: `grid()` is null
+ * until a report says the stop was acted on (`turn`). A program put on at once would otherwise find both decks playing, take
+ * them for its own and never start them.
  *
  * The clock. `grid()` is `{deck, beat, bpm, playing:{A,B}}`: the beat of the first deck that plays, counted from the
  * downbeat of its net, advanced against the audio clock between the worklet's reports (every ~25 ms) and shifted back by the
@@ -96,6 +103,9 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
     let grid = null; // the worklet's last report: {t, frame, decks, at: performance.now()}
     let mixer = null; // the worklet's last Dj.mixer() (mixer-model.js), null from a wasm without it
     let disposed = false;
+    let turn = 0; // counts the stops of every deck (STOP, above)
+    let heard = 0; // the last of them a report has to be from for the clock to be read from it
+    let served = null; // the decks of the report grid() last answered from: what the runtime's next commands go by
     let readyInfo = null;
     const installs = new Map(); // id -> item
     const prepares = new Map(); // id -> item
@@ -110,7 +120,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         switch (m.type) {
         case 'ready': clearTimeout(readyTimer); readyInfo = m; resolveReady(m); break;
         case 'grid':
-            grid = { t: m.t, frame: m.frame, decks: m.decks, at: performance.now() };
+            grid = { t: m.t, frame: m.frame, turn: m.turn || 0, decks: m.decks, at: performance.now() };
             // The audio thread's own report, delivered as an event (not a timer or a frame), so it keeps coming when the page is
             // hidden and its timers and animation frames are throttled. The page services the runtime from it then (background.js).
             // A report that is already old (a page that was frozen and is delivering its backlog) only updates `grid` above: the
@@ -214,9 +224,9 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                 }
             }
             if (item.inlineText !== undefined) {
-                sendNow({ type: 'load_share', id, deck: item.deck, text: item.inlineText });
+                sendNow({ type: 'load_share', id, deck: item.deck, text: item.inlineText, tempo: item.tempo });
             } else {
-                sendNow({ type: 'install', id, deck: item.deck, bytes: item.bytes }, [item.bytes.buffer]);
+                sendNow({ type: 'install', id, deck: item.deck, bytes: item.bytes, tempo: item.tempo }, [item.bytes.buffer]);
             }
             item.bytes = null;
             armTimer(item);
@@ -282,21 +292,23 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
     function run(it) {
         if (disposed) return;
         if (it.kind === 'play') {
-            // A deck that comes in or goes out while another plays does so on a bar line, not the moment the runtime asks: the
-            // runtime hands over the next section's decks a bar ahead ("it lands on the next bar"). Starting or stopping every deck
-            // at once (the first start, the end of the program) is not quantized.
-            const others = DECKS.filter((d) => d !== it.deck && grid && grid.decks[d] && grid.decks[d].playing);
-            let atBar = false;
+            // A deck that comes in while another plays does so on a bar line, not the moment the runtime asks: the runtime hands
+            // over the next section's decks a bar ahead ("it lands on the next bar"). Starting every deck at once (the first start)
+            // is not quantized, and neither is a stop: one that belongs on a bar line was asked for ahead of it (`stop_next`).
+            const others = DECKS.filter((d) => d !== it.deck && live() && grid.decks[d] && grid.decks[d].playing);
+            const msg = { type: 'play', deck: it.deck, on: it.on, atBar: false };
             if (it.on) {
-                atBar = others.length > 0 && !it.batch.startedNow;
-                if (!atBar) it.batch.startedNow = true;
-            } else {
-                atBar = others.some((d) => !it.batch.stops.has(d));
-            }
-            send({ type: 'play', deck: it.deck, on: it.on, atBar });
+                msg.atBar = others.length > 0 && !it.batch.startedNow;
+                if (!msg.atBar) it.batch.startedNow = true;
+            } else if (it.batch.turn && --it.batch.offs === 0) msg.turn = it.batch.turn;
+            send(msg);
         }
+        else if (it.kind === 'stop_next') send({ type: 'play', deck: it.deck, on: false, atBar: true });
         else if (it.kind === 'sound') post(mapSound(it.deck, it.role, it.option), false);
     }
+
+    /** Whether the worklet's last report is of the decks as they were last told to be (STOP, above). */
+    function live() { return !!grid && grid.turn >= heard; }
 
     const noted = new Set();
     const lastSent = new Map();
@@ -313,6 +325,8 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
             send(op);
             return;
         }
+        // the program's tempo is for the net the runtime was told about: the worklet leaves it if another has begun since
+        if (op.type === 'tempo') { send({ ...op, nets: served && served[op.deck] ? served[op.deck].nets : null }); return; }
         // a spoken sample's play or stop is an event, not a knob: never deduped
         if (op.type === 'speech') { send(op); return; }
         // a knob that has not moved is not sent again (a ramp calls on every pass)
@@ -416,8 +430,15 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         /** The commands `BeatscriptRun.service()` / `stop()` return, parsed. */
         apply(commands) {
             if (disposed || !Array.isArray(commands) || !commands.length) return;
-            const batch = { loads: [], stops: new Set(), startedNow: false };
+            // every deck stopped, and none told to play: from here to the report that says so there is no clock
+            const offs = commands.filter((c) => c.op === 'play');
+            const over = offs.length > 0 && offs.every((c) => !c.on) && DECKS.every((d) => offs.some((c) => c.deck === d) || !(live() && grid.decks[d] && grid.decks[d].playing));
+            const batch = { loads: [], startedNow: false, turn: 0, offs: 0 };
             const dropped = [];
+            if (over) {
+                batch.turn = heard = ++turn;
+                batch.offs = offs.filter((c) => queues[c.deck]).length;
+            }
             let seq = 0;
             for (const c of commands) {
                 seq++;
@@ -436,12 +457,13 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                             if (!dropped.includes(old.batch)) dropped.push(old.batch);
                         }
                     }
-                    const item = { kind: 'load', deck, envelope: c.envelope, batch, state: 'queued', seq };
+                    const item = { kind: 'load', deck, envelope: c.envelope, tempo: c.tempo, batch, state: 'queued', seq };
                     batch.loads.push(item);
                     queues[deck].push(item);
                 } else if (c.op === 'play') {
-                    if (!c.on) batch.stops.add(deck);
                     queues[deck].push({ kind: 'play', deck, on: !!c.on, batch, seq });
+                } else if (c.op === 'stop_next') {
+                    queues[deck].push({ kind: 'stop_next', deck, batch, seq });
                 } else if (c.op === 'sound') {
                     queues[deck].push({ kind: 'sound', deck, role: c.role, option: c.option, batch });
                 }
@@ -458,7 +480,9 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
 
         /** Where the clock is: {deck, beat, bpm, playing:{A,B}} for the first deck that plays, else null. */
         grid() {
-            if (!grid) return null;
+            served = null;
+            if (!live()) return null;
+            served = grid.decks;
             const d = DECKS.find((k) => grid.decks[k] && grid.decks[k].playing);
             if (!d) return null;
             const g = grid.decks[d];

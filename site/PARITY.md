@@ -102,9 +102,12 @@ examples above held to 1 LU and 3 dB a bar and 0.5 LU a song, with the known gap
    bar apart on the two sides from the second section on, and matrix-130's page outro ends a bar after the render's. The
    runtime loads a section's nets at phase 0 on its first bar as the render does (`sync_nets`), so the place to look is the
    page's net installer (`Dj::begin_install` / `install_step`) against the render's `Load` hand-over in djrust.
-2. **Tempo curves and a section's own tempo** (examples/beatscript/tempo.beatscript: 33 of 40 bars): the page's decks play
-   each section's net at its tempo and its sections follow deck A's bars; the render's timeline runs at the opening tempo.
-   Following it means a piecewise beat-to-frame map through the render (sections, the control timeline, the moves' clock).
+   **Most of it is gone since 2026-12-23**, when the page's decks began to start, stop and be counted on the bar line (deck-clock.js,
+   djlive's bar count). The worst bar, before and after: matrix-130 99 LU / 28.9 dB to 1.88 / 6.7 (its outro ends with the render's),
+   markers-demo 2.61 / 5.3 to 0.15 / 1.7. hand-dubstep-140-v4 is now at 0.58 / 2.5. trance-138, arrange-mutations and perform-moves were not measured again.
+2. **Tempo curves and a section's own tempo**: fixed on both sides. The render follows the program's tempo map (2026-12-21), and the page
+   plays a section's tempo from its bar line and a ramp as it goes (2026-12-23: `site/test/playback-browser.mjs`). The rows below that
+   name `tempo.beatscript` were measured before both.
 3. **What the render plays and the page does not**: a delay, a crush on a deck, `duck` (`macro` lines play on both since 2026-11-30). These are the page's
    gap (engine-calls.js IGNORED), not the render's.
 4. **When a call lands**: the page acts within a pass (25 ms live, 1024 frames in the harness), the render on the exact

@@ -239,10 +239,16 @@ fn the_page_starts_each_section_on_the_second_the_render_does() {
     assert!((s.seconds - end).abs() < 0.002, "the page ends at {end:.3} s, the render at {:.3} s", s.seconds);
 }
 
+/// Frames to render before the next step of a deck's net comes that is `ticks` away (deck-clock.js `framesTo`).
+fn frames_to(ticks: f64, bpm: f64, sr: f64) -> usize {
+    ((ticks * sr * 60.0 / bpm / 4.0 - 1e-6).ceil() as usize).saturating_sub(1)
+}
+
 /// The page's own engine, natively: the live runtime (`beatscript_api::run::Run`, djweb's `BeatscriptRun`) serviced every 25 ms
 /// of engine time with the grid the engine reports (deck A's beat and tempo, as engine.js `grid()`), and its commands applied to
 /// the same djrust engine the way the page applies them: a `load_net` is a load of the raw nets, a `play` a play, a `sound` and a
-/// `call` through `browser.rs` (engine-calls.js `mapCall`, which leaves out the runtime's per-pass `deck tempo`).
+/// `call` through `browser.rs` (engine-calls.js `mapCall`), the program's tempo as deck-clock.js keeps it: a net's own, or the
+/// load's `tempo`, from the bar line it lands on. One deck (what two do on a line is site/test/playback-browser.mjs's).
 fn page_render(text: &str, seconds: f64) -> Vec<f32> {
     use beatscript_api::run::Run;
     use djengine::json::JsonValue;
@@ -260,16 +266,18 @@ fn page_render(text: &str, seconds: f64) -> Vec<f32> {
     let pass = (0.025 * sr) as usize;
     let want = (seconds * sr) as usize;
     let mut out = Vec::with_capacity(want);
+    // deck A's place, in ticks: the counter names the step that plays from 1, and is the next net's already (0) in the last step
+    // before it; and the tempo it keeps until its next line, with the one from there
+    let mut last: Option<f64> = None;
+    let mut hold: Option<(f64, f64)> = None;
     while out.len() < want {
-        let grid = {
-            let e = cond.engine();
-            let st = |d: &str| e.deck(d).filter(|x| x.playing).and_then(|x| x.beat_state(sr));
-            let playing = |d: &str| e.deck(d).is_some_and(|x| x.playing);
-            match ["A", "B"].into_iter().find_map(|d| st(d).map(|s| (d, s))) {
-                Some((d, s)) => format!("{{\"deck\":\"{d}\",\"beat\":{},\"bpm\":{},\"playing\":{{\"A\":{},\"B\":{}}}}}", s.beat, s.bpm, playing("A"), playing("B")),
-                None => "null".into(),
-            }
+        let (st, tempo) = {
+            let d = cond.engine().deck("A").unwrap();
+            let raw = d.mirror.tick() as f64 + d.mirror.tick_phase() - 1.0;
+            let place = if raw >= 0.0 { raw } else { last.map_or(0.0, |l| ((l / 16.0).floor() + 1.0) * 16.0 + raw) };
+            (d.playing.then_some(place), d.mirror.tempo())
         };
+        let grid = st.map_or("null".to_string(), |p| format!("{{\"deck\":\"A\",\"beat\":{},\"bpm\":{tempo},\"playing\":{{\"A\":true}}}}", p / 4.0));
         let cmds = JsonValue::parse(&run.service_str(&grid).unwrap()).unwrap();
         for c in cmds.as_array().unwrap() {
             let s = |k: &str| c.get(k).and_then(JsonValue::as_str).unwrap_or("").to_string();
@@ -277,30 +285,69 @@ fn page_render(text: &str, seconds: f64) -> Vec<f32> {
             match s("op").as_str() {
                 "load_net" => {
                     let _ = e.apply_arrange_op(&ArrangeOp::Deck(DeckAction::Load { deck: s("deck"), source: DeckSource::RawNets(c.get("envelope").cloned().unwrap()) }));
+                    let to = c.get("tempo").and_then(JsonValue::as_f64).unwrap_or(e.deck("A").unwrap().base_tempo);
+                    if st.is_some() {
+                        let from = hold.map_or(tempo, |h| h.0);
+                        e.set_tempo("A", from);
+                        hold = Some((from, to));
+                    }
                 }
                 "play" => {
                     let _ = e.apply_arrange_op(&ArrangeOp::Deck(DeckAction::Play { deck: s("deck"), on: c.get("on").and_then(JsonValue::as_bool).unwrap_or(false) }));
                 }
                 "sound" => page.sound(e, &s("deck"), &s("role"), &s("option")),
                 "call" => {
-                    let _ = page.call(e, &s("noun"), c.get("params").unwrap_or(&JsonValue::Null));
+                    let m = page.call(e, &s("noun"), c.get("params").unwrap_or(&JsonValue::Null));
+                    for op in m.ops {
+                        if let render::browser::Op::Tempo { bpm, .. } = op {
+                            e.set_tempo("A", bpm);
+                            hold = hold.map(|h| (bpm, h.1));
+                        }
+                    }
                 }
                 _ => {}
             }
         }
-        let n = pass.min(want - out.len());
-        let (l, r) = cond.step_frames(n);
-        out.extend(l.iter().zip(r).map(|(a, b)| 0.5 * (a + b)));
+        let end = (out.len() + pass).min(want);
+        while out.len() < end {
+            let place = {
+                let d = cond.engine().deck("A").filter(|d| d.playing).unwrap();
+                let raw = d.mirror.tick() as f64 + d.mirror.tick_phase() - 1.0;
+                if raw >= 0.0 {
+                    last = Some(raw);
+                    raw
+                } else {
+                    last.map_or(0.0, |l| ((l / 16.0).floor() + 1.0) * 16.0 + raw)
+                }
+            };
+            let mut n = end - out.len();
+            if let Some((from, to)) = hold {
+                let left = 16.0 - place % 16.0;
+                match frames_to(left, from, sr) {
+                    0 => {
+                        cond.engine_mut().set_tempo("A", to);
+                        hold = None;
+                    }
+                    k => {
+                        n = n.min(k);
+                        if left > 1.0 {
+                            n = n.min(frames_to(left - 1.0, from, sr) + 1);
+                        } else {
+                            cond.engine_mut().set_tempo("A", from);
+                        }
+                    }
+                }
+            }
+            let (l, r) = cond.step_frames(n);
+            out.extend(l.iter().zip(r).map(|(a, b)| 0.5 * (a + b)));
+        }
     }
     out
 }
 
-/// The page's engine on the three sections should play the grid the render does. It does not yet: with the runtime's per-pass
-/// `deck tempo` left out (engine-calls.js), a deck takes a section's tempo when the section's nets are asked for, a bar ahead on
-/// the page, so the rest of bar 3 plays at 60, section two starts at 10 s instead of 8 and section three (asked for at 120 in
-/// section two's last bar) is back on the grid at 24 s. The page's side of the bug, not the render's (PARITY.md item 2).
+/// The page's engine on the three sections plays the grid the render does: each section at its own tempo from its bar line, though
+/// its net is asked for a bar ahead and its tempo comes with it.
 #[test]
-#[ignore = "the page takes a section's tempo a bar early (PARITY.md item 2): cargo test -- --ignored shows where"]
 fn the_page_engine_plays_the_grid_the_render_does() {
     let x = page_render(STEPS, 32.0);
     let got: Vec<f64> = onsets(&x).into_iter().map(|t| t - 0.004).collect();

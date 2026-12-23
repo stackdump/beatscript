@@ -30,6 +30,11 @@ node site/test/mock-server.mjs --render-delay 1500  (or MOCK_RENDER_DELAY_MS=150
                                                        first byte; 0 by default
 node site/test/background-browser.mjs [--seconds 30] [--mode frozen] [--without-pump]
                                                        a hidden tab keeps time (see DESIGN.md "A phone, and the page in the background")
+node site/test/playback-browser.mjs [--browser webkit] [--web DIR]
+                                                       what the page's engine plays, live, against the beat: decks that come in and
+                                                       go out, a section's tempo, a ramp, and Stop then Play at once 24 times. WebKit is
+                                                       Safari's engine over WebDriver (webdriver.mjs; Linux: webkit2gtk-driver, xvfb-run)
+node site/test/embed-play.mjs [--web DIR]         an embed's Play, Stop (silent) and Play again
 BEATSCRIPT_CHROME_ARGS="--disable-audio-output" ...           extra Chrome flags for every launch: a null audio sink when the sound card is busy
 node site/test/mock-server.mjs --port 18197         the mock alone, to open the page by hand
 ```

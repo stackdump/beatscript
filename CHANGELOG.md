@@ -3,6 +3,27 @@
 
 ## Unreleased
 
+### beatscript.app: decks, sections and tempos land on the bar line, and Play right after Stop plays (2026-12-23)
+The page's engine (the editor's live source, the page's own render, the radio, the player and the embeds). No syntax, canonical text,
+net or CID changes, and the server's render is as it was. **A program sounds different on the page where one of these was heard.**
+Measured in Chrome and in WebKit, on what comes out (site/test/playback-browser.mjs), before and after:
+- **A second deck comes in on the line**: it was a 16th early (122 ms at 120 BPM), now within about 1 ms. In the last step before a section
+  the engine's counter is already the next net's 0, and the page read it as the bar line.
+- **A deck that goes out stops on the line**: it played a bar of the next section, now none.
+- **Deck A coming in over deck B** no longer holds the song back: each time the deck that keeps the count changed, the program ran a
+  bar behind its decks from there on (djlive runtime: the bar line they changed on was not counted). Hosts other than the page get this too.
+- **A section's own tempo starts with it**: it started up to a bar early (going from 120 to 60 BPM the bar before it played at 60
+  too, so the section began 1.9 s late), now within about 1 ms. **A tempo ramp is played**: the page stayed at its first tempo; now within 8 ms at the end of 100 to 140.
+- **Play right after Stop**: silent in 6 of 24 tries in Chrome, now in none. The new program was shown the audio thread's last report
+  of the old one, took its decks for started and never started them.
+- **The page and the server's render agree better**: matrix-130's worst bar was 99 LU apart and is 1.9, markers-demo's 2.6 and is 0.15
+  (site/test/parity/render-ceilings.json is held to the new numbers).
+- **Stop in an embed stops**: the button said Play again and the decks played on. Now silent (site/test/embed-play.mjs).
+- For hosts of the runtime: `LiveHost::stop_on_next_bar` and `landing_tempo` (both do nothing by default), and in `BeatscriptRun`'s commands
+  `{"op":"stop_next","deck"}` and a `tempo` on `load_net`. The engine's `deck tempo` call is honoured on the page.
+- New: site/web/js/deck-clock.js (carried by the player package). Tests: site/test/unit.mjs, site/test/playback-browser.mjs (Chrome, WebKit),
+  crates/djlive/tests/bar_line_host.rs, crates/beatscript-cli/tests/section_tempo.rs `the_page_engine_plays_the_grid_the_render_does` (was ignored).
+
 ### The booth's desk calls on every surface (2026-12-22)
 Lines written for the desktop booth's decks are read in one place (`djhost::desk_calls`) for the offline render, `beatscript
 render`, the page and the phone. No syntax, canonical text, net or CID changes. docs/beatscript/desk-calls.md.

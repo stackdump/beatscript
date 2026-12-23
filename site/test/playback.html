@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>BeatScript playback test</title>
+<button id="go" type="button">start</button>
+<pre id="out"></pre>
+<script type="module">
+// playback-browser.mjs's page: the engine and the driver as the editor uses them, live, with what comes out of them recorded.
+// ?what=timing plays each program of window.PROGRAMS once; ?what=restart&n=16 presses Stop and Play again at once, n times.
+// The result is in window.__playback: {phase, error, starved, ...}. (WEB: ?web=<another copy of site/web> plays that one.)
+const q = new URLSearchParams(location.search);
+const web = new URL(q.get('web') || '../web/', location.href);
+const { createEngine } = await import(new URL('js/engine.js', web));
+const { Driver, EngineSource } = await import(new URL('js/driver.js', web));
+const { loadBeatscript } = await import(new URL('js/wasm.js', web));
+const R = (window.__playback = { phase: 'ready', error: null, runs: [] });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// what the engine puts out, in order, block by block
+const RECORDER = `registerProcessor('rec', class extends AudioWorkletProcessor {
+  constructor() { super(); this.l = []; this.n = 0; }
+  process(ins) { const c = ins[0] && ins[0][0]; this.l.push(c ? c.slice() : new Float32Array(128)); this.n += 128;
+    if (this.n >= 4096) { this.port.postMessage({ t: currentTime, l: this.l }); this.l = []; this.n = 0; } return true; } });`;
+
+/** Seconds of the first sample of each hit: where the level jumps to three times what it was in the 12 ms before (not of one the recording begins in). */
+function onsets(x, sr) {
+  const w = Math.round(sr / 1000);
+  const env = [];
+  for (let i = 0; i + w <= x.length; i += w) { let m = 0; for (let k = i; k < i + w; k++) m = Math.max(m, Math.abs(x[k])); env.push(m); }
+  const out = [];
+  for (let i = 0; i < env.length; i++) {
+    let before = 0;
+    for (let k = Math.max(0, i - 12); k < i; k++) before = Math.max(before, env[k]);
+    if (env[i] > 0.03 && (i > 0 || env[0] < 0.03) && env[i] > 3 * before && (!out.length || (i * w) / sr - out[out.length - 1] > 0.05)) out.push((i * w) / sr);
+  }
+  return out;
+}
+
+async function start() {
+  const beatscript = await loadBeatscript();
+  const context = new AudioContext({ latencyHint: 'playback' });
+  await context.resume();
+  await context.audioWorklet.addModule(URL.createObjectURL(new Blob([RECORDER], { type: 'text/javascript' })));
+  const rec = new AudioWorkletNode(context, 'rec', { numberOfInputs: 1, numberOfOutputs: 1 });
+  let blocks = [];
+  rec.port.onmessage = (e) => { blocks.push(...e.data.l); };
+  rec.connect(context.destination);
+  const engine = await createEngine({ context, destination: rec, wasmUrl: new URL('wasm/beatscript_bg.wasm', web).href });
+  engine.on('error', (e) => { R.error = e.message; });
+  const src = new EngineSource(engine);
+  const driver = new Driver(beatscript);
+  // as the page: a pass each frame, and one for each report of the audio thread
+  const loop = setInterval(() => driver.tick(), 16);
+  engine.on('grid', () => driver.tick());
+  const taken = () => { const n = blocks.reduce((a, b) => a + b.length, 0); const x = new Float32Array(n); let i = 0; for (const b of blocks) { x.set(b, i); i += b.length; } blocks = []; return x; };
+  const wall = performance.now();
+  const audio = context.currentTime;
+  return {
+    context, driver, src, taken,
+    drop: () => { blocks = []; },
+    async end() {
+      clearInterval(loop);
+      const w = (performance.now() - wall) / 1000;
+      R.starved = context.currentTime - audio < 0.9 * w;
+      engine.dispose();
+      await context.close();
+    },
+  };
+}
+
+document.getElementById('go').addEventListener('click', async () => {
+  try {
+    R.phase = 'playing';
+    const s = await start();
+    if (q.get('what') === 'restart') {
+      const n = Number(q.get('n') || 24);
+      const { text } = window.PROGRAMS[0];
+      s.driver.evaluate(text, s.src);
+      await sleep(1500);
+      for (let i = 0; i < n; i++) {
+        // stop and play, in one turn, at another place in the bar each time
+        await sleep(200 + ((37 * i) % 250));
+        s.driver.stopSound();
+        s.driver.evaluate(text, s.src);
+        await sleep(250);
+        s.drop();
+        await sleep(1000);
+        R.runs.push({ onsets: onsets(s.taken(), s.context.sampleRate), playing: s.src.grid() ? s.src.grid().playing : null });
+      }
+      s.driver.stopSound();
+    } else {
+      for (const p of window.PROGRAMS) {
+        s.drop();
+        s.driver.evaluate(p.text, s.src);
+        await sleep(p.seconds * 1000 + 700);
+        s.driver.stopSound();
+        R.runs.push({ name: p.name, onsets: onsets(s.taken(), s.context.sampleRate) });
+        await sleep(400);
+      }
+    }
+    await s.end();
+    R.phase = 'done';
+  } catch (e) {
+    R.phase = 'error';
+    R.error = String((e && e.stack) || e);
+  }
+  document.getElementById('out').textContent = JSON.stringify(R);
+});
+window.__ready = true;
+</script>
+</html>

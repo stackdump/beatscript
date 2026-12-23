@@ -13,6 +13,7 @@
  *             {master_trim | master_comp | master_loudness | master_limit}  the master bus (live op `master_bus`)
  *             {master_tape | master_tone | master_noise}                    its colour stages (the same live op)
  *   deck      {action: play | stop | pause, deck}                             the deck's transport
+ *             {action: tempo, deck, bpm}                                    the program's tempo curve, a pass at a time (deck-clock.js)
  *   inserts   target Master | A | B, effect filter   on / off, filter.sweep, filter.res -> that strip's insert chain (the
  *                                             booth's filter: djrust `live_op("inserts", ..)`, the same sweep and resonance
  *                                             curves; a ramp, `resonance 0.2 -> 0.4 over 8 bars`, is one `set` a pass)
@@ -135,7 +136,7 @@ const decksOf = (target) => (target === 'Master' ? DECKS : DECKS.includes(target
 /**
  * One registry call as worklet ops. Returns `{ops: [...]}` or `{ops: [], ignored: 'why'}`.
  * Ops: {type:'param', deck, name, value} | {type:'crossfader', value} | {type:'perform', deck, json} |
- *      {type:'play', deck, on} | {type:'live', method, params, phrase?: {deck, bars}} (a djrust live op, at once or on
+ *      {type:'play', deck, on} | {type:'tempo', deck, bpm} | {type:'live', method, params, phrase?: {deck, bars}} (a djrust live op, at once or on
  *      the next phrase line of `deck`) | {type:'wheel', action, params} (the Wheel: params the call's own, as JSON).
  */
 export function mapCall(noun, params) {
@@ -171,6 +172,7 @@ export function mapCall(noun, params) {
         if (!DECKS.includes(deck)) { skipped.push('deck without A or B'); break; }
         if (p.action === 'play') ops.push({ type: 'play', deck, on: true });
         else if (p.action === 'stop' || p.action === 'pause') ops.push({ type: 'play', deck, on: false });
+        else if (p.action === 'tempo' && num(p.bpm) > 0) ops.push({ type: 'tempo', deck, bpm: num(p.bpm) });
         else skipped.push(`deck ${p.action}`);
         break;
     }
