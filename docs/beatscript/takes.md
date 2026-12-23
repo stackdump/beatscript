@@ -79,7 +79,7 @@ Start each one from an empty page, not from the last take's text. Copying carrie
 - **`#! forked-from:`** is the source's CID. It is a note in the text; the site records the link from `share`'s `forked_from`.
 - **Short sections.** Mostly four or eight bars, and something changes at each one. Two minutes that move beat four that loop.
   Under 96 bars, one `listen` covers the whole take.
-- **End it**: `end after <last section>`. Without it the last bars play on.
+- **End it on purpose.** The song stops after its last section, so that section has to be the ending from your table.
 - Voices come from `instruments`. Use different ones in each take.
 - Section and `let` names cannot be words of the language (`low`, `stop`, `under`) or notes (`a1`, `e2`). `check` offers another.
 - A deck's `level` and `filter` stay where a section left them. Set them again in the next section that needs them.
@@ -88,30 +88,39 @@ Start each one from an empty page, not from the last take's text. Copying carrie
 
 1. `check` until `ok` is true. Read the warnings too: they name lines that will not do what they say.
 2. `listen`. `silent` must be empty: every part you wrote is heard.
-3. Fix what the warnings name, in their order, then `check` and `listen` again with `compare` set to the version before.
+3. Fix what the warnings name, in their order, then `check` and `listen` again with `compare` set to the **text** of the version
+   before. A take that has not been shared is not stored, so its CID answers `not_found`.
 4. Stop when nothing is silent, nothing clips and `targets.met` is true. A clash that is left can be a choice: say so in the
    report. Two or three rounds is normal.
 
 [Polish a mix](https://beatscript.app/docs/polish.md) says what each number means and which line fixes it. It changes one line a
 listen. Six takes cannot afford that: there are **30 new listens an hour**, about four a take with a few left for section 5. So
 make one fix for each warning, on different lines, and let `compare` say which ones worked. Undo the ones that made it worse.
-Set the loudness (`master: trim`) in the last round.
+Set the loudness in the last round: `master: trim` up, `master: level` down. Listen to one take at a time: several listens at
+once answer `busy`.
 
-Three answers to expect:
+What to expect:
 
 - `detected` hears another tempo or key. Half-time, breakbeats and swing often read as a different tempo, and a minor key as its
   relative major. That is not an error by itself.
-- A louder `vel=` or `gain=` can move the numbers very little. Take the other parts of that deck down instead, or move one to the
-  other deck.
+- A higher `gain=` can move the numbers very little: on one plucked part +3 dB gave 0.4 LU, and +12 dB no more than that. `vel=`
+  did more. Or take the other parts of that deck down, or move one to the other deck.
+- `filter hp` can make a deck louder, because it lifts what sits near its cutoff. To clear low end, try `mix { B eq low -6 }` first.
+- `notes` says some parts were "not measured on its own". Those parts are missing from the clashes, so an empty `warnings` does not
+  clear them. `listen` to the busiest `section` alone if you have listens left.
+- `check` warns that the browser does not play `duck`. `listen`, `render` and the app do, but someone pressing Play on the page will
+  not hear it, so don't let a take depend on it.
 - A drop is no louder than the build. That one is worth fixing: take the build down (`deck B: level 0.7`), not the drop up.
 
 ## 5. Compare all six
 
 Now look for twins:
 
-- `check` each pair with `same_as` (the other take's text). It proves two takes are not the same song. It cannot say how alike
-  they feel: real takes differ by twenty lines or more in `diff.summary`, and a handful of lines is a near-duplicate. Look
-  for "a variant of": it names a section that shares its material with one in the other take.
+- `check` each pair with `same_as` (the other take's text, not its CID, until it is shared). It proves two takes are not the
+  same song. It cannot say how alike they feel: real takes differ by twenty lines or more in `same_as.diff.summary`, and a handful
+  of lines is a near-duplicate. "A variant of" there only pairs up the nearest sections, and takes that share a hook get it too.
+  Read the lines under it: a part that is only "transposed", or only has a new instrument, is a copy. That is right for the hook
+  you kept, and wrong for anything else.
 - Put the `listen` numbers side by side: the loudness of each section (the shape of the track), the master's `bands`,
   `centroid_hz` and `lra`. Two takes with the same shape and the same balance will feel alike, whatever the tempo says.
 - Read the six openings one after another, then the six endings.
@@ -121,8 +130,8 @@ back to section 4 for that take.
 
 ## 6. Deliver, when asked
 
-Nothing is public until the user says so. `render`, and `share` when signed in, **store the program publicly**. When they do want
-the takes shared:
+Nothing is public until the user says so. `render`, and `share` when signed in, **store the program publicly**, and `render` stores
+a text as CC0. If a take has any other licence, `share` it first and `render` it by CID. When they do want the takes shared:
 
 1. `share` each one with `name`, `license` and `forked_from` (the source's CID). Signed in, each gets a short link and a CID.
 2. `queue` them (signed in, with a tab open at beatscript.app) to hear them in a row, or make them one program, an
