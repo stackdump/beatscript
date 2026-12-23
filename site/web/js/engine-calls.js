@@ -13,6 +13,9 @@
  *             {master_trim | master_comp | master_loudness | master_limit}  the master bus (live op `master_bus`)
  *             {master_tape | master_tone | master_noise}                    its colour stages (the same live op)
  *   deck      {action: play | stop | pause, deck}                             the deck's transport
+ *             {action: file, deck, asset: sha256:...} {action: seek, deck, seconds}   a recording from this device
+ *                                             (js/local-audio.js) on the deck, and the place in it a play starts from: engine.js
+ *                                             gathers a deck's file, seek, tempo and play into one start on the bar line
  *             {action: tempo, deck, bpm}                                    the program's tempo curve, a pass at a time (deck-clock.js)
  *   inserts   target Master | A | B, effect filter   on / off, filter.sweep, filter.res -> that strip's insert chain (the
  *                                             booth's filter: djrust `live_op("inserts", ..)`, the same sweep and resonance
@@ -55,12 +58,13 @@
  * IGNORED, with one console note per kind (and `check` warns about each where the program is written)
  *   inserts delay, filter mix, crush on a deck, delay time; the Wheel target
  *   trick pump (a `duck` line, or the pump by name), trick status and the td3_* kinds (the hardware's)
- *   deck seek | stem_level | pitch | pitch_range, key: they work a deck of audio (a split track), and the page has none
+ *   deck stem_level | pitch | pitch_range, key: they work a split track, and the page has none; a deck seek where the deck has no
+ *   recording from this device (engine.js says so)
  *   vocal (a `sing` line that is timed or performed, `do vocal ...`), vocoder status / list / select / cycle_* / preset_*,
  *   a phrase_sync that steps a seed (do=seed, the default: a program's deck plays its own nets, not a seed; the booth's
  *   offline render does not play it either), a move on a deck other than A or B, moves status, loopsets, queue, autodj, td3,
- *   `deck load|sync`, mixer pfl / aux / headphone_*, a spoken sample routed to a vocoder (`speech` with route, and the
- *   vocoder set with modulator input:speech-vox: no input strip here), and any other noun
+ *   `deck load|sync`, a stems set (`deck stems`, `stem_select`), the key lock, mixer pfl / aux / headphone_*, a spoken sample
+ *   routed to a vocoder (`speech` with route, and the vocoder set with modulator input:speech-vox: no input strip here), and any other noun
  *   effects other than fire / release (the Effects window is the booth's)
  * The server's render (`beatscript render`: the stream, `listen`, the stems) reads every call through a port of this file
  * (crates/beatscript-cli/src/browser.rs, held to it op for op by tests/browser_calls.rs) on the same djrust engine, so it plays
@@ -172,6 +176,8 @@ export function mapCall(noun, params) {
         if (!DECKS.includes(deck)) { skipped.push('deck without A or B'); break; }
         if (p.action === 'play') ops.push({ type: 'play', deck, on: true });
         else if (p.action === 'stop' || p.action === 'pause') ops.push({ type: 'play', deck, on: false });
+        else if (p.action === 'file' && typeof p.asset === 'string' && p.asset.startsWith('sha256:')) ops.push({ type: 'audio', deck, asset: p.asset });
+        else if (p.action === 'seek' && Number.isFinite(num(p.seconds))) ops.push({ type: 'audio', deck, seconds: Math.max(0, num(p.seconds)) });
         else if (p.action === 'tempo' && num(p.bpm) > 0) ops.push({ type: 'tempo', deck, bpm: num(p.bpm) });
         else skipped.push(`deck ${p.action}`);
         break;

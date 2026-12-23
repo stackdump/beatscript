@@ -465,6 +465,31 @@ pub fn speech_json(text: &str) -> String {
     obj([("ok", JsonValue::Bool(chk.compiled.is_some())), ("clips", JsonValue::Array(clips))]).js_stringified()
 }
 
+/// `audio(text)`: the recordings a program names (`let NAME = audio "sha256:..."`, docs/beatscript/audio.md), which a host has to
+/// have before playback: `{"ok": true, "tempo": 128, "files": [{"name","kind","sha256","bpm","key","offset","keylock","license"}]}`
+/// (`tempo`, `bpm` and `key` null where the program does not say), or `{"ok": false, "tempo": null, "files": []}` when the
+/// program does not check. The page asks only when the text has such a line.
+pub fn audio_json(text: &str) -> String {
+    let env = web_env().env();
+    let chk = check_with(text, &env);
+    let files: Vec<JsonValue> = if chk.compiled.is_some() { djlive::audio::values(text, &env) } else { Vec::new() }
+        .into_iter()
+        .map(|v| {
+            obj([
+                ("name", JsonValue::str(v.name)),
+                ("kind", JsonValue::str(if v.kind == djlive::ast::SampleKind::Stems { "stems" } else { "audio" })),
+                ("sha256", JsonValue::str(v.sha256)),
+                ("bpm", opt_num(v.bpm)),
+                ("key", opt_str(v.key)),
+                ("offset", JsonValue::Number(v.offset)),
+                ("keylock", JsonValue::Bool(v.keylock)),
+                ("license", JsonValue::str(v.license.id())),
+            ])
+        })
+        .collect();
+    obj([("ok", JsonValue::Bool(chk.compiled.is_some())), ("tempo", opt_num(chk.compiled.as_ref().and_then(|c| c.tempo))), ("files", JsonValue::Array(files))]).js_stringified()
+}
+
 /// [`check_report_with`] as a JSON string: `expand` adds each reference's `expansion`.
 pub fn check_json_with(text: &str, expand: bool) -> String {
     check_report_with(text, expand).js_stringified()

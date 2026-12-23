@@ -3,6 +3,23 @@
 
 ## Unreleased
 
+### Your audio: a file of your own plays in the browser, and stays there (2026-12-22)
+- **menu, your audio** (or a drop on the page) adds an audio file from the device. The page takes its SHA-256, decodes it, and shows its
+  name, its length and the `let NAME = audio "sha256:…"` line to insert. A program that names it plays it on its grid: `bpm`, `offset`,
+  cues, `at bar`, `for N bars`, rests and mixer lines (docs/beatscript/audio.md, "In the browser"). No new syntax.
+- The file never leaves the browser: it is kept in IndexedDB under its hash, with a remove button. No request carries it, its samples,
+  its name or its hash; site/test/local-audio-browser.mjs reads every request to say so.
+- A file that is missing is named, and the rest of the program plays. Decoded audio is capped (256 MB; 96 MB on a phone or tablet).
+- `check` no longer says that `deck file` and `deck seek` are not played in the browser; `stems` and `keylock` it still does.
+- **A program that names audio is private in the page even while it does not check.** "Play this on the phone" sent any text to the paired
+  phone, a private one too; it refuses one that names audio.
+- No syntax, canonical text, net or CID changes, and a program with no recording takes the path it took.
+- djrust: sample decks in the web module (`src/wasm/audio.rs`).
+- With the bar line work below there is one clock: `DeckClock` cuts the quantum for the nets and the recordings alike, so a net comes in on
+  a recording's line, and a recording on a line where the tempo changes, to the sample. The recordings' own reading of a net's last step and
+  their own guard for Play right after Stop are gone. An edit that puts a recording on a deck that played a net starts it (the
+  net's stop, which came after, used to stop it), and a net that comes in while the recording rests waits for the program's bar line.
+
 ### beatscript.app: decks, sections and tempos land on the bar line, and Play right after Stop plays (2026-12-23)
 The page's engine (the editor's live source, the page's own render, the radio, the player and the embeds). No syntax, canonical text,
 net or CID changes, and the server's render is as it was. **A program sounds different on the page where one of these was heard.**

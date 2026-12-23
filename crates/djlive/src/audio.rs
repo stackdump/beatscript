@@ -216,6 +216,48 @@ pub fn print_play(a: &AudioPlay) -> String {
     s
 }
 
+/// One audio value of a program, as a host that has to find its file needs it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AudioValue {
+    pub name: String,
+    pub kind: SampleKind,
+    /// The SHA-256 of its bytes (a stems set: of its manifest), 64 lower-case hex digits.
+    pub sha256: String,
+    pub bpm: Option<f64>,
+    pub key: Option<String>,
+    /// Where its bar 0 starts, seconds into the file.
+    pub offset: f64,
+    pub keylock: bool,
+    pub license: crate::assets::AssetRights,
+}
+
+/// The audio values a program names, its own first and then its imports', in the order written. (The calls they lower to name a file
+/// by its hash alone; its tempo, which its speed on the deck is worked out from, is only here.)
+pub fn values(src: &str, env: &crate::env::Env) -> Vec<AudioValue> {
+    let parsed = crate::parse::parse_with(src, env);
+    let own = parsed.program.stmts.iter().filter_map(|st| match &st.kind {
+        StmtKind::Sample(d) => Some(d),
+        _ => None,
+    });
+    let mut out: Vec<AudioValue> = Vec::new();
+    for d in own.chain(parsed.imports.iter().flat_map(|i| i.samples.iter())).filter(|d| d.kind.on_deck()) {
+        if out.iter().any(|v| v.name == d.name.text) {
+            continue;
+        }
+        out.push(AudioValue {
+            name: d.name.text.clone(),
+            kind: d.kind,
+            sha256: d.src.text.strip_prefix("sha256:").unwrap_or(&d.src.text).to_string(),
+            bpm: d.meta.bpm.as_ref().map(|b| b.value),
+            key: d.meta.key.as_ref().map(|k| k.text.clone()),
+            offset: d.meta.offset.as_ref().map_or(0.0, |o| o.value),
+            keylock: d.meta.keylock,
+            license: d.license.as_ref().and_then(|w| crate::assets::AssetRights::parse(&w.text)).unwrap_or(crate::assets::AssetRights::RestrictedPrivate),
+        });
+    }
+    out
+}
+
 /// What the lowering knows of a source.
 struct Source {
     kind: SampleKind,

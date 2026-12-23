@@ -114,12 +114,35 @@ lowering is a pure function of the text.
 `check` lists these calls as the program's controls like any `do` line, and the **timeline report** draws each audio line as a block
 on an audio lane `A.eden` (`kind: audio`, its `sample` the value's name, `params` its `stems` and `cue`), never the calls.
 
-The browser and the offline render have no sample deck: as for any booth call, the program checks there, and `check` says the deck
-calls are not played there.
+The offline render has no sample deck: as for any booth call, the program checks there, and `check` says the deck calls are not
+played there. beatscript.app's page plays an `audio` value from the person's own file (next section), not a `stems` set.
 
 A load where the deck's value **changes mid-song** is a warning in `check` ("deck A changes from `eden` to `crank` here: the booth
 decodes …"): a decode can take longer than a bar, and a booth that has not finished decoding plays the seek and the play on the old
 recording. Give the second value its own deck where you can.
+
+## In the browser: your audio
+
+On beatscript.app, **menu, your audio** (or a file dropped on the page) adds an audio file from the device to the page. The page reads
+it, takes its SHA-256, decodes it and shows its name, its length and the `let` line to insert. A program that names that hash then
+plays it, on the engine source, on the program's grid. **The file never leaves the browser**: no request carries it, its samples, its
+name or its hash (`site/test/local-audio-browser.mjs` plays one and reads every request).
+
+- **What plays:** `audio` values with `bpm`, `offset`, cues, `at bar N`, `for N bars`, rests, and the deck's mixer lines. With a `bpm`
+  that is not the program's tempo the recording is sped up or slowed down, and its pitch moves with it, as `deck tempo` says.
+  **Not yet:** `keylock` (the pitch moves) and `stems` sets; `check` says so at the line.
+- **Where it is kept:** in this browser's own storage (IndexedDB), under its hash, until **Remove from this browser** or until the browser
+  clears the site's data. A browser with no room, or a private window, plays it until the tab is closed.
+- **A file that is not there:** the rest of the program plays, and a strip names the file that is needed (its name in the program and the
+  start of its hash). Choose it and it comes in where it would be by then. Another file in its place is said to be another file.
+- **Limits:** the decoded audio may take 256 MB on a computer (about 11 minutes of stereo) and 96 MB on a phone or tablet (about 4);
+  past that the page says how much would fit.
+- **Privacy:** a program that names audio with no reuse licence is private, as above. It is not shared, stored or rendered on the
+  server, not sent to a paired phone, and the page's report to an assistant's session (MCP `get`) says only that a private program is
+  open: no text, no hash. If the person pastes the program into a chat themselves, the hash goes with the text.
+
+The code: `site/web/js/local-audio.js` (files), `audio-deck.js` (the clock and the starts, in the audio thread), `local-audio-model.js`
+(the rules), and the engine's own sample deck in djrust (`src/wasm/audio.rs`), the one the booth uses.
 
 ## Finding the cue points: `beatscript phrases`
 

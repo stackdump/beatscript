@@ -2001,8 +2001,9 @@ section groove 16 bars {
   wherever the deck's value changes, which `check` warns of: a decode can take more than a bar), `deck tempo` (or `key lock` and `key
   tempo` with `keylock`) when the program's tempo is not the value's, then `deck seek`, `deck stem_select` (the first stem alone,
   the rest `add=true`, `quant=now`) and `deck play`; `deck pause` where the deck rests. The timeline report draws each audio line as a
-  block on an audio lane (`A.eden`), never the calls. The browser and the offline render have no sample deck: the program checks
-  there and `check` says the calls are not played.
+  block on an audio lane (`A.eden`), never the calls. The offline render has no sample deck: the program checks
+  there and `check` says the calls are not played. beatscript.app's page plays an `audio` value from the person's own file, which
+  stays in their browser (menu, your audio: docs/beatscript/audio.md); `stems` and `keylock` need the booth.
 - **Finding cue points**: `beatscript phrases FILE.wav --name eden [--bpm B --downbeat S]` prints a recording's phrases (from its
   loudness on its beat grid: a quiet start, 8-bar phrases, dips, the most repeated phrase as `hook`) as `cue` lines to paste in;
   `djengine::phrases` is the function, for a booth's grid as well.

@@ -998,6 +998,20 @@ const NOT_A_VOICE: &str = "unbound";
 fn capability_warnings(c: &Compiler, diags: &mut Vec<Diagnostic>) {
     let Some(reg) = c.env.registry else { return };
     let mut seen: std::collections::BTreeSet<(usize, String)> = std::collections::BTreeSet::new();
+    // the decks that play a recording this host has a player for: their `deck tempo` is the speed of that player
+    let action = |p: &JsonValue| p.get("action").and_then(JsonValue::as_str).map(str::to_string);
+    let deck = |p: &JsonValue| p.get("deck").and_then(JsonValue::as_str).map(str::to_string);
+    let recordings: std::collections::BTreeSet<String> = c
+        .controls
+        .iter()
+        .filter_map(|ctl| match ctl.effect.base() {
+            Effect::Calls(cs) => Some(cs),
+            _ => None,
+        })
+        .flatten()
+        .filter(|x| x.noun == "deck" && action(&x.params).as_deref() == Some("file") && reg.plays(&x.noun, &x.params).is_ok())
+        .filter_map(|x| deck(&x.params))
+        .collect();
     for ctl in &c.controls {
         let effect = ctl.effect.base();
         // what a duck and an lfo send (an lfo's call with its first value in it: a constant there is judged the same way)
@@ -1013,6 +1027,9 @@ fn capability_warnings(c: &Compiler, diags: &mut Vec<Diagnostic>) {
             _ => Vec::new(),
         };
         for (noun, params) in calls {
+            if noun == "deck" && action(params).as_deref() == Some("tempo") && deck(params).is_some_and(|d| recordings.contains(&d)) {
+                continue;
+            }
             if let Err(why) = reg.plays(noun, params) {
                 if seen.insert((ctl.span.start, why.clone())) {
                     // (a macro line plays in the offline render and listen: the booth has not got `effects fire` yet)

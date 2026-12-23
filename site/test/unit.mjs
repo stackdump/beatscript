@@ -1310,6 +1310,7 @@ test('background: coming back resyncs the page and, on Android after a long back
   assert.match(s.banners[0].text, /paused the sound/);
 });
 
+const { AudioDecks } = await J('audio-deck.js');
 // engine-worklet.js, without the wasm: the engine's crossfader starts at 0 (all deck A), so the worklet must centre it
 // when it builds the Dj, or every part a program puts on deck B (melody, harmony, bass) is silent while deck A plays.
 test('engine worklet centres the crossfader when it builds the Dj (deck B is audible)', async () => {
@@ -1322,7 +1323,7 @@ test('engine worklet centres the crossfader when it builds the Dj (deck B is aud
   const posted = [];
   class AudioWorkletProcessor { constructor() { this.port = { postMessage: (m) => posted.push(m), onmessage: null }; } }
   const registerProcessor = (_n, c) => { Proc = c; };
-  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'MoveScheduler', 'SpeechVoices', 'DeckClock', src)(glue, AudioWorkletProcessor, registerProcessor, 48000, MoveScheduler, SpeechVoices, DeckClock);
+  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'MoveScheduler', 'SpeechVoices', 'AudioDecks', 'DeckClock', src)(glue, AudioWorkletProcessor, registerProcessor, 48000, MoveScheduler, SpeechVoices, AudioDecks, DeckClock);
   assert.ok(Proc, 'the worklet registers its processor');
   const p = new Proc();
   p.up(new Uint8Array(0));
@@ -2414,10 +2415,11 @@ test('engine-calls: `do trick` is the engine\'s own `trick` live op, quant and a
   assert.deepEqual(mapCall('trick', { action: 'on', kind: 'riser', deck: 'b', bars: 4, amount: 0.2, quant: 'now' }), op({ action: 'on', amount: 0.2, bars: 4, deck: 'B', kind: 'riser', quant: 'now' }));
   assert.deepEqual(mapCall('trick', { action: 'off', kind: 'delay', deck: 'A' }), op({ action: 'off', deck: 'A', kind: 'delay' }));
   assert.deepEqual(mapCall('trick', { action: 'knob', deck: 'A', value: 0.3 }), op({ action: 'knob', deck: 'A', kind: 'filter', value: 0.3 }));
-  // the pump (a `duck` line) and the hardware's are not the page's; a reel's lines have no deck of audio here
+  // the pump (a `duck` line) and the hardware's are not the page's; a reel's stems are not here (its seek is a recording's op, and
+  // engine.js says so where the deck has none)
   assert.deepEqual(mapCall('trick', { action: 'on', kind: 'pump', deck: 'B', source: 'A' }), { ops: [], ignored: 'trick pump' });
   assert.deepEqual(mapCall('trick', { action: 'on', kind: 'td3_slide', deck: 'A' }), { ops: [], ignored: 'trick td3_slide' });
-  assert.deepEqual(mapCall('deck', { action: 'seek', deck: 'A', seconds: 4 }), { ops: [], ignored: 'deck seek' });
+  assert.deepEqual(mapCall('deck', { action: 'stem_level', deck: 'A', stem: 'vocals', value: 0 }), { ops: [], ignored: 'deck stem_level' });
   for (const p of [null, undefined, 3, {}, { action: 'on' }, { action: 'on', kind: 3 }]) assert.equal(mapCall('trick', p).ops.length, 0);
 });
 
@@ -3735,7 +3737,7 @@ test('rename: djweb exports only the new names, and each had an old one the faca
     assert.ok(now && names.includes(now), `${old} is ${now}, which djweb exports`);
   }
   // an export added after the rename has no old name (the legacy shim's tab predates it)
-  const AFTER_RENAME = ['beatscript_speech', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds', 'BeatscriptTimeline', 'BeatscriptClock', 'beatscript_beats_per_bar'];
+  const AFTER_RENAME = ['beatscript_speech', 'beatscript_audio', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds', 'BeatscriptTimeline', 'BeatscriptClock', 'beatscript_beats_per_bar'];
   for (const n of names) assert.ok(LEGACY[n] || AFTER_RENAME.includes(n), `${n} has its old name in LEGACY`);
 });
 
@@ -3755,7 +3757,7 @@ test('wasm facade: every feature the page looks for is found in the module djweb
   // the module of the release before, under its old names: the same features
   // (less those added after the rename: an old module has no beatscript_speech, and the page plays without them; nor the
   // Timeline's view, and the Timeline says to reload)
-  const added = ['speech', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds', 'newTimeline', 'clockFromData', 'beatsPerBar'];
+  const added = ['speech', 'audio', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds', 'newTimeline', 'clockFromData', 'beatsPerBar'];
   const old = Object.fromEntries(names.filter((n) => LEGACY[n]).map((n) => [LEGACY[n], stub[n]]));
   assert.deepEqual(featuresOf(old).found, f.found.filter((k) => !added.includes(k)));
   for (const k of added) assert.equal(FEATURES[k][1], false, `${k} is optional: a module from before it still loads`);
@@ -4391,7 +4393,7 @@ test('engine worklet: a move op arms the MoveScheduler, which acts through the D
   let Proc;
   const glue = { initSync() {}, Dj, engine_version: () => 'test' };
   class AudioWorkletProcessor { constructor() { this.port = { postMessage: () => {}, onmessage: null }; } }
-  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', 'MoveScheduler', 'SpeechVoices', 'DeckClock', src)(glue, AudioWorkletProcessor, (_n, c) => { Proc = c; }, 48000, 0, MoveScheduler, SpeechVoices, DeckClock);
+  new Function('glue', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', 'MoveScheduler', 'SpeechVoices', 'AudioDecks', 'DeckClock', src)(glue, AudioWorkletProcessor, (_n, c) => { Proc = c; }, 48000, 0, MoveScheduler, SpeechVoices, AudioDecks, DeckClock);
   const p = new Proc();
   p.up(new Uint8Array(0));
   calls.length = 0;
@@ -4924,7 +4926,7 @@ test('toolbar: the bar is the examples, generate, share and the menu; the menu h
   const ids = (s) => [...s.matchAll(/<(?:button|a)\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids(bar), ['btn-generate', 'btn-share']);
   assert.ok(top.indexOf('id="examples"') < top.indexOf('id="tools"'), 'the examples picker first');
-  assert.deepEqual(ids(menu), ['btn-fmt-m', 'btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
+  assert.deepEqual(ids(menu), ['btn-fmt-m', 'btn-open', 'btn-export', 'btn-audio', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
   assert.match(menu, /^id="tools-more">\s*<div class="tm-group tm-bar" id="tools-moved"><\/div>/, 'the bar\'s tools that do not fit go to the menu\'s top');
   assert.doesNotMatch(html, /btn-compose|>compose</);
   // the docs: Start here and the cheat sheet (the id stays #lnk-docs: deploy/live-checks.sh greps it)
@@ -5846,6 +5848,92 @@ test('deck clock: the page\'s tempo is for the net it was told of; one kept for 
   assert.equal(dj.d.A.tempo, 80);
 });
 
+// ---- the same lines with a recording from this device in the program (audio-deck.js)
+
+/** The decks' nets, a recording 'tape' that starts where it is told, and the two clocks as the worklet joins them. */
+function withRecording({ here = true } = {}) {
+  const dj = new NetClocks();
+  dj.heard = []; // [frame, deck, seconds] of each start, [frame, deck, 'off'] of each stop
+  dj.audio_put = (k) => { dj.d[k].playing = false; };
+  dj.audio_start = (k, seconds) => dj.heard.push([dj.frame, k, +seconds.toFixed(4)]);
+  Object.assign(dj, { audio_begin() {}, audio_finish() {}, audio_drop() {}, audio_bytes: () => 0, memory: () => 0 });
+  const set = dj.set_playing.bind(dj);
+  dj.set_playing = (k, on) => { if (!on && a.has(k)) dj.heard.push([dj.frame, k, 'off']); set(k, on); };
+  const a = new AudioDecks(dj.sr, {
+    net: (d) => { const p = c.place(dj, d); return p && c.holds[d] ? { pos: p.pos, bpm: c.holds[d].from } : p; },
+    taken: (d) => c.taken(d), post() {},
+  });
+  const c = new DeckClock(dj.sr, a);
+  a.message(dj, { type: 'audioClock', bpm: 120 });
+  if (here) a.message(dj, { type: 'audioFinish', id: 'tape', n: 1, frames: dj.sr * 600 });
+  const at = (beat, deck, on = true, seconds = 0) => a.message(dj, { type: 'audioAt', at: beat, deck, on, ...(on ? { id: 'tape', seconds, rate: 1 } : {}) });
+  return { dj, a, c, at };
+}
+const within = (x, y, why) => assert.ok(Math.abs(x - y) <= 2, `${why}: ${x}, not ${y}`);
+
+test('deck clock: a net comes in on a recording\'s bar line, on its first frame, whether or not the file is here', () => {
+  for (const here of [true, false]) {
+    const { dj, c, at } = withRecording({ here });
+    at(null, 'A');
+    runClocks(dj, c, 0.7);
+    dj.hand('B', 'two', 120);
+    c.landed(dj, 'B', null);
+    c.setOnLine(dj, 'B', true, 'A');
+    runClocks(dj, c, 3);
+    within(dj.lines('B', 'two')[0], 96000, `file ${here ? 'here' : 'missing'}`);
+    assert.equal(c.busy, false);
+  }
+});
+
+test('deck clock: a net that comes in where the recording rests and nothing plays waits for the program\'s line', () => {
+  const { dj, c, at } = withRecording();
+  at(null, 'A');
+  at(4, 'A', false);
+  runClocks(dj, c, 2.5);
+  assert.deepEqual(dj.heard, [[0, 'A', 0], [96000, 'A', 'off']]);
+  dj.hand('B', 'two', 120);
+  c.landed(dj, 'B', null);
+  c.setOnLine(dj, 'B', true, 'A');
+  runClocks(dj, c, 3);
+  within(dj.lines('B', 'two')[0], 192000, 'bar 3');
+});
+
+test('deck clock: a recording and a section\'s own tempo begin on the same line, and the recording\'s next line is the net\'s', () => {
+  for (const [from, to] of [[120, 60], [60, 120], [97, 141.5]]) {
+    const { dj, a, c, at } = withRecording();
+    dj.hand('B', 'one', from);
+    c.set(dj, 'B', true);
+    runClocks(dj, c, 0.3);
+    dj.hand('B', 'two', to);
+    c.landed(dj, 'B', null);
+    at(4, 'A', true, 12);
+    const line = (240 / from) * dj.sr;
+    runClocks(dj, c, 240 / from);
+    at(8, 'A', false);
+    runClocks(dj, c, 240 / to + 0.2);
+    const [first, second] = dj.lines('B', 'two');
+    within(first, line, `${from} -> ${to}: the net`);
+    within(dj.heard[0][0], first, `${from} -> ${to}: the recording's start`);
+    assert.equal(dj.heard[0][2], 12);
+    within(dj.heard[1][0], second, `${from} -> ${to}: its stop, a bar on at the new tempo`);
+    assert.ok(Math.abs(a.grid().beat - 4 - (dj.frame - first) / dj.sr / 60 * to) < 0.001);
+  }
+});
+
+test('deck clock: an edit that puts a recording where a net was: the net stops on the line and nothing meant for it stops the recording', () => {
+  const { dj, a, c, at } = withRecording();
+  for (const d of ['A', 'B']) { dj.hand(d, 'one', 120); c.set(dj, d, true); }
+  runClocks(dj, c, 0.3);
+  c.setOnLine(dj, 'A', false, 'A');
+  at(4, 'A');
+  runClocks(dj, c, 3);
+  assert.equal(dj.steps.filter((s) => s.deck === 'A').length, 16);
+  assert.equal(dj.heard.length, 1);
+  within(dj.heard[0][0], 96000, 'the recording');
+  assert.equal(a.state('A').playing, true);
+  assert.equal(c.busy, false);
+});
+
 /** createEngine on a context of the test's own: what it posts to its worklet (batches opened), and the worklet's mouth. */
 async function fakeEngine() {
   const { createEngine } = await J('engine.js');
@@ -5887,6 +5975,43 @@ test('engine: Play right after Stop is not shown the program that stopped, so bo
   assert.equal(engine.grid(), null, 'nothing plays yet');
   report(1, true, true);
   assert.deepEqual(engine.grid().playing, { A: true, B: true });
+  engine.dispose();
+});
+
+test('engine: with a recording on, a stop is one stop, and the program after it is not shown the one before', async () => {
+  const { engine, sent, say } = await fakeEngine();
+  const file = [{ op: 'call', noun: 'deck', params: { action: 'file', deck: 'A', asset: 'sha256:aa' } }, { op: 'call', noun: 'deck', params: { action: 'play', deck: 'A' } }];
+  const report = (turn, playing, clock) => say({ type: 'grid', t: 0, frame: 0, turn, clock, decks: { A: { loaded: true, playing, beat: 1, bpm: 120, nets: 0, audio: true }, B: { loaded: true, playing, beat: 1, bpm: 120, nets: 0 } } });
+  const off = [{ op: 'play', deck: 'A', on: false }, { op: 'play', deck: 'B', on: false }];
+  const info = { tempo: 120, files: [{ name: 'tape', sha256: 'aa' }] };
+  engine.audioProgram(info);
+  engine.apply(file);
+  report(0, true, { deck: 'B', beat: 5, bpm: 120 });
+  assert.equal(engine.grid().beat, 5, 'one count for the program');
+  // a net's stop on the line the recording took its deck on (an edit) is not the recording's
+  engine.apply([{ op: 'play', deck: 'A', on: false }, ...file]);
+  await Promise.resolve();
+  assert.deepEqual(sent.filter((m) => m.type === 'play'), []);
+  assert.ok(engine.grid(), 'nor a stop of the program');
+  // the net leaves a bar where nothing plays: the program's clock goes on
+  report(0, false, { deck: 'B', beat: 5, bpm: 120 });
+  engine.apply([{ op: 'play', deck: 'B', on: false }]);
+  assert.ok(engine.grid(), 'nor is a rest of both');
+  engine.apply(off);
+  engine.resetLive();
+  assert.equal(engine.grid(), null);
+  engine.audioProgram(info);
+  report(0, true, { deck: 'B', beat: 6, bpm: 120 });
+  assert.equal(engine.grid(), null, 'a report from before the stop is not news');
+  await Promise.resolve();
+  assert.deepEqual(sent.filter((m) => m.type === 'play').map((m) => m.turn), [undefined, undefined, 1]);
+  assert.deepEqual(sent.filter((m) => m.type.startsWith('audio')).map((m) => [m.type, m.fresh, m.at]).slice(-2), [['audioEnd', undefined, undefined], ['audioClock', true, undefined]]);
+  report(1, false, null);
+  assert.equal(engine.grid(), null, 'nothing plays yet');
+  sent.length = 0;
+  engine.apply(file);
+  await Promise.resolve();
+  assert.equal(sent.find((m) => m.type === 'audioAt').at, null, 'at once');
   engine.dispose();
 });
 

@@ -1,7 +1,7 @@
 // The panels: a drawer for generate (the seeded generator, js/generate.js), the MCP panel and sign-in, and small popovers for share, open and export.
 // Built with DOM calls (no inline handlers, no innerHTML of anything from the server). Loaded when first asked for.
 
-import { h, shortCid, accountKind } from './util.js';
+import { h, shortCid, accountKind, namesAudio } from './util.js';
 import { describeError, ApiError } from './errors.js';
 import { qrChoice } from './qr-model.js';
 import { SHARE_RIGHTS } from './rights.js';
@@ -9,6 +9,7 @@ import { signIn, hasWallet, localKeyInfo, resetLocalKey } from './auth.js';
 import { prefGet, prefSet, prefRemove } from './prefs.js';
 import { generateBody } from './generate.js';
 import { libraryBody } from './library.js';
+import { localAudioBody } from './local-audio.js';
 import { feedbackBody } from './feedback.js';
 
 export class Panels {
@@ -25,6 +26,7 @@ export class Panels {
       if (this.current === 'user' && type === 'user') this.render();
       // the library changed (a mark, a removal, a sync): the list follows, without taking the focus
       if (this.current === 'marks' && (type === 'library' || type === 'user')) this.quietRender();
+      if (this.current === 'audio' && (type === 'local-audio' || type === 'program')) this.quietRender();
       if (this.current === 'marks' && type === 'library-status') this.libraryStatus();
       // a new program under the generate panel (the landing's genre picker, Another one): its genre follows (generate.js)
       if (this.current === 'generate' && type === 'program' && this.genFollow) this.genFollow();
@@ -32,7 +34,7 @@ export class Panels {
   }
 
   show(which) {
-    const tb = { generate: 'btn-generate', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', feedback: 'btn-feedback', marks: 'btn-marks', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
+    const tb = { generate: 'btn-generate', mcp: 'btn-mcp', phone: 'btn-phone', beta: 'btn-beta', feedback: 'btn-feedback', marks: 'btn-marks', audio: 'btn-audio', user: 'btn-user', share: 'btn-share', open: 'btn-open', export: 'btn-export' }[which];
     if (this.current === which) return this.close();
     this.close();
     this.current = which;
@@ -67,7 +69,7 @@ export class Panels {
     this.el.drawer.hidden = true;
     this.popClose();
     this.moreOpen = null; // the next panel opens with its Details closed
-    for (const b of ['btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-marks', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
+    for (const b of ['btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-marks', 'btn-audio', 'btn-user', 'btn-share', 'btn-open', 'btn-export']) this.el[b].setAttribute('aria-expanded', 'false');
     const was = this.trigger;
     this.current = null;
     this.trigger = null;
@@ -92,9 +94,9 @@ export class Panels {
     if (w === 'export') return this.exportPanel();
     if (w === 'open') return this.open();
     const body = this.el['drawer-body'];
-    const title = { generate: 'Generate', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', feedback: 'Feedback', marks: 'Drafts and marks', user: this.app.user ? 'Account' : 'Sign in' }[w];
+    const title = { generate: 'Generate', mcp: 'MCP', phone: 'Mobile', beta: 'Android beta', feedback: 'Feedback', marks: 'Drafts and marks', audio: 'Your audio', user: this.app.user ? 'Account' : 'Sign in' }[w];
     this.el['drawer-title'].textContent = title;
-    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : w === 'feedback' ? feedbackBody(this) : w === 'marks' ? libraryBody(this) : this.userBody()));
+    body.replaceChildren(...(w === 'generate' ? generateBody(this) : w === 'mcp' ? this.mcpBody() : w === 'phone' ? this.phoneBody() : w === 'beta' ? this.betaBody() : w === 'feedback' ? feedbackBody(this) : w === 'marks' ? libraryBody(this) : w === 'audio' ? localAudioBody(this) : this.userBody()));
     this.el.drawer.hidden = false;
     this.popClose();
     const first = body.querySelector('textarea:not(:disabled), input:not(:disabled), select:not(:disabled), button:not(:disabled)'); // a disabled control cannot take the focus
@@ -394,6 +396,8 @@ export class Panels {
       const line = d.connected ? (st.playing ? `connected, playing${st.section ? ` (${st.section}, bar ${st.bar})` : ''}` : 'connected') : `not connected${d.last_seen ? ` (last seen ${d.last_seen})` : ''}`;
       const push = async (type) => {
         try {
+          // a program that names a file of this device: the phone does not have it, and the file's hash is not sent anywhere
+          if (type !== 'stop' && namesAudio(app.editor.text)) { app.toast('This program plays audio from this browser, which is never sent, so it cannot play on the phone.', 'warn'); return; }
           const body = type === 'stop' ? { type } : { type: 'eval', text: app.editor.text, play: true };
           await app.api.pushDevice(d.id, body);
           app.toast(type === 'stop' ? `Stopped ${d.name}.` : `Sent to ${d.name}.`, 'ok');

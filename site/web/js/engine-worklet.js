@@ -31,11 +31,15 @@
  *                                           Dj.perform (loop halve / exit), Dj.set_param and Dj.set_crossfader
  *     {type:'speechClips', clips:{name: Float32Array}}   spoken samples made by js/speech.js, at this context's rate
  *     {type:'speech', params}               a `speech` call (play | stop): speech-voices.js lays its hits on the leading deck's grid
+ *     {type:'audioClock' | 'audioAt' | 'audioCancel' | 'audioEnd' | 'audioBegin' | 'audioWrite' | 'audioFinish' | 'audioDrop'}
+ *                                           a recording from this device: its samples in pieces, and its starts and stops by beat (audio-deck.js)
  *     {type:'batch', msgs:[...]}           any of the above (not install / load_share), acted on in one quantum
  *     {type:'dispose'}
  *   worklet -> page
  *     {type:'ready', version}               the module is up
  *     {type:'grid', t, frame, turn, decks:{A:{loaded,playing,beat,bpm,nets,tick,bar,section}, B:{...}}}   about every 25 ms
+ *                                           (and clock: {deck, beat, bpm} while a program with a recording plays: audio-deck.js)
+ *     {type:'audioAck', id, n, done, bytes, memory} | {type:'audioFailed', id, error}   a piece of a recording is in, or it will not go in
  *     {type:'installed', id, deck, answer, kb, steps, quanta}     the track is in the engine
  *     {type:'install-failed', id, deck, error}
  *     {type:'warn', message}   a call the engine refused
@@ -48,6 +52,7 @@ import './engine-polyfill.js';
 import { SpeechVoices } from './speech-voices.js';
 import * as glue from '../wasm/beatscript.js';
 import { MoveScheduler } from './engine-calls.js';
+import { AudioDecks } from './audio-deck.js';
 import { DeckClock } from './deck-clock.js';
 
 const QUANTUM = 128;
@@ -70,12 +75,14 @@ class BeatscriptEngine extends AudioWorkletProcessor {
         this.sinceGrid = 0;
         this.sinceMixer = 0;
         this.installing = new Map(); // deck -> {id, quanta}
-        this.clock = new DeckClock(sampleRate); // the decks' places, and what is done on a bar line
         this.turn = 0; // the page's last `turn` (a stop of every deck) this thread has acted on
         this.phrased = []; // live ops waiting for a phrase line: {method, params, deck, ticks, last, block}
         this.eqLow = { A: 0.5, B: 0.5 }; // the strips' low EQ as last set (a bass swap gives back what it cut)
         this.moves = new MoveScheduler(this.moveHost());
         this.speech = new SpeechVoices(sampleRate);
+        // the recordings from this device, and the decks' places and what is done on a bar line: each asks the other
+        this.audio = new AudioDecks(sampleRate, { net: (deck) => this.netPlace(deck), taken: (deck) => this.clock.taken(deck), post: (m) => this.port.postMessage(m) });
+        this.clock = new DeckClock(sampleRate, this.audio);
         this.perf = o.perf ? { slow: [], n: 0 } : null; // ?perf=1 (test only): blocks of 3 ms or more on Date.now(), with what they did
         this.port.onmessage = (e) => this.onMessage(e.data);
         if (o.module) {
@@ -141,6 +148,7 @@ class BeatscriptEngine extends AudioWorkletProcessor {
             case 'load_share':
                 try {
                     const answer = dj.load_share(msg.deck, msg.text);
+                    this.audio.leave(msg.deck);
                     this.clock.loading(msg.deck);
                     this.clock.landed(dj, msg.deck, msg.tempo);
                     this.port.postMessage({ type: 'installed', id: msg.id, deck: msg.deck, answer, kb: 0, steps: 0, quanta: 0, inline: true });
@@ -149,13 +157,21 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                 }
                 break;
             case 'play': {
+                if (!msg.on && this.audio.has(msg.deck)) {
+                    // a deck with a recording: the stop is at once (the page says the beat of any other: audioAt). One for a bar line
+                    // was the net's that the recording took the deck from
+                    if (!msg.atBar) this.audio.message(dj, { type: 'audioAt', at: null, deck: msg.deck, on: false });
+                }
                 // atBar: on the next bar line of the deck that keeps the time (another playing deck for a start, the deck itself for a stop)
-                if (msg.atBar) this.clock.setOnLine(dj, msg.deck, !!msg.on, msg.on ? (msg.deck === 'A' ? 'B' : 'A') : msg.deck);
+                else if (msg.atBar) this.clock.setOnLine(dj, msg.deck, !!msg.on, msg.on ? (msg.deck === 'A' ? 'B' : 'A') : msg.deck);
                 else this.clock.set(dj, msg.deck, !!msg.on);
                 if (msg.turn) this.turn = msg.turn;
                 break;
             }
-            case 'tempo': this.clock.tempo(dj, msg.deck, Number(msg.bpm), msg.nets); break;
+            case 'tempo':
+                this.clock.tempo(dj, msg.deck, Number(msg.bpm), msg.nets);
+                this.audio.follow(dj, true);
+                break;
             case 'speechClips': this.speech.setClips(msg.clips); break;
             case 'speech': {
                 const note = this.speech.call(msg.params || {}, this.leadPlace(dj));
@@ -193,6 +209,7 @@ class BeatscriptEngine extends AudioWorkletProcessor {
                 dj.live_op(msg.method, msg.params);
                 break;
             }
+            case 'audioAt': case 'audioClock': case 'audioCancel': case 'audioEnd': case 'audioBegin': case 'audioWrite': case 'audioFinish': case 'audioDrop': this.audio.message(dj, msg); break;
             case 'wheel': this.onWheel(dj, msg); break;
             case 'wheelMaster': if (this.wheel) this.wheel.master(msg.name, Number(msg.value)); break;
             case 'param':
@@ -245,6 +262,14 @@ class BeatscriptEngine extends AudioWorkletProcessor {
         return p ? p.pos : null;
     }
 
+    /** A net deck's place for the recordings' clock: {pos (ticks), bpm} while it plays, else null. */
+    netPlace(deck) {
+        const p = this.clock.place(this.dj, deck);
+        const h = this.clock.holds[deck];
+        // (the tempo it keeps until the line, whatever the engine says on the frame the next net goes in)
+        return p && h ? { pos: p.pos, bpm: h.from } : p;
+    }
+
     /**
      * What the MoveScheduler acts through: this engine's decks. A call the engine refuses is a warning, never a stop.
      */
@@ -292,6 +317,8 @@ class BeatscriptEngine extends AudioWorkletProcessor {
 
     /** One state of a deck as the grid wants it. */
     deckGrid(dj, deck) {
+        const a = this.audio.state(deck);
+        if (a) return { loaded: true, playing: a.playing, beat: a.beat, bpm: a.bpm, nets: this.clock.decks[deck].nets, tick: Math.floor(a.pos), bar: Math.floor(a.beat / 4), section: null, audio: true };
         let s;
         try { s = JSON.parse(dj.state(deck)); } catch { return null; }
         const p = this.clock.place(dj, deck);
@@ -341,7 +368,9 @@ class BeatscriptEngine extends AudioWorkletProcessor {
             if (pf) tT = Date.now();
             if (this.sinceGrid >= GRID_SECONDS * sampleRate) {
                 this.sinceGrid = 0;
-                this.port.postMessage({ type: 'grid', t: currentTime, frame: this.frames, turn: this.turn, decks: { A: this.deckGrid(dj, 'A'), B: this.deckGrid(dj, 'B') } });
+                const g = { type: 'grid', t: currentTime, frame: this.frames, turn: this.turn, decks: { A: this.deckGrid(dj, 'A'), B: this.deckGrid(dj, 'B') } };
+                if (this.audio.use) g.clock = this.audio.grid();
+                this.port.postMessage(g);
                 if (pf) did += 'G';
             }
             if (this.sinceMixer >= MIXER_SECONDS * sampleRate) {
@@ -374,9 +403,10 @@ class BeatscriptEngine extends AudioWorkletProcessor {
         const pend = this.installing.get(deck);
         this.installing.delete(deck);
         const id = pend ? pend.id : undefined;
-        if (!r.error) this.clock.landed(this.dj, deck, pend && pend.tempo);
-        if (r.error) this.port.postMessage({ type: 'install-failed', id, deck, error: r.error });
-        else this.port.postMessage({ type: 'installed', id, deck, answer: r.answer, kb: r.kb, steps: r.steps, quanta: pend ? pend.quanta : 0 });
+        if (r.error) { this.port.postMessage({ type: 'install-failed', id, deck, error: r.error }); return; }
+        this.audio.leave(deck);
+        this.clock.landed(this.dj, deck, pend && pend.tempo);
+        this.port.postMessage({ type: 'installed', id, deck, answer: r.answer, kb: r.kb, steps: r.steps, quanta: pend ? pend.quanta : 0 });
     }
 }
 

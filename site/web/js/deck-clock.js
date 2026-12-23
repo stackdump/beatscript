@@ -8,6 +8,8 @@
  *   tempo           a deck's next net may have another tempo. The engine takes it when the net is handed over (a bar early) and again
  *                   when the net goes in (a 16th early: a net waiting for the line goes in as the old one's last step begins, which
  *                   still plays). The deck keeps the tempo it had until the line, and takes the new one there
+ *   recordings      a deck that plays a file from this device (audio-deck.js): its starts and stops cut the quantum here too, and its
+ *                   place is the program's clock, so a net can come in on its line as on another net's
  *
  * Pure (no audio scope, no wasm): `dj` is given to each call, anything with the engine's state / set_playing / set_tempo / render, so
  * unit.mjs drives it with a fake.
@@ -15,6 +17,7 @@
 
 export const TICKS_PER_BAR = 16;
 const DECKS = ['A', 'B'];
+const PROGRAM = 'program'; // a leader that is no deck: the clock of a program with a recording, which runs on where nothing plays
 
 /** Frames to render before the step a deck's clock is `ticks` away from is the next frame to come: it falls on the frame that fills the count. */
 function framesTo(ticks, bpm, sampleRate) {
@@ -22,12 +25,14 @@ function framesTo(ticks, bpm, sampleRate) {
 }
 
 export class DeckClock {
-    constructor(sampleRate) {
+    /** `recordings`: the decks' recordings (audio-deck.js AudioDecks), or null where there are none. */
+    constructor(sampleRate, recordings = null) {
         this.sr = sampleRate;
+        this.recordings = recordings;
         // last: the deck's place as last read (null: it has not played since it was started); bpm: its tempo then; nets: how many
         // nets have gone by on it
         this.decks = { A: { last: null, bpm: 0, nets: 0 }, B: { last: null, bpm: 0, nets: 0 } };
-        this.waiting = []; // {deck, on, leader}: a start or a stop on the leader's next bar line
+        this.waiting = []; // {deck, on, leader}: a start or a stop on the leader's next bar line (PROGRAM: the recordings' clock's)
         this.holds = { A: null, B: null }; // {from, to, bars}: the tempo kept until the deck's next bar line (the `bars`th), and the one from there
         this.quiet = 0; // frames that can go by before anything here has to look at the decks again
     }
@@ -40,6 +45,8 @@ export class DeckClock {
      */
     place(dj, deck) {
         const d = this.decks[deck];
+        const r = this.recordings ? this.recordings.place(deck) : undefined;
+        if (r !== undefined) { d.last = null; d.bpm = 0; return r; }
         let s;
         try { s = JSON.parse(dj.state(deck)); } catch { return null; }
         if (!s.playing) { d.last = null; d.bpm = 0; return null; }
@@ -64,11 +71,21 @@ export class DeckClock {
         if (!on) this.holds[deck] = null;
     }
 
-    /** The deck's transport on the next bar line of `leader`; at once when that deck does not play. */
+    /** The deck's transport on the next bar line of `leader`; at once when that deck does not play and no other clock runs. */
     setOnLine(dj, deck, on, leader) {
-        if (!this.place(dj, leader)) { this.set(dj, deck, on); return; }
+        if (!this.place(dj, leader)) {
+            if (!on || !this.recordings || !this.recordings.program()) { this.set(dj, deck, on); return; }
+            leader = PROGRAM;
+        }
         this.waiting = this.waiting.filter((w) => w.deck !== deck);
         this.waiting.push({ deck, on, leader });
+        this.quiet = 0;
+    }
+
+    /** A recording took the deck: what was to happen to the net that had it does not. */
+    taken(deck) {
+        this.waiting = this.waiting.filter((w) => w.deck !== deck);
+        this.holds[deck] = null;
         this.quiet = 0;
     }
 
@@ -141,6 +158,10 @@ export class DeckClock {
             if (left[d] > 1) next = Math.min(next, framesTo(left[d] - 1, h.from, this.sr) + 1);
             else if (bpm[d] !== h.from) dj.set_tempo(d, h.from);
         }
+        if (this.waiting.some((w) => w.leader === PROGRAM)) {
+            const p = this.recordings.program();
+            line[PROGRAM] = p ? framesTo(TICKS_PER_BAR - (p.pos % TICKS_PER_BAR), p.bpm, this.sr) : 0;
+        }
         const now = this.waiting.filter((w) => line[w.leader] === 0);
         for (const w of this.waiting) if (line[w.leader] > 0) next = Math.min(next, line[w.leader]);
         for (const w of now) this.set(dj, w.deck, w.on);
@@ -150,20 +171,24 @@ export class DeckClock {
     /** One quantum into `left` / `right`: `dj.render`, cut where something is due. */
     render(dj, left, right) {
         const n = left.length;
+        const rec = this.recordings && this.recordings.use ? this.recordings : null;
         let i = 0;
-        while (i < n && this.busy && this.quiet < n - i) {
-            const next = this.due(dj);
-            const k = Math.min(n - i, next);
-            // (nothing for a while: the decks are not read again on every quantum of the bar)
-            this.quiet = Math.max(0, next - 4 * n);
+        while (i < n) {
+            let k = n - i;
+            const look = this.busy && this.quiet < k;
+            if (look) {
+                const next = this.due(dj);
+                k = Math.min(k, next);
+                // (nothing for a while: the decks are not read again on every quantum of the bar)
+                this.quiet = Math.max(0, next - 4 * n);
+            }
+            // (after the decks: a tempo that changed on this line is the one the recordings' clock goes on at)
+            if (rec) k = Math.min(k, rec.due(dj, k, look));
+            if (!look) this.quiet = Math.max(0, this.quiet - k);
             if (k === n) dj.render(left, right);
             else dj.render(left.subarray(i, i + k), right.subarray(i, i + k));
+            if (rec) rec.advance(k);
             i += k;
-        }
-        if (i < n) {
-            this.quiet = Math.max(0, this.quiet - (n - i));
-            if (i === 0) dj.render(left, right);
-            else dj.render(left.subarray(i), right.subarray(i));
         }
     }
 }

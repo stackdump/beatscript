@@ -45,6 +45,7 @@
  * import is always ../wasm/beatscript.js.
  */
 
+import { AudioCalls, hashOf } from './audio-deck.js';
 import { mapCall, mapSound, WHEEL_WINDS } from './engine-calls.js';
 import { parseMixer } from './mixer-model.js';
 
@@ -103,6 +104,13 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
     let grid = null; // the worklet's last report: {t, frame, decks, at: performance.now()}
     let mixer = null; // the worklet's last Dj.mixer() (mixer-model.js), null from a wasm without it
     let disposed = false;
+    // ---- a recording from this device on a deck (audio-deck.js): nothing here runs for a program that names none
+    const audio = new AudioCalls();
+    const sending = new Map(); // hash -> what the worklet's answers about it go to
+    const held = new Set(); // the hashes the worklet has
+    let audioMemory = null; // {samples, engine} in bytes, as it last said
+    let stopped = false; // the program was stopped, and no other is on yet
+    let servedBeat = null; // the clock as grid() last gave it to the runtime (null: no clock of a recording's)
     let turn = 0; // counts the stops of every deck (STOP, above)
     let heard = 0; // the last of them a report has to be from for the clock to be read from it
     let served = null; // the decks of the report grid() last answered from: what the runtime's next commands go by
@@ -120,7 +128,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         switch (m.type) {
         case 'ready': clearTimeout(readyTimer); readyInfo = m; resolveReady(m); break;
         case 'grid':
-            grid = { t: m.t, frame: m.frame, turn: m.turn || 0, decks: m.decks, at: performance.now() };
+            grid = { t: m.t, frame: m.frame, turn: m.turn || 0, decks: m.decks, clock: m.clock || null, at: performance.now() };
             // The audio thread's own report, delivered as an event (not a timer or a frame), so it keeps coming when the page is
             // hidden and its timers and animation frames are throttled. The page services the runtime from it then (background.js).
             // A report that is already old (a page that was frozen and is delivering its backlog) only updates `grid` above: the
@@ -142,6 +150,12 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                 finish(item, 'failed');
                 emit('error', { message: `load on deck ${item.deck}: ${m.error}` });
             }
+            break;
+        }
+        case 'audioAck': case 'audioFailed': {
+            const f = sending.get(m.id);
+            if (m.type === 'audioAck') audioMemory = { samples: m.bytes, engine: m.memory };
+            if (f) f(m);
             break;
         }
         case 'perf': for (const b of m.slow) keep(stats.slow, b); break;
@@ -280,7 +294,8 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                         break; // blocked until it lands
                     }
                     // a play waits for the loads that came with it, on either deck (so the decks start together), but not for a load of its own deck that was asked for after it
-                    if (it.kind === 'play' && it.batch.loads.some((l) => !TERMINAL.has(l.state) && !(l.deck === it.deck && l.seq > it.seq))) break;
+                    // (a recording's start goes with them on a cold start; one with a beat of its own goes at once)
+                    if ((it.kind === 'play' || (it.kind === 'audio' && it.msg.at === null)) && it.batch.loads.some((l) => !TERMINAL.has(l.state) && !(l.deck === it.deck && l.seq > it.seq))) break;
                     q.shift();
                     moved = true;
                     run(it);
@@ -298,11 +313,13 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
             const others = DECKS.filter((d) => d !== it.deck && live() && grid.decks[d] && grid.decks[d].playing);
             const msg = { type: 'play', deck: it.deck, on: it.on, atBar: false };
             if (it.on) {
-                msg.atBar = others.length > 0 && !it.batch.startedNow;
+                // (nor is there another deck to wait for where a recording rests: the program's own clock has the line)
+                msg.atBar = (others.length > 0 || (audio.on && live() && !!grid.clock)) && !it.batch.startedNow;
                 if (!msg.atBar) it.batch.startedNow = true;
             } else if (it.batch.turn && --it.batch.offs === 0) msg.turn = it.batch.turn;
             send(msg);
         }
+        else if (it.kind === 'audio') send(it.msg);
         else if (it.kind === 'stop_next') send({ type: 'play', deck: it.deck, on: false, atBar: true });
         else if (it.kind === 'sound') post(mapSound(it.deck, it.role, it.option), false);
     }
@@ -392,6 +409,8 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         const r = mapCall(noun, params);
         for (const op of r.ops) {
             if (op.type === 'wheel') { wheel(op); continue; }
+            // (a recording's own calls were gathered in `apply`: this one is for a deck that has none)
+            if (op.type === 'audio') { r.ignored = `deck ${params.action}`; continue; }
             post(op, true);
             // the program's master reaches the wheel as it reaches the decks: deck A's share of a master op, given to the wheel too
             const p = params || {};
@@ -430,9 +449,21 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         /** The commands `BeatscriptRun.service()` / `stop()` return, parsed. */
         apply(commands) {
             if (disposed || !Array.isArray(commands) || !commands.length) return;
+            let starts = [];
+            if (audio.on || audio.concerns(commands)) {
+                // (a program the page did not announce, in a player that has no files: its place is kept, in silence)
+                if (!audio.on) { audio.on = true; send({ type: 'audioClock', bpm: 0 }); }
+                const g = audio.gather(commands);
+                // (a net's stop on the line its deck's recording starts on, from an edit: the start took the deck already)
+                commands = g.rest.filter((c) => !(c.op === 'play' && !c.on && g.starts.some((s) => s.on && s.deck === c.deck)));
+                starts = audio.asked(g.starts, servedBeat);
+                for (const s of g.starts) if (s.on && !held.has(s.id) && !sending.has(s.id)) emit('audio-missing', { id: s.id, name: (audio.files.get(s.id) || {}).name || null });
+            }
             // every deck stopped, and none told to play: from here to the report that says so there is no clock
             const offs = commands.filter((c) => c.op === 'play');
-            const over = offs.length > 0 && offs.every((c) => !c.on) && DECKS.every((d) => offs.some((c) => c.deck === d) || !(live() && grid.decks[d] && grid.decks[d].playing));
+            // (a program with a recording has one where nothing plays too: only a stop of both decks is the end of it)
+            const going = audio.on && !!grid && !!grid.clock;
+            const over = offs.length > 0 && !starts.some((s) => s.on) && offs.every((c) => !c.on) && DECKS.every((d) => offs.some((c) => c.deck === d) || !(live() && (going || (grid.decks[d] && grid.decks[d].playing))));
             const batch = { loads: [], startedNow: false, turn: 0, offs: 0 };
             const dropped = [];
             if (over) {
@@ -468,9 +499,83 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                     queues[deck].push({ kind: 'sound', deck, role: c.role, option: c.option, batch });
                 }
             }
+            for (const msg of starts) queues[msg.deck].push({ kind: 'audio', deck: msg.deck, msg, batch, seq: ++seq });
             // a batch that lost a load may now be waiting only for the ones left
             for (const b of dropped) advance(b);
             pump();
+        },
+
+        /**
+         * The program about to play, for its recordings: `beatscript_audio`'s answer ({tempo, files}), or null. Before its first
+         * commands: the audio thread's clock has to run from its first beat.
+         */
+        audioProgram(info) {
+            const fresh = stopped;
+            stopped = false;
+            if (disposed || !audio.program(info)) return;
+            send({ type: 'audioClock', bpm: Number(info.tempo) || 120, fresh });
+        },
+        /** A program with a recording is on: the driver tells of the next bar's calls (audioAhead). */
+        get audioOn() { return audio.on; },
+        /** What the next bar line will ask (`BeatscriptRun.ahead()`), armed on the audio thread a bar early. */
+        audioAhead(info) {
+            if (disposed || !audio.on) return;
+            for (const m of audio.ahead(info, servedBeat)) send(m);
+        },
+        /** The program ended: its recordings stop and its clock goes. */
+        audioEnd() {
+            if (disposed || !audio.on) return;
+            audio.reset();
+            servedBeat = null;
+            // (the last report is from before the end: its recordings do not play any more)
+            if (grid) {
+                grid.clock = null;
+                for (const k of DECKS) if (grid.decks[k] && grid.decks[k].audio) grid.decks[k].playing = false;
+            }
+            send({ type: 'audioEnd' });
+        },
+        /** The recordings the engine holds, by hash, and the memory they take: {ids, samples, engine} (bytes; null before the first). */
+        audioHeld() { return { ids: [...held], samples: 0, engine: null, ...(audioMemory || {}) }; },
+        /**
+         * Give the engine a decoded recording: `channels` one or two Float32Arrays at this context's rate. In pieces of a second, a
+         * few on the way at a time, so that no block of the audio thread takes in a whole song. Resolves when it can be played.
+         */
+        audioFile(id, channels) {
+            id = hashOf(id);
+            if (disposed) return Promise.reject(new Error('the engine is gone'));
+            if (held.has(id)) return Promise.resolve();
+            const [left, right] = channels;
+            const frames = left.length;
+            const piece = Math.round(context.sampleRate);
+            return new Promise((resolve, reject) => {
+                let at = 0;
+                let n = 0;
+                const next = () => {
+                    if (at < frames) {
+                        const l = left.slice(at, at + piece);
+                        const r = right ? right.slice(at, at + piece) : null;
+                        at += l.length;
+                        sendNow({ type: 'audioWrite', id, n: ++n, left: l, right: r }, r ? [l.buffer, r.buffer] : [l.buffer]);
+                    } else if (at !== Infinity) {
+                        at = Infinity;
+                        sendNow({ type: 'audioFinish', id, n: ++n, frames });
+                    }
+                };
+                sending.set(id, (m) => {
+                    if (m.type === 'audioFailed') { sending.delete(id); reject(new Error(m.error)); return; }
+                    if (m.done) { sending.delete(id); held.add(id); resolve(); return; }
+                    next();
+                });
+                sendNow({ type: 'audioBegin', id, n: 0, frames, stereo: !!right });
+                next();
+                next();
+            });
+        },
+        /** Let a recording go: silent where it plays, its memory free. */
+        audioDrop(id) {
+            id = hashOf(id);
+            if (disposed || !held.delete(id)) return;
+            send({ type: 'audioDrop', id });
         },
 
         /** What the listener hears, as the engine last said (mixer-model.js), or null. */
@@ -481,8 +586,15 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         /** Where the clock is: {deck, beat, bpm, playing:{A,B}} for the first deck that plays, else null. */
         grid() {
             served = null;
+            servedBeat = null;
             if (!live()) return null;
             served = grid.decks;
+            if (audio.on && grid.clock) {
+                // a program with a recording: one count of beats for the whole program, whichever deck keeps it (audio-deck.js)
+                const c = grid.clock;
+                servedBeat = c.beat;
+                return { deck: c.deck, beat: c.beat, bpm: c.bpm, playing: Object.fromEntries(DECKS.map((k) => [k, !!(grid.decks[k] && grid.decks[k].playing)])) };
+            }
             const d = DECKS.find((k) => grid.decks[k] && grid.decks[k].playing);
             if (!d) return null;
             const g = grid.decks[d];
@@ -521,6 +633,8 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
 
         /** The program stopped: the vocoders it used go off and the extra instances away, the insert filters it used off, and its moves in flight are let go (the next program starts clean). */
         resetLive() {
+            if (audio.on) engine.audioEnd();
+            stopped = true;
             if (wheelTouched && !disposed) {
                 // the program stopped: the wheel goes back to none loaded, held (the next program starts clean)
                 wheelTouched = false;

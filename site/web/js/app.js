@@ -19,7 +19,7 @@ import { reportedMixer } from './mixer-model.js';
 import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT, transportStatus, transportTempo, sourceNote } from './source-model.js';
 import { describeError, diagLine, diagDetails, summary, ApiError, severityKind, isProblem, problemBadge } from './errors.js';
 import { suggestionsFor } from './suggest.js';
-import { h, debounce, fmtTime, shortCid, accountKind, mapCaret, clamp, CID_RE, MAX_LOAD_TEXT, trunc, cleanName, isLoopbackHost, marksPrivate, notForDistribution } from './util.js';
+import { h, debounce, fmtTime, shortCid, accountKind, mapCaret, clamp, CID_RE, MAX_LOAD_TEXT, trunc, cleanName, isLoopbackHost, marksPrivate, namesAudio, notForDistribution } from './util.js';
 import { fragmentOf, guardLink } from './link.js';
 import { Resolver } from './closure.js';
 import { ClockSource } from './clock-client.js';
@@ -43,6 +43,9 @@ import { heroShows } from './landing-model.js';
 import { LANDING_TRACK } from './landing-track.js';
 import { groupExamples, exampleGroup, exampleLabel } from './examples-model.js';
 import { storedText } from './provenance-model.js';
+import { LocalAudio, pickFile } from './local-audio.js';
+import { insertion, missingWords } from './local-audio-model.js';
+import { mayHaveAudio } from './audio-deck.js';
 import { Library, lineAtBeat, sectionLine } from './library.js';
 import { barBeat, markLabel, markBeat, programMeta, parseBarHash, shortCid as libCid } from './library-model.js';
 
@@ -107,6 +110,8 @@ export class App {
     this._queuedItem = null;
     // the drafts built here and the marks made while listening (library.js): this browser's copy, synced to the account when signed in
     this.library = new Library(this);
+    // the person's own audio files, in this browser only (local-audio.js)
+    this.localAudio = new LocalAudio(this);
     this._playTrigger = null;
     // the landing (landing.js): a new visitor on `/` with nothing to open hears a track before reading any code. Decided before
     // anything is drawn, so the editor never shows first; the code view is one press away (See the code)
@@ -173,7 +178,7 @@ export class App {
   }
 
   dom() {
-    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-fmt-m', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
+    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-fmt-m', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-audio', 'btn-mark', 'user-lbl', 'drawer', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
     this.el = {};
     for (const id of ids) this.el[id] = $(id);
     this.lights = [...this.el['h-phrase'].children];
@@ -198,6 +203,8 @@ export class App {
     el['btn-feedback'].addEventListener('click', () => this.panel('feedback'));
     el['btn-user'].addEventListener('click', () => this.panel('user'));
     el['btn-marks'].addEventListener('click', () => this.panel('marks'));
+    el['btn-audio'].addEventListener('click', () => this.panel('audio'));
+    this.wireDrop();
     el['btn-mark'].addEventListener('click', () => this.markNow().catch((e) => this.showError(e)));
     // signed in (now, or on load): the library syncs with the account; back online, it tries again
     this.on((type) => { if (type === 'user' && this.user && !this.record) this.library.scheduleSync(800); });
@@ -824,6 +831,8 @@ export class App {
   }
 
   stutterHint() {
+    // a program with the person's own audio plays on the engine only: there is no render to offer
+    if (namesAudio(this.driver.evalText)) return;
     this._stutterTold = true;
     this.emit('stutter');
     this.banner({ kind: 'info', html: [h('span', { class: 'grow' }, STUTTER_HINT)], actions: [{ label: 'Use render', primary: true, run: () => { this.banner(null); if (this.sourcePref !== 'render') this.setSourcePref('render'); } }] });
@@ -855,6 +864,8 @@ export class App {
       // a line the engine cannot play (a trick, a delay, a filter's resonance ...) is not a problem of the text, but it is not
       // heard either: say so beside the problems, so the strip does not read "no problems" over a program that plays without it
       if (engine.on) engine.on('ignored', (e) => { if (e && e.what && !this.engineNotes.has(e.what)) { this.engineNotes.add(e.what); this.renderProblems(); } });
+      // a deck started with no file to play: whatever way the program came on (or a first load that failed), the page looks again
+      if (engine.on) engine.on('audio-missing', () => this.findAudio());
       this.engine = engine;
       if (this.speech) this.speech.send(engine);
       this.watchStutter(engine);
@@ -887,7 +898,7 @@ export class App {
 
   /** A program that must stay in this page: restricted, uses sample/loop assets, or says `#! visibility: private`. */
   isPrivate(text, report) {
-    return marksPrivate(text) || !!(report && (report.restricted || report.uses_assets));
+    return marksPrivate(text) || namesAudio(text) || !!(report && (report.restricted || report.uses_assets));
   }
 
   /** A program that plays here only: private, or not for distribution (its licence: `#! distribution: none`, nfd or unknown). */
@@ -961,12 +972,20 @@ export class App {
         await this.prepareSpeech(text, live);
         if (!live()) return;
       }
+      // a recording from this device goes to the engine before the program starts; one that is not here is asked for, and the rest plays
+      let missing = [];
+      if (mayHaveAudio(text) && !this.mock && !this.manual) {
+        missing = await this.prepareAudio(text, live);
+        if (!live()) return;
+      }
       const want = this.pickSource(trigger, report);
       if (want === 'engine') await this.playEngine(text, report);
       else if (want === 'stream') await this.playStream(text, report, live);
       else if (want === 'render') await this.playRender(text, report, live);
       else if (this.engineState === 'loading') this.toast(this.staysHere(text, report) ? 'The engine is still loading. This program is private (it never goes to the server to stream), so it plays on the engine only: try again in a moment.' : 'The engine is still loading. Try again in a moment, or use stream.', 'warn');
       else this.toast(this.staysHere(text, report) ? 'This program stays in this page (restricted sounds, assets, #! visibility: private, or not for distribution: its licence is nfd or unknown) and is never sent to the server to stream, so it plays on the engine only.' : 'No sound source is available: the engine did not load and the server is not reachable.', 'warn');
+      // (after the start, which clears the strip)
+      if (live()) this.askForAudio(missing);
     } catch (e) {
       // stopped (or replaced by a newer press) while it started: the abort that follows is not an error to show
       if (live()) this.showError(e);
@@ -1012,6 +1031,95 @@ export class App {
       this._speechRights = true;
       this.toast('Spoken samples: generated by Phonon 31M with Gradium voices (Apache-2.0). The program text keeps its own licence; the generated audio is model output, not marked CC0.', 'info');
     }
+  }
+
+  // ---- your audio (local-audio.js): files of this device, never sent anywhere ----------------------------------------------
+
+  /** Before a program plays: its recordings to the engine. Answers those that are not in this browser ([{name, sha256}]); never throws. */
+  async prepareAudio(text, live = () => true) {
+    if (!this.beatscript || !this.beatscript.audio) return [];
+    if (this.engineState === 'idle') this.loadEngine();
+    for (const t0 = Date.now(); this.engineState === 'loading' && live() && Date.now() - t0 < 60000;) await new Promise((res) => setTimeout(res, 50));
+    if (!live()) return [];
+    let r;
+    try { r = await this.localAudio.prepare(text, this.engine, { playing: this.isPlaying(), live }); } catch (e) { this.toast(`Your audio could not be loaded: ${(e && e.message) || e}`, 'warn'); return []; }
+    if (live()) for (const e of r.errors) this.toast(e, 'warn');
+    return r.missing;
+  }
+
+  /** A recording was asked for and the engine does not have it: load it (it comes in where it would be by now), or ask for it. */
+  async findAudio() {
+    if (this._findingAudio) return;
+    this._findingAudio = true;
+    try {
+      await new Promise((res) => setTimeout(res, 0)); // (the program is only now being put on)
+      const text = this.driver.evalText;
+      const missing = text ? await this.prepareAudio(text) : [];
+      if (this.isPlaying() && this.driver.evalText === text) this.askForAudio(missing);
+    } finally { this._findingAudio = false; }
+  }
+
+  /** The strip that names what a program needs and this browser does not have, or away with it. */
+  askForAudio(missing) {
+    if (missing.length) {
+      this.banner({ kind: 'warn', from: 'local-audio', text: missingWords(missing), actions: [
+        { label: 'Choose the file', primary: true, run: async () => { const f = await pickFile(); if (f) this.addAudio(f, missing); } },
+        { label: 'Close', run: () => this.banner(null) },
+      ] });
+    } else if (this.bannerFrom() === 'local-audio') this.banner(null);
+  }
+
+  /** A file chosen or dropped. `wanted`: what the program on now is missing ([{name, sha256}]), when it was asked for. */
+  async addAudio(file, wanted = this.localAudio.missing) {
+    const la = this.localAudio;
+    if (la.busy) return;
+    la.busy = true;
+    la.said = null;
+    this.emit('local-audio');
+    let r;
+    try { r = await la.add(file); } catch (e) { r = { ok: false, error: `The file could not be added: ${(e && e.message) || e}` }; }
+    la.busy = false;
+    la.said = r.ok ? { text: r.note || `Added ${r.file.name}. It is kept in this browser.`, bad: false } : { text: r.error, bad: true };
+    this.emit('local-audio');
+    if (!r.ok || r.note) this.toast(la.said.text, 'warn');
+    if (!r.ok) return;
+    const need = wanted.find((m) => m.sha256 === r.file.hash);
+    if (need) {
+      // it comes in where it would be by now, if the program still plays
+      this.askForAudio(await this.prepareAudio(this.isPlaying() && this.driver.evalText ? this.driver.evalText : this.editor.text));
+      this.toast(`${need.name} is here again.`, 'ok');
+    } else if (wanted.length) this.toast(`That is another file: its contents are not those of ${wanted.map((m) => m.name).join(' or ')}. It was added to your audio.`, 'warn');
+  }
+
+  /** The `let` line of a file into the program (undoable), where the other `let`s are. */
+  insertAudio(f, bpm) {
+    const i = insertion(this.editor.text, { hash: f.hash, bpm });
+    this.editor.applyEdit(i.from, i.from, i.text);
+    this.runCheckNow();
+    this.localAudio.said = { text: `Added to the program as ${i.name}. Now give it a deck, for example: deck B: ${i.name}`, bad: false };
+    this.emit('local-audio');
+  }
+
+  async removeAudio(f) {
+    const r = await this.localAudio.remove(f.hash);
+    this.localAudio.said = { text: r.error || `Removed ${f.name} from this browser.`, bad: !r.ok };
+    this.emit('local-audio');
+  }
+
+  /** A file dropped anywhere on the page is added (without this the browser would leave the page to open it). */
+  wireDrop() {
+    const files = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    window.addEventListener('dragover', (e) => { if (files(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; document.body.classList.add('la-over'); } });
+    window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('la-over'); });
+    window.addEventListener('drop', async (e) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      document.body.classList.remove('la-over');
+      const f = e.dataTransfer.files[0];
+      if (!f) return;
+      if (!this.panels || this.panels.current !== 'audio') await this.panel('audio');
+      this.addAudio(f);
+    });
   }
 
   /**

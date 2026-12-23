@@ -25,7 +25,9 @@ the style, the speed, the arrangement and the effects so the flip works) and the
    `beatscript flip --wav vocals.wav --name crank --style trap`, which measures the CID, phrases and key itself. It returns the program, its warnings and what it chose: the
    tempo, the speed, the key the vocal is heard in, and each section with its phrase and its end move.
 4. **Check, listen, play.** `check` it. The key-follow warning lives in `check`. The beat side (deck B) can be measured with
-   `listen`, but the vocal only plays in the booth: load the program there, since a browser tab has no sample deck.
+   `listen`. A `stems` vocal plays in the booth: load the program there. A vocal that is one `audio` file also plays in a browser tab
+   at beatscript.app, from the person's own file, which never leaves the browser (menu, your audio); `keylock` is the booth's, so
+   there its pitch moves with its speed.
 5. **Edit.** The program is plain BeatScript. Swap a phrase's cue, move an end move, or change `key` and the bass and the pad follow
    (they are written as degrees and numerals of the key in force).
 

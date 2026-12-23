@@ -54,6 +54,14 @@ pub fn beatscript_speech(text: &str) -> String {
     beatscript_api::speech_json(text)
 }
 
+/// `audio(text)` -> `{"ok","tempo","files":[{"name","kind","sha256","bpm","key","offset","keylock","license"}]}`: the recordings the
+/// program names, which the page finds in this browser (js/local-audio.js) before it plays it.
+#[wasm_bindgen]
+pub fn beatscript_audio(text: &str) -> String {
+    init();
+    beatscript_api::audio_json(text)
+}
+
 /// `fmt(text)` -> `{"ok","canonical","cid","version","comments","diagnostics","text"}` (and `from_cid`): the program formatted
 /// and in BeatScript 2, a BeatScript 1 text upgraded (the editor's fmt button).
 #[wasm_bindgen]
@@ -395,6 +403,11 @@ impl BeatscriptRun {
     /// or `null` (no clock). Returns the commands as a JSON array.
     pub fn service(&mut self, grid_json: &str) -> Result<String, JsError> {
         self.inner.service_str(grid_json).map_err(|e| JsError::new(&e))
+    }
+
+    /// What the next bar line will ask of the decks' recordings, a bar early (JSON; `null` when nothing).
+    pub fn ahead(&self) -> String {
+        self.inner.ahead_str()
     }
 
     /// What to light: active lines, header playhead, fires, controls, generation (`Live::marks().to_json()`),

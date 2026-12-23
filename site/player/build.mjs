@@ -33,11 +33,11 @@ const wasmDir = path.resolve(arg('--wasm', path.join(web, 'wasm')));
 const out = path.resolve(arg('--out', path.join(here, 'dist')));
 
 // the engine's own files, and nothing of the editor: what engine.js, its worklet (speech-voices.js: a `speech` call's clips,
-// played in the worklet) and composer import, and the facade
+// played in the worklet; audio-deck.js: engine.js and the worklet import it, and a player adds no file) and composer import, and the facade
 // (station-model.js and version.js: wasm-mock.js imports them; highlight.js and util.js: the editor's syntax highlighting, for the
 // `highlight` attribute); and the render the editor's render source plays, the same files (render.js and its worker,
 // client and model)
-const ENGINE = ['engine.js', 'engine-worklet.js', 'speech-voices.js', 'deck-clock.js', 'engine-composer.js', 'engine-polyfill.js', 'engine-calls.js', 'mixer-model.js', 'wasm.js', 'wasm-mock.js', 'version.js', 'embed-model.js', 'station-model.js', 'highlight.js', 'util.js', 'render.js', 'render-client.js', 'render-worker.js', 'render-model.js',
+const ENGINE = ['engine.js', 'engine-worklet.js', 'speech-voices.js', 'deck-clock.js', 'audio-deck.js', 'engine-composer.js', 'engine-polyfill.js', 'engine-calls.js', 'mixer-model.js', 'wasm.js', 'wasm-mock.js', 'version.js', 'embed-model.js', 'station-model.js', 'highlight.js', 'util.js', 'render.js', 'render-client.js', 'render-worker.js', 'render-model.js',
   // <beatscript-radio>: the /radio page's models (the play order, the handoff and its bridges, the playlist's formatting, the
   // presence pause) and the driver, the same files the page runs
   'driver.js', 'handoff-model.js', 'playlist-model.js', 'queue-model.js'];

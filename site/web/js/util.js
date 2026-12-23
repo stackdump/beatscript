@@ -52,6 +52,14 @@ export function marksPrivate(text) {
 }
 
 /**
+ * Whether a text names a recording by its hash (`audio "sha256:..."`, `stems "..."`), whatever else is wrong with it: the check's
+ * `uses_assets` and `restricted` say it only of a program that checks, and a hash in a half-typed program must stay here too.
+ */
+export function namesAudio(text) {
+  return /\b(?:audio|stems)\s+"|"\s*sha256:/i.test(String(text ?? ''));
+}
+
+/**
  * Whether a program is not for distribution (Matt's licence policy of Dec 9, docs/BEATSCRIPT.md "Licences"): its header says
  * `#! distribution: none`, or the check's `license` (what the text alone says: the worst of its ancestors' records) is nfd or
  * unknown. Such a program plays in this page, on the engine; the server would refuse to store it, so it is never sent to stream.
