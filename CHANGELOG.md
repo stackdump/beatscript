@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+### Six takes: one track made into six records over the MCP (2026-12-23)
+- A guide at **/docs/takes** (docs/beatscript/takes.md): take one track you may use, and write six different records from it with
+  `check`, `same_as`, `listen` and `compare`. Listed in the docs index, llms.txt, the sitemap and the MCP instructions. Docs only.
+
 ### Your audio: a file of your own plays in the browser, and stays there (2026-12-22)
 - **menu, your audio** (or a drop on the page) adds an audio file from the device. The page takes its SHA-256, decodes it, and shows its
   name, its length and the `let NAME = audio "sha256:…"` line to insert. A program that names it plays it on its grid: `bpm`, `offset`,
