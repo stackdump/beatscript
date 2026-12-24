@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+### A shared program unfurls as itself, not as the home page (2026-12-24)
+- `/c/<cid>` and `/c/<cid>.<packed>` gave the `/#<cid>.<packed>` link as `canonical` and `og:url`. A crawler drops the fragment, so LinkedIn
+  read `/` and showed the site's card. Both tags now name the page's own address. A person is still sent to `/#`, and the short link's page
+  (`/p/<cid>`) was right already. No syntax, canonical text, net or CID changes.
+
 ### Deck A coming in over deck B no longer holds deck B back a bar in a render (2026-12-24)
 - **`beatscript render`, `listen`, the exports and the server's renders**: where a section brings deck A in while deck B plays on, deck B
   played the section before for a bar more, and its own from its second bar, to the end of the section. Deck B coming in over deck A
