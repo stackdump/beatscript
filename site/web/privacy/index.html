@@ -24,7 +24,7 @@
 
 <main class="rules">
 <h1>Privacy policy</h1>
-<p class="meta">Effective 5 December 2026. This covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you download directly, and the website <a href="https://beatscript.app/">beatscript.app</a>.</p>
+<p class="meta">Effective 23 December 2026. This covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you download directly, and the website <a href="https://beatscript.app/">beatscript.app</a>.</p>
 
 <p>BeatScript lets you write whole music tracks as text, in a small language also called BeatScript, and hear them. It is run by Matt York.</p>
 
@@ -46,7 +46,9 @@
 
 <p>Programs are written by you, by the seeded generator, or by an assistant you connect over MCP. The site itself never sends what you write to a language model.</p>
 
-<p>When you connect an assistant over MCP, the page's state goes to that assistant (see <a href="#mcp">MCP tokens</a>).</p>
+<p>When you connect an assistant over MCP, the page's state goes to that assistant, and it can read the drafts and marks on your account (see <a href="#mcp">MCP tokens</a>).</p>
+
+<p>Unusual words in the lyrics of a public program can be added to a public list of pronunciations, without your name or the program's text (see <a href="#lyric-words">lyric words</a>).</p>
 
 <p>Feedback is optional. A message you send is kept privately, read only by the site's owner, and erased after a year (see <a href="#feedback">feedback</a>).</p>
 
@@ -167,6 +169,32 @@
 
 <p>While an assistant drives your page over MCP, the page's state goes through the server to the assistant you connected.</p>
 
+<p>The assistant can ask for the drafts and marks on your account (see <a href="#marks">drafts and marks</a>), and for the spots marked on a paired phone while it is connected.</p>
+
+<p>A program an assistant checks, formats or measures over MCP is sent to the server for that request and is not stored. The tools that store a program say so in their descriptions.</p>
+
+<h3 id="marks">Drafts and marks</h3>
+
+<p>If you are signed in, the web editor keeps a list of drafts and marks on your account, so your other devices can show them. A draft is a program you played or evaluated in the editor. A mark is a spot you marked while listening.</p>
+
+<p>A draft is stored as the program's CID, title, genre, tempo and key, and the time. A mark is stored as the program's CID and title, the bar and beat, the section, and what was playing (a render, a stream, the engine or the radio). A mark made in a browser also has the time and where it was made. A mark synced from a phone has a random-looking reference instead of a time.</p>
+
+<p>Neither holds the program's text. Only programs the site stores are listed, so a private program's drafts and marks stay on your device.</p>
+
+<p>The list is private to your account. An assistant you connect over MCP can read it with your token, using the marks tool. The newest 40 drafts and 500 marks are kept. You can remove each one in the editor, under <em>marks</em>. The server keeps the ids of up to 1,000 removed entries, so your other devices remove them too.</p>
+
+<h3 id="lyric-words">Lyric words from MCP tools</h3>
+
+<p>BeatScript sings lyrics from a public list of pronunciations. To help that list grow, the server records some words from the lyrics of public programs sent to four MCP tools: share, render, record and generate. No other tool records words.</p>
+
+<p>Two kinds of word are recorded: a word written with its own pronunciation (<code>jingle=/j ii ng g uh l/</code>), and a word the list doesn't have, with the pronunciation the built-in rules give it.</p>
+
+<p>For each one the server keeps the word, its pronunciation, which of the two kinds it is, the program's CID and the time. It doesn't keep the program's text, your identity, your token or your IP address with it. If the program itself is stored, its CID leads to it.</p>
+
+<p>Nothing is recorded from a program that is marked private, says <code>use restricted</code> or uses samples, or from a private push to a phone.</p>
+
+<p>The words are public: anyone can read up to 50 of them at a time through the list_examples tool, and a person may add one to the public (CC0) list. They have no expiry date. To have a word removed, email <a href="mailto:myork@stackdump.com">myork@stackdump.com</a> with the word, or with the program's CID. It is taken out by hand. A word already added to the published list stays in the copies others have made.</p>
+
 <h3 id="android-beta">Android beta sign-up</h3>
 
 <p>While the Android beta sign-up is open, using it stores the email address you give (the Google account on your Android phone), the name if you add one, the time, and a status: pending, added or removed. You ticked a box to agree to this.</p>
@@ -236,6 +264,8 @@
 <tr><td>MCP token hashes</td><td>Until you revoke them, or ask for your data to be deleted</td></tr>
 <tr><td>Paired-device records</td><td>Until you unpair, or ask for your data to be deleted</td></tr>
 <tr><td>What a paired phone last reported</td><td>In memory only, while the phone is connected (about 10 minutes after it last reports)</td></tr>
+<tr><td>Drafts and marks on your account</td><td>Until you remove them, or ask for your data to be deleted. The oldest go first past 40 drafts and 500 marks.</td></tr>
+<tr><td>Lyric words from MCP tools (word, pronunciation, CID, time)</td><td>No expiry. Removed by hand on request.</td></tr>
 <tr><td>Public programs (by CID)</td><td>Indefinitely: they are public, content-addressed and CC0 by default, so links keep working</td></tr>
 <tr><td>Anything on your phone or in your browser</td><td>Until you delete it, clear the app's or site's data, or uninstall</td></tr>
 </tbody>
