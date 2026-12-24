@@ -260,7 +260,7 @@ struct Sections<'a> {
     tempo: &'a Tempo,
     /// The tempo fader's moves not handed out yet, in beat order (a stable sort: the desktop's order on a tie).
     fader: std::collections::VecDeque<ArrangeEvent>,
-    /// The next section to emit events for (>= 1).
+    /// The next section to emit events for (>= 1). `pending` holds one section's moves, in the order of their beats.
     k: usize,
     pending: std::collections::VecDeque<ArrangeEvent>,
     /// The parts' `kit=` / `sound=` (deck, role, option) of each `Load` in `pending`, in the same order: the page sets them once the
@@ -302,14 +302,16 @@ impl<'a> Sections<'a> {
             let prev = self.sets[k - 1].1;
             let net_tempo = self.tempo.curve.as_ref().and_then(|cv| cv.net_tempo(k));
             let (load, bpm) = (f64::from(start) * 4.0 - 2.0, self.tempo.bpm_at(f64::from(start) * 4.0));
+            // every load first, then the decks that come in: `drive` stops at the first move that is not due, so a deck's start put
+            // between the loads kept the next deck's load waiting past the bar line it was for (a bar late, from there on)
             for (d, ir) in nets.iter() {
                 let src = DeckSource::RawNets(djhost::beatscript_tempo::envelope(ir, net_tempo));
                 self.pending.push_back(ArrangeEvent { at: load, bpm: self.tempo.bpm_at(load), op: ArrangeOp::Deck(DeckAction::Load { deck: d.name().to_string(), source: src }), via: "btw".into(), text: format!("section at bar {start}: deck {}", d.name()) });
                 self.sounds.push_back(sounds_of(d, ir));
-                // (on the section's bar line, as djhost::beatscript_render's: a deck that is not playing starts its net when it plays)
-                if !prev.contains_key(d) {
-                    self.pending.push_back(ArrangeEvent { at: f64::from(start) * 4.0, bpm, op: ArrangeOp::Deck(DeckAction::Play { deck: d.name().to_string(), on: true }), via: "btw".into(), text: format!("deck {} in", d.name()) });
-                }
+            }
+            // (on the section's bar line, as djhost::beatscript_render's: a deck that is not playing starts its net when it plays)
+            for d in nets.keys().filter(|d| !prev.contains_key(d)) {
+                self.pending.push_back(ArrangeEvent { at: f64::from(start) * 4.0, bpm, op: ArrangeOp::Deck(DeckAction::Play { deck: d.name().to_string(), on: true }), via: "btw".into(), text: format!("deck {} in", d.name()) });
             }
             for d in prev.keys() {
                 if !nets.contains_key(d) {
@@ -349,6 +351,17 @@ impl<'a> Sections<'a> {
 /// A deck's parts' `kit=` / `sound=` as the runtime hands them to the page (`{op:'sound', deck, role, option}`).
 fn sounds_of(d: &Deck, ir: &DeckIr) -> Vec<(String, String, String)> {
     ir.sounds().into_iter().map(|(role, opt)| (d.name().to_string(), role, opt)).collect()
+}
+
+/// Every move `Sections` hands to the engine (its beat and what it is), in the order it hands them over: for the test that holds
+/// it to the beats' order, which [`full_arrangement`] cannot see (`Arrangement::new` sorts).
+#[doc(hidden)]
+#[allow(dead_code)] // the tests
+pub fn section_moves(c: &Compiled) -> Vec<(f64, String)> {
+    let bars = if c.arranged { c.song_bars().unwrap_or(16) } else { 16 };
+    let tempo = Tempo::of(c, bars);
+    let mut s = Sections::new(c, bars, &tempo);
+    std::iter::from_fn(|| s.next()).map(|e| (e.at, e.text)).collect()
 }
 
 /// The whole arrangement `Sections` makes, as `djhost::beatscript_render::arrangement` would (for the test that
