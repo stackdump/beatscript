@@ -13,6 +13,8 @@
   that render, matrix-130 and rag-rondo among them), so the render version moves to `r6` / `r6rs`.
 - Tests: crates/beatscript-cli/tests/section_grid.rs (`a_deck_that_comes_in_does_not_hold_the_other_back`, `the_sections_moves_are_in_order`:
   the test that pinned the order to the desktop's sorted both first).
+  site/test/parity/render-parity.sh: matrix-130's page and render go from 1.88 LU / 6.7 dB apart in the worst bar to 0.46 / 2.9, so its own
+  bounds are gone from render-ceilings.json.
 
 ### beatscript.app: decks, sections and tempos land on the bar line, and Play right after Stop plays (2026-12-23)
 The page's engine (the editor's live source, the page's own render, the radio, the player and the embeds). No syntax, canonical text,

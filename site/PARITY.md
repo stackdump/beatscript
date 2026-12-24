@@ -104,7 +104,9 @@ examples above held to 1 LU and 3 dB a bar and 0.5 LU a song, with the known gap
    page's net installer (`Dj::begin_install` / `install_step`) against the render's `Load` hand-over in djrust.
    **Most of it is gone since 2026-12-23**, when the page's decks began to start, stop and be counted on the bar line (deck-clock.js,
    djlive's bar count). The worst bar, before and after: matrix-130 99 LU / 28.9 dB to 1.88 / 6.7 (its outro ends with the render's),
-   markers-demo 2.61 / 5.3 to 0.15 / 1.7. hand-dubstep-140-v4 is now at 0.58 / 2.5. trance-138, arrange-mutations and perform-moves were not measured again.
+   markers-demo 2.61 / 5.3 to 0.15 / 1.7. hand-dubstep-140-v4 is now at 0.58 / 2.5. **matrix-130 is at 0.46 / 2.9 since 2026-12-24**, inside
+   the common bounds, and has none of its own any more: the rest was the render's, which held deck B back a bar where deck A came in
+   over it (`Sections::fill`, beatscript-cli). trance-138, arrange-mutations and perform-moves were not measured again.
 2. **Tempo curves and a section's own tempo**: fixed on both sides. The render follows the program's tempo map (2026-12-21), and the page
    plays a section's tempo from its bar line and a ramp as it goes (2026-12-23: `site/test/playback-browser.mjs`). The rows below that
    name `tempo.beatscript` were measured before both.
