@@ -56,6 +56,13 @@ pub fn allowed(flag: Option<&str>, addr: &str, public_url: &str) -> Result<bool,
     Ok(true)
 }
 
+/// What an answer with no diagnostics of its own (share, render, listen) says of a program that speaks: the same warning, as text.
+pub fn said(text: &str) -> Option<String> {
+    let mut v = serde_json::json!({"diagnostics": []});
+    note(text, &mut v);
+    v["diagnostics"][0]["message"].as_str().map(str::to_string)
+}
+
 /// Add the warning to a check report (beatscript-api's JSON) of a program that has spoken samples, at the first of them.
 pub fn note(text: &str, report: &mut Value) {
     if ON.load(Ordering::Relaxed) || !text.contains("say") {

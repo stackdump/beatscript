@@ -195,6 +195,9 @@ impl Tools {
         };
         let mut v: Value = serde_json::from_str(&v.js_stringified()).map_err(|e| Fail::new(500, "internal", e.to_string()))?;
         v["license"] = json!("CC0-1.0");
+        if let Some(n) = crate::spoken::said(text) {
+            v["spoken_note"] = json!(n);
+        }
         if !pcid.is_empty() {
             l.keep(key, v.clone());
         }

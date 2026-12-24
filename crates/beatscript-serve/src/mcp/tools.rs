@@ -1807,6 +1807,9 @@ impl Tools {
             "note": "jsonld_url is the program as linked data (its @context is the context URL). url is the self-sealing link (the program is in the link; opening it checks the CID). Post social_url where a link preview is wanted.",
             "lexicon": self.harvest(&text, Some(&chk)),
         });
+        if let Some(n) = crate::spoken::said(&text) {
+            out["spoken_note"] = json!(n);
+        }
         // a program with references (a template, a gen call, a seed, a borrowed section): the CID of the program written out, which
         // a signed-in share stores beside it (expanded_url)
         let expanded = chk["expanded_cid"].as_str().filter(|x| Some(*x) != rep["cid"].as_str() && !x.is_empty()).map(str::to_string);
@@ -1959,6 +1962,7 @@ impl Tools {
         let stream = format!("{}/api/render/{cid}?format={format}&v={v}", self.public);
         let status = format!("{}/api/render/{cid}/status", self.public);
         // RenderInfo checks unbilled (Go: programReport, cached by CID)
+        let spoken = self.stored(&cid).and_then(|(t, ..)| crate::spoken::said(&t));
         let secs = self.stored(&cid).and_then(|(t, ..)| self.eng.check("", &t).ok()).and_then(|r| Rep(&r).seconds()).unwrap_or(0.0);
         let sv = if secs > 0.0 {
             gojson::num(secs)
@@ -1980,7 +1984,11 @@ impl Tools {
                 note += " This program does not end by itself, so it is cut at the server's bar limit; add `end at bar N` for a length of your own.";
             }
         }
-        Ok(sorted(json!({"cid": cid, "format": format, "stream_url": stream, "status_url": status, "license": "CC0-1.0", "seconds": sv, "lexicon": lexicon, "note": note})))
+        let mut out = json!({"cid": cid, "format": format, "stream_url": stream, "status_url": status, "license": "CC0-1.0", "seconds": sv, "lexicon": lexicon, "note": note});
+        if let Some(n) = spoken {
+            out["spoken_note"] = json!(n);
+        }
+        Ok(sorted(out))
     }
 
     fn record_tool(&self, c: &Caller, a: Args) -> R {

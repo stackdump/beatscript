@@ -24,7 +24,7 @@ generate, render, record and share also record a public program's lyric words fo
 nothing. What is kept: [the lexicon harvest](https://github.com/stackdump/beatscript/blob/main/docs/beatscript/lexicon-harvest.md).
 
 Spoken samples (`sample NAME from say "..."`) are local only: beatscript.app and its tools make no sound for them, the rest of the
-program plays, and check says so in a warning. The formant voice (`deck B: sing "hands up" on melody`) plays everywhere.
+program plays, and check says so in a warning (share, render and listen in `spoken_note`). The formant voice (`deck B: sing "hands up" on melody`) plays everywhere.
 
 ## artifact
 
