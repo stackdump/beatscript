@@ -460,7 +460,7 @@ dependencies = [
 
 [[package]]
 name = "beatscript-api"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "djengine",
@@ -472,7 +472,7 @@ dependencies = [
 
 [[package]]
 name = "beatscript-blocks"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "beatscript-api",
  "console_error_panic_hook",
@@ -486,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "beatscript-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "beatscript-api",
  "beatscript-speech",
@@ -498,7 +498,7 @@ dependencies = [
 
 [[package]]
 name = "beatscript-round"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "beatscript-api",
  "djengine",
@@ -508,7 +508,7 @@ dependencies = [
 
 [[package]]
 name = "beatscript-seal"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305",
@@ -523,7 +523,7 @@ dependencies = [
 
 [[package]]
 name = "beatscript-serve"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
@@ -568,7 +568,7 @@ dependencies = [
 
 [[package]]
 name = "beatscript-speech"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "djlive",
  "ptts",
@@ -578,7 +578,7 @@ dependencies = [
 
 [[package]]
 name = "beatscriptls"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "beatscript-api",
  "djengine",
@@ -1528,7 +1528,7 @@ dependencies = [
 
 [[package]]
 name = "djengine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "djrust",
  "libm",
@@ -1539,7 +1539,7 @@ dependencies = [
 
 [[package]]
 name = "djhost"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "beat-this",
@@ -1558,7 +1558,7 @@ dependencies = [
 
 [[package]]
 name = "djlive"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "djengine",
  "miniz_oxide 0.8.9",
@@ -1598,7 +1598,7 @@ dependencies = [
 
 [[package]]
 name = "djweb"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "beatscript-api",
  "beatscriptls",

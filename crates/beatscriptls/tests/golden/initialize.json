@@ -24,6 +24,6 @@
       "codeLensProvider": {"resolveProvider":false},
       "executeCommandProvider": {"commands":["beatscript.expand.toggle","beatscript.expand.copy","beatscript.eject"]}
     },
-    "serverInfo": {"name":"beatscriptls","version":"0.1.0"}
+    "serverInfo": {"name":"beatscriptls","version":"0.2.0"}
   }
 }

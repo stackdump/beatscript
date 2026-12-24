@@ -1354,7 +1354,12 @@ fn program_page(d: &mut PageData, p: &Prog, origin: &str, req_packed: &str) {
     d.image = img + ".png";
     d.alt = lex::clean_text(&format!("Share card for {name}: code from the program over its section timeline; {}", parts[1..].join(", ")), 240);
     let pk = if p.packed.is_empty() { pack(&p.canonical) } else { p.packed.clone() };
-    d.url = format!("{origin}/#{}.{pk}", p.cid);
+    // canonical and og:url: the address of this page, never the `/#` link. A crawler drops the fragment, reads `/` and
+    // unfurls the home page's card instead of the program's (LinkedIn, 2026-12-24).
+    d.url = format!("{origin}/c/{}", p.cid);
+    if !p.known && !req_packed.is_empty() {
+        d.url += &format!(".{req_packed}");
+    }
     d.open = format!("/#{}.{pk}", p.cid);
 }
 
@@ -2220,6 +2225,41 @@ mod tests {
         // the published v1 context is untouched: the new terms are only in the local one
         let v1: Value = serde_json::from_str(include_str!("public/btw-context-v1.jsonld")).unwrap();
         assert!(v1["@context"].get("usageInfo").is_none() && v1["@context"].get("isBasedOn").is_none());
+    }
+
+    /// canonical and og:url name a page a crawler can fetch: a `/#` link loses its fragment and unfurls as the home page.
+    #[test]
+    fn a_card_pages_url_has_no_fragment() {
+        let text = "#! beatscript 2\ntempo 128\nkey am\ndeck A: kick x ~ x ~\n";
+        let cid = djlive::compile::program_cid(text);
+        let page = |known: bool, packed: &str| {
+            let p = Prog { canonical: text.into(), known, report: Some(Arc::new(Report { ok: true, cid: cid.clone(), ..Report::default() })), ..Prog::bare(&cid, St::Ok) };
+            let mut d = PageData {
+                title: String::new(),
+                desc: String::new(),
+                url: String::new(),
+                image: String::new(),
+                alt: String::new(),
+                open: String::new(),
+                og_type: "music.song",
+                no_index: false,
+                ld: None,
+                view: None,
+                alternates: None,
+                player: None,
+                width: 1200,
+                height: 630,
+            };
+            program_page(&mut d, &p, "https://beatscript.app", packed);
+            assert!(d.open.starts_with(&format!("/#{cid}.")), "a person still goes to the editor: {}", d.open);
+            page_html(&d)
+        };
+        let pk = pack(text);
+        for (known, packed, want) in [(true, "", format!("https://beatscript.app/c/{cid}")), (true, pk.as_str(), format!("https://beatscript.app/c/{cid}")), (false, pk.as_str(), format!("https://beatscript.app/c/{cid}.{pk}"))] {
+            let html = page(known, packed);
+            assert!(html.contains(&format!("<link rel=\"canonical\" href=\"{want}\">")), "{want}");
+            assert!(html.contains(&format!("<meta property=\"og:url\" content=\"{want}\">")), "{want}");
+        }
     }
 
     /// A program's JSON-LD, BeatScript 1 or 2, names the BeatScript context, its IRI under beatscript.app/p/, its types in the
