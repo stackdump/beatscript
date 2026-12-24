@@ -1884,8 +1884,9 @@ form writes both params (`seed=1 voice=easton` by default). `row: clip NAME` pla
 add a step pattern after the name (`row: clip hey x ~ x x crop=0..1`): each hit starts the clip again. `crop=` counts beats of
 the clip at the program's tempo; `route=vocoder` makes it the vocoder's modulator (not heard dry). It lowers to `speech
 {action: play, sample, text, voice, seed, crop?, gain?, fade?, bars?, route?}` and `speech {action: stop, sample}`. A spoken sample
-is no asset. The browser plays it dry (the voice model loads only for a program that speaks, once, and every browser makes the
-same clip); the offline render plays it when built with the `speech` feature, the vocoder route too; the booth does not yet.
+is no asset. **Local only**: beatscript.app makes no sound for it, `check` says so, and the rest of the program plays; the offline render plays it
+when built with the `speech` feature, the vocoder route too, and so does a site of your own started with `-local-speech` (dry); the
+booth does not. `sing "hands up" on melody`, the formant voice, plays everywhere.
 
 ### Part mute: `deck A: mute|unmute|solo ROLE`
 

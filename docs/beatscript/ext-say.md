@@ -1,5 +1,11 @@
 # `say`: spoken samples
 
+**Local only (2026-12-23).** beatscript.app makes no sound for a spoken sample: its page loads no speech model, its server serves none,
+and no MCP tool makes or plays one. A program with one still checks (with a warning), keeps its CID, and plays the rest. The clips are
+made on your own machine: the offline render built with the `speech` feature, or a site you run yourself with `-local-speech`
+("On a site of your own"). For a vocal that plays everywhere, use the formant voice: `deck B: sing "hands up" on melody`
+([ext-sing.md](ext-sing.md)).
+
 *Module `crates/djlive/src/say.rs` (the language: voices, defaults, checks), `crates/djlive/src/compile.rs` (`speech_effect`);
 the host's half in `crates/beatscript-speech` (the model, the cache) and `crates/beatscript-cli/src/speech.rs` (the offline
 render), the page's half in `site/web/js/speech.js`, `speech-worker.js` and `speech-voices.js`. Example:
@@ -89,11 +95,23 @@ lists the program's spoken samples, checked, so a host can make every clip befor
   (its recipe, the PCM's SHA-256, the CPU that made it). The key is the SHA-256 of the recipe: runtime and patch, model
   revision and weights hash, quantization, voice file hash, language, temperature 0.3, seed, decode mode, threads, rate,
   text (`beatscript speech key "hands up" voice=easton` prints both). A cached clip whose PCM is not its sidecar's is remade.
-- **Hosts**: the browser (below) plays spoken clips dry. The offline render (`beatscript render`, built with
+- **Hosts**: beatscript.app plays none. A site you run yourself (below) plays them dry. The offline render (`beatscript render`, built with
   `--features speech`) plays them too, with the vocoder route: two engine input strips, `speech` (heard) and `speech-vox`
   (muted; the vocoder taps it), fed from timelines laid out before the first block. The booth does not yet; see "Not done".
 
-## In the browser
+## On a site of your own
+
+The page can make the clips in the browser, from a server on the same machine that was told to:
+
+```text
+scripts/fetch-speech-web.sh site/web/speech        # the runtime, the model and the voices, about 75 MB
+beatscript-serve -local-speech -addr 127.0.0.1:18098 -public-url http://localhost:18098 -web site/web
+```
+
+`-local-speech` is off by default, is read from the command line only (not from the environment), and the server refuses to start with
+it unless both `-addr` and `-public-url` are this machine. It answers `/speech/` only to a localhost address. The deploy fetches no
+speech file and never passes the flag (`scripts/check-public-build.sh`), and the page asks for one only when it is itself open on
+localhost. Then:
 
 - **Only a program that speaks pays for it.** The page looks for `from say "` in the text; a program without it loads no
   module, starts no worker, fetches nothing and waits for nothing.
@@ -101,7 +119,7 @@ lists the program's spoken samples, checked, so a host can make every clip befor
   (`beatscript_speech`), then `js/speech-worker.js` (a Worker) makes the missing ones and hands them to the engine's worklet,
   where `js/speech-voices.js` plays each `speech` call on the leading deck's grid: one hit at the line's start, or a hit on
   every hit of its pattern, cropped, with its gain and fade (the offline render's layout, on a live clock).
-- **The model loads once.** The runtime (5.1 MB), the model (64.5 MB) and the voices (256 KB each) come from this site, at
+- **The model loads once.** The runtime (5.1 MB), the model (64.5 MB) and the voices (256 KB each) come from the local server, at
   `/speech/` (`scripts/fetch-speech-web.sh` puts them there at their pins; `beatscript-serve` streams them, immutable), each
   checked against its SHA-256, and are kept in the browser (Cache API), as is every clip. The banner shows the download and
   the clips being spoken, with "Play without them".
@@ -132,7 +150,7 @@ Relaxed SIMD, on the CPU, gave bit-identical PCM for 9 clips (3 voices, 3 phrase
 147 (V8), Playwright WebKit 26.4 (JavaScriptCore) and Firefox 161 (SpiderMonkey) on x86_64, and Node 23 on arm64 (Apple M4
 Pro). WebAssembly fixes its float arithmetic; nothing in that build reads the CPU's own SIMD width or a thread's timing.
 
-**So the clip a program means on the web is the WebAssembly build's**, and every browser makes the same one: the page
+**So the clip a program means in a browser is the WebAssembly build's**, and every browser makes the same one: the page
 synthesizes, and the clip's key (`speech-worker.js` `recipe`) names that runtime. No server makes clips. The native render's
 clips are drafts of the same words (another take per CPU architecture). The Relaxed-SIMD, threaded and WebGPU builds would
 add takes, one per hardware: the page never loads them.
@@ -146,8 +164,7 @@ then come from the cache. A clip is about 1.4 to 2.2 s, 135 to 210 KB as float W
 ## Not done
 
 - The booth (djapp) does not play `speech` calls yet: the same two input strips and a feed from the host's clip cache.
-- The server's render (`/api/render`, the MCP `render`) leaves spoken samples out and says so in its notes (`beatscript-serve`
-  builds without the `speech` feature). To give it the canonical take it would run the same WebAssembly build.
+- The server's render (`/api/render`, the MCP `render`) leaves spoken samples out, on purpose, and says so.
 - The vocoder route in the browser (an engine input strip fed from the worklet).
 - `beatscript export` (stems) leaves spoken clips out.
 - Android: assessed only. ptts builds for Android (the upstream repo has an Android TTS engine); its CPU is ARM, so a phone
@@ -158,4 +175,4 @@ then come from the cache. A clip is about 1.4 to 2.2 s, 135 to 210 KB as float W
 The program text keeps its own licence (CC0 by default). A spoken clip is the output of Phonon 31M (Apache-2.0) speaking in
 one of Gradium's published voices (Apache-2.0); the page says so the first time a program speaks, and the clips are not
 marked CC0. No voice is cloned: the page's runtime has no encoder, and only the 37 published voices can be named. The
-third-party notices are served beside the files (`/speech/NOTICE.md`, the runtime's `THIRD_PARTY_LICENSES.md`).
+third-party notices are fetched beside the files (`/speech/NOTICE.md`, the runtime's `THIRD_PARTY_LICENSES.md`).

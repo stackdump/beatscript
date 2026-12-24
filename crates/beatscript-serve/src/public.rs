@@ -212,7 +212,9 @@ impl Checker {
     pub async fn check_with(&self, owner: &str, text: &str, expand: bool) -> Result<Value, ApiError> {
         let t = text.to_string();
         let out = self.run(owner, "check", text.len(), move || beatscript_api::check_json_with(&t, expand)).await?;
-        Ok(shape_check(&Self::parse(&out, "check")?))
+        let mut v = Self::parse(&out, "check")?;
+        crate::spoken::note(text, &mut v);
+        Ok(shape_check(&v))
     }
 
     /// `Checker.Fmt`: the `api.FmtReport`.

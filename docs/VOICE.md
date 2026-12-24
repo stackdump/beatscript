@@ -376,7 +376,8 @@ in the lyrics pipeline must allow that, with no voice cloning and no likeness ri
 Spoken samples (`sample NAME from say "hands up" voice=easton`, docs/beatscript/ext-say.md) are a separate path from the sung
 voice: a speech model (Phonon 31M by Gradium, Apache-2.0 weights and voices, fetched on demand, never bundled) makes a short
 clip from text ahead of playback, cached by a hash of everything that makes it, and the program places the clip with `row: clip`
-like a file. It has no phoneme input and no word timing, so it does not sing; `sing` keeps the formant voice.
+like a file. It has no phoneme input and no word timing, so it does not sing; `sing` keeps the formant voice. It is local only:
+beatscript.app neither serves the model nor plays a spoken sample.
 
 ### Not built: Kokoro as an optional extra
 

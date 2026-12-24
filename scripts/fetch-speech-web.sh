@@ -12,7 +12,9 @@
 #
 #   scripts/fetch-speech-web.sh [DIR]      idempotent: a file already there with its pinned hash is kept
 #
-# Nothing of it is in the repo: deploy/deploy.sh runs this on the serving host, and beatscript-serve streams DIR at /speech/.
+# For a site on your own machine only (docs/beatscript/ext-say.md, "On your own machine"): beatscript-serve streams DIR at /speech/ when it
+# is started with -local-speech, and answers 404 there otherwise. Nothing of it is in the repo, and no deploy runs this
+# (scripts/check-public-build.sh holds deploy/ to that).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dir=${1:-site/web/speech}

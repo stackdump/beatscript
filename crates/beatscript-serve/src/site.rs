@@ -509,7 +509,8 @@ impl Static {
         if p == "/" || p == "/p" {
             p = "/index.html".into();
         }
-        if p.split('/').any(|s| s.starts_with('.')) {
+        // (the speech model's files are never the static site's, however the path is written: main.rs `handle_speech` decides)
+        if p.split('/').any(|s| s.starts_with('.')) || p == "/speech" || p.starts_with("/speech/") {
             return not_found();
         }
         let Some(root) = &self.root else { return not_found() };

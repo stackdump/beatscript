@@ -3,6 +3,9 @@
  * `sample NAME from say "words"` has its clips made before it plays, by Phonon 31M in a Worker (speech-worker.js), and handed
  * to the engine's worklet, which plays them on the grid (speech-voices.js).
  *
+ * Local only: app.js loads this module on a page opened from this machine whose server was started with `-local-speech`
+ * (App.localSpeechOn), and never on a public site.
+ *
  * The rules:
  * - A program without `from say` costs nothing: no worker, no request, no wait (`mentions` is a regex on the text).
  * - The model (64.5 MB) loads only for a program that speaks, with its progress shown; it and every clip are kept by the

@@ -191,7 +191,11 @@ impl Engine {
     pub fn check_with(&self, owner: &str, text: &str, expand: bool) -> Result<Value, ApiError> {
         match &self.checker {
             Some(c) => self.block(c.check_with(owner, text, expand)),
-            None => Ok(go_check_report(&serde_json::from_str(&beatscript_api::check_json_with(text, expand)).unwrap_or(Value::Null))),
+            None => {
+                let mut v = serde_json::from_str(&beatscript_api::check_json_with(text, expand)).unwrap_or(Value::Null);
+                crate::spoken::note(text, &mut v);
+                Ok(go_check_report(&v))
+            }
         }
     }
 
