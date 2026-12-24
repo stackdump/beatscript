@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+### Deck A coming in over deck B no longer holds deck B back a bar in a render (2026-12-24)
+- **`beatscript render`, `listen`, the exports and the server's renders**: where a section brings deck A in while deck B plays on, deck B
+  played the section before for a bar more, and its own from its second bar, to the end of the section. Deck B coming in over deck A
+  was right, and so were the page (2026-12-23, below), the desktop's render and the booth: the render agrees with them now.
+- Cause: the render takes the sections' moves one at a time and stops at the first that is not due. Deck A's start (on the bar line)
+  was put before deck B's load (half a bar ahead of it), so the load waited for the line it should have been ready for.
+- No syntax, canonical text, net or CID changes. **A program with such a section sounds different from before** (7 of the repo's 162
+  that render, matrix-130 and rag-rondo among them), so the render version moves to `r6` / `r6rs`.
+- Tests: crates/beatscript-cli/tests/section_grid.rs (`a_deck_that_comes_in_does_not_hold_the_other_back`, `the_sections_moves_are_in_order`:
+  the test that pinned the order to the desktop's sorted both first).
+
 ### beatscript.app: decks, sections and tempos land on the bar line, and Play right after Stop plays (2026-12-23)
 The page's engine (the editor's live source, the page's own render, the radio, the player and the embeds). No syntax, canonical text,
 net or CID changes, and the server's render is as it was. **A program sounds different on the page where one of these was heard.**

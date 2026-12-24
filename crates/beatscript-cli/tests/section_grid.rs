@@ -157,3 +157,41 @@ fn a_shift_carries_the_last_sixteenth_over_the_bar_line() {
     assert_eq!(steps, want, "step 1 of every bar");
     assert!(hits.iter().all(|(_, ms)| ms.abs() <= TOL_MS), "{hits:?}");
 }
+
+/// Two 4-bar sections, one deck in the first and both in the second: the kicks each bar has, heard on the grid. The deck that
+/// was there plays one kick a bar, then four; the one that comes in plays with its first.
+fn kicks_when_a_deck_comes_in(there: char, comes_in: char) -> Vec<usize> {
+    let text = format!(
+        "#! beatscript 2\ntempo {BPM}\nsection one 4 bars {{\n  deck {there}: kick x ~ ~ ~\n}}\nsection two 4 bars {{\n  deck {there}: kick x x x x\n  deck {comes_in}: kick x ~ ~ ~\n}}\narrange {{ one two }} end\n"
+    );
+    let mut per_bar = vec![0usize; 8];
+    for (k, ms) in on_grid(&onsets(&render(&text))) {
+        assert!(ms.abs() <= TOL_MS, "deck {comes_in} in: bar {} step {} {ms:+.1} ms", k / 16, k % 16);
+        per_bar[(k / 16) as usize] += 1;
+    }
+    per_bar
+}
+
+/// A deck that comes in mid-song does not hold the other one back (daily loop, 2026-12-23): deck A coming in over deck B, deck B
+/// played section one for a fifth bar and section two from its second bar, since B's load waited behind A's start. Either way
+/// round, each section plays its own bars.
+#[test]
+fn a_deck_that_comes_in_does_not_hold_the_other_back() {
+    assert_eq!(kicks_when_a_deck_comes_in('A', 'B'), [1, 1, 1, 1, 4, 4, 4, 4], "deck B in over deck A");
+    assert_eq!(kicks_when_a_deck_comes_in('B', 'A'), [1, 1, 1, 1, 4, 4, 4, 4], "deck A in over deck B");
+}
+
+/// The sections' moves come to the engine in the order of their beats (the render hands them over one at a time and stops at
+/// the first that is not due, so one out of order keeps those behind it waiting): decks in, out and both, with a tempo curve too.
+#[test]
+fn the_sections_moves_are_in_order() {
+    let (a, b) = ("  deck A: kick x x x x\n", "  deck B: bass c2 ~ c2 ~\n");
+    let ab = format!("{a}{b}");
+    for tempo in ["tempo 120\n", "tempo 120 -> 132 over 6 bars\n"] {
+        let secs: String = [b, ab.as_str(), a, ab.as_str(), b, a].iter().enumerate().map(|(i, s)| format!("section s{i} 2 bars {{\n{s}}}\n")).collect();
+        let c = render::check_text(&format!("#! beatscript 2\n{tempo}{secs}arrange {{ s0 s1 s2 s3 s4 s5 }} end\n")).unwrap_or_else(|e| panic!("{}", e.message));
+        let at = render::section_moves(&c);
+        assert!(at.len() > 12, "{at:?}");
+        assert!(at.windows(2).all(|w| w[0].0 <= w[1].0), "out of order: {at:?}");
+    }
+}
