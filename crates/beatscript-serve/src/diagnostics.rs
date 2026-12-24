@@ -1,6 +1,6 @@
 //! The diagnostics log (roadmap 6659), first slice: **the lexicon harvest** (6665, 6666; docs/beatscript/lexicon-harvest.md).
 //!
-//! The BeatScript MCP tools that check a program hand the lyric pairs of what they checked here, as a side effect: every
+//! The BeatScript MCP tools that store or share a program (`mcp::tools::HARVEST_TOOLS`) hand its lyric pairs here: every
 //! annotated escape (`jingle=/j ii ng g uh l/`, a strong signal: someone wrote the pronunciation down) and every word no
 //! lexicon knows with the rules' pronunciation (a weak one), from `djengine::vocal::lexicon::lyric_pairs`. The harvest
 //! keeps, per word, each pronunciation it was given: its source, how many programs gave it, when it was first and last
@@ -17,7 +17,7 @@
 //!
 //! `{"kind":"lexicon_pair","t":1795372800,"word":"jingle","phones":"j ii ng g uh l","source":"annotated","cid":"z4EB…"}`
 //!
-//! The same program checked again adds nothing (its sightings are already there), so `count` is the number of distinct
+//! The same program sent again adds nothing (its sightings are already there), so `count` is the number of distinct
 //! programs and the file grows only with new programs. `kind` leaves room for the rest of 6659's records in the same log.
 //! The aggregate is rebuilt from the file at start.
 

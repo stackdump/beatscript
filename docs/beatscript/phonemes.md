@@ -38,8 +38,8 @@ right after it and runs to the next `/`, so a break can sit beside an escape and
 **An annotated escape keeps the word:** `word=/phonemes/` (`jingle=/j ii ng g uh l/`) sings the escape exactly as the
 plain escape does, and keeps the word written beside it, so the program still says what was sung. The word is the escape's label:
 it is not sung, and `check` does not report it as a word the lexicon lacks. It is letters and apostrophes touching the `=`
-(`road =/r oh d/`, with a space, is the word `road` and then an escape, both sung, as before). BeatScript's tools collect these
-pairs to grow the lexicon ([lexicon-harvest.md](lexicon-harvest.md)), so prefer `word=/…/` to a bare escape when the escape spells a
+(`road =/r oh d/`, with a space, is the word `road` and then an escape, both sung, as before). The tools that store or share a
+program collect these pairs to grow the lexicon ([lexicon-harvest.md](lexicon-harvest.md)), so prefer `word=/…/` to a bare escape when the escape spells a
 word.
 
 | written | sung as |

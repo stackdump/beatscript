@@ -32,24 +32,30 @@ program) sighting:
 {"kind":"lexicon_pair","t":1795372800,"word":"jingle","phones":"j ii ng g uh l","source":"annotated","cid":"z4EBG9j…"}
 ```
 
-The same program checked again adds nothing, so a count is a count of programs, and the file grows only with new
+The same program sent again adds nothing, so a count is a count of programs, and the file grows only with new
 programs. `kind` leaves room for the rest of 6659's diagnostics (warnings, errors) in the same log. The server rebuilds the
 counts from the file when it starts. Bounds: 40 characters a word, 64 pairs a program, 50,000 words.
 
-## As a side effect of the MCP tools
+## From the tools that store or share a program
 
-Every BeatScript MCP tool that checks a program records its pairs, with no flag and no extra call: `check`, `eval`,
-`load`, `listen`, `render`, `share`, `queue` (each item added), `genre_template` and `generate`. `push_private` records
-nothing. Each of those answers carries a short `lexicon` field, `{"harvested": 1, "new": 1}`: the pairs taken from this
-program, and how many of them (a word, a pronunciation and a source) no program had given before. The tools' descriptions
-end with the same words, from one constant (`mcp::text::LEXICON_DESC`; a test holds this page to it):
+Four MCP tools record a program's pairs, with no flag: `share`, `render`, `record` and `generate`. Each of those answers carries a
+short `lexicon` field, `{"harvested": 1, "new": 1}`: the pairs taken from this program, and how many of them (a word, a
+pronunciation and a source) no program had given before. The descriptions of the four end with the same words, from one constant
+(`mcp::text::LEXICON_DESC`; a test holds this page to it):
 
-> Lexicon harvest, a side effect with no flag: when the program checks and may be kept (no samples or loops, no `use restricted`, public visibility; push_private records nothing), the (word, phonemes) pairs of its lyrics are recorded to grow the CC0 lexicon: each annotated escape word=/phonemes/ (jingle=/j ii ng g uh l/ sings the escape and keeps the word) and each word no lexicon knows, with the rules' pronunciation. Only the word, its phonemes and the program's CID are kept, never the text. The answer's lexicon is {harvested, new}: the pairs taken from this program, and how many no program had given before. When check says a word is not in the lexicon and it sounds wrong, write it as word=/phonemes/.
+> Lyric words are recorded, to grow the public CC0 pronunciation lexicon: from a public program that checks, each word spelled out as word=/phonemes/ and each word no lexicon knows, with its phonemes and the program's CID. Not the program's text, and nothing about the caller. lexicon in the answer counts them, {harvested, new}.
+
+The other tools record nothing, so `check`, `listen` and `genre_template` are read-only as their hints say, and `eval`, `load` and
+`queue` leave no word behind (until 2026-12-23 all of them recorded). A signed-in `share`, `render`, `record` and `generate` store
+the program itself; a `share` that is not signed in stores no program and still records its words.
+
+**What that costs.** Of the 28 words the live harvest held on 2026-12-23, 17 had a stored program and 11 came only from programs
+nobody had stored. Such a word is recorded when its track is shared or rendered.
 
 The lyrics are read from the program's tokens (`djlive::sing::lyrics`: each `sing "..."` and `lyrics="..."`); a
-phrasebook line (`sing @id`) is the phrasebook's, already in phonemes, and gives nothing. A tool that loads a stored
-program or a link (`load`, `render` by CID, `queue`, `genre_template`, `generate`) checks it again for the gate, unbilled,
-and only when it has a pair to record. `record` renders through `render`, so it harvests too, without the field.
+phrasebook line (`sing @id`) is the phrasebook's, already in phonemes, and gives nothing. A tool given a stored
+program (`render` or `record` by CID) or that writes one (`generate`) checks it again for the gate, unbilled, and only when it has a
+pair to record.
 
 ## Review: read-only, and the weekly proposal
 

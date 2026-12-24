@@ -1,5 +1,5 @@
 {
-  "about": "project-datum 6679: every shipped feature is reachable and described through MCP. One row per feature: `say` is text its tool's description or input schema must contain (tools/list, one source with the docs), `calls` are real tools/call requests and what their answers must carry. Run by mcp::tools::exposure (cargo test -p beatscript-serve, the real Tools) and by crates/beatscript-serve/deploy/mcp-exposure.py (live, MCP over HTTPS, in every beatscript.app deploy script). expect: [pointer, op, value]: = equal, has present and not null, ~ the value (as JSON text) contains, !~ it does not, ^ it starts with. save: {name: pointer} keeps a value for ${name} in later args. auth: needs a signed-in caller (and for eval, load and queue a tab); stores: stores a program on the site; live, both run only with a token (and a call whose ${name} was not saved is skipped). Every page in docs/beatscript/*.md is a row's `docs` or a `not_features` entry with its reason: a new page fails the test until it has one.",
+  "about": "project-datum 6679: every shipped feature is reachable and described through MCP. One row per feature: `say` is text its tool's description, its input schema (tools/list) or its section of docs/beatscript/mcp.md must contain, code spans read as plain text, `calls` are real tools/call requests and what their answers must carry. Run by mcp::tools::exposure (cargo test -p beatscript-serve, the real Tools) and by crates/beatscript-serve/deploy/mcp-exposure.py (live, MCP over HTTPS, in every beatscript.app deploy script). expect: [pointer, op, value]: = equal, has present and not null, ~ the value (as JSON text) contains, !~ it does not, ^ it starts with. save: {name: pointer} keeps a value for ${name} in later args. auth: needs a signed-in caller (and for eval, load and queue a tab); stores: stores a program on the site; live, both run only with a token (and a call whose ${name} was not saved is skipped). Every page in docs/beatscript/*.md is a row's `docs` or a `not_features` entry with its reason: a new page fails the test until it has one.",
   "not_features": {
     "ext-ace.md": "the language (generated samples, desktop booth only): check compiles it and warns at the line that it needs the booth; no MCP tool of beatscript.app makes or plays one",
     "ext-algebra.md": "the language (stack, then, silence): check compiles it; BEATSCRIPT.md and the cheat sheet teach it",
@@ -13,7 +13,8 @@
     "ext-perform.md": "the language (the performed tier): check compiles it",
     "ext-ports.md": "the language (typed ports, wire): check compiles it",
     "ext-render.md": "the offline render's control lines: render's own description says what it plays",
-    "ext-say.md": "the language (sample NAME from say): check compiles it; the clips are made by the page in the browser, not by a tool",
+    "ext-say.md": "the language (sample NAME from say): check compiles it and warns that spoken samples are local only; no tool makes or plays one (tests/local_speech.rs)",
+    "mcp.md": "the reference of the tools themselves: every row's `say` is looked for there too",
     "ext-scale.md": "the language (scale degrees, Roman numerals): check compiles it",
     "ext-shape.md": "the language (shapes, lfo): check compiles it",
     "ext-sing.md": "the language (sing): check compiles it; the lexicon and found-phrases rows cover what MCP adds",
@@ -28,7 +29,7 @@
   "features": [
     {
       "id": "artifact", "docs": [],
-      "say": [["artifact", "publish the returned html as a page (an Artifact) exactly as it is"], ["artifact", "@stackdump/beatscript-player@0.3.0"], ["artifact", "Subresource Integrity"], ["artifact", "/p/<CID>"], ["artifact", "data: URI"], ["artifact", "audio"], ["artifact", "self-sealing share link"], ["artifact", "store"]],
+      "say": [["artifact", "The html is complete as returned"], ["artifact", "@stackdump/beatscript-player@0.3.0"], ["artifact", "Subresource Integrity"], ["artifact", "/p/<CID>"], ["artifact", "data: URI"], ["artifact", "audio"], ["artifact", "self-sealing share link"], ["artifact", "store"]],
       "calls": [
         {"tool": "artifact", "args": {"text": "#! name: exposure check\ntempo 120\ndeck A: kick x ~ x ~ | hihat x*8\n"}, "save": {"cid": "/cid"},
          "expect": [["/cid", "has"], ["/title", "=", "exposure check"], ["/audio", "=", "engine"], ["/link", "~", "/#${cid}."], ["/short_url", "!~", "/p/"], ["/player/version", "=", "0.3.0"],
@@ -82,24 +83,24 @@
       "datum": 6665,
       "docs": ["lexicon-harvest.md", "phonemes.md"],
       "say": [
-        ["check", "lexicon"], ["eval", "lexicon"], ["load", "lexicon"], ["listen", "lexicon"], ["render", "lexicon"],
-        ["share", "lexicon"], ["queue", "lexicon"], ["genre_template", "lexicon"], ["generate", "lexicon"],
+        ["generate", "Lyric words are recorded"], ["record", "Lyric words are recorded"], ["render", "Lyric words are recorded"],
+        ["share", "Lyric words are recorded"],
         ["list_examples", "lexicon"]
       ],
       "calls": [
         {
           "tool": "check",
           "args": {"text": "tempo 120\nkey am\ndeck B: melody c4 e4 g4 e4 | harmony chord(am)\ndeck B: sing \"jingle=/j ii ng g uh l/ bells\" on melody\n"},
-          "expect": [["/ok", "=", true], ["/lexicon/harvested", "has"], ["/lexicon/new", "has"], ["/diagnostics", "!~", "jingle"]]
+          "expect": [["/ok", "=", true], ["/lexicon", "!~", "harvested"], ["/diagnostics", "!~", "jingle"]]
         },
-        {"tool": "listen", "args": {"text": "tempo 120\ndeck A: kick x ~ x ~\n", "bars": 1}, "expect": [["/lexicon/harvested", "has"]]},
+        {"tool": "listen", "args": {"text": "tempo 120\ndeck A: kick x ~ x ~\n", "bars": 1}, "expect": [["/lexicon", "!~", "harvested"]]},
         {"tool": "render", "stores": true, "args": {"text": "tempo 120\n#! name: exposure check\ndeck A: kick x ~ x ~ | hihat x*8\n"}, "save": {"rendered": "/cid"}, "expect": [["/lexicon/harvested", "has"]]},
         {"tool": "share", "args": {"text": "tempo 120\ndeck A: kick x ~ x ~\n"}, "expect": [["/lexicon/harvested", "has"]]},
-        {"tool": "genre_template", "args": {"genre": "techno"}, "expect": [["/lexicon/harvested", "has"]]},
+        {"tool": "genre_template", "args": {"genre": "techno"}, "expect": [["/lexicon", "!~", "harvested"]]},
         {"tool": "generate", "stores": true, "args": {"genre": "techno", "seed": 3}, "expect": [["/lexicon/harvested", "has"]]},
-        {"tool": "eval", "auth": true, "args": {"text": "tempo 120\ndeck A: kick x ~ x ~\n"}, "expect": [["/lexicon/harvested", "has"]]},
-        {"tool": "load", "auth": true, "args": {"cid": "${rendered}"}, "expect": [["/lexicon/harvested", "has"]]},
-        {"tool": "queue", "auth": true, "args": {"action": "add", "items": [{"cid": "${rendered}"}]}, "expect": [["/lexicon/harvested", "has"]]},
+        {"tool": "eval", "auth": true, "args": {"text": "tempo 120\ndeck A: kick x ~ x ~\n"}, "expect": [["/lexicon", "!~", "harvested"]]},
+        {"tool": "load", "auth": true, "args": {"cid": "${rendered}"}, "expect": [["/lexicon", "!~", "harvested"]]},
+        {"tool": "queue", "auth": true, "args": {"action": "add", "items": [{"cid": "${rendered}"}]}, "expect": [["/lexicon", "!~", "harvested"]]},
         {"tool": "list_examples", "args": {"lexicon": true}, "expect": [["/lexicon/words", "has"]]}
       ]
     },

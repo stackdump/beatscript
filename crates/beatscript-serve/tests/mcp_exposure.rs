@@ -1,5 +1,5 @@
 //! Every feature is reachable and described through MCP (project-datum 6679): a table, one row a feature. Each row names the
-//! tool, the words its description must say (one source with the docs: the same words are in docs/BEATSCRIPT.md, and the row says
+//! tool, the words its description or its section of docs/beatscript/mcp.md must say (one source with the docs: the same words are in docs/BEATSCRIPT.md, and the row says
 //! which), the input it needs, and one real `tools/call` against the real `beatscript-serve` binary whose answer must carry the
 //! feature's fields. The table is held to the docs: every engine call docs/BEATSCRIPT.md "Two halves" says is coming, and every field
 //! "What a reference resolves to" names, must be some row's (a feature documented with no row fails the test).
@@ -32,6 +32,8 @@ const PLAIN: &str = "tempo 120\ndeck A: kick x ~ x ~\n";
 const STATION: &str = "tempo 128\nkey am\nstation {\n  from gen@2 techno seed=42\n  next seed=~\n  forms seeded passacaglia\n}\n";
 /// The docs the descriptions say the same thing as.
 const BEATSCRIPT_MD: &str = include_str!("../../../docs/BEATSCRIPT.md");
+/// The tools' reference, a section a tool: a description points to it, and its words count as the tool's.
+const MCP_MD: &str = include_str!("../../../docs/beatscript/mcp.md");
 
 struct Server {
     child: Child,
@@ -485,9 +487,12 @@ fn every_feature_is_reachable_and_described_through_mcp() {
     for row in &rows {
         let verdict = (|| -> Result<(), String> {
             let t = tools.iter().find(|t| t["name"] == row.tool).ok_or(format!("no tool {}", row.tool))?;
-            let desc = flat(t["description"].as_str().unwrap_or(""));
+            let section = MCP_MD.split("\n## ").find(|s| s.lines().next() == Some(row.tool)).ok_or(format!("docs/beatscript/mcp.md has no section {}", row.tool))?;
+            // the docs' code spans are plain words here
+            let plain = |s: &str| flat(&s.replace('`', ""));
+            let desc = plain(&format!("{}\n{section}", t["description"].as_str().unwrap_or("")));
             for w in row.desc {
-                ensure(desc.contains(&flat(w)), format!("the {} description does not say: {w}", row.tool))?;
+                ensure(desc.contains(&plain(w)), format!("neither the {} description nor its section of docs/beatscript/mcp.md says: {w}", row.tool))?;
             }
             for w in row.doc {
                 ensure(md.contains(&flat(w)), format!("docs/BEATSCRIPT.md does not say: {w}"))?;

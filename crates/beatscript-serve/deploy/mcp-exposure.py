@@ -44,6 +44,11 @@ def rpc(url, token, method, params, n=[0]):
         return d["result"]
 
 
+def plain(s):
+    """As the Rust runner compares text: the docs' code spans are the descriptions' plain words."""
+    return s.replace("`", "")
+
+
 def pointer(v, p):
     """RFC 6901, as serde_json's Value::pointer: (found, value)."""
     if p == "":
@@ -112,15 +117,18 @@ def main(argv):
     url = base + "/mcp"
     with open(TABLE, encoding="utf-8") as f:
         table = json.load(f)
-    tools = {t["name"]: t["description"] + "\n" + json.dumps(t["inputSchema"], separators=(",", ":"), ensure_ascii=False) for t in rpc(url, token, "tools/list", {})["tools"]}
+    # a tool says it in its description, its input schema or its section of the reference its description points to
+    with urllib.request.urlopen(urllib.request.Request(base + "/docs/mcp.md", headers={"User-Agent": "beatscript-deploy-check/1"}), timeout=60) as r:
+        sections = {s.split("\n", 1)[0].strip(): s for s in ("\n" + r.read().decode("utf-8")).split("\n## ")[1:]}
+    tools = {t["name"]: plain("\n".join([t["description"], json.dumps(t["inputSchema"], separators=(",", ":"), ensure_ascii=False), sections.get(t["name"], "")])) for t in rpc(url, token, "tools/list", {})["tools"]}
     fails, skipped, ran = [], [], 0
     for feat in table["features"]:
         fid = feat["id"]
         for tool, text in feat["say"]:
             if tool not in tools:
                 fails.append("%s: no tool %s" % (fid, tool))
-            elif text not in tools[tool]:
-                fails.append("%s: %s's description and schema do not say %r" % (fid, tool, text))
+            elif plain(text) not in tools[tool]:
+                fails.append("%s: %s's description, schema and section of /docs/mcp.md do not say %r" % (fid, tool, text))
         saved = {}
         for c in feat["calls"]:
             tool = c["tool"]

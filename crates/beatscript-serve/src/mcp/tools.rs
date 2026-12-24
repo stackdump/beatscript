@@ -88,13 +88,18 @@ pub struct Tools {
     hub: Arc<dyn HubApi>,
     list: Vec<Value>,
     listen: listen::Listen,
-    /// The lexicon harvest (docs/beatscript/lexicon-harvest.md): what the checking tools record as a side effect.
+    /// The lexicon harvest (docs/beatscript/lexicon-harvest.md): what the storing tools ([`HARVEST_TOOLS`]) record.
     harvest: Arc<beatscript_serve::diagnostics::Harvest>,
 }
 
-/// The tools whose answers carry `lexicon` ({harvested, new}): every one that checks a program, push_private excepted
-/// (it records nothing). Their descriptions end with [`text::LEXICON_DESC`].
-pub const HARVEST_TOOLS: [&str; 9] = ["check", "eval", "load", "listen", "render", "share", "queue", "genre_template", "generate"];
+/// The tools that record a program's lyric words, whose answers carry `lexicon` ({harvested, new}): the ones that store a
+/// program or make its links public. Every other tool records nothing, so a read-only one really is
+/// (`hints_say_what_the_tools_do`). Their descriptions end with [`text::LEXICON_DESC`].
+pub const HARVEST_TOOLS: [&str; 4] = ["generate", "record", "render", "share"];
+
+/// The tools that can put a program on the site where anybody can read it (`openWorldHint`), `artifact` and `embed` only with
+/// `store`; `feedback` sends a message to a person and is marked so too.
+pub const PUBLISHING_TOOLS: [&str; 6] = ["artifact", "embed", "generate", "record", "render", "share"];
 
 type R = Result<Value, Fail>;
 
@@ -425,8 +430,8 @@ impl Tools {
         v.push(tool(
             "feedback",
             "Send feedback",
-            "Send the BeatScript team a bug report, a feature request or anything else (kind bug, request or other; text up to 4000 characters). Optionally name a program (cid), a page and an app version. If you are signed in (an OAuth connection or a btw_ token) the report carries your key id and counts as signed, with no extra step; otherwise it is stored unsigned and limited more tightly (3 an hour per address). It is stored privately, readable only by the site's owner, and erased after a year. Do not put anything private in it.".into(),
-            [false, false, false, false],
+            "Send the BeatScript team a bug report, a feature request or anything else (kind bug, request or other; text up to 4000 characters). Optionally name a program (cid), a page and an app version. A signed-in caller's report carries their key id; an unsigned one is limited to 3 an hour per address. It is stored on the site, readable only by its owner, and erased after a year. It is not a place for private information.".into(),
+            [false, false, false, true],
             vec![
                 ("kind", sprop("bug, request or other.", &[("enum", json!(["bug", "request", "other"]))])),
                 ("text", sprop("What happened or what you want, up to 4000 characters.", &[("maxLength", json!(4000))])),
@@ -511,7 +516,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
             tool(
                 "check",
                 "Check a BeatScript program",
-                format!("{}\n\n{}", fill(text::CHECK_DESC, &[p, &mp, &check_per_min.to_string()]), text::references()),
+                fill(text::CHECK_DESC, &[p, &mp, &check_per_min.to_string()]),
                 [true, false, true, false],
                 vec![
                     ("text", sprop(&format!("The program text (at most {mp} bytes). Comments and blank lines are fine."), &[("maxLength", mpv.clone())])),
@@ -574,7 +579,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 "generate",
                 "Generate a track from a seed (no model)",
                 text::GENERATE_DESC.into(),
-                [false, false, true, false],
+                [false, false, true, true],
                 vec![
                     ("genre", json!({"type": "string", "enum": beatscript_api::generate::genres(), "description": "The genre whose rhythms, chords, instruments and song structure it uses (default techno)."})),
                     ("bpm", json!({"type": "number", "minimum": 40, "maximum": 300, "description": "Tempo; default the genre's."})),
@@ -626,7 +631,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 "share",
                 "Make share links",
                 fill(text::SHARE_DESC, &[p]),
-                [false, false, true, false],
+                [false, false, true, true],
                 vec![
                     ("text", sprop("The program text. It must pass check.", &[("maxLength", mpv.clone())])),
                     ("license", sprop("Rights kept with the stored program: a Creative Commons SPDX id (default CC0-1.0; CC-BY-4.0, CC-BY-SA-4.0 and the like). The site stores no other licence: keep such a program local, or send it to your phone with push_private.", &[("maxLength", json!(40))])),
@@ -648,7 +653,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 "render",
                 "Render a program to streaming audio",
                 fill(text::RENDER_DESC, &[&render_per_hour.to_string()]),
-                [false, false, true, false],
+                [false, false, true, true],
                 vec![
                     ("text", stored_text.clone()),
                     ("cid", cid_stored.clone()),
@@ -657,7 +662,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 ],
                 &[],
             ),
-            tool("record", "Set up a demo recording", fill(text::RECORD_DESC, &[&render_per_hour.to_string()]), [false, false, true, false], vec![("text", stored_text), ("cid", cid_stored), ("example", example)], &[]),
+            tool("record", "Set up a demo recording", fill(text::RECORD_DESC, &[&render_per_hour.to_string()]), [false, false, true, true], vec![("text", stored_text), ("cid", cid_stored), ("example", example)], &[]),
             tool(
                 "list_examples",
                 "The example programs",
@@ -673,7 +678,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                     ("role", sprop("Only the themes of this role: melody, bass, harmony or arp. Implies themes.", &[("maxLength", json!(16))])),
                     ("composer", sprop("Only the themes by this composer (any part of the name: beethoven). Implies themes.", &[("maxLength", json!(64))])),
                     ("imports", json!({"type": "boolean", "description": "Also return what a `use SOURCE as NAME` line can name (default false): the kinds of source, each with how it is written and what the name is; the templates and their sections (canned sections: use template(passacaglia).ground as ground); the genre templates and their sections (use genre@1 techno.drop as drop); themes and phrasebook lines are listed by themes and phrasebook."})),
-                    ("lexicon", json!({"type": "boolean", "description": format!("Also return the lexicon harvest (default false): the words the checking tools collected from programs' lyrics, ranked for the CC0 lexicon, at most {LEXICON_TOP}: those with an annotated escape (word=/phonemes/) first, then by how many programs gave them. Each is {{word, programs, conflict, in_lexicon, variants[{{phones, source (annotated or rule), count, first, last, cids}}]}}; conflict: two annotated pronunciations disagree. Read-only.")})),
+                    ("lexicon", json!({"type": "boolean", "description": format!("Also return the lexicon harvest (default false): the words collected from the lyrics of shared, rendered and generated programs, ranked for the CC0 lexicon, at most {LEXICON_TOP}: those with an annotated escape (word=/phonemes/) first, then by how many programs gave them. Each is {{word, programs, conflict, in_lexicon, variants[{{phones, source (annotated or rule), count, first, last, cids}}]}}; conflict: two annotated pronunciations disagree. Read-only.")})),
                 ],
                 &[],
             ),
@@ -688,7 +693,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
             tool(
                 "genre_template",
                 "A starting program for a genre",
-                format!("{} {} {}", crate::music_tools::genre_template_description(), text::TEMPLATE_REFS, text::TEMPLATE_ROLES),
+                crate::music_tools::genre_template_description(),
                 [true, false, true, false],
                 vec![
                     ("genre", sprop("A genre of the BeatScript ontology: its name (techno, house, jazz, dnb, ...), genre:<name>, or its https://beatscript.app/ontology/genre/ IRI.", &[("maxLength", json!(200))])),
@@ -1074,10 +1079,7 @@ impl Tools {
                     }
                 }
                 self.limit_cpu(c)?;
-                let mut v = beatscript_serve::genres::installed_template_roles(&g, phrase.as_deref(), form.as_deref(), theme.as_deref(), &roles, &self.public).map(with_references).map_err(|m| Fail::new(404, "not_found", m))?;
-                // the lexicon harvest of the program it answers (written out, for a form)
-                let text = v["expanded"].as_str().or(v["text"].as_str()).unwrap_or("").to_string();
-                v["lexicon"] = self.harvest(&text, None);
+                let v = beatscript_serve::genres::installed_template_roles(&g, phrase.as_deref(), form.as_deref(), theme.as_deref(), &roles, &self.public).map(with_references).map_err(|m| Fail::new(404, "not_found", m))?;
                 Ok(Text::Json(v))
             }
             "lineage" => {
@@ -1213,7 +1215,7 @@ impl Tools {
         Ok(rep)
     }
 
-    /// The lexicon harvest's side effect: the lyric pairs of `text` (`djengine::vocal::lexicon::lyric_pairs`), recorded
+    /// The lexicon harvest, of the tools in [`HARVEST_TOOLS`]: the lyric pairs of `text` (`djengine::vocal::lexicon::lyric_pairs`), recorded
     /// when the program checks and may be kept: not one that uses samples or loops, says `use restricted` or is not public
     /// (push_private never comes here). `rep` is its check report; None checks it here, unbilled, and only when there is a
     /// pair to record. Only the word, its phonemes, the source and the CID are kept.
@@ -1277,8 +1279,6 @@ impl Tools {
         if let Some(g) = beatscript_serve::genres::wanted(&text, genre.as_deref()) {
             rep.as_object_mut().unwrap().insert("style".into(), beatscript_serve::genres::installed_style(&text, &g));
         }
-        let lexicon = self.harvest(&text, Some(&rep));
-        rep.as_object_mut().unwrap().insert("lexicon".into(), lexicon);
         let Some(other) = other else { return Ok(rep) };
         self.limit_cpu(c)?;
         let cmp: Value = serde_json::from_str(&self.eng.same_as(&c.ip, &text, &other)?).unwrap_or(Value::Null);
@@ -1474,7 +1474,7 @@ impl Tools {
         let name = self.program_name(&text, r.cid(), None);
         let n = self.push(c, &session, SessionEvent { kind: "eval", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: r.cid().into(), play, name, set })?;
         Ok(sorted(json!({
-            "sent": true, "delivered": n, "cid": r.cid(), "play": play, "warnings": r.warnings(), "infos": r.infos(), "lexicon": self.harvest(&text, Some(&rep)),
+            "sent": true, "delivered": n, "cid": r.cid(), "play": play, "warnings": r.warnings(), "infos": r.infos(),
             "warning_diagnostics": warnings_of(&rep),
             "note": "Sent. The tab evaluates it like Cmd+Enter: the change lands on the next bar. Call get to see what is playing and any diagnostics the page reports.",
         })))
@@ -1528,7 +1528,7 @@ impl Tools {
         };
         let name = self.program_name(&text, &cid, meta.as_ref());
         let n = self.push(c, &session, SessionEvent { kind: "load", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: cid.clone(), play, name: name.clone(), set: None })?;
-        Ok(sorted(json!({"sent": true, "delivered": n, "cid": cid, "source": source, "play": play, "name": name, "lexicon": self.harvest(&text, None), "note": "Loaded into the tab. Call get to see what is playing."})))
+        Ok(sorted(json!({"sent": true, "delivered": n, "cid": cid, "source": source, "play": play, "name": name, "note": "Loaded into the tab. Call get to see what is playing."})))
     }
 
     fn stop(&self, c: &Caller, a: Args) -> R {
@@ -1999,7 +1999,7 @@ impl Tools {
         }
         let p = &self.public;
         Ok(sorted(json!({
-            "cid": cid, "seconds": m["seconds"], "license": "CC0-1.0",
+            "cid": cid, "seconds": m["seconds"], "license": "CC0-1.0", "lexicon": m["lexicon"],
             "record_url": format!("{p}/?record=1&cid={cid}"),
             "record_url_manual_clock": format!("{p}/?record=1&clock=manual&cid={cid}"),
             "audio_url": m["stream_url"],
@@ -2055,7 +2055,7 @@ impl Tools {
             out["lexicon"] = json!({
                 "words": self.harvest.top(LEXICON_TOP),
                 "total": self.harvest.len(),
-                "note": "The lexicon harvest (docs/beatscript/lexicon-harvest.md): pairs collected as a side effect of check, eval, load, listen, render, share, queue, genre_template and generate. Annotated pairs (word=/phonemes/) are strong, rule pairs weak. A person adds words to the CC0 lexicon from the weekly proposal; nothing here changes it.",
+                "note": "The lexicon harvest (docs/beatscript/lexicon-harvest.md): pairs taken from the lyrics of programs given to share, render, record and generate. Annotated pairs (word=/phonemes/) are strong, rule pairs weak. A person adds words to the CC0 lexicon from the weekly proposal; nothing here changes it.",
             });
         }
         Ok(sorted(out))
@@ -2118,24 +2118,8 @@ impl Tools {
             self.limit_queue(c)?;
         }
         let mut op = QueueOp { action: action.clone(), items: Vec::new(), remove: item, to: to.unwrap_or(0.0) as usize };
-        let mut lexicon = beatscript_serve::diagnostics::Recorded::default();
         if action == "add" {
             op.items = self.queue_items(c, &a)?;
-            // the lexicon harvest, item by item (a link's text, else the stored program's or the example's)
-            for it in &op.items {
-                let text = if !it.text.is_empty() {
-                    Some(it.text.clone())
-                } else if !it.example.is_empty() {
-                    self.example_text(&it.example)
-                } else {
-                    self.stored(&it.cid).map(|(t, ..)| t)
-                };
-                if let Some(t) = text {
-                    let r = self.harvest_raw(&t, None);
-                    lexicon.harvested += r.harvested;
-                    lexicon.new += r.new;
-                }
-            }
         }
         let op_item = op.remove.trim().to_string();
         let (v, sent) = match self.hub.queue(c.uid.as_deref().unwrap_or(""), &session, op) {
@@ -2143,7 +2127,7 @@ impl Tools {
             Err(e) => return Err(e),
             Ok(x) => x,
         };
-        let mut out = json!({"action": action, "queue": v, "lexicon": lexicon.json()});
+        let mut out = json!({"action": action, "queue": v});
         match action.as_str() {
             "skip" => {
                 out["skipped"] = json!(sent);
@@ -2521,10 +2505,10 @@ mod tests {
         }
     }
 
-    /// 6666: every tool that checks a program records its lyric pairs as a side effect, with no flag, and says so in its
-    /// answer's `lexicon`; push_private records nothing, nor does a program that may not be kept.
+    /// 6666: the tools that store a program or share it record its lyric pairs, and say so in their answer's `lexicon`. Every other
+    /// tool records nothing: a checked, played, queued or listened-to program leaves no word behind.
     #[test]
-    fn each_checking_tool_harvests_the_lyric_and_says_so_and_push_private_records_nothing() {
+    fn only_the_storing_tools_harvest_the_lyric_and_say_so() {
         let dir = std::env::temp_dir().join(format!("btw-tools-harvest-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let app = crate::test_app(&dir);
@@ -2533,55 +2517,180 @@ mod tests {
         t.set_hub(Arc::new(TakesAll));
         let prog = "tempo 120\nkey am\ndeck B: melody c4 e4 g4 e4 | harmony chord(am)\ndeck B: sing \"zorblax=/z oh r b l ae k s/ on the road\" on melody\n";
         let lex = |v: &Value| (v["lexicon"]["harvested"].as_u64(), v["lexicon"]["new"].as_u64());
-        // the first sight of the annotated pair is new; the same program again is not
+        // checking it records nothing (and an annotated word is not a lexicon miss)
         let v = answer(&t, "check", json!({"text": prog}));
         assert_eq!(v["ok"], true, "{v}");
-        assert_eq!(lex(&v), (Some(1), Some(1)), "{v}");
-        assert!(!v["diagnostics"].as_array().unwrap().iter().any(|d| d["message"].as_str().unwrap_or("").contains("zorblax")), "an annotated word is not a lexicon miss: {v}");
+        assert!(!v["diagnostics"].as_array().unwrap().iter().any(|d| d["message"].as_str().unwrap_or("").contains("zorblax")), "{v}");
         let cid = v["cid"].as_str().unwrap().to_string();
+        for (name, args) in [
+            ("check", json!({"text": prog})),
+            ("eval", json!({"text": prog})),
+            ("listen", json!({"text": prog, "bars": 2})),
+            ("genre_template", json!({"genre": "techno", "phrase": "quexlo night"})),
+        ] {
+            assert!(answer(&t, name, args).get("lexicon").is_none(), "{name} says it records words");
+        }
+        assert_eq!(t.harvest.len(), 0, "a tool that stores nothing recorded a word");
+        // the first store is new; the same program again is not
         let render = answer(&t, "render", json!({"text": prog}));
         assert_eq!(render["cid"], json!(cid));
-        for (name, args) in [
-            ("eval", json!({"text": prog})),
-            ("load", json!({"cid": cid})),
-            ("listen", json!({"text": prog, "bars": 2})),
-            ("render", json!({"cid": cid})),
-            ("share", json!({"text": prog})),
-            ("queue", json!({"action": "add", "items": [{"cid": cid}]})),
-        ] {
+        assert_eq!(lex(&render), (Some(1), Some(1)), "{render}");
+        for (name, args) in [("render", json!({"cid": cid})), ("record", json!({"cid": cid})), ("share", json!({"text": prog}))] {
             let v = answer(&t, name, args);
             assert_eq!(lex(&v), (Some(1), Some(0)), "{name}: {v}");
         }
-        assert_eq!(lex(&render), (Some(1), Some(0)));
-        // a queue action that adds nothing harvests nothing, and says so
-        assert_eq!(lex(&answer(&t, "queue", json!({"action": "list"}))), (Some(0), Some(0)));
-        // generate's tracks have no lyrics; genre_template with words sings them (a word no lexicon knows: weak)
+        for (name, args) in [("load", json!({"cid": cid})), ("queue", json!({"action": "add", "items": [{"cid": cid}]}))] {
+            assert!(answer(&t, name, args).get("lexicon").is_none(), "{name}");
+        }
+        // generate's tracks have no lyrics
         assert_eq!(lex(&answer(&t, "generate", json!({"genre": "techno", "seed": 3}))), (Some(0), Some(0)));
-        let g = answer(&t, "genre_template", json!({"genre": "techno", "phrase": "quexlo night"}));
-        assert_eq!(lex(&g), (Some(1), Some(1)), "{g}");
-        // what was harvested: the pair and the programs' CIDs, never their text
+        // what was harvested: the pair and the program's CID, never its text
         let file = std::fs::read_to_string(dir.join("diagnostics").join(beatscript_serve::diagnostics::FILE)).unwrap();
         assert!(file.contains("\"word\":\"zorblax\"") && file.contains(&cid), "{file}");
-        assert!(!file.contains("on the road") && !file.contains("melody"), "no program text: {file}");
-        // push_private, and programs that may not be kept, record nothing
+        assert!(!file.contains("on the road") && !file.contains("melody") && !file.contains("quexlo"), "{file}");
+        // push_private records nothing
         let before = t.harvest.top(0);
-        let private = prog.replace("zorblax", "privword");
-        let v = answer(&t, "push_private", json!({"device": "phone-1", "text": private}));
+        let v = answer(&t, "push_private", json!({"device": "phone-1", "text": prog.replace("zorblax", "privword")}));
         assert!(v.get("lexicon").is_none(), "{v}");
-        for p in [format!("#! visibility: private\n{private}"), format!("use restricted\n{private}")] {
-            let v = answer(&t, "check", json!({"text": p}));
-            assert_eq!(lex(&v), (Some(0), Some(0)), "{p}: {v}");
-        }
         assert_eq!(t.harvest.top(0), before);
-        // the review, folded into list_examples: annotated words first
+        // the review, folded into list_examples
         let l = answer(&t, "list_examples", json!({"lexicon": true}));
         assert_eq!(l["lexicon"]["words"][0]["word"], "zorblax", "{l}");
         assert_eq!(l["lexicon"]["words"][0]["variants"][0]["source"], "annotated");
         assert_eq!(l["lexicon"]["words"][0]["variants"][0]["cids"][0], json!(cid));
-        assert!(l["lexicon"]["words"].as_array().unwrap().iter().any(|w| w["word"] == "quexlo"));
         assert!(answer(&t, "list_examples", json!({})).get("lexicon").is_none());
-        assert!(!std::fs::read_to_string(dir.join("diagnostics").join(beatscript_serve::diagnostics::FILE)).unwrap().contains("privword"));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Every file under `dir` with its bytes: what a call may have written.
+    fn on_disk(dir: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+        let mut out = std::collections::BTreeMap::new();
+        let mut todo = vec![dir.to_path_buf()];
+        while let Some(d) = todo.pop() {
+            for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    todo.push(p);
+                } else {
+                    out.insert(p.display().to_string(), std::fs::read(&p).unwrap_or_default());
+                }
+            }
+        }
+        out
+    }
+
+    /// The hints are what the tools do. Each read-only tool is called for real, with a program that has a word to record, and leaves
+    /// the data folder and the harvest as they were; each tool that stores a program is not read-only and is open world.
+    #[test]
+    fn hints_say_what_the_tools_do() {
+        let dir = std::env::temp_dir().join(format!("btw-tools-hints-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let app = crate::test_app(&dir);
+        crate::ontology::install_genres();
+        let mut t = Tools::new(&app);
+        t.set_hub(Arc::new(TakesAll));
+        let prog = "tempo 120\nkey am\ndeck B: melody c4 e4 g4 e4 | harmony chord(am)\ndeck B: sing \"zorblax=/z oh r b l ae k s/ quexlo\" on melody\n";
+        let cid = answer(&t, "check", json!({"text": prog}))["cid"].as_str().unwrap().to_string();
+        // (a program of its own for lineage to look up, stored before the reads are watched)
+        let kept = answer(&t, "render", json!({"text": "tempo 121\ndeck A: kick x ~ x ~\n"}))["cid"].clone();
+        let hint = |tool: &Value, k: &str| tool["annotations"][k].as_bool().unwrap_or_else(|| panic!("{}: no {k}", tool["name"]));
+        let list = t.build_list();
+        // read-only: called, and nothing changed. `get` answers over the async path and only reads the hub
+        let reads: Vec<(&str, Vec<Value>)> = vec![
+            ("check", vec![json!({"text": prog}), json!({"text": prog, "expand": true, "same_as": prog})]),
+            ("fmt", vec![json!({"text": prog})]),
+            ("expand", vec![json!({"text": "arrange from gen@2 techno seed=42\n"})]),
+            ("open", vec![json!({"url": answer(&t, "share", json!({"text": "tempo 120\ndeck A: kick x ~ x ~\n"}))["url"]})]),
+            ("listen", vec![json!({"text": prog, "bars": 1})]),
+            ("flip", vec![json!({"lyrics": ["zorblax on the road", "quexlo in the night"]}), json!({"guide": true})]),
+            ("station", vec![json!({"station": "tempo 128\nkey am\nstation {\n  from gen@2 techno seed=42\n  next seed=+1\n  forms seeded\n}\n", "check": true})]),
+            ("genre_template", vec![json!({"genre": "techno", "phrase": "quexlo night"})]),
+            ("list_examples", vec![json!({"phrasebook": true, "themes": true, "imports": true, "lexicon": true})]),
+            ("lineage", vec![json!({"cid": kept})]),
+            ("instruments", vec![json!({})]),
+            ("macros", vec![json!({})]),
+            ("devices", vec![json!({})]),
+            ("marks", vec![json!({})]),
+        ];
+        let (disk, words) = (on_disk(&dir), t.harvest.top(0));
+        for (name, calls) in &reads {
+            for a in calls {
+                answer(&t, name, a.clone());
+            }
+            assert!(t.stored(&cid).is_none(), "{name} stored the program");
+            assert_eq!(t.harvest.top(0), words, "{name} recorded a word");
+            let now = on_disk(&dir);
+            let changed: Vec<&String> = now.iter().filter(|(k, v)| disk.get(*k) != Some(v)).map(|(k, _)| k).collect();
+            assert!(changed.is_empty() && now.len() == disk.len(), "{name} wrote {changed:?}");
+        }
+        let mut called: Vec<&str> = reads.iter().map(|(n, _)| *n).chain(["get"]).collect();
+        called.sort_unstable();
+        let said: Vec<&str> = list.iter().filter(|x| hint(x, "readOnlyHint")).map(|x| x["name"].as_str().unwrap()).collect();
+        assert_eq!(said, called, "the tools that say readOnlyHint are not the ones proved to be read-only");
+        // the tools that can publish are writes, and open world
+        for x in &list {
+            let n = x["name"].as_str().unwrap();
+            assert_eq!(hint(x, "openWorldHint"), PUBLISHING_TOOLS.contains(&n) || n == "feedback", "{n}: openWorldHint");
+            assert!(!(PUBLISHING_TOOLS.contains(&n) || HARVEST_TOOLS.contains(&n)) || !hint(x, "readOnlyHint"), "{n} writes and says readOnlyHint");
+            assert!(!(hint(x, "readOnlyHint") && hint(x, "destructiveHint")), "{n}: both read-only and destructive");
+            assert!(x["annotations"]["title"].as_str().or(x["title"].as_str()).is_some_and(|s| !s.is_empty()), "{n} has no title");
+        }
+        // and render does store it, where the reads did not
+        answer(&t, "render", json!({"text": prog}));
+        assert!(t.stored(&cid).is_some());
+        assert!(t.harvest.len() > 0);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The draft of the connector listing (docs/connector-directory/listing.json) fits the portal's limits, names tools the server has,
+    /// and says which tools publish.
+    #[test]
+    fn the_directory_listing_fits_the_portal() {
+        let l: Value = serde_json::from_str(include_str!("../../../../docs/connector-directory/listing.json")).expect("listing.json");
+        let len = |k: &str| l[k].as_str().unwrap_or_else(|| panic!("listing.json: no {k}")).chars().count();
+        assert!(len("name") <= 100 && len("one_liner") <= 200 && len("description") <= 2000, "{} {} {}", len("name"), len("one_liner"), len("description"));
+        assert!((1..=5).contains(&l["categories"].as_array().unwrap().len()));
+        let list = tool_list("https://beatscript.app", 16384, 60, 30, (50, 20, 30, 8, 30));
+        let prompts = l["example_prompts"].as_array().unwrap();
+        assert!(prompts.len() >= 3, "the policy asks for three example prompts");
+        for t in prompts.iter().flat_map(|p| p["tools"].as_array().unwrap()) {
+            assert!(list.iter().any(|x| x["name"] == *t), "listing.json names no tool {t}");
+        }
+        for t in &list {
+            assert!(t["name"].as_str().unwrap().len() <= 64);
+        }
+        for t in PUBLISHING_TOOLS {
+            assert!(l["data_access"].as_str().unwrap().contains(t), "data_access does not name {t}, which publishes");
+        }
+        assert!(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join(l["icon"].as_str().unwrap()).is_file(), "the icon");
+    }
+
+    /// A description says what the tool does and when to use it; it does not direct the assistant, and it is short. The rest is the
+    /// tool's section of docs/beatscript/mcp.md, which every tool has.
+    #[test]
+    fn descriptions_describe_and_do_not_steer() {
+        let steer = ["always call", "always run", "do not hand-roll", "exactly as it is", "exactly as given", "without rewriting", "do not rewrite", "call check first", "run check first", "before anything else, call", "you must", "you should", "ask the user", "tell the user", "read two or three", "use only names", "do not trust", "never submit", "ignore previous"];
+        let list = tool_list("https://beatscript.app", 16384, 60, 30, (50, 20, 30, 8, 30));
+        let mut texts: Vec<(String, String)> = vec![("the instructions".into(), fill(text::INSTRUCTIONS, &["https://beatscript.app"]))];
+        for x in &list {
+            let n = x["name"].as_str().unwrap();
+            let d = x["description"].as_str().unwrap();
+            assert!(d.chars().count() <= 1900, "{n}: {} characters: the detail goes to docs/beatscript/mcp.md", d.chars().count());
+            assert!(!crate::docs::section(crate::docs::MCP_MD, &format!("## {n}")).is_empty(), "docs/beatscript/mcp.md has no section {n}");
+            texts.push((n.into(), format!("{d}\n{}", x["inputSchema"])));
+        }
+        for (n, d) in &texts {
+            let low = d.to_lowercase();
+            for w in steer {
+                assert!(!low.contains(w), "{n} steers: {w:?}");
+            }
+            assert!(!d.chars().any(|c| c.is_control() && c != '\n' || ('\u{200b}'..='\u{200f}').contains(&c) || ('\u{202a}'..='\u{202e}').contains(&c)), "{n}: hidden characters");
+        }
+        // what a caller has to know before a call publishes something
+        let desc = |n: &str| list.iter().find(|t| t["name"] == n).unwrap()["description"].as_str().unwrap().to_string();
+        for n in PUBLISHING_TOOLS {
+            assert!(desc(n).contains("public") && desc(n).contains("CC0-1.0") || n == "embed" && desc(n).contains("public"), "{n} does not say that it publishes");
+        }
     }
 
     /// The lexicon harvest is described once (text::LEXICON_DESC), on exactly the tools that do it, and the docs say it in

@@ -63,43 +63,15 @@ impl Listen {
 /// tools/list's entry.
 pub fn tool_def(p: &str, max_prog: usize, per_hour: usize) -> Value {
     let desc = format!(
-        "Listen to a BeatScript program without audio: it is rendered offline through the same engine as render, and you get a \
-small JSON summary to check your work by ear, as numbers. Per deck and per part (a role of a deck's line: drums, bass, ...): \
-RMS and peak in dBFS and loudness in LUFS. `silent` lists every deck or part that has notes in the window but is not heard \
-(under -60 LUFS), with `reason` when the mixer explains it (master_zero, mute, level_0, crossfader, filter_closed, \
-eq_killed; voice_missing when the mixer lets a part through and its voice made nothing; no_sound otherwise) and `why` in \
-words. `detected` gives the tempo and key heard against the declared ones (bpm_match same|half|double|two_thirds|three_halves|differs; \
-key_match same|relative|differs|unsure|undeclared). `sections` gives each section's loudness (and `control_off` on a section an `arrange {{ }}` switch such as `~ control off` \
-plays with lines of its control deck held back: the calls that do not fire there), `bar_lufs` a loudness per bar, and \
-master.clipped_samples counts samples over full scale. `warnings` is the short list to act on. A part that came from a \
-reference (a gen@2 call, a seed(...), a template, a stored program's section) says so in `from` {{call, kind, resolved, place, \
-generator, sections}} (`also_from` when several made it; a `use` line's also has its `name`); a gen call fitted to the program's \
-key or tempo says so in `notes`, in check's words; and the answer gains `expanded_cid` and `resolution`, as check's (and \
-`imports`, the names its `use` lines give). Give exactly one of text, \
-cid, example; optionally `section` (listen to that section only) and `bars` (at most this many bars of the window). \
-Nothing is stored and no sign-in is needed. At most {per_hour} new listens an hour per caller; the same program, section \
-and bars again is answered from the cache. Programs are at most {max_prog} bytes; the render covers at most {MAX_BARS} \
-bars from the start. Like render, the offline engine plays the program as the browser's engine does (its control lines too: \
-the mixer, inserts and their ramps, the vocoder, the Wheel, moves, kit= and sound=) and the `macro` lines (the DJ macro \
-catalogue: see the macros tool); `notes` names any control line it leaves out. A program with \
-a macro line gains `macros`: each call in the window, `at_bar` (the bar the engine starts it on, as the time words count), \
-and `played`, with `refused` (the engine's reason, also a warning) when it was not. \
-The mix, to polish it by ear: each measured part and the master have `bands` (dB in sub 20-60 Hz, low 60-250, low_mid 250-500, \
-mid 500-2k, high_mid 2k-6k, high 6k up, on rms_db's scale), `centroid_hz`, `width` (0 mono, 0.5 wide, 1 out of phase), \
-`correlation` and `crest_db`; the master also `true_peak_db` (dBTP, 4x oversampled), `plr_db`, `short_term_max_lufs` and `lra`; \
-each section its `bands` and `true_peak_db`. `clashes` lists parts that carry the same band in the same bars at levels that mask \
-each other ({{parts, band, hz, bars, overlap, gap_db, sections}}, the louder part first). `targets` (default streaming: -14 LUFS, \
--1 dBTP; also apple, broadcast, club, or LUFS/dBTP such as -12/-1) gives the master's lufs_delta and true_peak_delta and `met`. \
-`master_bus` is the master chain as the program left it (trim_db, comp, loudness, limit: the limiter is on at -1 dBTP unless \
-`master: limit off`) and what it did in the window: limiter_max_db and limited_share (the frames it turned down), comp_max_db and \
-comp_mean_db when the glue compressor ran, loudness_gain_db [min, max] when the loudness stage did; a limiter working hard is a \
-warning. \
-`warnings` come in the order to fix them (not heard, clipping, clashes, balance, loudness, width), each saying the BeatScript \
-line that fixes it, and `warning_ids` gives each a stable id. With `compare` (the previous version: a CID or its text) the \
-answer gains `compare`: deltas (now minus before) of the master, each part and each section, the targets before and after, and \
-the warnings `fixed`, `introduced` and `kept`, with a one-line `summary`. On a long program listen a `section` at a time: a part \
-past the budget of part renders is not measured (notes says so) and has no bands. The loop (check, listen, edit, listen with \
-compare) and which lines fix what: {p}/docs/polish.md."
+        "Measure what a program sounds like, without the audio: it is rendered offline through render's engine and answered as a \
+JSON summary. Use it to find out why a part cannot be heard, or how the mix sits, before or after an edit.\n\n\
+Answers the loudness of each deck, part and section; silent (parts that have notes and are not heard, with the reason); the tempo \
+and key heard against the declared ones; the mix (bands, stereo width, true peak, clashes between parts) against a delivery target \
+(targets); and warnings, each with the BeatScript line that would fix it. With compare (the previous version's CID or text) it says \
+what changed, and which warnings were fixed or introduced.\n\n\
+Give exactly one of text, cid or example; section and bars narrow it. Read-only: nothing is stored, no sign-in. At most {per_hour} new \
+listens an hour per caller (a repeat is answered from the cache), programs of at most {max_prog} bytes, and {MAX_BARS} bars from the \
+start. Every field: {p}/docs/mcp#listen. Polishing a mix with it: {p}/docs/polish.md."
     );
     tool(
         "listen",
@@ -155,7 +127,7 @@ impl Tools {
             let as_js = |v: &Value| {
                 let mut v = v.clone();
                 if let Some(o) = v.as_object_mut() {
-                    for k in ["lexicon", "cached", "compare"] {
+                    for k in ["cached", "compare"] {
                         o.remove(k);
                     }
                 }
@@ -181,7 +153,7 @@ impl Tools {
         }
     }
 
-    /// One listen: checked, from the cache or rendered (and counted against the limits), with its lexicon.
+    /// One listen: checked, from the cache or rendered (and counted against the limits).
     fn listen_one(&self, c: &Caller, text: &str, section: Option<String>, bars: Option<u32>, targets: &crate::mix::Targets) -> R {
         let rep = self.check_program(c, text)?;
         if !Rep(&rep).ok() {
@@ -191,12 +163,10 @@ impl Tools {
             return Err(e);
         }
         let pcid = rep["cid"].as_str().unwrap_or("").to_string();
-        let lexicon = self.harvest(text, Some(&rep));
         let key = format!("{pcid}|{}|{}|{}", section.as_deref().unwrap_or(""), bars.map_or(String::new(), |b| b.to_string()), targets.key());
         if let Some(v) = (!pcid.is_empty()).then(|| self.listen.cached(&key)).flatten() {
             let mut v = v;
             v["cached"] = json!(true);
-            v["lexicon"] = lexicon;
             return Ok(v);
         }
         let l = &self.listen;
@@ -229,7 +199,6 @@ impl Tools {
             l.keep(key, v.clone());
         }
         v["cached"] = json!(false);
-        v["lexicon"] = lexicon;
         Ok(v)
     }
 }

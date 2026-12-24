@@ -990,18 +990,16 @@ pub fn answer(target: &str, c: &Config, ctx: &Ctx) -> Value {
 pub fn tool_def(p: &str, max_prog: usize) -> Value {
     let ids: Vec<&str> = TARGETS.iter().map(|t| t.id).collect();
     let desc = format!(
-        "A program (or a set, or a station) embedded anywhere, from one embed config ({p}/embed-config.schema.json, the same config the <beatscript-track> player and the <beatscript-studio> editor read): give a target and a config, and get the snippet or page for it, whether the config works there, is degraded or is unsupported, and one-sentence notes on what the target cannot do and what it does instead. Use the snippet as it is. \
-Targets: {targets}. kind is player, studio (the whole editor as an MCP server inside the page: check, fmt, expand, generate, highlight, share, open, instruments, cheatsheet run offline on the wasm engine), card or audio; source is text, cid, set or station; audio is live, render, inline or url; features and capabilities are lists. \
-With target artifact the answer is two text blocks, a JSON summary and the page: publish the page as an HTML page (an Artifact) exactly as it is, and declare the summary's capabilities (mcp with the Beatscript connector's share, render and queue, db and user, downloads, room) when you publish it. Kind player or audio on target artifact is the artifact tool's page: kind audio (or audio inline) carries the site's render of a stored program in the page (a render not cached yet is limited as render's are), kind player plays it with the pinned player; kind studio loads @stackdump/beatscript-studio from cdn.jsdelivr.net at an exact version with Subresource Integrity. \
-markdown (a GitHub README) gets an SVG card ({p}/card/<CID>.svg) and an audio link; iframe, oembed, preview, audio, rss and obsidian need a program the site stores (share it signed in, or render it); android is the self-sealing /p# link the app opens. \
-Give the program as text, cid or example (or in the config's source). No sign-in, and it stores nothing unless store (artifact, player or audio only); billed as a check. Text at most {max_prog} bytes. See {p}/docs/embed; to build your own interface instead (the engine crates for native apps, the language service outside the studio, what is versioned), {p}/docs/sdk.",
+        "Make the snippet or page that puts a program (or a set, or a station) somewhere else, from a target and an embed config ({p}/embed-config.schema.json). Targets: {targets}. kind is player, studio (the whole editor, running in the page), card or audio.\n\n\
+Answers the snippet, whether the config works there, is degraded or is unsupported, and notes on what the target cannot do. With target artifact the answer is a JSON summary, then the page; the summary's capabilities are the ones the page needs declared when it is published. The html is complete as returned: its scripts are pinned by hash.\n\n\
+Give the program as text, cid or example, or in the config's source. iframe, oembed, preview, audio, rss and obsidian need a program the site stores. Nothing is stored and no sign-in is needed, unless store is true (target artifact, kind player or audio): that puts the text on the site first, public and under its Creative Commons licence, and needs a signed-in caller. Text at most {max_prog} bytes. The targets one by one: {p}/docs/embed. Building an interface of your own: {p}/docs/sdk.",
         targets = ids.join(", "),
     );
     tool(
         "embed",
         "A program embedded anywhere",
         desc,
-        [false, false, true, false],
+        [false, false, true, true],
         vec![
             ("target", sprop("Where it goes. artifact (the default) gives a whole page.", &[("enum", json!(ids))])),
             ("config", json!({"type": "object", "description": format!("The embed config ({p}/embed-config.schema.json): kind, source, audio, features, capabilities, theme, compact, width, height, title, site, bridge, pin. Defaults by kind.")})),
@@ -1248,7 +1246,7 @@ impl Tools {
             if let Some(o) = ans.as_object_mut() {
                 o.remove("page");
                 o.insert("html_bytes".into(), json!(page.len()));
-                o.insert("publish".into(), json!("The second content block is the page: publish it as an HTML page (an Artifact) exactly as given, and declare `capabilities` when you publish it. Do not rewrite it: its scripts are pinned by version and Subresource Integrity."));
+                o.insert("publish".into(), json!("The second content block is the page, an HTML document to publish. It needs `capabilities` declared where it is published, and is complete as it is: its scripts are pinned by version and Subresource Integrity."));
             }
             return Ok(Text::Page(super::sorted(ans), page));
         }
