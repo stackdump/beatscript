@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+## v0.2.0 (2026-12-24)
+
 ### A shared program unfurls as itself, not as the home page (2026-12-24)
 - `/c/<cid>` and `/c/<cid>.<packed>` gave the `/#<cid>.<packed>` link as `canonical` and `og:url`. A crawler drops the fragment, so LinkedIn
   read `/` and showed the site's card. Both tags now name the page's own address. A person is still sent to `/#`, and the short link's page
@@ -844,8 +846,6 @@ existing program changes: every CID, canonical text and render is as it was (the
   Crate: `focus_back`, `focus_forward`, `focus_up`, `set_trash`, `insert_template`, `palette_templates`; `Crumb.ahead`, `DisplayList.can_back/can_forward`.
 - The top bar's mode tabs (generate, compose, radio) are one group with one active state; a tap leaves no tab looking active, a page restored
   by the back button shows none (`site/test/topbar-modes.mjs`).
-
-## Unreleased
 
 ### Blocks looks: toy bricks, retro arcade, modern, classic, and a piece that lands (2026-12-01)
 

@@ -208,7 +208,7 @@ impl Mcp {
                 let r = gojson::obj([
                     ("protocolVersion", json!(pv)),
                     ("capabilities", json!({"tools": {}, "resources": {}})),
-                    ("serverInfo", json!({"name": "beatscript", "version": "0.1.0"})),
+                    ("serverInfo", json!({"name": "beatscript", "version": env!("CARGO_PKG_VERSION")})),
                     ("instructions", json!(self.tools.instructions())),
                 ]);
                 Some(result_response(&id, r))
