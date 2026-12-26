@@ -1152,7 +1152,7 @@ impl Docs {
         }
         b.push('\n');
         b.push_str("## API\n");
-        b.push_str(&format!("- [MCP server]({p}/mcp): streamable HTTP; tools check, fmt, eval, load, get, share, open, render, record, list_examples, instruments, stop, devices, queue (an up-next list that never composes); writes need a bearer token. There is no compose tool: write the program yourself (cheat-sheet, list_examples, instruments, then check until ok)\n"));
+        b.push_str(&format!("- [MCP server]({p}/mcp): streamable HTTP; tools check, fmt, eval, load, get, share, open, render, record, list_examples, instruments, stop, devices, queue (an up-next list that never composes), queue_list; writes need a bearer token. There is no compose tool: write the program yourself (cheat-sheet, list_examples, instruments, then check until ok)\n"));
         b.push_str(&format!("- [Render]({p}/docs/api.md#render): GET {p}/api/render/<CID>?format=opus|wav streams the offline render as it renders\n"));
         b.push_str(&format!("- [Linked data]({p}/docs/api.md#linked-data-json-ld): the versioned JSON-LD @context ({p}/context/beatscript-v1.jsonld, the BeatScript vocabulary under {p}/schema#; BeatScript 1 documents name the first one, {p}/context/v1.jsonld) and a program's JSON-LD document ({p}/c/<CID>.jsonld)\n"));
         b.push_str(&format!("- [Share links]({p}/docs/api.md#share-links): the link format, and how to open one safely\n"));

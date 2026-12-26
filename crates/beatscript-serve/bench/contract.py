@@ -977,7 +977,7 @@ class Run:
         self.call("cached", "instruments")
         self.call("extra arg", "instruments", {"x": 1})
         # the tools that need a token: refused without one, then (with one) the argument rules and an empty hub
-        for t in ["eval", "load", "get", "stop", "devices", "queue"]:
+        for t in ["eval", "load", "get", "stop", "devices", "queue", "queue_list"]:
             self.call("no token", t, {})
             self.rpc(f"tools/call {t}: unknown token", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": t, "arguments": {}}},
                      headers={"Content-Type": "application/json", "Authorization": "Bearer btw_nope"})
@@ -1011,10 +1011,12 @@ class Run:
         self.call("unknown session", "stop", {"session": "abcdef123"}, token=T)
         self.call("none paired", "devices", {}, token=T)
         self.call("extra arg", "devices", {"x": 1}, token=T)
-        self.call("list, no tab", "queue", {"action": "list"}, token=T)
+        self.call("no tab", "queue_list", {}, token=T)
+        self.call("extra arg", "queue_list", {"items": []}, token=T)
+        self.call("the old action list", "queue", {"action": "list"}, token=T)
         self.call("bad action", "queue", {"action": "play"}, token=T)
         self.call("no action", "queue", {}, token=T)
-        self.call("items not for list", "queue", {"action": "list", "items": []}, token=T)
+        self.call("items not for clear", "queue", {"action": "clear", "items": []}, token=T)
         self.call("item not for add", "queue", {"action": "add", "item": "q1"}, token=T)
         self.call("remove without item", "queue", {"action": "remove"}, token=T)
         self.call("add, no items", "queue", {"action": "add", "items": []}, token=T)

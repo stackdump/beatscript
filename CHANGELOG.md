@@ -13,6 +13,9 @@
 - **Hints**: the tools that can publish (generate, render, record, share, artifact, embed) and feedback say `openWorldHint`. A test
   calls every read-only tool and checks that nothing was written.
 - **Tool descriptions are short and neutral.** Every field, format and limit moved to a new page, `/docs/mcp`, a section a tool.
+- **`queue_list` reads the up-next list; `queue` only changes it** (add, remove, move, clear, skip). An old `queue` call with `action: list`
+  answers `bad_request` naming `queue_list`. The studio's page tool calls the new one, and a studio Artifact declares it; a page already published
+  with studio 0.2.0 gets that error for `list` until the package is published again.
 - The privacy policy says what the harvest keeps and what drafts and marks are.
 - `docs/connector-directory/`: a draft listing. Nothing has been submitted.
 

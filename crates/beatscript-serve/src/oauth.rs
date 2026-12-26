@@ -779,7 +779,7 @@ async fn authorize_get(app: &AppState, o: &OAuth, req: Request) -> Response<Body
     };
     let inner = format!(
         "<h1>Connect {name} to BeatScript</h1>\
-<p><b>{name}</b> is asking to use BeatScript's MCP tools as you: write and check programs, store them, and drive your open tabs and paired phone (eval, load, get, stop, devices, queue).</p>\
+<p><b>{name}</b> is asking to use BeatScript's MCP tools as you: write and check programs, store them, and drive your open tabs and paired phone (eval, load, get, stop, devices, queue, queue_list).</p>\
 <p>After you allow it, you are sent back to:</p><pre>{uri}</pre>\
 <p class=\"warn\">Only allow this if you just started connecting from that app. You can disconnect it at any time in the MCP panel.</p>\
 {who}<p id=\"status\" role=\"status\"></p>",

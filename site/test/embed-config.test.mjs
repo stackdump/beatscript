@@ -217,7 +217,7 @@ test('fromElement: compact="false" is false, a bare compact is true', () => {
 
 test('artifactCapabilities names the connector server it is given', () => {
   const config = parse({ kind: 'studio', capabilities: ['mcp', 'tts'] });
-  same(artifactCapabilities(config, { server: 'BeatScript (staging)' }), { mcp: { servers: [{ server: 'BeatScript (staging)', tools: ['share', 'render', 'queue'] }] }, tts: {} });
+  same(artifactCapabilities(config, { server: 'BeatScript (staging)' }), { mcp: { servers: [{ server: 'BeatScript (staging)', tools: ['share', 'render', 'queue', 'queue_list'] }] }, tts: {} });
 });
 
 test('artifactCapabilities opens the room topic the jam sends on to Contributors', () => {

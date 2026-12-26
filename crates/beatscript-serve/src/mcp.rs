@@ -10,7 +10,7 @@
 //! - Methods: `initialize`, `ping`, `tools/list` (cursor pagination as mcp-go's), `tools/call`; the capabilities the
 //!   server does not have answer `-32601 <x> not supported`, anything else `-32601 Method <m> not found`.
 //!
-//! The tools are in `mcp/tools.rs`; the hub-backed ones (eval, load, get, stop, devices, queue) go through the
+//! The tools are in `mcp/tools.rs`; the hub-backed ones (eval, load, get, stop, devices, queue, queue_list) go through the
 //! `hubapi::HubApi` trait, which P6's hub implements.
 
 pub mod hubapi;

@@ -40,7 +40,7 @@ What is true of BeatScript once the branch is deployed:
 ## Data handling
 
 - Read-only tools store nothing: check, fmt, expand, open, listen, flip, station, genre_template, list_examples, instruments,
-  macros, lineage, get, devices, marks. A test calls each one and compares the disk before and after (`get` is read by hand).
+  macros, lineage, get, queue_list, devices, marks. A test calls each one and compares the disk before and after (`get` is read by hand).
 - Stored publicly: programs given to generate, render and record (CC0-1.0), and to share when signed in. artifact and embed store only
   with `store` true.
 - Lyric words: generate, render, record and share record unusual words from a public program's lyrics, with the pronunciation, the
@@ -75,8 +75,7 @@ No account is needed for steps 1 to 5.
 5. How does a reviewer sign in? A browser key is made on the spot, so a shared account may not be needed. The policy asks for a
    standard testing account with sample data if the listing goes for a verified review.
 6. Does the lexicon harvest stay on for the listing, and for a share that is not signed in?
-7. Is `queue` acceptable as one tool with an action list? Its `list` action only reads; the tool is marked as a write.
-8. The other acknowledgments: directory guidelines, first-party API use, financial transactions, prompt injection, conversation data
+7. The other acknowledgments: directory guidelines, first-party API use, financial transactions, prompt injection, conversation data
    collection, public documentation.
 
 ## The live host, after the deploy
@@ -91,7 +90,7 @@ change would serve them again while they are there. A browser that already fetch
 Checked live on 2026-12-23, read-only, against `beatscript-serve-75356be`:
 
 - Streamable HTTP over HTTPS at `https://beatscript.app/mcp`; 27 tools, every one with a title and hints; the longest name is
-  14 characters.
+  14 characters. After this branch: 28 (`queue_list`, which reads what `queue` changes), the longest name still 14.
 - `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server` answer 200: authorization code and refresh token,
   PKCE S256, public clients, dynamic registration.
 - `/privacy`, `/mcp` and `/healthz` answer 200.

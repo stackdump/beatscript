@@ -257,7 +257,7 @@ studio's defaults and a jam room, the Artifact tool's `capabilities` are:
 
 ```json
 {
-  "mcp": { "servers": [{ "server": "Beatscript", "tools": ["share", "render", "queue"] }] },
+  "mcp": { "servers": [{ "server": "Beatscript", "tools": ["share", "render", "queue", "queue_list"] }] },
   "db": {},
   "user": {},
   "downloads": true,

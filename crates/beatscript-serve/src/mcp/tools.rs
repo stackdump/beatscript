@@ -4,7 +4,7 @@
 //! encoding/json writes them (a Go map's keys sorted, a struct's in field order).
 //!
 //! The checker tools (check, fmt, share, open, render, record) call `compose::engine::Engine`, beatscript-api in-process with
-//! Go's output; the hub tools (eval, load, get, stop, devices, queue) call `hubapi::HubApi`.
+//! Go's output; the hub tools (eval, load, get, stop, devices, queue, queue_list) call `hubapi::HubApi`.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -33,7 +33,7 @@ mod listen;
 mod artifact;
 #[path = "embed.rs"] pub(crate) mod embed;
 
-pub const TOOL_NAMES: [&str; 26] = ["artifact", "embed", "check", "fmt", "expand", "generate", "flip", "eval", "load", "get", "share", "open", "render", "record", "list_examples", "instruments", "macros", "stop", "devices", "queue", "listen", "lineage", "genre_template", "push_private", "station", "marks"];
+pub const TOOL_NAMES: [&str; 27] = ["artifact", "embed", "check", "fmt", "expand", "generate", "flip", "eval", "load", "get", "share", "open", "render", "record", "list_examples", "instruments", "macros", "stop", "devices", "queue", "queue_list", "listen", "lineage", "genre_template", "push_private", "station", "marks"];
 
 /// The tools that need a signed-in caller.
 /// The account a `/mcp` bearer token acts as: an OAuth access token bound to `/mcp` (oauth.rs), or a pasted `btw_`
@@ -46,7 +46,7 @@ pub fn token_user(app: &crate::AppState, tok: &str) -> Option<String> {
 }
 
 pub fn auth_tool(n: &str) -> bool {
-    matches!(n, "eval" | "load" | "get" | "stop" | "devices" | "queue" | "marks" | "beta_signups" | "feedback_inbox")
+    matches!(n, "eval" | "load" | "get" | "stop" | "devices" | "queue" | "queue_list" | "marks" | "beta_signups" | "feedback_inbox")
 }
 
 /// What the HTTP request gives a call.
@@ -100,6 +100,9 @@ pub const HARVEST_TOOLS: [&str; 4] = ["generate", "record", "render", "share"];
 /// The tools that can put a program on the site where anybody can read it (`openWorldHint`), `artifact` and `embed` only with
 /// `store`; `feedback` sends a message to a person and is marked so too.
 pub const PUBLISHING_TOOLS: [&str; 6] = ["artifact", "embed", "generate", "record", "render", "share"];
+
+/// What `queue` does, each a change to the tab's list; reading it is `queue_list`.
+const QUEUE_ACTIONS: [&str; 5] = ["add", "remove", "move", "clear", "skip"];
 
 type R = Result<Value, Fail>;
 
@@ -747,15 +750,16 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 fill(text::QUEUE_DESC, &[p, &qa.to_string(), &qi.to_string(), &qid.to_string(), &qauto.to_string(), &qw.to_string()]),
                 [false, true, false, false],
                 vec![
-                    ("action", sprop("list, add, remove, move, clear or skip.", &[("enum", json!(["list", "add", "remove", "move", "clear", "skip"]))])),
+                    ("action", sprop("add, remove, move, clear or skip.", &[("enum", json!(QUEUE_ACTIONS))])),
                     ("items", queue_items),
-                    ("item", sprop("remove, move and skip: an item id from list (q1, q2, ...) or a CID (the first queued item with it). skip with an item plays that item now; without one, the next.", &[("maxLength", json!(100))])),
+                    ("item", sprop("remove, move and skip: an item id from queue_list (q1, q2, ...) or a CID (the first queued item with it). skip with an item plays that item now; without one, the next.", &[("maxLength", json!(100))])),
                     ("to", json!({"type": "integer", "minimum": 0, "maximum": 1023, "description": "move: the index in up_next the item goes to (0 plays next; past the end is last)."})),
-                    ("session", session),
-                    ("device", device),
+                    ("session", session.clone()),
+                    ("device", device.clone()),
                 ],
                 &["action"],
             ),
+            tool("queue_list", "What is up next on a browser tab", fill(text::QUEUE_LIST_DESC, &[p]), [true, false, true, false], vec![("session", session), ("device", device)], &[]),
             tool(
                 "station",
                 "A radio station: the track at a position",
@@ -946,7 +950,7 @@ Programs are CC0. The reading list for a model is <a href="{p}/llms.txt">{p}/llm
 <pre><code>claude mcp add --transport http beatscript {endpoint} --header 'Authorization: Bearer btw_...'</code></pre>
 <p>The name is yours to choose; older installs may show <code>btw</code>, the same server. The token keeps its <code>btw_</code> prefix.</p>
 <p>Without the header the read tools still work (check, fmt, share, open, render, list_examples, instruments);
-eval, load, get, stop, devices and queue need a token. There is no compose tool here: you write the program
+eval, load, get, stop, devices, queue and queue_list need a token. There is no compose tool here: you write the program
 (read the cheat-sheet, check it, fix every line:col error); composing from a prompt is a feature of the web app. Sign in on <a href="{p}">{p}</a> with a wallet or a browser key and press
 <b>MCP token</b>. Other clients take the same URL and header:</p>
 <pre><code>{{ "mcpServers": {{ "beatscript": {{ "type": "http", "url": "{endpoint}",
@@ -1052,6 +1056,7 @@ impl Tools {
             "devices" => self.devices(c, a).map(Text::Json),
             "marks" => self.marks_tool(c, a).map(Text::Json),
             "queue" => self.queue_tool(c, a).map(Text::Json),
+            "queue_list" => self.queue_list_tool(c, a).map(Text::Json),
             "genre_template" => {
                 a.only(&["genre", "phrase", "form", "theme", "roles"])?;
                 let g = a.str("genre", 200)?.unwrap_or_default();
@@ -2094,11 +2099,28 @@ impl Tools {
         Ok(())
     }
 
+    /// `queue_list`: the up-next list as it is, changing nothing (no write budget is spent).
+    fn queue_list_tool(&self, c: &Caller, a: Args) -> R {
+        a.only(&["session", "device"])?;
+        let session = self.target(c, &a)?;
+        let (v, _) = self.hub_queue(c, &session, QueueOp { action: "list".into(), ..Default::default() })?;
+        Ok(sorted(json!({"queue": v})))
+    }
+
+    /// One queue operation on the hub; no tab says how to connect one.
+    fn hub_queue(&self, c: &Caller, session: &str, op: QueueOp) -> Result<(Value, bool), Fail> {
+        self.hub.queue(c.uid.as_deref().unwrap_or(""), session, op).map_err(|e| if e.err.code == "no_session" { self.no_session(session) } else { e })
+    }
+
     fn queue_tool(&self, c: &Caller, a: Args) -> R {
         a.only(&["action", "items", "item", "to", "session", "device"])?;
         let action = a.str("action", 10)?.unwrap_or_default();
-        if !matches!(action.as_str(), "list" | "add" | "remove" | "move" | "clear" | "skip") {
-            return Err(bad("argument \"action\" must be one of list, add, remove, move, clear, skip"));
+        // (it read the list until 2026-12-26: a client with the old schema is told where that went)
+        if action == "list" {
+            return Err(bad("queue has no action \"list\": the queue_list tool reads the queue (session or device, as here)"));
+        }
+        if !QUEUE_ACTIONS.contains(&action.as_str()) {
+            return Err(bad(format!("argument \"action\" must be one of {}", QUEUE_ACTIONS.join(", "))));
         }
         if a.0.contains_key("items") && action != "add" {
             return Err(bad("items is for action add"));
@@ -2109,7 +2131,7 @@ impl Tools {
         }
         let item = item.unwrap_or_default();
         if matches!(action.as_str(), "remove" | "move") && item.trim().is_empty() {
-            return Err(bad(format!("{action} needs item: an item id from list, or a CID")));
+            return Err(bad(format!("{action} needs item: an item id from queue_list, or a CID")));
         }
         let to = a.num("to", 0.0, 1023.0)?;
         if to.is_some() && action != "move" {
@@ -2122,19 +2144,13 @@ impl Tools {
             return Err(bad("move needs to: the index in up_next the item goes to (0 plays next)"));
         }
         let session = self.target(c, &a)?;
-        if action != "list" {
-            self.limit_queue(c)?;
-        }
+        self.limit_queue(c)?;
         let mut op = QueueOp { action: action.clone(), items: Vec::new(), remove: item, to: to.unwrap_or(0.0) as usize };
         if action == "add" {
             op.items = self.queue_items(c, &a)?;
         }
         let op_item = op.remove.trim().to_string();
-        let (v, sent) = match self.hub.queue(c.uid.as_deref().unwrap_or(""), &session, op) {
-            Err(e) if e.err.code == "no_session" => return Err(self.no_session(&session)),
-            Err(e) => return Err(e),
-            Ok(x) => x,
-        };
+        let (v, sent) = self.hub_queue(c, &session, op)?;
         let mut out = json!({"action": action, "queue": v});
         match action.as_str() {
             "skip" => {
@@ -2499,6 +2515,69 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// `queue` only changes the tab's list and `queue_list` only reads it: the hub sees one "list" and nothing else from the
+    /// reader, the old `action: list` is refused by name before the hub is asked, and reading spends none of the write budget.
+    #[test]
+    fn queue_list_reads_and_queue_changes() {
+        #[derive(Default)]
+        struct Ops(Mutex<Vec<String>>);
+        impl HubApi for Ops {
+            fn push(&self, _: &str, _: &str, _: SessionEvent) -> Result<usize, Fail> {
+                panic!("nothing is pushed")
+            }
+            fn state<'a>(&'a self, _: &'a str, _: &'a str) -> super::super::hubapi::BoxFut<'a, Result<Value, Fail>> {
+                Box::pin(async { Ok(json!({})) })
+            }
+            fn sessions(&self, _: &str) -> Vec<super::super::hubapi::SessionInfo> {
+                Vec::new()
+            }
+            fn devices(&self, _: &str) -> Vec<Value> {
+                Vec::new()
+            }
+            fn device_session(&self, _: &str, _: &str) -> Result<String, Fail> {
+                Ok(String::new())
+            }
+            fn queue(&self, _: &str, session: &str, op: QueueOp) -> Result<(Value, bool), Fail> {
+                if session == "gone123" {
+                    return Err(Fail::new(404, "no_session", "gone"));
+                }
+                self.0.lock().unwrap().push(op.action);
+                Ok((json!({"up_next": [], "position": 0}), false))
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("btw-tools-queue-list-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let app = crate::test_app(&dir);
+        let mut t = Tools::new(&app);
+        let hub = Arc::new(Ops::default());
+        t.set_hub(hub.clone());
+        let c = Caller { uid: Some("u-test".into()), ip: "127.0.0.1".into(), key: "u:u-test".into() };
+        let refused = |name: &str, args: Value| {
+            let Value::Object(m) = args else { panic!("args") };
+            match t.dispatch(name, &c, Args(m)) {
+                Err(e) => e.err,
+                Ok(_) => panic!("{name} was not refused"),
+            }
+        };
+        let e = refused("queue", json!({"action": "list"}));
+        assert_eq!(e.code, "bad_request");
+        assert!(e.message.contains("queue_list"), "{}", e.message);
+        assert!(!refused("queue", json!({"action": "play"})).message.contains("list"), "the actions named are the ones it takes");
+        assert_eq!(refused("queue_list", json!({"action": "add"})).code, "bad_request");
+        assert_eq!(refused("queue_list", json!({"session": "gone123"})).code, "no_session");
+        assert!(hub.0.lock().unwrap().is_empty(), "a refused call reached the hub");
+        // more reads than the writes a minute allowed, then a write still goes through
+        for _ in 0..40 {
+            assert_eq!(answer(&t, "queue_list", json!({}))["queue"]["position"], 0);
+        }
+        answer(&t, "queue", json!({"action": "clear"}));
+        let ops = hub.0.lock().unwrap();
+        assert!(ops.len() == 41 && ops[..40].iter().all(|o| o == "list") && ops[40] == "clear", "{ops:?}");
+        // both need a signed-in caller
+        assert!(auth_tool("queue") && auth_tool("queue_list"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     fn answer(t: &Tools, name: &str, args: Value) -> Value {
         let c = Caller { uid: Some("u-test".into()), ip: "127.0.0.1".into(), key: "u:u-test".into() };
         let Value::Object(m) = args else { panic!("args") };
@@ -2619,6 +2698,7 @@ mod tests {
             ("macros", vec![json!({})]),
             ("devices", vec![json!({})]),
             ("marks", vec![json!({})]),
+            ("queue_list", vec![json!({}), json!({"session": "abcdef123"})]),
         ];
         let (disk, words) = (on_disk(&dir), t.harvest.top(0));
         for (name, calls) in &reads {

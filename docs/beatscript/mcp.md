@@ -11,7 +11,7 @@ Each tool carries the MCP hints, and a test holds them to what the tool does (`h
 | Tools | What they do | Hints |
 |---|---|---|
 | check, fmt, expand, open, listen, flip, station, genre_template, list_examples, instruments, macros, lineage | read, and store nothing | read-only |
-| get, devices, marks | read the signed-in account's tabs, devices and marks | read-only |
+| get, queue_list, devices, marks | read the signed-in account's tabs, queue, devices and marks | read-only |
 | generate, render, record | store the program on the site, public, under CC0-1.0 | writes, open world |
 | share | signed in: stores the program, public, under a Creative Commons licence; not signed in: links only | writes, open world |
 | artifact, embed | store nothing, unless `store` is true: then as share does | writes, open world |
@@ -90,7 +90,7 @@ A program (or a set, or a station) embedded anywhere, from one embed config (htt
 
 Targets: artifact, web, iframe, oembed, preview, markdown, jupyter, vscode, obsidian, audio, rss, android, json. kind is player, studio (the whole editor as an MCP server inside the page: check, fmt, expand, generate, highlight, share, open, instruments, cheatsheet run offline on the wasm engine), card or audio; source is text, cid, set or station; audio is live, render, inline or url; features and capabilities are lists.
 
-With target artifact the answer is two text blocks, a JSON summary and the page: the page is complete as it is, and needs the summary's capabilities (mcp with the Beatscript connector's share, render and queue, db and user, downloads, room) declared where it is published.
+With target artifact the answer is two text blocks, a JSON summary and the page: the page is complete as it is, and needs the summary's capabilities (mcp with the Beatscript connector's share, render, queue and queue_list, db and user, downloads, room) declared where it is published.
 
 Kind player or audio on target artifact is the artifact tool's page: kind audio (or audio inline) carries the site's render of a stored program in the page (a render not cached yet is limited as render's are), kind player plays it with the pinned player; kind studio loads `@stackdump/beatscript-studio` from cdn.jsdelivr.net at an exact version with Subresource Integrity. markdown (a GitHub README) gets an SVG card (`https://beatscript.app/card/<CID>.svg`) and an audio link; iframe, oembed, preview, audio, rss and obsidian need a program the site stores (share it signed in, or render it); android is the self-sealing /p# link the app opens.
 
@@ -290,9 +290,10 @@ Give device and exactly one of text (sealed here, so the text is in this server'
 
 ## queue
 
-An "up next" queue on one browser tab at https://beatscript.app (the same tabs and rules as load: session, or device, else your most recently seen signed-in tab). When the playing program ends the page plays the next item, on the bar line where it can; a looping program (one that never ends) plays for the item's bars or minutes, else one full pass of its arrangement, and then advances. Needs a bearer token.
+Changes the "up next" queue on one browser tab at https://beatscript.app (the same tabs and rules as load: session, or device, else your most recently seen signed-in tab). When the playing program ends the page plays the next item, on the bar line where it can; a looping program (one that never ends) plays for the item's bars or minutes, else one full pass of its arrangement, and then advances. Needs a bearer token.
 
-action is one of: list (the queue, `now_playing`, position, `paused_reason`, listener), add (items: up to 20 per call, 50 in the queue), remove (item: an item id from list, or a CID), move (item and to: reorder; to is the index in `up_next`, 0 plays next), clear, skip (play the next item now, or with item that item).
+action is one of: add (items: up to 20 per call, 50 in the queue), remove (item: an item id from `queue_list`, or a CID), move (item and to: reorder; to is the index in `up_next`, 0 plays next), clear, skip (play the next item now, or with item that item). Each answers the queue as it then is, as `queue_list` does. Reading it is
+`queue_list`: until 2026-12-26 that was an action list here, which now answers an error naming the tool.
 
 The radio page (https://beatscript.app/radio) shows its queue as a playlist with each row's render status, and the person there can add, remove, reorder and play rows too.
 
@@ -303,6 +304,15 @@ The queue never composes and never calls a model. New music is queued by storing
 The queue advances only while a listener is plausibly present, as the page reports it: it pauses at the next track boundary when the tab's audio is suspended, when the tab has been hidden with no key, pointer, touch or media key for 30 minutes, or after 8 tracks in a row without any interaction; the page then shows "Still listening? Press play to continue".
 
 Only a person on the page lifts a pause: skip is refused while paused (`paused_reason` says why), and load still plays one program as it always has but does not resume the queue. Writes are limited to about 30 a minute. The queue lives with the tab's session and is gone when the tab is.
+
+## queue_list
+
+What is up next on one browser tab at https://beatscript.app: `{queue: {session, up_next, now_playing, position, paused_reason, listener, auto_advanced, max_auto, idle_minutes, max_items}}`. `up_next` is
+the items in order, each with its id (`q1`, `q2`, ...: what queue's remove, move and skip take), CID and title; `paused_reason` is there while the queue is
+paused; listener says what the next track boundary would decide now (`present`, or why not).
+
+The same tabs and rules as load: session, or device, else your most recently seen signed-in tab. Needs a bearer token. Read-only, and it does not count
+against queue's writes a minute. get answers the same list beside the program playing. No tab connected: a `no_session` error that says how to connect one.
 
 ## record
 

@@ -22,7 +22,7 @@ pub const KINDS: [&str; 4] = ["player", "studio", "card", "audio"];
 pub const FEATURES: [&str; 6] = ["highlight", "editor", "mixer", "knobs", "download", "share"];
 pub const CAPABILITIES: [&str; 5] = ["mcp", "db", "downloads", "room", "tts"];
 /// The upstream tools of the viewer's BeatScript connector that the studio calls.
-const CONNECTOR_TOOLS: [&str; 3] = ["share", "render", "queue"];
+const CONNECTOR_TOOLS: [&str; 4] = ["share", "render", "queue", "queue_list"];
 const N_DEFAULT: i64 = 0;
 const COUNT_DEFAULT: i64 = 8;
 
@@ -1420,7 +1420,7 @@ mod tests {
         assert_eq!(attr(page, "beatscript-studio", "text").as_deref(), Some(TEXT), "the program round-trips");
         assert!(page.contains("<title>Four on the floor</title>"));
         assert_eq!(a["capabilities"], artifact_capabilities(&c, "Beatscript"));
-        assert_eq!(a["capabilities"], json!({"mcp": {"servers": [{"server": "Beatscript", "tools": ["share", "render", "queue"]}]}, "db": {}, "user": {}, "downloads": true}));
+        assert_eq!(a["capabilities"], json!({"mcp": {"servers": [{"server": "Beatscript", "tools": ["share", "render", "queue", "queue_list"]}]}, "db": {}, "user": {}, "downloads": true}));
         assert_eq!(a["engine"], true);
         assert_eq!(a["works"], if l.placeholder { "degraded" } else { "works" }, "{a}");
         // the web snippet is the same tags and element

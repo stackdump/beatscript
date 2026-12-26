@@ -374,7 +374,8 @@ export function createToolSurface({ beatscript, caps = {}, site = 'https://beats
         },
         required: ['action'],
       },
-      run: (a) => connector('queue', a), // the connector checks its own arguments
+      // the connector checks its own arguments; it reads the list with a tool of its own, queue_list
+      run: (a) => (a && a.action === 'list' ? connector('queue_list', pick(a, ['session', 'device'])) : connector('queue', a)),
     },
     library_list: {
       title: 'Your library', via: 'db', annotations: READ, needs: () => cap('db') || cap('user'),

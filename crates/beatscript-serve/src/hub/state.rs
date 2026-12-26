@@ -199,7 +199,7 @@ fn queue_op(h: &mut Inner, sid: &str, op: QueueOp, cfg: &QueueConfig, max_state:
     let qb = |q: &QueueState| (q.text_bytes + 128 * q.items.len()) as isize;
     let find = |q: &QueueState, key: &str| -> Result<usize, ApiError> {
         let key = key.trim();
-        q.items.iter().position(|it| it.id == key || it.cid == key).ok_or_else(|| ApiError::new(404, "not_found", format!("no queued item has id or cid {}; call queue with action list", super::gojson::go_quote(key))))
+        q.items.iter().position(|it| it.id == key || it.cid == key).ok_or_else(|| ApiError::new(404, "not_found", format!("no queued item has id or cid {}; queue_list gives the ids", super::gojson::go_quote(key))))
     };
     match op.action.as_str() {
         "list" => {

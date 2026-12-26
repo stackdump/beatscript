@@ -274,16 +274,18 @@ test('store, render and queue call the Beatscript connector with the right tool 
   ok(await s.call('render', { cid, format: 'wav' }));
   ok(await s.call('render', { text: GOOD }));
   ok(await s.call('queue', { action: 'add', items: [{ cid }], session: 'abcdef' }));
+  ok(await s.call('queue', { action: 'list', session: 'abcdef' }));
   assert.deepEqual(f.log.mcp, [
     { server: 'Beatscript', tool: 'share', input: { text: GOOD, name: 'night drive', license: 'CC-BY-4.0' } },
     { server: 'Beatscript', tool: 'render', input: { cid, format: 'wav' } },
     { server: 'Beatscript', tool: 'render', input: { text: GOOD } },
     { server: 'Beatscript', tool: 'queue', input: { action: 'add', items: [{ cid }], session: 'abcdef' } },
+    { server: 'Beatscript', tool: 'queue_list', input: { session: 'abcdef' } },
   ]);
   // a program with errors never leaves the page
   refused(await s.call('store', { text: BAD }), /the program has errors: 1:/);
   refused(await s.call('render', {}), /give text or cid/);
-  assert.equal(f.log.mcp.length, 4);
+  assert.equal(f.log.mcp.length, 5);
   // the connector's codes each say what to do
   const g = fakes({ mcpFail: { code: 'server_not_connected', message: 'no' } });
   refused(await createToolSurface({ beatscript: mock, caps: g.caps, server: 'My BeatScript' }).call('store', { text: GOOD }), /^Add the My BeatScript connector/);

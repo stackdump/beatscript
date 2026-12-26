@@ -415,7 +415,7 @@ export function toAttributes(config) {
 // ---- artifactCapabilities ----
 
 /** The upstream tools of the viewer's BeatScript connector that the studio calls. */
-const CONNECTOR_TOOLS = ['share', 'render', 'queue'];
+const CONNECTOR_TOOLS = ['share', 'render', 'queue', 'queue_list'];
 /**
  * The room topics the studio sends on, opened to the interact level (Contributor and above). An event topic the
  * declaration does not list is admin-only (room.d.ts), so without this only Editors could jam.

@@ -240,7 +240,7 @@ claude mcp add --transport http beatscript https://beatscript.app/mcp --header '
 The server's name in a client is yours to choose; these docs call it `beatscript` (older installs may show `btw`: the same server).
 The token keeps its `btw_` prefix.
 
-Without the header the read tools still work; `eval`, `load`, `get`, `stop`, `devices` and `queue` answer an MCP tool error `auth_required` that says how to get a token
+Without the header the read tools still work; `eval`, `load`, `get`, `stop`, `devices`, `queue` and `queue_list` answer an MCP tool error `auth_required` that says how to get a token
 (sign in on the page and press **Create an MCP token**). Other clients take the same URL and header, for example
 `{"mcpServers": {"beatscript": {"type": "http", "url": "https://beatscript.app/mcp", "headers": {"Authorization": "Bearer btw_..."}}}}`.
 
@@ -264,10 +264,11 @@ name"), so use a voice that starts with a letter (`inst=sub-bass` for a deep bas
 | `load` | yes | `cid` or `example` or `url`, `play`, `session` | put a stored, example or linked program into a tab |
 | `get` | yes | `session` | what a tab is playing: program, cid, section n of m, bar, phase, marks, diagnostics |
 | `stop` | yes | `session` | stop the tab |
-| `devices` | yes | | your paired phones (pass one's id as `device` to `eval`, `load`, `get`, `stop`, `queue`) |
+| `devices` | yes | | your paired phones (pass one's id as `device` to `eval`, `load`, `get`, `stop`, `queue`, `queue_list`) |
 | `push_private` | yes | `device`, `text` or `sealed`, `load`, `play` | send a private program (a cover, local samples, `use restricted`) to one of your paired phones, end-to-end encrypted and never stored: see [What we store](#what-we-store) |
 | `feedback` | optional | `kind`, `text`, `cid`, `page`, `app_version`, `client` | send the team a bug report, a request or anything else; a token attaches your key id and counts it as signed, no token sends it unsigned (limited more tightly): [Feedback](#feedback) |
-| `queue` | yes | `action` (list, add, remove, move, clear, skip), `items`, `item`, `to`, `session` | an up-next list on a tab of programs that already exist (`{cid}`, `{example}`, `{url}`, with `bars` or `minutes`); never composes; advances only while a listener is present, else `paused_reason` |
+| `queue_list` | yes | `session` | what is up next on a tab: `up_next`, `now_playing`, `position`, `paused_reason`, `listener`; changes nothing |
+| `queue` | yes | `action` (add, remove, move, clear, skip), `items`, `item`, `to`, `session` | change the up-next list on a tab of programs that already exist (`{cid}`, `{example}`, `{url}`, with `bars` or `minutes`); never composes; advances only while a listener is present, else `paused_reason` |
 
 What `eval`, `load`, `queue`, `share` and `push_private` send on is formatted on the way in, as `fmt` prints it (header lines and comments kept, the CID the same). `eval`, `load`, `stop` and `get` need a browser tab open at https://beatscript.app (signed in as the token's account), or the session id from
 the page's MCP panel; with no tab connected they answer `no_session` and say so. Tool failures are MCP tool results with `isError: true`

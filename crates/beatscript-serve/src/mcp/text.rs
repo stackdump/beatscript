@@ -9,7 +9,7 @@ pub const INSTRUCTIONS: &str = r####"BeatScript: AI-assisted algorithmic composi
 There is no tool that composes from a prompt: a program is text the caller writes, or a track that generate prints from a seed. The tools, by what they are for:
 - Material: list_examples (example programs, the public-domain phrasebook and themes), instruments (the voices and kits a program may name), genre_template (a starting program for a genre, a classical form or a phrasebook line), generate (a track from a seed), flip (a beat around a vocal), station (radio), macros (DJ macros), lineage (a program's family tree).
 - Checking: check (errors by line and column, and the CID), fmt, expand, open, listen (loudness, silent parts and clashes as numbers).
-- Playing on the person's own browser tab or paired device: devices, eval, load, queue, stop, get, marks, push_private. These need a bearer token or an OAuth sign-in, and a tab open at %[1]s or a paired device.
+- Playing on the person's own browser tab or paired device: devices, eval, load, queue, queue_list, stop, get, marks, push_private. These need a bearer token or an OAuth sign-in, and a tab open at %[1]s or a paired device.
 - Publishing: share (links), render (audio), record (a demo page), artifact (a page to publish), embed (snippets for other sites).
 
 What becomes public: generate, render and record store the program on %[1]s, where anyone can read it, under CC0-1.0. share stores it too when the caller is signed in, under CC0-1.0 or the Creative Commons licence given. artifact and embed store only with store true. push_private stores nothing.
@@ -83,13 +83,17 @@ pub const MARKS_DESC: &str = r####"The drafts and marks on the token's account, 
 
 A mark gives the program's cid and title, bar and beat (1-based), section, source and open (a link to the editor at that bar); one made in a browser also has its time, one made on a phone does not. A draft gives cid, title, genre, bpm, key, at and open. Only programs the site stores are here: a private program's marks stay on its device. Needs a bearer token. Read-only. %[1]s/docs/marks.md."####;
 
-pub const DEVICES_DESC: &str = r####"The phones and DJ booths paired with the token's account: id, name, kind (phone or booth), fingerprint, paired, connected, last_seen and state (what it last reported: cid, playing, section, bar). A device's id goes in the device argument of eval, load, get, stop, queue and push_private. Devices are paired by the person, with the code %[1]s shows under Mobile. Needs a bearer token. Read-only."####;
+pub const DEVICES_DESC: &str = r####"The phones and DJ booths paired with the token's account: id, name, kind (phone or booth), fingerprint, paired, connected, last_seen and state (what it last reported: cid, playing, section, bar). A device's id goes in the device argument of eval, load, get, stop, queue, queue_list and push_private. Devices are paired by the person, with the code %[1]s shows under Mobile. Needs a bearer token. Read-only."####;
 
-pub const QUEUE_DESC: &str = r####"The "up next" list of one browser tab at %[1]s: the page plays the next item when the current program ends. Reached as load reaches a tab (session, device, else the most recently seen signed-in tab). Needs a bearer token.
+pub const QUEUE_DESC: &str = r####"Change the "up next" list of one browser tab at %[1]s: the page plays the next item when the current program ends. Every action changes the tab's list; queue_list reads it. Reached as load reaches a tab (session, device, else the most recently seen signed-in tab). Needs a bearer token.
 
-action is list, add (items: up to %[2]d a call, %[3]d in the queue), remove, move, clear or skip (play the next item, or the named one, now). An item is {cid} of a stored program or an example, {example} by name, or {url} a share link, with optional bars or minutes to play and a title. It takes finished programs only and composes nothing.
+action is add (items: up to %[2]d a call, %[3]d in the queue), remove, move, clear or skip (play the next item, or the named one, now). An item is {cid} of a stored program or an example, {example} by name, or {url} a share link, with optional bars or minutes to play and a title. It takes finished programs only and composes nothing.
 
 It advances only while someone is listening: it pauses when the tab's audio is suspended, after %[4]d minutes hidden and untouched, or after %[5]d tracks with no interaction, and only a person on the page can resume it. About %[6]d writes a minute. It is gone when the tab closes. Details: %[1]s/docs/mcp#queue."####;
+
+pub const QUEUE_LIST_DESC: &str = r####"What is up next on one browser tab at %[1]s: the queue's items in order (up_next, each with the id that queue's remove, move and skip take), now_playing, position, paused_reason when the queue is paused, and listener, whether someone is there to hear it. Reached as load reaches a tab (session, device, else the most recently seen signed-in tab).
+
+Needs a bearer token. Read-only: the list is changed with queue. No tab connected: a no_session error that says how to connect one. Details: %[1]s/docs/mcp#queue-list."####;
 
 /// The `expand` argument of check.
 pub const EXPAND_ARG: &str = "Also give each entry of refs its expansion: the BeatScript the reference is written out as where it stands, and each of a template's parts in resolution its text (default false).";

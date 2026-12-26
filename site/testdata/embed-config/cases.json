@@ -417,7 +417,8 @@
             "tools": [
               "share",
               "render",
-              "queue"
+              "queue",
+              "queue_list"
             ]
           }
         ]
@@ -492,7 +493,8 @@
             "tools": [
               "share",
               "render",
-              "queue"
+              "queue",
+              "queue_list"
             ]
           }
         ]
@@ -565,7 +567,8 @@
             "tools": [
               "share",
               "render",
-              "queue"
+              "queue",
+              "queue_list"
             ]
           }
         ]
