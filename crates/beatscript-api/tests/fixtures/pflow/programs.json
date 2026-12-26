@@ -1,0 +1,7 @@
+{
+ "lost-outro": "crates/beatscript-api/tests/fixtures/pflow/lost-outro.beatscript",
+ "multi-arrange": "examples/beatscript/multi-arrange.beatscript",
+ "launch": "examples/beatscript/launch.beatscript",
+ "showcase": "examples/beatscript/showcase.beatscript",
+ "hand-dubstep": "crates/beatscript-api/tests/corpus/hand-dubstep-140-v2.beatscript"
+}
