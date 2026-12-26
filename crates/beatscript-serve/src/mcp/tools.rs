@@ -93,7 +93,8 @@ pub struct Tools {
 }
 
 /// The tools that record a program's lyric words, whose answers carry `lexicon` ({harvested, new}): the ones that store a
-/// program or make its links public. Every other tool records nothing, so a read-only one really is
+/// program. They record from a program the site stores and no other ([`Tools::harvest_raw`]): a `share` that is not signed in
+/// stores nothing and records nothing, unless its program is here already. Every other tool records nothing, so a read-only one really is
 /// (`hints_say_what_the_tools_do`). Their descriptions end with [`text::LEXICON_DESC`].
 pub const HARVEST_TOOLS: [&str; 4] = ["generate", "record", "render", "share"];
 
@@ -681,7 +682,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                     ("role", sprop("Only the themes of this role: melody, bass, harmony or arp. Implies themes.", &[("maxLength", json!(16))])),
                     ("composer", sprop("Only the themes by this composer (any part of the name: beethoven). Implies themes.", &[("maxLength", json!(64))])),
                     ("imports", json!({"type": "boolean", "description": "Also return what a `use SOURCE as NAME` line can name (default false): the kinds of source, each with how it is written and what the name is; the templates and their sections (canned sections: use template(passacaglia).ground as ground); the genre templates and their sections (use genre@1 techno.drop as drop); themes and phrasebook lines are listed by themes and phrasebook."})),
-                    ("lexicon", json!({"type": "boolean", "description": format!("Also return the lexicon harvest (default false): the words collected from the lyrics of shared, rendered and generated programs, ranked for the CC0 lexicon, at most {LEXICON_TOP}: those with an annotated escape (word=/phonemes/) first, then by how many programs gave them. Each is {{word, programs, conflict, in_lexicon, variants[{{phones, source (annotated or rule), count, first, last, cids}}]}}; conflict: two annotated pronunciations disagree. Read-only.")})),
+                    ("lexicon", json!({"type": "boolean", "description": format!("Also return the lexicon harvest (default false): the words collected from the lyrics of programs the site stores, ranked for the CC0 lexicon, at most {LEXICON_TOP}: those with an annotated escape (word=/phonemes/) first, then by how many programs gave them. Each is {{word, programs, conflict, in_lexicon, variants[{{phones, source (annotated or rule), count, first, last, cids}}]}}; conflict: two annotated pronunciations disagree. Read-only.")})),
                 ],
                 &[],
             ),
@@ -1221,8 +1222,9 @@ impl Tools {
     }
 
     /// The lexicon harvest, of the tools in [`HARVEST_TOOLS`]: the lyric pairs of `text` (`djengine::vocal::lexicon::lyric_pairs`), recorded
-    /// when the program checks and may be kept: not one that uses samples or loops, says `use restricted` or is not public
-    /// (push_private never comes here). `rep` is its check report; None checks it here, unbilled, and only when there is a
+    /// when the program checks and the site stores it publicly, so that the CID kept with a word always resolves here: a tool that
+    /// stores one calls this after it did. Never one that uses samples or loops, says `use restricted` or is not public (none is
+    /// stored, and push_private never comes here). `rep` is its check report; None checks it here, unbilled, and only when there is a
     /// pair to record. Only the word, its phonemes, the source and the CID are kept.
     fn harvest_raw(&self, text: &str, rep: Option<&Value>) -> beatscript_serve::diagnostics::Recorded {
         let mut pairs: Vec<djengine::vocal::lexicon::LyricPair> = Vec::new();
@@ -1248,7 +1250,7 @@ impl Tools {
             },
         };
         let r = Rep(rep);
-        if !r.ok() || r.restricted() || r.uses_assets() {
+        if !r.ok() || r.restricted() || r.uses_assets() || self.stored(r.cid()).is_none() {
             return Default::default();
         }
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
@@ -1450,12 +1452,20 @@ impl Tools {
             self.limit_cpu(c)?;
         }
         let mut out = Vec::new();
+        let mut lexicon = beatscript_serve::diagnostics::Recorded::default();
         for s in list {
             let one = GenAsk { req: beatscript_api::GenRequest { seed: s, ..ask.req.clone() }, ..ask.clone() };
-            out.push(generate_summary(&self.app, &self.eng, &self.public, &c.ip, &one));
+            let sum = generate_summary(&self.app, &self.eng, &self.public, &c.ip, &one);
+            // its words are recorded as one generate's are, from the text the site now stores
+            if let Some((t, ..)) = sum["cid"].as_str().and_then(|cid| self.stored(cid)) {
+                let r = self.harvest_raw(&t, None);
+                lexicon.harvested += r.harvested;
+                lexicon.new += r.new;
+            }
+            out.push(sum);
         }
         let gen = format!("{}@{}", beatscript_api::generate::GENERATOR, ask.version);
-        Ok(json!({"generator": gen, "count": out.len(), "programs": out, "license": "CC0-1.0", "note": "One summary a seed, in order; each program is stored as generate stores it (url, render_url). generate with one seed answers its text and each part's let."}))
+        Ok(json!({"generator": gen, "count": out.len(), "programs": out, "license": "CC0-1.0", "lexicon": lexicon.json(), "note": "One summary a seed, in order; each program is stored as generate stores it (url, render_url). generate with one seed answers its text and each part's let."}))
     }
 
     // ---------- eval, load, stop, get ----------
@@ -1810,7 +1820,6 @@ impl Tools {
             "canonical": rep["canonical"], "warnings": rep.get("warnings").cloned().unwrap_or(json!([])),
             "jsonld_url": format!("{social}.jsonld"), "context": format!("{}/context/beatscript-v1.jsonld", self.public),
             "note": "jsonld_url is the program as linked data (its @context is the context URL). url is the self-sealing link (the program is in the link; opening it checks the CID). social_url is the link that has a preview card.",
-            "lexicon": self.harvest(&text, Some(&chk)),
         });
         if let Some(n) = crate::spoken::said(&text) {
             out["spoken_note"] = json!(n);
@@ -1830,6 +1839,7 @@ impl Tools {
             out["short_note"] = json!(note);
         };
         if c.uid.is_none() {
+            out["lexicon"] = self.harvest(&text, Some(&chk));
             none(&mut out, format!("No short (CID-only) link: that needs a signed-in call, because the program is stored on the site. {}", self.auth_help()));
             return Ok(sorted(out));
         }
@@ -1865,6 +1875,8 @@ impl Tools {
             Ok(_) => none(&mut out, "the program could not be stored. The self-sealing link above still works.".into()),
             Err(e) => none(&mut out, format!("{}. The self-sealing link above still works.", e.err.message)),
         }
+        // after the store: words are recorded from a program the site has, and only then
+        out["lexicon"] = self.harvest(&text, Some(&chk));
         Ok(sorted(out))
     }
 
@@ -2068,7 +2080,7 @@ impl Tools {
             out["lexicon"] = json!({
                 "words": self.harvest.top(LEXICON_TOP),
                 "total": self.harvest.len(),
-                "note": "The lexicon harvest (docs/beatscript/lexicon-harvest.md): pairs taken from the lyrics of programs given to share, render, record and generate. Annotated pairs (word=/phonemes/) are strong, rule pairs weak. A person adds words to the CC0 lexicon from the weekly proposal; nothing here changes it.",
+                "note": "The lexicon harvest (docs/beatscript/lexicon-harvest.md): pairs taken from the lyrics of programs the site stores, when one is given to share, render, record or generate. Annotated pairs (word=/phonemes/) are strong, rule pairs weak. A person adds words to the CC0 lexicon from the weekly proposal; nothing here changes it.",
             });
         }
         Ok(sorted(out))
@@ -2592,7 +2604,7 @@ mod tests {
         }
     }
 
-    /// 6666: the tools that store a program or share it record its lyric pairs, and say so in their answer's `lexicon`. Every other
+    /// 6666: the tools that store a program record its lyric pairs, and say so in their answer's `lexicon`. Every other
     /// tool records nothing: a checked, played, queued or listened-to program leaves no word behind.
     #[test]
     fn only_the_storing_tools_harvest_the_lyric_and_say_so() {
@@ -2629,8 +2641,9 @@ mod tests {
         for (name, args) in [("load", json!({"cid": cid})), ("queue", json!({"action": "add", "items": [{"cid": cid}]}))] {
             assert!(answer(&t, name, args).get("lexicon").is_none(), "{name}");
         }
-        // generate's tracks have no lyrics
+        // generate's tracks have no lyrics; many seeds count theirs as one seed does
         assert_eq!(lex(&answer(&t, "generate", json!({"genre": "techno", "seed": 3}))), (Some(0), Some(0)));
+        assert_eq!(lex(&answer(&t, "generate", json!({"genre": "techno", "seeds": [3, 4]}))), (Some(0), Some(0)));
         // what was harvested: the pair and the program's CID, never its text
         let file = std::fs::read_to_string(dir.join("diagnostics").join(beatscript_serve::diagnostics::FILE)).unwrap();
         assert!(file.contains("\"word\":\"zorblax\"") && file.contains(&cid), "{file}");
@@ -2646,6 +2659,52 @@ mod tests {
         assert_eq!(l["lexicon"]["words"][0]["variants"][0]["source"], "annotated");
         assert_eq!(l["lexicon"]["words"][0]["variants"][0]["cids"][0], json!(cid));
         assert!(answer(&t, "list_examples", json!({})).get("lexicon").is_none());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A word is recorded only from a program the site stores: a share that is not signed in leaves the harvest file as it was, the
+    /// same program shared signed in records its word, and every CID in the file is one the site answers.
+    #[test]
+    fn a_word_is_recorded_only_from_a_program_the_site_stores() {
+        let dir = std::env::temp_dir().join(format!("btw-tools-harvest-stored-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let t = Tools::new(&crate::test_app(&dir));
+        let prog = |word: &str| format!("tempo 120\nkey am\ndeck B: melody c4 e4 g4 e4 | harmony chord(am)\ndeck B: sing \"{word}=/z oh r b l ae k s/ on the road\" on melody\n");
+        let path = dir.join("diagnostics").join(beatscript_serve::diagnostics::FILE);
+        let file = || std::fs::read_to_string(&path).unwrap();
+        let unsigned = |text: &str| {
+            let c = Caller { uid: None, ip: "127.0.0.1".into(), key: "ip:127.0.0.1".into() };
+            let Value::Object(m) = json!({"text": text}) else { panic!("args") };
+            match t.dispatch("share", &c, Args(m)) {
+                Ok(Text::Json(v)) => v,
+                Ok(_) => panic!("share answers JSON"),
+                Err(e) => panic!("{}", e.err.message),
+            }
+        };
+        let lex = |v: &Value| (v["lexicon"]["harvested"].as_u64(), v["lexicon"]["new"].as_u64());
+        let (text, before) = (prog("zorblax"), file());
+        let v = unsigned(&text);
+        assert_eq!((&v["ok"], &v["stored"]), (&json!(true), &json!(false)), "{v}");
+        assert_eq!(lex(&v), (Some(0), Some(0)), "{v}");
+        assert_eq!(file(), before, "a share that stores nothing wrote to the harvest");
+        assert_eq!(t.harvest.len(), 0);
+        // signed in it is stored, and its word recorded with a CID that resolves
+        let v = answer(&t, "share", json!({"text": text}));
+        assert_eq!(v["stored"], true, "{v}");
+        assert_eq!(lex(&v), (Some(1), Some(1)), "{v}");
+        let after = file();
+        assert!(after.contains("zorblax") && after.len() > before.len());
+        // the program is on the site now, so an unsigned share of it counts the word again and adds nothing
+        let v = unsigned(&text);
+        assert_eq!((&v["stored"], lex(&v)), (&json!(false), (Some(1), Some(0))), "{v}");
+        assert_eq!(file(), after);
+        // another word, never stored, stays out
+        assert_eq!(lex(&unsigned(&prog("quexlo"))), (Some(0), Some(0)));
+        assert_eq!(file(), after);
+        for l in after.lines() {
+            let r: Value = serde_json::from_str(l).unwrap();
+            assert!(t.stored(r["cid"].as_str().unwrap()).is_some(), "{l}: the site does not store it");
+        }
         std::fs::remove_dir_all(&dir).ok();
     }
 

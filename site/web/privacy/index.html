@@ -48,7 +48,7 @@
 
 <p>When you connect an assistant over MCP, the page's state goes to that assistant, and it can read the drafts and marks on your account (see <a href="#mcp">MCP tokens</a>).</p>
 
-<p>Unusual words in the lyrics of a public program can be added to a public list of pronunciations, without your name or the program's text (see <a href="#lyric-words">lyric words</a>).</p>
+<p>Unusual words in the lyrics of a program this site stores publicly can be added to a public list of pronunciations, without your name or the program's text (see <a href="#lyric-words">lyric words</a>).</p>
 
 <p>Feedback is optional. A message you send is kept privately, read only by the site's owner, and erased after a year (see <a href="#feedback">feedback</a>).</p>
 
@@ -185,11 +185,11 @@
 
 <h3 id="lyric-words">Lyric words from MCP tools</h3>
 
-<p>BeatScript sings lyrics from a public list of pronunciations. To help that list grow, the server records some words from the lyrics of public programs sent to four MCP tools: share, render, record and generate. No other tool records words.</p>
+<p>BeatScript sings lyrics from a public list of pronunciations. To help that list grow, the server records some words from the lyrics of programs this site stores publicly, when one is sent to four MCP tools: share, render, record and generate. Render, record and generate store the program. Share stores it when you're signed in. A share that isn't signed in stores nothing, and records words only if the same program is already on the site. No other tool records words.</p>
 
 <p>Two kinds of word are recorded: a word written with its own pronunciation (<code>jingle=/j ii ng g uh l/</code>), and a word the list doesn't have, with the pronunciation the built-in rules give it.</p>
 
-<p>For each one the server keeps the word, its pronunciation, which of the two kinds it is, the program's CID and the time. It doesn't keep the program's text, your identity, your token or your IP address with it. If the program itself is stored, its CID leads to it.</p>
+<p>For each one the server keeps the word, its pronunciation, which of the two kinds it is, the program's CID and the time. It doesn't keep the program's text, your identity, your token or your IP address with it. The CID leads to the program on this site. Some words recorded earlier came from programs the site doesn't store, and their CIDs lead nowhere.</p>
 
 <p>Nothing is recorded from a program that is marked private, says <code>use restricted</code> or uses samples, or from a private push to a phone.</p>
 

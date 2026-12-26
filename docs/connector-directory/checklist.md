@@ -48,9 +48,9 @@ What is true of BeatScript once the branch is deployed:
   macros, lineage, get, queue_list, devices, marks. A test calls each one and compares the disk before and after (`get` is read by hand).
 - Stored publicly: programs given to generate, render and record (CC0-1.0), and to share when signed in. artifact and embed store only
   with `store` true.
-- Lyric words: generate, render, record and share record unusual words from a public program's lyrics, with the pronunciation, the
-  CID and the time, and nothing about the caller. No expiry; removed by hand on request. A share that is not signed in stores no program and
-  still records its words. The policy (1.E) allows only the data a tool needs for its function, so this is the point a reviewer may ask about.
+- Lyric words: generate, render, record and share record unusual words from the lyrics of a program the site stores publicly, with the
+  pronunciation, the CID and the time, and nothing about the caller. No expiry; removed by hand on request. A share that is not signed in stores
+  no program and records no words (unless the program is here already). Words recorded before this change stay, some with a CID the site does not answer. The policy (1.E) allows only the data a tool needs for its function, so this is the point a reviewer may ask about.
 - Marks and drafts: private to the account; the marks tool returns them to the assistant holding the account's token.
 - Logs: 30 days, a keyed hash of the address, no request bodies. Privacy policy: <https://beatscript.app/privacy>.
 
@@ -79,7 +79,7 @@ No account is needed for steps 1 to 5.
 4. Is there to be a terms page? The site has none, and `terms_url` is empty.
 5. How does a reviewer sign in? A browser key is made on the spot, so a shared account may not be needed. The policy asks for a
    standard testing account with sample data if the listing goes for a verified review.
-6. Does the lexicon harvest stay on for the listing, and for a share that is not signed in?
+6. Does the lexicon harvest stay on for the listing? Should the words already recorded from programs the site does not store be taken out?
 7. The other acknowledgments: directory guidelines, first-party API use, financial transactions, prompt injection, conversation data
    collection, public documentation.
 

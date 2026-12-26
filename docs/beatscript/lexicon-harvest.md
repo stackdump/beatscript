@@ -20,8 +20,8 @@ spelling it already, and gives nothing either; a word the lexicon knows is not a
 Per word, each pronunciation it was given: the phonemes (as a lexicon line writes them, `j ii ng g uh l`), the source, how
 many distinct programs gave it, when it was first and last given (a new program), and up to 5 of those programs' CIDs.
 
-**Never:** the program's text (a stored CC0 program is re-derivable from its CID), anything about the caller (account,
-token, address), and nothing at all from `push_private`, a program that uses `sample` or `loop` assets, one that says
+**Never:** the program's text (its CID leads to it on the site), anything about the caller (account,
+token, address), and nothing at all from a program the site does not store, from `push_private`, a program that uses `sample` or `loop` assets, one that says
 `use restricted`, or one whose `#! visibility:` is not public. A program that does not check gives nothing (it has no CID
 yet); its pairs are taken once it checks.
 
@@ -36,21 +36,24 @@ The same program sent again adds nothing, so a count is a count of programs, and
 programs. `kind` leaves room for the rest of 6659's diagnostics (warnings, errors) in the same log. The server rebuilds the
 counts from the file when it starts. Bounds: 40 characters a word, 64 pairs a program, 50,000 words.
 
-## From the tools that store or share a program
+## From the tools that store a program
 
-Four MCP tools record a program's pairs, with no flag: `share`, `render`, `record` and `generate`. Each of those answers carries a
+Four MCP tools record the pairs of a program the site stores publicly, with no flag: `share`, `render`, `record` and `generate`. The gate is
+one test, after the tool has stored what it stores: does the site answer this CID? Each of those answers carries a
 short `lexicon` field, `{"harvested": 1, "new": 1}`: the pairs taken from this program, and how many of them (a word, a
 pronunciation and a source) no program had given before. The descriptions of the four end with the same words, from one constant
 (`mcp::text::LEXICON_DESC`; a test holds this page to it):
 
-> Lyric words are recorded, to grow the public CC0 pronunciation lexicon: from a public program that checks, each word spelled out as word=/phonemes/ and each word no lexicon knows, with its phonemes and the program's CID. Not the program's text, and nothing about the caller. lexicon in the answer counts them, {harvested, new}.
+> Lyric words are recorded, to grow the public CC0 pronunciation lexicon: from a program this site stores publicly (stored by this call or before it), each word spelled out as word=/phonemes/ and each word no lexicon knows, with its phonemes and the program's CID. Nothing is recorded from a program the site does not store, and never the program's text or anything about the caller. lexicon in the answer counts them, {harvested, new}.
 
 The other tools record nothing, so `check`, `listen` and `genre_template` are read-only as their hints say, and `eval`, `load` and
-`queue` leave no word behind (until 2026-12-23 all of them recorded). A signed-in `share`, `render`, `record` and `generate` store
-the program itself; a `share` that is not signed in stores no program and still records its words.
+`queue` leave no word behind (until 2026-12-23 all of them recorded). `render`, `record`, `generate` (one seed or many) and a signed-in
+`share` store the program, so its words are recorded. A `share` that is not signed in stores no program and records nothing, unless the
+same program is on the site already (until 2026-12-26 it recorded). An answer whose program was not stored has `lexicon` `{"harvested": 0, "new": 0}`.
 
 **What that costs.** Of the 28 words the live harvest held on 2026-12-23, 17 had a stored program and 11 came only from programs
-nobody had stored. Such a word is recorded when its track is shared or rendered.
+nobody had stored. Such a word is recorded now when its track is stored. The words already in the file stay there, those 11 with
+a CID the site does not answer, until someone takes them out.
 
 The lyrics are read from the program's tokens (`djlive::sing::lyrics`: each `sing "..."` and `lyrics="..."`); a
 phrasebook line (`sing @id`) is the phrasebook's, already in phonemes, and gives nothing. A tool given a stored

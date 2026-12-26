@@ -138,7 +138,7 @@ Give device (an id from devices) and exactly one of text (encrypted here for the
 
 /// The lexicon harvest (docs/beatscript/lexicon-harvest.md, which quotes it word for word), said once and appended to the
 /// description of each tool in `tools::HARVEST_TOOLS`.
-pub const LEXICON_DESC: &str = "Lyric words are recorded, to grow the public CC0 pronunciation lexicon: from a public program that checks, each word spelled out as word=/phonemes/ and each word no lexicon knows, with its phonemes and the program's CID. Not the program's text, and nothing about the caller. lexicon in the answer counts them, {harvested, new}.";
+pub const LEXICON_DESC: &str = "Lyric words are recorded, to grow the public CC0 pronunciation lexicon: from a program this site stores publicly (stored by this call or before it), each word spelled out as word=/phonemes/ and each word no lexicon knows, with its phonemes and the program's CID. Nothing is recorded from a program the site does not store, and never the program's text or anything about the caller. lexicon in the answer counts them, {harvested, new}.";
 
 /// The `station` tool (radio, docs/beatscript/radio.md): `%[1]s` is the site's origin.
 pub const STATION_DESC: &str = r####"What an endless radio station plays at a position. A station is a program with a tempo, a key and a `station { from gen@N GENRE seed=N ... next seed=~ ... forms ... }` block. Stations are endless and deterministic: position N of a station is always the same track, with its own CID, worked out from the text alone.

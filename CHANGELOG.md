@@ -20,6 +20,9 @@
   the page, the link or the error is. The same facts are there. A test reads every fixed string an answer can carry, and `feedback` with the rest.
 - **`push_private` and `stop` say `destructiveHint`**: one plays in place of what the device plays, the other ends it. A client may ask before
   either. A test calls every tool that writes and holds the hint to whether a tab or a device was changed.
+- **Lyric words come only from programs the site stores.** A `share` that is not signed in stores nothing, and now records nothing, unless its program
+  is on the site already; `lexicon` in its answer is then `{harvested: 0, new: 0}`. `generate` with `seeds` counts and records as with one seed.
+  Every CID kept with a new word is one the site answers. Words recorded before stay as they are.
 - The privacy policy says what the harvest keeps and what drafts and marks are.
 - `docs/connector-directory/`: a draft listing. Nothing has been submitted.
 

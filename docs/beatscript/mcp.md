@@ -21,8 +21,8 @@ Each tool carries the MCP hints, and a test holds them to what the tool does (`h
 
 `destructive` (`destructiveHint`) marks a tool that changes what is already there: the text in an editor, what is playing, the queue. The other
 writes only add. `open world` (`openWorldHint`) marks a tool whose effect is seen outside the account: a public page, or a message to a person.
-generate, render, record and share also record a public program's lyric words for the pronunciation lexicon; the rest record
-nothing. What is kept: [the lexicon harvest](https://github.com/stackdump/beatscript/blob/main/docs/beatscript/lexicon-harvest.md).
+generate, render, record and share also record the lyric words of a program the site stores, for the pronunciation lexicon; a share that
+is not signed in stores nothing, so it records nothing unless the program is here already. The rest record nothing. What is kept: [the lexicon harvest](https://github.com/stackdump/beatscript/blob/main/docs/beatscript/lexicon-harvest.md).
 
 Spoken samples (`sample NAME from say "..."`) are local only: beatscript.app and its tools make no sound for them, the rest of the
 program plays, and check says so in a warning (share, render and listen in `spoken_note`). The formant voice (`deck B: sing "hands up" on melody`) plays everywhere.

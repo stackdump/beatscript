@@ -1,14 +1,13 @@
 //! The diagnostics log (roadmap 6659), first slice: **the lexicon harvest** (6665, 6666; docs/beatscript/lexicon-harvest.md).
 //!
-//! The BeatScript MCP tools that store or share a program (`mcp::tools::HARVEST_TOOLS`) hand its lyric pairs here: every
+//! The BeatScript MCP tools that store a program (`mcp::tools::HARVEST_TOOLS`) hand the lyric pairs of a program the site stores here: every
 //! annotated escape (`jingle=/j ii ng g uh l/`, a strong signal: someone wrote the pronunciation down) and every word no
 //! lexicon knows with the rules' pronunciation (a weak one), from `djengine::vocal::lexicon::lyric_pairs`. The harvest
 //! keeps, per word, each pronunciation it was given: its source, how many programs gave it, when it was first and last
 //! given, and up to [`EXAMPLES`] of those programs' CIDs. A weekly job ranks it into a proposed CC0 lexicon diff for a
 //! person to approve (`jobs/lexicon-harvest-weekly.md`).
 //!
-//! **What it never holds:** program text (a stored CC0 program is re-derivable from its CID; an unstored one is not, by
-//! design), anything about a caller (no account, token or address), or anything at all from `push_private`, a program
+//! **What it never holds:** program text (the program is stored on the site, under its CID), anything about a caller (no account, token or address), or anything at all from a program the site does not store, `push_private`, a program
 //! that uses samples or loops, `use restricted`, or a `#! visibility:` other than public: [`Harvest::record`] is never
 //! called for those (`mcp::tools::Tools::harvest` holds the gate).
 //!
