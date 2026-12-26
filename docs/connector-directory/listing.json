@@ -1,0 +1,50 @@
+{
+  "_about": "A draft of what goes in the claude.ai developer portal for the BeatScript connector. Matt submits it; nothing reads this file at run time. The test the_directory_listing_fits_the_portal (crates/beatscript-serve/src/mcp/tools.rs) holds it to the portal's limits and to the server's tools. What is met, what is open and the questions: checklist.md.",
+  "connection_url": "https://beatscript.app/mcp",
+  "name": "BeatScript",
+  "slug": "beatscript",
+  "one_liner": "Write music as short programs with Claude, check and measure them, and play them in your browser.",
+  "description": "BeatScript is a small language for writing whole music tracks as text: one line a deck, sections, an arrangement. Describe a track and Claude writes the program. This connector gives Claude the tools to get it right and to let you hear it.\n\nCheck a program and get every error by line and column. Format it. Measure what it sounds like as numbers: which parts cannot be heard, where two parts clash, how loud it is. Start from a genre, a classical form or a public-domain melody, or print a full track from a seed.\n\nPlay the result in a browser tab open at beatscript.app, make a page with a Play button, or get links, audio, MIDI and stems.\n\nThe sound comes from synthesizers and fixed rules in open source code. None of the connector's tools uses an AI model to make audio. The same program always has the same ID, so a link always opens the track it was made for.\n\nMost tools work without an account and store nothing. Four can publish: generate, render and record store the program on beatscript.app, where anyone can read it, under CC0; share does so when you are signed in, under CC0 or the Creative Commons licence you choose. Signing in is needed only to store with share, and to play on your own tabs and devices.",
+  "categories": [
+    { "name": "Designs & media", "confirmed": false }
+  ],
+  "icon": "site/web/icons/icon-512.png",
+  "example_prompts": [
+    {
+      "prompt": "Write a 16-bar house track in A minor with BeatScript, check it, and tell me if any part can't be heard.",
+      "tools": ["instruments", "check", "listen"]
+    },
+    {
+      "prompt": "Show me the BeatScript example programs, open the shortest one, and explain it line by line.",
+      "tools": ["list_examples"]
+    },
+    {
+      "prompt": "Make a techno track from seed 42 with BeatScript and give me a page I can press play on.",
+      "tools": ["generate", "artifact"]
+    },
+    {
+      "prompt": "Start a passacaglia at a drum and bass tempo with BeatScript, then raise the bass an octave in the last section.",
+      "tools": ["genre_template", "expand", "check"]
+    },
+    {
+      "prompt": "Render the BeatScript example first-beat and give me the MIDI file.",
+      "tools": ["list_examples", "render"]
+    }
+  ],
+  "documentation_url": "https://beatscript.app/docs/mcp",
+  "privacy_policy_url": "https://beatscript.app/privacy",
+  "terms_url": null,
+  "support_contact": "myork@stackdump.com",
+  "use_cases": [
+    "Write a track in conversation and fix it from exact errors and measured loudness",
+    "Learn the language from examples, genre templates and classical forms",
+    "Play, share or export a finished track as a page, a link, audio, MIDI or stems"
+  ],
+  "prerequisites": "None for writing, checking and measuring. Playing on a browser tab needs beatscript.app open and signed in with an Ethereum wallet or a key the page makes; there is no email or password.",
+  "data_access": "Reads and writes. Read-only tools store nothing. generate, render and record store the program publicly under CC0-1.0; share does so for a signed-in caller; artifact and embed only when store is true. eval, load, queue and stop change what the person's own tab or device plays.",
+  "authentication_requirement": "Required when the server asks",
+  "authentication_methods": "OAuth 2.0 with PKCE (S256), public clients and dynamic client registration",
+  "underlying_api": "own",
+  "personal_health_data": false,
+  "sponsored_content": false
+}

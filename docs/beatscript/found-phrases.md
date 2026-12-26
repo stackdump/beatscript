@@ -111,7 +111,7 @@ we move slow" on melody` reads three phrases and not an escape.
 A word the lexicon does not know is sounded out by rules, and `check` warns and says how to respell it. Write the sounds you
 want between slashes: `/dh uh/` for *the*, `/t ie g er/` for *Tyger*, `/b r ie t/` for *bright*, and `-` joins the syllables
 of one word. Write the word before the escape with `=` (`tyger=/t ie g er/`) and it is kept: the escape is sung, the program still
-says which word it spells, and the tools collect the pair for the lexicon (`phonemes.md`, `lexicon-harvest.md`). The phonemes are `docs/beatscript/phonemes.md`'s. Every phrasebook line already comes with its escapes (`lyric`), so
+says which word it spells, and the tools that store or share a program collect the pair for the lexicon (`phonemes.md`, `lexicon-harvest.md`). The phonemes are `docs/beatscript/phonemes.md`'s. Every phrasebook line already comes with its escapes (`lyric`), so
 that `sing @id on melody` checks with no unknown-word warnings; do the same for your own words and run `check` until it says
 nothing about them.
 

@@ -1,0 +1,103 @@
+# Connector directory: checklist
+
+Status at 2026-12-23: **not submitted, and not ready to be.** The changes this draft describes are on a branch and not deployed. Matt
+submits from the developer portal; nothing in this repository touches claude.ai. The portal's fields are in
+[`listing.json`](listing.json).
+
+## Before submitting
+
+- [ ] Merge and deploy the branch. Until then the live site still serves the speech model, `check` and `listen` still record lyric
+      words, and `https://beatscript.app/docs/mcp`, the listing's documentation URL, answers 404.
+- [ ] Remove the speech files from the live host (below).
+- [ ] Answer the AI media question (below).
+- [ ] Run every tool from Claude as a custom connector. The portal asks for confirmation that this was done.
+- [ ] Reviewer access (below).
+- [ ] Confirm the category labels in the portal's picker. "Designs & media" comes from pflow's draft and is unchecked.
+- [ ] Decide the slug. `beatscript` is in the draft, and a slug is permanent once published.
+- [ ] Check the icon in the portal. The draft names `site/web/icons/icon-512.png`; the docs give no size.
+- [ ] Read the Software Directory Terms, the design guidelines and the authentication page. They were not read for this draft.
+
+## The AI media acknowledgment
+
+The portal has an acknowledgment about AI media generation. It is not ticked here. The directory policy (section 4.B, read
+2026-12-23) lists as not supported: "Software that uses AI models to generate images, video, or audio content", and names speech,
+text-to-speech and music models, unless Anthropic permits it in writing.
+
+What is true of BeatScript once the branch is deployed:
+
+- **No MCP tool uses a generative audio model.** `generate`, `genre_template`, `flip` and `station` are fixed rules from a seed.
+  `render`, `listen` and the page's player synthesize sound from the program with ordinary signal code.
+- **The sung voice (`sing`) is a formant synthesizer**: code, with no trained model and no recorded speaker.
+- **Spoken samples (`sample NAME from say "..."`) did use a speech model**, Phonon 31M, in the visitor's browser. The site no longer
+  loads or serves it, no tool makes or plays a clip, and `check` says so. The words stay in the language.
+- **Outside the connector, still in the project:** the command line tool can make spoken clips when built for it, a site run on
+  one's own machine can be started with `-local-speech`, and the desktop booth can play samples from ACE-Step, a music model
+  (`sample ... from ace`). None of the three is reachable from beatscript.app or its MCP server. The site has a docs page on using ACE-Step on
+  one's own machine (`/docs/stems-and-ace`).
+- **Claude writes the program.** It is text (notes and structure), and the synthesizer plays it. Whether Anthropic counts that
+  as music made by an AI model is a judgment for them: ask mcp-review@anthropic.com before ticking.
+
+## Data handling
+
+- Read-only tools store nothing: check, fmt, expand, open, listen, flip, station, genre_template, list_examples, instruments,
+  macros, lineage, get, devices, marks. A test calls each one and compares the disk before and after (`get` is read by hand).
+- Stored publicly: programs given to generate, render and record (CC0-1.0), and to share when signed in. artifact and embed store only
+  with `store` true.
+- Lyric words: generate, render, record and share record unusual words from a public program's lyrics, with the pronunciation, the
+  CID and the time, and nothing about the caller. No expiry; removed by hand on request. A share that is not signed in stores no program and
+  still records its words. The policy (1.E) allows only the data a tool needs for its function, so this is the point a reviewer may ask about.
+- Marks and drafts: private to the account; the marks tool returns them to the assistant holding the account's token.
+- Logs: 30 days, a keyed hash of the address, no request bodies. Privacy policy: <https://beatscript.app/privacy>.
+
+## Reviewer test steps
+
+No account is needed for steps 1 to 5.
+
+1. Add `https://beatscript.app/mcp` as a custom connector.
+2. Ask: "Show me the BeatScript example programs and open first-beat." (`list_examples`)
+3. Ask: "Check this BeatScript program: `tempo 120` then `deck A: kick x ~ x ~`." (`check` answers ok and a CID.) Then change `kick`
+   to `kik`: it answers an error with its line and column.
+4. Ask: "Listen to that program and tell me how loud it is." (`listen`)
+5. Ask: "Make a techno track from seed 42 and give me a page I can play." (`generate`, `artifact`; generate stores the track
+   publicly.) Press Play on the page.
+6. For the tab tools: open <https://beatscript.app>, choose Sign in and a browser key (no email, no password), then connect
+   with that identity. Ask: "Play that track on my BeatScript tab", then "What is playing?", then "Stop it."
+   (`eval` or `load`, `get`, `stop`)
+7. `push_private` and a `devices` list with something in it need a paired Android phone or desktop booth. Without one, `devices` answers an empty
+   list and `push_private` answers that the device is unknown.
+
+## Questions only Matt can answer
+
+1. Is the AI media acknowledgment true as the facts above stand, and should Anthropic be asked first?
+2. Company name, website and primary contact for the portal.
+3. Is `myork@stackdump.com` the support contact, or a separate address?
+4. Is there to be a terms page? The site has none, and `terms_url` is empty.
+5. How does a reviewer sign in? A browser key is made on the spot, so a shared account may not be needed. The policy asks for a
+   standard testing account with sample data if the listing goes for a verified review.
+6. Does the lexicon harvest stay on for the listing, and for a share that is not signed in?
+7. Is `queue` acceptable as one tool with an action list? Its `list` action only reads; the tool is marked as a write.
+8. The other acknowledgments: directory guidelines, first-party API use, financial transactions, prompt injection, conversation data
+   collection, public documentation.
+
+## The live host, after the deploy
+
+The deploy stops fetching the speech files and the server stops serving them, but the old copies stay on disk: about 75 MB in
+`site/web/speech` under the app's folder on the pflow.dev host. Delete that folder by hand. A rollback to the build before this
+change would serve them again while they are there. A browser that already fetched them keeps them in its own cache
+(`beatscript-speech-v1`) until its site data is cleared; the page no longer reads it.
+
+## Already met
+
+Checked live on 2026-12-23, read-only, against `beatscript-serve-75356be`:
+
+- Streamable HTTP over HTTPS at `https://beatscript.app/mcp`; 27 tools, every one with a title and hints; the longest name is
+  14 characters.
+- `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server` answer 200: authorization code and refresh token,
+  PKCE S256, public clients, dynamic registration.
+- `/privacy`, `/mcp` and `/healthz` answer 200.
+
+## Sources
+
+Read 2026-12-23: [submit a connector](https://claude.com/docs/connectors/building/submission),
+[pre-submission checklist](https://claude.com/docs/connectors/building/review-criteria),
+[directory policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy).

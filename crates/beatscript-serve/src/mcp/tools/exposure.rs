@@ -1,7 +1,7 @@
 //! project-datum 6679: every shipped feature is reachable and described through MCP.
 //!
 //! The table is `testdata/exposure.json`, one row per feature: `say` (text its tool's description or input schema must
-//! contain, as tools/list shows it) and `calls` (real calls through [`Tools::dispatch`] and what each answer must carry).
+//! contain, as tools/list shows it, or its section of docs/beatscript/mcp.md, which the description points to) and `calls` (real calls through [`Tools::dispatch`] and what each answer must carry).
 //! crates/beatscript-serve/deploy/mcp-exposure.py runs the same table live over HTTPS in every beatscript.app deploy script.
 //! Every page in docs/beatscript/*.md is some row's `docs` or a `not_features` entry with its reason, so a feature documented
 //! there without a row fails here.
@@ -12,6 +12,11 @@ use std::collections::HashMap;
 
 const TABLE: &str = include_str!("../testdata/exposure.json");
 const DOCS_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/beatscript");
+
+/// Text as it is compared: the docs' code spans are the descriptions' plain words.
+fn plain(s: &str) -> String {
+    s.replace('`', "")
+}
 
 /// `${name}` in a string replaced by what an earlier call saved, in every string of `v`.
 fn fill(v: &Value, saved: &HashMap<String, String>) -> Value {
@@ -72,7 +77,7 @@ fn every_shipped_feature_is_described_and_reachable_through_mcp() {
     let features = table["features"].as_array().expect("features");
     let tools: HashMap<String, String> = tool_list("https://beatscript.app", 16384, 60, 30, (50, 20, 30, 8, 30))
         .into_iter()
-        .map(|t| (t["name"].as_str().unwrap().to_string(), format!("{}\n{}", t["description"].as_str().unwrap(), t["inputSchema"])))
+        .map(|t| (t["name"].as_str().unwrap().to_string(), plain(&format!("{}\n{}\n{}", t["description"].as_str().unwrap(), t["inputSchema"], crate::docs::section(crate::docs::MCP_MD, &format!("## {}", t["name"].as_str().unwrap()))))))
         .collect();
 
     // a documented feature has a row: every docs/beatscript page is claimed by one, or said not to be an MCP feature
@@ -103,8 +108,8 @@ fn every_shipped_feature_is_described_and_reachable_through_mcp() {
         for s in say {
             let (tool, text) = (s[0].as_str().unwrap(), s[1].as_str().unwrap());
             match tools.get(tool) {
-                Some(d) if d.contains(text) => {}
-                Some(_) => fails.push(format!("{id}: {tool}'s description and schema do not say {text:?}")),
+                Some(d) if d.contains(&plain(text)) => {}
+                Some(_) => fails.push(format!("{id}: {tool}'s description, schema and section of docs/beatscript/mcp.md do not say {text:?}")),
                 None => fails.push(format!("{id}: no tool {tool}")),
             }
         }

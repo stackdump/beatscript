@@ -32,6 +32,8 @@
 //!   -docs site/web/docs      the generated BEATSCRIPT.md and cheatsheet.md (Go's -docs)
 //!   -docs-src <dir>             the Go docs package (internal/btwsite/docs): api.md, assets/docs.css, assets/docs.js
 //!   -fallback <url>             the Go server, for every route not served here (e.g. http://127.0.0.1:18097)
+//!   -local-speech              spoken samples play on the page, for a site on your own machine: refused unless -addr and -public-url
+//!                               are both localhost, and read from the command line only (spoken.rs)
 //!   -card-meta true             put the generic share card into / and /p (Go does once its card service is wired)
 //!
 //! Subcommands:
@@ -75,6 +77,7 @@ mod mcp; // P7: /mcp
 mod opensite; // open data: sitemap, feeds, dumps (beatscript_serve::opendata)
 mod ontology; // /ontology/: the BeatScript ontology (the one home of the music terms), its release, SPARQL and MCP
 mod music_tools; // the MCP `lineage` and `genre_template` tools (beatscript_serve::lineage, beatscript_serve::genres)
+mod spoken; // spoken samples are local only: the `-local-speech` opt-in and the check's warning
 mod tracks; // the publisher's audio: POST /api/publish, PUT /api/publish/audio/<sha256> (one Ed25519 key), /t/<sha256>, /c/<name>
 
 use std::collections::HashMap;
@@ -198,6 +201,8 @@ struct Config {
     docs_src: Option<PathBuf>,
     fallback: Option<String>,
     card_meta: bool,
+    /// Spoken samples play on this server's page (`-local-speech`, spoken.rs): only ever on somebody's own machine.
+    local_speech: bool,
     data: PathBuf,
     alt_origins: String,
     legacy_hosts: String,
@@ -222,7 +227,7 @@ impl Config {
     }
 }
 
-const BOOL_FLAGS: &[&str] = &["programs-readonly"];
+const BOOL_FLAGS: &[&str] = &["programs-readonly", spoken::FLAG];
 
 fn parse_config() -> Result<Config, String> {
     config_from(std::env::args().skip(1).collect())
@@ -256,6 +261,8 @@ fn config_from(args: Vec<String>) -> Result<Config, String> {
     let data: PathBuf = get("data", "./data").into();
     let cpus = std::thread::available_parallelism().map_or(2, |n| n.get());
     let log_dir = get("log-dir", &data.join("log").to_string_lossy());
+    // (the command line's alone: a variable left in a host's environment never turns it on)
+    let local_speech = spoken::allowed(flags.get(spoken::FLAG).map(String::as_str), &get("addr", "127.0.0.1:18098"), &get("public-url", "https://beatscript.app"))?;
     let truthy = |k: &str| matches!(get(k, "false").as_str(), "true" | "1" | "yes");
     Ok(Config {
         addr: get("addr", "127.0.0.1:18098"),
@@ -272,6 +279,7 @@ fn config_from(args: Vec<String>) -> Result<Config, String> {
         docs: Some(get("docs", "site/web/docs")).filter(|s| !s.is_empty()).map(PathBuf::from),
         docs_src: Some(get("docs-src", "")).filter(|s| !s.is_empty()).map(PathBuf::from),
         fallback: Some(get("fallback", "")).filter(|s| !s.is_empty()),
+        local_speech,
         card_meta: !matches!(get("card-meta", "true").as_str(), "false" | "0" | "no"),
         examples: if ex.is_empty() { None } else { Some(ex.into()) },
         public_url: get("public-url", "https://beatscript.app"),
@@ -831,9 +839,18 @@ fn speech_path_ok(path: &str) -> bool {
 /// `<web>/speech/`, where scripts/fetch-speech-web.sh puts each file at its pinned revision (the worker checks every file's
 /// SHA-256 again). Streamed, because the model is 64.5 MB and the static site reads a file whole; immutable, because every
 /// path names its version or revision. Nothing here is fetched unless a program speaks.
-async fn handle_speech(State(app): State<AppState>, axum::extract::Path(path): axum::extract::Path<String>) -> Response<Body> {
+///
+/// Only with `-local-speech` and only for a request to this machine by its own name (spoken.rs): anywhere else, beatscript.app
+/// included, every path here is a 404, whatever files are in the folder. `/speech/enabled` is how the page asks.
+async fn handle_speech(State(app): State<AppState>, headers: HeaderMap, axum::extract::Path(path): axum::extract::Path<String>) -> Response<Body> {
     use tokio::io::AsyncReadExt;
     let none = || Response::builder().status(StatusCode::NOT_FOUND).header(header::CACHE_CONTROL, "no-store").body(Body::from("not found\n")).unwrap();
+    if !app.cfg.local_speech || !headers.get(header::HOST).and_then(|h| h.to_str().ok()).is_some_and(spoken::local_host) {
+        return none();
+    }
+    if path == spoken::ENABLED {
+        return Response::builder().header(header::CACHE_CONTROL, "no-store").header(header::CONTENT_TYPE, "application/json").body(Body::from("{\"local_speech\":true}\n")).unwrap();
+    }
     let Some(web) = app.cfg.web.as_ref() else { return none() };
     if !speech_path_ok(&path) {
         return none();
@@ -1098,6 +1115,9 @@ async fn main() {
             std::process::exit(2);
         }
     };
+    if cfg.local_speech {
+        spoken::turn_on();
+    }
     let (store, warnings) = Store::open(&cfg.programs, cfg.examples.as_deref(), cfg.programs_readonly).expect("programs store");
     for w in warnings {
         eprintln!("beatscript-serve: warning: {w}");

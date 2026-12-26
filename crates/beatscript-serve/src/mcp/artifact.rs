@@ -104,25 +104,18 @@ impl PlayerCdn {
 /// tools/list's entry.
 pub fn tool_def(p: &str, max_prog: usize) -> Value {
     let cdn = PlayerCdn::get();
-    let radio = PlayerCdn::radio();
     let desc = format!(
-        "One BeatScript program as a self-contained HTML page, for the person to hear and share: publish the returned html as a page (an Artifact) exactly as it is, without rewriting it, and do not hand-roll a player instead. \
-The page embeds the program's text and its CID, starts sound only when the person presses Play, shows the CID and the program's rights (licence, credits, forked from), and links back to the program on {p}: {p}/p/<CID> when the site has it stored, else the self-sealing share link (the program is in the link), never a /p/<CID> that would not answer. Nothing is fetched from {p}. With store true a signed-in caller stores a text first, publicly and under its `#! license:` (default CC0-1.0, a Creative Commons licence only), as share does, so the page gets the /p/<CID> link and inline audio. \
-Two ways to sound, chosen by audio: \"inline\" (the default for a stored program that renders) carries the site's Ogg Opus render of the program in the page as a data: URI in a plain <audio controls>, so the page loads nothing at all (no script, no engine); it is the offline render (notes and sounds, not control lines), at most {inline_mb} MB as base64, and a longer render, a text that is not stored, or a render that does not finish falls back to engine with audio_note saying why. \"engine\" (the default for a text) plays it live with the <beatscript-track> player ({pkg}@{ver}, the same engine as the editor, loaded from cdn.jsdelivr.net at that exact version with a Subresource Integrity hash for every module it loads); the host must allow scripts from cdn.jsdelivr.net and WebAssembly ('wasm-unsafe-eval'), as a claude.ai Artifact does. Ogg Opus does not play in older Safari; there is no AAC render. \
-Give exactly one of text (the program; it must pass check; not stored unless store), cid (a program stored here or an example's CID: the page carries the stored rights), example (a name from list_examples) or station. title names the page (default the program's `#! name:`, else its stored name). \
-station makes a radio page instead: a station (docs/beatscript/radio.md; its program text, the CID of a station stored here, or the name of an example that is a station) played endlessly by <beatscript-radio> ({pkg}@{rver}, pinned the same way), from position n (default 0): transport, now playing, section and bar, a level meter, the playlist of the station's next tracks, a CC0 bridge loop when the next track is not ready (never dead air), and a peek drawer with the playing program's text. The station's tracks are computed in the page by the engine (no server, nothing fetched), so the page is the station's text and its CID; sound starts only from Play. Its summary is {{title, station: {{cid, name, genre, tempo, key, step, forms}}, n, player, html_bytes, publish}}; audio, store and the other sources do not go with it. \
-Answers two text blocks: the first a JSON summary {{title, cid, canonical_bytes, stored, rights, link, short_url, audio, player, render, audio_note, store_hint, html_bytes, publish}}, the second the page (a whole HTML document). A program that uses samples or loops, or says `use restricted`, has nothing to play in a page and is refused. \
-No sign-in, and it stores nothing, unless store; billed as a check (a render not cached yet is limited as render's are, a store as share's). Text at most {max_prog} bytes.",
-        inline_mb = MAX_INLINE_B64 >> 20,
+        "Make one program into a self-contained HTML page with a Play button, to publish as a claude.ai Artifact or on any page host. The page shows the program's text, its CID and its rights, links back to {p}, and makes sound only when Play is pressed. The html is complete as returned; an edited copy may not play, because its scripts are pinned by hash.\n\n\
+Give exactly one of text (it must pass check), cid (a program stored here, or an example's), example (a name from list_examples) or station (a radio page). audio inline, the default for a stored program, puts the site's Ogg Opus render in the page, which then loads nothing; engine, the default for a text, plays it live with {pkg}@{ver} from cdn.jsdelivr.net (Subresource Integrity), so the host must allow that and WebAssembly.\n\n\
+Answers a JSON summary, then the page. Nothing is stored and no sign-in is needed, unless store is true: that puts a text on the site first, public and under its Creative Commons licence (CC0-1.0 by default), and needs a signed-in caller. A program that uses samples or says `use restricted` is refused. Text at most {max_prog} bytes. The summary, the radio page and the fallbacks: {p}/docs/mcp#artifact.",
         pkg = cdn.package,
         ver = cdn.version,
-        rver = radio.version,
     );
     tool(
         "artifact",
         "A program as a page to publish",
         desc,
-        [false, false, true, false],
+        [false, false, true, true],
         vec![
             ("text", sprop("The program text. It must pass check.", &[("maxLength", json!(max_prog))])),
             ("store", json!({"type": "boolean", "description": "With text: store it on the site first (public, its `#! license:` or CC0-1.0; needs a signed-in caller), as share does, so the page links /p/<CID> and can carry the render inline (default false: the page links the self-sealing link instead)."})),
@@ -361,7 +354,7 @@ impl Tools {
             "title": title, "title_source": title_source, "station": station, "n": n, "link": link, "rights": {"license": "CC0-1.0", "source": source},
             "player": {"package": cdn.package, "version": cdn.version, "element": "beatscript-radio", "script": cdn.url(RADIO_ENTRY), "integrity": cdn.integrity(RADIO_ENTRY)},
             "html_bytes": html.len(),
-            "publish": "The second content block is the page: publish it as an HTML page (an Artifact) exactly as given, under the title. Do not rewrite it or hand-roll a player: the radio is pinned by version and Subresource Integrity, it computes the station's tracks in the page, and it refuses a station text that is not the CID the page names.",
+            "publish": "The second content block is the page, an HTML document to publish under the title. It is complete as it is: the radio is pinned by version and Subresource Integrity, it computes the station's tracks in the page, and it refuses a station text that is not the CID the page names.",
         });
         Ok(Text::Page(super::sorted(sum), html))
     }
@@ -549,7 +542,7 @@ impl Tools {
             "player": if mode == "engine" { json!({"package": cdn.package, "version": cdn.version, "script": cdn.url(&cdn.entry), "integrity": cdn.integrity(&cdn.entry)}) } else { Value::Null },
             "render": if let Some(n) = opus_bytes { json!({"format": "opus", "container": "ogg", "bytes": n, "url": format!("{}/api/render/{cid}?format=opus", self.public), "aac": AAC_NOTE}) } else { Value::Null },
             "html_bytes": html.len(), "warnings": rr.warnings(),
-            "publish": if mode == "engine" { "The second content block is the page: publish it as an HTML page (an Artifact) exactly as given, under the title. Do not rewrite it or hand-roll a player: the page's player is pinned by version and Subresource Integrity, and it checks the program against the CID before it plays." } else { "The second content block is the page: publish it as an HTML page (an Artifact) exactly as given, under the title. Do not rewrite it or re-encode the audio: the render is carried in the page as a data: URI, so it plays with nothing loaded." },
+            "publish": if mode == "engine" { "The second content block is the page, an HTML document to publish under the title. It is complete as it is: the page's player is pinned by version and Subresource Integrity, and it checks the program against the CID before it plays." } else { "The second content block is the page: publish it as an HTML page (an Artifact) exactly as given, under the title. Do not rewrite it or re-encode the audio: the render is carried in the page as a data: URI, so it plays with nothing loaded." },
         });
         if !audio_note.is_empty() {
             sum["audio_note"] = json!(audio_note);
@@ -671,7 +664,7 @@ mod tests {
         assert_eq!(sum["player"]["integrity"].as_str().unwrap(), l.integrity(&l.entry));
         assert_eq!(sum["html_bytes"].as_u64().unwrap() as usize, page.len());
         assert_eq!(sum["stored"], false);
-        assert!(sum["publish"].as_str().unwrap().contains("exactly as given"));
+        assert!(sum["publish"].as_str().unwrap().contains("complete as it is"));
         // the same text, the same page
         assert_eq!(call(&t, json!({"text": PROG})).unwrap().1, page);
         std::fs::remove_dir_all(&dir).ok();

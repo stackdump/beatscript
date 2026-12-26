@@ -22,6 +22,8 @@
 # 3. No pronouncing-dictionary data: no file named like CMUdict, and no file of dictionary-shaped ARPAbet lines.
 #    The lexicon (crates/djengine/data/lexicon.txt) is written by hand and CC0.
 # 4. No Apple loop audio (.caf/.aif/.aiff): programs reference loops by hash only.
+# 5. No speech model on the public site: nothing in deploy/ or the workflows fetches it, builds with the `speech` feature or starts
+#    the server with -local-speech, and the page loads js/speech.js in one place, behind its check for a local site.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 targets=(djweb beatscript-serve beatscript-api beatscriptls djlive djengine beatscript-seal beatscript beatscript-round beatscript-blocks)
@@ -46,7 +48,7 @@ if [ "${1:-}" = "--tree" ]; then
 fi
 
 have=$(cargo metadata -q --no-deps --format-version 1 | python3 -c 'import json,sys; print(" ".join(sorted(p["name"] for p in json.load(sys.stdin)["packages"])))')
-want=$(printf '%s\n' "${members[@]}" | sort | tr '\n' ' ' | sed 's/ $//')
+want=$(printf '%s\n' "${members[@]}" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
 if [ "$have" != "$want" ]; then
   echo "check-public-build: workspace members are [$have], the allowlist is [$want] (scripts/check-public-build.sh)" >&2
   fail=1
@@ -65,5 +67,13 @@ if a=$(list | grep -iE '\.(caf|aif|aiff)$') && [ -n "$a" ]; then
   echo "check-public-build: Apple loop audio in the tree: $a" >&2; fail=1
 fi
 
-[ $fail = 0 ] && echo "check-public-build: ok (no default build has djlexicon-booth, windwheel (but the page's and the render's) or djrust-wallet; members as allowlisted; no dictionary data; no loop audio)"
+# spoken samples are local only (docs/beatscript/ext-say.md); comment lines may say so
+if s=$(list | grep -E '^(deploy|\.github|crates/beatscript-serve/deploy|site/deploy)/' | xargs -d '\n' grep -nE 'fetch-speech-web|fetch-phonon|local-speech|LOCAL_SPEECH|features?[ =]+[^#]*speech' 2>/dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#') && [ -n "$s" ]; then
+  echo "check-public-build: the public deploy would carry the speech model: $s" >&2; fail=1
+fi
+if [ "$(grep -rlE "speech(-worker)?\.js['\"]" site/web --include=*.js --include=*.html | sort | tr '\n' ' ')" != "site/web/js/app.js site/web/js/speech.js " ] || [ "$(grep -c "import('./speech.js')" site/web/js/app.js)" != 1 ]; then
+  echo "check-public-build: speech.js is loaded somewhere other than App.prepareSpeech (site/web/js/app.js)" >&2; fail=1
+fi
+
+[ $fail = 0 ] && echo "check-public-build: ok (no default build has djlexicon-booth, windwheel (but the page's and the render's) or djrust-wallet; no speech model in the deploy; members as allowlisted; no dictionary data; no loop audio)"
 exit $fail

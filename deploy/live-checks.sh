@@ -158,8 +158,8 @@ curl -s -m 20 $U/docs/cheatsheet.md | grep -q 'found-phrases.md'; echo 'the chea
 curl -s -m 20 $U/docs/BEATSCRIPT.md | grep -q 'found-phrases.md'; echo 'BEATSCRIPT.md links found-phrases'
 test "$(curl -s -m 20 $U/docs/cheatsheet.md | wc -c)" -le 32000; echo 'the cheat sheet is within its 32 KB cap (crates/beatscript-api/tests/cheatsheet.rs it_is_compact)'
 I=$(mcp '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"deploy-check","version":"1"}}}')
-printf '%s' "$I" | grep -q 'consider a phrasebook line chosen for its meter'; echo 'mcp instructions: the authoring loop has the phrasebook step'
-printf '%s' "$I" | grep -q 'consider a classical form'; echo 'mcp instructions: the authoring loop has the forms step'
+printf '%s' "$I" | grep -q 'docs/found-phrases.md'; echo 'mcp instructions: name the phrasebook page'
+printf '%s' "$I" | grep -q 'docs/forms.md'; echo 'mcp instructions: name the forms page'
 printf '%s' "$T" | grep -q '"phrasebook"'; echo 'mcp: list_examples takes phrasebook'
 printf '%s' "$T" | grep -q 'found-phrases'; echo 'mcp: the descriptions point at found-phrases'
 L=$(mcp '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_examples","arguments":{"meter":"trochaic"}}}')
@@ -259,6 +259,8 @@ EP=$(curl -s -m 20 $U/embed/$EC)
 printf '%s' "$EP" | grep -q 'id="bsp-play"'; printf '%s' "$EP" | grep -q 'src="/js/embed-player.js"'; printf '%s' "$EP" | grep -q '<beatscript-view'; echo '/embed/: the player, its script and the program block'
 if printf '%s' "$EP" | grep -qiE '<style| style='; then echo '/embed/ has an inline style'; exit 1; fi; echo '/embed/: no inline style'
 test "$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U/embed/zNotAProgramCid1111111111111111111111111111)" = 404; echo '/embed/<unknown> 404'
+# spoken samples are local only (docs/beatscript/ext-say.md): nothing of the speech model is served, whatever is left on the disk
+for p in /speech/NOTICE.md /speech/enabled; do test "$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U$p)" = 404 || { echo "$p is served"; exit 1; }; done; echo '/speech/ 404'
 curl -s -m 20 "$U/oembed?url=$U/c/$EC&format=json" | python3 -c '
 import json,sys
 d=json.load(sys.stdin); c=sys.argv[1]
@@ -295,9 +297,9 @@ printf '%s' "$LX" | python3 -c '
 import json,sys
 r=json.load(sys.stdin)["result"]; d=json.loads(r["content"][0]["text"])
 assert d["ok"] is True, d.get("diagnostics")
-assert isinstance(d.get("lexicon"), dict) and "harvested" in d["lexicon"] and "new" in d["lexicon"], d.get("lexicon")
+assert "lexicon" not in d, "check is read-only: it records no words"
 assert "jingle" not in json.dumps(d["diagnostics"]), d["diagnostics"]
-print("mcp check: jingle=/j ii ng g uh l/ checks clean, and the answer carries lexicon", d["lexicon"])'
+print("mcp check: jingle=/j ii ng g uh l/ checks clean, and check records nothing")'
 mcp '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"list_examples","arguments":{"lexicon":true}}}' | python3 -c '
 import json,sys
 r=json.load(sys.stdin)["result"]; assert not r.get("isError"), r

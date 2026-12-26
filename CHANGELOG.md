@@ -3,6 +3,19 @@
 
 ## Unreleased
 
+### Ready for a connector directory: local speech, honest hints, short descriptions (2026-12-23)
+- **Spoken samples are local only.** beatscript.app no longer loads, serves or fetches the speech model: `sample NAME from say "..."`
+  makes no sound there, the page and `check` say so and point to the formant voice (`sing`), and the rest of the program plays. No
+  grammar, canonical text or CID changes. On your own machine: the CLI's `speech` feature as before, or `beatscript-serve
+  -local-speech`, off by default and refused unless the server is localhost only (docs/beatscript/ext-say.md).
+- **The lexicon harvest runs only on `share`, `render`, `record` and `generate`.** `check`, `listen` and `genre_template` record
+  nothing, as their read-only hint says, and neither do `eval`, `load` and `queue`; their answers have no `lexicon` field any more.
+- **Hints**: the tools that can publish (generate, render, record, share, artifact, embed) and feedback say `openWorldHint`. A test
+  calls every read-only tool and checks that nothing was written.
+- **Tool descriptions are short and neutral.** Every field, format and limit moved to a new page, `/docs/mcp`, a section a tool.
+- The privacy policy says what the harvest keeps and what drafts and marks are.
+- `docs/connector-directory/`: a draft listing. Nothing has been submitted.
+
 ## v0.2.0 (2026-12-24)
 
 ### A shared program unfurls as itself, not as the home page (2026-12-24)

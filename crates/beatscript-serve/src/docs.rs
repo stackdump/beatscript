@@ -82,6 +82,12 @@ const ALBUM_BLURB: &str = "An album is a set with a title, an artist and notes: 
 const POLISH_MD: &str = include_str!("../../../docs/beatscript/polish.md");
 const POLISH_PATH: &str = "/docs/polish";
 const POLISH_TITLE: &str = "Polish a mix";
+/// The MCP tools, a section a tool (docs/beatscript/mcp.md): the detail the tools' short descriptions point to. `/docs/mcp` and its
+/// markdown, listed in the docs index, its JSON-LD, llms.txt and the sitemap. Built in, like the polish page.
+pub(crate) const MCP_MD: &str = include_str!("../../../docs/beatscript/mcp.md");
+const MCP_PATH: &str = "/docs/mcp";
+const MCP_TITLE: &str = "The MCP tools";
+const MCP_BLURB: &str = "Every tool of the BeatScript MCP server in full: what it reads and writes, its answer field by field, its formats and its limits.";
 /// Six takes: one track made into six records (docs/beatscript/takes.md, a method over `check` and `listen`): `/docs/takes` and its
 /// markdown, listed in the docs index, its JSON-LD, llms.txt and the sitemap, and named by the MCP instructions. Built in, like the
 /// polish page.
@@ -801,6 +807,7 @@ impl Docs {
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{RADIO_PATH}"), "name": RADIO_TITLE, "description": RADIO_BLURB, "url": format!("{p}{RADIO_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{RADIO_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{FLIP_PATH}"), "name": FLIP_TITLE, "description": FLIP_BLURB, "url": format!("{p}{FLIP_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{FLIP_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{POLISH_PATH}"), "name": POLISH_TITLE, "description": POLISH_BLURB, "url": format!("{p}{POLISH_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{POLISH_PATH}.md"), "encodingFormat": "text/markdown"}}));
+        parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{MCP_PATH}"), "name": MCP_TITLE, "description": MCP_BLURB, "url": format!("{p}{MCP_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{MCP_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{TAKES_PATH}"), "name": TAKES_TITLE, "description": TAKES_BLURB, "url": format!("{p}{TAKES_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{TAKES_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{AUDIO_PATH}"), "name": AUDIO_TITLE, "description": AUDIO_BLURB, "url": format!("{p}{AUDIO_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{AUDIO_PATH}.md"), "encodingFormat": "text/markdown"}}));
         parts.push(json!({"@type": "TechArticle", "@id": format!("{p}{STEMS_ACE_PATH}"), "name": STEMS_ACE_TITLE, "description": STEMS_ACE_BLURB, "url": format!("{p}{STEMS_ACE_PATH}"), "encoding": {"@type": "MediaObject", "contentUrl": format!("{p}{STEMS_ACE_PATH}.md"), "encodingFormat": "text/markdown"}}));
@@ -831,6 +838,7 @@ impl Docs {
         b.push_str("<li><a href=\"/docs/radio\">Radio: stations</a>: endless, deterministic stations, each one small program: position N is always the same track, and a knob turned moves you to a neighbouring station at the same position</li>\n");
         b.push_str("<li><a href=\"/docs/flip\">Vocal flips</a>: a beat made around a vocal you provide, in its key and tempo (or sped up, or screwed), arranged around its phrases with phrase-end throws, stutters, washes and tape stops; the CC0 route on the formant voice</li>\n");
         b.push_str("<li><a href=\"/docs/polish\">Polish a mix</a>: the listen loop: check, listen, change one line, listen again with compare; what listen measures, the delivery targets, the order of fixes and the lines that make them</li>\n");
+        b.push_str("<li><a href=\"/docs/mcp\">The MCP tools</a>: every tool of the MCP server in full: what it reads and writes, its answer, its formats and limits</li>\n");
         b.push_str("<li><a href=\"/docs/takes\">Six takes</a>: one track made into six clearly different records: what to keep, the plan, the loop for each, comparing them, and whose rights they carry</li>\n");
         b.push_str("<li><a href=\"/docs/audio\">Audio on a deck</a>: stems and recordings as notation: an audio value by content address, cue points that travel with the program, and a deck that plays it in a section with the stems it names</li>\n");
         b.push_str("<li><a href=\"/docs/stems-and-ace\">Stems and ACE</a>: make your own stems and ACE-Step takes on your own machine (licences checked, hardware, install, the folder a deck reads), and play them from a program; generated audio stays private</li>\n");
@@ -930,6 +938,13 @@ impl Docs {
                 let r = render_markdown(POLISH_MD);
                 let nav = self.installed();
                 let html = shell(POLISH_TITLE, POLISH_BLURB, &format!("{}{POLISH_PATH}", self.public), "/docs/polish.md", "polish", &nav, &r.toc, &r.body);
+                Some(Answer::Body(HTML, Bytes::from(html), None, true))
+            }
+            "/docs/mcp.md" => body(MD, Some(MCP_MD.to_string())),
+            "/docs/mcp" => {
+                let r = render_markdown(MCP_MD);
+                let nav = self.installed();
+                let html = shell(MCP_TITLE, MCP_BLURB, &format!("{}{MCP_PATH}", self.public), "/docs/mcp.md", "mcp", &nav, &r.toc, &r.body);
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
             "/docs/takes.md" => body(MD, Some(TAKES_MD.to_string())),
@@ -1052,7 +1067,7 @@ impl Docs {
         matches!(
             path,
             "/llms.txt" | "/llms-full.txt" | "/docs/BEATSCRIPT.md" | "/docs/BTW.md" | "/docs/cheatsheet.md" | "/docs/api.md" | "/docs/assets/docs.css" | "/docs/assets/docs.js" | "/docs/" | "/docs/cheatsheet" | "/docs/language" | "/docs/api" | "/docs/arrange.md" | "/docs/arrange" | "/schema" | "/schema.jsonld" | "/schema.md" | "/docs/open-data" | "/docs/open-data.md" | "/grammar" | "/grammar.ebnf" | "/grammar.css" | "/lineage.css" | "/mcp.css" | "/authorship" | "/authorship.md" | "/phrasebook" | "/docs/found-phrases" | "/docs/found-phrases.md" | "/docs/forms" | "/docs/forms.md" | "/themes"
-                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/album" | "/docs/album.md" | "/docs/polish" | "/docs/polish.md" | "/docs/takes" | "/docs/takes.md" | "/docs/flip" | "/docs/flip.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md" | "/docs/audio" | "/docs/audio.md" | "/docs/stems-and-ace" | "/docs/stems-and-ace.md"
+                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/album" | "/docs/album.md" | "/docs/polish" | "/docs/polish.md" | "/docs/takes" | "/docs/takes.md" | "/docs/mcp" | "/docs/mcp.md" | "/docs/flip" | "/docs/flip.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md" | "/docs/audio" | "/docs/audio.md" | "/docs/stems-and-ace" | "/docs/stems-and-ace.md"
         )
     }
 
@@ -1086,6 +1101,7 @@ impl Docs {
         b.push_str(&format!("- [Radio: stations]({p}{RADIO_PATH}.md): a station is one small program (`station {{ from gen@2 techno seed=42; next seed=~; forms seeded passacaglia }}`) naming an endless, deterministic run of tracks: position N is always the same track (the same CID), the walk steps the seed (`seed=+N` counts on, `seed=~` draws from the CID of the track before), the forms take turns, and the segue from N to N+1 is the cross form of their seeds; a listener turns knobs (genre, seed, step, forms, tempo, key, length) and keeps N; the MCP `station` tool and POST {p}/api/station answer it ([page]({p}{RADIO_PATH}))\n"));
         b.push_str(&format!("- [Vocal flips]({p}{FLIP_PATH}.md): a beat made around a vocal the user provides (their stems by content address, private; or typed lyrics on the formant voice, CC0) with the MCP `flip` tool or `beatscript flip`: the beat in the vocal's key and tempo, a half- or double-time grid, a club edit's lift or a 0.8x screw with the key shift computed, the phrases from `beatscript phrases`, phrase-end delay throws, stutters, washes and tape stops; how to choose the vocal and the style, the Camelot wheel (an adjacent key still rubs under a vocal), key lock or varispeed, hygiene and licensing ([page]({p}{FLIP_PATH}))\n"));
         b.push_str(&format!("- [Polish a mix]({p}{POLISH_PATH}.md): the loop for polishing a mix with the MCP `listen` tool: check, listen, change one line, listen again with `compare` (the previous version's CID or text: deltas, and the warnings fixed and introduced); what it measures per part and on the master (bands, centroid, width, correlation, crest; true peak, PLR, short-term max, loudness range), clashes between parts, delivery `targets` (streaming -14 LUFS / -1 dBTP, apple, broadcast, club), the order of fixes (not heard, clipping, clashes, balance, loudness, width) and the lines that make each one (`level`, `vel=`, `mix {{ B eq low -6 }}`, `duck B under A.kick 6db`, `filter hp`, `drive`), and what the language cannot do yet ([page]({p}{POLISH_PATH}))\n"));
+        b.push_str(&format!("- [The MCP tools]({p}{MCP_PATH}.md): every tool of the MCP server at {p}/mcp in full: what it reads and writes, its answer field by field, its formats and limits ([page]({p}{MCP_PATH}))\n"));
         b.push_str(&format!("- [Six takes]({p}{TAKES_PATH}.md): expand one track into six clearly different records over MCP: name what every take keeps (the hook, the motif, the progression) and write it as degrees, plan all six as a table (tempo, groove, key, bass, structure, opening, ending; no two share an arrangement or an opening), write each from an empty page with a `#! name:` and `#! forked-from:`, check and `listen` to each, compare them all with `same_as` and the listen numbers, share and queue or make an album only when asked, with the rights of the source, and report each take's weakest moment ([page]({p}{TAKES_PATH}))\n"));
         b.push_str(&format!("- [Audio on a deck]({p}{AUDIO_PATH}.md): stems and recordings as notation: `let eden = stems \"sha256:…\" bpm 133.47 key dm` (an audio value, by content address only, private unless licensed), `cue eden.verse at 86.077s` (cue points that travel with the program), `deck A: eden vocals @verse` in a section (the deck plays it from the section's first bar with the stems it names, rests where nothing names it), lowered to the booth's deck calls ([page]({p}{AUDIO_PATH}))\n"));
         b.push_str(&format!("- [Stems and ACE]({p}{STEMS_ACE_PATH}.md): make your own stems and ACE-Step takes on your own machine and play them in a program: what they are, the licence of each model and splitter read from its own repository or model card (ACE-Step is MIT; the common splitters' weights are unclear or non-commercial, so none is recommended), the hardware, the upstream install steps, the folder of four WAVs a deck reads, a worked `stems` program, and why generated and third-party audio stay private ([page]({p}{STEMS_ACE_PATH}))\n"));
@@ -1787,6 +1803,21 @@ mod tests {
         for said in ["duck B under A.kick 6db", "mix { B eq low -6 }", "filter hp 150", "master: drive", "vel=", "no pan or width control", "a limiter and a compressor", "docs/ROADMAP.md"] {
             assert!(POLISH_MD.contains(said), "the page does not say {said}");
         }
+    }
+
+    /// The MCP tools' reference: a page and its markdown, listed where the other docs are, with an anchor a tool.
+    #[test]
+    fn the_mcp_page_has_a_section_a_tool() {
+        let d = Docs::new(None, None, "https://beatscript.app");
+        let ex = Examples { list: Vec::new(), text: HashMap::new() };
+        let Some(Answer::Body(_, b, _, _)) = d.answer(MCP_PATH, &ex) else { panic!("{MCP_PATH} is not served") };
+        let html = String::from_utf8_lossy(&b).to_string();
+        for t in ["check", "genre-template", "push-private", "share"] {
+            assert!(html.contains(&format!("<h2 id=\"{t}\">")), "no anchor #{t}");
+        }
+        assert!(d.is_route("/docs/mcp") && d.is_route("/docs/mcp.md"));
+        assert!(beatscript_serve::opendata::sitemap("https://beatscript.app", &[]).contains("<loc>https://beatscript.app/docs/mcp</loc>"));
+        assert!(d.llms_txt(&ex).contains("https://beatscript.app/docs/mcp.md"));
     }
 
     /// One doc (docs/beatscript/takes.md), many views: the page and its markdown, the docs index and its JSON-LD, llms.txt and the
