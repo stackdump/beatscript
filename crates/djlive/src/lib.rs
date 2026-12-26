@@ -45,6 +45,7 @@ pub mod partial;
 pub mod pattern;
 pub mod placed;
 pub mod perform;
+pub mod pflow_seal;
 pub mod ports;
 pub mod print;
 pub mod progld;
