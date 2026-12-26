@@ -44,6 +44,9 @@ usage: beatscript <command> [options]
                                          with `#! forked-from: <from_cid>`
   highlight    [--file F | -]            [[start, end, \"class\"], ...] with UTF-8 byte offsets
   nets         [--file F | -] [--brief]  the nets as CIDs (and envelopes), for debugging and tests
+  net          [--file F | -] [--bare]   the program's structure as a pflow net, to ask questions of (docs/design/PFLOW-NET.md): the
+                                         net, its CID as pflow computes it, the map from each part of it to the program's sections,
+                                         decks, parts, lines and bars, and what is left out, as JSON; --bare: the net alone
   share        [--file F | -] [--sig S] [--notes] [--origin URL]   the self-sealing link, as JSON
   open         <url | cid | #fragment | ->  decode a link, recompile, verify its CID, as JSON
   generation   [--file F | -] [--scope NAME] -n N    the CID of generation N of an evolve, as JSON
@@ -90,6 +93,7 @@ struct Opts {
     scope: Option<String>,
     n: Option<u32>,
     brief: bool,
+    bare: bool,
     same_as: Option<String>,
     expand: bool,
     lineage: bool,
@@ -98,7 +102,7 @@ struct Opts {
 }
 
 fn parse_opts(args: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { file: None, stdin: false, sig: None, notes: false, origin: String::new(), scope: None, n: None, brief: false, same_as: None, expand: false, lineage: false, keep_version: false, positional: Vec::new() };
+    let mut o = Opts { file: None, stdin: false, sig: None, notes: false, origin: String::new(), scope: None, n: None, brief: false, bare: false, same_as: None, expand: false, lineage: false, keep_version: false, positional: Vec::new() };
     let mut i = 0;
     let value = |i: &mut usize, flag: &str| -> Result<String, String> {
         *i += 1;
@@ -117,6 +121,7 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
             "--same-as" => o.same_as = Some(value(&mut i, "--same-as")?),
             "--notes" => o.notes = true,
             "--brief" => o.brief = true,
+            "--bare" => o.bare = true,
             "-" => o.stdin = true,
             a if a.starts_with("--") => return Err(format!("unknown option {a}")),
             a => o.positional.push(a.to_string()),
@@ -188,7 +193,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let cmd = args.first().map(String::as_str).unwrap_or("");
     let rest = &args[args.len().min(1)..];
     match cmd {
-        "check" | "fmt" | "expand" | "highlight" | "nets" | "share" | "generation" | "open" | "same-as" => {
+        "check" | "fmt" | "expand" | "highlight" | "nets" | "net" | "share" | "generation" | "open" | "same-as" => {
             let o = parse_opts(rest)?;
             let result = match cmd {
                 "open" => {
@@ -219,6 +224,8 @@ fn run(args: &[String]) -> Result<(), String> {
                         "fmt" | "expand" => beatscript_api::expand_json(&t, o.lineage),
                         "highlight" => beatscript_api::highlight_json(&t),
                         "nets" => beatscript_api::nets_json(&t, !o.brief),
+                        "net" if o.bare => beatscript_api::net_document(&t),
+                        "net" => beatscript_api::net_json(&t),
                         "share" => beatscript_api::share_json(&t, o.sig.as_deref(), o.notes, &o.origin),
                         _ => {
                             let n = o.n.or_else(|| o.positional.first().and_then(|p| p.parse().ok())).ok_or("generation needs -n N")?;

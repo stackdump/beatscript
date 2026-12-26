@@ -40,6 +40,8 @@ fn every_answer_is_btwapis_and_one_json_line() {
         (&["highlight"], beatscript_api::highlight_json(V2)),
         (&["nets", "--brief"], beatscript_api::nets_json(V2, false)),
         (&["nets"], beatscript_api::nets_json(V2, true)),
+        (&["net"], beatscript_api::net_json(V2)),
+        (&["net", "--bare"], beatscript_api::net_document(V2)),
         (&["share"], beatscript_api::share_json(V2, None, false, "")),
         (&["share", "--sig", "abc_-", "--notes", "--origin", "http://localhost:18097"], beatscript_api::share_json(V2, Some("abc_-"), true, "http://localhost:18097")),
     ];
@@ -74,7 +76,7 @@ fn a_program_with_errors_is_an_answer_with_exit_zero() {
     let j = JsonValue::parse(&out(&r)).unwrap();
     assert_eq!(j.get("ok").and_then(JsonValue::as_bool), Some(false));
     assert_eq!(j.get("diagnostics").unwrap().at(0).unwrap().get("line").and_then(JsonValue::as_i64), Some(1));
-    for sub in ["fmt", "share", "nets", "generation"] {
+    for sub in ["fmt", "share", "nets", "net", "generation"] {
         let r = run(&[sub, "-n", "1"], Some(b"deck A: kick |\n"));
         assert_eq!(r.status.code(), Some(0), "{sub}: {}", String::from_utf8_lossy(&r.stderr));
         assert_eq!(JsonValue::parse(&out(&r)).unwrap().get("ok").and_then(JsonValue::as_bool), Some(false), "{sub}");
