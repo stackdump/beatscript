@@ -665,3 +665,26 @@ pub fn nets_json(text: &str, envelopes: bool) -> String {
     ])
     .js_stringified()
 }
+
+/// `net(text)`: the program as a pflow net (djlive::pflow_net): the net in the pflow editor's JSON-LD, its CID as pflow computes
+/// it, the map from each of its elements to the program's own words, and what the program has that is not in it.
+pub fn net_json(text: &str) -> String {
+    net_report(text).js_stringified()
+}
+
+/// The net alone, as one JSON-LD document (what pflow's own tools read); the `ok: false` answer of [`net_json`] when there is none.
+pub fn net_document(text: &str) -> String {
+    let r = net_report(text);
+    r.get("net").unwrap_or(&r).js_stringified()
+}
+
+fn net_report(text: &str) -> JsonValue {
+    let chk = check_with(text, &web_env().env());
+    let Some(c) = chk.compiled else {
+        return obj([("ok", JsonValue::Bool(false)), ("diagnostics", diagnostics_json(&chk.diagnostics, text, &Utf16Index::new(text)))]);
+    };
+    match djlive::pflow_net::lower(&c).and_then(|n| n.to_json()) {
+        Ok(v) => v,
+        Err(e) => obj([("ok", JsonValue::Bool(false)), ("program", JsonValue::str(c.cid)), ("error", JsonValue::str(e))]),
+    }
+}

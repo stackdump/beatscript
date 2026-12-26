@@ -1,0 +1,115 @@
+{
+ "pflow": "216e8ab",
+ "cid": "z4EBG9j2Qog3FFpKHmHJUpY63ggJTbtB6o3hP3f3FrVL7TKX3Fh",
+ "reachability": {
+  "bounded": true,
+  "complete": true,
+  "dead_transitions": null,
+  "deadlock_free": true,
+  "deadlocks": 0,
+  "edges": 5,
+  "live": false,
+  "max_tokens": {
+   "A_clap": 1,
+   "A_hihat": 1,
+   "A_kick": 1,
+   "A_snare": 1,
+   "B_bass": 1,
+   "B_harmony": 1,
+   "B_melody": 1,
+   "bar0": 1,
+   "bar16": 1,
+   "bar24": 1,
+   "bar8": 1,
+   "line0": 1,
+   "ready": 1
+  },
+  "not_live": [
+   "to_bar0"
+  ],
+  "note": "untimed: rates play no part; a claim about every state holds only when complete is true",
+  "quasi_live": true,
+  "states": 5,
+  "witness": {
+   "kind": "livelock",
+   "trace": [
+    "to_bar0"
+   ],
+   "marking": {
+    "A_clap": 0,
+    "A_hihat": 1,
+    "A_kick": 1,
+    "A_snare": 1,
+    "B_bass": 1,
+    "B_harmony": 1,
+    "B_melody": 0,
+    "bar0": 1,
+    "bar16": 0,
+    "bar24": 0,
+    "bar8": 0,
+    "line0": 0,
+    "ready": 0
+   },
+   "region_size": 4,
+   "never_fires": [
+    "to_bar0"
+   ]
+  }
+ },
+ "verdicts": [
+  {
+   "name": "song/it is at one bar at a time",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck A/clap plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck A/hihat plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck A/kick plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck A/snare plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck B/bass plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck B/harmony plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck B/melody plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "control/line 23 (master: filter lp 400 -> 6000 over 8 bars) is running never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  }
+ ]
+}

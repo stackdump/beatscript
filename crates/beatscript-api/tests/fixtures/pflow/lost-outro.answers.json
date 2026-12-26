@@ -1,0 +1,114 @@
+{
+ "pflow": "216e8ab",
+ "cid": "z4EBG9j2BobWkUk5MAehMsYHeqj1cu6xNaie1jkMPFusw4HBWjT",
+ "reachability": {
+  "bounded": true,
+  "complete": true,
+  "dead_transitions": [
+   "to_arrangement_close",
+   "to_section_outro"
+  ],
+  "deadlock_free": true,
+  "deadlocks": 0,
+  "edges": 7,
+  "live": false,
+  "max_tokens": {
+   "A_bass": 1,
+   "A_kick": 1,
+   "B_bass": 1,
+   "bar0": 1,
+   "bar2": 1,
+   "bar4": 1,
+   "bar6": 1,
+   "bar7": 1,
+   "bar9": 1,
+   "line0": 1,
+   "line1": 1,
+   "ready": 1
+  },
+  "not_live": [
+   "to_arrangement_close",
+   "to_bar0",
+   "to_bar2",
+   "to_section_outro"
+  ],
+  "note": "untimed: rates play no part; a claim about every state holds only when complete is true",
+  "quasi_live": false,
+  "states": 7,
+  "witness": {
+   "kind": "livelock",
+   "trace": [
+    "to_bar0",
+    "to_bar2"
+   ],
+   "marking": {
+    "A_bass": 1,
+    "A_kick": 1,
+    "B_bass": 0,
+    "bar0": 0,
+    "bar2": 1,
+    "bar4": 0,
+    "bar6": 0,
+    "bar7": 0,
+    "bar9": 0,
+    "before_arrangement_close": 0,
+    "before_section_outro": 0,
+    "in_section_outro": 0,
+    "line0": 1,
+    "line1": 0,
+    "ready": 0
+   },
+   "region_size": 5,
+   "never_fires": [
+    "to_arrangement_close",
+    "to_bar0",
+    "to_bar2",
+    "to_section_outro"
+   ]
+  }
+ },
+ "verdicts": [
+  {
+   "name": "song/it is at one bar at a time",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck A/bass plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck A/kick plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck B/bass plays never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "control/line 11 (master: filter lp 400 -> 8000 over 2 bars) is running never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "control/line 16 (at bar 1 for 2 bars: master: reverb 0.4) is running never twice at once",
+   "kind": "invariant",
+   "status": "proved",
+   "method": "structural"
+  },
+  {
+   "name": "deck A bass and deck B bass",
+   "kind": "mutual-exclusion",
+   "status": "proved",
+   "method": "structural"
+  }
+ ]
+}
