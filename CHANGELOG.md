@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+### Blocks knows December's words, and CI runs its tests (2026-12-26)
+- **Blocks draws the newer lines as blocks.** `deck A: trim 2.5db` (on every generated track), `comp`, `loudness`, `limit`, `tape`, `noise`,
+  `tilt`, `resonator`, a deck playing an audio value, `row: clip` and `cue` were grey text. `gain=`, `swing=`, `tone=`, `bright=`, `structure=`,
+  `exciter=` and `mix=` on a part are params, not steps of its pattern. Text and CIDs do not change.
+- **CI runs `beatscript-blocks`.** Its tests were in no job, so six had failed on main while the checks were green.
+
 ### A program's structure as a pflow net (2026-12-26)
 - **`beatscript net`** (the CLI only) lowers a program to a small net in the pflow editor's JSON-LD: sections, arrangement, parts and the control
   lines the engine's control net covers. It answers with the net's CID as pflow computes it, a map from each part of the net to the program's

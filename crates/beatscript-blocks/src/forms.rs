@@ -85,6 +85,18 @@ pub fn use_(t: &mut Tree, code: &str) -> Option<u32> {
     Some(piece(t, PieceKind::Use, "use", vec![kw("use"), child(s), kw("as"), child(n)]))
 }
 
+/// `cue NAME.PLACE at bar 32 beat 2`, `cue NAME.PLACE at 86.077s`: a named place in an audio value or a sample.
+pub fn cue(t: &mut Tree, code: &str) -> Option<u32> {
+    let (what, at) = code.strip_prefix("cue ")?.split_once(" at ")?;
+    let (of, place) = what.split_once('.')?;
+    if !vocab::is_name(of) || !vocab::is_name(place) {
+        return None;
+    }
+    let w = text(t, "cue", what);
+    let p = text(t, "pos", at);
+    Some(piece(t, PieceKind::Use, "cue", vec![kw("cue"), child(w), kw("at"), child(p)]))
+}
+
 /// `start NAME`.
 pub fn start(t: &mut Tree, code: &str) -> Option<u32> {
     let n = name(t, "NAME", code.strip_prefix("start ")?)?;
@@ -323,6 +335,55 @@ pub fn more_action(t: &mut Tree, action: &str, control_deck: bool) -> Option<Vec
             }
         }
         _ => return None,
+    }
+    Some(segs)
+}
+
+/// What an action past the common ones is told (vocab::is_told_action): a word of the grammar's own set (`comp on`,
+/// `tilt dark`, `resonator bell`), a change (`trim 2.5db`, `tape 0 -> 0.3 over 8 bars`), or a resonator's knob and its change.
+pub fn told_action(t: &mut Tree, word: &str, rest: &str) -> Option<Vec<Seg>> {
+    let set = match word {
+        "comp" => "action#on",
+        "tilt" => "action#dark",
+        "resonator" => "action#string",
+        _ => "",
+    };
+    let mut segs = vec![kw(word)];
+    if crate::catalogue::bare(set).contains(&rest) {
+        segs.push(child(t.field("told", rest, FieldKind::Choice { options: crate::catalogue::words(set) })));
+        return Some(segs);
+    }
+    let mut rest = rest;
+    if word == "resonator" {
+        let (knob, more) = rest.split_once(' ')?;
+        segs.push(child(text(t, "PITCH", knob)));
+        rest = more;
+    }
+    segs.extend(change(t, "value", rest)?);
+    Some(segs)
+}
+
+/// `clip NAME [hits] [crop=A..B] [gain=G] [fade=F] [route=R] [when guard]`, after `row:`: an audio placement on the loop row.
+pub fn row_clip(t: &mut Tree, s: &str) -> Option<Vec<Seg>> {
+    let (body, guard) = match split_top_word(s, " when ") {
+        Some((a, g)) => (a, Some(g)),
+        None => (s, None),
+    };
+    let toks = split_top(body, " ");
+    if toks.len() < 2 || toks[0] != "clip" {
+        return None;
+    }
+    let mut segs = vec![kw("row:"), kw("clip"), child(name(t, "NAME", toks[1])?)];
+    let cut = toks[2..].iter().position(|w| w.contains('=')).map_or(toks.len(), |i| i + 2);
+    if cut > 2 {
+        segs.push(child(text(t, "hits", &toks[2..cut].join(" "))));
+    }
+    for tok in &toks[cut..] {
+        segs.extend(keyed(t, "cparam", tok)?);
+    }
+    if let Some(g) = guard {
+        segs.push(kw("when"));
+        segs.push(child(text(t, "cguard", g)));
     }
     Some(segs)
 }

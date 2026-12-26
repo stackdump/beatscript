@@ -25,6 +25,11 @@ pub fn bare(id: &str) -> &'static [&'static str] {
     alternation(id).map(|a| a.bare).unwrap_or(&[])
 }
 
+/// The words that start a longer alternative (`trim` of `"trim" change`).
+pub fn lead(id: &str) -> &'static [&'static str] {
+    alternation(id).map(|a| a.lead).unwrap_or(&[])
+}
+
 /// Every word of an alternation, bare ones first, then those that start a longer alternative (`step` of `step INT`).
 pub fn words(id: &str) -> Vec<String> {
     alternation(id).map(|a| a.bare.iter().chain(a.lead.iter()).map(|w| w.to_string()).collect()).unwrap_or_default()

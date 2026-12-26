@@ -287,6 +287,7 @@ pub fn statement(t: &mut Tree, code: &str) -> Option<u32> {
         "assert" => crate::forms::assert(t, code),
         "wire" => crate::forms::wire(t, code),
         "use" => crate::forms::use_(t, code),
+        "cue" => crate::forms::cue(t, code),
         "start" => crate::forms::start(t, code),
         "launch" => crate::forms::launch(t, code),
         "emit" => crate::forms::emit(t, code),
@@ -559,7 +560,7 @@ fn control(t: &mut Tree, code: &str) -> Option<u32> {
     let mut segs = Vec::new();
     let mut rest = code;
     // a timing, then a target, each optional: `[timing:] [master: | deck X: | control:] action`
-    let starts_target = |r: &str| r.starts_with("master: ") || r.starts_with("control: ") || (r.starts_with("deck ") && r.split_once(": ").is_some_and(|(d, _)| vocab::is_deck(&d[5..])));
+    let starts_target = |r: &str| r.starts_with("row: ") || r.starts_with("master: ") || r.starts_with("control: ") || (r.starts_with("deck ") && r.split_once(": ").is_some_and(|(d, _)| vocab::is_deck(&d[5..])));
     let mut timed = false;
     if !starts_target(rest) {
         if let Some((timing, after)) = split_top_word(rest, ": ") {
@@ -571,7 +572,14 @@ fn control(t: &mut Tree, code: &str) -> Option<u32> {
             }
         }
     }
+    if let Some(r) = rest.strip_prefix("row: ") {
+        segs.extend(crate::forms::row_clip(t, r)?);
+        let id = t.alloc(PieceKind::Control, "headed");
+        t.get_mut(id).segs = segs;
+        return Some(id);
+    }
     let mut target = true;
+    let mut on_deck = false;
     let mut control_deck = false;
     if let Some(r) = rest.strip_prefix("master: ") {
         segs.push(kw("master:"));
@@ -585,6 +593,7 @@ fn control(t: &mut Tree, code: &str) -> Option<u32> {
         segs.push(child(t.field("deck", d, FieldKind::Choice { options: crate::catalogue::words("deck") })));
         segs.push(glued(SegKind::Kw(":".into())));
         rest = r;
+        on_deck = true;
     } else {
         target = false;
     }
@@ -617,6 +626,22 @@ fn control(t: &mut Tree, code: &str) -> Option<u32> {
         ["filter", "lp" | "hp", c] => (format!("filter {}", w[1]), Some(*c)),
         [a, ..] if vocab::change_actions().contains(a) && w.len() >= 2 => (a.to_string(), Some(&action[a.len() + 1..])),
         [a] if vocab::bare_actions().contains(a) => (a.to_string(), None),
+        // an action told something else (`trim 2.5db`, `comp on`, `resonator a2 0.45`), or a deck playing an audio value
+        // (`eden vocals @verse`)
+        [a, ..] if target && (vocab::is_told_action(a) && w.len() >= 2 || on_deck && vocab::is_name(a) && !vocab::is_reserved(a) && !vocab::is_told_action(a) && djlive::parse::sugar_noun(a).is_none()) => {
+            if vocab::is_told_action(a) {
+                segs.extend(crate::forms::told_action(t, a, &action[a.len() + 1..])?);
+            } else {
+                segs.push(child(t.field("play", action, FieldKind::Text)));
+            }
+            if let Some(g) = guard {
+                segs.push(kw("when"));
+                segs.push(child(t.field("cguard", g, FieldKind::Text)));
+            }
+            let id = t.alloc(PieceKind::Control, "headed");
+            t.get_mut(id).segs = segs;
+            return Some(id);
+        }
         // a timed registry line with no target (`at bar 128: wheel level db=-8`): a `do` noun said without `do`
         [a, ..] if timed && !target && vocab::is_name(a) && !vocab::is_reserved(a) => {
             segs.push(child(t.field("do", action, FieldKind::Text)));

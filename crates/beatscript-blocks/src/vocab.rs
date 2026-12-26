@@ -29,6 +29,12 @@ pub fn bare_actions() -> &'static [&'static str] {
     crate::catalogue::bare("action")
 }
 
+/// Actions whose word is told something past the two groups of [`change_actions`] and `filter` (`trim 2.5db`, `comp on`,
+/// `resonator a2 0.45`, `tape 0.2`, `mute drums`): the longer alternatives of `action`, whatever the grammar has.
+pub fn is_told_action(w: &str) -> bool {
+    w != "filter" && (crate::catalogue::lead("action").contains(&w) || ["action#tape", "action#mute"].iter().any(|id| crate::catalogue::bare(id).contains(&w)))
+}
+
 /// Words a def may not be called (a line that starts with one is something else).
 pub fn is_reserved(w: &str) -> bool {
     matches!(
@@ -82,6 +88,7 @@ pub fn statement_nt(word: &str) -> &'static str {
         "cue" => "cue",
         "use" => "use",
         "set" => "set",
+        "album" => "album",
         "station" => "station",
         _ => "headed",
     }
@@ -112,7 +119,7 @@ pub fn param_field(name: &str, _role: &str) -> FieldKind {
     match name {
         "inst" | "kit" => FieldKind::Choice { options: crate::catalogue::param_source(name).unwrap_or_default() },
         "voice-lead" => FieldKind::Choice { options: crate::catalogue::words("param#on") },
-        "route" | "sound" => FieldKind::Text,
+        "route" | "sound" | "gain" | "exciter" => FieldKind::Text,
         _ => FieldKind::Number,
     }
 }

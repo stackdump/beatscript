@@ -423,13 +423,19 @@ Also real pieces (src/forms.rs), each a block of its own colour with its words a
   `$name` counts text fields.
 - a registry noun said without `do` and without a timing (`wheel play`, `wheel key transpose=1`): a Control piece, the
   noun as its label and what it is told as a text field (with a timing, `at bar 3: wheel key root=F`, it already was).
+- the deck's and the master's longer actions (`trim 2.5db`, `comp on`, `loudness -14`, `limit off`, `tape 0 -> 0.3 over 8
+  bars`, `noise`, `tilt dark`, `resonator a2 0.45`, `shift 2`, `mute drums`): a Control piece, the action's word as its
+  label and what it is told as fields, a word of a fixed set (`on`, `dark`, `bell`) a picker. Which words these are comes
+  from the grammar's `action`, so a new one is a piece after `blocks-codegen`.
+- audio as notation: a deck that plays an audio value (`deck A: eden vocals @verse`, one text field), a clip on the loop
+  row (`row: clip hands x ~ x ~ crop=0..1`), and `cue eden.verse at 86.077s` (a `Use` piece: it names a place).
 
 Still grey **raw** pieces (their text kept exactly, editable as text, never lost): a deck line whose parts are music from elsewhere (`kick seed(techno, 42)[17..18]`), a part that holds a `choose` or a string
-(a raw value), and `set`, `sample`, `cue` and `import` (host-only lines none of the corpus's web programs use). A raw
+(a raw value), and `set`, `album`, `sample` and `import` (host-only lines). A raw
 piece still snaps where its statement would.
 
 Coverage today (`cargo test -p beatscript-blocks --test census -- --nocapture` prints it): over the examples, the site's
-own examples (`site/examples`, what beatscript.app's picker opens) and 20 `generate` outputs, 2518 of 2520 statements
+own examples (`site/examples`, what beatscript.app's picker opens) and 20 `generate` outputs, 3073 of 3077 statements
 are modelled (99.9%; it was 1625 of 1800, 90%, before the forms above, 99.2% before the arrange blocks, and 99.3% when
 the site's examples joined the corpus, before the `$`-counted repeats and the bare registry lines), and `generate`'s
 programs have no raw piece at all. The census test holds a floor of 99.5%.

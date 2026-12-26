@@ -195,3 +195,40 @@ fn param_counted_repeats_and_bare_registry_lines_are_pieces() {
     let wheel = find(&w, PieceKind::Control, "wheel key transpose=1");
     assert!(matches!(&t.get(wheel).segs[0].kind, SegKind::Kw(k) if k == "wheel"), "the noun leads the piece");
 }
+
+/// The words the language gained in December: a deck's and the master's newer actions, a part's newer params, audio on a
+/// deck, cues and clips on the loop row. A line with one is a piece whose values are fields, and the program keeps its CID.
+#[test]
+fn the_newer_words_are_pieces_and_a_param_is_not_a_step() {
+    let env = beatscript_blocks::env::env();
+    let src = "#! beatscript 2\ntempo 120\nkey am\nsection a 8 bars {\n  deck A: trim -3db\n  deck A: resonator bell\n  deck A: resonator decay 0.55\n  deck A: resonator a2 0.1 -> 0.45 over 8 bars\n  master: comp on\n  master: trim 1.5db\n  master: tape 0 -> 0.3 over 8 bars\n  master: noise 0.1\n  master: tilt dark\n  master: loudness -14\n  master: limit off\n  deck B: bass 1 ~ 3 ~ tone=20 swing=0.2 gain=+6db\n}\narrange a\n";
+    let mut w = Workspace::from_text(src).unwrap_or_else(|d| panic!("{d}"));
+    assert_eq!(w.to_text(), djlive::format::format(src, &env).unwrap());
+    assert_eq!(w.cid(), beatscript_blocks::env::cid_of(src).unwrap());
+    let t = w.tree();
+    let raw: Vec<String> = t.live().into_iter().filter(|id| matches!(t.get(*id).kind, PieceKind::Raw | PieceKind::RawValue)).map(|id| piece_text(t, id)).collect();
+    assert!(raw.is_empty(), "raw: {raw:#?}");
+    let bass = find(&w, PieceKind::Part, "bass");
+    let t = w.tree();
+    let params: Vec<String> = t.subtree(bass).into_iter().filter(|c| t.get(*c).kind == PieceKind::Param).map(|c| piece_text(t, c)).collect();
+    assert_eq!(params.len(), 3, "{params:?}");
+    let steps: Vec<String> = t.subtree(bass).into_iter().filter(|c| t.get(*c).nt == "atom").map(|c| t.get(c).text.clone()).collect();
+    assert_eq!(steps, ["1", "~", "3", "~"], "a param is not a step of the pattern");
+    // a word of a fixed set is a picker, and a pick writes back
+    let on = t.live().into_iter().find(|id| t.get(*id).nt == "told" && t.get(*id).text == "on").expect("comp's word is a field");
+    assert!(matches!(&t.get(on).field, Some(FieldKind::Choice { options }) if options.contains(&"off".to_string())));
+    let fx = w.edit_field(on, "off");
+    assert!(fx.error.is_none() && w.to_text().contains("master: comp off"), "{fx:?}");
+}
+
+#[test]
+fn audio_on_a_deck_cues_and_row_clips_are_pieces() {
+    for f in ["audio-stems", "say-phonon-140"] {
+        let src = std::fs::read_to_string(format!("{}/../../examples/beatscript/{f}.beatscript", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let w = Workspace::from_text(&src).unwrap_or_else(|d| panic!("{f}: {d}"));
+        assert_eq!(w.cid(), beatscript_blocks::env::cid_of(&src).unwrap());
+        let t = w.tree();
+        let raw: Vec<String> = t.live().into_iter().filter(|id| t.get(*id).kind == PieceKind::Raw).map(|id| piece_text(t, id)).filter(|s| !s.trim_start().starts_with("sample ")).collect();
+        assert!(raw.is_empty(), "{f}: {raw:#?}");
+    }
+}

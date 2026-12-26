@@ -204,6 +204,14 @@ pub const COVERAGE: &[(&str, Class)] = &[
     ("band", Class::Field),
     ("sing", Class::Inline),
     ("lyric", Class::Field),
+    // audio as notation: a let's `stems "..."`/`audio "..."`, the deck line that plays it, a clip on the loop row
+    ("audio", Class::Field),
+    ("play", Class::Field),
+    ("hits", Class::Field),
+    ("cparam", Class::Field),
+    // a cue names a place in an audio value, as `use ... as` names a source
+    ("cue", Class::Piece("Use")),
+    ("secs", Class::Field),
     // checks, sources, stations
     ("assert", Class::Piece("Assert")),
     // an assert's claim is one field
@@ -222,8 +230,8 @@ pub const COVERAGE: &[(&str, Class)] = &[
     ("step", Class::Field),
     // the rest: raw
     ("sample", Class::Raw),
-    ("cue", Class::Raw),
     ("set", Class::Raw),
+    ("album", Class::Raw),
     ("import", Class::Raw),
 ];
 

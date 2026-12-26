@@ -38,7 +38,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: cargo test
-        run: cargo test --locked -p djlive -p djengine -p beatscript-api -p beatscriptls -p beatscript-seal -p beatscript-serve -p djweb -p beatscript-cli -p beatscript-round
+        run: cargo test --locked -p djlive -p djengine -p beatscript-api -p beatscriptls -p beatscript-seal -p beatscript-serve -p djweb -p beatscript-cli -p beatscript-round -p beatscript-blocks
       - name: djhost builds with its optional features
         run: cargo check --locked -p djhost --features windwheel,wallet
       - name: disk left on the runner
