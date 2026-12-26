@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+### A program's structure as a pflow net (2026-12-26)
+- **`beatscript net`** (the CLI only) lowers a program to a small net in the pflow editor's JSON-LD: sections, arrangement, parts and the control
+  lines the engine's control net covers. It answers with the net's CID as pflow computes it, a map from each part of the net to the program's
+  sections, decks, parts, lines and bars, and a list of what is left out (`docs/design/PFLOW-NET.md`). `--bare` prints the net alone. No
+  existing CID, the player, the site, the MCP tools or the grammar change.
+
 ### Ready for a connector directory: local speech, honest hints, short descriptions (2026-12-23)
 - **Spoken samples are local only.** beatscript.app no longer loads, serves or fetches the speech model: `sample NAME from say "..."`
   makes no sound there, the page and `check` say so and point to the formant voice (`sing`), and the rest of the program plays. No
