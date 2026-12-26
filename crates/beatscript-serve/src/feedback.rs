@@ -258,7 +258,7 @@ impl Feedback {
         }
         self.save(&rec).map_err(ApiError::internal)?;
         Ok(json!({"ok": true, "id": id, "signed": key_id.is_some(), "proof": proof, "key_id": key_id, "received": rfc3339(now),
-            "message": if key_id.is_some() { "Thanks, your feedback was received and is signed with your key." } else { "Thanks, your feedback was received. It is unsigned: sign in to attach your key." }}))
+            "message": if key_id.is_some() { "Thanks, your feedback was received and is signed with your key." } else { "Thanks, your feedback was received. It is unsigned: a signed-in one carries its sender's key." }}))
     }
 
     fn path(&self, id: &str) -> PathBuf {

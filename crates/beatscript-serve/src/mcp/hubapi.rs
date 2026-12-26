@@ -88,7 +88,7 @@ pub trait HubApi: Send + Sync {
     fn queue(&self, uid: &str, session: &str, op: QueueOp) -> Result<(Value, bool), Fail>;
     /// A private push to one of the caller's phones, relayed in memory only (`hub::private`).
     fn push_private(&self, _uid: &str, device: &str, _what: PrivatePush, _max_program_bytes: usize) -> Result<Value, Fail> {
-        Err(Fail::new(404, "not_found", format!("no paired phone has id {} on this account; call devices", go_quote(device))))
+        Err(Fail::new(404, "not_found", format!("no paired phone has id {} on this account; devices lists them", go_quote(device))))
     }
     /// The phone's Ed25519 public key (base64url), for a client that seals its own pushes.
     fn device_key(&self, _uid: &str, _device: &str) -> Option<String> {
@@ -127,7 +127,7 @@ impl HubApi for EmptyHub {
         Vec::new()
     }
     fn device_session(&self, _uid: &str, device: &str) -> Result<String, Fail> {
-        Err(Fail::new(404, "not_found", format!("no paired phone has id {} on this account; call devices", go_quote(device))))
+        Err(Fail::new(404, "not_found", format!("no paired phone has id {} on this account; devices lists them", go_quote(device))))
     }
     fn queue(&self, _uid: &str, _session: &str, _op: QueueOp) -> Result<(Value, bool), Fail> {
         Err(no_session())

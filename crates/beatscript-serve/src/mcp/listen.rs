@@ -114,7 +114,7 @@ impl Tools {
             if !name_ok(&example) {
                 return Err(bad("argument \"example\" is an example name, as list_examples gives"));
             }
-            text = self.example_text(&example).ok_or_else(|| Fail::new(404, "not_found", format!("no example is named {}; call list_examples", q(&example))))?;
+            text = self.example_text(&example).ok_or_else(|| Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names", q(&example))))?;
         }
         let mut v = self.listen_one(c, &text, section.clone(), bars, &targets)?;
         if let Some(before) = compare {

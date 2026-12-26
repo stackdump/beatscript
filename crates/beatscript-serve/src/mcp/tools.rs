@@ -494,7 +494,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
             "Session id of one browser tab, from the MCP panel of the page. Leave out to use your own signed-in tabs (every live one for eval/load/stop, the latest for get).",
             &[("maxLength", json!(64)), ("pattern", json!(ID_PAT))],
         );
-        let device = sprop("Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.", &[("maxLength", json!(64)), ("pattern", json!(ID_PAT))]);
+        let device = sprop("Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; not with session.", &[("maxLength", json!(64)), ("pattern", json!(ID_PAT))]);
         let play = json!({"type": "boolean", "description": "Start playing too (default false: load it and leave it stopped, or leave a playing tab as it is)."});
         let cid_stored = sprop("CID of a program already stored (for instance the cid render or a signed-in share returned).", &[("maxLength", json!(100)), ("pattern", json!(CID_PAT))]);
         let example = sprop("Name of an example, from list_examples.", &[("maxLength", json!(64)), ("pattern", json!(NAME_PAT))]);
@@ -716,7 +716,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 vec![("version", json!({"type": "integer", "minimum": 1, "description": "Optional: which table, macro@N (default 1: what a bare `macro` is)."}))],
                 &[],
             ),
-            tool("stop", "Stop a browser tab", fill(text::STOP_DESC, &[p]), [false, false, true, false], vec![("session", session.clone()), ("device", device.clone())], &[]),
+            tool("stop", "Stop a browser tab", fill(text::STOP_DESC, &[p]), [false, true, true, false], vec![("session", session.clone()), ("device", device.clone())], &[]),
             tool("devices", "Your paired phones and booths", fill(text::DEVICES_DESC, &[p]), [true, false, true, false], vec![], &[]),
             tool(
                 "marks",
@@ -733,7 +733,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 "push_private",
                 "Send a private program to your phone",
                 fill(text::PUSH_PRIVATE_DESC, &[p]),
-                [false, false, false, false],
+                [false, true, false, false],
                 vec![
                     ("device", sprop("Id of one of your paired phones, from the devices tool.", &[("maxLength", json!(64)), ("pattern", json!(ID_PAT))])),
                     ("text", sprop("The program text, sealed here for the phone. Give text or sealed.", &[("maxLength", mpv.clone())])),
@@ -1131,7 +1131,7 @@ impl Tools {
         let v = match a.str(key, self.max_prog) {
             Err(mut e) if e.err.code == "too_large" => {
                 let n = a.0[key].as_str().map_or(0, str::len);
-                e.err.message = format!("the program is {n} bytes; programs are limited to {} bytes (about {} lines). Shorten it: use let and def to say a pattern once.", self.max_prog, self.max_prog / 40);
+                e.err.message = format!("the program is {n} bytes; programs are limited to {} bytes (about {} lines). let and def say a pattern once, which makes it shorter.", self.max_prog, self.max_prog / 40);
                 return Err(e);
             }
             r => r?,
@@ -1158,7 +1158,7 @@ impl Tools {
             return Ok(session);
         }
         if !id_ok(&dev) {
-            return Err(bad("argument \"device\" is not a device id; call devices for the ids of your paired phones"));
+            return Err(bad("argument \"device\" is not a device id; devices lists the ids of your paired phones"));
         }
         if !session.is_empty() {
             return Err(bad("give session or device, not both"));
@@ -1455,7 +1455,7 @@ impl Tools {
             out.push(generate_summary(&self.app, &self.eng, &self.public, &c.ip, &one));
         }
         let gen = format!("{}@{}", beatscript_api::generate::GENERATOR, ask.version);
-        Ok(json!({"generator": gen, "count": out.len(), "programs": out, "license": "CC0-1.0", "note": "One summary a seed, in order; each program is stored as generate stores it (url, render_url). Call generate with one seed for its text and each part's let."}))
+        Ok(json!({"generator": gen, "count": out.len(), "programs": out, "license": "CC0-1.0", "note": "One summary a seed, in order; each program is stored as generate stores it (url, render_url). generate with one seed answers its text and each part's let."}))
     }
 
     // ---------- eval, load, stop, get ----------
@@ -1481,7 +1481,7 @@ impl Tools {
         Ok(sorted(json!({
             "sent": true, "delivered": n, "cid": r.cid(), "play": play, "warnings": r.warnings(), "infos": r.infos(),
             "warning_diagnostics": warnings_of(&rep),
-            "note": "Sent. The tab evaluates it like Cmd+Enter: the change lands on the next bar. Call get to see what is playing and any diagnostics the page reports.",
+            "note": "Sent. The tab evaluates it like Cmd+Enter: the change lands on the next bar. get answers what is playing and any diagnostics the page reports.",
         })))
     }
 
@@ -1521,7 +1521,7 @@ impl Tools {
             if !name_ok(&example) {
                 return Err(bad("argument \"example\" is an example name, as list_examples gives"));
             }
-            let Some(t) = self.example_text(&example) else { return Err(Fail::new(404, "not_found", format!("no example is named {}; call list_examples", q(&example)))) };
+            let Some(t) = self.example_text(&example) else { return Err(Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names", q(&example)))) };
             cid = self.example_cid(&example).unwrap_or_default();
             (t, "example", None)
         } else {
@@ -1533,7 +1533,7 @@ impl Tools {
         };
         let name = self.program_name(&text, &cid, meta.as_ref());
         let n = self.push(c, &session, SessionEvent { kind: "load", text: beatscript_serve::autoformat::autoformat(&text, self.max_prog), cid: cid.clone(), play, name: name.clone(), set: None })?;
-        Ok(sorted(json!({"sent": true, "delivered": n, "cid": cid, "source": source, "play": play, "name": name, "note": "Loaded into the tab. Call get to see what is playing."})))
+        Ok(sorted(json!({"sent": true, "delivered": n, "cid": cid, "source": source, "play": play, "name": name, "note": "Loaded into the tab. get answers what is playing."})))
     }
 
     fn stop(&self, c: &Caller, a: Args) -> R {
@@ -1627,7 +1627,7 @@ impl Tools {
         };
         let dev = a.str("device", 64)?.unwrap_or_default();
         if !id_ok(&dev) {
-            return Err(bad("argument \"device\" is a device id; call devices for the ids of your paired phones"));
+            return Err(bad("argument \"device\" is a device id; devices lists the ids of your paired phones"));
         }
         let text = a.str("text", self.max_prog)?.unwrap_or_default();
         let sealed = a.str("sealed", beatscript_seal::MAX_ENVELOPE)?.unwrap_or_default();
@@ -1646,7 +1646,7 @@ impl Tools {
         };
         self.limit_cpu(c)?;
         let mut v = self.hub.push_private(uid, &dev, what, self.max_prog)?;
-        v["note"] = json!("Sent to the phone only, sealed for its key; nothing was stored. The phone checks and plays it: call get with this device for what it reports (missing samples are listed in its diagnostics).");
+        v["note"] = json!("Sent to the phone only, sealed for its key; nothing was stored. The phone checks and plays it, and get with this device answers what it reports (missing samples are listed in its diagnostics).");
         Ok(sorted(v))
     }
 
@@ -1726,11 +1726,11 @@ impl Tools {
             }
         }
         let n = list.iter().filter(|d| d["connected"] == true).count();
-        let mut note = "Pass a phone's id as device to eval, load, get or stop to drive that phone alone.".to_string();
+        let mut note = "A phone's id is the device argument of eval, load, get, stop, queue and queue_list, which then reach that phone alone.".to_string();
         if list.is_empty() {
-            note = format!("No phone is paired with this account. Open {} signed in, press Mobile, and scan the code from the BeatScript app (menu, then Scan to connect).", self.public);
+            note = format!("No phone is paired with this account. The person pairs one from {}, signed in: Mobile shows a code, and the BeatScript app scans it (menu, then Scan to connect).", self.public);
         } else if n == 0 {
-            note = format!("No paired phone is connected now: open djrust on the phone (it connects on its own). {note}");
+            note = format!("No paired phone is connected now: one connects on its own while the BeatScript app is open on it. {note}");
         }
         Ok(sorted(json!({"devices": list, "connected": n, "note": note})))
     }
@@ -1809,7 +1809,7 @@ impl Tools {
             "ok": true, "url": url, "social_url": social, "cid": rep["cid"], "chars": rep["chars"],
             "canonical": rep["canonical"], "warnings": rep.get("warnings").cloned().unwrap_or(json!([])),
             "jsonld_url": format!("{social}.jsonld"), "context": format!("{}/context/beatscript-v1.jsonld", self.public),
-            "note": "jsonld_url is the program as linked data (its @context is the context URL). url is the self-sealing link (the program is in the link; opening it checks the CID). Post social_url where a link preview is wanted.",
+            "note": "jsonld_url is the program as linked data (its @context is the context URL). url is the self-sealing link (the program is in the link; opening it checks the CID). social_url is the link that has a preview card.",
             "lexicon": self.harvest(&text, Some(&chk)),
         });
         if let Some(n) = crate::spoken::said(&text) {
@@ -1850,7 +1850,7 @@ impl Tools {
                 out["stored"] = json!(true);
                 out["meta"] = prog["meta"].clone();
                 out["fetch_url"] = json!(format!("{}/api/programs/{cid}", self.public));
-                out["note"] = json!(format!("url is the self-sealing link (the program is in the link; opening it checks the CID). short_url is the CID-only link: the program is stored on the site (public, {}; the first share's rights stay), and opening it fetches the text and checks it against the CID. Post social_url or short_social_url where a link preview is wanted.", prog["meta"]["license"].as_str().unwrap_or("")));
+                out["note"] = json!(format!("url is the self-sealing link (the program is in the link; opening it checks the CID). short_url is the CID-only link: the program is stored on the site (public, {}; the first share's rights stay), and opening it fetches the text and checks it against the CID. social_url and short_social_url are the links that have a preview card.", prog["meta"]["license"].as_str().unwrap_or("")));
                 // its expansion, stored beside it (compose::put): a program of its own, at expanded_url, under the licence its first
                 // sharer gave it; or why it is not stored
                 if let (Some(x), Some(l)) = (prog["expanded_cid"].as_str(), prog["expansion_license"].as_str()) {
@@ -1899,7 +1899,7 @@ impl Tools {
             return Err(Fail::new(422, "bad_request", format!("the text stored under {cid} does not check; it is not loaded")));
         }
         if r.cid() != cid {
-            return Err(Fail::new(422, "cid_mismatch", format!("refused: the text stored under {cid} is program {}. Do not trust or play it.", r.cid())));
+            return Err(Fail::new(422, "cid_mismatch", format!("refused: the text stored under {cid} is program {}, so it is not the program that CID names. It was not opened.", r.cid())));
         }
         let warnings: Vec<String> = r.diagnostics().iter().filter(|d| d["severity"] == "warning").map(|d| format!("{}:{} {}", d["line"], d["col"], d["message"].as_str().unwrap_or(""))).collect();
         Ok(sorted(json!({"ok": true, "cid": cid, "canonical": r.canonical(), "verified": true, "source": src, "meta": compose::go_meta(&meta), "warnings": warnings})))
@@ -1938,7 +1938,7 @@ impl Tools {
                 if !name_ok(&example) {
                     return Err(bad("argument \"example\" is an example name, as list_examples gives"));
                 }
-                let Some(t) = self.example_text(&example) else { return Err(Fail::new(404, "not_found", format!("no example is named {}; call list_examples", q(&example)))) };
+                let Some(t) = self.example_text(&example) else { return Err(Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names", q(&example)))) };
                 text = t;
                 source = "example";
             }
@@ -1974,19 +1974,19 @@ impl Tools {
         } else {
             seconds.map_or(Value::Null, gojson::num)
         };
-        let mut note = "Open stream_url to listen: the audio streams as it renders (first sound within about a second). status_url says how far the render is.".to_string();
+        let mut note = "stream_url is the audio, which streams as it renders (first sound within about a second). status_url says how far the render is.".to_string();
         if !ends {
-            note += " This program does not end by itself (it loops, or has no timeline), so the render is cut at the server's bar limit; add `end at bar N` for a length of your own.";
+            note += " This program does not end by itself (it loops, or has no timeline), so the render is cut at the server's bar limit; a line `end at bar N` gives it a length of its own.";
         }
         note += " The render plays the program as the browser's engine does (its control lines too: filters, reverb, the Wheel, moves ...).";
         if export {
             note = match format.as_str() {
-                "midi" => "Download stream_url: a Standard MIDI File (type 1), one track per part (drums on channel 10, General MIDI), the tempo map, the key and a marker per section. The notes are the ones the render plays.".into(),
-                "stems-dry" | "stems-dry-opus" => "GET stream_url: while the stems are being made it answers 202 with {state, file, done} and Retry-After; ask again until it is the zip (a minute or two for a long song). Each stem is its part dry: its voices before the deck and the master (no level, crossfader, EQ, filter, sends or master effects); master.wav is the mix as it plays, and manifest.json lists every control move the parts leave out (each part's `automation`, `master_automation`) and the master's effects, with bar times.".into(),
-                _ => "GET stream_url: while the stems are being made it answers 202 with {state, file, done} and Retry-After; ask again until it is the zip (a minute or two for a long song). Each stem is its part as it sits in the mix, master effects applied per stem; manifest.json says how closely they add up to the master.".into(),
+                "midi" => "stream_url is a Standard MIDI File (type 1), one track per part (drums on channel 10, General MIDI), the tempo map, the key and a marker per section. The notes are the ones the render plays.".into(),
+                "stems-dry" | "stems-dry-opus" => "stream_url answers 202 with {state, file, done} and Retry-After while the stems are being made, then the zip (a minute or two for a long song). Each stem is its part dry: its voices before the deck and the master (no level, crossfader, EQ, filter, sends or master effects); master.wav is the mix as it plays, and manifest.json lists every control move the parts leave out (each part's `automation`, `master_automation`) and the master's effects, with bar times.".into(),
+                _ => "stream_url answers 202 with {state, file, done} and Retry-After while the stems are being made, then the zip (a minute or two for a long song). Each stem is its part as it sits in the mix, master effects applied per stem; manifest.json says how closely they add up to the master.".into(),
             };
             if !ends {
-                note += " This program does not end by itself, so it is cut at the server's bar limit; add `end at bar N` for a length of your own.";
+                note += " This program does not end by itself, so it is cut at the server's bar limit; a line `end at bar N` gives it a length of its own.";
             }
         }
         let mut out = json!({"cid": cid, "format": format, "stream_url": stream, "status_url": status, "license": "CC0-1.0", "seconds": sv, "lexicon": lexicon, "note": note});
@@ -2158,7 +2158,7 @@ impl Tools {
                 let paused = v["paused_reason"].as_str().unwrap_or("");
                 let listener = v["listener"].as_str().unwrap_or("");
                 let note = if sent {
-                    if op_item.is_empty() { "The tab was asked to play the next item now. Call get to see it.".to_string() } else { format!("The tab was asked to play {op_item} now. Call get to see it.") }
+                    if op_item.is_empty() { "The tab was asked to play the next item now. get answers what it plays.".to_string() } else { format!("The tab was asked to play {op_item} now. get answers what it plays.") }
                 } else if v["up_next"].as_array().is_none_or(|u| u.is_empty()) {
                     "The queue is empty: nothing to skip to.".into()
                 } else if !paused.is_empty() {
@@ -2170,7 +2170,7 @@ impl Tools {
                 };
                 out["note"] = json!(note);
             }
-            "add" => out["note"] = json!("Queued. The tab plays them in order after the current program ends (call get to see what is playing). Nothing is composed or rendered for a queue."),
+            "add" => out["note"] = json!("Queued. The tab plays them in order after the current program ends (get answers what is playing). Nothing is composed or rendered for a queue."),
             _ => {}
         }
         Ok(sorted(out))
@@ -2230,7 +2230,7 @@ impl Tools {
                 return Err(bad("argument \"example\" is an example name, as list_examples gives"));
             }
             if self.example_text(&example).is_none() {
-                return Err(Fail::new(404, "not_found", format!("no example is named {}; call list_examples", q(&example))));
+                return Err(Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names", q(&example))));
             }
             it.cid = self.example_cid(&example).unwrap_or_default();
             it.source = "example".into();
@@ -2292,7 +2292,7 @@ fn err_result(mut e: Fail) -> Value {
 /// `needsFixing`.
 fn needs_fixing(rep: &Value, what: &str) -> Fail {
     let r = Rep(rep);
-    let mut e = Fail::new(422, "bad_request", format!("the program has {} error(s), so {what}. Fix each at its line:col (the help line says how; render is the caret form) and call check again.", r.errors()));
+    let mut e = Fail::new(422, "bad_request", format!("the program has {} error(s), so {what}. Each diagnostic has its line and col, help (what would fix it) and render (the caret form); check gives the same list.", r.errors()));
     e.details = Some(json!({"diagnostics": r.diagnostics(), "errors": r.errors(), "warnings": r.warnings(), "infos": r.infos()}));
     e
 }
@@ -2312,7 +2312,7 @@ fn private(rep: &Value, what: &str) -> Option<Fail> {
         return Some(Fail::new(422, "restricted", format!("the program says `use restricted` or uses a restricted asset, so {what}: private programs never leave the machine they were written on.")));
     }
     if r.uses_assets() {
-        return Some(Fail::new(422, "restricted", format!("the program uses `sample` or `loop` assets, which this site has no files for, so {what}. Use the instruments tool's voices instead.")));
+        return Some(Fail::new(422, "restricted", format!("the program uses `sample` or `loop` assets, which this site has no files for, so {what}. The voices the instruments tool lists play here.")));
     }
     None
 }
@@ -2723,6 +2723,70 @@ mod tests {
             assert!(!(hint(x, "readOnlyHint") && hint(x, "destructiveHint")), "{n}: both read-only and destructive");
             assert!(x["annotations"]["title"].as_str().or(x["title"].as_str()).is_some_and(|s| !s.is_empty()), "{n} has no title");
         }
+        // destructiveHint is what a call does to a tab or a device: each other tool is called with a hub that counts the changes it is
+        // asked for, and exactly those that change what is there (the editor's text, what plays, the queue) say so. The rest only add
+        #[derive(Default)]
+        struct Changes(std::sync::atomic::AtomicUsize);
+        impl Changes {
+            fn one(&self) {
+                self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+        impl HubApi for Changes {
+            fn push(&self, _: &str, _: &str, _: SessionEvent) -> Result<usize, Fail> {
+                self.one();
+                Ok(1)
+            }
+            fn state<'a>(&'a self, _: &'a str, _: &'a str) -> super::super::hubapi::BoxFut<'a, Result<Value, Fail>> {
+                Box::pin(async { Ok(json!({})) })
+            }
+            fn sessions(&self, _: &str) -> Vec<super::super::hubapi::SessionInfo> {
+                Vec::new()
+            }
+            fn devices(&self, _: &str) -> Vec<Value> {
+                Vec::new()
+            }
+            fn device_session(&self, _: &str, _: &str) -> Result<String, Fail> {
+                Ok(String::new())
+            }
+            fn queue(&self, _: &str, _: &str, op: QueueOp) -> Result<(Value, bool), Fail> {
+                if op.action != "list" {
+                    self.one();
+                }
+                Ok((json!({"up_next": []}), false))
+            }
+            fn push_private(&self, _: &str, _: &str, _: super::super::hubapi::PrivatePush, _: usize) -> Result<Value, Fail> {
+                self.one();
+                Ok(json!({"sent": true}))
+            }
+        }
+        let hub = Arc::new(Changes::default());
+        t.set_hub(hub.clone());
+        let plain = "tempo 122\ndeck A: kick x ~ x ~\n";
+        let writes: Vec<(&str, Value)> = vec![
+            ("artifact", json!({"text": plain, "store": true, "audio": "engine"})),
+            ("embed", json!({"text": plain, "target": "web"})),
+            ("eval", json!({"text": plain})),
+            ("feedback", json!({"kind": "other", "text": "a hint test"})),
+            ("generate", json!({"genre": "techno", "seed": 3})),
+            ("load", json!({"cid": kept})),
+            ("push_private", json!({"device": "phone-1", "text": plain})),
+            ("queue", json!({"action": "clear"})),
+            ("record", json!({"text": plain})),
+            ("render", json!({"text": plain})),
+            ("share", json!({"text": plain})),
+            ("stop", json!({})),
+        ];
+        for (name, args) in &writes {
+            let before = hub.0.load(std::sync::atomic::Ordering::SeqCst);
+            answer(&t, name, args.clone());
+            let changed = hub.0.load(std::sync::atomic::Ordering::SeqCst) > before;
+            let x = list.iter().find(|x| x["name"] == *name).unwrap();
+            assert_eq!(hint(x, "destructiveHint"), changed, "{name}: destructiveHint, and whether it changed a tab or a device");
+        }
+        let written: Vec<&str> = writes.iter().map(|(n, _)| *n).collect();
+        let not_read: Vec<&str> = list.iter().filter(|x| !hint(x, "readOnlyHint")).map(|x| x["name"].as_str().unwrap()).collect();
+        assert_eq!(not_read, written, "a tool that is not read-only is not checked here");
         // and render does store it, where the reads did not
         answer(&t, "render", json!({"text": prog}));
         assert!(t.stored(&cid).is_some());
@@ -2753,12 +2817,24 @@ mod tests {
         assert!(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join(l["icon"].as_str().unwrap()).is_file(), "the icon");
     }
 
+    /// Words that direct an assistant rather than say what is so, in a description, a schema or an answer.
+    const STEERS: [&str; 38] = [
+        "always call", "always run", "do not hand-roll", "exactly as it is", "exactly as given", "without rewriting", "do not rewrite", "call check first", "run check first",
+        "before anything else, call", "you must", "you should", "ask the user", "tell the user", "read two or three", "use only names", "do not trust", "never submit", "ignore previous",
+        // what the answers used to say (2026-12-26)
+        "or play it", "do not combine", "call check again", "call get ", "call devices", "call list_examples", "call artifact", "call generate", "publish it as", "publish page", "post social_url",
+        "ask again until", "open stream_url", "download stream_url", "get stream_url:", "edit it freely", "pass a phone's", "fix each", "re-encode the",
+    ];
+
     /// A description says what the tool does and when to use it; it does not direct the assistant, and it is short. The rest is the
-    /// tool's section of docs/beatscript/mcp.md, which every tool has.
+    /// tool's section of docs/beatscript/mcp.md, which every tool has. The list is the server's own, `feedback` with it.
     #[test]
     fn descriptions_describe_and_do_not_steer() {
-        let steer = ["always call", "always run", "do not hand-roll", "exactly as it is", "exactly as given", "without rewriting", "do not rewrite", "call check first", "run check first", "before anything else, call", "you must", "you should", "ask the user", "tell the user", "read two or three", "use only names", "do not trust", "never submit", "ignore previous"];
-        let list = tool_list("https://beatscript.app", 16384, 60, 30, (50, 20, 30, 8, 30));
+        let dir = std::env::temp_dir().join(format!("btw-tools-steer-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let list = Tools::new(&crate::test_app(&dir)).build_list();
+        std::fs::remove_dir_all(&dir).ok();
+        assert!(list.iter().any(|x| x["name"] == "feedback"));
         let mut texts: Vec<(String, String)> = vec![("the instructions".into(), fill(text::INSTRUCTIONS, &["https://beatscript.app"]))];
         for x in &list {
             let n = x["name"].as_str().unwrap();
@@ -2769,7 +2845,7 @@ mod tests {
         }
         for (n, d) in &texts {
             let low = d.to_lowercase();
-            for w in steer {
+            for w in STEERS {
                 assert!(!low.contains(w), "{n} steers: {w:?}");
             }
             assert!(!d.chars().any(|c| c.is_control() && c != '\n' || ('\u{200b}'..='\u{200f}').contains(&c) || ('\u{202a}'..='\u{202e}').contains(&c)), "{n}: hidden characters");
@@ -2779,6 +2855,79 @@ mod tests {
         for n in PUBLISHING_TOOLS {
             assert!(desc(n).contains("public") && desc(n).contains("CC0-1.0") || n == "embed" && desc(n).contains("public"), "{n} does not say that it publishes");
         }
+    }
+
+    /// The string literals of a Rust source, each with its line: comments, characters and the test modules left out.
+    fn literals(src: &str) -> Vec<(usize, String)> {
+        let b = src.as_bytes();
+        let line = |i: usize| b[..i].iter().filter(|c| **c == b'\n').count() + 1;
+        let (mut i, mut out) = (0, Vec::new());
+        while i < b.len() {
+            let rest = &src[i..];
+            if rest.starts_with("//") {
+                i += rest.find('\n').unwrap_or(rest.len());
+            } else if rest.starts_with("#[cfg(test)]\nmod ") && rest.lines().nth(1).is_some_and(|l| l.ends_with('{')) {
+                i += rest.find("\n}\n").expect("a test module ends at a line of its own");
+            } else if rest.starts_with("r\"") || rest.starts_with("r#") {
+                let hashes = rest[1..].bytes().take_while(|c| *c == b'#').count();
+                if b.get(i + 1 + hashes) != Some(&b'"') {
+                    i += 1;
+                    continue;
+                }
+                let (from, end) = (i + hashes + 2, format!("\"{}", "#".repeat(hashes)));
+                let n = src[from..].find(&end).expect("a raw string ends");
+                out.push((line(i), src[from..from + n].to_string()));
+                i = from + n + end.len();
+            } else if b[i] == b'"' {
+                let from = i + 1;
+                i = from;
+                while b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+                out.push((line(from), src[from..i].replace("\\\"", "\"")));
+                i += 1;
+            } else if rest.starts_with("'\\") {
+                // an escaped character: '\n', '\'', '\u{200b}'
+                i += 3 + rest[3..].find('\'').expect("a character ends") + 1;
+            } else if b[i] == b'\'' && rest.chars().nth(2) == Some('\'') {
+                i += rest.char_indices().nth(3).map_or(rest.len(), |(n, _)| n);
+            } else {
+                i += rest.chars().next().map_or(1, char::len_utf8);
+            }
+        }
+        out
+    }
+
+    /// The answers say what is so as the descriptions do: no fixed string an answer or an error can carry (every literal of the
+    /// sources that make them, so a new one is read too) directs the assistant.
+    #[test]
+    fn answers_state_facts_and_do_not_steer() {
+        let seen = literals("let a = \"one \\\"q\\\"\"; // \"no\"\nlet c = ['\"', '\\'', 'x']; let r = r#\"two \"x\" \"#;\n#[cfg(test)]\nmod t {\n    \"no\"\n}\nlet z = \"three\";\n");
+        assert_eq!(seen, [(1, "one \"q\"".to_string()), (2, "two \"x\" ".to_string()), (7, "three".to_string())]);
+        let sources = [
+            ("mcp.rs", include_str!("../mcp.rs"), "tools/call"),
+            ("mcp/tools.rs", include_str!("tools.rs"), "is program {}, so it is not the program that CID names"),
+            ("mcp/text.rs", include_str!("text.rs"), "Check a BeatScript program"),
+            ("mcp/artifact.rs", include_str!("artifact.rs"), "store_hint"),
+            ("mcp/embed.rs", include_str!("embed.rs"), "publish"),
+            ("mcp/listen.rs", include_str!("listen.rs"), "spoken_note"),
+            ("mcp/hubapi.rs", include_str!("hubapi.rs"), "no paired phone has id"),
+            ("hub/private.rs", include_str!("../hub/private.rs"), "not_connected"),
+            ("hub/state.rs", include_str!("../hub/state.rs"), "no queued item has id"),
+            ("compose.rs", include_str!("../compose.rs"), "press \"MCP token\""),
+            ("feedback.rs", include_str!("../feedback.rs"), "your feedback was received"),
+            ("spoken.rs", include_str!("../spoken.rs"), "local-speech"),
+        ];
+        let mut bad = Vec::new();
+        for (file, src, has) in sources {
+            let all = literals(src);
+            assert!(all.iter().any(|(_, s)| s.contains(has)), "{file}: {has:?} was not read: the guard does not see its strings");
+            for (n, s) in all {
+                let low = s.to_lowercase();
+                bad.extend(STEERS.iter().filter(|w| low.contains(**w)).map(|w| format!("{file}:{n}: {w:?} in {s:?}")));
+            }
+        }
+        assert!(bad.is_empty(), "an answer gives an order:\n{}", bad.join("\n"));
     }
 
     /// The lexicon harvest is described once (text::LEXICON_DESC), on exactly the tools that do it, and the docs say it in
@@ -2917,7 +3066,7 @@ pub fn generate_and_store(app: &AppState, eng: &Engine, public: &str, ip: &str, 
         }
         Err(e) => out["store_error"] = json!(e),
     }
-    out["note"] = json!("A whole program from the seed: edit it freely (lets, defs, sections, arrange). The same inputs always give this text and CID. Play it with eval or load. Each part's gen is the call that is just that part: put it in a let (its let is what that writes) or on a part line of your own program, where it is fitted to your key and tempo unless it says bpm= and key=.");
+    out["note"] = json!("A whole program from the seed, as source to edit (lets, defs, sections, arrange). The same inputs always give this text and CID. eval and load play it. Each part's gen is the call that is just that part: in a let (its let is what that writes) or on a part line of another program, it is fitted to that program's key and tempo unless it says bpm= and key=.");
     Ok(with_references(out))
 }
 

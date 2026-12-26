@@ -310,7 +310,7 @@ impl Tools {
             (t, "store")
         } else if name_ok(key) {
             let Some(cid) = self.example_cid(key) else {
-                return Err(Fail::new(404, "not_found", format!("no example is named {}; call list_examples, or pass the station's text", q(key))));
+                return Err(Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names, and station takes a station's text too", q(key))));
             };
             let Some((t, _, _)) = self.stored(&cid) else {
                 return Err(Fail::new(404, "not_found", format!("the example {} is not stored here", q(key))));
@@ -337,7 +337,7 @@ impl Tools {
         let st = &ans["station"];
         let cid = st["cid"].as_str().unwrap_or("").to_string();
         if source == "store" && cid != key {
-            return Err(Fail::new(422, "cid_mismatch", format!("refused: the text stored under {key} is the station {cid}. Do not trust or play it.")));
+            return Err(Fail::new(422, "cid_mismatch", format!("refused: the text stored under {key} is the station {cid}, so it is not the station that CID names. No page was made.")));
         }
         let name = clean(&header_name(&text), 80);
         let (title, title_source) = match title_arg {
@@ -354,7 +354,7 @@ impl Tools {
             "title": title, "title_source": title_source, "station": station, "n": n, "link": link, "rights": {"license": "CC0-1.0", "source": source},
             "player": {"package": cdn.package, "version": cdn.version, "element": "beatscript-radio", "script": cdn.url(RADIO_ENTRY), "integrity": cdn.integrity(RADIO_ENTRY)},
             "html_bytes": html.len(),
-            "publish": "The second content block is the page, an HTML document to publish under the title. It is complete as it is: the radio is pinned by version and Subresource Integrity, it computes the station's tracks in the page, and it refuses a station text that is not the CID the page names.",
+            "publish": "The second content block is the page, a whole HTML document named by title. It is complete as returned: the radio is pinned by version and Subresource Integrity, it computes the station's tracks in the page, and it refuses a station text that is not the CID the page names, so a copy with the text rewritten does not play.",
         });
         Ok(Text::Page(super::sorted(sum), html))
     }
@@ -444,7 +444,7 @@ impl Tools {
                     if !name_ok(&ex) {
                         return Err(bad("argument \"example\" is an example name, as list_examples gives"));
                     }
-                    self.example_cid(&ex).ok_or_else(|| Fail::new(404, "not_found", format!("no example is named {}; call list_examples", q(&ex))))?
+                    self.example_cid(&ex).ok_or_else(|| Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names", q(&ex))))?
                 }
                 (None, None) => unreachable!(),
             };
@@ -473,7 +473,7 @@ impl Tools {
         }
         let cid = rr.cid().to_string();
         if stored && want_cid != cid {
-            return Err(Fail::new(422, "cid_mismatch", format!("refused: the text stored under {want_cid} is program {cid}. Do not trust or play it.")));
+            return Err(Fail::new(422, "cid_mismatch", format!("refused: the text stored under {want_cid} is program {cid}, so it is not the program that CID names. No page was made.")));
         }
         let canonical = rr.canonical().to_string();
         // store true: store the text first, as share does (signed in, the storage gate, share's limits)
@@ -484,7 +484,7 @@ impl Tools {
             }
             let lim = self.share.allow(&c.key).and_then(|_| self.ip_ceiling(&self.share_ip, c));
             if let Err(r) = lim {
-                return Err(Fail::from(crate::ApiError::new(429, "rate_limited", "too many programs stored; call artifact without store for a page with the self-sealing link").retry(r)));
+                return Err(Fail::from(crate::ApiError::new(429, "rate_limited", "too many programs stored; without store, artifact makes a page with the self-sealing link").retry(r)));
             }
             let meta = json!({"license": rights["license"], "visibility": "public", "source": "share"});
             let formatted = beatscript_serve::autoformat::autoformat(&text, self.max_prog);
@@ -515,7 +515,7 @@ impl Tools {
         let opus = match (audio.as_deref(), stored) {
             (Some("engine"), _) => None,
             (Some("inline"), false) => {
-                audio_note = "audio inline needs a stored program (the render is of a stored CID); this text is not stored, so the page plays it with the engine. Store it (render, or share signed in) and pass its cid for inline audio.".into();
+                audio_note = "audio inline needs a stored program (the render is of a stored CID); this text is not stored, so the page plays it with the engine. A stored program's cid gives inline audio; render stores a text, and so does share for a signed-in caller.".into();
                 None
             }
             (_, false) => None,
@@ -542,7 +542,7 @@ impl Tools {
             "player": if mode == "engine" { json!({"package": cdn.package, "version": cdn.version, "script": cdn.url(&cdn.entry), "integrity": cdn.integrity(&cdn.entry)}) } else { Value::Null },
             "render": if let Some(n) = opus_bytes { json!({"format": "opus", "container": "ogg", "bytes": n, "url": format!("{}/api/render/{cid}?format=opus", self.public), "aac": AAC_NOTE}) } else { Value::Null },
             "html_bytes": html.len(), "warnings": rr.warnings(),
-            "publish": if mode == "engine" { "The second content block is the page, an HTML document to publish under the title. It is complete as it is: the page's player is pinned by version and Subresource Integrity, and it checks the program against the CID before it plays." } else { "The second content block is the page: publish it as an HTML page (an Artifact) exactly as given, under the title. Do not rewrite it or re-encode the audio: the render is carried in the page as a data: URI, so it plays with nothing loaded." },
+            "publish": if mode == "engine" { "The second content block is the page, a whole HTML document named by title. It is complete as returned: the page's player is pinned by version and Subresource Integrity, and it checks the program against the CID before it plays, so a copy with the program rewritten no longer matches its CID and does not play." } else { "The second content block is the page, a whole HTML document (an Artifact, for one) named by title. It is complete as returned: the site's render is carried in it as a data: URI, so it plays with nothing loaded. A rewritten copy, or one with other audio, no longer matches the CID and the render it names." },
         });
         if !audio_note.is_empty() {
             sum["audio_note"] = json!(audio_note);
@@ -550,10 +550,10 @@ impl Tools {
         if stored {
             sum["short_url"] = json!(short);
         } else {
-            sum["store_hint"] = json!(format!("Not stored on the site, so the page links the self-sealing link (link), never {short}, which would not answer. Signed in, call artifact again with store true (it stores the program publicly under its licence, as share does) for the /p/<CID> link and inline audio."));
+            sum["store_hint"] = json!(format!("Not stored on the site, so the page links the self-sealing link (link), never {short}, which would not answer. With store true and a signed-in caller, artifact stores the program publicly under its licence, as share does, and the page has the /p/<CID> link and inline audio."));
         }
         if title_source == "default" {
-            sum["title_hint"] = json!("The program has no `#! name:` and no title was given, so the page is called \"BeatScript\": pass title (two to four words) to name it.");
+            sum["title_hint"] = json!("The program has no `#! name:` and no title was given, so the page is called \"BeatScript\". The title argument names it (two to four words).");
         }
         Ok(Text::Page(super::sorted(sum), html))
     }
@@ -664,7 +664,7 @@ mod tests {
         assert_eq!(sum["player"]["integrity"].as_str().unwrap(), l.integrity(&l.entry));
         assert_eq!(sum["html_bytes"].as_u64().unwrap() as usize, page.len());
         assert_eq!(sum["stored"], false);
-        assert!(sum["publish"].as_str().unwrap().contains("complete as it is"));
+        assert!(sum["publish"].as_str().unwrap().contains("complete as returned"));
         // the same text, the same page
         assert_eq!(call(&t, json!({"text": PROG})).unwrap().1, page);
         std::fs::remove_dir_all(&dir).ok();

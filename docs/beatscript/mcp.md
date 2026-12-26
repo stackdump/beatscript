@@ -15,11 +15,12 @@ Each tool carries the MCP hints, and a test holds them to what the tool does (`h
 | generate, render, record | store the program on the site, public, under CC0-1.0 | writes, open world |
 | share | signed in: stores the program, public, under a Creative Commons licence; not signed in: links only | writes, open world |
 | artifact, embed | store nothing, unless `store` is true: then as share does | writes, open world |
-| eval, load, queue | replace or change what a browser tab or a paired device is playing | writes, destructive |
-| stop, push_private | stop a tab; send a program to a paired device, stored nowhere | writes |
+| eval, load, queue, stop | replace, change or stop what a browser tab or a paired device is playing | writes, destructive |
+| push_private | plays a program on a paired device in place of what it plays, stored nowhere | writes, destructive |
 | feedback | sends a message to the site's owner | writes, open world |
 
-`open world` (`openWorldHint`) marks a tool whose effect is seen outside the account: a public page, or a message to a person.
+`destructive` (`destructiveHint`) marks a tool that changes what is already there: the text in an editor, what is playing, the queue. The other
+writes only add. `open world` (`openWorldHint`) marks a tool whose effect is seen outside the account: a public page, or a message to a person.
 generate, render, record and share also record a public program's lyric words for the pronunciation lexicon; the rest record
 nothing. What is kept: [the lexicon harvest](https://github.com/stackdump/beatscript/blob/main/docs/beatscript/lexicon-harvest.md).
 
@@ -90,7 +91,7 @@ A program (or a set, or a station) embedded anywhere, from one embed config (htt
 
 Targets: artifact, web, iframe, oembed, preview, markdown, jupyter, vscode, obsidian, audio, rss, android, json. kind is player, studio (the whole editor as an MCP server inside the page: check, fmt, expand, generate, highlight, share, open, instruments, cheatsheet run offline on the wasm engine), card or audio; source is text, cid, set or station; audio is live, render, inline or url; features and capabilities are lists.
 
-With target artifact the answer is two text blocks, a JSON summary and the page: the page is complete as it is, and needs the summary's capabilities (mcp with the Beatscript connector's share, render, queue and queue_list, db and user, downloads, room) declared where it is published.
+With target artifact the answer is two text blocks, a JSON summary and the page: the page is complete as returned, and needs the summary's capabilities (mcp with the Beatscript connector's share, render, queue and queue_list, db and user, downloads, room) declared where it is published.
 
 Kind player or audio on target artifact is the artifact tool's page: kind audio (or audio inline) carries the site's render of a stored program in the page (a render not cached yet is limited as render's are), kind player plays it with the pinned player; kind studio loads `@stackdump/beatscript-studio` from cdn.jsdelivr.net at an exact version with Subresource Integrity. markdown (a GitHub README) gets an SVG card (`https://beatscript.app/card/<CID>.svg`) and an audio link; iframe, oembed, preview, audio, rss and obsidian need a program the site stores (share it signed in, or render it); android is the self-sealing /p# link the app opens.
 
@@ -137,6 +138,12 @@ The arrangement: the vocal dry, one move at each phrase's end (macro delay, stut
 Deterministic: the same vocal (CID or words), style and seed give the same text. Answers text, bpm, `source_bpm`, `grid_bpm`, ratio, speed, `shift_semitones`, `vocal_key`, `heard_key`, key, camelot, private, sections `[{name, bars, phrase, end_move}]`, warnings and check `{ok, cid, warnings}`. Nothing is stored.
 
 With guide true it answers the whole guide (choosing the vocal, the style, key lock or varispeed, the arrangement and effects, hygiene, licensing and worked examples): https://beatscript.app/docs/flip.md; the same guide is the MCP resource beatscript://guides/vocal-flips. Read-only, no sign-in.
+
+## feedback
+
+Sends the BeatScript team a message: kind (bug, request or other) and text (at most 4000 characters), with optional cid (the program it is about), page, app_version and
+client. Answers `{ok, id, signed, proof, key_id, received, message}`. A signed-in caller's carries their key id; one that is not signed in is limited to 3 an hour an address.
+It is stored on the site, readable only by its owner, and erased after a year. No sign-in.
 
 ## fmt
 

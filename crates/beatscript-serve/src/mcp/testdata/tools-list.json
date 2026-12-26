@@ -198,7 +198,7 @@
         "additionalProperties": false,
         "properties": {
           "device": {
-            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.",
+            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; not with session.",
             "maxLength": 64,
             "pattern": "^[A-Za-z0-9_-]{6,64}$",
             "type": "string"
@@ -681,7 +681,7 @@
         "additionalProperties": false,
         "properties": {
           "device": {
-            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.",
+            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; not with session.",
             "maxLength": 64,
             "pattern": "^[A-Za-z0-9_-]{6,64}$",
             "type": "string"
@@ -880,7 +880,7 @@
             "type": "string"
           },
           "device": {
-            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.",
+            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; not with session.",
             "maxLength": 64,
             "pattern": "^[A-Za-z0-9_-]{6,64}$",
             "type": "string"
@@ -992,7 +992,7 @@
     },
     {
       "annotations": {
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -1062,7 +1062,7 @@
             "type": "string"
           },
           "device": {
-            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.",
+            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; not with session.",
             "maxLength": 64,
             "pattern": "^[A-Za-z0-9_-]{6,64}$",
             "type": "string"
@@ -1150,7 +1150,7 @@
         "additionalProperties": false,
         "properties": {
           "device": {
-            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.",
+            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; not with session.",
             "maxLength": 64,
             "pattern": "^[A-Za-z0-9_-]{6,64}$",
             "type": "string"
@@ -1415,7 +1415,7 @@
     },
     {
       "annotations": {
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -1426,7 +1426,7 @@
         "additionalProperties": false,
         "properties": {
           "device": {
-            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; do not combine with session.",
+            "description": "Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; not with session.",
             "maxLength": 64,
             "pattern": "^[A-Za-z0-9_-]{6,64}$",
             "type": "string"

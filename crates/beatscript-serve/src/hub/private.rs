@@ -30,7 +30,7 @@ impl Hub {
         }
         let d = self.pair.lock().unwrap().devices.get(device).filter(|d| d.owner == uid).map(|d| (d.name.clone(), d.key.clone(), d.is_booth()));
         let Some((name, key, booth)) = d else {
-            return Err(ApiError::new(404, "not_found", format!("no paired phone has id {} on this account; call devices", gojson::go_quote(device))));
+            return Err(ApiError::new(404, "not_found", format!("no paired phone has id {} on this account; devices lists them", gojson::go_quote(device))));
         };
         // a sealed set is for a booth (the server cannot see inside a client-sealed envelope, so only its own sealing is held to this)
         if matches!(what, PrivatePush::Text { kind: "set", .. }) && !booth {

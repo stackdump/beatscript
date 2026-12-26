@@ -41,7 +41,7 @@
     "Play, share or export a finished track as a page, a link, audio, MIDI or stems"
   ],
   "prerequisites": "None for writing, checking and measuring. Playing on a browser tab needs beatscript.app open and signed in with an Ethereum wallet or a key the page makes; there is no email or password.",
-  "data_access": "Reads and writes. Read-only tools store nothing. generate, render and record store the program publicly under CC0-1.0; share does so for a signed-in caller; artifact and embed only when store is true. eval, load, queue and stop change what the person's own tab or device plays.",
+  "data_access": "Reads and writes. Read-only tools store nothing. generate, render and record store the program publicly under CC0-1.0; share does so for a signed-in caller; artifact and embed only when store is true. eval, load, queue, stop and push_private change what the person's own tab or device plays.",
   "authentication_requirement": "Required when the server asks",
   "authentication_methods": "OAuth 2.0 with PKCE (S256), public clients and dynamic client registration",
   "underlying_api": "own",

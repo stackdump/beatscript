@@ -815,10 +815,10 @@ fn fill(t: &Target, c: &Config, ctx: &Ctx, a: &mut Ans) {
             if studio {
                 a.page = Some(studio_page(c, ctx));
                 a.capabilities = Some(artifact_capabilities(c, "Beatscript"));
-                a.note("publish page as an Artifact exactly as it is, with capabilities as the Artifact's capabilities");
+                a.note("page is a whole HTML document, complete as returned: an Artifact whose capabilities are the ones in capabilities");
             } else if let Some(p) = player_page(c, ctx) {
                 a.page = Some(p);
-                a.note("publish page as an Artifact exactly as it is");
+                a.note("page is a whole HTML document, complete as returned, for an Artifact: a copy with the program rewritten no longer matches its CID");
                 let mut ignored = Vec::new();
                 if c.audio() == "render" {
                     ignored.push("audio render");
@@ -849,7 +849,7 @@ fn fill(t: &Target, c: &Config, ctx: &Ctx, a: &mut Ans) {
             a.snippet = html;
             a.link("embed", src);
             if t.id == "obsidian" {
-                a.note("paste it into the note: Obsidian shows the frame in reading view and live preview");
+                a.note("it goes in the note: Obsidian shows the frame in reading view and live preview");
             }
         }
         "iframe" | "oembed" | "audio" | "rss" if !ctx.stored => a.no(STORE_FIRST),
@@ -862,7 +862,7 @@ fn fill(t: &Target, c: &Config, ctx: &Ctx, a: &mut Ans) {
             a.snippet = page_link.clone();
             a.link("page", page_link.clone());
             a.link("oembed", format!("{}/oembed?url={}&format=json", ctx.site, enc(&page_link)));
-            a.note("paste the link where oEmbed is read: the host embeds the player from it");
+            a.note("the link goes where oEmbed is read: the host embeds the player from it");
         }
         "preview" => {
             if ctx.stored {
@@ -1047,7 +1047,7 @@ impl Tools {
                 let cid = match (cid, ex) {
                     (Some(cid), _) if is_cid(&cid) => cid,
                     (Some(_), _) => return Err(bad("argument \"cid\" is not a CID (it starts with z)")),
-                    (None, Some(ex)) if name_ok(&ex) => self.example_cid(&ex).ok_or_else(|| Fail::new(404, "not_found", format!("no example is named {}; call list_examples", q(&ex))))?,
+                    (None, Some(ex)) if name_ok(&ex) => self.example_cid(&ex).ok_or_else(|| Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names", q(&ex))))?,
                     (None, Some(_)) => return Err(bad("argument \"example\" is an example name, as list_examples gives")),
                     (None, None) => return Err(bad("give the program: text, cid or example (or the config's source)")),
                 };
@@ -1075,7 +1075,7 @@ impl Tools {
         }
         let cid = rr.cid().to_string();
         if stored && want != cid {
-            return Err(Fail::new(422, "cid_mismatch", format!("refused: the text stored under {want} is program {cid}. Do not trust or play it.")));
+            return Err(Fail::new(422, "cid_mismatch", format!("refused: the text stored under {want} is program {cid}, so it is not the program that CID names. Nothing was embedded.")));
         }
         if let Some(w) = text_cid.filter(|w| *w != cid) {
             return Err(Fail::new(422, "cid_mismatch", format!("refused: the text is program {cid}, not {w}.")));
@@ -1246,7 +1246,7 @@ impl Tools {
             if let Some(o) = ans.as_object_mut() {
                 o.remove("page");
                 o.insert("html_bytes".into(), json!(page.len()));
-                o.insert("publish".into(), json!("The second content block is the page, an HTML document to publish. It needs `capabilities` declared where it is published, and is complete as it is: its scripts are pinned by version and Subresource Integrity."));
+                o.insert("publish".into(), json!("The second content block is the page, a whole HTML document. It needs `capabilities` declared where it is published, and is complete as returned: its scripts are pinned by version and Subresource Integrity."));
             }
             return Ok(Text::Page(super::sorted(ans), page));
         }

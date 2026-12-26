@@ -16,6 +16,10 @@
 - **`queue_list` reads the up-next list; `queue` only changes it** (add, remove, move, clear, skip). An old `queue` call with `action: list`
   answers `bad_request` naming `queue_list`. The studio's page tool calls the new one, and a studio Artifact declares it; a page already published
   with studio 0.2.0 gets that error for `list` until the package is published again.
+- **Tool answers state facts.** Notes, hints and errors no longer tell an assistant what to do ("do not rewrite it", "call get to see"); they say what
+  the page, the link or the error is. The same facts are there. A test reads every fixed string an answer can carry, and `feedback` with the rest.
+- **`push_private` and `stop` say `destructiveHint`**: one plays in place of what the device plays, the other ends it. A client may ask before
+  either. A test calls every tool that writes and holds the hint to whether a tab or a device was changed.
 - The privacy policy says what the harvest keeps and what drafts and marks are.
 - `docs/connector-directory/`: a draft listing. Nothing has been submitted.
 
