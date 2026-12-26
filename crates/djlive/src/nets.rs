@@ -206,14 +206,15 @@ fn calls_events(cs: &[Call]) -> Option<Vec<Event>> {
     Some(v)
 }
 
-/// A control line as events at offsets (in ticks) from the tick it fires on.
-struct Lowered {
-    steps: BTreeMap<i64, Vec<Event>>,
+/// A control line as events at offsets (in ticks) from the tick it fires on. (Read by pflow_net.rs too, so the two nets of a
+/// program agree on which lines are in, when each starts and how long it runs.)
+pub(crate) struct Lowered {
+    pub(crate) steps: BTreeMap<i64, Vec<Event>>,
     /// A move that ends by muting this deck: the net puts it back on the next phrase line.
-    restore: Option<(String, Vec<Event>)>,
+    pub(crate) restore: Option<(String, Vec<Event>)>,
 }
 
-fn lower(c: &Control) -> Result<Lowered, String> {
+pub(crate) fn lower(c: &Control) -> Result<Lowered, String> {
     let mut steps: BTreeMap<i64, Vec<Event>> = BTreeMap::new();
     let mut restore = None;
     match &c.effect {
@@ -274,7 +275,7 @@ fn lower(c: &Control) -> Result<Lowered, String> {
 }
 
 /// The ticks a timing fires on, within `h` ticks.
-fn triggers(t: Timing, h: i64) -> Result<Vec<i64>, String> {
+pub(crate) fn triggers(t: Timing, h: i64) -> Result<Vec<i64>, String> {
     let mut v = Vec::new();
     match t {
         Timing::Now => v.push(0),
@@ -317,7 +318,7 @@ fn triggers(t: Timing, h: i64) -> Result<Vec<i64>, String> {
 }
 
 /// A time in bars (exact) as ticks: it must fall on a sixteenth, the net's step.
-fn ticks_of(bars: crate::rat::Rat) -> Result<i64, String> {
+pub(crate) fn ticks_of(bars: crate::rat::Rat) -> Result<i64, String> {
     bars.mul(crate::rat::Rat::int(TICKS_PER_BAR)).ok().and_then(|t| t.as_int()).ok_or_else(|| format!("{}/{} of a bar is not on a sixteenth, the net's step", bars.numer(), bars.denom()))
 }
 
