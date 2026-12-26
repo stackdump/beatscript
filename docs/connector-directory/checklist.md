@@ -34,6 +34,11 @@ What is true of BeatScript once the branch is deployed:
   one's own machine can be started with `-local-speech`, and the desktop booth can play samples from ACE-Step, a music model
   (`sample ... from ace`). None of the three is reachable from beatscript.app or its MCP server. The site has a docs page on using ACE-Step on
   one's own machine (`/docs/stems-and-ace`).
+- **A route for finished audio exists and is off.** `POST /api/publish` and `PUT /api/publish/audio/<sha256>` ([TRACKS.md](../TRACKS.md)) take audio
+  files signed by one publisher key, Matt's, and serve them at `/t/<sha256>` and `/c/<name>`. They answer only when the server is started with
+  `-publisher-key` (or `BEATSCRIPT_PUBLISHER_KEY`); `deploy/deploy.sh` does not set the flag. A track there could have been made with ACE-Step: a bundle's
+  lineage can name an ACE take, its model and its prompt. No MCP tool reaches it. If the key is ever set, the site hosts such audio, and the
+  answer to this acknowledgment has to say so.
 - **Claude writes the program.** It is text (notes and structure), and the synthesizer plays it. Whether Anthropic counts that
   as music made by an AI model is a judgment for them: ask mcp-review@anthropic.com before ticking.
 
