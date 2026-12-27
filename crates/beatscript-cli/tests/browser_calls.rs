@@ -109,6 +109,8 @@ fn corpus() -> Vec<(String, JsonValue)> {
         ("inserts", r#"{"action":"on","target":"Master","effect":"crush","on":false}"#),
         ("inserts", r#"{"action":"set","target":"Master","param":"crush.mix","value":0.333}"#),
         ("inserts", r#"{"action":"set","target":"Master","param":"crush.bits","value":0.2}"#),
+        ("inserts", r#"{"action":"set","target":"Master","param":"crush.rate","value":1.2}"#),
+        ("inserts", r#"{"action":"set","target":"Master","param":"crush.size","value":0.2}"#),
         ("inserts", r#"{"action":"on","target":"A","effect":"crush","on":true}"#),
         ("inserts", r#"{"action":"set","target":"A","param":"crush.mix","value":0.6}"#),
         ("inserts", r#"{"action":"on","target":"Master","effect":"delay","on":true}"#),

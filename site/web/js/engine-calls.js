@@ -21,7 +21,8 @@
  *                                             booth's filter: djrust `live_op("inserts", ..)`, the same sweep and resonance
  *                                             curves; a ramp, `resonance 0.2 -> 0.4 over 8 bars`, is one `set` a pass)
  *             target Master, effect reverb    mix -> each deck strip's reverb wet (the master has no reverb here)
- *             target Master, effect crush     mix -> both decks' master FX crushers (crush-bits)
+ *             target Master, effect crush     on / off, crush.mix, crush.bits, crush.rate -> the master's insert chain, on the sum of
+ *                                             the decks (docs/BEATSCRIPT.md "Control"; the booth's crush, as the filter above)
  *             target A | B, effect reverb     mix -> that strip's reverb wet
  *   fx        {action: set, param: drive, deck?, value}                       the deck's FX unit drive (the master chain's
  *             distortion: 0 is off, bit for bit); no deck is both decks (`master: drive 0.6`), A or B is that deck's
@@ -75,6 +76,8 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const DECKS = ['A', 'B'];
 /** The insert filter's knobs this engine plays (djrust `InsertParam` ids). */
 const FILTER_KNOBS = ['filter.sweep', 'filter.res'];
+// the crush insert's knobs, on the master: how much, the bit depth and the sample hold
+const CRUSH_KNOBS = ['crush.mix', 'crush.bits', 'crush.rate'];
 // the resonator insert's knobs (djrust `fx::insert`): its pitch, body, ring, brightness and how much
 const RESONATOR_KNOBS = ['resonator.pitch', 'resonator.model', 'resonator.decay', 'resonator.bright', 'resonator.mix'];
 
@@ -124,14 +127,6 @@ export function masterFilterSliders({ lp, hp }) {
     };
 }
 
-/**
- * The master FX unit's slider `key` at `slider` (its own 0..100 units), as ops. Two things the engine's `masterFx` action
- * needs that are easy to get wrong (test/parity found both): its `value` is a POSITION, 0..1 of the slider's travel
- * (djrust `MasterFxKey::slider_value`), so a whole slider value above 1 was the end stop (a low-pass always open, a
- * high-pass or a crush always at the top); and the unit is the deck's own (beats' per-project master chain), so the
- * program's master is both decks' units set alike.
- */
-const masterFx = (key, slider) => DECKS.map((deck) => ({ type: 'perform', deck, json: JSON.stringify({ op: 'masterFx', key, value: Math.round(slider) / 100 }) }));
 const param = (deck, name, value) => ({ type: 'param', deck, name, value });
 /** A djrust live op (`Dj.live_op(method, params)`): the params as canonical-ish JSON (keys sorted, so a ramp's unchanged pass dedupes). */
 const live = (method, params) => ({ type: 'live', method, params: JSON.stringify(Object.fromEntries(Object.entries(params).sort(([a], [b]) => (a < b ? -1 : 1)))) });
@@ -208,9 +203,10 @@ export function mapCall(noun, params) {
             else if (p.param === 'reverb.mix' && Number.isFinite(value)) for (const d of decks) ops.push(param(d, 'reverbWet', clamp01(value)));
             else if (p.action !== 'on') skipped.push(`inserts ${p.param || 'reverb'}`);
         } else if (effect === 'crush' && target === 'Master') {
-            if (p.action === 'on' && on === false) ops.push(...masterFx('crush-bits', 0));
-            else if (p.param === 'crush.mix' && Number.isFinite(value)) ops.push(...masterFx('crush-bits', clamp01(value) * 100));
-            else if (p.action !== 'on') skipped.push(`inserts ${p.param || 'crush'}`);
+            // the Master's insert crush (docs/BEATSCRIPT.md), one crusher on the mix, as the booth plays it: not the decks' FX units'
+            if (p.action === 'on') ops.push(live('inserts', { target: 'master', effect: 'crush', on: on !== false }));
+            else if (CRUSH_KNOBS.includes(p.param) && Number.isFinite(value)) ops.push(live('inserts', { target: 'master', param: p.param, value: clamp01(value) }));
+            else skipped.push(`inserts ${p.param || 'crush'}`);
         } else if (p.action === 'on' && on === false) {
             // switching an effect we do not have off is a no-op
         } else {

@@ -79,8 +79,8 @@ impl WheelVoice {
         self.c.call(&a, |d| if d == "B" { bpm_b } else if d == "A" { bpm_a } else { 0.0 }).map_err(|e| JsError::new(&e))
     }
 
-    /// A program's `master:` line as the decks get it: a master FX key (`lp-freq`, `hp-freq`, `crush-bits`) at its slider
-    /// position 0..1, or `reverbWet` 0..1 ([`WheelCore::master`]).
+    /// A program's `master:` line as the decks get it: a master FX key (`lp-freq`, `hp-freq`) at its slider
+    /// position 0..1, `reverbWet` 0..1, or the insert crush (`crush.on`, `crush.mix`, ...) ([`WheelCore::master`]).
     pub fn master(&mut self, name: &str, value: f64) -> Result<(), JsError> {
         self.c.master(name, value).map_err(|e| JsError::new(&e))
     }

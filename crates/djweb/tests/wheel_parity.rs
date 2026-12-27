@@ -333,11 +333,16 @@ fn the_masters_filter_and_reverb_reach_the_wheel() {
     let (wet_l, wet_r) = run(&[("reverbWet", 0.45)]);
     assert_ne!(wet_l, wet_r, "the reverb is stereo");
     assert!(energy(&wet_l) > 0.0 && wet_l != open);
+    // the insert crush: off it changes nothing, on it is the engine's own (djrust `fx::insert`) on what the wheel plays
+    assert_eq!(run(&[("crush.on", 0.0), ("crush.mix", 1.0)]).0, open);
+    let (crushed, _) = run(&[("crush.on", 1.0), ("crush.mix", 1.0)]);
+    let (half, _) = run(&[("crush.on", 1.0), ("crush.mix", 0.5)]);
+    assert!(crushed != open && half != open && half != crushed);
     assert!(web_rejects_unknown());
 }
 
 fn web_rejects_unknown() -> bool {
     let mut c = WheelCore::new(SR);
-    c.master("no-such", 0.5).is_err() && c.master("lp-freq", f64::NAN).is_err() && c.master("lp-freq", 1.0).is_ok()
+    c.master("no-such", 0.5).is_err() && c.master("crush.size", 0.5).is_err() && c.master("lp-freq", f64::NAN).is_err() && c.master("lp-freq", 1.0).is_ok()
 }
 

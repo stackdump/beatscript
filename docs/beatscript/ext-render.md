@@ -100,7 +100,7 @@ A `sing` line that starts with its section (or the program) **is** in the render
 browser sings it (docs/beatscript/phonemes.md, "In the browser"). An **insert** (`filter`, `delay`, `reverb`, `crush`,
 `resonance`) and the FX unit's `drive` **are** in it (fix/render-master-bus): the format has no op of its own for them, so they
 are carried as the engine ops beatscript.app's page sends for them (`beatscript_render::page_ops`, engine-calls.js `mapCall` line
-for line: the `inserts` live op for the filter, each deck's `reverbWet` for a reverb, `masterFx crush-bits` for the master's
+for line: the `inserts` live op for the filter, each deck's `reverbWet` for a reverb, the `inserts` live op for the master's
 crush, `fx drive`; what the page ignores, a delay say, as the booth's insert on the strip's chain), on the beats `beatscript
 render` plays them, marked `via: btw.page`. The arrangement format has no op for a **move** (`move bass_swap on B`), a timed or
 performed `sing` line or a `do vocal ...` line, `deck A: sync`, or a `do` call to anything but the mixer, a deck's play and stop

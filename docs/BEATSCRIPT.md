@@ -3817,8 +3817,8 @@ performed program renders with every input at 1/2.
 `beatscript render` and `beatscript listen` (the site's render, and the stems) play a program **as the browser's engine plays
 it** (crates/beatscript-cli/RENDER.md): every control line's registry calls are read by a port of the page's own mapping
 (site/web/js/engine-calls.js `mapCall`, held to it op for op) and played on the same djrust engine calls the page's `Dj`
-makes: the mixer and its ramps and lfos, the insert filter and resonance, reverb and the master crush as the page has
-them, the FX unit's drive, the vocoder, **the Wheel** (the page's own voice), `kit=` / `sound=`, and every **move** on the
+makes: the mixer and its ramps and lfos, the insert filter and resonance, the master's insert crush, reverb as the page has
+it, the FX unit's drive, the vocoder, **the Wheel** (the page's own voice), `kit=` / `sound=`, and every **move** on the
 booth's move scheduler (docs/PERFORM.md, which the page's `MoveScheduler` ports), on the render's clock and never the wall
 clock: each lands on the next bar or phrase line after its line (the song's lines, counted from its first bar), as on the
 page, and a strip it muted is put back on the first phrase line after it. What the page does not play yet (a delay, a

@@ -40,7 +40,7 @@ audio is the same up to when a call lands (the page acts within a 25 ms pass, th
 | `master:` / `deck X:` `resonator` (its body, pitch, amount, decay, brightness, ramps, `off`; 2026-12) | `inserts` live op (the booth's resonator insert) | n/a | the same calls (`browser.rs` and `djhost::beatscript_render::page_ops`, held to engine-calls.js by `tests/browser_calls.rs`) |
 | a note's `offset` (`against(...)` rings between the sixteenths) and the resonator voice's knobs (2026-12) | the nets (djrust `NoteExpr`) | n/a | the nets (same) |
 | `reverb` (master, deck, ramps) | each deck strip's reverb wet | the booth's insert reverb (-1.6 LU on repro 05) | the strip's reverb wet (identical) |
-| `master: crush` | the decks' master FX crush bits | the booth's insert crush | crush bits (identical) |
+| `master: crush` | `inserts` live op (the Master's insert crush, as the booth; until 2026-12-26 the decks' master FX crush bits) | the booth's insert crush | the same calls (`browser.rs` and `page_ops`; r3 to r6: crush bits) |
 | `drive` | the FX unit's drive | the same | the same |
 | `do vocoder ...` (and its ramps) | `vocoder` live op | not played | `vocoder` live op |
 | `kit=`, `sound=` | `setKit` / `setRoleVoice` once the net lands | not applied (repros 27, 28) | applied after each section's load (identical) |
@@ -277,7 +277,7 @@ From `engine-calls.js` and from the `ignored` events and console lines captured 
 | `inserts filter.res` | `master: resonance 0.7`, `deck A: resonance 0.2 -> 0.8 over 4 bars` |
 | `inserts delay`, `inserts delay on A` | `master: delay 0.4`, `deck A: delay 0 -> 0.7 over 8 bars` |
 | `inserts crush on A` / `on B` | `deck B: crush 0.6` (crush is honoured only on the master) |
-| `inserts <param>` | `do inserts set target=Master param=filter.mix value=0.5` (anything but `filter.sweep`, `reverb.mix`, `crush.mix`) |
+| `inserts <param>` | `do inserts set target=Master param=filter.mix value=0.5` (anything but `filter.sweep`, `filter.res`, `reverb.mix`, `crush.mix`, `crush.bits`, `crush.rate`) |
 | `inserts on Wheel` | `do inserts ... target=Wheel` |
 | `trick pump` | `duck B under A.kick 6db` (a `pump` trick). Every other trick plays since 2026-12-22 |
 | `freeze` | `freeze phrase bars=1`, `do freeze ...` |
@@ -299,7 +299,6 @@ From `engine-calls.js` and from the `ignored` events and console lines captured 
 | `master: filter lp/hp F` (+ ramps) | both decks' master FX units, `lp-freq` / `hp-freq` | the cutoff is mapped across; the filter is the master chain's (Tone-style LP), not the insert's sweep filter |
 | `deck A: filter ...` | the strip's filter knob (2nd-order Butterworth) | cutoff clamped to the knob's range (LP 200 Hz..20 kHz, HP 20 Hz..5 kHz) |
 | `master: reverb X` | each strip's reverb wet | there is no master reverb; strip wet trades dry for wet, so the engine gets quieter as the reverb rises (repro 4: -7 LU) |
-| `master: crush X` | both decks' crush bits at position X | bits, not a dry/wet mix |
 | `deck A: drive X` / `master: drive X` (+ ramps) | the FX unit's drive (`perform {op: fx, param: drive}`) on that deck, on both for the master | the same engine code and the same offline render as the booth's, so the same samples (0 is off, bit for bit); the master's drive is each deck's, not one on the sum |
 | `kit=` / `sound=` | `setKit` / `setRoleVoice` once the net lands | as the desktop runtime |
 

@@ -331,6 +331,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
     const lastSent = new Map();
     let touched = false; // a live op (the vocoder) or a move was sent: resetLive() puts it back
     const inserted = new Set(); // the strips whose insert filter the program touched (`inserts` live ops): resetLive() switches them off
+    let crushed = false; // the program touched the master's insert crush: resetLive() puts it back
     function post(op, dedupe) {
         if (disposed) return;
         if (op.type === 'move') {
@@ -359,7 +360,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                 if (j.swap || j.remove || op.phrase || op.method === 'effects') { send(op); touched = true; return; }
                 key += `:${op.method}:${j.instance ?? 0}:${Object.keys(j).sort().join(',')}`;
                 // an insert knob or switch is its own key per strip and knob, so a sweep and a resonance ramping together each dedupe
-                if (op.method === 'inserts') { key += `:${j.target}:${j.param ?? j.effect}`; inserted.add(j.target); }
+                if (op.method === 'inserts') { key += `:${j.target}:${j.param ?? j.effect}`; inserted.add(j.target); if ((j.param ?? j.effect).startsWith('crush')) crushed = true; }
                 val = op.params;
                 touched = true;
             }
@@ -412,12 +413,16 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
             // (a recording's own calls were gathered in `apply`: this one is for a deck that has none)
             if (op.type === 'audio') { r.ignored = `deck ${params.action}`; continue; }
             post(op, true);
-            // the program's master reaches the wheel as it reaches the decks: deck A's share of a master op, given to the wheel too
+            // the program's master reaches the wheel as it reaches the decks: deck A's share of a master op, given to the wheel too,
+            // and the master's insert crush (the wheel is added after the engine's master, so it has a crush of its own)
             const p = params || {};
-            if (op.deck === 'A' && ((noun === 'inserts' && p.target === 'Master') || (noun === 'mixer' && p.master !== undefined))) {
+            if (op.type === 'live' && op.method === 'inserts') {
+                const j = JSON.parse(op.params);
+                if (j.target === 'master' && j.effect === 'crush') post({ type: 'wheelMaster', name: 'crush.on', value: j.on ? 1 : 0 }, true);
+                else if (j.target === 'master' && j.param && j.param.startsWith('crush.')) post({ type: 'wheelMaster', name: j.param, value: j.value }, true);
+            } else if (op.deck === 'A' && ((noun === 'inserts' && p.target === 'Master') || (noun === 'mixer' && p.master !== undefined))) {
                 const j = op.type === 'perform' ? JSON.parse(op.json) : null;
-                if (j && j.op === 'masterFx') post({ type: 'wheelMaster', name: j.key, value: j.value }, true);
-                else if (j && j.op === 'master') post({ type: 'wheelMaster', name: 'level', value: j.value }, true);
+                if (j && j.op === 'master') post({ type: 'wheelMaster', name: 'level', value: j.value }, true);
                 else if (op.type === 'param' && op.name === 'reverbWet') post({ type: 'wheelMaster', name: 'reverbWet', value: op.value }, true);
             }
         }
@@ -653,6 +658,16 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                 send({ type: 'live', method: 'inserts', params: JSON.stringify({ param: 'filter.res', target, value: 0.3 }) });
             }
             inserted.clear();
+            if (crushed) {
+                crushed = false;
+                for (const p of [{ effect: 'crush', on: false }, { param: 'crush.mix', value: 1 }, { param: 'crush.bits', value: 0.6 }, { param: 'crush.rate', value: 0.3 }]) {
+                    send({ type: 'live', method: 'inserts', params: JSON.stringify({ ...p, target: 'master' }) });
+                    // (and the wheel's, which a program with no wheel line set too)
+                    const name = p.param || 'crush.on';
+                    lastSent.delete(`wheelMaster::${name}`);
+                    send({ type: 'wheelMaster', name, value: p.param ? p.value : 0 });
+                }
+            }
             send({ type: 'live', method: 'vocoder', params: JSON.stringify({ on: false, swap: false }), reset: true });
         },
 

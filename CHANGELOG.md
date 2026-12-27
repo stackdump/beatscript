@@ -3,6 +3,16 @@
 
 ## Unreleased
 
+### `master: crush` is the Master's insert crush on the site too (2026-12-26)
+- **The page, `beatscript render`, `listen`, the exports and the desktop's arrangement render** played `master: crush` on each deck's master FX unit (fewer
+  bits, no dry/wet). They play it now as `docs/BEATSCRIPT.md` says and the booth does: the insert crush on the Master, `crush.mix` its amount
+  (djrust `live_op("inserts", ..)`, as `master: filter`). `do inserts set target=Master param=crush.bits` (and `crush.rate`) is played on the page as
+  well. A `crush` on a deck is as it was: the render plays it, the page does not and `check` says so.
+- The Wheel, which the page adds after the engine's master, has the same crush on its own strip. A stop puts the crush back.
+- No syntax, canonical text, net or CID changes. **A program with `master: crush` sounds different from before** (no example, phrasebook line or
+  genre template has one), so the render version moves to `r7` / `r7rs`.
+- Tests: crates/beatscript-cli/tests/master_crush.rs holds the render to the booth's loudness within 0.1 LU at crush 0.6 and 1.
+
 ### Blocks knows December's words, and CI runs its tests (2026-12-26)
 - **Blocks draws the newer lines as blocks.** `deck A: trim 2.5db` (on every generated track), `comp`, `loudness`, `limit`, `tape`, `noise`,
   `tilt`, `resonator`, a deck playing an audio value, `row: clip` and `cue` were grey text. `gain=`, `swing=`, `tone=`, `bright=`, `structure=`,

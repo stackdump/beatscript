@@ -316,8 +316,8 @@ fn inserts_op(pairs: Vec<(&str, JsonValue)>) -> ArrangeOp {
 
 /// The ops an `inserts` or `fx` call comes to on the engine, as `beatscript render` (beatscript-cli `browser.rs`, the page's
 /// engine-calls.js `mapCall` line for line) plays it: the insert filter's switch and its two knobs (`filter.sweep`, `filter.res`) and
-/// the resonator's switch and its five (`resonator.pitch` `.model` `.decay` `.bright` `.mix`) on the strip's chain (`inserts` live op), a reverb's mix as each deck's `reverbWet`, the master's crush as the master FX unit's
-/// `crush-bits`, the FX unit's drive on each deck; and a call the page ignores, the booth's way (`Browser::booth`): the insert's
+/// the resonator's switch and its five (`resonator.pitch` `.model` `.decay` `.bright` `.mix`) on the strip's chain (`inserts` live op), a reverb's mix as each deck's `reverbWet`, the master's crush as its insert
+/// (`crush.mix` `.bits` `.rate` on the master's chain), the FX unit's drive on each deck; and a call the page ignores, the booth's way (`Browser::booth`): the insert's
 /// switch or knob on the strip's chain. The second value says the page ignored some of it. beatscript-cli's
 /// `tests/browser_calls.rs` holds the two to one list.
 pub fn page_ops(noun: &str, params: &JsonValue) -> (Vec<ArrangeOp>, bool) {
@@ -377,22 +377,13 @@ pub fn page_ops(noun: &str, params: &JsonValue) -> (Vec<ArrangeOp>, bool) {
                         }
                     }
                     Some("crush") if tg == "Master" => {
-                        let slider = if action.as_deref() == Some("on") && on == Some(false) {
-                            Some(0.0)
-                        } else if pparam.as_deref() == Some("crush.mix") && value.is_finite() {
-                            Some(clamp01(value) * 100.0)
+                        // the Master's insert crush (docs/BEATSCRIPT.md), as the booth plays it
+                        if action.as_deref() == Some("on") {
+                            ops.push(inserts_op(vec![("effect", "crush".into()), ("on", JsonValue::Bool(on != Some(false))), ("target", "master".into())]));
+                        } else if pparam.as_deref().is_some_and(|x| matches!(x, "crush.mix" | "crush.bits" | "crush.rate")) && value.is_finite() {
+                            ops.push(inserts_op(vec![("param", pparam.clone().unwrap_or_default().into()), ("target", "master".into()), ("value", JsonValue::Number(clamp01(value)))]));
                         } else {
-                            if action.as_deref() != Some("on") {
-                                ignored = true;
-                            }
-                            None
-                        };
-                        if let Some(s) = slider {
-                            // `masterFx`: the slider (0..100) as a position (0..1), on both decks' units
-                            let pos = djengine::json::js_round(s) / 100.0;
-                            for d in ["A", "B"] {
-                                ops.extend(perform_op(d, JsonObject::from_pairs([("op", JsonValue::str("masterFx")), ("key", JsonValue::str("crush-bits")), ("value", JsonValue::Number(pos))])));
-                            }
+                            ignored = true;
                         }
                     }
                     // switching an effect the page does not have off is a no-op

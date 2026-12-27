@@ -604,7 +604,7 @@ fn the_lines_with_no_op_are_counted_and_named() {
     let c = compile(&src);
     let (a, beats) = arr_of(&c);
     let page: Vec<String> = a.events.iter().filter(|e| e.via == PAGE_VIA).map(|e| e.op.json().canonical_js()).collect();
-    for needle in ["filter.sweep", r#""name":"reverbWet""#, "delay", "crush-bits"] {
+    for needle in ["filter.sweep", r#""name":"reverbWet""#, "delay", "crush.mix"] {
         assert!(page.iter().any(|j| j.contains(needle)), "{needle}: {page:?}");
     }
     let r = render_arrangement(&a, ArrangeRenderOptions { sample_rate: 8000.0, beats: Some(beats), ..Default::default() });

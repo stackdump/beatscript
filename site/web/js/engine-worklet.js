@@ -24,7 +24,7 @@
  *                                           composer), a load / key / sequence / brightness wound here, on the audio thread
  *     {type:'wheel', reset}                 the wheel back to none loaded, held (a program stopped)
  *     {type:'wheelMaster', name, value}     the program's master as the decks get it (a master FX key at its slider position,
- *                                           reverbWet, level), on the wheel's own chain (djweb src/wheel.rs `master`)
+ *                                           reverbWet, the insert crush's crush.*, level), on the wheel's own chain (djweb src/wheel.rs `master`)
  *     {type:'move', action, kind, deck, bars}   a DJ move (filter_exit, echo_out, loop_roll, bass_swap, phrase_sync cut) armed on
  *                                           the MoveScheduler (engine-calls.js), which lands it on the deck's bar or phrase
  *                                           line as the booth's move scheduler does, over Dj.live_op (trick, loop_beats),

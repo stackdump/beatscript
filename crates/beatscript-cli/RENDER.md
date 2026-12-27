@@ -33,7 +33,7 @@ nothing on stdout. No disk, no network.
     ramps of every shape and lfos, sampled and thinned the way the runtime sends them: `beatscript_render::control_events`);
   - every other call on the same timeline (`beatscript_render::control_calls`): the insert filter and its resonance (the
     `inserts` live op: the booth's filter), reverb as the page has it (each deck strip's reverb wet; the master's is both
-    decks'), the master crush as the page has it (the decks' master FX crush bits), the FX unit's drive, the vocoder (`vocoder`
+    decks'), the master crush (the Master's insert, `inserts` live op), the FX unit's drive, the vocoder (`vocoder`
     live op) and **the Wheel** (beatscript-api `wheel`, the very voice the page plays: wound and played on the same calls, a
     128-frame quantum at a time, added to the master after the decks with the page's master reverb, crush and level);
   - `kit=` / `sound=` (`setKit` / `setRoleVoice`, right after each section's nets are loaded);

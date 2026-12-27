@@ -320,6 +320,10 @@ pub struct WheelCore {
     /// as a program's `master:` lines set both decks', so the wheel is filtered and reverbed with the mix.
     master: djengine::fx::master_chain::MasterChain,
     reverb: djengine::fx::strip_reverb::StripReverb,
+    /// The master's insert crush (`master: crush`), after the strip's reverb and before the level, as the engine's master has
+    /// it: made at the first line that touches it.
+    crush: Option<Box<djengine::fx::insert::InsertChain>>,
+    sample_rate: f64,
     /// The master level (`mixer master=`, djrust `Engine::set_master`: a gain after the master's inserts, 1 at the start).
     level: f32,
     l: Vec<f32>,
@@ -352,6 +356,8 @@ impl WheelCore {
                 c
             },
             reverb: djengine::fx::strip_reverb::StripReverb::new(sample_rate),
+            crush: None,
+            sample_rate,
             level: 1.0,
             l: vec![0.0; 128],
             r: vec![0.0; 128],
@@ -590,11 +596,11 @@ impl WheelCore {
     }
 
     /// A program's master, as the browser plays it on the decks (engine-calls.js: `master: filter` is both decks' FX
-    /// unit `lp-freq` / `hp-freq`, `master: crush` its `crush-bits`, `master: reverb` both strips' `reverbWet`): the
+    /// unit `lp-freq` / `hp-freq`, `master: reverb` both strips' `reverbWet`, `master: crush` the master's insert crush): the
     /// same on the wheel's own chain and reverb. In the booth the wheel's strip goes into the master bus, and the
     /// master's inserts are on it; here the master is the decks' own units, so the wheel gets units of its own, set
-    /// alike. `name`: a master FX key and `value` its slider position 0..1, `reverbWet` and the wet 0..1, or `level`
-    /// and the master level 0..1 (`mixer master=`).
+    /// alike. `name`: a master FX key and `value` its slider position 0..1, `reverbWet` and the wet 0..1, `crush.on` (0 off)
+    /// and `crush.mix` / `crush.bits` / `crush.rate` 0..1, or `level` and the master level 0..1 (`mixer master=`).
     pub fn master(&mut self, name: &str, value: f64) -> Result<(), String> {
         if !value.is_finite() {
             return Err(format!("master {name}: not a number"));
@@ -605,6 +611,17 @@ impl WheelCore {
         }
         if name == "reverbWet" {
             self.reverb.set(djengine::fx::strip_reverb::ReverbKnob::Wet, value.clamp(0.0, 1.0));
+            return Ok(());
+        }
+        if let Some(knob) = name.strip_prefix("crush.") {
+            use djengine::fx::insert::{InsertChain, InsertKind, InsertParam};
+            let sr = self.sample_rate;
+            let chain = self.crush.get_or_insert_with(|| Box::new(InsertChain::new(sr)));
+            if knob == "on" {
+                chain.set_on(InsertKind::Crush, value != 0.0);
+            } else {
+                chain.set(InsertParam::from_id(name).ok_or_else(|| format!("no insert knob {name}"))?, value);
+            }
             return Ok(());
         }
         let k = djengine::fx::master_macro::MasterFxKey::from_id(name).ok_or_else(|| format!("no master FX {name}"))?;
@@ -639,6 +656,11 @@ impl WheelCore {
         self.master.process(l, Some(&mut *r), 0, n);
         self.master.finish(n);
         self.reverb.process(l, r);
+        if let Some(c) = &mut self.crush {
+            if c.is_active() {
+                c.process(l, r);
+            }
+        }
         let m = self.level;
         for i in 0..n {
             left[i] += l[i] * m;

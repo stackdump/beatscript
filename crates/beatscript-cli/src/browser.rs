@@ -36,6 +36,8 @@ use djengine::session::action::DeckAction;
 const DECKS: [&str; 2] = ["A", "B"];
 /// The insert filter's knobs the page plays (djrust `InsertParam` ids).
 const FILTER_KNOBS: [&str; 2] = ["filter.sweep", "filter.res"];
+/// The master's crush insert's knobs the page plays (engine-calls.js `CRUSH_KNOBS`).
+const CRUSH_KNOBS: [&str; 3] = ["crush.mix", "crush.bits", "crush.rate"];
 /// The resonator insert's knobs (engine-calls.js `RESONATOR_KNOBS`).
 const RESONATOR_KNOBS: [&str; 5] = ["resonator.pitch", "resonator.model", "resonator.decay", "resonator.bright", "resonator.mix"];
 /// The Wheel's actions (djhost control_registry `A_WHEEL`): the voice's and the winding half's.
@@ -52,7 +54,7 @@ pub const QUANTUM: usize = 128;
 pub enum Op {
     Param { deck: String, name: String, value: f64 },
     Crossfader(f64),
-    /// A deck action as JSON (`{"op":"masterFx","key":"crush-bits","value":0.6}`), on `deck`.
+    /// A deck action as JSON (`{"op":"fx","param":"drive","value":0.6}`), on `deck`.
     Perform { deck: String, json: JsonValue },
     Play { deck: String, on: bool },
     /// The program's tempo curve, a pass at a time, on the page's decks (the render's own tempo is its arrangement's: not applied here).
@@ -104,12 +106,6 @@ fn obj(pairs: Vec<(&str, JsonValue)>) -> JsonValue {
 
 fn param(deck: &str, name: &str, value: f64) -> Op {
     Op::Param { deck: deck.into(), name: name.into(), value }
-}
-
-/// `masterFx`: the master FX unit's slider `key` at `slider` (0..100) as a POSITION (0..1), on both decks' units.
-fn master_fx(key: &str, slider: f64) -> Vec<Op> {
-    let pos = djengine::json::js_round(slider) / 100.0;
-    DECKS.iter().map(|d| Op::Perform { deck: (*d).into(), json: obj(vec![("op", "masterFx".into()), ("key", key.into()), ("value", JsonValue::Number(pos))]) }).collect()
 }
 
 fn live(method: &str, params: JsonValue) -> Op {
@@ -251,11 +247,12 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
                         }
                     }
                     Some("crush") if tg == "Master" => {
-                        if action.as_deref() == Some("on") && on == Some(false) {
-                            ops.extend(master_fx("crush-bits", 0.0));
-                        } else if pparam.as_deref() == Some("crush.mix") && value.is_finite() {
-                            ops.extend(master_fx("crush-bits", clamp01(value) * 100.0));
-                        } else if action.as_deref() != Some("on") {
+                        // the Master's insert crush (docs/BEATSCRIPT.md), as the booth plays it
+                        if action.as_deref() == Some("on") {
+                            ops.push(live("inserts", obj(vec![("effect", "crush".into()), ("on", JsonValue::Bool(on != Some(false))), ("target", "master".into())])));
+                        } else if pparam.as_deref().is_some_and(|x| CRUSH_KNOBS.contains(&x)) && value.is_finite() {
+                            ops.push(live("inserts", obj(vec![("param", pparam.clone().unwrap().into()), ("target", "master".into()), ("value", JsonValue::Number(clamp01(value)))])));
+                        } else {
                             skipped.push(format!("inserts {}", pparam.as_deref().unwrap_or("crush")));
                         }
                     }
@@ -452,11 +449,17 @@ impl Browser {
                 continue;
             }
             self.post(e, op, true);
-            // the program's master reaches the wheel as it reaches the decks: deck A's share of a master op
+            // the program's master reaches the wheel as it reaches the decks: deck A's share of a master op, and the master's insert crush
             if master_target {
                 match op {
+                    Op::Live { method, params, .. } if method == "inserts" => {
+                        if params.get("effect").and_then(JsonValue::as_str) == Some("crush") {
+                            self.wheel_master("crush.on", if params.get("on").is_some_and(JsonValue::is_truthy) { 1.0 } else { 0.0 });
+                        } else if let Some(k) = params.get("param").and_then(JsonValue::as_str).filter(|k| k.starts_with("crush.")) {
+                            self.wheel_master(k, params.get("value").and_then(JsonValue::as_f64).unwrap_or(0.0));
+                        }
+                    }
                     Op::Perform { deck, json } if deck == "A" => match json.get("op").and_then(JsonValue::as_str) {
-                        Some("masterFx") => self.wheel_master(json.get("key").and_then(JsonValue::as_str).unwrap_or(""), json.get("value").and_then(JsonValue::as_f64).unwrap_or(0.0)),
                         Some("master") => self.wheel_master("level", json.get("value").and_then(JsonValue::as_f64).unwrap_or(0.0)),
                         _ => {}
                     },

@@ -98,7 +98,7 @@ pub fn browser_plays(noun: &str, p: &JsonValue) -> Result<(), String> {
                 "reverb" if off || param == "reverb.mix" => Ok(()),
                 // the resonator insert, as the filter: the engine's own (engine-calls.js `RESONATOR_KNOBS`)
                 "resonator" if off || matches!(param, "resonator.pitch" | "resonator.model" | "resonator.decay" | "resonator.bright" | "resonator.mix") => Ok(()),
-                "crush" if master && (off || param == "crush.mix") => Ok(()),
+                "crush" if master && (off || matches!(param, "crush.mix" | "crush.bits" | "crush.rate")) => Ok(()),
                 _ if off && p.get("on").and_then(JsonValue::as_bool) == Some(false) => Ok(()),
                 "crush" => Err("the bitcrusher on a deck (the browser has it on the master)".into()),
                 "delay" => Err("the delay insert".into()),

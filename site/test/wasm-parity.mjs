@@ -144,7 +144,11 @@ const calls = await import(pathToFileURL(path.join(jsDir, 'engine-calls.js')).hr
     ok('master reverb mix is reverbWet on both decks', eq(mapCall('inserts', { action: 'set', target: 'Master', param: 'reverb.mix', value: 0.3 }).ops.map((o) => `${o.deck}${o.name}${o.value}`), ['AreverbWet0.3', 'BreverbWet0.3']));
     ok('reverb off is wet 0', mapCall('inserts', { action: 'on', target: 'Master', effect: 'reverb', on: false }).ops.every((o) => o.value === 0));
     const cr = mapCall('inserts', { action: 'set', target: 'Master', param: 'crush.mix', value: 0.5 }).ops;
-    ok('master crush mix is crush-bits at that position, on both decks', cr.length === 2 && cr.every((o) => JSON.parse(o.json).key === 'crush-bits' && JSON.parse(o.json).value === 0.5) && eq(cr.map((o) => o.deck), ['A', 'B']));
+    ok('master crush mix is the master insert chain\'s crush.mix, once', cr.length === 1 && eq(ins(cr[0]), { param: 'crush.mix', target: 'master', value: 0.5 }), JSON.stringify(cr));
+    const co = [true, false].map((on) => mapCall('inserts', { action: 'on', target: 'Master', effect: 'crush', on }).ops);
+    ok('master crush on and off switch the insert', co.every((o, i) => o.length === 1 && eq(ins(o[0]), { effect: 'crush', on: i === 0, target: 'master' })), JSON.stringify(co));
+    ok('its bits and rate are the insert\'s too', ['bits', 'rate'].every((k) => eq(ins(mapCall('inserts', { action: 'set', target: 'Master', param: `crush.${k}`, value: 0.2 }).ops[0]), { param: `crush.${k}`, target: 'master', value: 0.2 })));
+    ok('a crush on a deck is still ignored, and says so', /crush on A/.test(mapCall('inserts', { action: 'set', target: 'A', param: 'crush.mix', value: 0.5 }).ignored || ''));
     ok('delay is ignored, and says so', mapCall('inserts', { action: 'set', target: 'Master', param: 'delay.mix', value: 0.3 }).ignored.includes('delay'));
     const fxd = mapCall('fx', { action: 'set', param: 'drive', value: 0.6 }).ops;
     ok('master drive is the FX unit\'s drive on both decks', fxd.length === 2 && fxd.every((o) => o.type === 'perform' && JSON.parse(o.json).op === 'fx' && JSON.parse(o.json).param === 'drive' && JSON.parse(o.json).value === 0.6) && eq(fxd.map((o) => o.deck), ['A', 'B']));

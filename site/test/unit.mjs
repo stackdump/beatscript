@@ -1088,15 +1088,15 @@ test('security: what becomes part of a URL path is checked first (CID, example n
   await api.exampleText('hand-dubstep-140-v4');
   await api.report('PqjBDf8367OflXp4zG-TKQ', {});
   assert.deepEqual(seen, [`GET /api/programs/${cid}`, `PUT /api/programs/${cid}`, `GET /api/render/${cid}/status`, `GET /api/lineage/${cid}`, 'GET /examples/hand-dubstep-140-v4.beatscript', 'POST /api/session/PqjBDf8367OflXp4zG-TKQ/report']);
-  assert.equal(api.renderUrl(cid), `/api/render/${cid}?format=wav&sr=44100&v=r6`);
-  assert.equal(api.renderUrl(cid, 'opus'), `/api/render/${cid}?format=opus&v=r6`);
-  assert.equal(api.renderUrl(cid, 'x&y=1', 7), `/api/render/${cid}?format=wav&sr=44100&v=r6`, 'format and rate are from a short list');
-  assert.equal(api.exportUrl(cid), `/api/render/${cid}?format=midi&v=r6.x1`);
-  assert.equal(api.exportUrl(cid, 'stems'), `/api/render/${cid}?format=stems&v=r6.x1`);
-  assert.equal(api.exportUrl(cid, 'stems-opus'), `/api/render/${cid}?format=stems-opus&v=r6.x1`);
-  assert.equal(api.exportUrl(cid, 'stems-dry'), `/api/render/${cid}?format=stems-dry&v=r6.x1`);
-  assert.equal(api.exportUrl(cid, 'stems-dry-opus'), `/api/render/${cid}?format=stems-dry-opus&v=r6.x1`);
-  assert.equal(api.exportUrl(cid, 'wav&x=1'), `/api/render/${cid}?format=midi&v=r6.x1`, 'an export format is from a short list');
+  assert.equal(api.renderUrl(cid), `/api/render/${cid}?format=wav&sr=44100&v=r7`);
+  assert.equal(api.renderUrl(cid, 'opus'), `/api/render/${cid}?format=opus&v=r7`);
+  assert.equal(api.renderUrl(cid, 'x&y=1', 7), `/api/render/${cid}?format=wav&sr=44100&v=r7`, 'format and rate are from a short list');
+  assert.equal(api.exportUrl(cid), `/api/render/${cid}?format=midi&v=r7.x1`);
+  assert.equal(api.exportUrl(cid, 'stems'), `/api/render/${cid}?format=stems&v=r7.x1`);
+  assert.equal(api.exportUrl(cid, 'stems-opus'), `/api/render/${cid}?format=stems-opus&v=r7.x1`);
+  assert.equal(api.exportUrl(cid, 'stems-dry'), `/api/render/${cid}?format=stems-dry&v=r7.x1`);
+  assert.equal(api.exportUrl(cid, 'stems-dry-opus'), `/api/render/${cid}?format=stems-dry-opus&v=r7.x1`);
+  assert.equal(api.exportUrl(cid, 'wav&x=1'), `/api/render/${cid}?format=midi&v=r7.x1`, 'an export format is from a short list');
   assert.equal(api.eventsUrl('PqjBDf8367OflXp4zG-TKQ'), '/api/session/PqjBDf8367OflXp4zG-TKQ/events');
   seen.length = 0;
   const badCids = ['', '../../api/info', `${cid}/../..`, `${cid}?x=1`, `${cid}#`, `${cid}%2f..`, 'zshort', `z${'1'.repeat(200)}`, 'a'.repeat(50), `${cid}\n`, '/etc/passwd', null, undefined, 5, { toString: () => cid }];
@@ -6012,6 +6012,28 @@ test('engine: with a recording on, a stop is one stop, and the program after it 
   engine.apply(file);
   await Promise.resolve();
   assert.equal(sent.find((m) => m.type === 'audioAt').at, null, 'at once');
+  engine.dispose();
+});
+
+test('engine: a master crush is the master insert\'s, reaches the wheel, and a stop puts it back', async () => {
+  const { engine, sent } = await fakeEngine();
+  const crush = (params) => ({ op: 'call', noun: 'inserts', params: { target: 'Master', ...params } });
+  engine.apply([crush({ action: 'on', effect: 'crush', on: true }), crush({ action: 'set', param: 'crush.mix', value: 0.6 }), crush({ action: 'set', param: 'crush.mix', value: 0.6 })]);
+  await Promise.resolve();
+  const live = () => sent.filter((m) => m.type === 'live' && m.method === 'inserts').map((m) => JSON.parse(m.params));
+  const wheel = () => sent.filter((m) => m.type === 'wheelMaster').map((m) => [m.name, m.value]);
+  assert.deepEqual(live(), [{ effect: 'crush', on: true, target: 'master' }, { param: 'crush.mix', target: 'master', value: 0.6 }], 'once each');
+  assert.deepEqual(wheel(), [['crush.on', 1], ['crush.mix', 0.6]]);
+  assert.equal(sent.some((m) => m.type === 'perform'), false, 'not the decks\' FX units');
+  sent.length = 0;
+  engine.resetLive();
+  await Promise.resolve();
+  assert.deepEqual(live().filter((p) => (p.effect || p.param).startsWith('crush')), [{ effect: 'crush', on: false, target: 'master' }, { param: 'crush.mix', value: 1, target: 'master' }, { param: 'crush.bits', value: 0.6, target: 'master' }, { param: 'crush.rate', value: 0.3, target: 'master' }]);
+  assert.deepEqual(wheel(), [['crush.on', 0], ['crush.mix', 1], ['crush.bits', 0.6], ['crush.rate', 0.3]]);
+  sent.length = 0;
+  engine.apply([crush({ action: 'on', effect: 'crush', on: true })]);
+  await Promise.resolve();
+  assert.deepEqual([live(), wheel()], [[{ effect: 'crush', on: true, target: 'master' }], [['crush.on', 1]]], 'the next program\'s is sent again');
   engine.dispose();
 });
 
