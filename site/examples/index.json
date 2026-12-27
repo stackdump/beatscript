@@ -132,7 +132,7 @@
   {
     "name": "acid-line",
     "title": "acid line",
-    "description": "A squelchy FM bass line with an accent (!) and a slide (^), a kick and hats, and a filter cutoff and resonance that ramp over 16 bars. Shows let, accents, slides and ramps.",
+    "description": "A squelchy saw bass line with an accent (!) and a slide (^), a kick and hats, and a filter cutoff and resonance that ramp over 16 bars. Shows let, accents, slides and ramps.",
     "bpm": 132,
     "bars": 16,
     "license": "CC0-1.0",

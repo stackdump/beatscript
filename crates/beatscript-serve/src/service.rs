@@ -52,16 +52,16 @@ pub enum Fmt {
 /// src/browser.rs). `r4` (2026-12-22): `kit=` plays the synth kit it names, short pads are heard, and the voices, claps and
 /// params of CHANGELOG "Nothing a program writes is ignored without a word". `r5` (2026-12-22): a `do trick` line is played (CHANGELOG "The booth's desk calls").
 /// `r6` (2026-12-24): a deck that comes in mid-song no longer holds the other one back a bar. `r7` (2026-12-26): `master: crush` is the
-/// Master's insert crush. Files of an older version are no longer cache names: never served, counted or evicted.
-pub const RENDER_VERSION: &str = "r7";
+/// Master's insert crush. `r8` (2026-12-27): `808-bass` and `subdrop` are voices of their own, and a tempo-anchor lets go at the program's tempo. Files of an older version are no longer cache names: never served, counted or evicted.
+pub const RENDER_VERSION: &str = "r8";
 
 /// beatscript-serve's Opus is not the Go server's: the same PCM through another encoder (libopus 1.3.1 in-process at 48 kHz,
 /// where Go pipes 44.1 kHz through ffmpeg's resampler and the system libopus). Different bytes are a different render,
 /// so they get their own version and never share a file name or an ETag with Go's `r2` Opus. The name is chosen so the
 /// Go server's start-up sweep (`(?:r\d+\.)?`) neither counts nor deletes these files. WAV was byte-identical to Go's
 /// (the contract test checked it) and shared `r2`; both moved on together (`r3`, `r3rs`, then `r4`, `r4rs`, then `r5`, `r5rs`, then
-/// `r6`, `r6rs`, then `r7`, `r7rs`).
-pub const OPUS_VERSION: &str = "r7rs";
+/// `r6`, `r6rs`, then `r7`, `r7rs`, then `r8`, `r8rs`).
+pub const OPUS_VERSION: &str = "r8rs";
 
 impl Fmt {
     pub fn version(self) -> &'static str {

@@ -291,6 +291,9 @@ seeds v1 without saying so. The `macros` MCP tool lists a version's table.
 | held | `tape_stop`, `spin_back`, `verb_freeze` | held N bars, then let go | 1 bar | `effects {action: fire, target, id}`, then `effects {action: release, ...}` after N bars |
 | own | `cut`, `double-drop` | refused | its own length | `effects {action: fire, target, id}` |
 
+`tempo-anchor` takes its deck back to the track's own tempo (the program's first `tempo`) for N bars, counted at the tempo it was fired at. The
+program's tempo goes on underneath, and is what the deck plays at when the anchor lets go. The other deck does not wait for it.
+
 ### What it lowers to: `effects fire`
 
 `macro riser on A over 8 bars` is `effects {action: fire, target: A, id: riser, bars: 8}`: the registry verb `effects fire` (docs/CONTROL.md),

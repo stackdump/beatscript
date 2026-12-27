@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+### `808-bass` and `subdrop` have sounds of their own, and a tempo anchor holds in the browser (2026-12-27)
+- **`808-bass`** and **`subdrop`** played `sub-bass`'s sine to the sample. `808-bass` now starts with a punch that falls onto a long, slightly
+  driven note; `subdrop` falls two octaves onto its note. `sub-bass` is as it was. `fm-bass` and `drop-bass` are documented as other names for `bass`.
+- **`macro tempo-anchor` holds for the bars it says on the page and the phone's engine**: the program's tempo, sent again on each bar line, took the
+  deck back after one bar at most. **When it lets go the deck is at the program's tempo now**, in the render too: after a ramp it went back to the
+  tempo it had when the anchor was fired, and stayed there.
+- No syntax, canonical text, net or CID changes. **A program with one of these sounds different from before** (matrix-130 is the only example), so the render
+  version moves to `r8` / `r8rs`.
+- Tests: `every_feature_is_heard` plays a program's tempo on the page's engine, and three names are off its list of what is not heard. djrust: tests/silent_noops.rs,
+  tests/deck_live.rs.
+
 ### `master: crush` is the Master's insert crush on the site too (2026-12-26)
 - **The page, `beatscript render`, `listen`, the exports and the desktop's arrangement render** played `master: crush` on each deck's master FX unit (fewer
   bits, no dry/wet). They play it now as `docs/BEATSCRIPT.md` says and the booth does: the insert crush on the Master, `crush.mix` its amount

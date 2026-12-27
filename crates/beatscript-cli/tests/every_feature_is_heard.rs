@@ -127,7 +127,13 @@ fn page_render(text: &str, want: usize) -> Result<Pcm, String> {
                         }
                     }
                     "call" => {
-                        let _ = page.call(cond.engine_mut(), &s("noun"), c.get("params").unwrap_or(&JsonValue::Null));
+                        let m = page.call(cond.engine_mut(), &s("noun"), c.get("params").unwrap_or(&JsonValue::Null));
+                        // (the program's tempo curve is the worklet's to put on its decks, deck-clock.js: `Browser` leaves it)
+                        for op in m.ops {
+                            if let render::browser::Op::Tempo { deck, bpm } = op {
+                                cond.engine_mut().set_tempo(&deck, bpm);
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -365,12 +371,9 @@ fn groups() -> Vec<Group> {
 
 /// A feature that checks and is not heard, where, and why. Take an entry out when it is heard.
 const KNOWN: &[(&str, &[At], &str)] = &[
-    ("macro tempo-anchor", &[At::Page], "a gap: the render holds the tempo, the browser's deck does nothing with it, and `check` does not say so"),
     ("voice acid-bass", BOTH, "`acid` is its other name (BEATSCRIPT.md, `inst=`)"),
     ("voice resonator-string", BOTH, "`resonator` is its other name (docs/beatscript/ext-resonator.md)"),
-    ("voice fm-bass", BOTH, "the engine gives it and `drop-bass` one sound"),
-    ("voice sub-bass", BOTH, "the engine gives it, `808-bass` and `subdrop` one sound"),
-    ("voice subdrop", BOTH, "the engine gives it, `808-bass` and `sub-bass` one sound"),
+    ("voice fm-bass", BOTH, "`bass`, `fm-bass` and `drop-bass` are one voice (BEATSCRIPT.md, \"Sounds\")"),
 ];
 
 const BOTH: &[At] = &[At::Render, At::Page];
