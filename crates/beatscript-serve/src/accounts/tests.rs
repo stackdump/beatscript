@@ -1,12 +1,12 @@
 use super::*;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-const K1: &str = "1111111111111111111111111111111111111111111111111111111111111111";
-const K2: &str = "2222222222222222222222222222222222222222222222222222222222222222";
-const M: &str = "3333333333333333333333333333333333333333333333333333333333333333";
+pub(super) const K1: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+pub(super) const K2: &str = "2222222222222222222222222222222222222222222222222222222222222222";
+pub(super) const M: &str = "3333333333333333333333333333333333333333333333333333333333333333";
 const A: &str = "ed25519:aaaa";
 const B: &str = "ed25519:bbbb";
-const ADA: &str = "Ada.Tester@mail.example.org";
+pub(super) const ADA: &str = "Ada.Tester@mail.example.org";
 
 struct Null;
 impl mail::Mailer for Null {
@@ -16,7 +16,7 @@ impl mail::Mailer for Null {
 }
 
 /// Accounts on `dir`, with a clock the test moves.
-fn open_with(dir: &std::path::Path, keys: &str, mac: &str, mailer: bool) -> (Accounts, Arc<AtomicI64>) {
+pub(super) fn open_with(dir: &std::path::Path, keys: &str, mac: &str, mailer: bool) -> (Accounts, Arc<AtomicI64>) {
     let mut a = Accounts::open(Config {
         data: dir.into(),
         public_url: "https://site.example/".into(),
@@ -29,15 +29,15 @@ fn open_with(dir: &std::path::Path, keys: &str, mac: &str, mailer: bool) -> (Acc
     (a, t)
 }
 
-fn open(dir: &std::path::Path) -> (Accounts, Arc<AtomicI64>) {
+pub(super) fn open(dir: &std::path::Path) -> (Accounts, Arc<AtomicI64>) {
     open_with(dir, &format!("k1:{K1}"), M, true)
 }
 
-fn code<T>(r: Result<T, Refusal>) -> (u16, &'static str) {
+pub(super) fn code<T>(r: Result<T, Refusal>) -> (u16, &'static str) {
     r.err().map_or((200, "ok"), |e| (e.status, e.code))
 }
 
-fn file(dir: &std::path::Path) -> String {
+pub(super) fn file(dir: &std::path::Path) -> String {
     std::fs::read_to_string(dir.join(FILE)).unwrap_or_default()
 }
 
@@ -234,7 +234,7 @@ fn ten_accounts_an_address_counted_at_the_button() {
     assert!(a.view(left).pending.is_some());
     let e = a.confirm("z", link.token()).unwrap_err();
     assert_eq!((e.status, e.code), (409, "email_full"));
-    assert!(e.message.contains("10 accounts"), "{}", e.message);
+    assert!(e.message.contains("on 11 keys, and the most is 10"), "{}", e.message);
     // a place freed by deleting an account, and by changing an address
     a.delete("u1").unwrap();
     a.confirm("z", link.token()).unwrap();

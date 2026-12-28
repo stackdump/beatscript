@@ -3,6 +3,16 @@
 
 ## Unreleased
 
+### Several keys on one account (2026-12-28)
+- **Link a second key** at `/confirm-email` or in the editor's Account panel: the first key shows a QR code or link (`/link-key`, 10 minutes, one use), the
+  other key signs in there and agrees to what will move, and the first approves. Playlists, drafts and marks become one account's. A shared email address
+  links nothing.
+- **Name and remove keys.** Removing one ends its sessions, MCP tokens, connected apps and paired phones at once. The last key cannot be removed.
+- **An account with one key says so**: losing the key loses the account, and an email address does not bring it back.
+- The limit of ten per email address counts keys, over every account with that address.
+- **For whoever runs a server**: nothing to migrate. `beatscript-serve unlink-accounts` is the way back to a server from before this
+  (`docs/EMAIL-CONFIRMATION.md`).
+
 ### Storing a program needs an account with a confirmed email address (2026-12-28)
 - **Nothing is stored at, or served from, a public address for a caller without one**: MCP, plain HTTP, the website and the Android app's routes alike
   (`docs/connector-directory/publish-audit.md`). `render` and `record` of a text, `artifact` and `embed` with `store`, `PUT /api/programs/<cid>`,

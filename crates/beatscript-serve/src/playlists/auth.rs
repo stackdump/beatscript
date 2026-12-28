@@ -18,7 +18,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime};
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
@@ -26,24 +26,36 @@ use base64::Engine;
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
+use crate::accounts::Accounts;
+
 /// Go's `auth.CookieName`.
 pub const COOKIE_NAME: &str = "btw_session";
 /// Go's `auth.TokenPrefix`.
 pub const TOKEN_PREFIX: &str = "btw_";
 const DEVICE_SKEW_MS: i64 = 2 * 60 * 1000;
+/// How long a session cookie works, in seconds.
+pub const SESSION_TTL: i64 = 7 * 24 * 3600;
 
-/// The account a request acts as. `uid` is Go's `api.User.ID`: `eip155:0x<40 hex>` or `ed25519:<64 hex>`.
+/// The account a request acts as, and the key it signed in with. Every credential names a key (Go's `api.User.ID`:
+/// `eip155:0x<40 hex>` or `ed25519:<64 hex>`); [`Auth::act_as`] finds the key's account, and refuses a key that was removed from it.
+/// It is the only thing that makes a `Caller`, so no credential gets past it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Caller {
+    /// The account: what the site keeps is kept by this.
     pub uid: String,
+    /// The key.
+    pub key: String,
     pub via: Via,
+    _resolved: (),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Via {
     Cookie,
     Token,
-    /// A paired phone, acting as the account that paired it (the device id).
+    /// The OAuth access token of a connected app (`/mcp` alone).
+    Connection,
+    /// A paired phone, acting as the key that paired it (the device id).
     Device(String),
 }
 
@@ -72,8 +84,26 @@ pub fn valid_uid(s: &str) -> bool {
     false
 }
 
+/// The seconds of an RFC 3339 UTC stamp as these files have them (`2026-11-19T08:30:00.25Z`). 0 for anything else: a credential of
+/// unknown age is as old as can be.
+pub fn unix_of(t: &str) -> i64 {
+    let n = |a: usize, b: usize| t.get(a..b).and_then(|x| x.parse::<i64>().ok());
+    let sep = |i: usize, c: u8| t.as_bytes().get(i) == Some(&c);
+    let (Some(y), Some(mo), Some(d), Some(h), Some(mi), Some(se)) = (n(0, 4), n(5, 7), n(8, 10), n(11, 13), n(14, 16), n(17, 19)) else { return 0 };
+    if !(t.ends_with('Z') && sep(4, b'-') && sep(7, b'-') && sep(10, b'T') && sep(13, b':') && sep(16, b':') && (1..=12).contains(&mo) && (1..=31).contains(&d)) {
+        return 0;
+    }
+    // days from the civil date (Howard Hinnant's algorithm)
+    let y = y - i64::from(mo <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (mo + if mo > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let days = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468;
+    days * 86_400 + h * 3600 + mi * 60 + se
+}
+
 /// What the verifier needs to know about the site.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct AuthConfig {
     /// The Go server's data directory.
     pub data: PathBuf,
@@ -83,6 +113,8 @@ pub struct AuthConfig {
     /// `-alt-origins` hosts, `-legacy-hosts`). A `btw-pair/1` signature names one of them; a browser's `Origin` must
     /// be one of them (or the request's own `Host`).
     pub hosts: Vec<String>,
+    /// Which account each key is on.
+    pub accounts: Arc<Accounts>,
 }
 
 #[derive(Default)]
@@ -97,12 +129,14 @@ struct Cached<T> {
 struct DeviceRec {
     owner: String,
     key: [u8; 32],
+    paired: i64,
 }
 
 pub struct Auth {
     cfg: AuthConfig,
     secret: Mutex<Cached<Option<Vec<u8>>>>,
-    tokens: Mutex<Cached<HashMap<String, String>>>,
+    /// hash -> (the key it was made with, when)
+    tokens: Mutex<Cached<HashMap<String, (String, i64)>>>,
     devices: Mutex<Cached<HashMap<String, DeviceRec>>>,
     site: Mutex<Cached<Option<String>>>,
     seen: Mutex<HashMap<String, Instant>>,
@@ -145,6 +179,12 @@ impl Auth {
         }
     }
 
+    /// The caller a good credential makes: `key`'s account now, unless the key was removed since the credential was `issued`.
+    pub fn act_as(&self, key: &str, issued: i64, via: Via) -> Result<Caller, AuthError> {
+        let uid = self.cfg.accounts.resolve(key, issued).map_err(|r| AuthError { status: r.status, code: r.code, message: r.message })?;
+        Ok(Caller { uid, key: key.to_string(), via, _resolved: () })
+    }
+
     pub fn hosts(&self) -> &[String] {
         &self.cfg.hosts
     }
@@ -175,8 +215,8 @@ impl Auth {
         m
     }
 
-    /// Go's `parseCookieValue`. `now` is unix seconds.
-    pub fn parse_cookie(&self, v: &str, now: i64) -> Result<String, AuthError> {
+    /// Go's `parseCookieValue`: the key, and when the cookie ends. `now` is unix seconds.
+    fn parse_cookie(&self, v: &str, now: i64) -> Result<(String, i64), AuthError> {
         let bad = || auth_err("auth_required", "invalid session cookie: sign in again");
         let secret = self.secret().ok_or_else(bad)?;
         let (a, b) = v.split_once('.').ok_or_else(bad)?;
@@ -192,7 +232,13 @@ impl Auth {
         if !valid_uid(uid) {
             return Err(bad());
         }
-        Ok(uid.to_string())
+        Ok((uid.to_string(), exp))
+    }
+
+    /// The caller of a `btw_session` value.
+    pub fn cookie_caller(&self, v: &str, now: i64) -> Result<Caller, AuthError> {
+        let (key, exp) = self.parse_cookie(v, now)?;
+        self.act_as(&key, exp - SESSION_TTL, Via::Cookie)
     }
 
     /// Go's `makeCookieValue`: the cookie value for `uid` expiring at `exp` (unix seconds). Only the sign-in
@@ -208,8 +254,8 @@ impl Auth {
         Self::make_cookie(secret, uid, exp)
     }
 
-    /// Go's `UserFromToken`.
-    pub fn user_from_token(&self, tok: &str) -> Option<String> {
+    /// Go's `UserFromToken`: the caller of a pasted token.
+    pub fn user_from_token(&self, tok: &str) -> Option<Caller> {
         if !tok.starts_with(TOKEN_PREFIX) || tok.len() > 200 {
             return None;
         }
@@ -218,12 +264,14 @@ impl Auth {
             let recs: Vec<serde_json::Value> = serde_json::from_slice(b).ok()?;
             Some(
                 recs.iter()
-                    .filter_map(|r| Some((r.get("hash")?.as_str()?.to_string(), r.get("user")?.as_str()?.to_string())))
-                    .filter(|(_, u)| valid_uid(u))
+                    .filter_map(|r| Some((r.get("hash")?.as_str()?.to_string(), (r.get("user")?.as_str()?.to_string(), r.get("created").and_then(|c| c.as_str()).map_or(0, unix_of)))))
+                    .filter(|(_, (u, _))| valid_uid(u))
                     .collect(),
             )
         });
-        c.value.get(&hex::encode(Sha256::digest(tok.as_bytes()))).cloned()
+        let (key, created) = c.value.get(&hex::encode(Sha256::digest(tok.as_bytes()))).cloned()?;
+        drop(c);
+        self.act_as(&key, created, Via::Token).ok()
     }
 
     fn site_id(&self) -> Option<String> {
@@ -245,7 +293,7 @@ impl Auth {
                 let Ok(k) = B64.decode(key) else { continue };
                 let Ok(key) = <[u8; 32]>::try_from(k.as_slice()) else { continue };
                 if !id.is_empty() && valid_uid(owner) {
-                    m.insert(id.to_string(), DeviceRec { owner: owner.to_string(), key });
+                    m.insert(id.to_string(), DeviceRec { owner: owner.to_string(), key, paired: d.get("paired").and_then(|p| p.as_str()).map_or(0, unix_of) });
                 }
             }
             Some(m)
@@ -299,7 +347,8 @@ impl Auth {
             return Err(fail("this request was already made (replay)"));
         }
         seen.insert(parts[2].to_string(), now);
-        Ok(Caller { uid: d.owner, via: Via::Device(parts[0].to_string()) })
+        // (a phone paired with a key that was removed is no longer paired)
+        self.act_as(&d.owner, d.paired, Via::Device(parts[0].to_string())).map_err(|_| AuthError { status: 410, code: "unpaired", message: "this phone is not paired (any more): scan a new code".into() })
     }
 
     /// Go's `UserFrom` plus the `BtwDevice` scheme (as `PUT /api/shares/<cid>` accepts all three): the cookie first,
@@ -315,8 +364,8 @@ impl Auth {
         let now = at.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
         let mut cookie_err = None;
         if let Some(c) = cookie.filter(|c| !c.is_empty()) {
-            match self.parse_cookie(c, now.as_secs() as i64) {
-                Ok(uid) => return Ok(Some(Caller { uid, via: Via::Cookie })),
+            match self.cookie_caller(c, now.as_secs() as i64) {
+                Ok(c) => return Ok(Some(c)),
                 Err(e) => cookie_err = Some(e),
             }
         }
@@ -328,7 +377,7 @@ impl Auth {
             let tok = tok.trim();
             if scheme.eq_ignore_ascii_case("bearer") && tok.starts_with(TOKEN_PREFIX) {
                 return match self.user_from_token(tok) {
-                    Some(uid) => Ok(Some(Caller { uid, via: Via::Token })),
+                    Some(c) => Ok(Some(c)),
                     None => Err(auth_err("auth_required", "unknown or revoked token")),
                 };
             }
@@ -377,7 +426,7 @@ mod tests {
     use super::*;
 
     fn cfg(dir: &Path) -> AuthConfig {
-        AuthConfig { data: dir.to_path_buf(), secret_env: None, hosts: vec!["beatscript.app".into(), "www.beatscript.app".into()] }
+        AuthConfig { data: dir.to_path_buf(), secret_env: None, hosts: vec!["beatscript.app".into(), "www.beatscript.app".into()], accounts: Accounts::without_email(dir) }
     }
 
     #[test]
@@ -400,7 +449,7 @@ mod tests {
         let secret = b"0123456789abcdef0123456789abcdef";
         assert_eq!(Auth::make_cookie_for_test(secret, GO_UID, 2_000_000_000), GO_COOKIE);
         let a = Auth::new(AuthConfig { secret_env: Some(String::from_utf8(secret.to_vec()).unwrap()), ..cfg(Path::new("/nonexistent")) });
-        assert_eq!(a.parse_cookie(GO_COOKIE, 1_795_000_000).unwrap(), GO_UID);
+        assert_eq!(a.parse_cookie(GO_COOKIE, 1_795_000_000).unwrap(), (GO_UID.to_string(), 2_000_000_000));
     }
 
     /// btwsite/testdata/pair/vectors{,-v2}.json: the request texts and signatures Go's pair_test.go pins (the phone's
@@ -445,7 +494,7 @@ mod tests {
         let a = Auth::new(cfg(d.path()));
         let uid = format!("ed25519:{}", "b".repeat(64));
         let good = Auth::make_cookie_for_test(&secret, &uid, 2_000_000_000);
-        assert_eq!(a.parse_cookie(&good, 1_900_000_000).unwrap(), uid);
+        assert_eq!(a.parse_cookie(&good, 1_900_000_000).unwrap().0, uid);
         assert!(a.parse_cookie(&good, 2_000_000_000).unwrap_err().message.contains("expired"));
         let forged = Auth::make_cookie_for_test(&[8u8; 32], &uid, 2_000_000_000);
         assert!(a.parse_cookie(&forged, 1).is_err());
@@ -454,6 +503,17 @@ mod tests {
         let a2 = Auth::new(AuthConfig { secret_env: Some("an env secret of 16+".into()), ..cfg(d.path()) });
         assert!(a2.parse_cookie(&good, 1).is_err());
         assert!(a2.parse_cookie(&Auth::make_cookie_for_test(b"an env secret of 16+", &uid, 2_000_000_000), 1).is_ok());
+    }
+
+    #[test]
+    fn stamps() {
+        assert_eq!(unix_of("1970-01-01T00:00:00Z"), 0);
+        assert_eq!(unix_of("2026-11-19T08:53:20Z"), 1_795_078_400);
+        assert_eq!(unix_of("2026-11-19T08:53:20.123456Z"), 1_795_078_400);
+        assert_eq!(unix_of("2024-02-29T23:59:59Z"), 1_709_251_199);
+        for bad in ["", "x", "2026-11-19", "2026-11-19T08:53:20+01:00", "2026-13-19T08:53:20Z", "éééééééééééééééééééZ"] {
+            assert_eq!(unix_of(bad), 0, "{bad}");
+        }
     }
 
     #[test]
@@ -473,7 +533,7 @@ mod tests {
         assert_eq!(a.user_from_token(tok), None);
         let rec = serde_json::json!([{"hash": hex::encode(Sha256::digest(tok.as_bytes())), "user": uid, "created": "2026-11-19T00:00:00Z"}]);
         std::fs::write(d.path().join("tokens.json"), serde_json::to_vec_pretty(&rec).unwrap()).unwrap();
-        assert_eq!(a.user_from_token(tok), Some(uid));
+        assert_eq!(a.user_from_token(tok).map(|c| (c.uid, c.key)), Some((uid.clone(), uid)));
         std::fs::write(d.path().join("tokens.json"), "[]").unwrap();
         assert_eq!(a.user_from_token(tok), None, "a revoked token stops working at once");
     }

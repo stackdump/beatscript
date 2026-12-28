@@ -163,13 +163,19 @@
 
 <p>An account is only as safe as its key. If you lose the key, nobody can restore the account, and your email address can't restore it either.</p>
 
+<h3 id="keys">Several keys on one account</h3>
+
+<p>You can link up to ten keys to one account, so that losing one key doesn't lose the account. For linked keys the server stores which keys belong together, the name you give each, when each was added, and the day each was last used. The account's own keys can see this. Nobody else can.</p>
+
+<p>Removing a key deletes its name and dates, its MCP tokens, its app connections and its paired phones. The server keeps the removed key's public id and the time of removal for 7 days, so that a session made before the removal can't be used, and then deletes them.</p>
+
 <h3 id="email">Email address</h3>
 
 <p>Storing a program at a public address needs an email address that you confirmed. If you never store a program here, you never need to give one.</p>
 
 <p>The site emails you a link. It works once, for 30 minutes, and only when you press Confirm on the page it opens. The address is used for that and nothing else: no newsletters, no sign-in by email, no account recovery.</p>
 
-<p>The address is stored only in encrypted form (XChaCha20-Poly1305). Beside it is a keyed fingerprint of the address (HMAC-SHA256, under a second key), used to limit how many emails one address gets and how many keys can confirm with it. Both keys are kept apart from the stored data and its backups. The operator of the server holds them, so the operator could decrypt an address. The site itself decrypts one only to show it to you, with most of it hidden.</p>
+<p>The address is stored only in encrypted form (XChaCha20-Poly1305). Beside it is a keyed fingerprint of the address (HMAC-SHA256, under a second key), used to limit how many emails one address gets and how many keys can use it. Both keys are kept apart from the stored data and its backups. The operator of the server holds them, so the operator could decrypt an address. The site itself decrypts one only to show it to you, with most of it hidden.</p>
 
 <p>The link is sent by <a href="https://resend.com/legal/privacy-policy">Resend</a>, a mail delivery company in the United States. Resend receives your address and the message in order to send it, and keeps them in its own sending logs for 30 days. The message has no open or click tracking.</p>
 
@@ -308,7 +314,7 @@
 
 <p>Send feedback unsigned, or not at all. It is never needed to use BeatScript.</p>
 
-<p>Change your email address, or delete your account and the address with it, at <a href="/confirm-email">Email address</a>. An address is needed only to publish.</p>
+<p>Change your email address, name or remove a key, or delete your account and the address with it, at <a href="/confirm-email">your account page</a>. An address is needed only to publish.</p>
 
 <p>Revoke MCP tokens and unpair phones yourself on the website.</p>
 

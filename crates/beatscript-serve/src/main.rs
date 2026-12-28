@@ -39,6 +39,8 @@
 //! Subcommands:
 //!   migrate-rename --data <dir> --backup <file.tar.gz> [--examples <dir>] [--dry-run] [--json]
 //!       the rename's data migration: every stored BeatScript 1 program gets its BeatScript 2 twin (migrate.rs)
+//!   unlink-accounts --data <dir> [--apply]
+//!       take linked accounts apart, to go back to a server from before linking (unlink.rs)
 
 #[path = "../../beatscript-cli/src/render.rs"]
 #[allow(dead_code)]
@@ -63,6 +65,7 @@ mod opus;
 mod sched;
 mod service;
 mod store;
+mod unlink; // `beatscript-serve unlink-accounts`: the way back from linked accounts
 mod migrate; // `beatscript-serve migrate-rename`: the BeatScript 1 -> 2 data migration
 // the phases of docs/RUST-SERVER.md §7, one module each; each has `routes(&AppState) -> Router` merged in main
 mod beta; // the Android beta sign-up (off unless -android-beta-url)
@@ -1194,6 +1197,9 @@ async fn main() {
     if args.first().map(String::as_str) == Some("migrate-rename") {
         std::process::exit(migrate::main(&args[1..]));
     }
+    if args.first().map(String::as_str) == Some("unlink-accounts") {
+        std::process::exit(unlink::main(&args[1..]));
+    }
     let cfg = match parse_config() {
         Ok(c) => c,
         Err(e) => {
@@ -1278,17 +1284,6 @@ async fn main() {
         Some(why) => eprintln!("beatscript-serve: accounts: publishing is closed for everyone: {why}"),
         None => eprintln!("beatscript-serve: accounts: publishing is open to accounts with a confirmed email"),
     }
-    {
-        // addresses whose confirmation link has expired
-        let a = app.accounts.clone();
-        std::thread::Builder::new()
-            .name("email sweep".into())
-            .spawn(move || loop {
-                a.sweep();
-                std::thread::sleep(Duration::from_secs(60));
-            })
-            .expect("sweep thread");
-    }
     let (playlists, pl_warn) = open_playlists(&app);
     // the MCP `marks` tool reads the same drafts and marks the routes keep
     beatscript_serve::playlists::listen::install(playlists.listen.clone());
@@ -1296,6 +1291,21 @@ async fn main() {
         eprintln!("beatscript-serve: playlists: warning: {w}");
     }
     let router = app_router(&app, playlists);
+    {
+        // addresses whose confirmation link has expired; and what a link between keys, or a removal, left to do (first of all what a
+        // stopped server had begun)
+        let app = app.clone();
+        std::thread::Builder::new()
+            .name("accounts".into())
+            .spawn(move || loop {
+                app.accounts.sweep();
+                if let Some(a) = app.authsvc.get() {
+                    a.settle(&app);
+                }
+                std::thread::sleep(Duration::from_secs(60));
+            })
+            .expect("accounts thread");
+    }
 
     let ln = tokio::net::TcpListener::bind(&cfg.addr).await.expect("listen");
     let (files, used, cap) = rs.cache_usage();

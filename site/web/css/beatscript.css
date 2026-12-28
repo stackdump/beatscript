@@ -358,6 +358,7 @@ a.tb { text-decoration: none; color: inherit; }
 .drawer .note.legal { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .drawer .note.legal a { display: inline-flex; align-items: center; min-height: 24px; }
 .drawer pre.acct-key { user-select: all; -webkit-user-select: all; }
+.acct-keylist { list-style: none; margin: 8px 0; padding: 0; } .acct-key-row { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; } .acct-key-row .btnrow, .acct-link .btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; } .acct-full { overflow-wrap: anywhere; } .acct-qr { display: block; background: #fff; border-radius: 4px; max-width: 100%; height: auto; }
 .drawer pre, .pop pre { margin: 0; background: var(--stage); border: 1px solid var(--line-2); border-radius: 4px; padding: 8px 10px; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--code); }
 .drawer .primary, .pop .primary { background: var(--accent); border-color: transparent; color: #fff; }
 .drawer .err { background: #3a1822; border: 1px solid #7a2a3a; border-radius: 4px; padding: 8px 10px; color: #ffd6dc; font-size: 12.5px; }

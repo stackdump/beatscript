@@ -34,6 +34,8 @@ Storing a program puts it at a public address. That needs a signed-in account wh
 | signed in, no confirmed address | `confirm_email` with `confirm_url` | `confirm_email`, with the self-contained link in `details` | the same, with `confirm_url` |
 | confirmed | stored | stored | stored |
 
+Several keys can be linked to one account there; a token or connection made with any of them acts as that account until the key is removed.
+
 When the server cannot confirm addresses at all, storing answers `publishing_unavailable` for everyone. Programs stored before this rule stay.
 
 generate, render, record and share also record the lyric words of a program that the call stored, for the pronunciation lexicon. A call that

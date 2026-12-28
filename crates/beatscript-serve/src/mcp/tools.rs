@@ -41,9 +41,15 @@ pub const TOOL_NAMES: [&str; 27] = ["artifact", "embed", "check", "fmt", "expand
 /// token from the MCP panel.
 pub fn token_user(app: &crate::AppState, tok: &str) -> Option<String> {
     if tok.starts_with(crate::oauth::ACCESS_PREFIX) {
-        return crate::oauth::get().and_then(|o| o.access_user(tok));
+        let (key, granted) = crate::oauth::get()?.access_user(tok)?;
+        return app.authsvc.get()?.verify.act_as(&key, granted, beatscript_serve::playlists::auth::Via::Connection).ok().map(|c| c.uid);
     }
-    app.authsvc.get().and_then(|a| a.verify.user_from_token(tok))
+    app.authsvc.get().and_then(|a| a.verify.user_from_token(tok)).map(|c| c.uid)
+}
+
+/// Whether one of an account's keys is what `is` asks (`-feedback-owners` and `-beta-owners` name keys).
+fn any_key(app: &crate::AppState, account: &str, is: impl Fn(&str) -> bool) -> bool {
+    app.accounts.keys(account).iter().any(|k| is(&k.id))
 }
 
 /// Whether a `tools/call` (its params) needs an account: a tool of [`auth_tool`], or a call that stores a program (`render` and
@@ -849,7 +855,7 @@ impl Tools {
     fn feedback_inbox(&self, c: &Caller, a: Args) -> R {
         a.only(&["action", "id", "status", "signed", "kind", "since", "limit", "days"])?;
         let f = crate::feedback::get(&self.app);
-        if !c.uid.as_deref().is_some_and(|u| f.is_owner(u)) {
+        if !c.uid.as_deref().is_some_and(|u| any_key(&self.app, u, |k| f.is_owner(k))) {
             return Err(Fail::new(403, "forbidden", "feedback_inbox is for the site's owner"));
         }
         let action = a.str("action", 20)?.unwrap_or_default();
@@ -881,7 +887,7 @@ impl Tools {
     fn beta_signups(&self, c: &Caller, a: Args) -> R {
         a.only(&["action", "email", "status"])?;
         let b = crate::beta::get(&self.app);
-        if !c.uid.as_deref().is_some_and(|u| b.is_owner(u)) {
+        if !c.uid.as_deref().is_some_and(|u| any_key(&self.app, u, |k| b.is_owner(k))) {
             return Err(Fail::new(403, "forbidden", "beta_signups is for the site's owner"));
         }
         let action = a.str("action", 20)?.unwrap_or_default();

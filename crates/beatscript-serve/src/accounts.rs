@@ -1,8 +1,8 @@
 //! Accounts with a confirmed email: who may publish on this site.
 //!
 //! The rule: nothing is stored at, or served from, a public address unless the caller is signed in to an account whose
-//! email address is confirmed. An account is a key, as it always was (a wallet or a browser key, `authsvc`); the address is
-//! attached to it here, and confirmed by a link sent to it. There is no password, and no sign-in or recovery by email.
+//! email address is confirmed. An account is one key or several linked ones ([`keys`]; a wallet or a browser key, `authsvc`); the
+//! address is attached to it here, and confirmed by a link sent to it. There is no password, and no sign-in or recovery by email.
 //!
 //! [`Publisher`] is the proof. Only [`Accounts::publisher`] makes one for a caller, and the storage gate
 //! (`gate::write_program`, `gate::write_twin`) and every other way of making something public takes one, so a write path that
@@ -15,8 +15,8 @@
 //! - the token is 32 random bytes, kept only as a SHA-256 hash, good for [`LINK_TTL`] and for one use; a new one replaces it.
 //! - at most [`PER_ACCOUNT`] an hour for an account, [`PER_ADDRESS`] for an address and [`PER_IP`] for a network address. The
 //!   address limit is silent: the answer is the one every request gets, so it does not say that somebody else asked.
-//! - up to [`MAX_PER_ADDRESS`] accounts may confirm the same address. They stay separate, and nothing says so to anyone but the
-//!   person who holds a link and presses Confirm when the address is full.
+//! - up to [`MAX_PER_ADDRESS`] keys may have the same address confirmed. Accounts that share one stay separate, and nothing says so
+//!   to anyone but the person who holds a link and presses Confirm when the address is full.
 //!
 //! What is kept (`<data>/accounts.json`, 0600, written by rename): for each account its key id, when it was confirmed, and the
 //! address encrypted with XChaCha20-Poly1305 (a fresh random nonce a record, the account bound as associated data, the id of
@@ -28,10 +28,10 @@
 //!
 //! Without both keys and a mail sender ([`mail`]) nobody can confirm, and publishing is closed for everyone.
 
+pub mod keys;
 pub mod mail;
 
-use std::collections::BTreeMap;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -65,13 +65,16 @@ pub const PER_ADDRESS: usize = 3;
 pub const PER_IP: usize = 10;
 /// And a day: one network address cannot use up the site's day ([`MAIL_PER_DAY`]).
 pub const PER_IP_DAY: usize = 20;
-/// Accounts that may have confirmed one address at a time. Counted when the Confirm button is pressed, by the address's HMAC, so
-/// that asking for a link never says how many there are; deleting an account or changing its address gives its place back.
+/// Keys, over all accounts, that may have one address confirmed at a time. Counted when the Confirm button is pressed (and when
+/// accounts are linked), by the address's HMAC, so that asking for a link never says how many there are; removing a key, deleting an
+/// account or changing its address gives places back.
 pub const MAX_PER_ADDRESS: usize = 10;
 /// Confirm attempts an hour from one network address.
 pub const CONFIRM_PER_IP: usize = 30;
-/// The version of `accounts.json` this server writes.
-const VERSION: u32 = 1;
+/// The versions of `accounts.json`: with linked, named or removed keys in it, and (as a server from before linking wrote it, and
+/// still reads) without.
+const VERSION: u32 = 2;
+const VERSION_ONE_KEY: u32 = 1;
 const MAX_ACCOUNTS: usize = 200_000;
 const MAX_EMAIL: usize = 254;
 
@@ -89,6 +92,10 @@ pub struct Refusal {
 impl Refusal {
     fn new(status: u16, code: &'static str, message: impl Into<String>) -> Refusal {
         Refusal { status, code, message: message.into(), retry_after: 0, confirm_url: None }
+    }
+
+    pub fn unavailable(message: &str) -> Refusal {
+        Refusal::new(503, "unavailable", message)
     }
 }
 
@@ -203,6 +210,9 @@ struct Account {
     email: Option<Sealed>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pending: Option<Pending>,
+    /// Its keys, with the one that names it. Empty: that one alone.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    keys: BTreeMap<String, keys::Key>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -210,11 +220,20 @@ struct Book {
     /// [`VERSION`]. A server that meets a later one closes: rewriting the file would lose what it does not know.
     version: u32,
     accounts: BTreeMap<String, Account>,
+    /// Data still to be moved from an account's old name to its new one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    moves: Vec<keys::Move>,
+    /// Keys removed from an account, while something they were given could still be in use.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    removed: BTreeMap<String, keys::Removed>,
+    /// Which account a key is on, for the keys that do not name theirs.
+    #[serde(skip)]
+    of: HashMap<String, String>,
 }
 
 impl Default for Book {
     fn default() -> Book {
-        Book { version: VERSION, accounts: BTreeMap::new() }
+        Book { version: VERSION_ONE_KEY, accounts: BTreeMap::new(), moves: Vec::new(), removed: BTreeMap::new(), of: HashMap::new() }
     }
 }
 
@@ -229,12 +248,9 @@ impl Book {
         if v == 0 || v > VERSION {
             return Err(format!("{FILE} is version {v}, and this server reads version {VERSION}: it was written by a later one"));
         }
-        serde_json::from_slice(b).map_err(bad)
-    }
-
-    /// How many accounts but `uid` have confirmed the address with this HMAC.
-    fn confirmed_with(&self, mac: &str, uid: &str) -> usize {
-        self.accounts.iter().filter(|(u, a)| u.as_str() != uid && a.confirmed > 0 && a.email.as_ref().is_some_and(|e| e.mac == mac)).count()
+        let mut book: Book = serde_json::from_slice(b).map_err(bad)?;
+        book.index();
+        Ok(book)
     }
 
     /// Drop what has expired; whether anything went.
@@ -246,8 +262,8 @@ impl Book {
                 hit = true;
             }
         }
-        self.accounts.retain(|_, a| a.confirmed > 0 || a.pending.is_some());
-        hit
+        self.accounts.retain(|_, a| a.confirmed > 0 || a.pending.is_some() || a.keys.len() > 1 || a.keys.values().any(|k| !k.label.is_empty()));
+        hit | keys::sweep_removed(&mut self.removed, now)
     }
 }
 
@@ -323,6 +339,12 @@ pub struct Accounts {
     by_ip: Mutex<Limiter>,
     by_ip_day: Mutex<Limiter>,
     confirm_ip: Mutex<Limiter>,
+    link_account: Mutex<Limiter>,
+    link_ip: Mutex<Limiter>,
+    /// Links being made: in memory alone, so a restart ends them.
+    offers: Mutex<Vec<keys::Offer>>,
+    /// The day each key was last used, until the next sweep writes it.
+    used: Mutex<HashMap<String, i64>>,
     delivery: Mutex<HashMap<String, Delivery>>,
     mail_day: Mutex<MailDay>,
     /// [`MAIL_PER_DAY`], unless the operator says otherwise.
@@ -362,6 +384,11 @@ pub fn mask(email: &str) -> String {
 }
 
 impl Accounts {
+    /// Accounts with no email settings: keys and accounts work, and nobody may publish. For a verifier's own tests.
+    pub fn without_email(data: &std::path::Path) -> Arc<Accounts> {
+        Arc::new(Accounts::open(Config { data: data.into(), public_url: String::new(), secrets: Err("not configured".into()), mailer: Err("not configured".into()) }))
+    }
+
     pub fn open(cfg: Config) -> Accounts {
         let path = cfg.data.join(FILE);
         let book = match std::fs::read(&path) {
@@ -383,6 +410,10 @@ impl Accounts {
             by_ip: Mutex::new(Limiter::new(PER_IP, hour)),
             by_ip_day: Mutex::new(Limiter::new(PER_IP_DAY, hour * 24)),
             confirm_ip: Mutex::new(Limiter::new(CONFIRM_PER_IP, hour)),
+            link_account: Mutex::new(Limiter::new(keys::LINK_PER_ACCOUNT, hour)),
+            link_ip: Mutex::new(Limiter::new(keys::LINK_PER_IP, hour)),
+            offers: Mutex::new(Vec::new()),
+            used: Mutex::new(HashMap::new()),
             delivery: Mutex::new(HashMap::new()),
             mail_day: Mutex::new(mail_day),
             mail_per_day: MAIL_PER_DAY,
@@ -435,6 +466,10 @@ impl Accounts {
         let mut next = held.as_ref().map_err(|_| self.unavailable())?.clone();
         next.sweep((self.now)());
         let out = f(&mut next)?;
+        next.index();
+        // (written as version 1 while nothing needs more, so that a server from before linking can still read it)
+        let linked = !next.moves.is_empty() || !next.removed.is_empty() || next.accounts.values().any(|a| !a.keys.is_empty());
+        next.version = if linked { VERSION } else { VERSION_ONE_KEY };
         self.save(&next).map_err(|e| {
             eprintln!("beatscript-serve: accounts: {FILE} was not written: {}", e.kind());
             Refusal::new(500, "internal", "the change could not be saved; try again")
@@ -461,15 +496,24 @@ impl Accounts {
         res
     }
 
-    /// Delete the addresses whose links have expired. The server runs it every minute.
+    /// Delete the addresses whose links have expired and the removed keys nothing of which can be in use any more, and write down the
+    /// day each linked key was last used. The server runs it every minute.
     pub fn sweep(&self) {
         let now = (self.now)();
         if let Ok(b) = self.book.lock().unwrap().as_ref() {
             self.delivery.lock().unwrap().retain(|id, _| b.accounts.get(id).is_some_and(|a| a.pending.is_some()));
         }
-        let due = self.book.lock().unwrap().as_ref().is_ok_and(|b| b.accounts.values().any(|a| a.pending.as_ref().is_some_and(|p| p.expires <= now)));
-        if due {
-            let _ = self.change(|_| Ok(()));
+        let uses = self.uses_due();
+        let due = self.book.lock().unwrap().as_ref().is_ok_and(|b| b.clone().sweep(now));
+        if due || !uses.is_empty() {
+            let _ = self.change(|b| {
+                for (id, key, day) in uses {
+                    if let Some(k) = b.accounts.get_mut(&id).and_then(|a| a.keys.get_mut(&key)) {
+                        k.used = day;
+                    }
+                }
+                Ok(())
+            });
         }
     }
 
@@ -590,8 +634,9 @@ impl Accounts {
             };
             // (counted and taken under the one lock, so two links cannot both have the last place)
             let mac = b.accounts[&uid].pending.as_ref().map(|p| p.email.mac.clone()).unwrap_or_default();
-            if b.confirmed_with(&mac, &uid) >= self.max_per_address {
-                return Err(Refusal::new(409, "email_full", format!("this address is already confirmed on {} accounts, the most it can have. Delete one of those accounts or change its address, or use another address here.", self.max_per_address)));
+            let n = b.keys_confirmed(&mac, &[&uid]) + b.keys(&uid).len();
+            if n > self.max_per_address {
+                return Err(Refusal::new(409, "email_full", format!("this address would then be confirmed on {n} keys, and the most is {}. Remove one of those keys, delete one of those accounts or change its address, or use another address here.", self.max_per_address)));
             }
             let a = b.accounts.get_mut(&uid).expect("found above");
             a.email = a.pending.take().map(|p| p.email);
@@ -610,19 +655,24 @@ impl Accounts {
         View { confirmed: a.confirmed > 0, address: a.email.as_ref().and_then(shown), pending: pending.map(|p| shown(&p.email).unwrap_or_default()), pending_expires: pending.map(|p| p.expires), delivery: pending.and(self.delivery.lock().unwrap().get(uid).copied()) }
     }
 
-    /// Delete the account's record: the address, its HMAC, any link and the confirmation.
+    /// Delete the account's record: the address, its HMAC, any link, the confirmation, and which keys were on it. Each of those keys is
+    /// an account of its own again, new and empty.
     pub fn delete(&self, uid: &str) -> Result<(), Refusal> {
+        let keys: Vec<String> = self.keys(uid).into_iter().map(|k| k.id).collect();
         self.change(|b| {
             b.accounts.remove(uid);
+            b.moves.retain(|m| m.to != uid);
             Ok(())
-        })
+        })?;
+        self.forget_offers(&keys);
+        Ok(())
     }
 
-    /// How many accounts have confirmed the address `email`: for the operator, never in an answer.
+    /// How many keys have the address `email` confirmed: for the operator, never in an answer.
     pub fn keys_with(&self, email: &str) -> usize {
         let Ok(s) = &self.secrets else { return 0 };
         let mac = s.mac(email.trim());
-        self.book.lock().unwrap().as_ref().map_or(0, |b| b.confirmed_with(&mac, ""))
+        self.book.lock().unwrap().as_ref().map_or(0, |b| b.keys_confirmed(&mac, &[]))
     }
 }
 

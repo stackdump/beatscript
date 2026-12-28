@@ -66,6 +66,8 @@ const nonces = new Map();
 const users = new Map(); // cookie -> user
 const tokens = new Map([['btw_mock', { id: 'ed25519:mock', kind: 'ed25519', address: 'mock', via: 'token' }]]); // token -> user (btw_mock: a test's own)
 const emails = new Map(); // user id -> {confirmed, pending} (an account starts confirmed; /__email/<none|confirmed> sets the next ones)
+const accountKeys = []; // the accounts with more than one key, or a named one: [[{id, label}]]
+let linkOffer = null; // the one open linking code: {code, starter, joiner}
 let newEmail = { confirmed: true, pending: '' };
 const renderLog = [];
 const programGets = []; // the CIDs fetched with GET /api/programs/<cid>, in order (the page fetches what a program imports once)
@@ -308,6 +310,43 @@ async function route(req, res) {
   }
   if (p === '/__signin') { const c = crypto.randomBytes(16).toString('hex'); const u = { id: `ed25519:${c}`, kind: 'ed25519', address: c, via: 'cookie' }; users.set(c, u); return send(res, 200, { user: u }, { 'Set-Cookie': `btw_session=${c}; HttpOnly; SameSite=Lax; Path=/` }); }
   if ((mm = /^\/__email\/(none|confirmed)$/.exec(p))) { newEmail = { confirmed: mm[1] === 'confirmed', pending: '' }; return send(res, 200, newEmail); }
+  // several keys on one account (accounts/keys.rs), as far as the pages go: who joined whom, one open code, no stores moved
+  if (p.startsWith('/api/auth/keys') || p.startsWith('/api/auth/link')) {
+    const u = userOf(req);
+    if (!u) return err(res, 401, 'auth_required', 'sign in first');
+    const b = m === 'POST' ? await readJson(req) : {};
+    const keysOf = (id) => accountKeys.find((g) => g.some((k) => k.id === id)) || [{ id, label: '' }];
+    const mine = keysOf(u.id);
+    const list = (g = keysOf(u.id)) => ({ keys: g.map((k) => ({ added: null, last_used: null, tokens: 0, apps: 0, phones: 0, ...k, current: k.id === u.id })), max: 10 });
+    const keep = (g) => { for (const x of [...accountKeys]) if (x.some((k) => g.some((y) => y.id === k.id))) accountKeys.splice(accountKeys.indexOf(x), 1); accountKeys.push(g); };
+    const preview = (o, joiner) => ({ seen: `${o.starter}|${joiner}`, starter: o.starter, joiner, account_keys: keysOf(o.starter).map((k) => k.id), joining_keys: keysOf(joiner).map((k) => k.id), confirmed: true, address: 'stays', moves: { playlists: 1, drafts: 2, marks: 0 } });
+    const what = `${m} ${p.slice('/api/auth/'.length)}`;
+    if (what === 'GET keys') return send(res, 200, list());
+    if (what === 'POST keys/rename') { keep(mine.map((k) => (k.id === b.key ? { ...k, label: b.label } : k))); return send(res, 200, list()); }
+    if (what === 'POST keys/remove') {
+      if (mine.length < 2) return err(res, 409, 'last_key', 'this is the account\'s only key');
+      keep(mine.filter((k) => k.id !== b.key));
+      for (const [c, v] of users) if (v.id === b.key) users.delete(c);
+      return b.key === u.id ? send(res, 200, { removed: true, signed_out: true }, { 'Set-Cookie': 'btw_session=; Max-Age=0; Path=/' }) : send(res, 200, { ...list(), removed: true });
+    }
+    if (what === 'POST link') { linkOffer = { code: crypto.randomBytes(32).toString('base64url'), starter: u.id, joiner: '' }; return send(res, 200, { code: linkOffer.code, url: `http://${req.headers.host}/link-key#${linkOffer.code}`, expires: new Date(Date.now() + 600000).toISOString(), qr: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }); }
+    if (what === 'GET link') return send(res, 200, !linkOffer || linkOffer.starter !== u.id ? { state: 'none' } : { state: linkOffer.joiner ? 'accepted' : 'waiting', link: linkOffer.joiner ? preview(linkOffer, linkOffer.joiner) : null });
+    if (what === 'DELETE link') { linkOffer = null; return send(res, 200, { state: 'none' }); }
+    if (what === 'POST link/open' || what === 'POST link/accept') {
+      if (!linkOffer || linkOffer.joiner || linkOffer.code !== b.code) return err(res, 410, 'link_expired', 'this code has expired or was already used');
+      if (mine.some((k) => k.id === linkOffer.starter)) return err(res, 409, 'same_account', 'this key is already on that account');
+      if (what.endsWith('open')) return send(res, 200, preview(linkOffer, u.id));
+      linkOffer.joiner = u.id;
+      return send(res, 200, { accepted: true });
+    }
+    if (what === 'POST link/approve') {
+      if (!linkOffer || !linkOffer.joiner || linkOffer.starter !== u.id) return err(res, 410, 'link_expired', 'nothing to approve');
+      keep([...mine, ...keysOf(linkOffer.joiner)]);
+      linkOffer = null;
+      return send(res, 200, list());
+    }
+    return err(res, 404, 'not_found', 'not found');
+  }
   if (p === '/api/auth/token') {
     const u = userOf(req);
     if (!u) return err(res, 401, 'auth_required', 'sign in first');

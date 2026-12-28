@@ -5,7 +5,7 @@ import { h } from './util.js';
 import { makeApi } from './api.js';
 import { describeError } from './errors.js';
 import { hasWallet, localKeyInfo, signIn } from './auth.js';
-import { deleteView, emailView, tokenOf } from './account.js';
+import { deleteView, emailView, keysView, tokenOf } from './account.js';
 
 const api = makeApi();
 const root = document.getElementById('confirm');
@@ -21,7 +21,10 @@ function confirmStep() {
     btn.disabled = true;
     try {
       await api.confirmEmail(token);
-      root.replaceChildren(h('p', { class: 'ok' }, 'Confirmed. The account that asked for this link can publish now.'), h('div', { id: 'account' }));
+      root.replaceChildren(
+        h('p', { class: 'ok' }, 'Confirmed. The account that asked for this link can publish now.'),
+        h('p', {}, 'Next, link a second key to that account, on the page where you asked for the link: Account, then "Link another key". An account with one key is lost with that key, and a confirmed address does not bring it back.'),
+        h('div', { id: 'account' }));
       await account(document.getElementById('account'), { quiet: true });
     } catch (e) {
       // (a refusal says why: expired or used, or the address is on as many accounts as it can be)
@@ -47,6 +50,7 @@ async function account(box, { quiet = false } = {}) {
   box.replaceChildren(
     h('p', { class: 'note' }, 'Signed in as ', h('code', {}, user.id)),
     h('h2', {}, 'Email'), emailView(api),
+    h('h2', {}, 'Keys'), keysView(api, { onSignedOut: () => signInStep(box) }),
     h('h2', {}, 'Delete'), deleteView(api, { onDeleted: () => box.replaceChildren(h('p', {}, 'The account is deleted.')) }));
 }
 

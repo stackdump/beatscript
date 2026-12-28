@@ -6076,6 +6076,19 @@ test('account: the email view says what the server answered, and only a confirme
   for (const bad of ['', '#', '#short', `#${t}?x`, '#z4EBG9j6QXgY1Yz.abc']) assert.equal(A.tokenOf(bad), '', bad);
 });
 
+test('account: one key is a plain warning, and both sides of a link read the same sentences', async () => {
+  const A = await import('../web/js/account.js');
+  const key = `ed25519:${'ab'.repeat(32)}`;
+  const one = A.keysNote([{ id: key }]);
+  assert.ok(one.warn && /If you lose it, you lose the account/.test(one.text) && /email address can't either/.test(one.text) && /Link a second key/.test(one.text));
+  assert.equal(A.keysNote([{ id: key }, { id: 'eip155:0x1' }]).warn, false);
+  assert.equal(A.shortKey(key), 'ed25519:abababab…ababab');
+  const v = { starter: key, joiner: `eip155:0x${'1'.repeat(40)}`, joining_keys: ['x'], address: 'moves', confirmed: true, moves: { playlists: 1, drafts: 2, marks: 0 } };
+  const lines = A.linkLines(v).join(' ');
+  assert.ok(lines.includes('0x111111…111111 joins the account of ed25519:abababab…ababab') && lines.includes('1 playlist, 2 drafts.') && /email address becomes the account's/.test(lines) && /cannot be undone/.test(lines), lines);
+  assert.match(A.linkLines({ ...v, address: 'none', moves: {} }).join(' '), /no playlists, drafts or marks to move/);
+});
+
 test('account: a program goes to the server to play only when it is there already or this account may store it', async () => {
   const { App } = await import('../web/js/app.js');
   const app = (o) => Object.assign(Object.create(App.prototype), { stored: new Set(['zS']), examples: [{ cid: 'zE' }], user: null, mail: null, editor: { text: 'tempo 120\n' } }, o);

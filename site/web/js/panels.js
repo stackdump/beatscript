@@ -5,7 +5,7 @@ import { h, shortCid, accountKind, namesAudio } from './util.js';
 import { describeError, ApiError } from './errors.js';
 import { qrChoice } from './qr-model.js';
 import { SHARE_RIGHTS } from './rights.js';
-import { deleteView, emailView, mayPublish } from './account.js';
+import { deleteView, emailView, keysView, mayPublish } from './account.js';
 import { signIn, hasWallet, localKeyInfo, resetLocalKey } from './auth.js';
 import { prefGet, prefSet, prefRemove } from './prefs.js';
 import { generateBody } from './generate.js';
@@ -119,15 +119,14 @@ export class Panels {
     const out = [];
     const status = h('div', { role: 'status' });
     if (u) {
-      out.push(h('p', { class: 'note' }, `Signed in with ${accountKind(u)}. Your account's key:`));
+      out.push(h('p', { class: 'note' }, `Signed in with ${accountKind(u)}. This key:`));
       out.push(h('pre', { class: 'acct-key', title: u.id }, u.id));
       out.push(h('p', { class: 'note' }, 'You can create MCP tokens and let an assistant drive this page.'));
       out.push(h('button', { type: 'button', class: 'tb', onclick: async () => { try { await app.api.logout(); } catch (e) { app.showError(e); } this.wipeToken(); app.user = null; app.mail = null; app.updateUser(); this.render(); } }, 'Sign out'));
       out.push(h('h3', {}, 'Email'), emailView(app.api, { state: app.mail, onState: (m) => { app.mail = m; app.emit('user'); } }));
-      out.push(h('p', { class: 'note warn' }, u.kind === 'ed25519'
-        ? 'This account is a key kept in this browser. Clearing site data loses the key, and the account with it: nobody can bring it back.'
-        : 'This account is your wallet\'s key. If you lose the key you lose the account: nobody can bring it back.'));
-      out.push(deleteView(app.api, { onDeleted: () => { this.wipeToken(); app.user = null; app.mail = null; app.updateUser(); this.render(); app.toast('The account is deleted.', 'ok'); } }));
+      const gone = () => { this.wipeToken(); app.user = null; app.mail = null; app.updateUser(); this.render(); };
+      out.push(h('h3', {}, 'Keys'), keysView(app.api, { onSignedOut: gone }));
+      out.push(deleteView(app.api, { onDeleted: () => { gone(); app.toast('The account is deleted.', 'ok'); } }));
       out.push(this.legalLinks());
       return out;
     }

@@ -20,7 +20,7 @@ impl Hub {
     /// A phone's Ed25519 public key (base64url, as paired) when `uid` owns it.
     pub fn device_key(&self, uid: &str, device: &str) -> Option<String> {
         let p = self.pair.lock().unwrap();
-        p.devices.get(device).filter(|d| !uid.is_empty() && d.owner == uid).map(|d| d.key.clone())
+        p.devices.get(device).filter(|d| self.owns(uid, &d.owner)).map(|d| d.key.clone())
     }
 
     /// Seal (or pass on a client-sealed envelope) and deliver to the phone's live stream. `{sent, bytes, device}`.
@@ -28,7 +28,7 @@ impl Hub {
         if uid.is_empty() {
             return Err(ApiError::new(401, "auth_required", "a private push needs a signed-in caller: it goes only to your own paired phones"));
         }
-        let d = self.pair.lock().unwrap().devices.get(device).filter(|d| d.owner == uid).map(|d| (d.name.clone(), d.key.clone(), d.is_booth()));
+        let d = self.pair.lock().unwrap().devices.get(device).filter(|d| self.owns(uid, &d.owner)).map(|d| (d.name.clone(), d.key.clone(), d.is_booth()));
         let Some((name, key, booth)) = d else {
             return Err(ApiError::new(404, "not_found", format!("no paired phone has id {} on this account; devices lists them", gojson::go_quote(device))));
         };

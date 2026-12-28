@@ -279,7 +279,10 @@ pub struct Sub {
 
 pub struct Session {
     pub id: String,
+    /// The account that may drive it ("" = anonymous).
     pub owner: String,
+    /// The key that opened it, or that paired its phone: it ends when that key is removed.
+    pub key: String,
     pub device: String,
     pub created: i64,
     pub last_seen: i64,
@@ -384,6 +387,7 @@ impl Inner {
         if let (Some(s), Some(u)) = (self.sessions.get_mut(id), u) {
             if s.owner.is_empty() {
                 s.owner = u.id.clone();
+                s.key = u.key.clone();
             }
         }
     }
@@ -416,8 +420,8 @@ impl Core {
         self.clock.now()
     }
 
-    /// `create`: a session owned by owner ("" = anonymous).
-    pub fn create(&self, owner: &str) -> Result<String, ApiError> {
+    /// `create`: a session of the account `owner` ("" = anonymous), opened by `key`.
+    pub fn create(&self, owner: &str, key: &str) -> Result<String, ApiError> {
         let now = self.now();
         let mut h = self.inner.lock().unwrap();
         h.sweep(now);
@@ -445,7 +449,7 @@ impl Core {
         let id = new_id();
         h.sessions.insert(
             id.clone(),
-            Session { id: id.clone(), owner: owner.to_string(), device: String::new(), created: now, last_seen: now, subs: Vec::new(), state: None, state_at: NEVER, pending: HashMap::new(), queue: None, tokens: 20.0, tokens_at: now },
+            Session { id: id.clone(), owner: owner.to_string(), key: key.to_string(), device: String::new(), created: now, last_seen: now, subs: Vec::new(), state: None, state_at: NEVER, pending: HashMap::new(), queue: None, tokens: 20.0, tokens_at: now },
         );
         Ok(id)
     }
@@ -709,7 +713,7 @@ impl Core {
     }
 
     /// `subscribeDevice`: find or make the device's session and attach a stream.
-    pub fn subscribe_device(&self, owner: &str, dev: &str) -> Result<Subscription, ApiError> {
+    pub fn subscribe_device(&self, owner: &str, key: &str, dev: &str) -> Result<Subscription, ApiError> {
         let existing = {
             let mut h = self.inner.lock().unwrap();
             match h.device_session(dev).map(|s| (s.id.clone(), s.owner.clone())) {
@@ -723,7 +727,7 @@ impl Core {
         let id = match existing {
             Some(id) => id,
             None => {
-                let id = self.create(owner)?;
+                let id = self.create(owner, key)?;
                 if let Some(s) = self.inner.lock().unwrap().sessions.get_mut(&id) {
                     s.device = dev.to_string();
                 }
@@ -731,6 +735,22 @@ impl Core {
             }
         };
         self.subscribe(&id, Some(&User::of(owner, "")))
+    }
+
+    /// End every session `key` opened, with its streams: the key was removed from its account.
+    pub fn drop_key(&self, key: &str) {
+        let mut h = self.inner.lock().unwrap();
+        let ids: Vec<String> = h.sessions.values().filter(|s| !key.is_empty() && s.key == key).map(|s| s.id.clone()).collect();
+        for id in ids {
+            h.drop_session(&id);
+        }
+    }
+
+    /// The live sessions of the account `from` are the account `to`'s: the two were linked, or it has a new name.
+    pub fn reown(&self, from: &str, to: &str) {
+        for s in self.inner.lock().unwrap().sessions.values_mut().filter(|s| s.owner == from) {
+            s.owner = to.to_string();
+        }
     }
 
     pub fn push_device(&self, dev: &str, ev: &SessionEvent) -> bool {
@@ -850,7 +870,7 @@ mod tests {
     fn qenv(cfg: QueueConfig) -> QEnv {
         let at = Arc::new(AtomicI64::new(t0()));
         let h = Core::new(Clock::manual(at.clone()), cfg);
-        let id = h.create("alice").unwrap();
+        let id = h.create("alice", "alice").unwrap();
         QEnv { at, h, id, u: User::of("alice", "") }
     }
 
@@ -978,7 +998,7 @@ mod tests {
     fn page_queue_writes() {
         let e = qenv(QueueConfig::new(0, 0, 0, 2));
         // the page of an anonymous tab writes its own queue by the id alone
-        let anon = e.h.create("").unwrap();
+        let anon = e.h.create("", "").unwrap();
         let item = |c: char| QueueItem { cid: format!("zCID{}{c}", "y".repeat(20)), source: "store".into(), ..Default::default() };
         let w = |id: &str, u: Option<&User>, op: QueueOp| e.h.page_queue_write(id, u, op);
         let v = w(&anon, None, QueueOp { action: "add".into(), items: vec![item('a'), item('b')], ..Default::default() }).unwrap().unwrap();
@@ -1115,21 +1135,21 @@ mod tests {
     fn session_ttl_and_per_user_cap() {
         let e = qenv(QueueConfig::default());
         for _ in 0..5 {
-            e.h.create("").unwrap();
+            e.h.create("", "").unwrap();
         }
         e.adv(11 * 60 * NS);
         e.h.sweep();
         assert_eq!(e.h.count(), 0, "untouched sessions expire");
-        let s = e.h.create("").unwrap();
+        let s = e.h.create("", "").unwrap();
         let _sub = e.h.subscribe(&s, None).unwrap();
         e.adv(30 * 60 * NS);
         e.h.sweep();
         assert_eq!(e.h.count(), 1, "a session with a stream does not expire");
         let u = User::of("bob", "");
-        let first = e.h.create("bob").unwrap();
+        let first = e.h.create("bob", "bob").unwrap();
         for _ in 0..MAX_SESSIONS_PER_USER + 2 {
             e.adv(NS);
-            e.h.create("bob").unwrap();
+            e.h.create("bob", "bob").unwrap();
         }
         assert_eq!(e.h.sessions(Some(&u)).len(), MAX_SESSIONS_PER_USER);
         assert!(!e.h.inner.lock().unwrap().sessions.contains_key(&first));
@@ -1153,7 +1173,7 @@ mod tests {
     #[test]
     fn streams_per_session_are_bounded() {
         let e = qenv(QueueConfig::default());
-        let s = e.h.create("").unwrap();
+        let s = e.h.create("", "").unwrap();
         let mut subs: Vec<Subscription> = (0..MAX_STREAMS_PER_SESSION + 2).map(|_| e.h.subscribe(&s, None).unwrap()).collect();
         for sub in subs.iter_mut().take(2) {
             assert!(matches!(sub.rx.try_recv(), Err(mpsc::error::TryRecvError::Disconnected)));
@@ -1165,7 +1185,7 @@ mod tests {
     #[test]
     fn anonymous_session_is_claimed_by_sign_in_report() {
         let e = qenv(QueueConfig::default());
-        let s = e.h.create("").unwrap();
+        let s = e.h.create("", "").unwrap();
         let (alice, bob) = (User::of("alice2", ""), User::of("bob2", ""));
         let mut sub = e.h.subscribe(&s, None).unwrap();
         assert!(e.h.sessions(Some(&alice)).is_empty());

@@ -1159,20 +1159,55 @@ try {
     await page.eval("try { localStorage.removeItem('beatscript.editorView') } catch {}; true");
   }
 
-  // ---- 19. the account page says whether the confirmation email went out ---------------------------------
+  // ---- 19. two browsers link their keys to one account: neither side alone, then both, a name, and a removal ---------------------------------
   step = 19;
   if (want()) {
-    const has = (p, re) => p.waitFor(`${re}.test(document.querySelector('main').textContent)`, 10000).then(() => true, () => false);
-    await page.goto(T('confirm-email'));
-    await has(page, '/Make a browser key|Sign in with this/');
-    await page.eval("document.querySelector('.tb.primary').click()");
-    await page.waitFor("document.querySelector('.acct-email input')", 10000);
-    if (isMock) {
-      const send = async (to) => { await page.eval("document.querySelector('.acct-email input').value = ''"); await page.click('.acct-email input'); await page.type(to); await page.eval("document.querySelector('.acct-email button[type=submit]').click()"); };
-      await send('fail@mail.example.org');
-      check('an email that could not be sent is said, with what to do', await has(page, '/could not be sent\\. Check the address, wait a few minutes and send it again/'));
-      await send('ada@mail.example.org');
-      check('one that went out is said too', await has(page, '/A link was sent to .*spam folder/'));
+    const other = await launch({ width: 420, height: 800 });
+    try {
+      const btn = (p, label) => p.eval(`(()=>{ const b=[...document.querySelectorAll('button')].find((x)=>x.textContent.trim()===${JSON.stringify(label)}); if (b) b.click(); return !!b })()`);
+      const has = (p, re) => p.waitFor(`${re}.test(document.querySelector('main').textContent)`, 10000).then(() => true, () => false);
+      await page.goto(T('confirm-email'));
+      await has(page, '/Make a browser key|Sign in with this/');
+      await page.eval("document.querySelector('.tb.primary').click()");
+      check('an account with one key says plainly that losing it loses the account', await has(page, '/This account has one key\\..*If you lose it, you lose the account/'));
+      check('and its only key has no Remove', (await count('.acct-key-row')) === 1 && !(await page.eval("[...document.querySelectorAll('.acct-key-row button')].some((b)=>/Remove/.test(b.textContent))")));
+      if (isMock) {
+        const send = async (to) => { await page.eval("document.querySelector('.acct-email input').value = ''"); await page.click('.acct-email input'); await page.type(to); await page.eval("document.querySelector('.acct-email button[type=submit]').click()"); };
+        await send('fail@mail.example.org');
+        check('an email that could not be sent is said, with what to do', await has(page, '/could not be sent\\. Check the address, wait a few minutes and send it again/'));
+        await send('ada@mail.example.org');
+        check('one that went out is said too', await has(page, '/A link was sent to .*spam folder/'));
+      }
+      await btn(page, 'Link another key');
+      await page.waitFor("document.querySelector('.acct-link input')", 8000);
+      const link = await page.eval("document.querySelector('.acct-link input').value");
+      check('the code is a link and a QR code that is drawn', /\/link-key#[A-Za-z0-9_-]{40,}$/.test(link) && await page.waitFor("document.querySelector('.acct-qr').naturalWidth > 0", 5000).then(() => true, () => false), link);
+      await shot(19, 'link-code');
+      await other.goto(T(`link-key#${link.split('#')[1]}`));
+      await other.waitFor("document.querySelector('#link-ed25519')", 8000);
+      check('the code has left the address bar', (await other.eval('location.hash')) === '');
+      await other.click('#link-ed25519');
+      check('the other browser is shown what linking does before it agrees', await has(other, '/joins the account of .*cannot be undone/'));
+      await other.shot(path.join(SHOTS, '19-link-join.png'));
+      check('nothing is linked yet', (await page.eval("(async()=>(await (await fetch('/api/auth/keys')).json()).keys.length)()", true)) === 1);
+      await other.click('#link-accept');
+      check('the first browser is asked to approve, with the same sentences', await has(page, '/asks to join this account.*cannot be undone.*Approve/'));
+      await shot(19, 'link-approve');
+      await btn(page, 'Approve');
+      check('approved: two keys, and no more warning', await has(page, '/Linked\\./') && (await count('.acct-key-row')) === 2 && !(await page.eval("/This account has one key/.test(document.querySelector('main').textContent)")));
+      check('the other browser says it is done', await other.waitFor("document.querySelector('#link-done')", 10000).then(() => true, () => false));
+      // a name, then the other key is removed: its browser is signed out
+      await page.eval("[...document.querySelectorAll('.acct-key-row')][1].querySelector('button').click()");
+      await page.type('old phone');
+      await btn(page, 'Save');
+      check('a key has a name', await has(page, '/old phone/'));
+      await page.eval("[...document.querySelectorAll('.acct-key-row')][1].querySelectorAll('button')[1].click()");
+      await btn(page, 'Remove it');
+      check('removed: one key and the warning again', await has(page, '/This account has one key/') && (await count('.acct-key-row')) === 1);
+      check('and its browser is signed out', (await other.eval("(async()=>(await (await fetch('/api/auth/me')).json()).user)()", true)) == null);
+      check('no console error in the other browser', other.errors().length === 0, other.errors().map((e) => e.text).join('; '));
+    } finally {
+      await other.close();
     }
   }
 

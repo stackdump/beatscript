@@ -34,6 +34,43 @@ account's id is bound to the ciphertext, so a record copied to another account d
 (30 minutes). The limits are constants in `accounts.rs`: 5 links an hour an account, 3 emails an hour an address, 10 links an hour
 and 20 a day a network address, 10 keys an address. `<data>/mail-count.json` holds the day's number of emails and nothing else.
 
+## Several keys on one account
+
+An account can hold up to ten keys (`src/accounts/keys.rs`). The confirmed address, the right to publish, playlists, drafts and marks belong to the
+account. MCP tokens, connected apps and paired phones belong to the key that made them, and act as its account. Stored programs name no owner, so linking
+moves none of them.
+
+**Linking** needs both keys. Two accounts that share an email address are not linked by it.
+
+1. A signed-in key asks for a code: a link to `/link-key` and its QR code. It works once, for 10 minutes, and is kept in memory only.
+2. The other key signs in on that page, is shown what would move, and agrees.
+3. The first key is shown the same and approves. Both sides send back a digest of what they were shown. If anything changed in between (a key, the
+   address, the number of playlists, drafts or marks), the link is refused and starts again.
+
+If both accounts have a confirmed address, the first key's stays and the other is deleted. A link is refused when the playlists, drafts and marks would
+not all fit in one account, or when the address would then have more than ten keys. The limit of ten counts keys, over every account with that address.
+
+**Removing** a key ends its sessions, open pages, MCP tokens, app connections and paired phones at once, and gives its place back. What it stored or
+signed before stays as it is. The last key cannot be removed: that is deleting the account. A removed key can sign in again after a minute or two, as a
+new, empty account. Its id and the time of removal are kept for seven days, as long as a session cookie made before the removal could last.
+
+**There is no recovery.** An account whose only key is lost is lost. The site asks people to link a second key once their address is confirmed, and warns
+for as long as there is one key.
+
+**On disk.** An account is named by one of its keys. An account with one key and no name for it is stored as before linking, so there is no migration
+to run. `accounts.json` becomes `"version": 2` with the first link, name or removal. After a link, or after the removal of the key that names the account,
+files move to the new name. The move is recorded first, and a server that stopped halfway finishes it when it starts.
+
+**Going back** to a server from before linking: it refuses a version 2 file, so publishing is closed there until the file is taken back. Stop the server,
+then, with the two email keys in the environment:
+
+```
+beatscript-serve unlink-accounts --data <data>           # says what it would do
+beatscript-serve unlink-accounts --data <data> --apply   # keeps the old file as accounts.json.linked
+```
+
+Each key is then an account of its own, still confirmed if its account was. Playlists, drafts and marks stay with the key that named the account.
+
 ## Resend
 
 Matt chose Resend on 2026-12-28. The sender is `src/accounts/mail.rs`: one `POST https://api.resend.com/emails` with a plain-text message.
