@@ -6080,6 +6080,13 @@ test('account: a program goes to the server to play only when it is there alread
   assert.equal(may({ user: { id: 'x' }, mail: { open: true, confirmed: false } }), false, 'not confirmed');
   assert.equal(may({ user: { id: 'x' }, mail: { open: false, confirmed: true } }), false, 'closed');
   assert.equal(may({ user: { id: 'x' }, mail: { open: true, confirmed: true } }), true, 'confirmed');
+  // and an example is never sent: signed out, the server would refuse it, and it plays there as it is
+  const puts = [];
+  const a = app({ api: { putProgram: async (cid) => { puts.push(cid); } }, storeClosure: async () => {}, storedText: (r, t) => t, _toldStored: true });
+  await a.ensureStored({ cid: 'zE' }, 'x');
+  await a.ensureStored({ cid: 'zS' }, 'x');
+  await a.ensureStored({ cid: 'zN' }, 'x');
+  assert.deepEqual(puts, ['zN']);
   const errs = await import('../web/js/errors.js');
   const d = errs.describeError(new errs.ApiError({ status: 403, code: 'confirm_email' }));
   assert.equal(d.link.href, A_PAGE);

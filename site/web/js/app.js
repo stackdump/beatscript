@@ -1383,14 +1383,15 @@ export class App {
   }
 
   async ensureStored(report, text) {
-    if (this.stored.has(report.cid)) return;
+    // (an example is the server's own: it plays and lists it by its CID with nothing stored, for anyone)
+    if (this.stored.has(report.cid) || this.examples.some((e) => e.cid === report.cid)) return;
     await this.storeClosure(report);
     await this.api.putProgram(report.cid, this.storedText(report, text));
     this.stored.add(report.cid);
     // streaming is the server rendering the program, so the server keeps it: say so once per visitor (the `storeNoted`
-    // preference; an example is the server's own), in one line, with what that means a link away (/authorship: public, CC0,
+    // preference), in one line, with what that means a link away (/authorship: public, CC0,
     // found by its CID, its `# from:` and lineage lines and no other comment; a program marked #! visibility: private is never sent)
-    if (!this._toldStored && prefGet('storeNoted') !== '1' && !this.examples.some((e) => e.cid === report.cid)) {
+    if (!this._toldStored && prefGet('storeNoted') !== '1') {
       this._toldStored = true;
       prefSet('storeNoted', '1');
       this.toast('Saved publicly (CC0) so the link works.', 'info', null, { href: '/authorship', label: 'learn more' });

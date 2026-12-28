@@ -17,6 +17,7 @@
 // - Peek: the playing program's text in a drawer; an edit applies on the next bar (a hot reload), the row says "edited",
 //   and "back to station" puts the track back. Closing it never stops playback.
 
+import { mayPublish } from './account.js';
 import { h, shortCid, isLoopbackHost } from './util.js';
 import { describeError, diagLine, severityKind } from './errors.js';
 import { makeApi, RENDER_VERSION } from './api.js';
@@ -761,13 +762,23 @@ class Radio {
     }
   }
 
+  /** Whether this page's visitor may store a program: signed in, with a confirmed email. Asked once a page load. */
+  mayStore() {
+    this.storeAsked = this.storeAsked || (async () => {
+      const me = await this.api.me();
+      return !!(me && me.user) && mayPublish(await this.api.email());
+    })().catch(() => false);
+    return this.storeAsked;
+  }
+
   /**
    * Start a render on the server: GET the Opus stream and read it to its end (the server renders as it streams, and stops
    * when its last reader goes). A station track is not stored, so its URL carries its text (`<cid>.<packed>`).
    */
   async startRender(cid, text) {
     if (this.rendering && this.rendering.has(cid)) return;
-    if (text && this.noStore) return; // the engine plays it
+    if (text && !(await this.mayStore())) return; // a station's track is stored to be rendered: without that right the engine plays it
+    if (this.rendering && this.rendering.has(cid)) return;
     this.rendering = this.rendering || new Set();
     this.rendering.add(cid);
     this.tracker.mark(cid, { state: 'queued', mine: true });
@@ -789,8 +800,8 @@ class Radio {
     } catch (e) {
       // a 429 (busy) is not a failure: it stays queued and is asked again later
       if (e && e.status === 429) this.tracker.mark(cid, { state: 'none', mine: false });
-      // a station's track is stored to be rendered, and that needs an account with a confirmed email: without one the engine plays
-      else if (text && e && (e.status === 401 || e.status === 403)) { this.noStore = true; this.tracker.mark(cid, { state: 'none', mine: false }); }
+      // (signed out since it was asked, or the address was taken off)
+      else if (text && e && (e.status === 401 || e.status === 403)) { this.storeAsked = Promise.resolve(false); this.tracker.mark(cid, { state: 'none', mine: false }); }
       else this.tracker.mark(cid, { state: 'failed', mine: false, error: String((e && e.message) || e) });
     } finally {
       this.rendering.delete(cid);
