@@ -32,6 +32,7 @@ fn start(public: &str, more: &[&str]) -> Server {
     std::fs::write(web.join("speech/phonon/model.txt"), "the model\n").unwrap();
     std::fs::write(web.join("speech/index.html"), "the folder\n").unwrap();
     std::fs::write(web.join("index.html"), "<html><head></head><body></body></html>").unwrap();
+    common::publisher(&dir.path().join("data"));
     let (data, web) = (dir.path().join("data").to_string_lossy().to_string(), web.to_string_lossy().to_string());
     let (child, addr) = common::serve(
         |_| {
@@ -48,7 +49,7 @@ impl Server {
     fn send(&self, method: &str, path: &str, host: &str, body: &str) -> (u16, String) {
         let mut s = TcpStream::connect(&self.1).unwrap();
         s.set_read_timeout(Some(Duration::from_secs(120))).unwrap();
-        s.write_all(format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).unwrap();
+        s.write_all(format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nAuthorization: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", common::PUBLISHER_BEARER, body.len()).as_bytes()).unwrap();
         let mut raw = Vec::new();
         let _ = s.read_to_end(&mut raw);
         let raw = String::from_utf8_lossy(&raw).to_string();

@@ -314,8 +314,8 @@ async fn handle(State(m): State<Arc<Mcp>>, req: Request) -> Response<Body> {
         if tools::token_user(&m.app, &ctx.token).is_none() {
             return unauthorized(Some("invalid_token"), "the token is unknown, expired or revoked: connect again (OAuth) or make a new one in the MCP panel");
         }
-    } else if method_s == "tools/call" && field(&probe, "params").and_then(|p| p.get("name")).and_then(|n| n.as_str()).is_some_and(tools::auth_tool) {
-        return unauthorized(None, "this tool needs a signed-in account: connect with OAuth, or send Authorization: Bearer btw_… from the MCP panel");
+    } else if method_s == "tools/call" && field(&probe, "params").is_some_and(tools::needs_account) {
+        return unauthorized(None, "this call needs a signed-in account (one that stores a program, a confirmed email address too): connect with OAuth, or send Authorization: Bearer btw_… from the MCP panel");
     }
     let has_id = field(&probe, "id").is_some();
     if method_s.is_empty() && has_id {
@@ -348,7 +348,10 @@ async fn handle(State(m): State<Arc<Mcp>>, req: Request) -> Response<Body> {
 
 /// A 401 from `/mcp`, with `WWW-Authenticate: Bearer resource_metadata=…` (RFC 9728 §5.1, the MCP spec).
 fn unauthorized(error: Option<&str>, desc: &str) -> Response<Body> {
-    let v = json!({"error": error.unwrap_or("unauthorized"), "error_description": desc});
+    let mut v = json!({"error": error.unwrap_or("unauthorized"), "error_description": desc});
+    if error.is_none() {
+        v["code"] = json!("auth_required");
+    }
     Response::builder()
         .status(401)
         .header(header::CONTENT_TYPE, "application/json")

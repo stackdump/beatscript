@@ -107,7 +107,7 @@ pub fn tool_def(p: &str, max_prog: usize) -> Value {
     let desc = format!(
         "Make one program into a self-contained HTML page with a Play button, to publish as a claude.ai Artifact or on any page host. The page shows the program's text, its CID and its rights, links back to {p}, and makes sound only when Play is pressed. The html is complete as returned; an edited copy may not play, because its scripts are pinned by hash.\n\n\
 Give exactly one of text (it must pass check), cid (a program stored here, or an example's), example (a name from list_examples) or station (a radio page). audio inline, the default for a stored program, puts the site's Ogg Opus render in the page, which then loads nothing; engine, the default for a text, plays it live with {pkg}@{ver} from cdn.jsdelivr.net (Subresource Integrity), so the host must allow that and WebAssembly.\n\n\
-Answers a JSON summary, then the page. Nothing is stored and no sign-in is needed, unless store is true: that puts a text on the site first, public and under its Creative Commons licence (CC0-1.0 by default), and needs a signed-in caller. A program that uses samples or says `use restricted` is refused. Text at most {max_prog} bytes. The summary, the radio page and the fallbacks: {p}/docs/mcp#artifact.",
+Answers a JSON summary, then the page. Nothing is stored and no sign-in is needed, unless store is true: that puts a text on the site first, public and under its Creative Commons licence (CC0-1.0 by default), and needs a signed-in account with a confirmed email address. A program that uses samples or says `use restricted` is refused. Text at most {max_prog} bytes. The summary, the radio page and the fallbacks: {p}/docs/mcp#artifact.",
         pkg = cdn.package,
         ver = cdn.version,
     );
@@ -118,7 +118,7 @@ Answers a JSON summary, then the page. Nothing is stored and no sign-in is neede
         [false, false, true, true],
         vec![
             ("text", sprop("The program text. It must pass check.", &[("maxLength", json!(max_prog))])),
-            ("store", json!({"type": "boolean", "description": "With text: store it on the site first (public, its `#! license:` or CC0-1.0; needs a signed-in caller), as share does, so the page links /p/<CID> and can carry the render inline (default false: the page links the self-sealing link instead)."})),
+            ("store", json!({"type": "boolean", "description": "With text: store it on the site first (public, its `#! license:` or CC0-1.0; needs a signed-in account with a confirmed email address), as share does, so the page links /p/<CID> and can carry the render inline (default false: the page links the self-sealing link instead)."})),
             ("cid", sprop("CID of a program stored here, or of an example: the page carries the rights it was stored with.", &[("maxLength", json!(100)), ("pattern", json!(CID_PAT))])),
             ("example", sprop("Name of an example, from list_examples.", &[("maxLength", json!(64)), ("pattern", json!(NAME_PAT))])),
             ("audio", sprop("inline (the site's Opus render in the page, nothing loaded; default for a stored program) or engine (the live player from jsDelivr; default for a text).", &[("enum", json!(["inline", "engine"]))])),
@@ -450,7 +450,7 @@ impl Tools {
             };
             want_cid = cid.clone();
             let Some((t, _, meta)) = self.stored(&cid) else {
-                return Err(Fail::new(404, "not_found", format!("no program {cid} is stored here. Pass its text instead (artifact takes text), or share it signed in to store it.")));
+                return Err(Fail::new(404, "not_found", format!("no program {cid} is stored here. Pass its text instead (artifact takes text), or store it with share, from an account with a confirmed email address.")));
             };
             super::queue_gate(&t, &meta)?;
             let m = crate::compose::go_meta(&meta);
@@ -479,16 +479,14 @@ impl Tools {
         // store true: store the text first, as share does (signed in, the storage gate, share's limits)
         let (mut stored, mut rights) = (stored, rights);
         if store && !stored {
-            if c.uid.is_none() {
-                return Err(Fail::new(401, "auth_required", format!("store needs a signed-in caller (artifact stores nothing otherwise; leave store out for a page with the self-sealing link). {}", self.auth_help())));
-            }
+            let by = self.publisher(c)?;
             let lim = self.share.allow(&c.key).and_then(|_| self.ip_ceiling(&self.share_ip, c));
             if let Err(r) = lim {
                 return Err(Fail::from(crate::ApiError::new(429, "rate_limited", "too many programs stored; without store, artifact makes a page with the self-sealing link").retry(r)));
             }
             let meta = json!({"license": rights["license"], "visibility": "public", "source": "share"});
             let formatted = beatscript_serve::autoformat::autoformat(&text, self.max_prog);
-            let (prog, _) = crate::compose::put(&self.app, &self.eng, &c.ip, &formatted, meta)?;
+            let (prog, _) = crate::compose::put(&self.app, &self.eng, &by, &c.ip, &formatted, meta)?;
             if prog["cid"] != cid.as_str() {
                 return Err(Fail::new(500, "internal", "the program was stored under another CID; nothing is put in a page"));
             }
@@ -515,7 +513,7 @@ impl Tools {
         let opus = match (audio.as_deref(), stored) {
             (Some("engine"), _) => None,
             (Some("inline"), false) => {
-                audio_note = "audio inline needs a stored program (the render is of a stored CID); this text is not stored, so the page plays it with the engine. A stored program's cid gives inline audio; render stores a text, and so does share for a signed-in caller.".into();
+                audio_note = "audio inline needs a stored program (the render is of a stored CID); this text is not stored, so the page plays it with the engine. A stored program's cid gives inline audio; render and share store a text for an account with a confirmed email address.".into();
                 None
             }
             (_, false) => None,
@@ -550,7 +548,7 @@ impl Tools {
         if stored {
             sum["short_url"] = json!(short);
         } else {
-            sum["store_hint"] = json!(format!("Not stored on the site, so the page links the self-sealing link (link), never {short}, which would not answer. With store true and a signed-in caller, artifact stores the program publicly under its licence, as share does, and the page has the /p/<CID> link and inline audio."));
+            sum["store_hint"] = json!(format!("Not stored on the site, so the page links the self-sealing link (link), never {short}, which would not answer. With store true, from an account with a confirmed email address, artifact stores the program publicly under its licence, as share does, and the page has the /p/<CID> link and inline audio."));
         }
         if title_source == "default" {
             sum["title_hint"] = json!("The program has no `#! name:` and no title was given, so the page is called \"BeatScript\". The title argument names it (two to four words).");
@@ -573,6 +571,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("btw-mcp-artifact-{}-{:?}", std::process::id(), std::thread::current().id()));
         std::fs::remove_dir_all(&dir).ok();
         let app = crate::test_app(&dir);
+        crate::test_confirm(&app, "u-store");
         (Arc::new(Tools::new(&app)), dir)
     }
 
@@ -755,7 +754,7 @@ mod tests {
     fn a_stored_program_carries_its_render_inline() {
         let (t, dir) = tools();
         let text = "#! name: Inline check\ntempo 120\nsection groove 2 bars {\n  deck A: kick x ~ x ~ | hihat x*8\n}\narrange groove\n";
-        let (prog, _) = crate::compose::put(&t.app, &t.eng, "127.0.0.1", text, json!({"license": "CC-BY-4.0", "visibility": "public", "source": "put", "credits": ["a tester"]})).unwrap();
+        let (prog, _) = crate::compose::put(&t.app, &t.eng, &beatscript_serve::accounts::Publisher::operator(), "127.0.0.1", text, json!({"license": "CC-BY-4.0", "visibility": "public", "source": "put", "credits": ["a tester"]})).unwrap();
         let cid = prog["cid"].as_str().unwrap().to_string();
         let (sum, page) = call(&t, json!({"cid": cid})).unwrap();
         assert_eq!(sum["audio"], "inline", "{sum}");
@@ -800,6 +799,8 @@ mod tests {
         let text = "#! name: Store check\n#! license: CC-BY-4.0\ntempo 120\nsection groove 2 bars {\n  deck A: kick x ~ x ~ | snare ~ x ~ x\n}\narrange groove\n";
         let e = call(&t, json!({"text": text, "store": true})).err().expect("store needs a sign-in");
         assert_eq!(e.err.code, "auth_required");
+        let e = call_as(&t, Some("u-new"), json!({"text": text, "store": true})).err().expect("store needs a confirmed email");
+        assert_eq!(e.err.code, "confirm_email");
         let (sum, _) = call(&t, json!({"text": text})).unwrap();
         let cid = sum["cid"].as_str().unwrap().to_string();
         assert!(t.stored(&cid).is_none(), "nothing stored without store");

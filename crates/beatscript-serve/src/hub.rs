@@ -271,6 +271,12 @@ impl Hub {
         true
     }
 
+    /// Forget every device `owner` paired (the account is deleted): how many.
+    pub fn unpair_all(&self, owner: &str) -> usize {
+        let ids: Vec<String> = self.pair.lock().unwrap().owned(owner).into_iter().map(|d| d.id).collect();
+        ids.iter().filter(|id| self.unpair(id, owner, "the account was deleted")).count()
+    }
+
     fn verify_claim(&self, key: &[u8; 32], c: &Claim, kind: &str, sig: &[u8]) -> bool {
         if c.proto == PAIR_PROTO2 {
             return verify(key, &pair::claim_message2_kind(&self.site_id, &c.pair_id, &c.token, &c.key, &c.name, kind, c.ts), sig);

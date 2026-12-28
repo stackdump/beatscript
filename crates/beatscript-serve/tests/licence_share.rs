@@ -32,6 +32,7 @@ fn start() -> Server {
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();
     std::fs::create_dir_all(d.join("programs")).unwrap();
+    common::publisher(d);
     let (child, addr) = common::serve(|_| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", &d.join("log-rs").to_string_lossy(), "-public-url", "https://beatscript.app", "-docs", ""]), false);
     Server { child, addr, dir }
 }
@@ -39,7 +40,7 @@ fn start() -> Server {
 fn http(s: &Server, method: &str, path: &str, ctype: &str, body: &[u8]) -> (u16, Value) {
     let mut c = TcpStream::connect(&s.addr).unwrap();
     c.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
-    let req = format!("{method} {path} HTTP/1.1\r\nHost: beatscript.app\r\nConnection: close\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n\r\n", body.len());
+    let req = format!("{method} {path} HTTP/1.1\r\nHost: beatscript.app\r\nConnection: close\r\nAuthorization: {}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n\r\n", common::PUBLISHER_BEARER, body.len());
     c.write_all(req.as_bytes()).unwrap();
     c.write_all(body).unwrap();
     let mut raw = Vec::new();

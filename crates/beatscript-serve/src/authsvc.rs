@@ -8,6 +8,12 @@
 //! | `GET /api/auth/me` | `{"user":…}` or `{"user":null}` (a bad cookie is cleared) |
 //! | `POST /api/auth/token` | mints `btw_<43>` for the cookie's user (a token cannot mint one); at most 5 per user, the oldest dropped |
 //! | `DELETE /api/auth/token` | revokes every token of the caller (cookie or bearer) |
+//! | `GET /api/auth/email` | the cookie's own account: `{open, confirmed, address, pending, pending_expires}`, addresses masked |
+//! | `POST /api/auth/email` | `{email}`: attach it to the cookie's account and send its confirmation link; the answer is the same for every address |
+//! | `POST /api/auth/email/confirm` | `{token}`: the confirmation page's button. No sign-in: mail is often opened on another device |
+//! | `DELETE /api/auth/account` | deletes what the site keeps of the cookie's account: email, tokens, connected apps, paired devices, playlists, drafts and marks |
+//!
+//! The email routes are `beatscript_serve::accounts`: a confirmed address is what lets an account publish.
 //!
 //! Files (shared with the Go server, same shapes): `<data>/session.secret` (hex, 0600, made at start when missing,
 //! as `auth.LoadSecret`; `BEATSCRIPT_SESSION_SECRET` wins) and `<data>/tokens.json` (`[{hash,user,created}]`, SHA-256 of
@@ -646,6 +652,135 @@ impl AuthSvc {
     }
 }
 
+impl AuthSvc {
+    /// The cookie's account, for the routes that show or change the account itself (a token or a phone does not reach them), or the
+    /// answer to send.
+    fn own_account(&self, h: &HeaderMap) -> Result<User, Reply> {
+        if let Some(r) = self.refuse_cross_site(h) {
+            return Err(Reply::Raw(r));
+        }
+        self.cookie_user(h).ok_or_else(|| Reply::err(401, "auth_required", "sign in on the site (with the session cookie) first"))
+    }
+
+    /// Forget every pasted token of `uid`.
+    fn forget_tokens(&self, uid: &str) -> Result<(), String> {
+        let _g = self.tokens.lock().unwrap();
+        let mut recs = self.load_tokens()?;
+        let before = recs.len();
+        recs.retain(|t| t.user != uid);
+        if recs.len() == before {
+            return Ok(());
+        }
+        self.save_tokens(&recs).map_err(|e| e.to_string())
+    }
+}
+
+fn email_json(app: &AppState, uid: &str) -> Value {
+    let v = app.accounts.view(uid);
+    json!({
+        "open": app.accounts.closed().is_none(), "confirmed": v.confirmed, "address": v.address, "pending": v.pending,
+        "pending_expires": v.pending_expires.map(|t| rfc3339(UNIX_EPOCH + Duration::from_secs(t.max(0) as u64))),
+    })
+}
+
+/// One string field of a small JSON body.
+fn one_field(b: &[u8], k: &str) -> Result<String, Reply> {
+    match serde_json::from_slice::<Value>(b) {
+        Ok(v) if b.len() <= LOGIN_MAX_BODY => match v[k].as_str() {
+            Some(s) => Ok(s.to_string()),
+            None => Err(Reply::err(400, "bad_request", format!("send a JSON object with the string {k}"))),
+        },
+        _ => Err(Reply::err(400, "bad_request", format!("send a JSON object with the string {k}"))),
+    }
+}
+
+async fn email_get(a: &AuthSvc, app: &AppState, req: Request) -> Reply {
+    match a.own_account(req.headers()) {
+        Ok(u) => Reply::json(email_json(app, &u.id)),
+        Err(r) => r,
+    }
+}
+
+async fn email_post(a: &AuthSvc, app: &AppState, req: Request) -> Reply {
+    let ip = ip_of(&req);
+    let (parts, body) = req.into_parts();
+    let u = match a.own_account(&parts.headers) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let email = match one_field(&read_upto(body, LOGIN_MAX_BODY).await, "email") {
+        Ok(e) => e,
+        Err(r) => return r,
+    };
+    match app.accounts.ask(&u.id, &ip, &email) {
+        Err(e) => Reply::Raw(ApiError::from(e).response()),
+        Ok(letter) => {
+            // sent after the answer, so neither its time nor its text says whether a message went out
+            if let Some(l) = letter {
+                let (acc, uid) = (app.accounts.clone(), u.id.clone());
+                tokio::task::spawn_blocking(move || acc.send(&l, &uid));
+            }
+            Reply::json(email_json(app, &u.id))
+        }
+    }
+}
+
+async fn email_confirm(a: &AuthSvc, app: &AppState, req: Request) -> Reply {
+    let ip = ip_of(&req);
+    let (parts, body) = req.into_parts();
+    if let Some(r) = a.refuse_cross_site(&parts.headers) {
+        return Reply::Raw(r);
+    }
+    let token = match one_field(&read_upto(body, LOGIN_MAX_BODY).await, "token") {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    match app.accounts.confirm(&ip, &token) {
+        Ok(()) => Reply::json(json!({"confirmed": true})),
+        Err(e) => Reply::Raw(ApiError::from(e).response()),
+    }
+}
+
+/// Everything the site keeps by account. Stored programs stay: they do not say whose they are. Each step can be run again, so a
+/// failure is answered as one and the person asks once more.
+async fn account_delete(a: &Arc<AuthSvc>, app: &AppState, req: Request) -> Reply {
+    let u = match a.own_account(req.headers()) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let (a2, app2, uid) = (a.clone(), app.clone(), u.id.clone());
+    let failed = tokio::task::spawn_blocking(move || {
+        let mut failed: Vec<&str> = Vec::new();
+        if app2.accounts.delete(&uid).is_err() {
+            failed.push("the email address");
+        }
+        if a2.forget_tokens(&uid).is_err() {
+            failed.push("the tokens");
+        }
+        if let Some(o) = crate::oauth::get() {
+            o.revoke_user(&uid);
+        }
+        if let Some(h) = app2.hub.get() {
+            h.unpair_all(&uid);
+        }
+        if let Some(p) = app2.playlists.get() {
+            if p.store.delete(&uid).is_err() {
+                failed.push("the playlists");
+            }
+            if p.listen.delete(&uid).is_err() {
+                failed.push("the drafts and marks");
+            }
+        }
+        failed
+    })
+    .await
+    .unwrap_or_else(|_| vec!["everything"]);
+    if !failed.is_empty() {
+        return Reply::err(500, "internal", format!("could not delete {}; try again", failed.join(", ")));
+    }
+    Reply::Json(json!({"deleted": true}), vec![a.clear_cookie()])
+}
+
 /// What a handler answers: Go's `writeJSON` (no-store, the JSON, any cookies), or an answer made already (an error).
 pub enum Reply {
     Json(Value, Vec<HeaderValue>),
@@ -761,6 +896,10 @@ async fn h_route(State(st): State<St>, req: Request) -> Response<Body> {
         "/api/auth/me" if get => h_me(State(st), req).await,
         "/api/auth/token" if post => h_token_create(State(st), req).await,
         "/api/auth/token" if req.method() == Method::DELETE => h_token_revoke(State(st), req).await,
+        "/api/auth/email" if get => email_get(&st.0, &st.1, req).await.response(),
+        "/api/auth/email" if post => email_post(&st.0, &st.1, req).await.response(),
+        "/api/auth/email/confirm" if post => email_confirm(&st.0, &st.1, req).await.response(),
+        "/api/auth/account" if req.method() == Method::DELETE => account_delete(&st.0, &st.1, req).await.response(),
         _ => other(&st.1, &req),
     }
 }
@@ -769,7 +908,7 @@ pub fn routes(app: &AppState) -> Router {
     let svc = Arc::new(AuthSvc::new(app));
     let _ = app.authsvc.set(svc.clone());
     let mut r = Router::new();
-    for p in ["/api/auth/challenge", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/token"] {
+    for p in ["/api/auth/challenge", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/token", "/api/auth/email", "/api/auth/email/confirm", "/api/auth/account"] {
         r = r.route(p, any(h_route));
     }
     r.with_state((svc, app.clone()))

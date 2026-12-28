@@ -256,7 +256,7 @@ fn a_call_and_its_cid_count_who_draws_on_them() {
 fn renamed_family() -> (Fam, String, String) {
     let f = family();
     let (_, root_text) = canon(ROOT);
-    let (twin, _) = crate::gate::write_twin(f._d.path(), &f.root, &root_text, &json!({"license": "CC0-1.0", "visibility": "public", "name": "night bus"}), "2026-11-22T00:00:00Z", |v| v.to_string()).unwrap();
+    let (twin, _) = crate::gate::write_twin(&crate::accounts::Publisher::operator(), f._d.path(), &f.root, &root_text, &json!({"license": "CC0-1.0", "visibility": "public", "name": "night bus"}), "2026-11-22T00:00:00Z", |v| v.to_string()).unwrap();
     let twin_fork = put(f._d.path(), &format!("#! beatscript 2\n{}", FAST.replace("126", "130")), json!({"visibility": "public", "forked_from": twin}));
     f.l.refresh(true);
     (f, twin, twin_fork)
@@ -357,7 +357,7 @@ fn a_save_keeps_the_from_lines_and_the_source_counts_the_vendoring() {
     let text = format!("#! name: vendored\n# from: {line}\n# from: a comment that pins nothing\n{UP}# from: {line}\n");
     let a = crate::gate::admit(&text, "", "").unwrap();
     assert_eq!(a.based_on(), [line.clone()]);
-    assert!(crate::gate::write_program(p, &a, json!({"license": "CC0-1.0", "visibility": "public", "name": "vendored"}), |v| v.to_string()).unwrap().is_some());
+    assert!(crate::gate::write_program(&crate::accounts::Publisher::operator(), p, &a, json!({"license": "CC0-1.0", "visibility": "public", "name": "vendored"}), |v| v.to_string()).unwrap().is_some());
     let file: Value = serde_json::from_slice(&std::fs::read(p.join(format!("{}.json", a.cid()))).unwrap()).unwrap();
     assert_eq!(file["meta"]["based_on"], json!([line]));
     assert!(!file["text"].as_str().unwrap().contains('#'), "the stored text is canonical: {file}");
@@ -372,7 +372,7 @@ fn a_save_keeps_the_from_lines_and_the_source_counts_the_vendoring() {
     // the same notes saved again with no lines: first write wins, the kept lines stay
     let again = crate::gate::admit(UP, "", "").unwrap();
     assert_eq!(again.cid(), a.cid());
-    assert!(crate::gate::write_program(p, &again, json!({}), |v| v.to_string()).unwrap().is_none());
+    assert!(crate::gate::write_program(&crate::accounts::Publisher::operator(), p, &again, json!({}), |v| v.to_string()).unwrap().is_none());
     let file: Value = serde_json::from_slice(&std::fs::read(p.join(format!("{}.json", a.cid()))).unwrap()).unwrap();
     assert_eq!(file["meta"]["based_on"], json!([line]));
 }
@@ -398,10 +398,10 @@ fn a_line_counts_only_for_its_pin() {
     let other = put(p, FAST, json!({"visibility": "public"}));
     let forged = crate::gate::admit(&format!("# from: {victim} -> {other}\n# from: {victim}.drop -> {other}\n{UP}"), "", "").unwrap();
     assert!(forged.based_on().is_empty(), "{:?}", forged.based_on());
-    crate::gate::write_program(p, &forged, json!({}), |v| v.to_string()).unwrap();
+    crate::gate::write_program(&crate::accounts::Publisher::operator(), p, &forged, json!({}), |v| v.to_string()).unwrap();
     let expanded = crate::gate::admit(&format!("# from {other}.drop\n{FAST2}"), "", "").unwrap();
     assert_eq!(expanded.based_on(), [format!("{other}.drop -> {other}")]);
-    crate::gate::write_program(p, &expanded, json!({}), |v| v.to_string()).unwrap();
+    crate::gate::write_program(&crate::accounts::Publisher::operator(), p, &expanded, json!({}), |v| v.to_string()).unwrap();
     let l = Lineage::new(p, Vec::new());
     l.refresh(true);
     assert_eq!(l.curation(&victim), Curation::default());
@@ -492,7 +492,7 @@ const PROMPT: &str = "ace prompt=\"dusty breakbeat, warm rhodes\" model=ace-step
 /// Store `text` the way every write path does: through the gate (which keeps its lineage lines in `meta.lineage`).
 fn store(dir: &Path, text: &str, meta: Value) -> String {
     let a = crate::gate::admit(text, "", "").unwrap_or_else(|r| panic!("{text}: {r}"));
-    crate::gate::write_program(dir, &a, meta, |v| v.to_string()).unwrap();
+    crate::gate::write_program(&crate::accounts::Publisher::operator(), dir, &a, meta, |v| v.to_string()).unwrap();
     a.cid().to_string()
 }
 
@@ -523,7 +523,7 @@ fn cross() -> Cross {
     let leaf2_text = format!("#! beatscript 2\n#! root: {PROMPT}\n#! root: {bs_root}\n#! from: {leaf} kind=fork\n#! from: {secret} kind=cut\n#! variety: night\n{FAST2}");
     // (a program grown from a private one is not shared any more: its licence is unknown, Dec 9. One stored before that is
     // written here as data, as it would be in the store, with the lineage its text says)
-    assert_eq!(crate::gate::write_program(p, &crate::gate::admit(&leaf2_text, "", "").unwrap(), json!({}), |v| v.to_string()).map_err(|e| crate::gate::refusal_in(&e).map(|r| r.code)).unwrap_err(), Some(crate::gate::NOT_FOR_DISTRIBUTION));
+    assert_eq!(crate::gate::write_program(&crate::accounts::Publisher::operator(), p, &crate::gate::admit(&leaf2_text, "", "").unwrap(), json!({}), |v| v.to_string()).map_err(|e| crate::gate::refusal_in(&e).map(|r| r.code)).unwrap_err(), Some(crate::gate::NOT_FOR_DISTRIBUTION));
     let leaf2 = put(p, &leaf2_text, json!({"name": "night market 2", "lineage": crate::lineage::origins::Origins::of_text(&leaf2_text).to_meta()}));
     let l = Lineage::new(p, Vec::new());
     Cross { _d: d, l, bs_root, other, leaf, secret, leaf2 }
@@ -547,7 +547,7 @@ fn the_gate_keeps_the_lineage_the_text_says_and_no_other() {
     // a caller's own lineage is never kept: a text with none stores none
     let d = tempfile::tempdir().unwrap();
     let a = crate::gate::admit(ROOT, "", "").unwrap();
-    crate::gate::write_program(d.path(), &a, json!({"lineage": {"roots": [{"origin": "beatscript", "id": c.other}]}}), |v| v.to_string()).unwrap();
+    crate::gate::write_program(&crate::accounts::Publisher::operator(), d.path(), &a, json!({"lineage": {"roots": [{"origin": "beatscript", "id": c.other}]}}), |v| v.to_string()).unwrap();
     let f: Value = serde_json::from_slice(&std::fs::read(d.path().join(format!("{}.json", a.cid()))).unwrap()).unwrap();
     assert!(f["meta"].get("lineage").is_none(), "{f}");
     // and a malformed lineage line is the checker's error: the gate refuses the text

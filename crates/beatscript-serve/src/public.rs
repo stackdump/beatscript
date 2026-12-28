@@ -968,6 +968,11 @@ async fn put_program(State(st): St, req: Request) -> Response<Body> {
         return ApiError::new(400, "bad_request", format!("{} is not a CID", crate::site::go_quote(&cid))).response();
     }
     let ip = st.ip(&req);
+    // who is asking first: nothing is stored without an account with a confirmed email
+    let by = match st.app.publisher_for(req.method(), req.uri().path(), req.headers()) {
+        Ok(b) => b,
+        Err(e) => return e.response(),
+    };
     // the limit is on distinct work: refused before the body is even read
     let (ok, retry) = st.app.put_ip.lock().unwrap().allow(&ip);
     if let Err(r) = limited(ok, retry, "upload") {
@@ -1024,11 +1029,11 @@ async fn put_program(State(st): St, req: Request) -> Response<Body> {
     // a recipe's expansion is stored beside it (compose::expansion_beside, under the checker's budget): the answer says what
     // became of it
     let expansion = |meta: Value| {
-        let (ps, cid, canonical, ip, rep) = (st.clone(), cid.clone(), canonical.clone(), ip.clone(), rep.clone());
+        let (by, ps, cid, canonical, ip, rep) = (by.clone(), st.clone(), cid.clone(), canonical.clone(), ip.clone(), rep.clone());
         async move {
             let p2 = ps.clone();
             let eng = crate::compose::engine::Engine::over(Some(ps.checker.clone()));
-            let x = tokio::task::spawn_blocking(move || crate::compose::expansion_beside(&p2.app, &eng, &ip, &cid, &canonical, &meta, &rep)).await.ok().flatten();
+            let x = tokio::task::spawn_blocking(move || crate::compose::expansion_beside(&p2.app, &eng, &by, &ip, &cid, &canonical, &meta, &rep)).await.ok().flatten();
             if let Some(o) = &x {
                 ps.store_total.fetch_add(o.bytes as i64, Ordering::Relaxed);
             }
@@ -1070,7 +1075,7 @@ async fn put_program(State(st): St, req: Request) -> Response<Body> {
     if let Some(o) = x.as_ref().filter(|o| o.stored) {
         meta["expands_to"] = json!(o.cid);
     }
-    match st.app.store.put_new(&cid, &text, meta.clone(), go_encode) {
+    match st.app.store.put_new(&by, &cid, &text, meta.clone(), go_encode) {
         Ok(Some(n)) => {
             st.store_total.fetch_add(n as i64, Ordering::Relaxed);
             reply(201, true, meta, x)
@@ -1112,9 +1117,11 @@ async fn check(State(st): St, req: Request) -> Response<Body> {
 }
 
 /// `POST /api/generate`: the seeded generator (no sign-in, no model). JSON `{genre, bpm, key, length, seed}`, every
-/// field optional. Rate-limited as an upload (it stores the program, public CC0, source "generate").
+/// field optional. Rate-limited as an upload: it stores the program (public CC0, source "generate") for an account with a
+/// confirmed email, and for anyone else answers the text, its CID and a self-contained link, storing nothing.
 async fn generate(State(st): St, req: Request) -> Response<Body> {
     let ip = st.ip(&req);
+    let by = st.app.publisher_for(req.method(), req.uri().path(), req.headers());
     let (ok, retry) = st.app.put_ip.lock().unwrap().allow(&ip);
     if let Err(r) = limited(ok, retry, "generate") {
         return r;
@@ -1155,7 +1162,7 @@ async fn generate(State(st): St, req: Request) -> Response<Body> {
     }
     let (app, public) = (st.app.clone(), st.public_url.clone());
     let eng = crate::compose::engine::Engine::over(app.checker.get().cloned());
-    let r = tokio::task::spawn_blocking(move || crate::mcp::tools::generate_and_store(&app, &eng, &public, &ip, &ask)).await;
+    let r = tokio::task::spawn_blocking(move || crate::mcp::tools::generate_and_store(&app, &eng, &by, &public, &ip, &ask)).await;
     match r {
         Ok(Ok(out)) => json_resp(200, &out),
         Ok(Err(e)) => e.response(false),

@@ -767,6 +767,7 @@ class Radio {
    */
   async startRender(cid, text) {
     if (this.rendering && this.rendering.has(cid)) return;
+    if (text && this.noStore) return; // the engine plays it
     this.rendering = this.rendering || new Set();
     this.rendering.add(cid);
     this.tracker.mark(cid, { state: 'queued', mine: true });
@@ -788,6 +789,8 @@ class Radio {
     } catch (e) {
       // a 429 (busy) is not a failure: it stays queued and is asked again later
       if (e && e.status === 429) this.tracker.mark(cid, { state: 'none', mine: false });
+      // a station's track is stored to be rendered, and that needs an account with a confirmed email: without one the engine plays
+      else if (text && e && (e.status === 401 || e.status === 403)) { this.noStore = true; this.tracker.mark(cid, { state: 'none', mine: false }); }
       else this.tracker.mark(cid, { state: 'failed', mine: false, error: String((e && e.message) || e) });
     } finally {
       this.rendering.delete(cid);

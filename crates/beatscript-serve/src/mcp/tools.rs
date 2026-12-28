@@ -16,6 +16,7 @@ use serde_json::{json, Map, Value};
 use super::hubapi::{EmptyHub, HubApi, QueueItem, QueueOp, SessionEvent};
 use super::limiter::Limiter;
 use super::text::{self, fill};
+use beatscript_serve::accounts::Publisher;
 use crate::compose::engine::{Engine, Rep};
 use crate::compose::gojson::{self, sorted};
 
@@ -43,6 +44,17 @@ pub fn token_user(app: &crate::AppState, tok: &str) -> Option<String> {
         return crate::oauth::get().and_then(|o| o.access_user(tok));
     }
     app.authsvc.get().and_then(|a| a.verify.user_from_token(tok))
+}
+
+/// Whether a `tools/call` (its params) needs an account: a tool of [`auth_tool`], or a call that stores a program (`render` and
+/// `record` with text, `artifact` and `embed` with store). `share` and `generate` answer without one, and store nothing.
+pub fn needs_account(params: &Value) -> bool {
+    let a = &params["arguments"];
+    match params["name"].as_str().unwrap_or("") {
+        "render" | "record" => a["text"].as_str().is_some_and(|t| !t.trim().is_empty()),
+        "artifact" | "embed" => a["store"] == true,
+        n => auth_tool(n),
+    }
 }
 
 pub fn auth_tool(n: &str) -> bool {
@@ -497,9 +509,9 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
         );
         let device = sprop("Id of one of your paired phones (djrust on Android), from the devices tool. Targets that phone alone; not with session.", &[("maxLength", json!(64)), ("pattern", json!(ID_PAT))]);
         let play = json!({"type": "boolean", "description": "Start playing too (default false: load it and leave it stopped, or leave a playing tab as it is)."});
-        let cid_stored = sprop("CID of a program already stored (for instance the cid render or a signed-in share returned).", &[("maxLength", json!(100)), ("pattern", json!(CID_PAT))]);
+        let cid_stored = sprop("CID of a program already stored (for instance one that render or share stored).", &[("maxLength", json!(100)), ("pattern", json!(CID_PAT))]);
         let example = sprop("Name of an example, from list_examples.", &[("maxLength", json!(64)), ("pattern", json!(NAME_PAT))]);
-        let stored_text = sprop("The program text. It must pass check; it is stored publicly (CC0-1.0).", &[("maxLength", mpv.clone())]);
+        let stored_text = sprop("The program text. It must pass check; it is stored publicly (CC0-1.0), for a signed-in account with a confirmed email address.", &[("maxLength", mpv.clone())]);
         let (qi, qa, qid, qauto, qw) = queue;
         let queue_items = json!({
             "type": "array", "maxItems": qa,
@@ -621,7 +633,7 @@ pub fn tool_list(public: &str, max_prog: usize, check_per_min: usize, render_per
                 fill(text::LOAD_DESC, &[p]),
                 [false, true, true, false],
                 vec![
-                    ("cid", sprop("CID of a program the site has stored (render and a signed-in share store theirs) or of an example.", &[("maxLength", json!(100)), ("pattern", json!(CID_PAT))])),
+                    ("cid", sprop("CID of a program the site has stored (render and share store theirs for an account with a confirmed email address) or of an example.", &[("maxLength", json!(100)), ("pattern", json!(CID_PAT))])),
                     ("example", sprop("Name of an example, from list_examples.", &[("maxLength", json!(64)), ("pattern", json!(NAME_PAT))])),
                     ("url", sprop(&format!("A share link: {p}/#<CID>.<packed>, a /c/ link, or a short /p/<CID> link (one made on an older host opens too) (the program must be stored here)."), &[("maxLength", json!(32768))])),
                     ("play", play.clone()),
@@ -1257,6 +1269,15 @@ impl Tools {
         self.harvest.record(r.cid(), &pairs, now)
     }
 
+    /// The proof that `c` may store a program, or the refusal: `auth_required` signed out, `confirm_email` (with its link) with no
+    /// confirmed address. Every tool that stores asks this first.
+    fn publisher(&self, c: &Caller) -> Result<Publisher, Fail> {
+        if c.uid.is_none() {
+            return Err(Fail::new(401, "auth_required", format!("storing a program on the site needs a signed-in account with a confirmed email address. Nothing was stored. {}", self.auth_help())));
+        }
+        self.app.accounts.publisher(c.uid.as_deref()).map_err(|r| crate::ApiError::from(r).into())
+    }
+
     /// [`Tools::harvest_raw`] as the answer's `lexicon` field.
     fn harvest(&self, text: &str, rep: Option<&Value>) -> Value {
         self.harvest_raw(text, rep).json()
@@ -1390,8 +1411,9 @@ impl Tools {
         Ok(v)
     }
 
-    /// The seeded generator (beatscript_api::generate): no model, no sign-in. The program is stored like a share's (public,
-    /// CC0, source "generate", its seed in the meta) and comes back with its render and share links.
+    /// The seeded generator (beatscript_api::generate): no model, no sign-in. For an account with a confirmed email the program is
+    /// stored like a share's (public, CC0, source "generate", its seed in the meta) and comes back with its render and share
+    /// links; for anyone else it comes back with a self-contained link, and nothing is stored.
     fn generate_tool(&self, c: &Caller, a: Args) -> R {
         a.only(&["genre", "bpm", "key", "length", "seed", "seeds", "generator", "part", "section", "ending"])?;
         let one_seed = |v: &Value, what: &str| match v {
@@ -1423,8 +1445,8 @@ impl Tools {
         }
         let Some(seeds) = a.present("seeds") else {
             self.limit_cpu(c)?;
-            let mut v = generate_and_store(&self.app, &self.eng, &self.public, &c.ip, &ask)?;
-            v["lexicon"] = self.harvest(v["text"].as_str().unwrap_or(""), None);
+            let mut v = generate_and_store(&self.app, &self.eng, &self.app.accounts.publisher(c.uid.as_deref()).map_err(crate::ApiError::from), &self.public, &c.ip, &ask)?;
+            v["lexicon"] = if v["stored"] == true { self.harvest(v["text"].as_str().unwrap_or(""), None) } else { nothing_harvested() };
             return Ok(v);
         };
         // many seeds: a summary each, every program stored as one generate stores it, nothing else
@@ -1451,13 +1473,14 @@ impl Tools {
         for _ in &list {
             self.limit_cpu(c)?;
         }
+        let by = self.app.accounts.publisher(c.uid.as_deref()).map_err(crate::ApiError::from);
         let mut out = Vec::new();
         let mut lexicon = beatscript_serve::diagnostics::Recorded::default();
         for s in list {
             let one = GenAsk { req: beatscript_api::GenRequest { seed: s, ..ask.req.clone() }, ..ask.clone() };
-            let sum = generate_summary(&self.app, &self.eng, &self.public, &c.ip, &one);
-            // its words are recorded as one generate's are, from the text the site now stores
-            if let Some((t, ..)) = sum["cid"].as_str().and_then(|cid| self.stored(cid)) {
+            let sum = generate_summary(&self.app, &self.eng, &by, &self.public, &c.ip, &one);
+            // its words are recorded as one generate's are, from the text this call stored
+            if let Some((t, ..)) = sum["cid"].as_str().filter(|_| sum["stored"] == true).and_then(|cid| self.stored(cid)) {
                 let r = self.harvest_raw(&t, None);
                 lexicon.harvested += r.harvested;
                 lexicon.new += r.new;
@@ -1465,7 +1488,7 @@ impl Tools {
             out.push(sum);
         }
         let gen = format!("{}@{}", beatscript_api::generate::GENERATOR, ask.version);
-        Ok(json!({"generator": gen, "count": out.len(), "programs": out, "license": "CC0-1.0", "lexicon": lexicon.json(), "note": "One summary a seed, in order; each program is stored as generate stores it (url, render_url). generate with one seed answers its text and each part's let."}))
+        Ok(json!({"generator": gen, "count": out.len(), "programs": out, "license": "CC0-1.0", "lexicon": lexicon.json(), "note": "One summary a seed, in order; stored says whether the site keeps it (url and render_url are null when it does not). generate with one seed answers its text and each part's let."}))
     }
 
     // ---------- eval, load, stop, get ----------
@@ -1525,7 +1548,7 @@ impl Tools {
             match self.stored(&cid) {
                 // the program as it was written (its header lines and comments, the same CID) when its file keeps it
                 Some((t, src, m)) => (self.app.store.formatted(&cid).unwrap_or(t), src, Some(m)),
-                None => return Err(Fail::new(404, "not_found", format!("no stored program has CID {cid}. Programs are stored by render and by share when signed in; for any other program pass its text to eval, or a share link as url."))),
+                None => return Err(Fail::new(404, "not_found", format!("no stored program has CID {cid}. render and share store a program for an account with a confirmed email address; for any other program pass its text to eval, or a share link as url."))),
             }
         } else if !example.is_empty() {
             if !name_ok(&example) {
@@ -1831,18 +1854,33 @@ impl Tools {
             out["expanded_cid"] = json!(x);
             out["expanded_url"] = Value::Null;
         }
+        let here = rep["cid"].as_str().is_some_and(|x| self.stored(x).is_some());
         let none = |out: &mut Value, note: String| {
             out["short_url"] = Value::Null;
             out["short_social_url"] = Value::Null;
             out["embed_url"] = Value::Null;
             out["stored"] = json!(false);
+            // the social page and its JSON-LD are pages of this site: there are none for a program it does not store
+            if !here {
+                out["social_url"] = Value::Null;
+                out["jsonld_url"] = Value::Null;
+                out["note"] = json!("url is the self-sealing link: the program is in the link itself, and opening it checks the CID.");
+            }
             out["short_note"] = json!(note);
         };
-        if c.uid.is_none() {
-            out["lexicon"] = self.harvest(&text, Some(&chk));
-            none(&mut out, format!("No short (CID-only) link: that needs a signed-in call, because the program is stored on the site. {}", self.auth_help()));
-            return Ok(sorted(out));
-        }
+        let by = match self.publisher(c) {
+            Ok(b) => b,
+            Err(_) if c.uid.is_none() => {
+                out["lexicon"] = nothing_harvested();
+                none(&mut out, format!("Nothing was stored. A short (CID-only) link needs a signed-in account with a confirmed email address, because the program is stored on the site. {}", self.auth_help()));
+                return Ok(sorted(out));
+            }
+            // the link the call can still have goes with the refusal
+            Err(mut e) => {
+                e.details = Some(json!({"url": out["url"], "cid": out["cid"], "stored": false}));
+                return Err(e);
+            }
+        };
         let lim = self.share.allow(&c.key).and_then(|_| self.ip_ceiling(&self.share_ip, c));
         if let Err(r) = lim {
             return Err(Fail::from(crate::ApiError::new(429, "rate_limited", "too many programs stored by share; the self-sealing link above still works").retry(r)));
@@ -1850,7 +1888,7 @@ impl Tools {
         // what is stored is the canonical text (its CID is of that text); it is handed over with the formatted one, whose
         // `#! name:` header names it
         let formatted = beatscript_serve::autoformat::autoformat(&text, self.max_prog);
-        match compose::put(&self.app, &self.eng, &c.ip, &formatted, meta) {
+        match compose::put(&self.app, &self.eng, &by, &c.ip, &formatted, meta) {
             Ok((prog, _)) if prog["cid"] == rep["cid"] => {
                 let cid = prog["cid"].as_str().unwrap_or("");
                 out["short_url"] = json!(format!("{}/p/{cid}", self.public));
@@ -1875,8 +1913,8 @@ impl Tools {
             Ok(_) => none(&mut out, "the program could not be stored. The self-sealing link above still works.".into()),
             Err(e) => none(&mut out, format!("{}. The self-sealing link above still works.", e.err.message)),
         }
-        // after the store: words are recorded from a program the site has, and only then
-        out["lexicon"] = self.harvest(&text, Some(&chk));
+        // after the store: words are recorded from a program this call stored (or found stored), and only then
+        out["lexicon"] = if out["stored"] == true { self.harvest(&text, Some(&chk)) } else { nothing_harvested() };
         Ok(sorted(out))
     }
 
@@ -1902,7 +1940,7 @@ impl Tools {
 
     fn open_stored(&self, c: &Caller, cid: &str) -> R {
         let Some((text, src, meta)) = self.stored(cid) else {
-            return Err(Fail::new(404, "not_found", format!("no program {cid} is stored here. A CID alone names a program but does not carry it: open the self-sealing link (#<CID>.<packed>) instead, or share the program signed in to store it.")));
+            return Err(Fail::new(404, "not_found", format!("no program {cid} is stored here. A CID alone names a program but does not carry it: open the self-sealing link (#<CID>.<packed>) instead, or store the program with share, from an account with a confirmed email address.")));
         };
         self.limit_cpu(c)?;
         let chk = self.eng.check(&c.ip, &text)?;
@@ -1921,7 +1959,7 @@ impl Tools {
 
     fn render_tool(&self, c: &Caller, a: Args) -> R {
         a.only(&["text", "cid", "example", "format"])?;
-        let mut text = a.str("text", self.max_prog)?.unwrap_or_default();
+        let text = a.str("text", self.max_prog)?.unwrap_or_default();
         let mut cid = a.str("cid", 100)?.unwrap_or_default();
         let example = a.str("example", 64)?.unwrap_or_default();
         let n = [!text.trim().is_empty(), !cid.is_empty(), !example.is_empty()].iter().filter(|b| **b).count();
@@ -1940,20 +1978,19 @@ impl Tools {
             if !is_cid(&cid) {
                 return Err(bad("argument \"cid\" is not a CID (it starts with z)"));
             }
-            let Some((t, ..)) = self.stored(&cid) else {
-                return Err(Fail::new(404, "not_found", format!("no stored program has CID {cid}. Pass its text as `text` and render stores it.")));
-            };
-            lexicon = self.harvest(&t, None);
-        } else {
-            let mut source = "put";
-            if !example.is_empty() {
-                if !name_ok(&example) {
-                    return Err(bad("argument \"example\" is an example name, as list_examples gives"));
-                }
-                let Some(t) = self.example_text(&example) else { return Err(Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names", q(&example)))) };
-                text = t;
-                source = "example";
+            if self.stored(&cid).is_none() {
+                return Err(Fail::new(404, "not_found", format!("no stored program has CID {cid}. Pass its text as `text`: render stores it, for a signed-in account with a confirmed email address.")));
             }
+            lexicon = nothing_harvested();
+        } else if !example.is_empty() {
+            if !name_ok(&example) {
+                return Err(bad("argument \"example\" is an example name, as list_examples gives"));
+            }
+            // an example is served by its CID as it is: nothing is stored
+            cid = self.example_cid(&example).ok_or_else(|| Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names", q(&example))))?;
+            lexicon = nothing_harvested();
+        } else {
+            let by = self.publisher(c)?;
             let rep = self.check_program(c, &text)?;
             if !Rep(&rep).ok() {
                 return Err(needs_fixing(&rep, "it cannot be rendered"));
@@ -1965,7 +2002,7 @@ impl Tools {
             if let Err(r) = lim {
                 return Err(Fail::from(crate::ApiError::new(429, "rate_limited", "too many programs submitted for rendering").retry(r)));
             }
-            let (prog, _) = compose::put(&self.app, &self.eng, &c.ip, &text, json!({"license": "CC0-1.0", "visibility": "public", "source": source}))?;
+            let (prog, _) = compose::put(&self.app, &self.eng, &by, &c.ip, &text, json!({"license": "CC0-1.0", "visibility": "public", "source": "put"}))?;
             cid = prog["cid"].as_str().unwrap_or("").to_string();
             if cid.is_empty() {
                 return Err(Fail::new(500, "internal", "the store answered nothing"));
@@ -2229,7 +2266,7 @@ impl Tools {
                 return Err(bad("argument \"cid\" is not a CID (it starts with z)"));
             }
             let Some((text, src, meta)) = self.stored(&cid) else {
-                return Err(Fail::new(404, "not_found", format!("no stored program has CID {cid}. The queue plays only programs that exist: store one first (render, or share signed in), then queue its CID.")));
+                return Err(Fail::new(404, "not_found", format!("no stored program has CID {cid}. The queue plays only programs that exist: store one first (render or share, from an account with a confirmed email address), then queue its CID, or queue a share link.")));
             };
             queue_gate(&text, &meta)?;
             it.cid = cid.clone();
@@ -2477,6 +2514,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("btw-tools-load-named-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let app = crate::test_app(&dir);
+        crate::test_confirm(&app, "u-test");
         let mut t = Tools::new(&app);
         let hub = Arc::new(Keeps::default());
         t.set_hub(hub.clone());
@@ -2510,6 +2548,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("btw-tools-queue-link-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let app = crate::test_app(&dir);
+        crate::test_confirm(&app, "u-test");
         let mut t = Tools::new(&app);
         t.set_hub(Arc::new(Keeps::default()));
         let named = "#! beatscript 2\n#! name: Queued Link\n# a note kept with the program\ntempo 128\n\ndeck A: kick e(4, 16)  # four on the floor\n";
@@ -2560,6 +2599,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("btw-tools-queue-list-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let app = crate::test_app(&dir);
+        crate::test_confirm(&app, "u-test");
         let mut t = Tools::new(&app);
         let hub = Arc::new(Ops::default());
         t.set_hub(hub.clone());
@@ -2611,6 +2651,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("btw-tools-harvest-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let app = crate::test_app(&dir);
+        crate::test_confirm(&app, "u-test");
         crate::ontology::install_genres();
         let mut t = Tools::new(&app);
         t.set_hub(Arc::new(TakesAll));
@@ -2634,9 +2675,12 @@ mod tests {
         let render = answer(&t, "render", json!({"text": prog}));
         assert_eq!(render["cid"], json!(cid));
         assert_eq!(lex(&render), (Some(1), Some(1)), "{render}");
-        for (name, args) in [("render", json!({"cid": cid})), ("record", json!({"cid": cid})), ("share", json!({"text": prog}))] {
-            let v = answer(&t, name, args);
-            assert_eq!(lex(&v), (Some(1), Some(0)), "{name}: {v}");
+        let v = answer(&t, "share", json!({"text": prog}));
+        assert_eq!(lex(&v), (Some(1), Some(0)), "{v}");
+        // a stored program by its CID: this call stores nothing, so it records nothing
+        for name in ["render", "record"] {
+            let v = answer(&t, name, json!({"cid": cid}));
+            assert_eq!(lex(&v), (Some(0), Some(0)), "{name}: {v}");
         }
         for (name, args) in [("load", json!({"cid": cid})), ("queue", json!({"action": "add", "items": [{"cid": cid}]}))] {
             assert!(answer(&t, name, args).get("lexicon").is_none(), "{name}");
@@ -2668,7 +2712,9 @@ mod tests {
     fn a_word_is_recorded_only_from_a_program_the_site_stores() {
         let dir = std::env::temp_dir().join(format!("btw-tools-harvest-stored-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
-        let t = Tools::new(&crate::test_app(&dir));
+        let app = crate::test_app(&dir);
+        crate::test_confirm(&app, "u-test");
+        let t = Tools::new(&app);
         let prog = |word: &str| format!("tempo 120\nkey am\ndeck B: melody c4 e4 g4 e4 | harmony chord(am)\ndeck B: sing \"{word}=/z oh r b l ae k s/ on the road\" on melody\n");
         let path = dir.join("diagnostics").join(beatscript_serve::diagnostics::FILE);
         let file = || std::fs::read_to_string(&path).unwrap();
@@ -2694,9 +2740,9 @@ mod tests {
         assert_eq!(lex(&v), (Some(1), Some(1)), "{v}");
         let after = file();
         assert!(after.contains("zorblax") && after.len() > before.len());
-        // the program is on the site now, so an unsigned share of it counts the word again and adds nothing
+        // the program is on the site now: an unsigned share of it stores nothing, and still records nothing
         let v = unsigned(&text);
-        assert_eq!((&v["stored"], lex(&v)), (&json!(false), (Some(1), Some(0))), "{v}");
+        assert_eq!((&v["stored"], lex(&v)), (&json!(false), (Some(0), Some(0))), "{v}");
         assert_eq!(file(), after);
         // another word, never stored, stays out
         assert_eq!(lex(&unsigned(&prog("quexlo"))), (Some(0), Some(0)));
@@ -2732,6 +2778,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("btw-tools-hints-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let app = crate::test_app(&dir);
+        crate::test_confirm(&app, "u-test");
         crate::ontology::install_genres();
         let mut t = Tools::new(&app);
         t.set_hub(Arc::new(TakesAll));
@@ -3066,11 +3113,26 @@ fn part_json(p: &beatscript_api::generate::GenPart, with_let: bool) -> Value {
     o
 }
 
+/// A generated program that this caller does not store: the text and its link are the answer.
+fn not_stored(out: &mut Value, e: &crate::ApiError) {
+    out["url"] = Value::Null;
+    out["render_url"] = Value::Null;
+    out["store_note"] = json!(e.message);
+    if let Some(u) = &e.confirm_url {
+        out["confirm_url"] = json!(u);
+    }
+}
+
+/// The `lexicon` field of a call that stores nothing: it records no word.
+fn nothing_harvested() -> Value {
+    beatscript_serve::diagnostics::Recorded::default().json()
+}
+
 /// Store a generated program as generate always has (public, CC0, source generate, its generator and seed in the meta): its
 /// url and render_url, or why not.
-fn store_generated(app: &AppState, eng: &Engine, public: &str, ip: &str, g: &beatscript_api::Generated, gen: &str) -> Result<(String, String, Value), String> {
+fn store_generated(app: &AppState, eng: &Engine, by: &Publisher, public: &str, ip: &str, g: &beatscript_api::Generated, gen: &str) -> Result<(String, String, Value), String> {
     let meta = json!({"license": "CC0-1.0", "visibility": "public", "source": "generate", "generator": gen, "seed": g.seed, "genre": g.genre, "name": g.name});
-    match compose::put(app, eng, ip, &g.text, meta) {
+    match compose::put(app, eng, by, ip, &g.text, meta) {
         Ok((p, rep)) => {
             let cid = p["cid"].as_str().unwrap_or("").to_string();
             Ok((format!("{public}/p/{cid}"), format!("{public}/api/render/{cid}?format=opus&v={}", compose::render_version("opus")), rep))
@@ -3083,7 +3145,7 @@ fn store_generated(app: &AppState, eng: &Engine, public: &str, ip: &str, g: &bea
 /// A program that does not check (a generator bug) is answered with its diagnostics and `stored: false`. The answer gains `gen`
 /// (the call that is this program), `parts` (each part's role, section, voice or kit, text, its own `gen` call and the let
 /// that call writes; with `part`, that part alone, and its let as `let`) and `expanded_cid` (with_references).
-pub fn generate_and_store(app: &AppState, eng: &Engine, public: &str, ip: &str, ask: &GenAsk) -> R {
+pub fn generate_and_store(app: &AppState, eng: &Engine, by: &Result<Publisher, crate::ApiError>, public: &str, ip: &str, ask: &GenAsk) -> R {
     let req = &ask.req;
     let g = beatscript_api::generate::generate_version(ask.version, req).map_err(|e| bad(e))?;
     let rep = eng.check(ip, &g.text)?;
@@ -3117,13 +3179,18 @@ pub fn generate_and_store(app: &AppState, eng: &Engine, public: &str, ip: &str, 
         },
         None => out["parts_error"] = json!("this seed cannot be written as a gen call (a seed is a whole number or one word): the parts have no call"),
     }
-    match store_generated(app, eng, public, ip, &g, &gen) {
-        Ok((url, render_url, _)) => {
+    // the program in a link of its own: what a caller who does not store has to pass on
+    if let Ok(s) = eng.share(ip, &g.text) {
+        out["link"] = json!(format!("{public}/{}", s["url"].as_str().and_then(|u| u.find('#').map(|i| &u[i..])).unwrap_or("")));
+    }
+    match by.as_ref().map(|by| store_generated(app, eng, by, public, ip, &g, &gen)) {
+        Err(e) => not_stored(&mut out, e),
+        Ok(Ok((url, render_url, _))) => {
             out["stored"] = json!(true);
             out["render_url"] = json!(render_url);
             out["url"] = json!(url);
         }
-        Err(e) => out["store_error"] = json!(e),
+        Ok(Err(e)) => out["store_error"] = json!(e),
     }
     out["note"] = json!("A whole program from the seed, as source to edit (lets, defs, sections, arrange). The same inputs always give this text and CID. eval and load play it. Each part's gen is the call that is just that part: in a let (its let is what that writes) or on a part line of another program, it is fitted to that program's key and tempo unless it says bpm= and key=.");
     Ok(with_references(out))
@@ -3132,7 +3199,7 @@ pub fn generate_and_store(app: &AppState, eng: &Engine, public: &str, ip: &str, 
 /// One seed of a `generate` with `seeds`: a compact summary (seed, generator, cid, name, key, tempo, bars, the parts and their
 /// voices, url, render_url), the program stored as generate stores it. A failure is the seed's own entry (`error`), so one bad
 /// seed does not lose the others.
-pub fn generate_summary(app: &AppState, eng: &Engine, public: &str, ip: &str, ask: &GenAsk) -> Value {
+pub fn generate_summary(app: &AppState, eng: &Engine, by: &Result<Publisher, crate::ApiError>, public: &str, ip: &str, ask: &GenAsk) -> Value {
     let gen = format!("{}@{}", beatscript_api::generate::GENERATOR, ask.version);
     let g = match beatscript_api::generate::generate_version(ask.version, &ask.req) {
         Ok(g) => g,
@@ -3140,7 +3207,14 @@ pub fn generate_summary(app: &AppState, eng: &Engine, public: &str, ip: &str, as
     };
     let mut out = json!({"seed": g.seed, "generator": gen, "name": g.name, "key": g.key, "tempo": g.bpm, "stored": false});
     // the check is the store's (one check a seed); a program the store refuses is checked here to say why
-    let rep = match store_generated(app, eng, public, ip, &g, &gen) {
+    let kept = match by {
+        Ok(by) => store_generated(app, eng, by, public, ip, &g, &gen).map_err(Some),
+        Err(e) => {
+            not_stored(&mut out, e);
+            Err(None)
+        }
+    };
+    let rep = match kept {
         Ok((url, render_url, rep)) => {
             out["url"] = json!(url);
             out["render_url"] = json!(render_url);
@@ -3148,7 +3222,9 @@ pub fn generate_summary(app: &AppState, eng: &Engine, public: &str, ip: &str, as
             rep
         }
         Err(e) => {
-            out["store_error"] = json!(e);
+            if let Some(e) = e {
+                out["store_error"] = json!(e);
+            }
             match eng.check(ip, &g.text) {
                 Ok(rep) => rep,
                 Err(e) => {

@@ -12,8 +12,9 @@ Each tool carries the MCP hints, and a test holds them to what the tool does (`h
 |---|---|---|
 | check, fmt, expand, open, listen, flip, station, genre_template, list_examples, instruments, macros, lineage | read, and store nothing | read-only |
 | get, queue_list, devices, marks | read the signed-in account's tabs, queue, devices and marks | read-only |
-| generate, render, record | store the program on the site, public, under CC0-1.0 | writes, open world |
-| share | signed in: stores the program, public, under a Creative Commons licence; not signed in: links only | writes, open world |
+| generate | for an account with a confirmed email address: stores the program, public, under CC0-1.0; for anyone else: the program and a link that carries it, nothing stored | writes, open world |
+| render, record | given a text: store it, public, under CC0-1.0 (an account with a confirmed email address only); given a stored cid or an example: store nothing | writes, open world |
+| share | for an account with a confirmed email address: stores the program, public, under a Creative Commons licence; not signed in: a link that carries the program | writes, open world |
 | artifact, embed | store nothing, unless `store` is true: then as share does | writes, open world |
 | eval, load, queue, stop | replace, change or stop what a browser tab or a paired device is playing | writes, destructive |
 | push_private | plays a program on a paired device in place of what it plays, stored nowhere | writes, destructive |
@@ -21,8 +22,22 @@ Each tool carries the MCP hints, and a test holds them to what the tool does (`h
 
 `destructive` (`destructiveHint`) marks a tool that changes what is already there: the text in an editor, what is playing, the queue. The other
 writes only add. `open world` (`openWorldHint`) marks a tool whose effect is seen outside the account: a public page, or a message to a person.
-generate, render, record and share also record the lyric words of a program the site stores, for the pronunciation lexicon; a share that
-is not signed in stores nothing, so it records nothing unless the program is here already. The rest record nothing. What is kept: [the lexicon harvest](https://github.com/stackdump/beatscript/blob/main/docs/beatscript/lexicon-harvest.md).
+## Who may store a program
+
+Storing a program puts it at a public address. That needs a signed-in account whose email address is confirmed: sign in at
+<https://beatscript.app>, open <https://beatscript.app/confirm-email>, give an address, and press Confirm on the page the emailed link opens
+(it works for 30 minutes, once). The same account over OAuth or with a `btw_` token can store from then on. What a caller gets otherwise:
+
+| caller | render, record with a text; artifact, embed with store | share | generate |
+|---|---|---|---|
+| not signed in | `auth_required` (HTTP 401, which starts the client's OAuth sign-in) | the self-contained link; `stored: false` | the program, its CID and `link`; `url` and `render_url` null |
+| signed in, no confirmed address | `confirm_email` with `confirm_url` | `confirm_email`, with the self-contained link in `details` | the same, with `confirm_url` |
+| confirmed | stored | stored | stored |
+
+When the server cannot confirm addresses at all, storing answers `publishing_unavailable` for everyone. Programs stored before this rule stay.
+
+generate, render, record and share also record the lyric words of a program that the call stored, for the pronunciation lexicon. A call that
+stores nothing records nothing. The rest record nothing. What is kept: [the lexicon harvest](https://github.com/stackdump/beatscript/blob/main/docs/beatscript/lexicon-harvest.md).
 
 Spoken samples (`sample NAME from say "..."`) are local only: beatscript.app and its tools make no sound for them, the rest of the
 program plays, and check says so in a warning (share, render and listen in `spoken_note`). The formant voice (`deck B: sing "hands up" on melody`) plays everywhere.
@@ -33,7 +48,7 @@ One BeatScript program as a self-contained HTML page, to publish as a claude.ai 
 
 The page embeds the program's text and its CID, starts sound only when the person presses Play, shows the CID and the program's rights (licence, credits, forked from), and links back to the program on https://beatscript.app: `https://beatscript.app/p/<CID>` when the site has it stored, else the self-sealing share link (the program is in the link), never a `/p/<CID>` that would not answer.
 
-Nothing is fetched from https://beatscript.app. With store true a signed-in caller stores a text first, publicly and under its `#! license:` (default CC0-1.0, a Creative Commons licence only), as share does, so the page gets the `/p/<CID>` link and inline audio.
+Nothing is fetched from https://beatscript.app. With store true an account with a confirmed email address stores a text first, publicly and under its `#! license:` (default CC0-1.0, a Creative Commons licence only), as share does, so the page gets the `/p/<CID>` link and inline audio.
 
 Two ways to sound, chosen by audio: "inline" (the default for a stored program that renders) carries the site's Ogg Opus render of the program in the page as a data: URI in a plain `<audio controls>`, so the page loads nothing at all (no script, no engine); it is the offline render (notes and sounds, not control lines), at most 6 MB as base64, and a longer render, a text that is not stored, or a render that does not finish falls back to engine with `audio_note` saying why. "engine" (the default for a text) plays it live with the `<beatscript-track>` player (`@stackdump/beatscript-player@0.3.0`, the same engine as the editor, loaded from cdn.jsdelivr.net at that exact version with a Subresource Integrity hash for every module it loads); the host must allow scripts from cdn.jsdelivr.net and WebAssembly ('wasm-unsafe-eval'), as a claude.ai Artifact does.
 
@@ -155,9 +170,9 @@ A BeatScript 2 text formats to its own CID, so use fmt to tidy a program, to upg
 
 ## generate
 
-Generate a whole BeatScript track from a seed, with no model and no sign-in: the seeded generator picks the genre's drum patterns, bass figure, chord progression (from the tonic), instruments, a four-bar hook and a song's sections from the seed, and the result is printed as readable source (named lets with every pattern written out, sections, an arrange, filter sweeps and level ramps, the chords as Roman numerals and the melodies as scale degrees, so one `key` line moves the whole song) for you to edit; generators 1 to 4 wrote e()/markov()/evolve and a def for the groove.
+Generate a whole BeatScript track from a seed, with no model: the seeded generator picks the genre's drum patterns, bass figure, chord progression (from the tonic), instruments, a four-bar hook and a song's sections from the seed, and the result is printed as readable source (named lets with every pattern written out, sections, an arrange, filter sweeps and level ramps, the chords as Roman numerals and the melodies as scale degrees, so one `key` line moves the whole song) for you to edit; generators 1 to 4 wrote e()/markov()/evolve and a def for the groove.
 
-Same genre, bpm, key, length and seed: the same text and CID, every time; the seed and generator are in the #! header so the track can be re-derived. The program passes check and is stored as public CC0 (source generate). Answers text, cid, name, seed, generator, url and `render_url`; play it with eval or load, or edit it and check again.
+Same genre, bpm, key, length and seed: the same text and CID, every time; the seed and generator are in the #! header so the track can be re-derived. The program passes check. For an account with a confirmed email address it is stored as public CC0 (source generate); for anyone else nothing is stored, `url` and `render_url` are null, and `store_note` says why. Answers text, cid, name, seed, generator, stored, `link` (`https://beatscript.app/#<CID>.<packed>`, which carries the program), url and `render_url`; play it with eval or load, or edit it and check again.
 
 The answer also has gen, the call that is this program in BeatScript (`gen@2 techno seed=42`, with the `bpm=`, `key=` and `length=` you gave: `arrange from gen@2 techno seed=42` plays it), `expanded_cid` (the same as cid: a generated program has no references), and parts, so you can pick parts without reading the text: one entry a role, `{role, section, sections, voice or kit, text, let, gen}`, where gen is the call that is just that part (`gen@2 techno seed=42 section=drop part=bass`) and let is what `let drop_bass = <gen>` writes (a let a bar).
 
@@ -255,7 +270,7 @@ The loop (check, listen, edit, listen with compare) and which lines fix what: ht
 
 Put a stored or example program into a browser tab (the same tabs and rules as eval: a tab open at https://beatscript.app, signed in as the token's account, or its session id from the page's MCP panel).
 
-Give exactly one of: cid (a program the site stored, or an example's CID; render and a signed-in share store theirs), example (a name from `list_examples`), url (a share link https://beatscript.app/#CID.packed or a /c/ link; one made on an older host opens too; the link is verified, and one whose CID is not its text's is refused with `cid_mismatch`). play:true starts it.
+Give exactly one of: cid (a program the site stored, or an example's CID; render and share store theirs for an account with a confirmed email address), example (a name from `list_examples`), url (a share link https://beatscript.app/#CID.packed or a /c/ link; one made on an older host opens too; the link is verified, and one whose CID is not its text's is refused with `cid_mismatch`). play:true starts it.
 
 The program is formatted on the way in, as eval's text is. Needs a bearer token. get reports what is playing afterwards.
 
@@ -304,7 +319,7 @@ action is one of: add (items: up to 20 per call, 50 in the queue), remove (item:
 
 The radio page (https://beatscript.app/radio) shows its queue as a playlist with each row's render status, and the person there can add, remove, reorder and play rows too.
 
-Items must already be programs: `{cid}` of a stored program (render and a signed-in share store theirs) or an example's CID, `{example}` by name from `list_examples`, or `{url}` a share link (verified exactly as load verifies it; a CID-only link must name a stored program). Optional per item: bars (1-1024) or minutes (0.1-120) to play, title.
+Items must already be programs: `{cid}` of a stored program (render and share store theirs for an account with a confirmed email address) or an example's CID, `{example}` by name from `list_examples`, or `{url}` a share link (verified exactly as load verifies it; a CID-only link must name a stored program). Optional per item: bars (1-1024) or minutes (0.1-120) to play, title.
 
 The queue never composes and never calls a model. New music is queued by storing each program (render, or a signed-in share) and adding its CID.
 
@@ -323,11 +338,11 @@ against queue's writes a minute. get answers the same list beside the program pl
 
 ## record
 
-Set up a demo recording of a program: the page in record mode (full screen code, the firing markers and follow-scroll on) and the steps that turn it into a video. Give exactly one of text, cid or example (as render does: a text or example is checked and stored publicly as CC0-1.0, nothing private).
+Set up a demo recording of a program: the page in record mode (full screen code, the firing markers and follow-scroll on) and the steps that turn it into a video. Give exactly one of text, cid or example (as render does: a text is checked and stored publicly as CC0-1.0, which needs an account with a confirmed email address; a stored cid or an example stores nothing).
 
 Answers `{cid, seconds, record_url, record_url_manual_clock, audio_url, recipe}`. `record_url` opens the page in record mode and plays it for a person to screen-record; `record_url_manual_clock` opens it on a fake clock that a script steps frame by frame (`window.__btw.setTime(seconds)`; `window.__btw.frame()`), which is how site/tools/record-demo.mjs in the repo makes a perfectly synced, stutter-free MP4 (H.264, AAC, 1920x1080) plus a silent hero loop (MP4 and WebM) and a poster PNG, taking the audio from `audio_url` (the offline render of the same program).
 
-This tool does not capture video itself: it needs a browser and ffmpeg on your side. The program must pass check. Rendering limits apply (about 30 programs an hour per client). No sign-in needed.
+This tool does not capture video itself: it needs a browser and ffmpeg on your side. The program must pass check. Rendering limits apply (about 30 programs an hour per client).
 
 ## render
 
@@ -341,17 +356,15 @@ The program must pass check.
 
 The offline render plays the program as the browser's engine does, on the same engine code: the notes and sounds (`kit=` and `sound=` too) and the control lines (filters and resonance, reverb, levels, EQ, the crossfader, their ramps and lfos, the vocoder, the Wheel, moves, section and timed lines), and also what the page does not play yet (delay, crush on a deck, macro lines, duck); its notes name any line it leaves out.
 
-A program with no end (no sections or end line) is cut at the server's bar limit (256 bars). Rendering is limited per address per hour and to a few at once: on busy or `rate_limited` wait `retry_after` seconds. No sign-in needed; about 30 programs an hour per client.
+A program with no end (no sections or end line) is cut at the server's bar limit (256 bars). Rendering is limited per address per hour and to a few at once: on busy or `rate_limited` wait `retry_after` seconds. A text needs an account with a confirmed email address; a stored cid and an example need no sign-in. About 30 programs an hour per client.
 
 ## share
 
 Make the share links of a program. Always the self-sealing link: `https://beatscript.app/#<CID>.<base64url(deflate(formatted text))>`; the program travels inside the link with its `#!` header lines and comments, and whoever opens it gets exactly that program, verified against the CID (the canonical text's: the headers and comments are not covered by it), and can play and fork it.
 
-Also `social_url` (`https://beatscript.app/c/<CID>.<packed>`, the form to post where a link preview is wanted: it carries a card image).
+Called from an account with a confirmed email address, it also stores the program on the site (public, with its rights: license, `forked_from`, credits, name; the first share's rights stay) and returns the CID-only forms: `short_url` (`https://beatscript.app/p/<CID>`) and `short_social_url` (`https://beatscript.app/c/<CID>`), `social_url` (the form to post where a link preview is wanted: it has a card image), plus `fetch_url`, a public GET that returns the canonical text and rights for a phone or an app.
 
-Called signed in (a bearer token), it also stores the program on the site (public, with its rights: license, `forked_from`, credits, name; the first share's rights stay) and returns the CID-only forms: `short_url` (`https://beatscript.app/p/<CID>`) and `short_social_url` (`https://beatscript.app/c/<CID>`), plus `fetch_url`, a public GET that returns the canonical text and rights for a phone or an app.
-
-A program with references (a template(...), a `gen@N` call, a seed(...), a borrowed `<cid>.section`) has `expanded_cid`, the CID of the same track with every reference written out as plain BeatScript; a signed-in share stores that expansion beside it, as a program of its own that plays the same (or finds it already stored: first write wins, so it keeps the rights its first sharer gave), and returns `expanded_url` (`https://beatscript.app/p/<expanded_cid>`) and `expansion_license`.
+A program with references (a template(...), a `gen@N` call, a seed(...), a borrowed `<cid>.section`) has `expanded_cid`, the CID of the same track with every reference written out as plain BeatScript; a share that stores the program stores that expansion beside it, as a program of its own that plays the same (or finds it already stored: first write wins, so it keeps the rights its first sharer gave), and returns `expanded_url` (`https://beatscript.app/p/<expanded_cid>`) and `expansion_license`.
 
 An expansion that would copy another's program under other rights (only CC0 programs, or the sharer's own under the same licence, are copied), or is over the size limit, is not stored, and `expansion_note` says why. Opening a short link fetches the text, recompiles it, recomputes the CID and refuses a mismatch.
 

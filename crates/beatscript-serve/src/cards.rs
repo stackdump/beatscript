@@ -32,6 +32,8 @@ use bytes::Bytes;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
+use beatscript_serve::accounts::Publisher;
+
 use crate::{content, go_body, go_num, AppState};
 use draw::{Content, Section, Variant};
 use lex::Span;
@@ -639,6 +641,16 @@ impl Cards {
             return Ok(Prog::bare(cid, St::Invalid));
         }
         let known = self.known(cid);
+        // A program that is not stored here gets the generic page and picture, also when the link carries its text: what this site
+        // serves about a program, it serves for one an account with a confirmed email stored (or an example). The text goes on to
+        // the editor in the page's "open" link, which opens it in the reader's own browser.
+        if known.is_none() {
+            let mut p = Prog::bare(cid, St::Unknown);
+            if !packed.is_empty() && packed.len() <= MAX_TEXT && packed.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.~".contains(&b)) {
+                p.packed = packed.to_string();
+            }
+            return Ok(p);
+        }
         let bad = |e: &CardErr| e.status == 413 || e.status == 422;
         let mut p = if !packed.is_empty() {
             if packed.len() > MAX_TEXT {
@@ -1589,7 +1601,7 @@ async fn serve_page(State(c): State<Arc<Cards>>, req: Request) -> Response<Body>
             d.desc = GENERIC_DESC.into();
             if valid_cid(cid) {
                 d.url = format!("{origin}/c/{cid}");
-                d.open = format!("/#{cid}");
+                d.open = if p.packed.is_empty() { format!("/#{cid}") } else { format!("/#{cid}.{}", p.packed) };
                 if short {
                     d.url = format!("{origin}/p/{cid}");
                 }
@@ -1879,10 +1891,10 @@ impl Cards {
     }
 
     /// A recipe's expansion, stored beside it (compose::expansion_beside: the checker's budget, the store's rights, size and room).
-    async fn expansion(self: &Arc<Self>, cid: &str, canonical: &str, meta: &Value, rep: &Value, ip: &str) -> Option<crate::store::Outcome> {
-        let (cc, cid, canonical, mj, ip, rp) = (self.clone(), cid.to_string(), canonical.to_string(), meta.clone(), ip.to_string(), rep.clone());
+    async fn expansion(self: &Arc<Self>, by: &Publisher, cid: &str, canonical: &str, meta: &Value, rep: &Value, ip: &str) -> Option<crate::store::Outcome> {
+        let (by, cc, cid, canonical, mj, ip, rp) = (by.clone(), self.clone(), cid.to_string(), canonical.to_string(), meta.clone(), ip.to_string(), rep.clone());
         let eng = crate::compose::engine::Engine::over(self.app.checker.get().cloned());
-        let x = tokio::task::spawn_blocking(move || crate::compose::expansion_beside(&cc.app, &eng, &ip, &cid, &canonical, &mj, &rp)).await.ok().flatten();
+        let x = tokio::task::spawn_blocking(move || crate::compose::expansion_beside(&cc.app, &eng, &by, &ip, &cid, &canonical, &mj, &rp)).await.ok().flatten();
         if let (Some(o), Some(t)) = (&x, self.store_total.lock().unwrap().as_mut()) {
             *t += o.bytes as u64;
         }
@@ -1891,7 +1903,7 @@ impl Cards {
 
     /// `programStore.put` with an expected CID: (stored meta, check report, created, CID, what became of its expansion). `ip` is
     /// what the expansion's work is charged to, as a check is.
-    async fn store_put(self: &Arc<Self>, text: &str, mut meta: Meta, expect: &str, ip: &str) -> Result<(Meta, Value, bool, String, Option<crate::store::Outcome>), PutErr> {
+    async fn store_put(self: &Arc<Self>, by: &Publisher, text: &str, mut meta: Meta, expect: &str, ip: &str) -> Result<(Meta, Value, bool, String, Option<crate::store::Outcome>), PutErr> {
         let max = self.app.cfg.max_program_bytes;
         let api = |s, c, m: String| Err(PutErr::Api(errf(s, c, m), None));
         if text.len() > max {
@@ -1926,7 +1938,7 @@ impl Cards {
         }
         let dir = self.app.cfg.programs.clone();
         if let Some((_, m)) = stored(&dir, &cid) {
-            let x = self.expansion(&cid, &canonical, &m.to_json(), &rep, ip).await;
+            let x = self.expansion(by, &cid, &canonical, &m.to_json(), &rep, ip).await;
             return Ok((m, rep, false, cid, x));
         }
         if meta.created.is_empty() {
@@ -1948,7 +1960,7 @@ impl Cards {
         meta.license = adm.license().to_string();
         meta.visibility = "public".into();
         // its expansion first, and the recipe names it (`expands_to`) only once it is stored
-        let x = self.expansion(&cid, &canonical, &meta.to_json(), &rep, ip).await;
+        let x = self.expansion(by, &cid, &canonical, &meta.to_json(), &rep, ip).await;
         if let Some(o) = x.as_ref().filter(|o| o.stored) {
             meta.expands_to = o.cid.clone();
         }
@@ -1957,7 +1969,7 @@ impl Cards {
         if self.store_total(&dir) + body.len() as u64 > cap {
             return Err(PutErr::Api(CardErr { status: 507, code: "store_full", message: "the programs store is full".into(), retry: 3600 }, None));
         }
-        let res = beatscript_serve::gate::write_program(&dir, &adm, meta.to_json(), go_json).map(|o| o.is_some());
+        let res = beatscript_serve::gate::write_program(by, &dir, &adm, meta.to_json(), go_json).map(|o| o.is_some());
         match res {
             Ok(true) => {
                 if let Some(t) = self.store_total.lock().unwrap().as_mut() {
@@ -2004,6 +2016,9 @@ async fn put_share(State(c): State<Arc<Cards>>, req: Request) -> Response<Body> 
     } else {
         match auth.caller(h, parts.method.as_str(), parts.uri.path(), b"") {
             Ok(Some(who)) => {
+                if let Some(r) = crate::cookie_from_elsewhere(auth, &who, h, false) {
+                    return r.response();
+                }
                 let Ok(b) = axum::body::to_bytes(body, max).await else { return too_large() };
                 (who.uid, b)
             }
@@ -2013,6 +2028,10 @@ async fn put_share(State(c): State<Arc<Cards>>, req: Request) -> Response<Body> 
             }
             Err(e) => return write_error(e.status, e.code, &e.message, 0, None),
         }
+    };
+    let by = match c.app.accounts.publisher(Some(&owner)) {
+        Ok(b) => b,
+        Err(r) => return crate::ApiError::from(r).response(),
     };
     let (ok, retry) = c.share_acct.lock().unwrap().allow(&owner);
     if !ok {
@@ -2030,7 +2049,7 @@ async fn put_share(State(c): State<Arc<Cards>>, req: Request) -> Response<Body> 
         Ok(m) => m,
         Err(e) => return write_error(e.status, e.code, &e.message, 0, None),
     };
-    match c.store_put(&sb.text, meta, &cid, &ip).await {
+    match c.store_put(&by, &sb.text, meta, &cid, &ip).await {
         Err(PutErr::Api(e, details)) => write_error(e.status, e.code, &e.message, e.retry, details),
         Ok((meta, rep, created, cid, expanded)) => {
             let site = c.app.cfg.public_url.trim_end_matches('/');

@@ -152,8 +152,9 @@ beatscript-serve's streamed and cached Opus are the same bytes, and its Opus is 
 Both processes run with the same `-data` and the same env file. Nothing is migrated, and rollback never has to
 convert anything.
 
-- `programs/<cid>.json`: read by both, in Go's shape. beatscript-serve writes only what Go would for an anonymous PUT (a
-  `<cid>.<packed>` render), with link(2) so a race stores once. First meta wins in both.
+- `programs/<cid>.json`: read by both, in Go's shape. beatscript-serve writes one
+  only for a signed-in account with a confirmed email address ([EMAIL-CONFIRMATION.md](EMAIL-CONFIRMATION.md)), with link(2) so a race stores
+  once. First meta wins in both.
 - `render/`: shared. WAV is `<cid>.<sr>.r2.wav` + `.meta` in both (same bytes, so either serves the other's file).
   beatscript-serve's Opus is `<cid>.<sr>.r2rs.opus`. Go's start-up sweep (`(?:r\d+\.)?`) neither counts nor deletes those, and
   beatscript-serve does not count Go's `r2.opus`. Parts are `*.rs.part` (Rust) and `*.part` (Go). Go deletes every `.part`
@@ -321,7 +322,8 @@ Item     { id: 8..40 base64url, cid: <program CID>, title?: ≤120, added_at, no
 
 - An item names a program by **CID** and never copies its text. The program is the public CC0
   `<data>/programs/<cid>.json` the Go server stores; a client opens it with `GET /api/programs/<cid>`. A client puts a
-  program in the store before adding it to a list (the page does `PUT /api/programs/<cid>`). A private program
+  program in the store before adding it to a list (the page does `PUT /api/programs/<cid>`, which needs an account with a confirmed email
+  address, as sharing the list does). A private program
   (`#! visibility: private`, restricted sounds, assets) is never sent, so it cannot go into a list.
 - **Order matters, and the same CID may appear more than once**, so each item has its own `id`. Move and remove name
   the item, and the merge matches on it. A client may choose the ids, so a list made offline keeps its item ids on the

@@ -52,6 +52,8 @@ hex = "0.4"
 base64 = "0.22"
 ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 getrandom = "0.3"
+# the address of an account, encrypted at rest (accounts.rs): XChaCha20-Poly1305, as beatscript-seal has it
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 # the share cards (cards.rs): shapes, the Go fonts' outlines, PNG
 tiny-skia = { version = "0.11", default-features = false, features = ["std"] }
 ab_glyph = "0.2"

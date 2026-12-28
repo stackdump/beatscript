@@ -4582,7 +4582,12 @@ test('library (page side): a private build is a draft here that is never sent; a
   const body = calls[0][1];
   assert.deepEqual(body.drafts.map((d) => d.cid), [CA]);
   assert.ok(!JSON.stringify(body).includes(CB), 'the private draft stays here');
-  // the mark was refused as not stored: its public program was stored, and the next sync sends it again
+  // the mark was refused as not stored. With no confirmed email nothing is stored behind the person's back, and nothing is asked
+  assert.equal(calls.length, 1);
+  assert.equal(await lib.storeRefused(), false);
+  // once the address is confirmed its public program is stored, and the next sync sends it again
+  app.mail = { open: true, confirmed: true };
+  assert.equal(await lib.storeRefused(), true);
   assert.deepEqual(calls[1], ['put', CA, '#! name: open\ndeck A: kick x\n']);
   await lib.sync();
   clearTimeout(lib._timer);
@@ -6049,3 +6054,34 @@ test('engine: a deck that goes out is stopped on its line, one that stays keeps 
   assert.equal(engine.grid().deck, 'A', 'one deck stopped is not a stop');
   engine.dispose();
 });
+
+test('account: the email view says what the server answered, and only a confirmed address may publish', async () => {
+  const A = await import('../web/js/account.js');
+  assert.deepEqual([null, { open: false, confirmed: true }, { open: true, confirmed: false }, { open: true, confirmed: true }].map(A.mayPublish), [false, false, false, true]);
+  assert.equal(A.emailStatus({ open: false }).form, '', 'closed: no form');
+  assert.match(A.emailStatus({ open: true, confirmed: false }).lines[0], /needs a confirmed email/);
+  const p = A.emailStatus({ open: true, confirmed: false, pending: 'a\u2026@m\u2026.org' });
+  assert.ok(p.state === 'pending' && /30 minutes/.test(p.lines[0]) && p.lines[0].includes('a\u2026@m\u2026.org'));
+  const both = A.emailStatus({ open: true, confirmed: true, address: 'a\u2026@m\u2026.org', pending: 'b\u2026@n\u2026.org' });
+  assert.equal(both.lines.length, 2, 'a new address waits while the old one stays');
+  // the link's token: the fragment and nothing else
+  const t = 'A'.repeat(43);
+  assert.equal(A.tokenOf(`#${t}`), t);
+  for (const bad of ['', '#', '#short', `#${t}?x`, '#z4EBG9j6QXgY1Yz.abc']) assert.equal(A.tokenOf(bad), '', bad);
+});
+
+test('account: a program goes to the server to play only when it is there already or this account may store it', async () => {
+  const { App } = await import('../web/js/app.js');
+  const app = (o) => Object.assign(Object.create(App.prototype), { stored: new Set(['zS']), examples: [{ cid: 'zE' }], user: null, mail: null, editor: { text: 'tempo 120\n' } }, o);
+  const may = (o, cid = 'zN') => app(o).canStream({ ok: true, cid });
+  assert.equal(may({}), false, 'signed out');
+  assert.equal(may({}, 'zS'), true, 'signed out, already stored');
+  assert.equal(may({}, 'zE'), true, 'an example');
+  assert.equal(may({ user: { id: 'x' }, mail: { open: true, confirmed: false } }), false, 'not confirmed');
+  assert.equal(may({ user: { id: 'x' }, mail: { open: false, confirmed: true } }), false, 'closed');
+  assert.equal(may({ user: { id: 'x' }, mail: { open: true, confirmed: true } }), true, 'confirmed');
+  const errs = await import('../web/js/errors.js');
+  const d = errs.describeError(new errs.ApiError({ status: 403, code: 'confirm_email' }));
+  assert.equal(d.link.href, A_PAGE);
+});
+const A_PAGE = '/confirm-email';

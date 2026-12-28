@@ -4,6 +4,7 @@
 
 import { h } from './util.js';
 import * as L from './library-model.js';
+import { mayPublish } from './account.js';
 import { ManualClock, VirtualSource } from './driver.js';
 import { deriveModel } from './markers-model.js';
 
@@ -151,6 +152,7 @@ export class Library {
   /** The marks the account refused as not stored, of a public program whose text is here: store it once, and send again. */
   async storeRefused() {
     let any = false;
+    if (!mayPublish(this.app.mail)) return any; // this runs in the background: it stores nothing it cannot, and asks for nothing
     for (const m of this.lib.marks) {
       if (m.skipped !== 'not_stored' || m.private || this._triedStore.has(m.cid)) continue;
       const text = this.text(m.cid);

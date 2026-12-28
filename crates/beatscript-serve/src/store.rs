@@ -13,6 +13,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use beatscript_serve::accounts::Publisher;
 use serde_json::{json, Value};
 
 #[derive(Clone, Debug)]
@@ -214,7 +215,7 @@ impl Store {
     /// temp file and link(2), so a race with the other server stores once. `text` is the program as sent: the canonical
     /// text is stored, and its `# from:` lines are kept as `meta.based_on` (gate::write_program). Ok(Some(bytes)) when
     /// this call stored it, Ok(None) when the file was already there.
-    pub fn put_new(&self, cid: &str, text: &str, meta: Value, encode: impl Fn(&Value) -> String) -> std::io::Result<Option<usize>> {
+    pub fn put_new(&self, by: &Publisher, cid: &str, text: &str, meta: Value, encode: impl Fn(&Value) -> String) -> std::io::Result<Option<usize>> {
         let a = admit_as(cid, text, meta["license"].as_str().unwrap_or(""), meta["visibility"].as_str().unwrap_or(""))?;
         if self.readonly {
             let mut l = self.links.lock().unwrap();
@@ -225,10 +226,10 @@ impl Store {
                 l.clear();
             }
             l.insert(cid.to_string(), Program { cid: cid.to_string(), text: a.canonical().to_string() });
-            hold_twin(&mut l, cid, a.canonical(), &meta);
+            hold_twin(by, &mut l, cid, a.canonical(), &meta);
             return Ok(Some(0));
         }
-        beatscript_serve::gate::write_program(&self.dir, &a, meta, encode)
+        beatscript_serve::gate::write_program(by, &self.dir, &a, meta, encode)
     }
 
     /// The stored meta (`api.Meta`: license, credits, author, name, forked_from…) of `cid`, None when it has none
@@ -242,8 +243,8 @@ impl Store {
         (v["cid"].as_str() == Some(cid)).then(|| v["meta"].clone()).filter(Value::is_object)
     }
 
-    /// Store `canonical` as an anonymous `PUT /api/programs/<cid>` does (first write wins; meta CC0, public, "put").
-    pub fn put_canonical(&self, cid: &str, canonical: &str) -> std::io::Result<()> {
+    /// Store `canonical` as `PUT /api/programs/<cid>` does (first write wins; meta CC0, public, "put").
+    pub fn put_canonical(&self, by: &Publisher, cid: &str, canonical: &str) -> std::io::Result<()> {
         let a = admit_as(cid, canonical, "", "")?;
         if self.readonly {
             let mut l = self.links.lock().unwrap();
@@ -251,7 +252,7 @@ impl Store {
                 l.clear();
             }
             l.insert(cid.to_string(), Program { cid: cid.to_string(), text: canonical.to_string() });
-            hold_twin(&mut l, cid, canonical, &Value::Null);
+            hold_twin(by, &mut l, cid, canonical, &Value::Null);
             return Ok(());
         }
         let path = self.dir.join(format!("{cid}.json"));
@@ -268,12 +269,12 @@ impl Store {
         meta.insert("created".into(), json!(rfc3339_now()));
         meta.insert("source".into(), json!("put"));
         // link(2): a race between the two servers stores once (Go writes with link too)
-        beatscript_serve::gate::write_program(&self.dir, &a, Value::Object(meta), go_json).map(|_| ())
+        beatscript_serve::gate::write_program(by, &self.dir, &a, Value::Object(meta), go_json).map(|_| ())
     }
 }
 
 /// Read-only: a BeatScript 1 program held in memory is held with its BeatScript 2 twin, as the store writes both.
-fn hold_twin(l: &mut HashMap<String, Program>, cid: &str, canonical: &str, meta: &Value) {
+fn hold_twin(_by: &Publisher, l: &mut HashMap<String, Program>, cid: &str, canonical: &str, meta: &Value) {
     if djlive::version::of_canonical(canonical) != djlive::version::Version::V1 {
         return;
     }
@@ -375,7 +376,7 @@ impl Store {
     /// - it is at most `max_bytes` (a program's limit) and fits the store's `room`;
     ///
     /// else the outcome says why and nothing is written. One that is stored already (first write wins) is the outcome as it is.
-    pub fn put_expansion(&self, plan: Plan, recipe_cid: &str, recipe_meta: &Value, max_bytes: usize, room: Option<u64>) -> std::io::Result<Outcome> {
+    pub fn put_expansion(&self, by: &Publisher, plan: Plan, recipe_cid: &str, recipe_meta: &Value, max_bytes: usize, room: Option<u64>) -> std::io::Result<Outcome> {
         if let Some(o) = self.stored_expansion(&plan.cid) {
             return Ok(o);
         }
@@ -433,11 +434,11 @@ impl Store {
             if l.len() >= MAX_LINKS {
                 l.clear();
             }
-            hold_twin(&mut l, &cid, &plan.canonical, &Value::Object(meta));
+            hold_twin(by, &mut l, &cid, &plan.canonical, &Value::Object(meta));
             l.insert(cid.clone(), Program { cid: cid.clone(), text: plan.canonical });
             return Ok(Outcome { cid, stored: true, created: true, bytes: 0, license, why: None });
         }
-        let n = match beatscript_serve::gate::write_program(&self.dir, &a, Value::Object(meta), go_json) {
+        let n = match beatscript_serve::gate::write_program(by, &self.dir, &a, Value::Object(meta), go_json) {
             Ok(n) => n,
             Err(e) => match beatscript_serve::gate::refusal_in(&e) {
                 Some(r) => return Ok(Outcome::skipped(&cid, format!("the storage gate refused it: {}", r.message))),
@@ -521,7 +522,7 @@ mod tests {
         let (st, _) = Store::open(&d.path().join("programs"), None, false).unwrap();
         let (x, xt) = canonical(V1);
         assert_eq!(st.renamed_to(&x), None, "not stored");
-        st.put_canonical(&x, &xt).unwrap();
+        st.put_canonical(&Publisher::operator(), &x, &xt).unwrap();
         let y = djlive::compile::renamed_cid(&xt);
         assert_eq!(st.renamed_to(&x).as_deref(), Some(y.as_str()), "stored with its twin");
         assert_eq!(st.renamed_from(&y).as_deref(), Some(x.as_str()));
@@ -541,7 +542,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let (st, _) = Store::open(&d.path().join("programs"), None, true).unwrap();
         let (x, xt) = canonical(V1);
-        st.put_canonical(&x, &xt).unwrap();
+        st.put_canonical(&Publisher::operator(), &x, &xt).unwrap();
         let y = djlive::compile::renamed_cid(&xt);
         assert_eq!(st.renamed_to(&x).as_deref(), Some(y.as_str()));
         assert!(!d.path().join("programs").exists(), "nothing written");
@@ -562,15 +563,15 @@ mod expansion_tests {
         let (cid, canonical) = (rep["cid"].as_str().unwrap().to_string(), rep["canonical"].as_str().unwrap().to_string());
         let meta = json!({"license": "CC0-1.0", "visibility": "public", "name": "round"});
         let plan = || plan_expansion(&cid, &canonical, "CC0-1.0").expect("a recipe has a plan");
-        let o = s.put_expansion(plan(), &cid, &meta, 100, None).unwrap();
+        let o = s.put_expansion(&Publisher::operator(), plan(), &cid, &meta, 100, None).unwrap();
         assert!(!o.stored && o.why.as_deref().is_some_and(|w| w.contains("bytes written out")), "{o:?}");
-        let o = s.put_expansion(plan(), &cid, &meta, 1 << 20, Some(10)).unwrap();
+        let o = s.put_expansion(&Publisher::operator(), plan(), &cid, &meta, 1 << 20, Some(10)).unwrap();
         assert_eq!((o.stored, o.why.as_deref()), (false, Some("the programs store is full")));
         assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 0, "nothing written");
-        let o = s.put_expansion(plan(), &cid, &meta, 1 << 20, None).unwrap();
+        let o = s.put_expansion(&Publisher::operator(), plan(), &cid, &meta, 1 << 20, None).unwrap();
         assert!(o.stored && o.created && o.bytes > 0 && o.license == "CC0-1.0", "{o:?}");
         assert_eq!(o.cid, rep["expanded_cid"].as_str().unwrap());
-        let again = s.put_expansion(plan(), &cid, &meta, 1 << 20, None).unwrap();
+        let again = s.put_expansion(&Publisher::operator(), plan(), &cid, &meta, 1 << 20, None).unwrap();
         assert!(again.stored && !again.created && again.bytes == 0);
         assert_eq!(s.stored_expansion(&o.cid).map(|x| x.license), Some("CC0-1.0".to_string()));
         let f: Value = serde_json::from_slice(&std::fs::read(d.path().join(format!("{}.json", o.cid))).unwrap()).unwrap();
@@ -596,7 +597,7 @@ mod expansion_tests {
             let rep = check(&text);
             let (cid, canonical) = (rep["cid"].as_str().unwrap().to_string(), rep["canonical"].as_str().unwrap().to_string());
             let plan = plan_expansion(&cid, &canonical, "CC0-1.0").expect("a recipe has a plan");
-            let o = s.put_expansion(plan, &cid, &json!({"license": "CC0-1.0", "name": "round"}), 1 << 20, None).unwrap();
+            let o = s.put_expansion(&Publisher::operator(), plan, &cid, &json!({"license": "CC0-1.0", "name": "round"}), 1 << 20, None).unwrap();
             assert!(o.stored && o.created, "{o:?}");
             assert_eq!(o.cid, rep["expanded_cid"].as_str().unwrap());
             let x = s.get(&o.cid).unwrap().text;

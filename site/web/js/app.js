@@ -47,6 +47,7 @@ import { LocalAudio, pickFile } from './local-audio.js';
 import { insertion, missingWords } from './local-audio-model.js';
 import { mayHaveAudio } from './audio-deck.js';
 import { Library, lineAtBeat, sectionLine } from './library.js';
+import { mayPublish } from './account.js';
 import { barBeat, markLabel, markBeat, programMeta, parseBarHash, shortCid as libCid } from './library-model.js';
 
 /** Whether a program's text has spoken samples (`sample NAME from say "..."`): the same test as speech.js `mentions`, here so a
@@ -87,6 +88,7 @@ export class App {
     this.evalReport = null; // the check of the text the running program was evaluated from
     this.cid = null; this.name = ''; this.stored = new Set();
     this.user = null;
+    this.mail = null; // the account's email state (account.js): what says whether this page may store a program
     this.player = null;
     this.clock = null; // ManualClock in record mode
     this.runId = 0; this._lastRun = null;
@@ -279,6 +281,7 @@ export class App {
     const gesture = () => { if (!this.manual && !this.ctx && this.audioWanted()) this.ensureAudio(); };
     document.addEventListener('pointerdown', gesture, { capture: true });
     document.addEventListener('keydown', (e) => this.globalKey(e), { capture: true });
+    window.addEventListener('focus', () => this.recheckMail());
     window.addEventListener('hashchange', () => this.openHash().catch((e) => this.showError(e)));
     window.addEventListener('resize', () => this.editor.measureNow());
     this.updateFollowButton();
@@ -478,7 +481,22 @@ export class App {
       const r = await this.api.me();
       this.user = (r && r.user) || null;
     } catch { this.user = null; }
+    await this.loadMail();
     this.updateUser();
+  }
+
+  /** Back from the mail (confirmed in another tab, perhaps): ask again while the address is not confirmed. */
+  async recheckMail() {
+    if (!this.user || !this.mail || this.mail.open === false || this.mail.confirmed) return;
+    await this.loadMail();
+    if (mayPublish(this.mail)) { this.updateUser(); this.toast('Your email address is confirmed. This account can store programs now.', 'ok'); }
+  }
+
+  /** The signed-in account's email state; null when signed out (or the server did not say). */
+  async loadMail() {
+    this.mail = null;
+    if (this.user) { try { this.mail = await this.api.email(); } catch { /* the server says so when something is stored */ } }
+    return this.mail;
   }
 
   updateUser() {
@@ -895,7 +913,17 @@ export class App {
     return !!this.pendingPlayer || (!!this._playRun && this._playRun.seq === s) || this._playNext === s;
   }
 
+  /** Whether the server has this program, or would take it from this page: storing one needs an account with a confirmed email. */
+  serverMay(report) {
+    return !!report && (this.stored.has(report.cid) || this.examples.some((e) => e.cid === report.cid) || (!!this.user && mayPublish(this.mail)));
+  }
+
   canStream(report) {
+    return this.streamable(report) && this.serverMay(report);
+  }
+
+  /** A program the server could play, once it is stored there. */
+  streamable(report) {
     return !!(report && report.ok && !report.restricted && !report.uses_assets && !marksPrivate(this.editor.text) && !notForDistribution(this.editor.text, report) && !speaks(this.editor.text) && this.serverOk !== false && !this.manual);
   }
 
@@ -981,11 +1009,17 @@ export class App {
         missing = await this.prepareAudio(text, live);
         if (!live()) return;
       }
-      const want = this.pickSource(trigger, report);
+      let want = this.pickSource(trigger, report);
+      if (!want && this.engineState === 'loading') { // no stream for this caller (serverMay): the engine plays it once it is up
+        for (const t0 = Date.now(); this.engineState === 'loading' && live() && Date.now() - t0 < 60000;) await new Promise((res) => setTimeout(res, 50));
+        if (!live()) return;
+        want = this.pickSource(trigger, report);
+      }
       if (want === 'engine') await this.playEngine(text, report);
       else if (want === 'stream') await this.playStream(text, report, live);
       else if (want === 'render') await this.playRender(text, report, live);
-      else if (this.engineState === 'loading') this.toast(this.staysHere(text, report) ? 'The engine is still loading. This program is private (it never goes to the server to stream), so it plays on the engine only: try again in a moment.' : 'The engine is still loading. Try again in a moment, or use stream.', 'warn');
+      else if (this.sourcePref === 'stream' && this.streamable(report)) this.showError(new ApiError({ code: this.user ? 'confirm_email' : 'auth_required' }));
+      else if (this.engineState === 'loading') this.toast(this.staysHere(text, report) ? 'The engine is still loading. This program is private (it never goes to the server to stream), so it plays on the engine only: try again in a moment.' : 'The engine is still loading. Try again in a moment.', 'warn');
       else this.toast(this.staysHere(text, report) ? 'This program stays in this page (restricted sounds, assets, #! visibility: private, or not for distribution: its licence is nfd or unknown) and is never sent to the server to stream, so it plays on the engine only.' : 'No sound source is available: the engine did not load and the server is not reachable.', 'warn');
       // (after the start, which clears the strip)
       if (live()) this.askForAudio(missing);
@@ -1943,7 +1977,7 @@ export class App {
     const m = { cid: d.evalCid, title: name || libCid(d.evalCid), bar, beat, at: Date.now(), source, via: 'web', ...(section ? { section } : {}), ...(priv ? { private: true } : {}) };
     this.library.addMark(m, text);
     this.toast(`Marked: ${m.title}, ${markLabel(m)}${priv ? '. The program is private, so the mark stays in this browser.' : ''}`, 'ok');
-    if (!priv && this.user && report && !this.stored.has(report.cid)) {
+    if (!priv && report && !this.stored.has(report.cid) && this.serverMay(report)) {
       try { await this.ensureStored(report, text); } catch { /* refused or offline: the mark stays here, the sync says so */ }
     }
     return m;
@@ -2040,7 +2074,7 @@ export class App {
 
   showError(e) {
     const d = describeError(e);
-    this.toast(d.title, d.kind, d.lines);
+    this.toast(d.title, d.kind, d.lines, d.link);
     return d;
   }
 

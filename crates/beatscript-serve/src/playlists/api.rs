@@ -255,8 +255,20 @@ fn path_id(id: &str) -> Result<(), ApiError> {
     }
 }
 
-/// Load, check If-Match, change one playlist with `f`, store, answer it.
-async fn change(pl: St, req: Request, id: String, allowed: &'static [&'static str], f: impl FnOnce(&Playlists, &mut Playlist, &Map<String, Value>, &str) -> Result<(), ApiError> + Send + 'static) -> Result<Response<Body>, ApiError> {
+/// A shared list is served to anyone who has its link (`/api/playlists/p/{token}`), so whoever makes or changes one needs a
+/// confirmed email, as for a program. Taking something away (an item, the sharing, the list) does not.
+fn may_share(pl: &Playlists, uid: &str) -> Result<(), ApiError> {
+    pl.accounts.publisher(Some(uid)).map(|_| ()).map_err(|r| {
+        let e = ApiError::new(r.status, r.code, r.message);
+        match r.confirm_url {
+            Some(u) => e.with("confirm_url", json!(u)),
+            None => e,
+        }
+    })
+}
+
+/// Load, check If-Match, change one playlist with `f`, store, answer it. `adds`: the change can put something on a shared list.
+async fn change(pl: St, req: Request, id: String, adds: bool, allowed: &'static [&'static str], f: impl FnOnce(&Playlists, &mut Playlist, &Map<String, Value>, &str) -> Result<(), ApiError> + Send + 'static) -> Result<Response<Body>, ApiError> {
     path_id(&id)?;
     let ctx = begin(&pl, req, true).await?;
     let m = body_obj(&ctx.body, allowed)?;
@@ -267,10 +279,14 @@ async fn change(pl: St, req: Request, id: String, allowed: &'static [&'static st
             if !if_match_ok(&ctx.headers, &p.version) {
                 return Err(conflict(&pl2, p));
             }
-            let before = p.compute_version();
+            let (before, link) = (p.compute_version(), p.share_token.clone());
             let now = now_rfc3339();
             f(&pl2, p, &m, &now)?;
-            if p.compute_version() != before {
+            let changed = p.compute_version() != before;
+            if adds && p.shared() && (changed || p.share_token != link) {
+                may_share(&pl2, &ctx.caller.uid)?;
+            }
+            if changed {
                 p.updated = now;
             }
             Ok(p.clone())
@@ -321,6 +337,9 @@ async fn create(State(pl): State<St>, req: Request) -> Response<Body> {
         }
         let mut p = Playlist { id: format!("pl_{}", rand_b64(12)), owner: ctx.caller.uid.clone(), name, items, created: now.clone(), updated: now, visibility: "private".into(), share_token: None, version: String::new() };
         set_visibility(&mut p, visibility_of(&m)?.as_deref().unwrap_or("private"));
+        if p.shared() {
+            may_share(&pl, &ctx.caller.uid)?;
+        }
         p.seal();
         let pl2 = pl.clone();
         let p2 = p.clone();
@@ -353,7 +372,7 @@ async fn get_one(State(pl): State<St>, Path(id): Path<String>, req: Request) -> 
 
 async fn replace(State(pl): State<St>, Path(id): Path<String>, req: Request) -> Response<Body> {
     let max = pl.cfg.limits.max_items;
-    reply(change(pl, req, id, &["name", "items", "visibility", "version"], move |pl, p, m, now| {
+    reply(change(pl, req, id, true, &["name", "items", "visibility", "version"], move |pl, p, m, now| {
         p.name = name_of(m, true)?.unwrap();
         p.items = items_of(m, max, now)?.ok_or_else(|| ApiError::new(400, "bad_request", "items is required (send [] for none)"))?;
         for it in &p.items {
@@ -367,7 +386,7 @@ async fn replace(State(pl): State<St>, Path(id): Path<String>, req: Request) -> 
 }
 
 async fn patch(State(pl): State<St>, Path(id): Path<String>, req: Request) -> Response<Body> {
-    reply(change(pl, req, id, &["name", "visibility"], |_, p, m, _| {
+    reply(change(pl, req, id, true, &["name", "visibility"], |_, p, m, _| {
         if let Some(n) = name_of(m, false)? {
             p.name = n;
         }
@@ -400,7 +419,7 @@ async fn delete(State(pl): State<St>, Path(id): Path<String>, req: Request) -> R
 
 async fn add_item(State(pl): State<St>, Path(id): Path<String>, req: Request) -> Response<Body> {
     let max = pl.cfg.limits.max_items;
-    reply(change(pl, req, id, &["cid", "title", "note", "id", "added_at", "position"], move |pl, p, m, now| {
+    reply(change(pl, req, id, true, &["cid", "title", "note", "id", "added_at", "position"], move |pl, p, m, now| {
         if p.items.len() >= max {
             return Err(ApiError::new(422, "limit", format!("at most {max} items in a playlist")));
         }
@@ -419,7 +438,7 @@ async fn add_item(State(pl): State<St>, Path(id): Path<String>, req: Request) ->
 }
 
 async fn remove_item(State(pl): State<St>, Path((id, item)): Path<(String, String)>, req: Request) -> Response<Body> {
-    reply(change(pl, req, id, &[], move |_, p, _, _| {
+    reply(change(pl, req, id, false, &[], move |_, p, _, _| {
         let i = p.items.iter().position(|x| x.id == item).ok_or_else(|| ApiError::new(404, "not_found", "no such item in this playlist"))?;
         p.items.remove(i);
         Ok(())
@@ -427,7 +446,7 @@ async fn remove_item(State(pl): State<St>, Path((id, item)): Path<(String, Strin
 }
 
 async fn move_item(State(pl): State<St>, Path((id, item)): Path<(String, String)>, req: Request) -> Response<Body> {
-    reply(change(pl, req, id, &["to"], move |_, p, m, _| {
+    reply(change(pl, req, id, true, &["to"], move |_, p, m, _| {
         let to = m.get("to").and_then(|v| v.as_u64()).ok_or_else(|| ApiError::new(400, "bad_request", "to is the item's new index (a whole number)"))?;
         let i = p.items.iter().position(|x| x.id == item).ok_or_else(|| ApiError::new(404, "not_found", "no such item in this playlist"))?;
         let it = p.items.remove(i);
@@ -438,7 +457,7 @@ async fn move_item(State(pl): State<St>, Path((id, item)): Path<(String, String)
 }
 
 async fn share(State(pl): State<St>, Path(id): Path<String>, req: Request) -> Response<Body> {
-    reply(change(pl, req, id, &["rotate"], |_, p, m, _| {
+    reply(change(pl, req, id, true, &["rotate"], |_, p, m, _| {
         if m.get("rotate").and_then(|v| v.as_bool()) == Some(true) {
             p.share_token = None;
         }
@@ -449,7 +468,7 @@ async fn share(State(pl): State<St>, Path(id): Path<String>, req: Request) -> Re
 }
 
 async fn unshare(State(pl): State<St>, Path(id): Path<String>, req: Request) -> Response<Body> {
-    reply(change(pl, req, id, &[], |_, p, _, _| {
+    reply(change(pl, req, id, false, &[], |_, p, _, _| {
         set_visibility(p, "private");
         Ok(())
     }).await)

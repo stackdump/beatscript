@@ -150,6 +150,8 @@ impl Limiter {
 pub struct Playlists {
     pub cfg: Config,
     pub auth: auth::Auth,
+    /// Who may make a list anyone can open: an account with a confirmed email.
+    pub accounts: Arc<crate::accounts::Accounts>,
     pub store: store::Store,
     pub listen: Arc<listen::Store>,
     ip: Mutex<Limiter>,
@@ -159,7 +161,7 @@ pub struct Playlists {
 }
 
 impl Playlists {
-    pub fn open(cfg: Config) -> std::io::Result<(Arc<Playlists>, Vec<String>)> {
+    pub fn open(cfg: Config, accounts: Arc<crate::accounts::Accounts>) -> std::io::Result<(Arc<Playlists>, Vec<String>)> {
         let (store, mut warnings) = store::Store::open(&cfg.data, cfg.limits.clone())?;
         let auth = auth::Auth::new(auth::AuthConfig { data: cfg.data.clone(), secret_env: cfg.secret_env.clone(), hosts: cfg.hosts.clone() });
         if !auth.ready() {
@@ -174,6 +176,7 @@ impl Playlists {
             writes: Mutex::new(Limiter::new(l.writes_per_min, min)),
             resolve: Mutex::new(Limiter::new(l.resolve_per_min, min)),
             auth,
+            accounts,
             store,
             listen,
             cfg,

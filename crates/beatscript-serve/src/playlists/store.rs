@@ -198,6 +198,14 @@ impl Store {
         Ok(out)
     }
 
+    /// Delete everything of an account (its file, its share links).
+    pub fn delete(&self, uid: &str) -> Result<(), ApiError> {
+        self.update(uid, |f| {
+            f.playlists.clear();
+            Ok(())
+        })
+    }
+
     /// The playlist a share token opens, when it is still shared.
     pub fn resolve(&self, token: &str) -> Option<Playlist> {
         let (owner, id) = self.inner.lock().unwrap().shares.get(token).cloned()?;

@@ -158,8 +158,8 @@ A program with references (a template, a gen call, a seed, a borrowed section) s
 **expansion** beside it (`crates/beatscript-serve/src/store.rs`, `put_expansion`, roadmap 6680 item 3): the program with every reference
 written out as plain BeatScript, canonical, as a program of its own under its CID (check's `expanded_cid`), through the storage
 gate like any other. `/p/<expanded_cid>` loads it, and it plays as the recipe does. Every write path does it, through one function
-(`compose::expansion_beside`): the MCP `share` (signed in; also `render`, `artifact` with `store` and compose, through
-`compose::put`), `PUT /api/programs/<cid>` and `PUT /api/shares/<cid>`.
+(`compose::expansion_beside`): the MCP `share` (also `render`, `artifact` with `store` and compose, through
+`compose::put`), `PUT /api/programs/<cid>` and `PUT /api/shares/<cid>`. Each needs an account with a confirmed email address.
 
 - **It is written out first, under the checker's rules.** The expansion is written out, checked by the gate and its copies found
   (`store::plan_expansion`) under the checker's per-address budget, slots and timeout, before the recipe is written; the recipe's

@@ -64,7 +64,9 @@ const examples = [];
 const sessions = new Map(); // id -> {owner, res:Set, state, last}
 const nonces = new Map();
 const users = new Map(); // cookie -> user
-const tokens = new Map(); // token -> user
+const tokens = new Map([['btw_mock', { id: 'ed25519:mock', kind: 'ed25519', address: 'mock', via: 'token' }]]); // token -> user (btw_mock: a test's own)
+const emails = new Map(); // user id -> {confirmed, pending} (an account starts confirmed; /__email/<none|confirmed> sets the next ones)
+let newEmail = { confirmed: true, pending: '' };
 const renderLog = [];
 const programGets = []; // the CIDs fetched with GET /api/programs/<cid>, in order (the page fetches what a program imports once)
 const renderStates = new Map(); // cid -> {state, pct, seconds} set by /__render_state/<cid>
@@ -182,7 +184,10 @@ async function handleRender(req, res, cid, url) {
     const o = M.open(`https://beatscript.app/#${cid}`);
     cid = cid.slice(0, dot);
     if (!o || !o.ok || o.cid !== cid) return err(res, 422, 'cid_mismatch', 'the packed text is not the program its CID names');
-    if (!programs.has(cid)) programs.set(cid, { text: o.canonical, meta: { license: 'CC0-1.0', source: 'put' } });
+    if (!programs.has(cid) && !examples.some((e) => e.cid === cid)) {
+      if (mayNotStore(req, res)) return undefined;
+      programs.set(cid, { text: o.canonical, meta: { license: 'CC0-1.0', source: 'put' } });
+    }
   }
   const p = programs.get(cid) || examples.find((e) => e.cid === cid);
   if (!p) return err(res, 404, 'not_found', `no program ${cid}: PUT it to /api/programs/${cid} first`);
@@ -227,6 +232,17 @@ function generate(body) {
   return [200, { ok: true, text, cid: c.cid, check: c, name: `${genre} ${seed}`, generator: 'seeded@2', seed }];
 }
 
+// ---- who may store (beatscript-serve accounts.rs) ------------------------------------------------------------------------
+const emailOf = (u) => { if (!emails.has(u.id)) emails.set(u.id, { ...newEmail }); return emails.get(u.id); };
+const emailJson = (e) => ({ open: true, confirmed: e.confirmed, address: e.confirmed ? 'a…@e….org' : null, pending: e.pending || null, pending_expires: null });
+/** The refusal for a caller who may not store, or null: the server's codes. */
+function mayNotStore(req, res) {
+  const u = userOf(req);
+  if (!u) return err(res, 401, 'auth_required', 'publishing needs a signed-in account with a confirmed email address') || true;
+  if (!emailOf(u).confirmed) return err(res, 403, 'confirm_email', 'this account has no confirmed email address', { confirm_url: '/confirm-email' }) || true;
+  return null;
+}
+
 // ---- routes ---------------------------------------------------------------------------------------------------------------
 async function route(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
@@ -247,6 +263,7 @@ async function route(req, res) {
     const cid = decodeURIComponent(mm[1]);
     if (m === 'PUT') {
       const text = await readBody(req);
+      if (mayNotStore(req, res)) return undefined;
       if (text.length > 16384) return err(res, 413, 'too_large', 'too big');
       const c = M.check(text);
       if (!c.ok) return err(res, 422, 'bad_request', 'the program does not check', { details: { diagnostics: c.diagnostics } });
@@ -278,6 +295,19 @@ async function route(req, res) {
   }
   if (m === 'POST' && p === '/api/auth/logout') { users.delete(cookies(req).btw_session); return send(res, 200, { ok: true }, { 'Set-Cookie': 'btw_session=; Max-Age=0; Path=/' }); }
   if (p === '/api/auth/me') return send(res, 200, { user: userOf(req) });
+  if (p === '/api/auth/email' || p === '/api/auth/account') {
+    const u = userOf(req);
+    if (!u) return err(res, 401, 'auth_required', 'sign in first');
+    if (m === 'DELETE') { emails.delete(u.id); users.delete(cookies(req).btw_session); return send(res, 200, { deleted: true }); }
+    if (m === 'POST') { const b = await readJson(req); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email || '')) return err(res, 400, 'bad_email', 'that does not look like an email address'); emailOf(u).pending = 'a…@e….org'; }
+    return send(res, 200, emailJson(emailOf(u)));
+  }
+  if (m === 'POST' && p === '/api/auth/email/confirm') { // any well-formed token confirms the accounts that wait
+    for (const e of emails.values()) if (e.pending) Object.assign(e, { confirmed: true, pending: '' });
+    return send(res, 200, { confirmed: true });
+  }
+  if (p === '/__signin') { const c = crypto.randomBytes(16).toString('hex'); const u = { id: `ed25519:${c}`, kind: 'ed25519', address: c, via: 'cookie' }; users.set(c, u); return send(res, 200, { user: u }, { 'Set-Cookie': `btw_session=${c}; HttpOnly; SameSite=Lax; Path=/` }); }
+  if ((mm = /^\/__email\/(none|confirmed)$/.exec(p))) { newEmail = { confirmed: mm[1] === 'confirmed', pending: '' }; return send(res, 200, newEmail); }
   if (p === '/api/auth/token') {
     const u = userOf(req);
     if (!u) return err(res, 401, 'auth_required', 'sign in first');

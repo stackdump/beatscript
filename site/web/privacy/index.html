@@ -24,7 +24,7 @@
 
 <main class="rules">
 <h1>Privacy policy</h1>
-<p class="meta">Effective 26 December 2026. This covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you download directly, and the website <a href="https://beatscript.app/">beatscript.app</a>.</p>
+<p class="meta">Effective when this version is published. This covers the BeatScript Android app (<code>app.beatscript</code>), both the Google Play build and the build you download directly, and the website <a href="https://beatscript.app/">beatscript.app</a>.</p>
 
 <p>BeatScript lets you write whole music tracks as text, in a small language also called BeatScript, and hear them. It is run by Matt York.</p>
 
@@ -33,6 +33,8 @@
 <h2>The short version</h2>
 
 <p>You don't need an account. Writing, playing and saving programs work without signing in.</p>
+
+<p>To store a program at a public address you need an account with a confirmed email address. The address is kept encrypted and is never public (see <a href="#email">email address</a>).</p>
 
 <p>The Android app has no ads, no analytics and no crash-reporting SDKs. The website has no ads, analytics or third-party trackers.</p>
 
@@ -84,7 +86,7 @@
 
 <p>A private program is reported without its text, CID or section name. The site keeps only the latest report, in memory. You can unpair in the app or on the site at any time.</p>
 
-<p>Share and open by CID, direct-download build. A short share link sends the program to beatscript.app, which stores it publicly under CC0 (see <a href="#generated">below</a>). A private program gets no link.</p>
+<p>Share and open by CID, direct-download build. A short share link sends the program to beatscript.app, which stores it publicly under CC0 if your account has a confirmed email address (see <a href="#generated">below</a>). A private program gets no link.</p>
 
 <p>Opening a program by its CID fetches it from the site. The app checks that the text matches the CID.</p>
 
@@ -122,12 +124,12 @@
 
 <h3>Without signing in</h3>
 
-<p>You can read, write, play, share and open programs without an account. The site keeps settings such as volume and follow mode in your browser's own storage.</p>
+<p>You can read, write, play and open programs, and make links that carry a program, without an account. The site keeps settings such as volume and follow mode in your browser's own storage.</p>
 <p>An audio file you add under "your audio" stays in your browser's own storage until you remove it or clear the site's data. It is not uploaded, and neither its name nor its hash is sent.</p>
 
 <p>To check, format, render or share a program, the page sends its text to the server.</p>
 
-<p>A program you share publicly, or have the server render, is stored under its content ID (CID). Public programs are CC0 (public domain) by default, and anyone with the link or CID can open them.</p>
+<p>A program you store on the site, or have the server render, is stored under its content ID (CID). That needs an account with a confirmed email address. The stored program doesn't say who stored it. Public programs are CC0 (public domain) by default, and anyone with the link or CID can open them.</p>
 
 <p>A program marked private is never stored on the server.</p>
 
@@ -153,11 +155,27 @@
 
 <h3>Signing in</h3>
 
-<p>Signing in is optional. You need it only for MCP tokens (letting an assistant drive the page) and for pairing a phone.</p>
+<p>Signing in is optional. You need it for MCP tokens (letting an assistant drive the page), for pairing a phone, for keeping drafts, marks and playlists on an account, and for storing programs publicly.</p>
 
-<p>There is no password and no email. You sign a one-time message with either an Ethereum wallet, in which case your identity is your public wallet address, or a browser key: an Ed25519 key the page makes and keeps in your browser (IndexedDB), in which case your identity is its public key.</p>
+<p>There is no password. You sign a one-time message with either an Ethereum wallet, in which case your identity is your public wallet address, or a browser key: an Ed25519 key the page makes and keeps in your browser (IndexedDB), in which case your identity is its public key.</p>
 
 <p>The server gets only the public address or public key, never a private key. A signed session cookie keeps you signed in for up to 7 days.</p>
+
+<p>An account is only as safe as its key. If you lose the key, nobody can restore the account, and your email address can't restore it either.</p>
+
+<h3 id="email">Email address</h3>
+
+<p>Storing a program at a public address needs an email address that you confirmed. If you never store a program here, you never need to give one.</p>
+
+<p>The site emails you a link. It works once, for 30 minutes, and only when you press Confirm on the page it opens. The address is used for that and nothing else: no newsletters, no sign-in by email, no account recovery.</p>
+
+<p>The address is stored only in encrypted form (XChaCha20-Poly1305). Beside it is a keyed fingerprint of the address (HMAC-SHA256, under a second key), used to limit how many emails one address gets and how many keys can confirm with it. Both keys are kept apart from the stored data and its backups. The operator of the server holds them, so the operator could decrypt an address. The site itself decrypts one only to show it to you, with most of it hidden.</p>
+
+<p>To send the link, the site passes your address to a mail delivery service, which keeps its own delivery logs.</p>
+
+<p>The address is never shown to anyone else. It isn't in a program, a page, an answer to an assistant, or the server's logs.</p>
+
+<p>An address you don't confirm is deleted when its link expires. A confirmed address is deleted when you replace it or delete your account. You can do both on <a href="/confirm-email">the account page</a>.</p>
 
 <h3 id="mcp">MCP tokens and paired phones</h3>
 
@@ -185,7 +203,7 @@
 
 <h3 id="lyric-words">Lyric words from MCP tools</h3>
 
-<p>BeatScript sings lyrics from a public list of pronunciations. To help that list grow, the server records some words from the lyrics of programs this site stores publicly, when one is sent to four MCP tools: share, render, record and generate. Render, record and generate store the program. Share stores it when you're signed in. A share that isn't signed in stores nothing, and records words only if the same program is already on the site. No other tool records words.</p>
+<p>BeatScript sings lyrics from a public list of pronunciations. To help that list grow, the server records some words from the lyrics of programs this site stores publicly, when one is sent to four MCP tools: share, render, record and generate. They record words only when the call stores the program. That needs an account with a confirmed email address. When a call stores nothing, it records no words. No other tool records words.</p>
 
 <p>Two kinds of word are recorded: a word written with its own pronunciation (<code>jingle=/j ii ng g uh l/</code>), and a word the list doesn't have, with the pronunciation the built-in rules give it.</p>
 
@@ -249,6 +267,8 @@
 
 <p>Google Play services: the QR scanner component in the Android app.</p>
 
+<p>A mail delivery service: your email address, when the site sends you a confirmation link.</p>
+
 <p>Everyone, by design: programs you share publicly can be opened by anyone with the link or CID.</p>
 
 <p>The server is run by BeatScript itself and hosted on Amazon Web Services. Personal data isn't sold, used for advertising or shared with data brokers. It would be disclosed only if the law required it.</p>
@@ -261,10 +281,12 @@
 <tbody>
 <tr><td>Server request logs (hashed IP)</td><td>30 days, then deleted automatically</td></tr>
 <tr><td>Feedback, with the key id if it was signed</td><td>365 days, then deleted automatically. Signed feedback is deleted when you ask for your data to be deleted.</td></tr>
-<tr><td>MCP token hashes</td><td>Until you revoke them, or ask for your data to be deleted</td></tr>
-<tr><td>Paired-device records</td><td>Until you unpair, or ask for your data to be deleted</td></tr>
+<tr><td>Email address, not confirmed</td><td>Until its link expires, 30 minutes after it was sent</td></tr>
+<tr><td>Email address, confirmed (encrypted)</td><td>Until you replace it or delete your account</td></tr>
+<tr><td>MCP token hashes</td><td>Until you revoke them, delete your account, or ask for your data to be deleted</td></tr>
+<tr><td>Paired-device records</td><td>Until you unpair, delete your account, or ask for your data to be deleted</td></tr>
 <tr><td>What a paired phone last reported</td><td>In memory only, while the phone is connected (about 10 minutes after it last reports)</td></tr>
-<tr><td>Drafts and marks on your account</td><td>Until you remove them, or ask for your data to be deleted. The oldest go first past 40 drafts and 500 marks.</td></tr>
+<tr><td>Drafts and marks on your account</td><td>Until you remove them, delete your account, or ask for your data to be deleted. The oldest go first past 40 drafts and 500 marks.</td></tr>
 <tr><td>Lyric words from MCP tools (word, pronunciation, CID, time)</td><td>No expiry. Removed by hand on request.</td></tr>
 <tr><td>Public programs (by CID)</td><td>Indefinitely: they are public, content-addressed and CC0 by default, so links keep working</td></tr>
 <tr><td>Anything on your phone or in your browser</td><td>Until you delete it, clear the app's or site's data, or uninstall</td></tr>
@@ -285,6 +307,8 @@
 <p>Mark a program private to keep it off the server.</p>
 
 <p>Send feedback unsigned, or not at all. It is never needed to use BeatScript.</p>
+
+<p>Change your email address, or delete your account and the address with it, at <a href="/confirm-email">Email address</a>. An address is needed only to publish.</p>
 
 <p>Revoke MCP tokens and unpair phones yourself on the website.</p>
 

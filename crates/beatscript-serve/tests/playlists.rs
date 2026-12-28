@@ -9,6 +9,7 @@ use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use base64::Engine;
+use beatscript_serve::accounts::{mail, Accounts, Secrets};
 use beatscript_serve::playlists::auth::Auth;
 use beatscript_serve::playlists::model::Limits;
 use beatscript_serve::playlists::{router, Config, PeerAddr, Playlists};
@@ -61,9 +62,25 @@ fn setup_with(limits: Limits, with_secret: bool) -> T {
     T { _dir: d, dir, app, phone }
 }
 
+/// The accounts of `dir`, A's email confirmed (B's is not).
+fn accounts(dir: &Path) -> std::sync::Arc<Accounts> {
+    struct Drop;
+    impl mail::Mailer for Drop {
+        fn send(&self, _: &mail::Message) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let a = Accounts::open(beatscript_serve::accounts::Config { data: dir.into(), public_url: "https://beatscript.app".into(), secrets: Secrets::parse(&format!("t:{}", "1".repeat(64)), &"2".repeat(64)), mailer: Ok(std::sync::Arc::new(Drop)) });
+    if a.publisher(Some(A)).is_err() {
+        let l = a.ask(A, "test", "a@mail.example.org").unwrap().unwrap();
+        a.confirm("test", l.token()).unwrap();
+    }
+    std::sync::Arc::new(a)
+}
+
 fn make_app(dir: &Path, limits: Limits) -> axum::Router {
     let cfg = Config { data: dir.to_path_buf(), secret_env: None, public_url: "https://beatscript.app".into(), hosts: Config::hosts_from("https://beatscript.app", "", "legacy.example"), limits, gate: beatscript_serve::playlists::ItemGate::new(dir.join("programs"), []) };
-    let (pl, _w) = Playlists::open(cfg).unwrap();
+    let (pl, _w) = Playlists::open(cfg, accounts(dir)).unwrap();
     router(pl)
 }
 
@@ -300,6 +317,40 @@ async fn share_link_is_read_only_and_narrow() {
     assert_eq!(t.call("GET", &format!("/api/playlists/p/{token2}"), Cred::None, None, &[]).await.status, 404);
     // a private playlist has no link at all
     assert_eq!(t.call("GET", "/api/playlists/p/AAAAAAAAAAAAAAAAAAAAAA", Cred::None, None, &[]).await.status, 404);
+}
+
+/// A list anyone can open needs a confirmed email, on every route that makes or changes one; a private one does not, and taking
+/// something off a shared one does not.
+#[tokio::test]
+async fn sharing_a_list_needs_a_confirmed_email() {
+    let t = setup();
+    let id = t.create(cookie(B), "mine").await["id"].as_str().unwrap().to_string();
+    let list = format!("/api/playlists/{id}");
+    let refused = |r: Resp| {
+        assert_eq!((r.status.as_u16(), r.json["error"]["code"].as_str()), (403, Some("confirm_email")), "{}", r.json);
+        assert_eq!(r.json["confirm_url"], "https://beatscript.app/confirm-email");
+    };
+    refused(t.call("POST", &format!("{list}/share"), cookie(B), None, &[]).await);
+    refused(t.call("PATCH", &list, cookie(B), Some(json!({"visibility": "public"})), &[]).await);
+    refused(t.call("PUT", &list, cookie(B), Some(json!({"name": "x", "items": [], "visibility": "link"})), &[]).await);
+    refused(t.call("POST", "/api/playlists", cookie(B), Some(json!({"name": "y", "visibility": "link"})), &[]).await);
+    let l = t.call("GET", "/api/playlists", cookie(B), None, &[]).await.json;
+    assert_eq!((l["playlists"].as_array().unwrap().len(), &l["playlists"][0]["visibility"], &l["playlists"][0]["name"]), (1, &json!("private"), &json!("mine")));
+    // a list shared before the rule stays up, and can be cut down or closed, not added to
+    let f = std::fs::read_dir(t.dir.join("playlists")).unwrap().next().unwrap().unwrap().path();
+    let mut v: Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
+    v["playlists"][0]["visibility"] = json!("link");
+    v["playlists"][0]["share_token"] = json!("AAAAAAAAAAAAAAAAAAAAAA");
+    v["playlists"][0]["items"] = json!([{"id": "it_AAAAAAAAAAAAAAAA", "cid": CID1, "title": "one", "added_at": "2026-01-01T00:00:00Z"}]);
+    std::fs::write(&f, v.to_string()).unwrap();
+    let t = T { app: make_app(&t.dir, Limits::default()), dir: t.dir.clone(), phone: t.phone.clone(), _dir: t._dir };
+    assert_eq!(t.call("GET", "/api/playlists/p/AAAAAAAAAAAAAAAAAAAAAA", Cred::None, None, &[]).await.status, 200);
+    refused(t.call("POST", &format!("{list}/items"), cookie(B), Some(json!({"cid": CID2})), &[]).await);
+    refused(t.call("PATCH", &list, cookie(B), Some(json!({"name": "renamed"})), &[]).await);
+    refused(t.call("POST", &format!("{list}/share"), cookie(B), Some(json!({"rotate": true})), &[]).await);
+    assert_eq!(t.call("DELETE", &format!("{list}/items/it_AAAAAAAAAAAAAAAA"), cookie(B), None, &[]).await.status, 200);
+    assert_eq!(t.call("DELETE", &format!("{list}/share"), cookie(B), None, &[]).await.status, 200);
+    assert_eq!(t.call("PATCH", &list, cookie(B), Some(json!({"name": "renamed"})), &[]).await.status, 200, "private again");
 }
 
 #[tokio::test]

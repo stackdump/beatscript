@@ -658,6 +658,8 @@ impl OAuth {
     }
 
     pub fn revoke_user(&self, uid: &str) -> usize {
+        // (and a sign-in that has its code but not its tokens yet)
+        self.codes.lock().unwrap().retain(|_, c| c.user != uid);
         let mut s = self.store.lock().unwrap();
         let before = s.grants.len();
         s.grants.retain(|g| g.user != uid);

@@ -80,6 +80,11 @@ export function makeApi({ base = '', fetchFn = (...a) => fetch(...a) } = {}) {
     login: (body) => req('POST', '/api/auth/login', { json: body }),
     logout: () => req('POST', '/api/auth/logout', { json: {} }),
     me: () => req('GET', '/api/auth/me'),
+    // the account's email address (account.js): what lets it publish. The addresses in the answers are masked
+    email: () => req('GET', '/api/auth/email'),
+    setEmail: (email) => req('POST', '/api/auth/email', { json: { email } }),
+    confirmEmail: (token) => req('POST', '/api/auth/email/confirm', { json: { token } }),
+    deleteAccount: () => req('DELETE', '/api/auth/account'),
     createToken: () => req('POST', '/api/auth/token', { json: {} }),
     revokeTokens: () => req('DELETE', '/api/auth/token'),
     // the MCP panel: OAuth connections (beatscript-serve oauth.rs) and the pasted tokens' dates

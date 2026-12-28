@@ -87,7 +87,8 @@ export function summary(report) {
 }
 
 /**
- * What to show for an error: {title, lines[], kind}. `lines` is more detail when there is any.
+ * What to show for an error: {title, lines[], kind, link?}. `lines` is more detail when there is any; `link` ({href, label}) is
+ * where the person can do something about it.
  */
 export function describeError(err) {
   const e = err instanceof ApiError ? err : new ApiError({ code: 'network', message: err && err.message ? err.message : String(err) });
@@ -101,6 +102,10 @@ export function describeError(err) {
     case 'bad_signature':
     case 'challenge_stale':
       return { kind: 'warn', title: e.code === 'auth_required' ? 'signed-in only: sign in first' : e.message || 'sign-in failed, try again', lines };
+    case 'confirm_email':
+      return { kind: 'warn', title: 'Storing a program here needs a confirmed email address.', lines, link: { href: '/confirm-email', label: 'Add or confirm it' } };
+    case 'publishing_unavailable':
+      return { kind: 'warn', title: 'Nothing can be stored on this server for now: it cannot send confirmation emails. Playing and self-contained links work.', lines };
     case 'not_configured':
       return { kind: 'info', title: e.message && e.message !== e.code ? e.message : 'not available on this server', lines };
     case 'restricted':

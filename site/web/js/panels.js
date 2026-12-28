@@ -5,6 +5,7 @@ import { h, shortCid, accountKind, namesAudio } from './util.js';
 import { describeError, ApiError } from './errors.js';
 import { qrChoice } from './qr-model.js';
 import { SHARE_RIGHTS } from './rights.js';
+import { deleteView, emailView, mayPublish } from './account.js';
 import { signIn, hasWallet, localKeyInfo, resetLocalKey } from './auth.js';
 import { prefGet, prefSet, prefRemove } from './prefs.js';
 import { generateBody } from './generate.js';
@@ -121,18 +122,21 @@ export class Panels {
       out.push(h('p', { class: 'note' }, `Signed in with ${accountKind(u)}. Your account's key:`));
       out.push(h('pre', { class: 'acct-key', title: u.id }, u.id));
       out.push(h('p', { class: 'note' }, 'You can create MCP tokens and let an assistant drive this page.'));
-      out.push(h('button', { type: 'button', class: 'tb', onclick: async () => { try { await app.api.logout(); } catch (e) { app.showError(e); } this.wipeToken(); app.user = null; app.updateUser(); this.render(); } }, 'Sign out'));
-      if (u.kind === 'ed25519') {
-        out.push(h('p', { class: 'note' }, 'Your identity is a key kept in this browser. Clearing site data loses it, and the account with it.'));
-      }
+      out.push(h('button', { type: 'button', class: 'tb', onclick: async () => { try { await app.api.logout(); } catch (e) { app.showError(e); } this.wipeToken(); app.user = null; app.mail = null; app.updateUser(); this.render(); } }, 'Sign out'));
+      out.push(h('h3', {}, 'Email'), emailView(app.api, { state: app.mail, onState: (m) => { app.mail = m; app.emit('user'); } }));
+      out.push(h('p', { class: 'note warn' }, u.kind === 'ed25519'
+        ? 'This account is a key kept in this browser. Clearing site data loses the key, and the account with it: nobody can bring it back.'
+        : 'This account is your wallet\'s key. If you lose the key you lose the account: nobody can bring it back.'));
+      out.push(deleteView(app.api, { onDeleted: () => { this.wipeToken(); app.user = null; app.mail = null; app.updateUser(); this.render(); app.toast('The account is deleted.', 'ok'); } }));
       out.push(this.legalLinks());
       return out;
     }
-    out.push(h('p', { class: 'note' }, 'Anyone can read, play, share and open programs without an account. Signing in keeps your drafts and links with you, and connects your phone to this page. There is no password and no email: a wallet or a key made in this browser is enough.'));
+    out.push(h('p', { class: 'note' }, 'Anyone can read, play, share and open programs without an account. Signing in keeps your drafts and links with you, and connects your phone to this page. There is no password: a wallet or a key made in this browser is enough. Storing a program at a public address also needs a confirmed email address.'));
     const doSign = async (kind) => {
       status.replaceChildren();
       try {
         app.user = await signIn(app.api, kind, { hosts: this.signInHosts() });
+        await app.loadMail();
         app.updateUser();
         this.render();
       } catch (e) {
@@ -580,8 +584,8 @@ export class Panels {
       try { r = build(notes.checked); } catch (e) { rows.replaceChildren(h('div', { class: 'err' }, describeError(e).title)); return; }
       const row = (label, url, extra) => h('div', {}, h('div', { class: 'note' }, label, extra ? ` · ${extra}` : ''), h('div', { class: 'linkrow' }, h('input', { type: 'text', readonly: true, value: url, 'aria-label': label, onfocus: (e) => e.target.select() }), h('button', { type: 'button', class: 'tb tb-sm', onclick: () => this.copy(url) }, 'Copy')));
       rows.replaceChildren(
-        row('Self-sealing link', r.url, `${r.chars} characters`),
-        row('Link for posts (shows a card)', r.social_url || r.url));
+        // (a card is drawn only for a program the site stores: its link for posts comes with the short link below)
+        row('Self-sealing link', r.url, `${r.chars} characters`));
       const frag = r.url.split('#')[1];
       if (frag) history.replaceState(null, '', `#${frag}`);
       this.lastShare = r;
@@ -639,7 +643,13 @@ export class Panels {
         return;
       }
       if (!app.user) {
-        shortBox.replaceChildren(h('div', { class: 'note' }, 'A CID-only short link keeps the program on this server. Sign in to make one.'), h('button', { type: 'button', class: 'tb tb-sm', onclick: () => app.panel('user') }, 'Sign in'));
+        shortBox.replaceChildren(h('div', { class: 'note' }, 'A CID-only short link keeps the program on this server. It needs an account with a confirmed email address.'), h('button', { type: 'button', class: 'tb tb-sm', onclick: () => app.panel('user') }, 'Sign in'));
+        return;
+      }
+      if (app.mail && !mayPublish(app.mail)) {
+        const m = app.mail;
+        shortBox.replaceChildren(h('div', { class: 'note' }, m.open === false ? 'Short links are closed on this server for now: it cannot send confirmation emails.' : 'A CID-only short link keeps the program on this server, which needs a confirmed email address.'),
+          ...(m.open === false ? [] : [h('button', { type: 'button', class: 'tb tb-sm', onclick: () => app.panel('user') }, 'Add or confirm an email')]));
         return;
       }
       const mk = h('button', { type: 'button', class: 'tb tb-sm', onclick: async () => {

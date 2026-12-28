@@ -1575,7 +1575,8 @@ deck A: kick z4EBG9jF...                        a bare CID is a program with no 
 ### Call the generator: `gen@v`
 
 `gen@2 techno seed=42` is the program the seeded generator prints for those inputs: the generator of the MCP `generate` tool,
-`POST /api/generate` and beatscript.app's ✦generate button (no model, no sign-in; the G key opens it). It is an engine call
+`POST /api/generate` and beatscript.app's ✦generate button (no model, no sign-in; the G key opens it; the site keeps the track only for an account
+with a confirmed email address). It is an engine call
 ("Two halves"): opaque until it is resolved, then pinned by the CID of the program it resolves to. Its params are the
 generator's own, so a call reads like a function's signature:
 

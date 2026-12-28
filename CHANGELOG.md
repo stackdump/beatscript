@@ -3,6 +3,20 @@
 
 ## Unreleased
 
+### Storing a program needs an account with a confirmed email address (2026-12-28)
+- **Nothing is stored at, or served from, a public address for a caller without one**: MCP, plain HTTP, the website and the Android app's routes alike
+  (`docs/connector-directory/publish-audit.md`). `render` and `record` of a text, `artifact` and `embed` with `store`, `PUT /api/programs/<cid>`,
+  `PUT /api/shares/<cid>` and `/api/render/<cid>.<packed>` of a program that is not stored answer `auth_required` (401) or `confirm_email` (403).
+  Programs already stored stay, and anyone can open and render them.
+- **`generate` answers everyone and stores for a confirmed account.** For anyone else `stored` is false, `url` and `render_url` are null, and `link` carries the program.
+- **`share`** signed out gives its self-contained link only: `social_url` is null, because a link's own text is no longer drawn as a page or a card
+  (`/c/<cid>.<packed>` answers the site's general page, with the link into the editor).
+- **Lyric words** are recorded only from a program the call stored.
+- **An email address on the account**, confirmed by a link (30 minutes, once) and a button at `/confirm-email`. No password, no sign-in and no recovery by email.
+  Addresses are encrypted at rest. An account can be deleted there or in the editor's Account panel.
+- **For whoever runs a server**: without `BEATSCRIPT_EMAIL_KEYS`, `BEATSCRIPT_EMAIL_MAC_KEY`, `-mail-command` and `-mail-from`, publishing is closed for everyone
+  (`docs/EMAIL-CONFIRMATION.md`).
+
 ### `master: crush` is the Master's insert crush on the site too (2026-12-26)
 - **The page, `beatscript render`, `listen`, the exports and the desktop's arrangement render** played `master: crush` on each deck's master FX unit (fewer
   bits, no dry/wet). They play it now as `docs/BEATSCRIPT.md` says and the booth does: the insert crush on the Master, `crush.mix` its amount

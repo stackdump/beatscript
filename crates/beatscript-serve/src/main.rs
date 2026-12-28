@@ -100,6 +100,7 @@ use bytes::Bytes;
 use hyper_util::rt::TokioIo;
 use serde_json::{json, Value};
 
+use beatscript_serve::accounts::{Accounts, Publisher};
 use service::{Acquired, Fmt, Job, Key, Limiter, Limits, Service};
 use store::Store;
 
@@ -111,11 +112,19 @@ pub struct ApiError {
     pub code: String,
     pub message: String,
     pub retry_after: u64,
+    /// `confirm_email`: where the person confirms an address.
+    pub confirm_url: Option<String>,
+}
+
+impl From<beatscript_serve::accounts::Refusal> for ApiError {
+    fn from(r: beatscript_serve::accounts::Refusal) -> ApiError {
+        ApiError { status: r.status, code: r.code.into(), message: r.message, retry_after: r.retry_after, confirm_url: r.confirm_url }
+    }
 }
 
 impl ApiError {
     pub fn new(status: u16, code: &str, message: impl Into<String>) -> ApiError {
-        ApiError { status, code: code.into(), message: message.into(), retry_after: 0 }
+        ApiError { status, code: code.into(), message: message.into(), retry_after: 0, confirm_url: None }
     }
     pub fn internal(m: String) -> ApiError {
         ApiError::new(500, "internal", m)
@@ -131,6 +140,9 @@ impl ApiError {
         e.insert("message".into(), json!(self.message));
         if self.retry_after > 0 {
             e.insert("retry_after".into(), json!(self.retry_after));
+        }
+        if let Some(u) = &self.confirm_url {
+            e.insert("confirm_url".into(), json!(u));
         }
         let body = go_json(&json!({"error": Value::Object(e)})) + "\n";
         let mut r = Response::builder().status(self.status).header(header::CONTENT_TYPE, "application/json; charset=utf-8");
@@ -326,6 +338,10 @@ struct App {
     fallback: Option<proxy::Fallback>,
     /// What the phase modules share with each other, set once at start (main): the checker (P3), the auth service
     /// (P4), the hub of sessions, devices and the queue (P6).
+    /// Accounts with a confirmed email: who may publish (beatscript_serve::accounts). Every path that stores asks it.
+    accounts: Arc<Accounts>,
+    /// The site's playlists (app_router puts them here): deleting an account deletes its own.
+    playlists: std::sync::OnceLock<Arc<beatscript_serve::playlists::Playlists>>,
     checker: std::sync::OnceLock<Arc<public::Checker>>,
     authsvc: std::sync::OnceLock<Arc<authsvc::AuthSvc>>,
     hub: std::sync::OnceLock<Arc<hub::Hub>>,
@@ -419,11 +435,24 @@ impl App {
         Ok((p, rep))
     }
 
-    /// `Server.fromLink`: the program carried in the URL, opened, checked against the CID and stored.
-    fn from_link(&self, ip: &str, cid: &str, packed: &str) -> Result<(), ApiError> {
+    /// Who is asking, when they may publish: the proof every store takes, else the refusal to answer with (nobody signed in, no
+    /// confirmed email, a session cookie on a request another site made).
+    fn publisher_for(&self, method: &Method, path: &str, h: &HeaderMap) -> Result<Publisher, ApiError> {
+        let Some(auth) = self.authsvc.get() else { return Ok(self.accounts.publisher(None)?) };
+        let who = auth.caller(h, method.as_str(), path, b"").map_err(|e| ApiError::new(e.status, e.code, e.message))?;
+        if let Some(e) = who.as_ref().and_then(|w| cookie_from_elsewhere(auth, w, h, *method == Method::GET || *method == Method::HEAD)) {
+            return Err(e);
+        }
+        Ok(self.accounts.publisher(who.as_ref().map(|w| w.uid.as_str()))?)
+    }
+
+    /// `Server.fromLink`: the program carried in the URL, opened, checked against the CID and stored, when `by` may publish. A
+    /// program that is here already is not stored again, and needs nobody.
+    fn from_link(&self, by: Result<Publisher, ApiError>, ip: &str, cid: &str, packed: &str) -> Result<(), ApiError> {
         if self.store.get(cid).is_some() {
             return Ok(());
         }
+        let by = by?;
         if packed.is_empty() || packed.len() > 3 * self.cfg.max_program_bytes {
             return Err(ApiError::new(400, "bad_request", "after <cid>. the URL carries the packed program, as a share link does"));
         }
@@ -459,8 +488,28 @@ impl App {
         if chk["cid"].as_str() != Some(cid) || djlive::compile::program_cid(canonical) != cid {
             return Err(ApiError::new(422, "cid_mismatch", format!("that text is program {}, not {cid}", chk["cid"].as_str().unwrap_or("?"))));
         }
-        self.store.put_canonical(cid, canonical).map_err(|e| ApiError::internal(e.to_string()))
+        self.store.put_canonical(&by, cid, canonical).map_err(|e| ApiError::internal(e.to_string()))
     }
+}
+
+/// A session cookie on a request that did not come from this site's own page: it is not taken as the person's word to publish.
+/// `strict` is for a GET that can store (`/api/render/<cid>.<packed>`): another site can make a browser follow a link with the
+/// cookie, so the browser must say that the request is this site's own (`Sec-Fetch-Site: same-origin`). A bearer token or a
+/// phone's signature is only ever sent on purpose.
+fn cookie_from_elsewhere(auth: &authsvc::AuthSvc, who: &beatscript_serve::playlists::auth::Caller, h: &HeaderMap, strict: bool) -> Option<ApiError> {
+    if who.via != beatscript_serve::playlists::auth::Via::Cookie {
+        return None;
+    }
+    let own = h.get("sec-fetch-site").and_then(|v| v.to_str().ok()) == Some("same-origin");
+    (auth.cross_site(h) || (strict && !own)).then(|| ApiError::new(403, "cross_site", "this request did not come from this site's own page, so it does not publish anything. Nothing was stored."))
+}
+
+/// The accounts these settings give. A missing key or mail sender is not an error here: publishing is then closed, and the start
+/// says so.
+fn open_accounts(cfg: &Config) -> Arc<Accounts> {
+    use beatscript_serve::accounts::{mail, Config as C, Secrets};
+    let mailer = mail::configured(&cfg.flag("mail-command", ""), &cfg.flag("mail-from", ""), &cfg.flag("mail-outbox", ""), &cfg.public_url);
+    Arc::new(Accounts::open(C { data: cfg.data.clone(), public_url: cfg.public_url.clone(), secrets: Secrets::from_env(), mailer }))
 }
 
 // ---------- the render route ----------
@@ -506,7 +555,8 @@ async fn render(app: AppState, raw: String, q: HashMap<String, String>, req: Req
     let _slot = app.check_slots.clone().acquire_owned().await.map_err(|e| ApiError::internal(e.to_string()))?;
     if let Some((_, packed)) = raw.split_once('.') {
         let (app2, ip2, cid, packed) = (app.clone(), ip.clone(), key.cid.clone(), packed.to_string());
-        tokio::task::spawn_blocking(move || app2.from_link(&ip2, &cid, &packed)).await.map_err(|e| ApiError::internal(e.to_string()))??;
+        let by = app.publisher_for(req.method(), req.uri().path(), req.headers());
+        tokio::task::spawn_blocking(move || app2.from_link(by, &ip2, &cid, &packed)).await.map_err(|e| ApiError::internal(e.to_string()))??;
     }
     let (p, rep) = {
         let (app2, cid) = (app.clone(), key.cid.clone());
@@ -1018,12 +1068,13 @@ fn open_playlists(app: &App) -> (Arc<beatscript_serve::playlists::Playlists>, Ve
         // the examples by every CID they answer to (a BeatScript 2 example's legacy CID too: old playlists name it)
         gate: beatscript_serve::playlists::ItemGate::new(cfg.programs.clone(), app.examples.list.iter().map(|e| e.cid.clone()).chain(app.store.example_cids())),
     };
-    beatscript_serve::playlists::Playlists::open(pl_cfg).expect("playlists dir")
+    beatscript_serve::playlists::Playlists::open(pl_cfg, app.accounts.clone()).expect("playlists dir")
 }
 
 /// The whole site's router, as `main` serves it (the route sweep in tracks/sweep.rs sends audio to this same router).
 fn app_router(app: &AppState, playlists: Arc<beatscript_serve::playlists::Playlists>) -> Router {
     let app = app.clone();
+    let _ = app.playlists.set(playlists.clone());
     // the phase modules, in dependency order: each may read what the earlier ones put on App
     let phases: Router = Router::new()
         .merge(public::routes(&app))
@@ -1069,6 +1120,27 @@ fn test_app(data: &std::path::Path) -> AppState {
     test_app_with(data, &[])
 }
 
+/// Accounts for a test: made-up keys, and a sender that drops what it is given.
+#[cfg(test)]
+fn test_accounts(cfg: &Config) -> Arc<Accounts> {
+    use beatscript_serve::accounts::{mail, Config as C, Secrets};
+    struct Drop;
+    impl mail::Mailer for Drop {
+        fn send(&self, _: &mail::Message) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    std::fs::create_dir_all(&cfg.data).expect("data dir");
+    Arc::new(Accounts::open(C { data: cfg.data.clone(), public_url: cfg.public_url.clone(), secrets: Secrets::parse(&format!("t:{}", "1".repeat(64)), &"2".repeat(64)), mailer: Ok(Arc::new(Drop)) }))
+}
+
+/// Give `uid` a confirmed email, as the link does.
+#[cfg(test)]
+fn test_confirm(app: &App, uid: &str) {
+    let l = app.accounts.ask(uid, uid, &format!("{}@mail.example.org", hex::encode(&uid.as_bytes()[..uid.len().min(20)]))).expect("asked").expect("a letter");
+    app.accounts.confirm(uid, l.token()).expect("confirmed");
+}
+
 /// [`test_app`] with more flags (`-name value`).
 #[cfg(test)]
 fn test_app_with(data: &std::path::Path, extra: &[&str]) -> AppState {
@@ -1089,6 +1161,8 @@ fn test_app_with(data: &std::path::Path, extra: &[&str]) -> AppState {
         docs: docs::Docs::new(cfg.docs.clone(), cfg.docs_src.clone(), &cfg.public_url),
         examples,
         fallback: None,
+        accounts: test_accounts(&cfg),
+        playlists: Default::default(),
         checker: Default::default(),
         authsvc: Default::default(),
         hub: Default::default(),
@@ -1161,6 +1235,8 @@ async fn main() {
         docs: docs::Docs::new(cfg.docs.clone(), cfg.docs_src.clone(), &cfg.public_url),
         examples,
         fallback: cfg.fallback.as_deref().map(proxy::Fallback::new),
+        accounts: open_accounts(&cfg),
+        playlists: Default::default(),
         checker: Default::default(),
         authsvc: Default::default(),
         hub: Default::default(),
@@ -1183,6 +1259,21 @@ async fn main() {
                 if n > 0 {
                     eprintln!("beatscript-serve: removed {n} orphaned .part file(s)");
                 }
+            })
+            .expect("sweep thread");
+    }
+    match app.accounts.closed() {
+        Some(why) => eprintln!("beatscript-serve: accounts: publishing is closed for everyone: {why}"),
+        None => eprintln!("beatscript-serve: accounts: publishing is open to accounts with a confirmed email"),
+    }
+    {
+        // addresses whose confirmation link has expired
+        let a = app.accounts.clone();
+        std::thread::Builder::new()
+            .name("email sweep".into())
+            .spawn(move || loop {
+                a.sweep();
+                std::thread::sleep(Duration::from_secs(60));
             })
             .expect("sweep thread");
     }
@@ -1259,6 +1350,7 @@ mod surface_tests {
             .with_state(app.clone())
             .merge(public::routes(app))
             .merge(cards::routes(app))
+            .merge(authsvc::routes(app))
             .merge(oauth::routes(app))
             .layer(middleware::from_fn_with_state(app.clone(), site_headers))
     }
@@ -1437,15 +1529,23 @@ mod surface_tests {
 
     #[tokio::test]
     async fn a_program_is_put_as_text_beatscript() {
-        let (_d, r, _) = with_programs(&[]);
+        let dir = tempfile::tempdir().unwrap();
+        let (uid, token) = (format!("ed25519:{}", "a".repeat(64)), "btw_tokenAtokenAtokenAtokenAtokenAtokenAtokenA");
+        std::fs::write(dir.path().join("tokens.json"), json!([{"hash": hex::encode(<sha2::Sha256 as sha2::Digest>::digest(token.as_bytes())), "user": uid, "created": "2026-11-19T00:00:00Z"}]).to_string()).unwrap();
+        let app = test_app(dir.path());
+        test_confirm(&app, &uid);
+        let r = router(&app);
+        let auth = format!("Bearer {token}");
         let text = "tempo 126\ndeck A: kick x ~ x ~\n";
         let cid = djlive::compile::program_cid(text);
-        let (s, _, b) = call(&r, "PUT", &format!("/api/programs/{cid}"), &[("content-type", "text/beatscript; charset=utf-8")], text).await;
+        let (s, ..) = call(&r, "PUT", &format!("/api/programs/{cid}"), &[("content-type", "text/beatscript; charset=utf-8")], text).await;
+        assert_eq!(s, 401, "nobody signed in");
+        let (s, _, b) = call(&r, "PUT", &format!("/api/programs/{cid}"), &[("authorization", &auth), ("content-type", "text/beatscript; charset=utf-8")], text).await;
         assert!(s == 200 || s == 201, "{s}: {}", String::from_utf8_lossy(&b));
         let (s, _, b) = call(&r, "GET", &format!("/api/programs/{cid}.btw"), &[], "").await;
         assert_eq!(s, 200);
         assert!(String::from_utf8_lossy(&b).ends_with(text));
-        let (s, ..) = call(&r, "PUT", &format!("/api/programs/{cid}"), &[("content-type", "application/json")], "{}").await;
+        let (s, ..) = call(&r, "PUT", &format!("/api/programs/{cid}"), &[("authorization", &auth), ("content-type", "application/json")], "{}").await;
         assert_eq!(s, 415);
     }
 }

@@ -150,7 +150,8 @@ pub async fn serve(app: AppState, raw: String, format: String, req: Request) -> 
     let ip = crate::client_ip(peer, req.headers());
     if let Some((_, packed)) = raw.split_once('.') {
         let (app2, ip2, cid2, packed) = (app.clone(), ip.clone(), cid.clone(), packed.to_string());
-        tokio::task::spawn_blocking(move || app2.from_link(&ip2, &cid2, &packed)).await.map_err(|e| ApiError::internal(e.to_string()))??;
+        let by = app.publisher_for(req.method(), req.uri().path(), req.headers());
+        tokio::task::spawn_blocking(move || app2.from_link(by, &ip2, &cid2, &packed)).await.map_err(|e| ApiError::internal(e.to_string()))??;
     }
     let (p, rep) = {
         let (app2, cid2) = (app.clone(), cid.clone());

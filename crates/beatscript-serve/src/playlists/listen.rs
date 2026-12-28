@@ -511,6 +511,20 @@ impl Store {
         self.load(uid, &key)
     }
 
+    /// Delete an account's drafts and marks.
+    pub fn delete(&self, uid: &str) -> Result<(), ApiError> {
+        let key = account_key(uid);
+        let l = self.lock(&key);
+        let _g = l.lock().unwrap();
+        match std::fs::remove_file(self.path(&key)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                eprintln!("beatscript-serve: listen: removing account file {key}: {e}");
+                Err(ApiError::new(500, "internal", "could not store the change; try again later"))
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// Change one account's library with `f`; written only when its cursor moved.
     pub fn update<T>(&self, uid: &str, f: impl FnOnce(&mut Library) -> Result<T, ApiError>) -> Result<(T, Library), ApiError> {
         let key = account_key(uid);

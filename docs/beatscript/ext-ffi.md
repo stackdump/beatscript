@@ -108,7 +108,7 @@ the `# from:` lines, and the store keeps the canonical text, which has no commen
 
 ## Saved: the `# from:` lines are kept (`meta.based_on`)
 
-A program saved on the site (MCP `share` signed in, `PUT /api/shares/<cid>` from the page or a phone, `PUT /api/programs/<cid>`,
+A program saved on the site (from an account with a confirmed email address: MCP `share`, `PUT /api/shares/<cid>` from the page or a phone, `PUT /api/programs/<cid>`,
 MCP `artifact` with store) is stored as its canonical text, and what its text as sent says it vendored is kept beside it:
 
 ```text
