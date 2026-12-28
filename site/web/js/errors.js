@@ -104,6 +104,8 @@ export function describeError(err) {
       return { kind: 'warn', title: e.code === 'auth_required' ? 'signed-in only: sign in first' : e.message || 'sign-in failed, try again', lines };
     case 'confirm_email':
       return { kind: 'warn', title: 'Storing a program here needs a confirmed email address.', lines, link: { href: '/confirm-email', label: 'Add or confirm it' } };
+    case 'mail_limit':
+      return { kind: 'warn', title: 'This site has sent all the confirmation emails it sends in one day. Try again after midnight UTC.', lines };
     case 'publishing_unavailable':
       return { kind: 'warn', title: 'Nothing can be stored on this server for now: it cannot send confirmation emails. Playing and self-contained links work.', lines };
     case 'not_configured':

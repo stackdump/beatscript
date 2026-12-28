@@ -66,7 +66,7 @@ fn setup_with(limits: Limits, with_secret: bool) -> T {
 fn accounts(dir: &Path) -> std::sync::Arc<Accounts> {
     struct Drop;
     impl mail::Mailer for Drop {
-        fn send(&self, _: &mail::Message) -> Result<(), String> {
+        fn send(&self, _: &mail::Message) -> Result<(), mail::Failed> {
             Ok(())
         }
     }

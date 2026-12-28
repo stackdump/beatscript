@@ -107,7 +107,7 @@ pub fn confirm(d: &std::path::Path, uids: &[&str]) {
         data: d.into(),
         public_url: "http://localhost".into(),
         secrets: Secrets::parse(EMAIL_KEYS, EMAIL_MAC_KEY),
-        mailer: mail::configured("/bin/true", "confirm@mail.example.org", "", "http://localhost"),
+        mailer: mail::configured(&mail::Settings { command: "/bin/true", from: "confirm@mail.example.org", ..Default::default() }),
     });
     for (i, u) in uids.iter().enumerate() {
         let l = a.ask(u, u, &format!("person{i}@mail.example.org")).unwrap_or_else(|e| panic!("{}", e.message)).expect("a letter");

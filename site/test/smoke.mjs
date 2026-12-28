@@ -1159,6 +1159,23 @@ try {
     await page.eval("try { localStorage.removeItem('beatscript.editorView') } catch {}; true");
   }
 
+  // ---- 19. the account page says whether the confirmation email went out ---------------------------------
+  step = 19;
+  if (want()) {
+    const has = (p, re) => p.waitFor(`${re}.test(document.querySelector('main').textContent)`, 10000).then(() => true, () => false);
+    await page.goto(T('confirm-email'));
+    await has(page, '/Make a browser key|Sign in with this/');
+    await page.eval("document.querySelector('.tb.primary').click()");
+    await page.waitFor("document.querySelector('.acct-email input')", 10000);
+    if (isMock) {
+      const send = async (to) => { await page.eval("document.querySelector('.acct-email input').value = ''"); await page.click('.acct-email input'); await page.type(to); await page.eval("document.querySelector('.acct-email button[type=submit]').click()"); };
+      await send('fail@mail.example.org');
+      check('an email that could not be sent is said, with what to do', await has(page, '/could not be sent\\. Check the address, wait a few minutes and send it again/'));
+      await send('ada@mail.example.org');
+      check('one that went out is said too', await has(page, '/A link was sent to .*spam folder/'));
+    }
+  }
+
   // ---- 10. no console errors anywhere ----------------------------------------------------------------------------------------------------------------
   step = 10;
   const errors = page.errors().filter((e) => !/wasm=off|switched off by/.test(e.text) && !/Failed to load resource.*\/api\/programs\/z2222/.test(e.text)); // step 15 asks for a program that is not there

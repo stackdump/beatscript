@@ -55,6 +55,8 @@ use beatscript_serve::playlists::Limiter;
 
 pub use sig::User;
 
+use beatscript_serve::accounts::Delivery;
+
 use crate::{ApiError, AppState};
 
 const COOKIE_TTL: u64 = 7 * 24 * 3600;
@@ -680,6 +682,7 @@ fn email_json(app: &AppState, uid: &str) -> Value {
     json!({
         "open": app.accounts.closed().is_none(), "confirmed": v.confirmed, "address": v.address, "pending": v.pending,
         "pending_expires": v.pending_expires.map(|t| rfc3339(UNIX_EPOCH + Duration::from_secs(t.max(0) as u64))),
+        "delivery": v.delivery.map(|d| d.name()),
     })
 }
 
@@ -715,10 +718,15 @@ async fn email_post(a: &AuthSvc, app: &AppState, req: Request) -> Reply {
     match app.accounts.ask(&u.id, &ip, &email) {
         Err(e) => Reply::Raw(ApiError::from(e).response()),
         Ok(letter) => {
-            // sent after the answer, so neither its time nor its text says whether a message went out
-            if let Some(l) = letter {
-                let (acc, uid) = (app.accounts.clone(), u.id.clone());
-                tokio::task::spawn_blocking(move || acc.send(&l, &uid));
+            // sent after the answer, so neither its time nor its text says whether a message went out; what became of it is in the
+            // next GET (an address that has had its emails for this hour looks sent, after about as long)
+            let (acc, uid) = (app.accounts.clone(), u.id.clone());
+            match letter {
+                Some(l) => drop(tokio::task::spawn_blocking(move || acc.send(&l, &uid))),
+                None => drop(tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(400)).await;
+                    acc.delivered(&uid, Delivery::Sent);
+                })),
             }
             Reply::json(email_json(app, &u.id))
         }

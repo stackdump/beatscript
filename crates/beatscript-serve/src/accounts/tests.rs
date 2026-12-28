@@ -10,7 +10,7 @@ const ADA: &str = "Ada.Tester@mail.example.org";
 
 struct Null;
 impl mail::Mailer for Null {
-    fn send(&self, _: &mail::Message) -> Result<(), String> {
+    fn send(&self, _: &mail::Message) -> Result<(), mail::Failed> {
         Ok(())
     }
 }
@@ -107,7 +107,7 @@ fn the_file_has_no_address_and_no_token_and_nothing_a_plain_hash_would_give() {
     use std::os::unix::fs::PermissionsExt;
     assert_eq!(std::fs::metadata(d.path().join(FILE)).unwrap().permissions().mode() & 0o777, 0o600);
     // the owner sees a masked one
-    assert_eq!(a.view(A), View { confirmed: true, address: Some("A…@m….org".into()), pending: None, pending_expires: None });
+    assert_eq!(a.view(A), View { confirmed: true, address: Some("A…@m….org".into()), pending: None, pending_expires: None, delivery: None });
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn losing_the_key_leaves_the_account_confirmed() {
     a.confirm("ip", l.token()).unwrap();
     let (a, _) = open_with(d.path(), &format!("new:{K2}"), M, true);
     assert!(a.publisher(Some(A)).is_ok());
-    assert_eq!(a.view(A), View { confirmed: true, address: None, pending: None, pending_expires: None });
+    assert_eq!(a.view(A), View { confirmed: true, address: None, pending: None, pending_expires: None, delivery: None });
 }
 
 #[test]
@@ -298,4 +298,109 @@ fn addresses() {
     for no in ["", "a", "a@b", "@b.co", "a@b..co", "a@.co", "a b@c.co", "a@b.co\nBcc: x@y.co", "a@b.co,c@d.co", "<a@b.co>", "a@b@c.co", "-t@b.co", ".a@b.co", "é@b.co", "a@-b.co"] {
         assert!(clean_email(no).is_none(), "{no:?}");
     }
+}
+
+/// A sender that answers as the test says, and counts.
+struct Says(Mutex<Vec<Result<(), mail::Failed>>>, Arc<AtomicI64>);
+impl mail::Mailer for Says {
+    fn send(&self, _: &mail::Message) -> Result<(), mail::Failed> {
+        self.1.fetch_add(1, Ordering::SeqCst);
+        self.0.lock().unwrap().pop().unwrap_or(Ok(()))
+    }
+}
+
+fn no(unsure: bool) -> Result<(), mail::Failed> {
+    Err(mail::Failed { log: "x".into(), unsure })
+}
+
+fn with_mailer(dir: &std::path::Path, says: Vec<Result<(), mail::Failed>>) -> (Accounts, Arc<AtomicI64>, Arc<AtomicI64>) {
+    let (mut a, t) = open(dir);
+    let n = Arc::new(AtomicI64::new(0));
+    a.mailer = Ok(Arc::new(Says(Mutex::new(says), n.clone())));
+    (a, t, n)
+}
+
+fn count(dir: &std::path::Path) -> u64 {
+    serde_json::from_slice::<serde_json::Value>(&std::fs::read(dir.join(MAIL_COUNT)).unwrap()).unwrap()["sent"].as_u64().unwrap()
+}
+
+#[test]
+fn a_failed_email_is_told_and_does_not_count() {
+    let d = tempfile::tempdir().unwrap();
+    // (taken from the end)
+    let (a, _, _) = with_mailer(d.path(), vec![Ok(()), no(true), no(false), no(false), no(false), no(false)]);
+    let delivery = || a.view(A).delivery;
+    assert_eq!(delivery(), None);
+    for i in 0..4 {
+        // more than an address has an hour: those that were not sent are given back
+        let l = a.ask(A, "ip", ADA).unwrap().unwrap_or_else(|| panic!("{i}"));
+        assert_eq!((delivery(), count(d.path())), (Some(Delivery::Sending), 1));
+        a.send(&l, A);
+        assert_eq!((delivery(), count(d.path())), (Some(Delivery::Failed), 0));
+        assert!(a.view(A).pending.is_some());
+    }
+    // one that may have gone out counts, and its link works
+    let l = a.ask(B, "ip", ADA).unwrap().unwrap();
+    a.send(&l, B);
+    assert_eq!((a.view(B).delivery, count(d.path())), (Some(Delivery::Failed), 1));
+    a.confirm("ip", l.token()).unwrap();
+    assert_eq!(a.view(B).delivery, None, "nothing waits");
+    let l = a.ask(A, "ip", ADA).unwrap().unwrap();
+    a.send(&l, A);
+    assert_eq!((delivery(), count(d.path())), (Some(Delivery::Sent), 2));
+    // the count is a number and nothing else
+    let kept = std::fs::read_to_string(d.path().join(MAIL_COUNT)).unwrap();
+    assert!(kept.bytes().all(|b| b.is_ascii_digit() || br#"{}":,daysent"#.contains(&b)), "{kept}");
+}
+
+#[test]
+fn the_site_stops_for_the_day_and_says_so() {
+    let d = tempfile::tempdir().unwrap();
+    let (mut a, t, sent) = with_mailer(d.path(), vec![]);
+    a.mail_per_day = 3;
+    let ask = |a: &Accounts, i: usize| a.ask(&format!("ed25519:{i}"), &format!("ip{i}"), &format!("x{i}@mail.example.org")).map(|l| l.expect("a letter"));
+    for i in 0..3 {
+        a.send(&ask(&a, i).unwrap(), &format!("ed25519:{i}"));
+    }
+    let e = ask(&a, 3).err().unwrap();
+    assert_eq!((e.status, e.code), (429, "mail_limit"));
+    assert!(e.message.contains("midnight UTC"));
+    assert_eq!(e.retry_after as i64, 86_400 - t.load(Ordering::SeqCst).rem_euclid(86_400));
+    assert!(a.view("ed25519:3").pending.is_none(), "nothing was kept");
+    // whoever asks and whatever for: an address that is on an account is answered alike
+    assert_eq!(code(a.ask("ed25519:4", "ip4", "x0@mail.example.org")), (429, "mail_limit"));
+    // a restart does not start the day again; midnight does
+    let (mut b, t, _) = with_mailer(d.path(), vec![]);
+    b.mail_per_day = 3;
+    assert_eq!(code(ask(&b, 5)), (429, "mail_limit"));
+    t.fetch_add(e.retry_after as i64, Ordering::SeqCst);
+    assert!(ask(&b, 6).is_ok());
+    assert_eq!(sent.load(Ordering::SeqCst), 3);
+}
+
+#[test]
+fn the_days_last_email_goes_to_one() {
+    let d = tempfile::tempdir().unwrap();
+    let (mut a, _, _) = with_mailer(d.path(), vec![]);
+    a.mail_per_day = 1;
+    let a = &a;
+    let got: usize = std::thread::scope(|s| {
+        let h: Vec<_> = (0..8).map(|i| s.spawn(move || a.ask(&format!("ed25519:{i}"), &format!("ip{i}"), &format!("x{i}@mail.example.org")).is_ok() as usize)).collect();
+        h.into_iter().map(|h| h.join().unwrap()).sum()
+    });
+    assert_eq!(got, 1);
+}
+
+#[test]
+fn one_network_address_cannot_use_up_the_day() {
+    let d = tempfile::tempdir().unwrap();
+    let (a, _, _) = with_mailer(d.path(), vec![]);
+    assert!(PER_IP_DAY * 2 < MAIL_PER_DAY as usize && MAIL_PER_DAY < 100 && MAIL_PER_DAY * 31 < 3000, "under Resend's free plan");
+    let mut n = 0;
+    for i in 0..PER_IP_DAY + 5 {
+        // (the hourly limit is another test's)
+        *a.by_ip.lock().unwrap() = Limiter::new(PER_IP, Duration::from_secs(3600));
+        n += a.ask(&format!("ed25519:{i}"), "ip", &format!("x{i}@mail.example.org")).is_ok() as usize;
+    }
+    assert_eq!(n, PER_IP_DAY);
 }

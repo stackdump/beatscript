@@ -234,7 +234,7 @@ function generate(body) {
 
 // ---- who may store (beatscript-serve accounts.rs) ------------------------------------------------------------------------
 const emailOf = (u) => { if (!emails.has(u.id)) emails.set(u.id, { ...newEmail }); return emails.get(u.id); };
-const emailJson = (e) => ({ open: true, confirmed: e.confirmed, address: e.confirmed ? 'a…@e….org' : null, pending: e.pending || null, pending_expires: null });
+const emailJson = (e) => ({ open: true, confirmed: e.confirmed, address: e.confirmed ? 'a…@e….org' : null, pending: e.pending || null, pending_expires: null, delivery: e.pending ? e.delivery || 'sent' : null });
 /** The refusal for a caller who may not store, or null: the server's codes. */
 function mayNotStore(req, res) {
   const u = userOf(req);
@@ -299,7 +299,7 @@ async function route(req, res) {
     const u = userOf(req);
     if (!u) return err(res, 401, 'auth_required', 'sign in first');
     if (m === 'DELETE') { emails.delete(u.id); users.delete(cookies(req).btw_session); return send(res, 200, { deleted: true }); }
-    if (m === 'POST') { const b = await readJson(req); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email || '')) return err(res, 400, 'bad_email', 'that does not look like an email address'); emailOf(u).pending = 'a…@e….org'; }
+    if (m === 'POST') { const b = await readJson(req); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email || '')) return err(res, 400, 'bad_email', 'that does not look like an email address'); Object.assign(emailOf(u), { pending: 'a…@e….org', delivery: 'sending' }); setTimeout(() => { emailOf(u).delivery = /^fail@/.test(b.email) ? 'failed' : 'sent'; }, 300); }
     return send(res, 200, emailJson(emailOf(u)));
   }
   if (m === 'POST' && p === '/api/auth/email/confirm') { // any well-formed token confirms the accounts that wait

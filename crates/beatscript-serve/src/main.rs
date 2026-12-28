@@ -507,9 +507,21 @@ fn cookie_from_elsewhere(auth: &authsvc::AuthSvc, who: &beatscript_serve::playli
 /// The accounts these settings give. A missing key or mail sender is not an error here: publishing is then closed, and the start
 /// says so.
 fn open_accounts(cfg: &Config) -> Arc<Accounts> {
-    use beatscript_serve::accounts::{mail, Config as C, Secrets};
-    let mailer = mail::configured(&cfg.flag("mail-command", ""), &cfg.flag("mail-from", ""), &cfg.flag("mail-outbox", ""), &cfg.public_url);
-    Arc::new(Accounts::open(C { data: cfg.data.clone(), public_url: cfg.public_url.clone(), secrets: Secrets::from_env(), mailer }))
+    use beatscript_serve::accounts::{mail, Config as C, Secrets, MAIL_PER_DAY};
+    let mut mailer = mail::configured(&mail::Settings {
+        resend_key: &std::env::var(mail::RESEND_KEY).unwrap_or_default(),
+        command: &cfg.flag("mail-command", ""),
+        from: &cfg.flag("mail-from", ""),
+        outbox: &cfg.flag("mail-outbox", ""),
+        public_url: &cfg.public_url,
+    });
+    let cap = cfg.flag("mail-daily-cap", &MAIL_PER_DAY.to_string()).trim().parse::<u32>().ok().filter(|n| *n > 0);
+    if cap.is_none() {
+        mailer = Err("-mail-daily-cap is a whole number from 1: the confirmation emails sent in one day".into());
+    }
+    let mut a = Accounts::open(C { data: cfg.data.clone(), public_url: cfg.public_url.clone(), secrets: Secrets::from_env(), mailer });
+    a.mail_per_day = cap.unwrap_or(MAIL_PER_DAY);
+    Arc::new(a)
 }
 
 // ---------- the render route ----------
@@ -1126,7 +1138,7 @@ fn test_accounts(cfg: &Config) -> Arc<Accounts> {
     use beatscript_serve::accounts::{mail, Config as C, Secrets};
     struct Drop;
     impl mail::Mailer for Drop {
-        fn send(&self, _: &mail::Message) -> Result<(), String> {
+        fn send(&self, _: &mail::Message) -> Result<(), mail::Failed> {
             Ok(())
         }
     }

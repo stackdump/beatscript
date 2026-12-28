@@ -8,7 +8,7 @@ submits from the developer portal; nothing in this repository touches claude.ai.
 
 - [ ] Publishing needs an account with a confirmed email address (branch `feat/confirmed-publish`, [`publish-audit.md`](publish-audit.md)).
       The directory rejected the connector because a tool published at a public address with no user account behind it. Merge and deploy that branch,
-      with the two email keys and a mail sender set up ([`../EMAIL-CONFIRMATION.md`](../EMAIL-CONFIRMATION.md)).
+      with the two email keys and Resend set up ([`../EMAIL-CONFIRMATION.md`](../EMAIL-CONFIRMATION.md)).
 - [ ] Make and confirm the reviewer's test account (below).
 - [ ] Merge and deploy the branch. Until then the live site still serves the speech model, `check` and `listen` still record lyric
       words, and `https://beatscript.app/docs/mcp`, the listing's documentation URL, answers 404.
@@ -52,7 +52,7 @@ What is true of BeatScript once the branch is deployed:
   macros, lineage, get, queue_list, devices, marks. A test calls each one and compares the disk before and after (`get` is read by hand).
 - Stored publicly, only for a signed-in account with a confirmed email address: programs given to share, render and record, what generate makes,
   and artifact and embed with `store` true. Every other caller gets a link that carries the program, or `auth_required` / `confirm_email`.
-- Email address: encrypted at rest, used only for the confirmation link, never in a tool's answer. Deleted when the link expires unconfirmed, when it is
+- Email address: encrypted at rest, used only for the confirmation link, sent through Resend (which keeps its logs for 30 days), never in a tool's answer. Deleted when the link expires unconfirmed, when it is
   replaced, or with the account.
 - Lyric words: generate, render, record and share record unusual words from the lyrics of a program the site stores publicly, with the
   pronunciation, the CID and the time, and nothing about the caller. No expiry; removed by hand on request. A call that stores nothing records no words. Words recorded before this change stay, some with a CID the site does not answer. The policy (1.E) allows only the data a tool needs for its function, so this is the point a reviewer may ask about.

@@ -14,7 +14,8 @@
 - **Lyric words** are recorded only from a program the call stored.
 - **An email address on the account**, confirmed by a link (30 minutes, once) and a button at `/confirm-email`. No password, no sign-in and no recovery by email.
   Addresses are encrypted at rest. An account can be deleted there or in the editor's Account panel.
-- **For whoever runs a server**: without `BEATSCRIPT_EMAIL_KEYS`, `BEATSCRIPT_EMAIL_MAC_KEY`, `-mail-command` and `-mail-from`, publishing is closed for everyone
+- **The email is sent by Resend** (or a mail command). A failed send is said on the page, and at most 80 go out in a day.
+- **For whoever runs a server**: without `BEATSCRIPT_EMAIL_KEYS`, `BEATSCRIPT_EMAIL_MAC_KEY`, `BEATSCRIPT_RESEND_API_KEY` and `BEATSCRIPT_MAIL_FROM`, publishing is closed for everyone
   (`docs/EMAIL-CONFIRMATION.md`).
 
 ### `master: crush` is the Master's insert crush on the site too (2026-12-26)

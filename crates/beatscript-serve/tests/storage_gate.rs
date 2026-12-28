@@ -71,7 +71,7 @@ fn cid_of(text: &str) -> String {
 const WRITERS: &[(&str, usize, &str)] = &[
     ("gate.rs", 2, "programs/<cid>.json: the only program write (temp file + link(2)), after gate::admit; a BeatScript 1 program's BeatScript 2 twin goes through the same write"),
     ("migrate.rs", 5, "migrate-rename: the backup archive (outside the data dir, create_new, 0600), and the render cache's links and .meta copies for a twin (render/ only); the twins themselves go through gate::write_twin"),
-    ("accounts.rs", 3, "accounts.json (0600): which accounts have a confirmed email, the address encrypted, its HMAC, a pending link's token hash: no programs"),
+    ("accounts.rs", 4, "accounts.json (0600): which accounts have a confirmed email, the address encrypted, its HMAC, a pending link's token hash; mail-count.json: how many emails went out today: no programs"),
     ("accounts/mail.rs", 4, "the confirmation email: to the mail command's standard input, or to a file in -mail-outbox (development only): no programs"),
     ("authsvc.rs", 5, "session.secret, tokens.json (sign-in): no programs"),
     ("cards.rs", 3, "the share-card PNG cache, keyed by the CID of a stored program or an example (a link's own text is never drawn): images, no program text"),

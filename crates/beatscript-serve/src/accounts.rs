@@ -31,6 +31,7 @@
 pub mod mail;
 
 use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -49,14 +50,21 @@ use crate::playlists::Limiter;
 pub const FILE: &str = "accounts.json";
 /// The page the link opens; without a token, where a signed-in person adds an address.
 pub const PAGE: &str = "/confirm-email";
+/// How many emails went out today: a number, and no address.
+pub const MAIL_COUNT: &str = "mail-count.json";
 /// How long a confirmation link works, in seconds.
 pub const LINK_TTL: i64 = 30 * 60;
 /// Links an hour for one account.
 pub const PER_ACCOUNT: usize = 5;
+/// Confirmation emails the site sends in one UTC day, whoever asks (`-mail-daily-cap`). Resend's free plan stops at 100 a day and 3,000
+/// a month; this stays under both.
+pub const MAIL_PER_DAY: u32 = 80;
 /// Emails an hour to one address, whoever asks.
 pub const PER_ADDRESS: usize = 3;
 /// Links an hour from one network address.
 pub const PER_IP: usize = 10;
+/// And a day: one network address cannot use up the site's day ([`MAIL_PER_DAY`]).
+pub const PER_IP_DAY: usize = 20;
 /// Accounts that may have confirmed one address at a time. Counted when the Confirm button is pressed, by the address's HMAC, so
 /// that asking for a link never says how many there are; deleting an account or changing its address gives its place back.
 pub const MAX_PER_ADDRESS: usize = 10;
@@ -259,6 +267,31 @@ impl Letter {
     }
 }
 
+/// What became of the last email an account asked for. In memory alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Delivery {
+    Sending,
+    Sent,
+    Failed,
+}
+
+impl Delivery {
+    pub fn name(self) -> &'static str {
+        match self {
+            Delivery::Sending => "sending",
+            Delivery::Sent => "sent",
+            Delivery::Failed => "failed",
+        }
+    }
+}
+
+/// The emails sent today (UTC, as Resend counts them), kept in [`MAIL_COUNT`] so that a restart does not start the day again.
+#[derive(Default, Serialize, Deserialize)]
+struct MailDay {
+    day: i64,
+    sent: u32,
+}
+
 /// What the owner is shown of an account ([`Accounts::view`]). `address` and `pending` are masked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct View {
@@ -267,6 +300,8 @@ pub struct View {
     pub pending: Option<String>,
     /// Unix seconds.
     pub pending_expires: Option<i64>,
+    /// Whether the last email went out; None when none was asked for since the server started.
+    pub delivery: Option<Delivery>,
 }
 
 pub struct Config {
@@ -286,7 +321,12 @@ pub struct Accounts {
     by_account: Mutex<Limiter>,
     by_address: Mutex<Limiter>,
     by_ip: Mutex<Limiter>,
+    by_ip_day: Mutex<Limiter>,
     confirm_ip: Mutex<Limiter>,
+    delivery: Mutex<HashMap<String, Delivery>>,
+    mail_day: Mutex<MailDay>,
+    /// [`MAIL_PER_DAY`], unless the operator says otherwise.
+    pub mail_per_day: u32,
     /// [`MAX_PER_ADDRESS`], unless a test says otherwise.
     pub max_per_address: usize,
     pub now: Box<dyn Fn() -> i64 + Send + Sync>,
@@ -329,6 +369,8 @@ impl Accounts {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Book::default()),
             Err(e) => Err(format!("{FILE} does not read: {}", e.kind())),
         };
+        // (one that does not read starts the day at nothing: the sender's own quota is behind it)
+        let mail_day = std::fs::read(cfg.data.join(MAIL_COUNT)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let hour = Duration::from_secs(3600);
         Accounts {
             path,
@@ -339,7 +381,11 @@ impl Accounts {
             by_account: Mutex::new(Limiter::new(PER_ACCOUNT, hour)),
             by_address: Mutex::new(Limiter::new(PER_ADDRESS, hour)),
             by_ip: Mutex::new(Limiter::new(PER_IP, hour)),
+            by_ip_day: Mutex::new(Limiter::new(PER_IP_DAY, hour * 24)),
             confirm_ip: Mutex::new(Limiter::new(CONFIRM_PER_IP, hour)),
+            delivery: Mutex::new(HashMap::new()),
+            mail_day: Mutex::new(mail_day),
+            mail_per_day: MAIL_PER_DAY,
             max_per_address: MAX_PER_ADDRESS,
             now: Box::new(unix_now),
         }
@@ -418,6 +464,9 @@ impl Accounts {
     /// Delete the addresses whose links have expired. The server runs it every minute.
     pub fn sweep(&self) {
         let now = (self.now)();
+        if let Ok(b) = self.book.lock().unwrap().as_ref() {
+            self.delivery.lock().unwrap().retain(|id, _| b.accounts.get(id).is_some_and(|a| a.pending.is_some()));
+        }
         let due = self.book.lock().unwrap().as_ref().is_ok_and(|b| b.accounts.values().any(|a| a.pending.as_ref().is_some_and(|p| p.expires <= now)));
         if due {
             let _ = self.change(|_| Ok(()));
@@ -441,6 +490,7 @@ impl Accounts {
             Err(Refusal { retry_after: retry, ..Refusal::new(429, "rate_limited", format!("too many confirmation emails asked for {what}; try again in {retry}s")) })
         };
         limited(&self.by_ip, ip, "from your address")?;
+        limited(&self.by_ip_day, ip, "from your address")?;
         limited(&self.by_account, uid, "by this account")?;
         let mut raw = [0u8; 32];
         getrandom::fill(&mut raw).expect("the OS has no entropy");
@@ -448,25 +498,77 @@ impl Accounts {
         let sealed = secrets.seal(uid, &email);
         let mac = sealed.mac.clone();
         let expires = (self.now)() + LINK_TTL;
-        self.change(|b| {
+        self.take_mail()?;
+        let kept = self.change(|b| {
             if b.accounts.len() >= MAX_ACCOUNTS && !b.accounts.contains_key(uid) {
                 return Err(Refusal::new(503, "full", "no more accounts can be confirmed right now; try again later"));
             }
             b.accounts.entry(uid.to_string()).or_default().pending = Some(Pending { email: sealed, token: token_hash(&token), expires });
             Ok(())
-        })?;
+        });
+        if let Err(e) = kept {
+            self.give_mail_back();
+            return Err(e);
+        }
         // (last, and silent: the pending address and the answer are the same either way)
         let (send, _) = self.by_address.lock().unwrap().allow(&mac);
+        if !send {
+            self.give_mail_back();
+        }
+        self.delivery.lock().unwrap().insert(uid.to_string(), Delivery::Sending);
         Ok(send.then_some(Letter { to: email, token }))
     }
 
-    /// Send a letter: after the answer, off the request's thread. A failure is logged without the address.
+    /// Count one email toward the day's, or refuse: the site has sent all it sends in a day.
+    fn take_mail(&self) -> Result<(), Refusal> {
+        let now = (self.now)();
+        let mut d = self.mail_day.lock().unwrap();
+        if d.day != now.div_euclid(86_400) {
+            *d = MailDay { day: now.div_euclid(86_400), sent: 0 };
+        }
+        if d.sent >= self.mail_per_day {
+            let wait = 86_400 - now.rem_euclid(86_400);
+            return Err(Refusal { retry_after: wait as u64, ..Refusal::new(429, "mail_limit", "this site has sent all the confirmation emails it sends in one day. Try again after midnight UTC. Everything that needs no confirmed address works as before.") });
+        }
+        d.sent += 1;
+        self.keep_mail_day(&d);
+        Ok(())
+    }
+
+    fn give_mail_back(&self) {
+        let mut d = self.mail_day.lock().unwrap();
+        d.sent = d.sent.saturating_sub(1);
+        self.keep_mail_day(&d);
+    }
+
+    fn keep_mail_day(&self, d: &MailDay) {
+        if let Err(e) = std::fs::write(self.path.with_file_name(MAIL_COUNT), serde_json::to_vec(d).unwrap_or_default()) {
+            eprintln!("beatscript-serve: accounts: {MAIL_COUNT} was not written: {}", e.kind());
+        }
+    }
+
+    /// Send a letter: after the answer, off the request's thread. A failure is logged without the address, and the owner is told
+    /// ([`View::delivery`]). One that was surely not sent does not count toward the address's emails or the day's.
     pub fn send(&self, l: &Letter, uid: &str) {
         let Ok(m) = &self.mailer else { return };
         let link = format!("{}#{}", self.confirm_url(), l.token);
-        if let Err(e) = m.send(&mail::confirmation(&l.to, &link, &self.public_url, uid)) {
-            eprintln!("beatscript-serve: accounts: a confirmation email was not sent: {e}");
+        let out = m.send(&mail::confirmation(&l.to, &link, &self.public_url, uid));
+        if let Err(e) = &out {
+            eprintln!("beatscript-serve: accounts: a confirmation email was not sent: {}", e.log);
+            if !e.unsure {
+                self.give_mail_back();
+                if let Ok(s) = &self.secrets {
+                    self.by_address.lock().unwrap().give_back(&s.mac(&l.to));
+                }
+            }
         }
+        self.delivered(uid, if out.is_ok() { Delivery::Sent } else { Delivery::Failed });
+    }
+
+    /// What became of `uid`'s last email. Also for an address that has had its emails for this hour: its owner-to-be asks somebody
+    /// else's address, and is told what everyone is told.
+    pub fn delivered(&self, uid: &str, d: Delivery) {
+        self.delivery.lock().unwrap().insert(uid.to_string(), d);
     }
 
     /// The Confirm button: the token alone (mail is often opened on another device). Unknown, used, replaced and expired are one
@@ -505,7 +607,7 @@ impl Accounts {
         let a = held.as_ref().ok().and_then(|b| b.accounts.get(uid)).cloned().unwrap_or_default();
         let shown = |s: &Sealed| self.secrets.as_ref().ok().and_then(|k| k.open(uid, s)).map(|e| mask(&e));
         let pending = a.pending.as_ref().filter(|p| p.expires > now);
-        View { confirmed: a.confirmed > 0, address: a.email.as_ref().and_then(shown), pending: pending.map(|p| shown(&p.email).unwrap_or_default()), pending_expires: pending.map(|p| p.expires) }
+        View { confirmed: a.confirmed > 0, address: a.email.as_ref().and_then(shown), pending: pending.map(|p| shown(&p.email).unwrap_or_default()), pending_expires: pending.map(|p| p.expires), delivery: pending.and(self.delivery.lock().unwrap().get(uid).copied()) }
     }
 
     /// Delete the account's record: the address, its HMAC, any link and the confirmation.

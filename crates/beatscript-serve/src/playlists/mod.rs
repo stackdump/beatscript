@@ -145,6 +145,12 @@ impl Limiter {
         q.push_back(now);
         (true, 0)
     }
+    /// Take back the last allowed hit: what it was for did not happen.
+    pub fn give_back(&mut self, key: &str) {
+        if let Some(q) = self.hits.get_mut(key) {
+            q.pop_back();
+        }
+    }
 }
 
 pub struct Playlists {

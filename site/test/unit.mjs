@@ -6064,6 +6064,12 @@ test('account: the email view says what the server answered, and only a confirme
   assert.ok(p.state === 'pending' && /30 minutes/.test(p.lines[0]) && p.lines[0].includes('a\u2026@m\u2026.org'));
   const both = A.emailStatus({ open: true, confirmed: true, address: 'a\u2026@m\u2026.org', pending: 'b\u2026@n\u2026.org' });
   assert.equal(both.lines.length, 2, 'a new address waits while the old one stays');
+  const pend = (delivery) => A.emailStatus({ open: true, confirmed: false, pending: 'a\u2026@m\u2026.org', delivery });
+  assert.match(pend('sending').lines[0], /^Sending/);
+  assert.match(pend('sent').lines[0], /was sent.*spam/);
+  assert.ok(pend('failed').failed && /could not be sent.*send it again/.test(pend('failed').lines[0]) && pend('failed').form === 'Send it again');
+  const { describeError, ApiError } = await import('../web/js/errors.js');
+  assert.match(describeError(new ApiError({ status: 429, code: 'mail_limit', retryAfter: 40000 })).title, /after midnight UTC/);
   // the link's token: the fragment and nothing else
   const t = 'A'.repeat(43);
   assert.equal(A.tokenOf(`#${t}`), t);
