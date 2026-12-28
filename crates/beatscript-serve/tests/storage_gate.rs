@@ -20,26 +20,17 @@
 
 mod common;
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
+use common::site::*;
+
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::Child;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use base64::Engine;
-use ed25519_dalek::{Signer, SigningKey};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-
-const SITE: &str = "siteSITEsiteSITEsite01";
-const A: &str = "ed25519:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const B: &str = "ed25519:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-const TOKEN_A: &str = "btw_tokenAtokenAtokenAtokenAtokenAtokenAtokenA";
-const TOKEN_B: &str = "btw_tokenBtokenBtokenBtokenBtokenBtokenBtokenB";
-const PHONE_A: &str = "devPHONEdevPHONEdevPHO";
-const PHONE_B: &str = "devOTHERdevOTHERdevOTH";
 
 const PLAIN: &str = "tempo 120\ndeck A: kick x ~ x ~\n";
 const PLAIN2: &str = "tempo 124\ndeck A: kick x ~ ~ x\n";
@@ -71,8 +62,10 @@ fn cid_of(text: &str) -> String {
 const WRITERS: &[(&str, usize, &str)] = &[
     ("gate.rs", 2, "programs/<cid>.json: the only program write (temp file + link(2)), after gate::admit; a BeatScript 1 program's BeatScript 2 twin goes through the same write"),
     ("migrate.rs", 5, "migrate-rename: the backup archive (outside the data dir, create_new, 0600), and the render cache's links and .meta copies for a twin (render/ only); the twins themselves go through gate::write_twin"),
+    ("accounts.rs", 4, "accounts.json (0600): which accounts have a confirmed email, the address encrypted, its HMAC, a pending link's token hash; mail-count.json: how many emails went out today: no programs"),
+    ("accounts/mail.rs", 4, "the confirmation email: to the mail command's standard input, or to a file in -mail-outbox (development only): no programs"),
     ("authsvc.rs", 5, "session.secret, tokens.json (sign-in): no programs"),
-    ("cards.rs", 3, "the share-card PNG cache, keyed by an admitted stored program's CID: images, no program text"),
+    ("cards.rs", 3, "the share-card PNG cache, keyed by the CID of a stored program or an example (a link's own text is never drawn): images, no program text"),
     ("hub.rs", 2, "site.json: no programs"),
     ("hub/pair.rs", 3, "devices.json (paired phones' public keys): no programs"),
     ("log.rs", 5, "access-<day>.jsonl (method, path, status, size, hashed address): no bodies"),
@@ -153,6 +146,13 @@ fn every_write_site_is_known() {
     let mut callers = callers;
     callers.sort();
     assert_eq!(callers, ["cards.rs", "compose.rs", "store.rs"], "who stores programs changed");
+    // the proof that a caller may publish is made by Accounts::publisher alone; the operator's is for the command line
+    let operator: Vec<String> = files
+        .iter()
+        .filter(|p| live_lines(p).iter().any(|l| l.contains("Publisher::operator()")))
+        .map(|p| p.strip_prefix(&root).unwrap().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(operator, ["migrate.rs"], "only migrate-rename stores as the operator: a request asks Accounts::publisher");
 }
 
 /// The routes that take a body (or, for the render route, a program in the URL), from the source, each either a
@@ -225,152 +225,6 @@ fn is_read_only(r: &str) -> bool {
 
 // ---------- a live server ----------
 
-struct Server {
-    child: Child,
-    addr: String,
-    dir: tempfile::TempDir,
-    out: Arc<Mutex<String>>,
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn phone_key(seed: u8) -> SigningKey {
-    SigningKey::from_bytes(&[seed; 32])
-}
-
-fn start() -> Server {
-    let dir = tempfile::tempdir().unwrap();
-    let d = dir.path();
-    std::fs::write(d.join("session.secret"), hex::encode([42u8; 32]) + "\n").unwrap();
-    std::fs::write(d.join("site.json"), json!({"site_id": SITE, "created": "2026-11-19T00:00:00Z"}).to_string()).unwrap();
-    let tok = |t: &str, u: &str| json!({"hash": hex::encode(Sha256::digest(t.as_bytes())), "user": u, "created": "2026-11-19T00:00:00Z"});
-    std::fs::write(d.join("tokens.json"), json!([tok(TOKEN_A, A), tok(TOKEN_B, B)]).to_string()).unwrap();
-    let dev = |id: &str, owner: &str, k: &SigningKey| json!({"id": id, "owner": owner, "name": "Pixel 9", "key": B64.encode(k.verifying_key().to_bytes()), "paired": "2026-11-19T00:00:00Z"});
-    std::fs::write(d.join("devices.json"), json!([dev(PHONE_A, A, &phone_key(1)), dev(PHONE_B, B, &phone_key(2))]).to_string()).unwrap();
-    let (mut child, addr) = common::serve(
-        |addr| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", &d.join("log-rs").to_string_lossy(), "-public-url", &format!("http://{addr}"), "-web", "", "-docs", "", "-sse-ping-ms", "200"]),
-        true,
-    );
-    let out = Arc::new(Mutex::new(String::new()));
-    for pipe in [Box::new(child.stdout.take().unwrap()) as Box<dyn Read + Send>, Box::new(child.stderr.take().unwrap())] {
-        let out = out.clone();
-        std::thread::spawn(move || {
-            for l in BufReader::new(pipe).lines().map_while(Result::ok) {
-                out.lock().unwrap().push_str(&(l + "\n"));
-            }
-        });
-    }
-    Server { child, addr, dir, out }
-}
-
-struct Resp {
-    status: u16,
-    body: String,
-}
-
-impl Resp {
-    fn json(&self) -> Value {
-        serde_json::from_str(&self.body).unwrap_or_else(|_| panic!("not JSON ({}): {}", self.status, self.body))
-    }
-}
-
-fn dechunk(b: &str) -> String {
-    let mut out = String::new();
-    let mut rest = b;
-    while let Some((len, tail)) = rest.split_once("\r\n") {
-        let Ok(n) = usize::from_str_radix(len.trim(), 16) else { return b.to_string() };
-        if n == 0 || tail.len() < n {
-            break;
-        }
-        out.push_str(&tail[..n]);
-        rest = tail[n..].trim_start_matches("\r\n");
-    }
-    out
-}
-
-impl Server {
-    fn call(&self, method: &str, path: &str, headers: &[(&str, String)], body: &[u8]) -> Resp {
-        let mut s = TcpStream::connect(&self.addr).unwrap();
-        s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
-        let mut req = format!("{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Length: {}\r\n", self.addr, body.len());
-        for (k, v) in headers {
-            req.push_str(&format!("{k}: {v}\r\n"));
-        }
-        req.push_str("\r\n");
-        s.write_all(req.as_bytes()).unwrap();
-        s.write_all(body).unwrap();
-        let mut raw = String::new();
-        let _ = s.read_to_string(&mut raw);
-        let (head, b) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
-        let status = head.split(' ').nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
-        let body = if head.to_ascii_lowercase().contains("transfer-encoding: chunked") { dechunk(b) } else { b.to_string() };
-        Resp { status, body }
-    }
-
-    fn bearer(t: &str) -> (&'static str, String) {
-        ("Authorization", format!("Bearer {t}"))
-    }
-
-    fn mcp(&self, token: &str, tool: &str, args: Value) -> (bool, Value) {
-        let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}).to_string();
-        let r = self.call("POST", "/mcp", &[Server::bearer(token), ("Content-Type", "application/json".into()), ("Accept", "application/json, text/event-stream".into())], body.as_bytes());
-        let mut v = r.json();
-        if v.get("result").is_none() {
-            // an SSE-framed answer: its data line
-            let line = r.body.lines().find_map(|l| l.strip_prefix("data: ")).unwrap_or_else(|| panic!("no MCP answer: {}", r.body)).to_string();
-            v = serde_json::from_str(&line).unwrap();
-        }
-        let res = &v["result"];
-        let text = res["content"][0]["text"].as_str().unwrap_or("");
-        (res["isError"] == true, serde_json::from_str(text).unwrap_or(json!(text)))
-    }
-
-    /// Open the phone's event stream (signed as a paired phone does); events arrive on the receiver.
-    fn device_stream(&self, dev: &str, key: &SigningKey) -> (std::sync::mpsc::Receiver<String>, TcpStream) {
-        let path = "/api/device/events";
-        let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
-        let msg = format!("btw-pair/2 request\nsite: {SITE}\ndevice: {dev}\nmethod: GET\npath: {path}\nts: {ts}\nbody: {}", hex::encode(Sha256::digest(b"")));
-        let sig = B64.encode(key.sign(msg.as_bytes()).to_bytes());
-        let mut s = TcpStream::connect(&self.addr).unwrap();
-        s.write_all(format!("GET {path} HTTP/1.1\r\nHost: {}\r\nAccept: text/event-stream\r\nAuthorization: BtwDevice {dev}.{ts}.{sig}\r\n\r\n", self.addr).as_bytes()).unwrap();
-        let keep = s.try_clone().unwrap();
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            for l in BufReader::new(s).lines().map_while(Result::ok) {
-                if let Some(d) = l.strip_prefix("data: ") {
-                    if tx.send(d.to_string()).is_err() {
-                        break;
-                    }
-                }
-            }
-        });
-        (rx, keep)
-    }
-
-    /// Every byte the server wrote under its data directory, and everything it printed.
-    fn everything_written(&self) -> String {
-        fn walk(p: &Path, out: &mut String) {
-            for e in std::fs::read_dir(p).unwrap().flatten() {
-                let q = e.path();
-                if q.is_dir() {
-                    walk(&q, out);
-                } else if let Ok(b) = std::fs::read(&q) {
-                    out.push_str(&String::from_utf8_lossy(&b));
-                }
-            }
-        }
-        let mut out = String::new();
-        walk(self.dir.path(), &mut out);
-        out.push_str(&self.out.lock().unwrap());
-        out
-    }
-}
-
 fn wait_for(rx: &std::sync::mpsc::Receiver<String>, typ: &str) -> Value {
     let t0 = Instant::now();
     loop {
@@ -408,12 +262,12 @@ fn write_paths_refuse_what_is_not_cc() {
     let text_plain = ("Content-Type", "text/plain".to_string());
     let programs = s.dir.path().join("programs");
 
-    // PUT /api/programs/<cid> (anonymous): a plain program is stored CC0; samples and private are refused
-    let r = s.call("PUT", &format!("/api/programs/{}", cid_of(PLAIN)), &[text_plain.clone()], PLAIN.as_bytes());
+    // PUT /api/programs/<cid>: a plain program is stored CC0; samples and private are refused
+    let r = s.call("PUT", &format!("/api/programs/{}", cid_of(PLAIN)), &[Server::bearer(TOKEN_A), text_plain.clone()], PLAIN.as_bytes());
     assert_eq!(r.status, 201, "{}", r.body);
     assert_eq!(r.json()["meta"]["license"], "CC0-1.0");
     for t in [PRIVATE, OPEN_SAMPLE, DO_ASSET, DO_LOOP_ASSET] {
-        let r = s.call("PUT", &format!("/api/programs/{}", cid_of(t)), &[text_plain.clone()], t.as_bytes());
+        let r = s.call("PUT", &format!("/api/programs/{}", cid_of(t)), &[Server::bearer(TOKEN_A), text_plain.clone()], t.as_bytes());
         assert_eq!((r.status, r.json()["error"]["code"].as_str().map(str::to_string)), (422, Some("restricted".into())), "{}", r.body);
     }
 
@@ -437,9 +291,9 @@ fn write_paths_refuse_what_is_not_cc() {
     assert!(!programs.join(format!("{}.json", cid_of(PLAIN3))).exists());
 
     // the render route's <cid>.<packed> store
-    let r = s.call("GET", &format!("/api/render/{}.{}/status", cid_of(PRIVATE), pack(PRIVATE)), &[], b"");
+    let r = s.call("GET", &format!("/api/render/{}.{}/status", cid_of(PRIVATE), pack(PRIVATE)), &[Server::bearer(TOKEN_A)], b"");
     assert!(r.status == 422 || r.status == 404, "{} {}", r.status, r.body);
-    let r = s.call("HEAD", &format!("/api/render/{}.{}?format=wav", cid_of(OPEN_SAMPLE), pack(OPEN_SAMPLE)), &[], b"");
+    let r = s.call("HEAD", &format!("/api/render/{}.{}?format=wav", cid_of(OPEN_SAMPLE), pack(OPEN_SAMPLE)), &[Server::bearer(TOKEN_A)], b"");
     assert_eq!(r.status, 422, "{}", r.body);
     assert!(!programs.join(format!("{}.json", cid_of(OPEN_SAMPLE))).exists());
 
@@ -467,6 +321,295 @@ fn write_paths_refuse_what_is_not_cc() {
     assert_eq!(bad[0].0, "zARR.json");
     let n = std::fs::read_dir(&programs).unwrap().count();
     assert_eq!(n, 7, "PLAIN, PLAIN2, PLAIN4, their BeatScript 2 twins and the planted file");
+}
+
+// ---------- who may publish ----------
+
+/// Every path that stores or publishes a program, asked signed out, signed in with no confirmed email (B) and confirmed (A).
+#[test]
+fn every_path_needs_a_confirmed_email() {
+    let s = start();
+    let programs = s.dir.path().join("programs");
+    let stored = |t: &str| programs.join(format!("{}.json", cid_of(t))).exists();
+    let count = || std::fs::read_dir(&programs).map(|d| d.count()).unwrap_or(0);
+    let code = |r: &Resp| r.json()["error"]["code"].as_str().unwrap_or("").to_string();
+    // a program of its own for each path: (what, method, path, content type, body)
+    let song = |i: usize| format!("tempo {}\ndeck A: kick x ~ x ~\n", 70 + i);
+    let t: Vec<String> = (0..8).map(song).collect();
+    let http = [
+        ("PUT /api/programs", "PUT", format!("/api/programs/{}", cid_of(&t[0])), "text/plain", t[0].clone()),
+        ("PUT /api/shares", "PUT", format!("/api/shares/{}", cid_of(&t[1])), "application/json", json!({"text": t[1]}).to_string()),
+        ("GET /api/render/<cid>.<packed>", "GET", format!("/api/render/{}.{}?format=wav", cid_of(&t[2]), pack(&t[2])), "text/plain", String::new()),
+        ("HEAD /api/render/<cid>.<packed>", "HEAD", format!("/api/render/{}.{}", cid_of(&t[3]), pack(&t[3])), "text/plain", String::new()),
+        ("GET /api/render/<cid>.<packed> midi", "GET", format!("/api/render/{}.{}?format=midi", cid_of(&t[4]), pack(&t[4])), "text/plain", String::new()),
+    ];
+    for (what, m, path, ct, body) in &http {
+        for (who, cred, want) in [("signed out", None, (401, "auth_required")), ("unconfirmed", Some(TOKEN_B), (403, "confirm_email"))] {
+            let mut h = vec![("Content-Type", ct.to_string())];
+            h.extend(cred.map(Server::bearer));
+            let r = s.call(m, path, &h, body.as_bytes());
+            assert_eq!(r.status, want.0, "{what} {who}: {}", r.body);
+            if *m != "HEAD" {
+                assert_eq!(code(&r), want.1, "{what} {who}");
+                assert_eq!(r.json()["error"]["confirm_url"].as_str().is_some_and(|u| u.ends_with("/confirm-email")), cred.is_some(), "{what} {who}: {}", r.body);
+            }
+        }
+        assert_eq!(count(), 0, "{what} stored something");
+    }
+    for (i, (what, m, path, ct, body)) in http.iter().enumerate() {
+        let r = s.call(m, path, &[Server::bearer(TOKEN_A), ("Content-Type", ct.to_string())], body.as_bytes());
+        assert!(matches!(r.status, 200 | 201), "{what} confirmed: {} {}", r.status, r.body);
+        assert!(stored(&t[i]), "{what} confirmed: not stored");
+    }
+    // a program that is stored is rendered for anyone, by its CID or by a link that carries it
+    for path in [format!("/api/render/{}?format=midi", cid_of(&t[4])), format!("/api/render/{}.{}?format=midi", cid_of(&t[4]), pack(&t[4]))] {
+        assert_eq!(s.call("GET", &path, &[], b"").status, 200, "{path}");
+    }
+
+    // the MCP tools: signed out, a call that stores is the 401 that starts a client's sign-in
+    let n = count();
+    let words = || std::fs::read_to_string(s.dir.path().join("diagnostics/lexicon-harvest.jsonl")).unwrap_or_default();
+    let before = words();
+    let anon = |tool: &str, args: Value| {
+        let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}).to_string();
+        s.call("POST", "/mcp", &[("Content-Type", "application/json".into()), ("Accept", "application/json, text/event-stream".into())], body.as_bytes())
+    };
+    let text = |r: &Resp| -> Value { serde_json::from_str(r.json()["result"]["content"][0]["text"].as_str().unwrap()).unwrap() };
+    let tools = [("render", json!({"text": t[5]})), ("record", json!({"text": t[5]})), ("artifact", json!({"text": t[5], "store": true})), ("embed", json!({"text": t[5], "target": "artifact", "store": true}))];
+    for (tool, args) in &tools {
+        let r = anon(tool, args.clone());
+        assert!(r.status == 401 && r.json()["code"] == "auth_required", "{tool} signed out: {} {}", r.status, r.body);
+        let (err, v) = s.mcp(TOKEN_B, tool, args.clone());
+        assert!(err && v["error"]["code"] == "confirm_email" && v["error"]["confirm_url"].as_str().is_some_and(|u| u.ends_with("/confirm-email")), "{tool} unconfirmed: {v}");
+    }
+    // share: signed out, its self-contained link and nothing else; unconfirmed, the refusal carries that link
+    let r = anon("share", json!({"text": t[6]}));
+    let v = text(&r);
+    assert!(v["stored"] == false && v["url"].as_str().unwrap().contains("/#z"), "{v}");
+    for k in ["short_url", "short_social_url", "social_url", "jsonld_url", "embed_url"] {
+        assert!(v[k].is_null(), "{k}: {v}");
+    }
+    let (err, v) = s.mcp(TOKEN_B, "share", json!({"text": t[6]}));
+    assert!(err && v["error"]["code"] == "confirm_email" && v["error"]["details"]["url"].as_str().unwrap().contains("/#z"), "{v}");
+    // generate answers everyone, and stores for a confirmed account alone: over MCP and over HTTP
+    let http_gen = |cred: Option<&str>, seed: u32| {
+        let mut h = vec![("Content-Type", "application/json".to_string())];
+        h.extend(cred.map(Server::bearer));
+        s.call("POST", "/api/generate", &h, json!({"seed": seed}).to_string().as_bytes()).json()
+    };
+    for v in [text(&anon("generate", json!({"seed": 11}))), s.mcp(TOKEN_B, "generate", json!({"seed": 12})).1, http_gen(None, 13), http_gen(Some(TOKEN_B), 14)] {
+        assert!(v["ok"] == true && v["stored"] == false && v["url"].is_null() && v["render_url"].is_null(), "{v}");
+        assert!(v["text"].is_string() && v["cid"].is_string() && v["link"].as_str().unwrap().contains(&format!("/#{}.", v["cid"].as_str().unwrap())), "{v}");
+    }
+    let many = text(&anon("generate", json!({"seeds": [21, 22]})));
+    assert!(many["programs"].as_array().unwrap().iter().all(|p| p["ok"] == true && p["stored"] == false && p["url"].is_null()), "{many}");
+    assert_eq!(count(), n, "a call with no confirmed email stored a program");
+    // no word is recorded by a call that does not store
+    assert_eq!(words(), before);
+
+    for (tool, args) in &tools {
+        let (err, v) = s.mcp(TOKEN_A, tool, args.clone());
+        assert!(!err, "{tool} confirmed: {v}");
+    }
+    assert!(stored(&t[5]));
+    let (_, v) = s.mcp(TOKEN_A, "share", json!({"text": t[6]}));
+    assert!(v["stored"] == true && stored(&t[6]), "{v}");
+    for v in [s.mcp(TOKEN_A, "generate", json!({"seed": 11})).1, http_gen(Some(TOKEN_A), 13)] {
+        assert!(v["stored"] == true && v["url"].as_str().unwrap().contains("/p/z"), "{v}");
+    }
+    // a stored program and an example need nobody
+    let r = anon("render", json!({"cid": cid_of(&t[5])}));
+    assert!(r.status == 200 && r.json()["result"]["isError"] != true, "{}", r.body);
+
+    // a link's own text is not made into a page or a picture here, and nothing of it is kept
+    let secret_name = format!("#! name: Zanzibar Nights\n{}", t[7]);
+    let (cid, packed) = (cid_of(&t[7]), pack(&secret_name));
+    for path in [format!("/c/{cid}.{packed}"), format!("/card/{cid}.{packed}.svg")] {
+        let r = s.call("GET", &path, &[], b"");
+        assert!(r.status == 200 && !r.body.contains("Zanzibar"), "{path}: {} {}", r.status, r.body);
+    }
+    assert!(s.call("GET", &format!("/c/{cid}.{packed}"), &[], b"").body.contains(&format!("/#{cid}.{packed}")), "its open link carries the program on");
+    assert_eq!(s.call("GET", &format!("/c/{cid}.{packed}.jsonld"), &[], b"").status, 404);
+    let cards = |d: &Path| std::fs::read_dir(d.join("cards")).map(|l| l.flatten().filter(|e| e.file_name().to_string_lossy().contains(&cid)).count()).unwrap_or(0);
+    s.call("GET", &format!("/card/{cid}.{packed}.png"), &[], b"");
+    assert_eq!(cards(s.dir.path()), 0);
+}
+
+/// Every way of signing in is held to the same rule: a session cookie, a phone's signature, and the connector's OAuth token (which
+/// works at `/mcp` alone).
+#[test]
+fn every_credential_needs_a_confirmed_email() {
+    let s = start();
+    let t: Vec<String> = (0..4).map(|i| format!("tempo {}\ndeck A: kick x ~ x ~\n", 90 + i)).collect();
+    let put = |h: &[(&str, String)], text: &str| s.call("PUT", &format!("/api/shares/{}", cid_of(text)), h, json!({"text": text}).to_string().as_bytes());
+    let phone = |dev: &str, seed: u8, text: &str| put(&[s.signed(dev, &phone_key(seed), "PUT", &format!("/api/shares/{}", cid_of(text)), json!({"text": text}).to_string().as_bytes())], text);
+    let refused = |r: &Resp, what: &str| assert!(r.status == 403 && r.json()["error"]["code"] == "confirm_email", "{what}: {} {}", r.status, r.body);
+    refused(&put(&s.cookie(B), &t[0]), "cookie");
+    refused(&phone(PHONE_B, 2, &t[0]), "phone");
+    let (a, b) = (s.connect(A), s.connect(B));
+    assert!(a.starts_with("bto_") && b.starts_with("bto_"));
+    for (tool, args) in [("share", json!({"text": t[0]})), ("render", json!({"text": t[0]}))] {
+        let (err, v) = s.mcp(&b, tool, args);
+        assert!(err && v["error"]["code"] == "confirm_email", "{tool}: {v}");
+    }
+    assert!(!s.dir.path().join("programs").join(format!("{}.json", cid_of(&t[0]))).exists());
+
+    for (r, what) in [(put(&s.cookie(A), &t[0]), "cookie"), (phone(PHONE_A, 1, &t[1]), "phone")] {
+        assert!(matches!(r.status, 200 | 201), "{what}: {} {}", r.status, r.body);
+    }
+    let (err, v) = s.mcp(&a, "share", json!({"text": t[2]}));
+    assert!(!err && v["stored"] == true, "{v}");
+    assert_eq!(put(&[Server::bearer(&a)], &t[3]).status, 401, "the connector's token is for /mcp");
+}
+
+/// A session cookie on a request another site made is not taken as the person's word to publish.
+#[test]
+fn a_cookie_from_elsewhere_publishes_nothing() {
+    let s = start();
+    let c = ("Cookie", format!("btw_session={}", beatscript_serve::playlists::auth::Auth::make_cookie_for_test(&[42u8; 32], A, 4_000_000_000)));
+    let render = format!("/api/render/{}.{}?format=midi", cid_of(PLAIN), pack(PLAIN));
+    for site in ["cross-site", "same-site", "none", ""] {
+        let r = s.call("GET", &render, &[c.clone(), ("Sec-Fetch-Site", site.into())], b"");
+        assert_eq!((r.status, r.json()["error"]["code"].as_str()), (403, Some("cross_site")), "{site:?}: {}", r.body);
+    }
+    let elsewhere = ("Origin", "https://elsewhere.example".to_string());
+    for (path, body) in [(format!("/api/programs/{}", cid_of(PLAIN)), PLAIN.to_string()), (format!("/api/shares/{}", cid_of(PLAIN)), json!({"text": PLAIN}).to_string())] {
+        assert_eq!(s.call("PUT", &path, &[c.clone(), elsewhere.clone()], body.as_bytes()).status, 403, "{path}");
+    }
+    assert!(!s.dir.path().join("programs").join(format!("{}.json", cid_of(PLAIN))).exists());
+    assert_eq!(s.call("GET", &render, &[c, ("Sec-Fetch-Site", "same-origin".into())], b"").status, 200);
+}
+
+/// The whole of it over HTTP: ask, read the mail, open the page (a scanner does too), press Confirm, publish, delete.
+#[test]
+fn an_address_is_confirmed_by_the_button_and_leaves_no_trace() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    std::fs::write(d.join("session.secret"), hex::encode([42u8; 32]) + "\n").unwrap();
+    std::fs::write(d.join("tokens.json"), json!([{"hash": hex::encode(Sha256::digest(TOKEN_A.as_bytes())), "user": A, "created": "2026-11-19T00:00:00Z"}]).to_string()).unwrap();
+    std::fs::write(d.join("devices.json"), json!([{"id": PHONE_A, "owner": A, "name": "Pixel 9", "key": B64.encode(phone_key(1).verifying_key().to_bytes()), "paired": "2026-11-19T00:00:00Z"}]).to_string()).unwrap();
+    let outbox = tempfile::tempdir().unwrap();
+    let web = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/web");
+    let (mut child, addr) = common::serve(
+        |addr| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", &d.join("log-rs").to_string_lossy(), "-public-url", &format!("http://{addr}"), "-web", &web.to_string_lossy(), "-docs", "", "-mail-command", "", "-mail-outbox", &outbox.path().to_string_lossy()]),
+        true,
+    );
+    let out = Arc::new(Mutex::new(String::new()));
+    for pipe in [Box::new(child.stdout.take().unwrap()) as Box<dyn Read + Send>, Box::new(child.stderr.take().unwrap())] {
+        let out = out.clone();
+        std::thread::spawn(move || {
+            for l in BufReader::new(pipe).lines().map_while(Result::ok) {
+                out.lock().unwrap().push_str(&(l + "\n"));
+            }
+        });
+    }
+    let s = Server { child, addr, dir, out };
+    let cookie = |u: &str| ("Cookie", format!("btw_session={}", beatscript_serve::playlists::auth::Auth::make_cookie_for_test(&[42u8; 32], u, 4_000_000_000)));
+    let js = ("Content-Type", "application/json".to_string());
+    let address = "quiet.person@mail.example.org";
+    let ask = |u: &str, e: &str| s.call("POST", "/api/auth/email", &[cookie(u), js.clone()], json!({"email": e}).to_string().as_bytes());
+    let mut seen = std::collections::HashSet::new();
+    let mut mail = || {
+        let t0 = Instant::now();
+        loop {
+            for e in std::fs::read_dir(outbox.path()).unwrap().flatten() {
+                let n = e.file_name().to_string_lossy().into_owned();
+                if n.ends_with(".eml") && seen.insert(n) {
+                    let m = std::fs::read_to_string(e.path()).unwrap();
+                    let link = m.lines().find(|l| l.contains("/confirm-email#")).expect("the link").trim().to_string();
+                    return (m, link.split_once('#').unwrap().1.to_string());
+                }
+            }
+            assert!(t0.elapsed() < Duration::from_secs(10), "no mail");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+
+    // the account's own cookie only: not signed out, not a pasted token, not from another site
+    assert_eq!(s.call("GET", "/api/auth/email", &[], b"").status, 401);
+    assert_eq!(s.call("GET", "/api/auth/email", &[Server::bearer(TOKEN_A)], b"").status, 401);
+    let far = s.call("POST", "/api/auth/email", &[cookie(A), js.clone(), ("Origin", "https://elsewhere.example".into())], json!({"email": address}).to_string().as_bytes());
+    assert_eq!(far.status, 403);
+    assert_eq!(ask(A, "not an address").json()["error"]["code"], "bad_email");
+    let r = ask(A, address);
+    assert_eq!(r.status, 200, "{}", r.body);
+    let v = r.json();
+    assert_eq!((&v["open"], &v["confirmed"], &v["pending"], &v["address"]), (&json!(true), &json!(false), &json!("q…@m….org"), &Value::Null));
+    let (m, token) = mail();
+    assert!(m.contains(&format!("To: {address}")) && m.contains("30 minutes"), "{m}");
+
+    // opening the link (GET, HEAD, as a mail scanner does, the token in the query too) confirms nothing
+    for (m, p) in [("GET", "/confirm-email".to_string()), ("HEAD", "/confirm-email".into()), ("GET", format!("/confirm-email?token={token}")), ("GET", format!("/api/auth/email/confirm?token={token}"))] {
+        s.call(m, &p, &[], b"");
+    }
+    let page = s.call("GET", "/confirm-email", &[], b"");
+    assert!(page.status == 200 && page.body.contains("confirm-email.js"), "{} {}", page.status, page.body);
+    assert_eq!(s.call("GET", "/api/auth/email", &[cookie(A)], b"").json()["confirmed"], false);
+    assert_eq!(s.mcp(TOKEN_A, "render", json!({"text": PLAIN})).1["error"]["code"], "confirm_email");
+    // the button: no sign-in, the token alone, once
+    let press = |t: &str| s.call("POST", "/api/auth/email/confirm", &[js.clone()], json!({"token": t}).to_string().as_bytes());
+    assert_eq!(press("nope").json()["error"]["code"], "link_expired");
+    assert_eq!(press(&token).json(), json!({"confirmed": true}));
+    assert_eq!(press(&token).status, 410);
+    let v = s.call("GET", "/api/auth/email", &[cookie(A)], b"").json();
+    assert_eq!((&v["confirmed"], &v["address"]), (&json!(true), &json!("q…@m….org")));
+    // an existing key and its token publish now, with nothing else to do
+    assert!(!s.mcp(TOKEN_A, "render", json!({"text": PLAIN})).0);
+
+    // a second key with the same address: the same answers, and its own account
+    let v = ask(B, address).json();
+    assert_eq!((&v["confirmed"], &v["pending"], &v["address"]), (&json!(false), &json!("q…@m….org"), &Value::Null));
+    let (_, token_b) = mail();
+    assert_eq!(press(&token_b).status, 200);
+
+    // no address, and no token, in anything the server keeps or prints, or in what it says over MCP and in a program's file
+    std::thread::sleep(Duration::from_millis(1500)); // the access log flushes every second
+    let all = s.everything_written() + &s.mcp(TOKEN_A, "open", json!({"url": cid_of(PLAIN)})).1.to_string();
+    for no in [address, "quiet.person", &hex::encode(Sha256::digest(address)), &token_b, common::EMAIL_MAC_KEY] {
+        assert!(!all.to_lowercase().contains(&no.to_lowercase()), "{no} was written");
+    }
+
+    // delete: this account's record, token, phone and lists go; the other account and the stored program stay
+    s.call("POST", "/api/playlists", &[cookie(A), js.clone()], json!({"name": "mine", "visibility": "link"}).to_string().as_bytes());
+    assert_eq!(s.call("DELETE", "/api/auth/account", &[Server::bearer(TOKEN_A)], b"").status, 401, "a token cannot");
+    let r = s.call("DELETE", "/api/auth/account", &[cookie(A)], b"");
+    assert_eq!(r.json(), json!({"deleted": true}), "{}", r.body);
+    let left = std::fs::read_to_string(s.dir.path().join("accounts.json")).unwrap();
+    assert!(!left.contains(A) && left.contains(B), "{left}");
+    for f in ["tokens.json", "devices.json"] {
+        assert!(!std::fs::read_to_string(s.dir.path().join(f)).unwrap().contains(A), "{f}");
+    }
+    assert_eq!(std::fs::read_dir(s.dir.path().join("playlists")).unwrap().count(), 0);
+    assert!(s.dir.path().join("programs").join(format!("{}.json", cid_of(PLAIN))).exists());
+}
+
+/// No keys, or no sender: publishing is closed for a confirmed account too, and says so.
+#[test]
+fn a_server_without_keys_or_a_sender_publishes_nothing() {
+    for (k, v) in [("-mail-command", ""), ("BEATSCRIPT_EMAIL_KEYS", ""), ("BEATSCRIPT_EMAIL_MAC_KEY", "")] {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        common::confirm(d, &[A]);
+        std::fs::write(d.join("tokens.json"), json!([{"hash": hex::encode(Sha256::digest(TOKEN_A.as_bytes())), "user": A, "created": "2026-11-19T00:00:00Z"}]).to_string()).unwrap();
+        let env: Vec<(&str, &str)> = if k.starts_with('-') { vec![] } else { vec![(k, v)] };
+        let (child, addr) = common::serve_env(
+            |addr| {
+                let mut f = common::flags(&["-data", &d.to_string_lossy(), "-log-dir", "off", "-public-url", &format!("http://{addr}"), "-web", "", "-docs", ""]);
+                if k.starts_with('-') {
+                    f.extend([k.to_string(), v.to_string()]);
+                }
+                f
+            },
+            false,
+            &env,
+        );
+        let s = Server { child, addr, dir, out: Default::default() };
+        let r = s.call("PUT", &format!("/api/programs/{}", cid_of(PLAIN)), &[Server::bearer(TOKEN_A), ("Content-Type", "text/plain".into())], PLAIN.as_bytes());
+        assert_eq!((r.status, r.json()["error"]["code"].as_str()), (503, Some("publishing_unavailable")), "{k}: {}", r.body);
+        let (err, v) = s.mcp(TOKEN_A, "render", json!({"text": PLAIN}));
+        assert!(err && v["error"]["message"].as_str().unwrap().contains("not set up"), "{k}: {v}");
+        assert_eq!(s.mcp(TOKEN_A, "generate", json!({"seed": 5})).1["stored"], false, "{k}");
+    }
 }
 
 // ---------- the private relay ----------
@@ -737,10 +880,10 @@ fn a_recipe_is_stored_with_its_expansion_beside_it() {
     let (_, v) = s.mcp(TOKEN_A, "share", json!({"text": recipe}));
     assert_eq!(v["expanded_cid"], x);
 
-    // PUT /api/programs/<cid> (anonymous, CC0)
+    // PUT /api/programs/<cid> (CC0)
     let recipe = "arrange from template(canon, @mgm_pease_porridge_hot, subject=[d5 c#5 b4 a4])\n";
     let (cid, x) = (cid_of(recipe), expanded_of(recipe));
-    let r = s.call("PUT", &format!("/api/programs/{cid}"), &[("Content-Type", "text/plain".into())], recipe.as_bytes());
+    let r = s.call("PUT", &format!("/api/programs/{cid}"), &[Server::bearer(TOKEN_A), ("Content-Type", "text/plain".into())], recipe.as_bytes());
     assert_eq!(r.status, 201, "{}", r.body);
     assert_eq!(r.json()["expanded_cid"], x);
     assert_eq!(r.json()["meta"]["expands_to"], x);
@@ -774,7 +917,7 @@ fn a_recipe_is_stored_with_its_expansion_beside_it() {
     // stored, the answer says why, and the recipe does not name one
     let theirs = "tempo 120\nsection drop 2 bars {\n  deck A: bass c2 ~ c2 ~\n}\narrange drop\n";
     let body = json!({"text": theirs, "license": "CC-BY-NC-ND-4.0", "credits": ["owner b"]}).to_string();
-    let r = s.call("PUT", &format!("/api/shares/{}", cid_of(theirs)), &[Server::bearer(TOKEN_B), ("Content-Type", "application/json".into())], body.as_bytes());
+    let r = s.call("PUT", &format!("/api/shares/{}", cid_of(theirs)), &[Server::bearer(TOKEN_A), ("Content-Type", "application/json".into())], body.as_bytes());
     assert_eq!(r.status, 201, "{}", r.body);
     let recipe = format!("tempo 120\nsection hook from {}.drop\narrange hook\n", cid_of(theirs));
     let (err, v) = s.mcp(TOKEN_A, "share", json!({"text": recipe}));
@@ -788,14 +931,14 @@ fn a_recipe_is_stored_with_its_expansion_beside_it() {
     let recipe = "arrange from template(canon, @mgm_pease_porridge_hot, subject=[d5 c#5])\n";
     let text = serde_json::from_str::<Value>(&beatscript_api::expand_json(recipe, false)).unwrap()["canonical"].as_str().unwrap().to_string();
     let body = json!({"text": text, "license": "CC-BY-SA-4.0", "credits": ["zed"]}).to_string();
-    let r = s.call("PUT", &format!("/api/shares/{}", cid_of(&text)), &[Server::bearer(TOKEN_B), ("Content-Type", "application/json".into())], body.as_bytes());
+    let r = s.call("PUT", &format!("/api/shares/{}", cid_of(&text)), &[Server::bearer(TOKEN_A), ("Content-Type", "application/json".into())], body.as_bytes());
     assert_eq!(r.status, 201, "{}", r.body);
     let (_, v) = s.mcp(TOKEN_A, "share", json!({"text": recipe}));
     assert_eq!((v["expanded_cid"].as_str(), v["expansion_license"].as_str()), (Some(cid_of(&text).as_str()), Some("CC-BY-SA-4.0")), "{v}");
     assert_eq!(file(&cid_of(&text))["meta"]["credits"], json!(["zed"]), "first write wins");
 
     // a program with no references has nothing beside it
-    let r = s.call("PUT", &format!("/api/programs/{}", cid_of(PLAIN)), &[("Content-Type", "text/plain".into())], PLAIN.as_bytes());
+    let r = s.call("PUT", &format!("/api/programs/{}", cid_of(PLAIN)), &[Server::bearer(TOKEN_A), ("Content-Type", "text/plain".into())], PLAIN.as_bytes());
     assert_eq!(r.status, 201, "{}", r.body);
     assert!(r.json().get("expanded_cid").is_none() && r.json()["meta"].get("expands_to").is_none(), "{}", r.body);
     // everything stored is admitted (this process cannot read the program the borrowing recipe draws on, which the server can:
@@ -844,7 +987,7 @@ fn write_paths_keep_the_from_lines() {
     // the source: a program kept here, whose drop three others wrote out (ejected) under `# from:` lines
     let source = "tempo 124\nkey am\nsection drop 4 bars {\n  deck A: kick x ~ x ~ | bass a1 ~ c2 ~\n}\narrange drop\n";
     let src = cid_of(source);
-    assert_eq!(s.call("PUT", &format!("/api/programs/{src}"), &[text_plain.clone()], source.as_bytes()).status, 201);
+    assert_eq!(s.call("PUT", &format!("/api/programs/{src}"), &[Server::bearer(TOKEN_A), text_plain.clone()], source.as_bytes()).status, 201);
     let line = format!("{src}.drop -> {src}");
     let vendored = |name: &str, notes: &str| format!("#! name: {name}\n# from: {line}\n# from: a comment that pins nothing\ntempo 124\nkey am\nsection drop 4 bars {{\n  # from: {line}\n  deck A: kick x ~ x ~ | bass {notes}\n}}\narrange drop\n");
     let want = json!([line]);
@@ -855,10 +998,10 @@ fn write_paths_keep_the_from_lines() {
     let r = s.call("PUT", &format!("/api/shares/{cid1}"), &[Server::bearer(TOKEN_A), ("Content-Type", "application/json".into())], json!({"text": by_share}).to_string().as_bytes());
     assert_eq!(r.status, 201, "{}", r.body);
     assert_eq!(r.json()["meta"]["based_on"], want, "{}", r.body);
-    // PUT /api/programs/<cid> (anonymous)
+    // PUT /api/programs/<cid>
     let by_put = vendored("by put", "a1 ~ e2 c2");
     let cid2 = cid_of(&by_put);
-    let r = s.call("PUT", &format!("/api/programs/{cid2}"), &[text_plain.clone()], by_put.as_bytes());
+    let r = s.call("PUT", &format!("/api/programs/{cid2}"), &[Server::bearer(TOKEN_A), text_plain.clone()], by_put.as_bytes());
     assert_eq!(r.status, 201, "{}", r.body);
     assert_eq!(r.json()["meta"]["based_on"], want, "{}", r.body);
     // MCP share (signed in)
@@ -885,7 +1028,7 @@ fn write_paths_keep_the_from_lines() {
     }
     // stored once: the same notes saved again with no lines keep the first meta (the store is append-only)
     let canonical = s.call("GET", &format!("/api/programs/{cid1}"), &[], b"").json()["text"].as_str().unwrap().to_string();
-    let r = s.call("PUT", &format!("/api/programs/{cid1}"), &[text_plain.clone()], canonical.as_bytes());
+    let r = s.call("PUT", &format!("/api/programs/{cid1}"), &[Server::bearer(TOKEN_A), text_plain.clone()], canonical.as_bytes());
     assert_eq!(r.status, 200, "{}", r.body);
     assert_eq!(r.json()["meta"]["based_on"], want, "{}", r.body);
     // the page's linked data says what it vendored, from the kept lines (a BeatScript 1 program's page is its twin's: /p/<old CID>

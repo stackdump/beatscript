@@ -533,6 +533,7 @@ dependencies = [
  "beatscript-seal",
  "beatscript-speech",
  "bytes",
+ "chacha20poly1305",
  "djengine",
  "djhost",
  "djlive",
@@ -564,6 +565,7 @@ dependencies = [
  "tokio",
  "tower",
  "unsafe-libopus",
+ "ureq",
 ]
 
 [[package]]

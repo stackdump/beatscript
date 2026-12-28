@@ -12,7 +12,7 @@ There is no tool that composes from a prompt: a program is text the caller write
 - Playing on the person's own browser tab or paired device: devices, eval, load, queue, queue_list, stop, get, marks, push_private. These need a bearer token or an OAuth sign-in, and a tab open at %[1]s or a paired device.
 - Publishing: share (links), render (audio), record (a demo page), artifact (a page to publish), embed (snippets for other sites).
 
-What becomes public: generate, render and record store the program on %[1]s, where anyone can read it, under CC0-1.0. share stores it too when the caller is signed in, under CC0-1.0 or the Creative Commons licence given. artifact and embed store only with store true. push_private stores nothing.
+What becomes public: a stored program is on %[1]s, where anyone can read it, under CC0-1.0 or (share, artifact, embed) the Creative Commons licence given. Storing needs a signed-in account whose email address is confirmed (%[1]s/confirm-email). For such a caller these store: generate, share, render and record given a text, artifact and embed with store true. For anyone else generate and share answer a link that carries the program and store nothing, and the others are refused with auth_required or confirm_email. render and record of a stored cid or an example store nothing. push_private stores nothing.
 
 Spoken samples (`sample NAME from say "..."`) are local only: %[1]s makes no sound for them, and check warns. The formant voice (`sing "..." on melody`) plays everywhere.
 
@@ -31,7 +31,7 @@ Answers {ok, text, canonical, cid, from_cid, refs, resolution, diagnostics}; cid
 
 pub const GENERATE_DESC: &str = r####"Generate a whole BeatScript track from a seed, by fixed rules and with no AI model: the genre's drum patterns, bass figure, chord progression, instruments, a hook and a song's sections, as readable source to edit. The same genre, bpm, key, length, seed and generator always give the same text and CID.
 
-Every program it makes is stored on the site, public and CC0-1.0. Answers text, cid, name, seed, generator, url, render_url, gen (the one-line call that is this program) and parts (one entry a role, each with its text and its own gen call, to reuse in another program). With part (a role) the answer adds that part alone; with seeds (at most 16) it gives a short summary a seed instead. No sign-in. The generator's versions and the parts: https://beatscript.app/docs/mcp#generate."####;
+Called from an account with a confirmed email address, it stores every program it makes on the site, public and CC0-1.0, and url and render_url are its page and audio. For any other caller nothing is stored and both are null. Answers text, cid, name, seed, generator, stored, link (a link that carries the whole program), url, render_url, gen (the one-line call that is this program) and parts (one entry a role, each with its text and its own gen call, to reuse in another program). With part (a role) the answer adds that part alone; with seeds (at most 16) it gives a short summary a seed instead. The generator's versions and the parts: https://beatscript.app/docs/mcp#generate."####;
 
 pub const FMT_DESC: &str = r####"Format a BeatScript program as the editor does: one statement a line, blocks indented, one spelling of numbers, notes and chords, with header lines, comments and blank lines kept. A BeatScript 1 text (`#! btw 1`, or no version line) is upgraded to BeatScript 2, which gives it a new CID; from_cid is then the old one, which keeps working. A BeatScript 2 text keeps its CID.
 
@@ -49,9 +49,9 @@ pub const GET_DESC: &str = r####"What a browser tab at %[1]s (or a paired device
 
 Needs a bearer token: it reads the tabs of the token's account, the most recently seen one unless session or device names another. Read-only. No tab connected: a no_session error that says how to connect one. Every field: %[1]s/docs/mcp#get."####;
 
-pub const SHARE_DESC: &str = r####"Make the share links of a program. The answer always has url, a link that carries the whole program and opens in the editor, and social_url, the same with a preview card.
+pub const SHARE_DESC: &str = r####"Make the share links of a program. url in the answer is a link that carries the whole program and opens in the editor.
 
-Called signed in, it also stores the program on %[1]s, public and under a Creative Commons licence (CC0-1.0 unless license says otherwise), with its name, credits and forked_from, and answers short_url, embed_url and fetch_url. What is stored stays readable by anyone with the link; the first share's rights stay. Called without signing in, the program itself is not stored and short_url is null.
+Called from an account with a confirmed email address, it also stores the program on %[1]s, public and under a Creative Commons licence (CC0-1.0 unless license says otherwise), with its name, credits and forked_from, and answers short_url, social_url (a page with a preview card), embed_url and fetch_url. What is stored stays readable by anyone with the link; the first share's rights stay. Called without signing in, nothing is stored and those are null. Signed in with no confirmed address, the answer is a confirm_email error whose details carry url.
 
 The program must pass check. One that uses samples, says `use restricted` or is marked private is refused. The text is formatted on the way in, with the same CID; header lines and comments travel in the link. A program with references is also stored written out (expanded_url). Links, licences and embedding: %[1]s/docs/mcp#share. Rights in plain language: %[1]s/authorship."####;
 
@@ -61,13 +61,13 @@ A text whose CID does not match is refused with cid_mismatch, and an unknown CID
 
 pub const RENDER_DESC: &str = r####"Render a program to audio, as a URL that streams while it renders. Give exactly one of text, cid (a stored program) or example (a name from list_examples).
 
-A text is stored on the site first, public and CC0-1.0, so this is not for anything private; a program that uses samples or says `use restricted` is refused. Answers {cid, stream_url, status_url, seconds, format}. format is opus (the default) or wav to listen to; midi, stems, stems-opus, stems-dry or stems-dry-opus for a DAW (a stems URL answers 202 until the zip is ready).
+A text is stored on the site first, public and CC0-1.0, which needs a signed-in account with a confirmed email address (else auth_required or confirm_email). A stored cid and an example need no sign-in and store nothing. A program that uses samples or says `use restricted` is refused. Answers {cid, stream_url, status_url, seconds, format}. format is opus (the default) or wav to listen to; midi, stems, stems-opus, stems-dry or stems-dry-opus for a DAW (a stems URL answers 202 until the zip is ready).
 
-The program must pass check. One with no end is cut at the server's bar limit. No sign-in; about %[1]d programs an hour per client, and busy or rate_limited answers say how long to wait (retry_after). The formats and what the render plays: https://beatscript.app/docs/mcp#render."####;
+The program must pass check. One with no end is cut at the server's bar limit. About %[1]d programs an hour per client, and busy or rate_limited answers say how long to wait (retry_after). The formats and what the render plays: https://beatscript.app/docs/mcp#render."####;
 
 pub const RECORD_DESC: &str = r####"Set up a demo recording of a program: links that open the page in record mode (full-screen code with the playing notes lit), its audio, and the recipe that turns them into a video. It captures no video itself: that takes a browser and ffmpeg on the caller's side.
 
-Give exactly one of text, cid or example. As with render, a text is stored on the site, public and CC0-1.0. Answers {cid, seconds, record_url, record_url_manual_clock, audio_url, recipe}; record_url plays for a person to screen-record, record_url_manual_clock is stepped frame by frame by a script. No sign-in; render's limits apply (about %[1]d programs an hour per client)."####;
+Give exactly one of text, cid or example. As with render, a text is stored on the site, public and CC0-1.0, which needs a signed-in account with a confirmed email address; a stored cid and an example need no sign-in. Answers {cid, seconds, record_url, record_url_manual_clock, audio_url, recipe}; record_url plays for a person to screen-record, record_url_manual_clock is stepped frame by frame by a script. Render's limits apply (about %[1]d programs an hour per client)."####;
 
 pub const EXAMPLES_DESC: &str = r####"The example programs of %[1]s, all CC0-1.0, from a four-line beat to whole tracks: name, title, description, cid, bpm, bars and the url of the source. With name, that program's full text too.
 
@@ -138,7 +138,7 @@ Give device (an id from devices) and exactly one of text (encrypted here for the
 
 /// The lexicon harvest (docs/beatscript/lexicon-harvest.md, which quotes it word for word), said once and appended to the
 /// description of each tool in `tools::HARVEST_TOOLS`.
-pub const LEXICON_DESC: &str = "Lyric words are recorded, to grow the public CC0 pronunciation lexicon: from a program this site stores publicly (stored by this call or before it), each word spelled out as word=/phonemes/ and each word no lexicon knows, with its phonemes and the program's CID. Nothing is recorded from a program the site does not store, and never the program's text or anything about the caller. lexicon in the answer counts them, {harvested, new}.";
+pub const LEXICON_DESC: &str = "Lyric words are recorded, to grow the public CC0 pronunciation lexicon: from a program this call stores publicly, each word spelled out as word=/phonemes/ and each word no lexicon knows, with its phonemes and the program's CID. Nothing is recorded when the call stores nothing, and never the program's text or anything about the caller. lexicon in the answer counts them, {harvested, new}.";
 
 /// The `station` tool (radio, docs/beatscript/radio.md): `%[1]s` is the site's origin.
 pub const STATION_DESC: &str = r####"What an endless radio station plays at a position. A station is a program with a tempo, a key and a `station { from gen@N GENRE seed=N ... next seed=~ ... forms ... }` block. Stations are endless and deterministic: position N of a station is always the same track, with its own CID, worked out from the text alone.

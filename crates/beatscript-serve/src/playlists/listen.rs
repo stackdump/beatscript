@@ -255,6 +255,35 @@ impl Library {
         out
     }
 
+    /// Every mark and draft of another library joins this one, none in another's place (two drafts of one title stay two): refused
+    /// when they do not all fit. Every device's cursor, of either library, is from before: each is answered with everything.
+    fn absorb(&mut self, other: &Library) -> Result<(), ApiError> {
+        let marks: Vec<&Mark> = other.marks.iter().filter(|m| !self.marks.iter().any(|x| x.id == m.id)).collect();
+        let drafts: Vec<&Draft> = other.drafts.iter().filter(|d| !self.drafts.iter().any(|x| x.id == d.id)).collect();
+        let (m, d) = (marks.len() + self.marks.len(), drafts.len() + self.drafts.len());
+        if m > MAX_MARKS || d > MAX_DRAFTS {
+            return Err(ApiError::new(409, "too_much", format!("together the two accounts have {m} marks and {d} drafts, and one account can keep {MAX_MARKS} and {MAX_DRAFTS}: delete some first")));
+        }
+        if marks.is_empty() && drafts.is_empty() {
+            return Ok(());
+        }
+        self.seq = self.seq.max(other.seq) + 1;
+        self.floor = self.seq;
+        self.removed.clear();
+        // (oldest first, so that newest first is still their order)
+        for x in marks.into_iter().rev() {
+            let seq = self.bump();
+            self.marks.push(Mark { seq, ..x.clone() });
+        }
+        for x in drafts {
+            let seq = self.bump();
+            self.drafts.push(Draft { seq, ..x.clone() });
+        }
+        self.marks.sort_by(|a, b| b.seq.cmp(&a.seq).then_with(|| a.id.cmp(&b.id)));
+        self.drafts.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.id.cmp(&b.id)));
+        Ok(())
+    }
+
     /// Remove one mark by id; false when there is none (a removal is idempotent: not there is fine).
     pub fn remove_mark(&mut self, id: &str) -> bool {
         let Some(i) = self.marks.iter().position(|m| m.id == id) else { return false };
@@ -511,6 +540,44 @@ impl Store {
         self.load(uid, &key)
     }
 
+    /// Delete an account's drafts and marks.
+    pub fn delete(&self, uid: &str) -> Result<(), ApiError> {
+        let l = self.lock(&account_key(uid));
+        let _g = l.lock().unwrap();
+        self.delete_held(uid)
+    }
+
+    fn delete_held(&self, uid: &str) -> Result<(), ApiError> {
+        let key = account_key(uid);
+        match std::fs::remove_file(self.path(&key)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                eprintln!("beatscript-serve: listen: removing account file {key}: {e}");
+                Err(ApiError::new(500, "internal", "could not store the change; try again later"))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether every mark and draft of `from` fits beside those of `to`: (drafts, marks) to move.
+    pub fn fits(&self, from: &str, to: &str) -> Result<(usize, usize), ApiError> {
+        let (a, mut b) = (self.read(from)?, self.read(to)?);
+        b.absorb(&a)?;
+        if serde_json::to_vec(&b).map_or(0, |v| v.len()) > self.max_bytes {
+            return Err(ApiError::new(409, "too_much", format!("together the two accounts' drafts and marks take more than {} bytes, the most one account can keep: delete some first", self.max_bytes)));
+        }
+        Ok((a.drafts.len(), a.marks.len()))
+    }
+
+    /// Move the marks and drafts of `from` to `to`. Run again it moves what is still there.
+    pub fn move_to(&self, from: &str, to: &str) -> Result<(), ApiError> {
+        let key = account_key(from);
+        let l = self.lock(&key);
+        let _g = l.lock().unwrap();
+        let lib = self.load(from, &key)?;
+        self.update(to, |b| b.absorb(&lib))?;
+        self.delete_held(from)
+    }
+
     /// Change one account's library with `f`; written only when its cursor moved.
     pub fn update<T>(&self, uid: &str, f: impl FnOnce(&mut Library) -> Result<T, ApiError>) -> Result<(T, Library), ApiError> {
         let key = account_key(uid);
@@ -754,6 +821,35 @@ mod tests {
     const C1: &str = "z4EBG9j6QXgY1YzgWMp8tdV3cWznt6reFvfEE5WVF5pA5Nm9G3R";
     const C2: &str = "z4EBG9j2S47J8ducGMzvAUXbt7cL8JNj8r5WiCi1DxupYtRtvK4";
     const T0: i64 = 1_795_990_000_000;
+
+    #[test]
+    fn a_library_joins_another_with_nothing_in_anothers_place() {
+        let dr = |cid: &str, title: &str, at: i64| draft_of(&json!({"cid": cid, "title": title, "at": at}), T0 + DAY_MS).unwrap();
+        let (mut a, mut b) = (Library::default(), Library::default());
+        a.add_drafts(vec![dr(C1, "same", T0)]);
+        a.add_marks(vec![mk(C1, 1, 1.0, T0)]);
+        b.add_drafts(vec![dr(C2, "same", T0 + 1), dr(C1, "same too", T0 - 5)]);
+        b.add_marks(vec![mk(C1, 1, 1.0, T0), mk(C2, 2, 1.0, T0), mk(C2, 9, 1.0, T0)]);
+        let (cursor_a, cursor_b) = (a.seq, b.seq);
+        let newest = b.marks[0].id.clone();
+        a.absorb(&b).unwrap();
+        assert_eq!((a.drafts.len(), a.marks.len()), (3, 3), "the mark both had is one");
+        assert_eq!(a.marks[0].id, newest, "newest first still");
+        // a phone of either account is answered with everything
+        for c in [cursor_a, cursor_b] {
+            let (m, d, r, reset) = a.since(Some(c));
+            assert_eq!((m.len(), d.len(), r.len(), reset), (3, 3, 0, true));
+        }
+        let before = a.clone();
+        a.absorb(&b).unwrap();
+        assert_eq!(a, before, "again: nothing");
+        // what does not all fit is refused, and nothing goes
+        let mut full = Library::default();
+        full.add_marks((0..MAX_MARKS as i64).map(|i| mk(C1, i as u64 + 1, 2.0, T0)).collect());
+        let was = full.clone();
+        assert_eq!(full.absorb(&b).unwrap_err().code, "too_much");
+        assert_eq!(full, was);
+    }
 
     fn mk(cid: &str, bar: u64, beat: f64, at: i64) -> Mark {
         mark_of(&json!({"cid": cid, "title": "night drive", "bar": bar, "beat": beat, "at": at, "source": "render", "via": "car"}), T0 + DAY_MS).unwrap()

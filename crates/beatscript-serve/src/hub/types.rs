@@ -7,7 +7,10 @@ use super::gojson::{compact, jfloat, jstr, Bind, Node};
 /// `api.User`: who a request is from.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct User {
+    /// The account.
     pub id: String,
+    /// The key it signed in with: what the JSON shows.
+    pub key: String,
     pub kind: String,
     pub address: String,
     /// "cookie" | "token" | "device"
@@ -24,11 +27,11 @@ impl User {
         } else {
             ("", "")
         };
-        User { id: id.into(), kind: kind.into(), address: address.into(), via: via.into() }
+        User { id: id.into(), key: id.into(), kind: kind.into(), address: address.into(), via: via.into() }
     }
     pub fn to_json(&self) -> String {
         let mut o = String::from("{\"id\":");
-        jstr(&mut o, &self.id);
+        jstr(&mut o, &self.key);
         o.push_str(",\"kind\":");
         jstr(&mut o, &self.kind);
         o.push_str(",\"address\":");

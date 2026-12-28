@@ -25,6 +25,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(here, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true; };
+// an account that may store programs: the mock's own token, or for a real server one whose account has a confirmed email
+const STORE = { Authorization: `Bearer ${process.env.BEATSCRIPT_TOKEN || 'btw_mock'}` };
 const ONLY = arg('only', null) ? String(arg('only')).split(',').map(Number) : null;
 const MOCKWASM = arg('mock-wasm', false) === true;
 const STRICT = arg('strict-csp', false) === true;
@@ -289,7 +291,7 @@ try {
     check('share shows a self-sealing link', /^https?:\/\/[^/]+\/#z[1-9A-HJ-NP-Za-km-z]{20,}\.[A-Za-z0-9_-]+$/.test(link), link.slice(0, 80));
     check('and puts it in the address bar', (await page.eval('location.hash')).startsWith('#z'));
     check('and says how many characters', /\d+ characters/.test(await page.eval('document.querySelector(".pop").textContent')));
-    check('and offers the social /c/ form', (await page.eval('[...document.querySelectorAll(".pop input")].some(i=>/\\/c\\/z/.test(i.value))')) === true);
+    check('and no /c/ form: a card is drawn only for a program the site stores', (await page.eval('[...document.querySelectorAll(".pop input")].some(i=>/\\/c\\/z/.test(i.value))')) === false);
     check('and says in one line what rights it has, linking /authorship', (await page.eval('!!document.querySelector(".pop p.rights a[href=\\"/authorship\\"]")')) === true);
     await shot(5, 'share');
     const frag = link.slice(link.indexOf('#'));
@@ -305,7 +307,7 @@ try {
     // the button lights as soon as the press is taken, a stream that is still starting included (updateTransport: playing or
     // pendingPlayer, lit by any redraw, such as the engine coming ready); the source is the driver's once it has started
     const bannerKind = await page.waitFor('__app.driver.kind', 8000).catch(() => null);
-    check('the banner\'s Play starts it (the stream, at once)', bannerKind === 'stream', String(bannerKind));
+    check('the banner\'s Play starts it (signed out, on the engine: the server has no stream of a program it does not store)', bannerKind === 'engine', String(bannerKind));
     await page.key('Escape');
     // a link whose CID is not its text's is refused loudly
     const bad = frag.replace(/#z(.)/, (m, c) => `#z${c === '4' ? '5' : '4'}`);
@@ -625,10 +627,19 @@ try {
     // streaming a public program the server does not have says that the server keeps it, once per visitor (as a visitor who
     // has not been told yet: the preference cleared), in one line with a link to what that means
     await page.eval('window.__reqs.length = 0; document.getElementById("toasts").replaceChildren(); localStorage.removeItem("beatscript.storeNoted"); __app._toldStored = false; 0');
+    if (isMock) {
+      if (!(await page.eval('!!__app.user'))) {
+        await page.eval('__app.play("eval").then(() => 0)', true);
+        await sleep(300);
+        check('signed out, a program the server does not have is not sent to it to stream, and the page says what is needed', !(await reqs()).some((r) => /\/api\/(programs|render)\//.test(r)) && !(await playing()) && /sign in/i.test(await q('#toasts')), `${JSON.stringify(await reqs())} ${await q('#toasts')}`);
+      }
+      await page.eval('fetch("/__signin").then((r) => r.json()).then((j) => { __app.user = j.user; return __app.loadMail(); }).then(() => { window.__reqs.length = 0; document.getElementById("toasts").replaceChildren(); return 0; })', true);
+    }
     await page.eval('__app.play("eval").then(() => 0)', true);
     await page.waitFor('document.getElementById("btn-play").classList.contains("on")', 8000);
     check('streaming a program the server does not have stores it and says so (public, CC0), with a learn more link to /authorship', (await reqs()).some((r) => /^PUT \/api\/programs\/z/.test(r)) && /^Saved publicly \(CC0\) so the link works\. learn more$/.test((await q('#toasts')) || '') && (await page.eval('(()=>{const a=document.querySelector("#toasts .toast a"); return a ? a.getAttribute("href") : null})()')) === '/authorship', await q('#toasts'));
     await page.eval('__app.stop(); __app.setSourcePref("stream"); 0');
+    if (isMock) await page.eval('fetch("/api/auth/logout", { method: "POST" }).then(() => 0)', true); // (the account below makes its own key)
 
     // the key and the account
     {
@@ -864,7 +875,7 @@ try {
   if (want()) {
     await fresh(url());
     await ready();
-    const post = (u, body, ct = 'application/json') => fetch(T(u), { method: u.startsWith('api/programs/') ? 'PUT' : 'POST', headers: { 'Content-Type': ct }, body });
+    const post = (u, body, ct = 'application/json') => fetch(T(u), { method: u.startsWith('api/programs/') ? 'PUT' : 'POST', headers: { 'Content-Type': ct, ...STORE }, body });
     const lib = 'let riff = c2 e2 g2 b2\n';
     const f = await (await post('api/fmt', JSON.stringify({ text: lib }))).json();
     await post(`api/programs/${f.cid}`, f.canonical, 'text/plain');
@@ -949,7 +960,7 @@ try {
     // by CID: a stored station program is fetched and its answer is that CID
     const st = await R('({ text: r.state.text, cid: r.state.cid })');
     const canon = await (await fetch(T('api/fmt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: st.text }) })).json();
-    await fetch(T(`api/programs/${canon.cid}`), { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: canon.canonical });
+    await fetch(T(`api/programs/${canon.cid}`), { method: 'PUT', headers: { 'Content-Type': 'text/plain', ...STORE }, body: canon.canonical });
     await fresh(radio(`s=${canon.cid}&n=3`));
     await settled();
     check('a link by CID fetches the stored station: the same CID, at its position', (await R('r.state.cid')) === canon.cid && (await R('r.state.n')) === 3, `${await R('r.state.cid')} ${canon.cid}`);
@@ -1109,7 +1120,7 @@ try {
       // the service is asked again, so the lens and Alt+E work at once
       const SRC = 'tempo 120\nkey am\nsection drop 4 bars {\n  deck A: kick x ~ x ~ | bass a1 ~ ~ ~ c2 ~ ~ ~ e2 ~ ~ ~ a1 ~ ~ ~\n}\narrange drop\n';
       const canon = await page.eval(`__app.beatscript.fmt(${JSON.stringify(SRC)})`);
-      const put = await fetch(T(`api/programs/${canon.cid}`), { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: canon.canonical });
+      const put = await fetch(T(`api/programs/${canon.cid}`), { method: 'PUT', headers: { 'Content-Type': 'text/plain', ...STORE }, body: canon.canonical });
       const STORED = `tempo 120\nkey am\nlet riff = ${canon.cid}.drop.bass\nsection grv 4 bars {\n  deck A: kick x x x x | bass riff\n}\narrange grv\n`;
       await setText(STORED);
       await caretAt('.drop.bass', -3);
@@ -1146,6 +1157,58 @@ try {
     const v = await page.eval('window.__csp || null');
     check('Timeline and Blocks drew with no CSP violation', Array.isArray(v) && v.length === 0, JSON.stringify(v));
     await page.eval("try { localStorage.removeItem('beatscript.editorView') } catch {}; true");
+  }
+
+  // ---- 19. two browsers link their keys to one account: neither side alone, then both, a name, and a removal ---------------------------------
+  step = 19;
+  if (want()) {
+    const other = await launch({ width: 420, height: 800 });
+    try {
+      const btn = (p, label) => p.eval(`(()=>{ const b=[...document.querySelectorAll('button')].find((x)=>x.textContent.trim()===${JSON.stringify(label)}); if (b) b.click(); return !!b })()`);
+      const has = (p, re) => p.waitFor(`${re}.test(document.querySelector('main').textContent)`, 10000).then(() => true, () => false);
+      await page.goto(T('confirm-email'));
+      await has(page, '/Make a browser key|Sign in with this/');
+      await page.eval("document.querySelector('.tb.primary').click()");
+      check('an account with one key says plainly that losing it loses the account', await has(page, '/This account has one key\\..*If you lose it, you lose the account/'));
+      check('and its only key has no Remove', (await count('.acct-key-row')) === 1 && !(await page.eval("[...document.querySelectorAll('.acct-key-row button')].some((b)=>/Remove/.test(b.textContent))")));
+      if (isMock) {
+        const send = async (to) => { await page.eval("document.querySelector('.acct-email input').value = ''"); await page.click('.acct-email input'); await page.type(to); await page.eval("document.querySelector('.acct-email button[type=submit]').click()"); };
+        await send('fail@mail.example.org');
+        check('an email that could not be sent is said, with what to do', await has(page, '/could not be sent\\. Check the address, wait a few minutes and send it again/'));
+        await send('ada@mail.example.org');
+        check('one that went out is said too', await has(page, '/A link was sent to .*spam folder/'));
+      }
+      await btn(page, 'Link another key');
+      await page.waitFor("document.querySelector('.acct-link input')", 8000);
+      const link = await page.eval("document.querySelector('.acct-link input').value");
+      check('the code is a link and a QR code that is drawn', /\/link-key#[A-Za-z0-9_-]{40,}$/.test(link) && await page.waitFor("document.querySelector('.acct-qr').naturalWidth > 0", 5000).then(() => true, () => false), link);
+      await shot(19, 'link-code');
+      await other.goto(T(`link-key#${link.split('#')[1]}`));
+      await other.waitFor("document.querySelector('#link-ed25519')", 8000);
+      check('the code has left the address bar', (await other.eval('location.hash')) === '');
+      await other.click('#link-ed25519');
+      check('the other browser is shown what linking does before it agrees', await has(other, '/joins the account of .*cannot be undone/'));
+      await other.shot(path.join(SHOTS, '19-link-join.png'));
+      check('nothing is linked yet', (await page.eval("(async()=>(await (await fetch('/api/auth/keys')).json()).keys.length)()", true)) === 1);
+      await other.click('#link-accept');
+      check('the first browser is asked to approve, with the same sentences', await has(page, '/asks to join this account.*cannot be undone.*Approve/'));
+      await shot(19, 'link-approve');
+      await btn(page, 'Approve');
+      check('approved: two keys, and no more warning', await has(page, '/Linked\\./') && (await count('.acct-key-row')) === 2 && !(await page.eval("/This account has one key/.test(document.querySelector('main').textContent)")));
+      check('the other browser says it is done', await other.waitFor("document.querySelector('#link-done')", 10000).then(() => true, () => false));
+      // a name, then the other key is removed: its browser is signed out
+      await page.eval("[...document.querySelectorAll('.acct-key-row')][1].querySelector('button').click()");
+      await page.type('old phone');
+      await btn(page, 'Save');
+      check('a key has a name', await has(page, '/old phone/'));
+      await page.eval("[...document.querySelectorAll('.acct-key-row')][1].querySelectorAll('button')[1].click()");
+      await btn(page, 'Remove it');
+      check('removed: one key and the warning again', await has(page, '/This account has one key/') && (await count('.acct-key-row')) === 1);
+      check('and its browser is signed out', (await other.eval("(async()=>(await (await fetch('/api/auth/me')).json()).user)()", true)) == null);
+      check('no console error in the other browser', other.errors().length === 0, other.errors().map((e) => e.text).join('; '));
+    } finally {
+      await other.close();
+    }
   }
 
   // ---- 10. no console errors anywhere ----------------------------------------------------------------------------------------------------------------

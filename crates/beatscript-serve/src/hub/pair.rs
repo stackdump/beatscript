@@ -109,6 +109,7 @@ pub fn valid_device_name(n: &str) -> bool {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Device {
     pub id: String,
+    /// The account key that paired it.
     pub owner: String,
     pub name: String,
     pub key: String,
@@ -186,9 +187,9 @@ impl Pairing {
         self.seen.retain(|_, at| now - *at <= 2 * DEVICE_SKEW);
     }
 
-    /// `ownedDevices`: u's devices, most recently paired first.
-    pub fn owned(&self, owner: &str) -> Vec<Device> {
-        let mut v: Vec<Device> = self.devices.values().filter(|d| d.owner == owner).cloned().collect();
+    /// `ownedDevices`: the devices whose owner (the key that paired them) `is` says, most recently paired first.
+    pub fn owned(&self, is: impl Fn(&str) -> bool) -> Vec<Device> {
+        let mut v: Vec<Device> = self.devices.values().filter(|d| is(&d.owner)).cloned().collect();
         v.sort_by(|a, b| b.paired.cmp(&a.paired));
         v
     }

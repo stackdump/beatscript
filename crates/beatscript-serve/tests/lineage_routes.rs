@@ -94,7 +94,7 @@ async fn a_cross_shows_its_roots_and_stems() {
     let d = tempfile::tempdir().unwrap();
     let store = |text: &str| {
         let a = beatscript_serve::gate::admit(text, "", "").unwrap();
-        beatscript_serve::gate::write_program(d.path(), &a, json!({}), |v| v.to_string()).unwrap();
+        beatscript_serve::gate::write_program(&beatscript_serve::accounts::Publisher::operator(), d.path(), &a, json!({}), |v| v.to_string()).unwrap();
         a.cid().to_string()
     };
     let root = store("#! beatscript 2\ntempo 124\nkey am\ndeck A: kick x ~ x ~ | bass a1 ~ c2 ~\n");

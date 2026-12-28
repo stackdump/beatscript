@@ -102,6 +102,7 @@ fn start(examples: Option<&Path>) -> Server {
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();
     std::fs::write(d.join("session.secret"), hex::encode([42u8; 32]) + "\n").unwrap();
+    common::publisher(d);
     let ex = examples.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let (mut child, addr) = common::serve(|addr| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", "off", "-public-url", &format!("http://{addr}"), "-web", "", "-docs", "", "-examples", &ex]), true);
     let out = Arc::new(Mutex::new(String::new()));
@@ -143,7 +144,7 @@ impl Server {
 
     fn put_text(&self, text: &str) -> (String, String) {
         let (cid, canonical) = canon(text);
-        let r = self.call("PUT", &format!("/api/programs/{cid}"), &[("Content-Type", "text/plain")], text.as_bytes());
+        let r = self.call("PUT", &format!("/api/programs/{cid}"), &[("Authorization", common::PUBLISHER_BEARER), ("Content-Type", "text/plain")], text.as_bytes());
         assert!((200..300).contains(&r.status), "PUT {cid}: {} {}\n{}", r.status, r.text(), self.out.lock().unwrap());
         (cid, canonical)
     }

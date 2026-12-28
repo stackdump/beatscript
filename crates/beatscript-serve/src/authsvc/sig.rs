@@ -3,13 +3,15 @@
 
 use sha3::{Digest, Keccak256};
 
-/// Go's `api.User`, serialized in its field order: `{"id","kind","address","via"}`.
+/// The key a caller signed in with: Go's `api.User`, serialized in its field order: `{"id","kind","address","via"}`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct User {
     pub id: String,
     pub kind: &'static str,
     pub address: String,
     pub via: String,
+    /// The account the key is on (`id` when it was never linked). Not in the JSON.
+    pub account: String,
 }
 
 impl User {
@@ -23,9 +25,13 @@ impl User {
             return None;
         }
         Some(match id.strip_prefix("eip155:") {
-            Some(a) => User { id: id.into(), kind: "eth", address: a.into(), via: via.into() },
-            None => User { id: id.into(), kind: "ed25519", address: id["ed25519:".len()..].into(), via: via.into() },
+            Some(a) => User { id: id.into(), kind: "eth", address: a.into(), via: via.into(), account: id.into() },
+            None => User { id: id.into(), kind: "ed25519", address: id["ed25519:".len()..].into(), via: via.into(), account: id.into() },
         })
+    }
+
+    pub fn of(c: beatscript_serve::playlists::auth::Caller, via: &str) -> Option<User> {
+        User::from_id(&c.key, via).map(|u| User { account: c.uid, ..u })
     }
 }
 
@@ -62,7 +68,7 @@ pub fn identity(typ: &str, address: &str) -> Result<User, String> {
                 return Err("bad address: an eth address is 0x and 40 hex digits".into());
             }
             let a = address.to_ascii_lowercase();
-            Ok(User { id: format!("eip155:{a}"), kind: "eth", address: a, via: String::new() })
+            Ok(User { id: format!("eip155:{a}"), kind: "eth", account: format!("eip155:{a}"), address: a, via: String::new() })
         }
         "ed25519" => {
             let a = address.strip_prefix("0x").unwrap_or(address);
@@ -74,7 +80,7 @@ pub fn identity(typ: &str, address: &str) -> Result<User, String> {
             if small_order(&a) {
                 return Err("bad address: that is not a usable ed25519 public key".into());
             }
-            Ok(User { id: format!("ed25519:{a}"), kind: "ed25519", address: a, via: String::new() })
+            Ok(User { id: format!("ed25519:{a}"), kind: "ed25519", account: format!("ed25519:{a}"), address: a, via: String::new() })
         }
         _ => Err("bad address: type must be eth or ed25519".into()),
     }

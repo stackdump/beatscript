@@ -145,11 +145,19 @@ impl Limiter {
         q.push_back(now);
         (true, 0)
     }
+    /// Take back the last allowed hit: what it was for did not happen.
+    pub fn give_back(&mut self, key: &str) {
+        if let Some(q) = self.hits.get_mut(key) {
+            q.pop_back();
+        }
+    }
 }
 
 pub struct Playlists {
     pub cfg: Config,
     pub auth: auth::Auth,
+    /// Who may make a list anyone can open: an account with a confirmed email.
+    pub accounts: Arc<crate::accounts::Accounts>,
     pub store: store::Store,
     pub listen: Arc<listen::Store>,
     ip: Mutex<Limiter>,
@@ -159,9 +167,9 @@ pub struct Playlists {
 }
 
 impl Playlists {
-    pub fn open(cfg: Config) -> std::io::Result<(Arc<Playlists>, Vec<String>)> {
+    pub fn open(cfg: Config, accounts: Arc<crate::accounts::Accounts>) -> std::io::Result<(Arc<Playlists>, Vec<String>)> {
         let (store, mut warnings) = store::Store::open(&cfg.data, cfg.limits.clone())?;
-        let auth = auth::Auth::new(auth::AuthConfig { data: cfg.data.clone(), secret_env: cfg.secret_env.clone(), hosts: cfg.hosts.clone() });
+        let auth = auth::Auth::new(auth::AuthConfig { data: cfg.data.clone(), secret_env: cfg.secret_env.clone(), hosts: cfg.hosts.clone(), accounts: accounts.clone() });
         if !auth.ready() {
             warnings.push(format!("no session key (BEATSCRIPT_SESSION_SECRET or {}/session.secret, which the Go server makes): /api/playlists answers 503 until there is one", cfg.data.display()));
         }
@@ -174,11 +182,34 @@ impl Playlists {
             writes: Mutex::new(Limiter::new(l.writes_per_min, min)),
             resolve: Mutex::new(Limiter::new(l.resolve_per_min, min)),
             auth,
+            accounts,
             store,
             listen,
             cfg,
         };
         Ok((Arc::new(pl), warnings))
+    }
+
+    // Everything kept in a file named by the account goes through these three: a store added here is added to all of them. (What is kept
+    // by key - tokens, connections, phones - is `AuthSvc::forget_key`'s, and the address `Accounts`'.)
+
+    /// What would move from the account `from` to the account `to`, or why it would not all fit.
+    pub fn moving(&self, from: &str, to: &str) -> Result<crate::accounts::keys::Counts, ApiError> {
+        let playlists = self.store.fits(from, to)?;
+        let (drafts, marks) = self.listen.fits(from, to)?;
+        Ok(crate::accounts::keys::Counts { playlists, drafts, marks })
+    }
+
+    /// Move all of it. It can be run again.
+    pub fn move_account(&self, from: &str, to: &str) -> Result<(), ApiError> {
+        self.store.move_to(from, to)?;
+        self.listen.move_to(from, to)
+    }
+
+    /// Delete all of it; the error names what was left.
+    pub fn delete_account(&self, uid: &str) -> Result<(), &'static str> {
+        self.store.delete(uid).map_err(|_| "the playlists")?;
+        self.listen.delete(uid).map_err(|_| "the drafts and marks")
     }
 
     fn limit(l: &Mutex<Limiter>, key: &str, what: &str) -> Result<(), ApiError> {

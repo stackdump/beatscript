@@ -17,6 +17,7 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
 use self::engine::{Engine, Rep};
+use beatscript_serve::accounts::Publisher;
 use crate::{ApiError, AppState};
 use std::sync::Arc;
 
@@ -57,6 +58,9 @@ impl Fail {
         e.insert("message".into(), json!(self.err.message));
         if self.err.retry_after > 0 {
             e.insert("retry_after".into(), json!(self.err.retry_after));
+        }
+        if let Some(u) = &self.err.confirm_url {
+            e.insert("confirm_url".into(), json!(u));
         }
         if let Some(d) = &self.details {
             e.insert("details".into(), d.clone());
@@ -129,7 +133,7 @@ pub fn go_meta(m: &Value) -> Value {
 /// /api/shares`). Nothing for a program with no references. One stored already (first write wins) is answered at once; else
 /// it is written out under the checker's budget and timeout, charged to `owner`, and stored when its rights, its size and the
 /// store's room allow. A panic is caught: the recipe stays stored, and the outcome says the expansion is not.
-pub fn expansion_beside(app: &crate::App, eng: &Engine, owner: &str, cid: &str, canonical: &str, meta: &Value, rep: &Value) -> Option<crate::store::Outcome> {
+pub fn expansion_beside(app: &crate::App, eng: &Engine, by: &Publisher, owner: &str, cid: &str, canonical: &str, meta: &Value, rep: &Value) -> Option<crate::store::Outcome> {
     let x = rep["expanded_cid"].as_str().filter(|x| *x != cid && crate::store::is_cid(x))?.to_string();
     if let Some(o) = app.store.stored_expansion(&x) {
         return Some(o);
@@ -142,7 +146,7 @@ pub fn expansion_beside(app: &crate::App, eng: &Engine, owner: &str, cid: &str, 
     };
     let cap = (app.cfg.flag_num("store-max-mb", 256).max(0) as u64) << 20;
     let room = cap.saturating_sub(app.store.bytes());
-    let put = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.store.put_expansion(plan, cid, meta, app.cfg.max_program_bytes, Some(room))));
+    let put = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.store.put_expansion(by, plan, cid, meta, app.cfg.max_program_bytes, Some(room))));
     Some(match put {
         Ok(Ok(o)) => o,
         Ok(Err(e)) => {
@@ -171,9 +175,9 @@ pub fn with_expansion(mut prog: Value, o: Option<&crate::store::Outcome>) -> Val
 }
 
 /// [`expansion_beside`] for a program [`put`] stored.
-fn beside(app: &crate::App, eng: &Engine, owner: &str, prog: Value, rep: &Value) -> Value {
+fn beside(app: &crate::App, eng: &Engine, by: &Publisher, owner: &str, prog: Value, rep: &Value) -> Value {
     let (Some(cid), Some(text)) = (prog["cid"].as_str().map(str::to_string), prog["text"].as_str().map(str::to_string)) else { return prog };
-    let o = expansion_beside(app, eng, owner, &cid, &text, &prog["meta"], rep);
+    let o = expansion_beside(app, eng, by, owner, &cid, &text, &prog["meta"], rep);
     with_expansion(prog, o.as_ref())
 }
 
@@ -221,7 +225,7 @@ pub(crate) fn clean_name(v: &str) -> String {
 /// `programStore.Put`: checks `text`, refuses what the store refuses, stores the canonical text under its CID with
 /// `meta` and the text's `# from:` lines as `meta.based_on` (first meta wins: an existing program is returned as it is).
 /// Answers `{cid, text, meta}` and the report.
-pub fn put(app: &crate::App, eng: &Engine, owner: &str, text: &str, meta: Value) -> Result<(Value, Value), Fail> {
+pub fn put(app: &crate::App, eng: &Engine, by: &Publisher, owner: &str, text: &str, meta: Value) -> Result<(Value, Value), Fail> {
     let max = app.cfg.max_program_bytes;
     if text.len() > max {
         return Err(fail(413, "too_large", format!("program is {} bytes; the limit is {max}", text.len())));
@@ -251,7 +255,7 @@ pub fn put(app: &crate::App, eng: &Engine, owner: &str, text: &str, meta: Value)
         if let Ok(v) = serde_json::from_slice::<Value>(&b) {
             if v["cid"].as_str() == Some(&cid) && v["text"].as_str() == Some(&canonical) {
                 // (a recipe stored before its expansion was kept gets it now)
-                let prog = beside(app, eng, owner, json!({"cid": cid, "text": canonical, "meta": go_meta(&v["meta"])}), &rep);
+                let prog = beside(app, eng, by, owner, json!({"cid": cid, "text": canonical, "meta": go_meta(&v["meta"])}), &rep);
                 return Ok((prog, rep));
             }
         }
@@ -283,16 +287,16 @@ pub fn put(app: &crate::App, eng: &Engine, owner: &str, text: &str, meta: Value)
         meta["based_on"] = json!(adm.based_on());
     }
     // its expansion, when it has references, is stored first, and the recipe names it (`expands_to`) only once it is stored
-    let x = expansion_beside(app, eng, owner, &cid, &canonical, &go_meta(&meta), &rep);
+    let x = expansion_beside(app, eng, by, owner, &cid, &canonical, &go_meta(&meta), &rep);
     if let Some(o) = x.as_ref().filter(|o| o.stored) {
         meta["expands_to"] = json!(o.cid);
     }
     let prog = json!({"cid": cid, "text": canonical, "meta": go_meta(&meta)});
     if app.cfg.programs_readonly {
-        let _ = app.store.put_canonical(&cid, &canonical);
+        let _ = app.store.put_canonical(by, &cid, &canonical);
         return Ok((with_expansion(prog, x.as_ref()), rep));
     }
-    match beatscript_serve::gate::write_program(&app.cfg.programs, &adm, prog["meta"].clone(), gojson::to_string) {
+    match beatscript_serve::gate::write_program(by, &app.cfg.programs, &adm, prog["meta"].clone(), gojson::to_string) {
         Ok(Some(_)) => Ok((with_expansion(prog, x.as_ref()), rep)),
         Ok(None) => match stored(app, &cid) {
             Some((t, m)) => Ok((with_expansion(json!({"cid": cid, "text": t, "meta": go_meta(&m)}), x.as_ref()), rep)),

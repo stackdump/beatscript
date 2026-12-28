@@ -93,6 +93,7 @@ fn every_shipped_feature_is_described_and_reachable_through_mcp() {
     let dir = std::env::temp_dir().join(format!("btw-mcp-exposure-{}", std::process::id()));
     std::fs::remove_dir_all(&dir).ok();
     let app = crate::test_app(&dir);
+    crate::test_confirm(&app, "u-exposure");
     crate::ontology::install_genres();
     let mut t = Tools::new(&app);
     t.set_hub(Arc::new(TakesAll));

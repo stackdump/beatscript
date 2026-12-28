@@ -615,8 +615,9 @@ impl OAuth {
         }
     }
 
-    /// The account an access token acts as, at `/mcp`: known, not expired, and bound to this resource.
-    pub fn access_user(&self, tok: &str) -> Option<String> {
+    /// The key an access token was granted to, and when, at `/mcp`: known, not expired, and bound to this resource. Which account
+    /// that is now, and whether the key is still on it, is `Auth::act_as`'s to say.
+    pub fn access_user(&self, tok: &str) -> Option<(String, i64)> {
         if !tok.starts_with(ACCESS_PREFIX) {
             return None;
         }
@@ -629,14 +630,15 @@ impl OAuth {
         }
         // last_used is for the panel: kept in memory, written with the next change
         g.last_used = now;
-        Some(g.user.clone())
+        Some((g.user.clone(), g.created))
     }
 
     // ---------- the panel ----------
 
-    pub fn list(&self, uid: &str) -> Vec<Value> {
+    /// The connections made with these keys (an account's).
+    pub fn list(&self, keys: &[String]) -> Vec<Value> {
         let s = self.store.lock().unwrap();
-        let mut out: Vec<&Grant> = s.grants.iter().filter(|g| g.user == uid).collect();
+        let mut out: Vec<&Grant> = s.grants.iter().filter(|g| keys.contains(&g.user)).collect();
         out.sort_by_key(|g| std::cmp::Reverse(g.last_used));
         out.iter()
             .map(|g| {
@@ -646,10 +648,10 @@ impl OAuth {
             .collect()
     }
 
-    pub fn revoke_grant(&self, uid: &str, id: &str) -> bool {
+    pub fn revoke_grant(&self, keys: &[String], id: &str) -> bool {
         let mut s = self.store.lock().unwrap();
         let before = s.grants.len();
-        s.grants.retain(|g| !(g.user == uid && g.id == id));
+        s.grants.retain(|g| !(keys.contains(&g.user) && g.id == id));
         let hit = s.grants.len() != before;
         if hit {
             self.save(&s);
@@ -658,6 +660,8 @@ impl OAuth {
     }
 
     pub fn revoke_user(&self, uid: &str) -> usize {
+        // (and a sign-in that has its code but not its tokens yet)
+        self.codes.lock().unwrap().retain(|_, c| c.user != uid);
         let mut s = self.store.lock().unwrap();
         let before = s.grants.len();
         s.grants.retain(|g| g.user != uid);
@@ -865,16 +869,17 @@ async fn clients(app: &AppState, o: &OAuth, req: Request) -> Response<Body> {
         Ok(u) => u,
         Err(r) => return r,
     };
+    let keys: Vec<String> = app.accounts.keys(&u.account).into_iter().map(|k| k.id).collect();
     let path = req.uri().path();
     if req.method() == Method::GET && path == "/api/auth/clients" {
-        return json_resp(200, &json!({"clients": o.list(&u.id), "tokens": a.tokens_of(&u.id)}), false);
+        return json_resp(200, &json!({"clients": o.list(&keys), "tokens": a.tokens_of(&u.account)}), false);
     }
     if req.method() == Method::DELETE {
         if a.cross_site(req.headers()) {
             return json_resp(403, &json!({"error": {"code": "cross_site", "message": "this request came from another site"}}), false);
         }
         if let Some(id) = path.strip_prefix("/api/auth/clients/") {
-            return if o.revoke_grant(&u.id, id) { json_resp(200, &json!({"revoked": 1}), false) } else { json_resp(404, &json!({"error": {"code": "not_found", "message": "no such connection on this account"}}), false) };
+            return if o.revoke_grant(&keys, id) { json_resp(200, &json!({"revoked": 1}), false) } else { json_resp(404, &json!({"error": {"code": "not_found", "message": "no such connection on this account"}}), false) };
         }
     }
     json_resp(405, &json!({"error": {"code": "bad_request", "message": "GET /api/auth/clients or DELETE /api/auth/clients/<id>"}}), false)

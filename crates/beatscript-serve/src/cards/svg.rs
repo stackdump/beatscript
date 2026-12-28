@@ -536,7 +536,7 @@ mod tests {
             (format!("/card/{unknown}.svg"), "unknown"),
             (format!("/card/{private}.svg"), "private"),
             (format!("/card/{reserved}.svg"), "license"),
-            (format!("/card/{unstored_link}.svg"), "unstored"),
+            (format!("/card/{unstored_link}.svg"), "unknown"), // a link's own text is not drawn
             ("/card/zabc.svg".to_string(), "invalid"),
             ("/card/default.svg".to_string(), "default"),
         ] {

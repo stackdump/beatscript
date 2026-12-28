@@ -93,6 +93,7 @@ pub struct Hub {
     pub hosts: Vec<String>,
     pub public_url: String,
     pub moved_to: String,
+    accounts: Arc<beatscript_serve::accounts::Accounts>,
     max_program_bytes: usize,
     sse_ping: Duration,
     session_ip: IpLimiter,
@@ -108,7 +109,7 @@ fn limited(retry: u64, what: &str) -> ApiError {
 }
 
 impl Hub {
-    pub fn new(clock: Clock, queue_cfg: QueueConfig, pairing: Pairing, site_id: String, hosts: Vec<String>, public_url: &str, moved_to: &str, max_program_bytes: usize) -> Hub {
+    pub fn new(clock: Clock, queue_cfg: QueueConfig, pairing: Pairing, site_id: String, hosts: Vec<String>, public_url: &str, moved_to: &str, max_program_bytes: usize, accounts: Arc<beatscript_serve::accounts::Accounts>) -> Hub {
         Hub {
             core: Core::new(clock, queue_cfg),
             pair: Mutex::new(pairing),
@@ -117,6 +118,7 @@ impl Hub {
             public_url: public_url.trim_end_matches('/').to_string(),
             moved_to: moved_to.trim_end_matches('/').to_string(),
             max_program_bytes,
+            accounts,
             sse_ping: Duration::from_secs(20),
             session_ip: IpLimiter::new(120, Duration::from_secs(3600)),
             pair_ip: IpLimiter::new(20, Duration::from_secs(60)),
@@ -156,10 +158,15 @@ impl Hub {
         self.core.queue(u, session, op)
     }
 
+    /// Whether a phone paired with `key` is the account `uid`'s.
+    fn owns(&self, uid: &str, key: &str) -> bool {
+        !uid.is_empty() && self.accounts.account_of(key) == uid
+    }
+
     /// `Devices`: u's paired phones, most recently paired first (empty for no caller).
     pub fn devices(&self, u: Option<&User>) -> Vec<DeviceInfo> {
         let Some(u) = u else { return Vec::new() };
-        let list = self.pair.lock().unwrap().owned(&u.id);
+        let list = self.pair.lock().unwrap().owned(|k| self.owns(&u.id, k));
         list.into_iter()
             .map(|d| {
                 let (connected, last, st) = self.core.device_status(&d.id);
@@ -167,7 +174,7 @@ impl Hub {
                     fingerprint: key_fingerprint(&d.key),
                     connected,
                     last_seen: last.map(rfc3339).unwrap_or_default(),
-                    session: if connected { self.core.device_session_id(&d.owner, &d.id) } else { String::new() },
+                    session: if connected { self.core.device_session_id(&u.id, &d.id) } else { String::new() },
                     state: st,
                     kind: d.kind,
                     id: d.id,
@@ -183,7 +190,7 @@ impl Hub {
         if session.is_empty() {
             return false;
         }
-        let booths: Vec<String> = self.pair.lock().unwrap().devices.values().filter(|d| d.owner == uid && d.is_booth()).map(|d| d.id.clone()).collect();
+        let booths: Vec<String> = self.pair.lock().unwrap().devices.values().filter(|d| d.is_booth() && self.owns(uid, &d.owner)).map(|d| d.id.clone()).collect();
         booths.iter().any(|id| self.core.device_session_id(uid, id) == session)
     }
 
@@ -191,14 +198,14 @@ impl Hub {
     pub fn device_session(&self, u: Option<&User>, device: &str) -> Result<String, ApiError> {
         let Some(u) = u else { return Err(ApiError::new(401, "auth_required", "driving a paired phone needs a signed-in caller")) };
         let d = self.pair.lock().unwrap().devices.get(device).map(|d| (d.name.clone(), d.owner.clone()));
-        let Some((name, owner)) = d.filter(|(_, o)| *o == u.id) else {
+        let Some((name, _)) = d.filter(|(_, k)| self.owns(&u.id, k)) else {
             return Err(ApiError::new(404, "not_found", format!("no paired phone has id {} on this account; call devices", gojson::go_quote(device))));
         };
         let busy = || ApiError::new(409, "no_session", format!("{name} is paired but not connected: open djrust on the phone"));
         if !self.core.device_status(device).0 {
             return Err(busy());
         }
-        let sid = self.core.device_session_id(&owner, device);
+        let sid = self.core.device_session_id(&u.id, device);
         if sid.is_empty() {
             return Err(busy());
         }
@@ -254,12 +261,12 @@ impl Hub {
         Some(SessionEvent { typ: "moved".into(), extra: Some(extra), ..Default::default() })
     }
 
-    /// `unpair`: forget a device (owner "" = any) and tell its stream.
+    /// `unpair`: forget a device of the account `owner` ("" = any) and tell its stream.
     fn unpair(&self, id: &str, owner: &str, why: &str) -> bool {
         {
             let mut p = self.pair.lock().unwrap();
             match p.devices.get(id) {
-                Some(d) if owner.is_empty() || d.owner == owner => {}
+                Some(d) if owner.is_empty() || self.owns(owner, &d.owner) => {}
                 _ => return false,
             }
             p.devices.remove(id);
@@ -269,6 +276,21 @@ impl Hub {
         }
         self.core.drop_device(id, why);
         true
+    }
+
+    /// How many devices are paired with `key`.
+    pub fn phones_of(&self, key: &str) -> usize {
+        self.pair.lock().unwrap().devices.values().filter(|d| d.owner == key).count()
+    }
+
+    /// Forget every device paired with `key`, and the codes it is showing: how many devices.
+    pub fn unpair_all(&self, key: &str, why: &str) -> usize {
+        let ids: Vec<String> = {
+            let mut p = self.pair.lock().unwrap();
+            p.offers.retain(|_, o| o.owner != key);
+            p.owned(|k| k == key).into_iter().map(|d| d.id).collect()
+        };
+        ids.iter().filter(|id| self.unpair(id, "", why)).count()
     }
 
     fn verify_claim(&self, key: &[u8; 32], c: &Claim, kind: &str, sig: &[u8]) -> bool {
@@ -359,10 +381,10 @@ fn caller_user(c: beatscript_serve::playlists::auth::Caller) -> User {
     use beatscript_serve::playlists::auth::Via;
     let via = match c.via {
         Via::Cookie => "cookie",
-        Via::Token => "token",
+        Via::Token | Via::Connection => "token",
         Via::Device(_) => "device",
     };
-    User::of(&c.uid, via)
+    User { id: c.uid, ..User::of(&c.key, via) }
 }
 
 impl HS {
@@ -445,6 +467,10 @@ impl HS {
         }
         p.seen.insert(f[2].to_string(), now);
         drop(p);
+        // (a phone paired with a key that was removed is no longer paired)
+        if self.hub.accounts.resolve(&d.owner, beatscript_serve::playlists::auth::unix_of(&d.paired)).is_err() {
+            return Err(ApiError::new(410, "unpaired", "this phone is not paired (any more): scan a new code"));
+        }
         Ok((d, b, Request::from_parts(parts, ())))
     }
 }
@@ -563,13 +589,13 @@ async fn pair_new(State(s): State<HS>, req: Request) -> Response<Body> {
         {
             let mut p = hub.pair.lock().unwrap();
             p.sweep(now);
-            let mut open: Vec<(i64, String)> = p.offers.values().filter(|o| o.owner == u.id && o.state == "waiting" && now < o.expires).map(|o| (o.created, o.id.clone())).collect();
+            let mut open: Vec<(i64, String)> = p.offers.values().filter(|o| o.owner == u.key && o.state == "waiting" && now < o.expires).map(|o| (o.created, o.id.clone())).collect();
             open.sort();
             while open.len() >= MAX_OFFERS_PER_USER {
                 let (_, oid) = open.remove(0);
                 p.offers.get_mut(&oid).unwrap().state = "used".into();
             }
-            p.offers.insert(id.clone(), Offer { id: id.clone(), owner: u.id.clone(), token_hash: Sha256::digest(token.as_bytes()).into(), created: now, expires, state: "waiting".into(), device: String::new() });
+            p.offers.insert(id.clone(), Offer { id: id.clone(), owner: u.key.clone(), token_hash: Sha256::digest(token.as_bytes()).into(), created: now, expires, state: "waiting".into(), device: String::new() });
         }
         let link = pair_link(&hub.public_url, &id, &token);
         let png = qr::encode_png(&link, qr::Level::Medium, 320).map_err(|e| ApiError::new(500, "internal", format!("could not draw the QR code: {e}")))?;
@@ -599,7 +625,7 @@ async fn pair_state(State(s): State<HS>, Path(id): Path<String>, h: HeaderMap) -
     let hub = &s.hub;
     let now = hub.now();
     let p = hub.pair.lock().unwrap();
-    let Some(o) = p.offers.get(&id).filter(|o| o.owner == u.id) else {
+    let Some(o) = p.offers.get(&id).filter(|o| o.owner == u.key) else {
         return err(ApiError::new(404, "not_found", "no such pairing code (or it is not yours)"));
     };
     let mut state = o.state.clone();
@@ -622,7 +648,7 @@ async fn devices_list(State(s): State<HS>, h: HeaderMap) -> Response<Body> {
         Ok(u) => u,
         Err(e) => return err(e),
     };
-    let list = s.hub.pair.lock().unwrap().owned(&u.id);
+    let list = s.hub.pair.lock().unwrap().owned(|k| s.hub.owns(&u.id, k));
     let views: Vec<String> = list.iter().map(|d| s.hub.device_view(d)).collect();
     json_answer(200, format!("{{\"devices\":[{}]}}", views.join(",")))
 }
@@ -659,7 +685,7 @@ async fn device_push(State(s): State<HS>, Path(id): Path<String>, req: Request) 
         });
         bind_err(bd)?;
         let d = s.hub.pair.lock().unwrap().devices.get(&id).cloned();
-        let Some(d) = d.filter(|d| d.owner == u.id) else { return Err(ApiError::new(404, "not_found", "no such device (or it is not yours)")) };
+        let Some(d) = d.filter(|d| s.hub.owns(&u.id, &d.owner)) else { return Err(ApiError::new(404, "not_found", "no such device (or it is not yours)")) };
         let mut ev = SessionEvent { typ: typ.clone(), play, ..Default::default() };
         let mut members: Vec<String> = Vec::new();
         match typ.as_str() {
@@ -914,7 +940,7 @@ async fn device_events(State(s): State<HS>, req: Request) -> Response<Body> {
     if !hub.core.acquire_stream(&ip) {
         return err(ApiError::new(429, "rate_limited", "too many open streams from your address").retry(30));
     }
-    let sub = match hub.core.subscribe_device(&d.owner, &d.id) {
+    let sub = match hub.core.subscribe_device(&hub.accounts.account_of(&d.owner), &d.owner, &d.id) {
         Ok(x) => x,
         Err(e) => {
             hub.core.release_stream(&ip);
@@ -956,11 +982,12 @@ async fn device_report(State(s): State<HS>, req: Request) -> Response<Body> {
         st.marks = None;
         st.listen_marks = None;
     }
-    let sid = s.hub.core.device_session_id(&d.owner, &d.id);
+    let account = s.hub.accounts.account_of(&d.owner);
+    let sid = s.hub.core.device_session_id(&account, &d.id);
     if sid.is_empty() {
         return err(ApiError::new(409, "no_session", "open the event stream first"));
     }
-    report_answer(s.hub.core.report(&sid, Some(&User::of(&d.owner, "")), st))
+    report_answer(s.hub.core.report(&sid, Some(&User::of(&account, "")), st))
 }
 
 fn report_answer(r: (bool, bool)) -> Response<Body> {
@@ -1000,8 +1027,9 @@ async fn device_reply(State(s): State<HS>, req: Request) -> Response<Body> {
         st.marks = None;
         st.listen_marks = None;
     }
-    let sid = s.hub.core.device_session_id(&d.owner, &d.id);
-    if sid.is_empty() || !s.hub.core.reply(&sid, Some(&User::of(&d.owner, "")), &rid, st) {
+    let account = s.hub.accounts.account_of(&d.owner);
+    let sid = s.hub.core.device_session_id(&account, &d.id);
+    if sid.is_empty() || !s.hub.core.reply(&sid, Some(&User::of(&account, "")), &rid, st) {
         return err(err_no_session());
     }
     no_content()
@@ -1024,7 +1052,7 @@ async fn session_create(State(s): State<HS>, req: Request) -> Response<Body> {
         return err(limited(retry, "session"));
     }
     let u = s.user_or_anon(req.headers());
-    match hub.core.create(u.as_ref().map_or("", |u| u.id.as_str())) {
+    match hub.core.create(u.as_ref().map_or("", |u| u.id.as_str()), u.as_ref().map_or("", |u| u.key.as_str())) {
         Ok(id) => json_answer(200, format!("{{\"id\":{},\"user\":{}}}", q(&id), u.map_or("null".into(), |u| u.to_json()))),
         Err(e) => err(e),
     }
@@ -1299,7 +1327,7 @@ pub fn routes(app: &AppState) -> Router {
     });
     let hosts = beatscript_serve::playlists::Config::hosts_from(&cfg.public_url, &cfg.alt_origins, &cfg.legacy_hosts);
     let qc = QueueConfig::new(cfg.flag_num("queue-idle-minutes", 30), cfg.flag_num("queue-max-auto", 8), cfg.flag_num("queue-max-items", 50), cfg.flag_num("queue-max-per-add", 20));
-    let mut hub = Hub::new(Clock::system(), qc, pairing, site_id, hosts, &cfg.public_url, &cfg.flag("moved-to", ""), cfg.max_program_bytes);
+    let mut hub = Hub::new(Clock::system(), qc, pairing, site_id, hosts, &cfg.public_url, &cfg.flag("moved-to", ""), cfg.max_program_bytes, app.accounts.clone());
     hub.sse_ping = Duration::from_millis(cfg.flag_num("sse-ping-ms", 20000).max(1) as u64);
     let hub = Arc::new(hub);
     let _ = app.hub.set(hub.clone());

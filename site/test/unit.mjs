@@ -4582,7 +4582,12 @@ test('library (page side): a private build is a draft here that is never sent; a
   const body = calls[0][1];
   assert.deepEqual(body.drafts.map((d) => d.cid), [CA]);
   assert.ok(!JSON.stringify(body).includes(CB), 'the private draft stays here');
-  // the mark was refused as not stored: its public program was stored, and the next sync sends it again
+  // the mark was refused as not stored. With no confirmed email nothing is stored behind the person's back, and nothing is asked
+  assert.equal(calls.length, 1);
+  assert.equal(await lib.storeRefused(), false);
+  // once the address is confirmed its public program is stored, and the next sync sends it again
+  app.mail = { open: true, confirmed: true };
+  assert.equal(await lib.storeRefused(), true);
   assert.deepEqual(calls[1], ['put', CA, '#! name: open\ndeck A: kick x\n']);
   await lib.sync();
   clearTimeout(lib._timer);
@@ -6049,3 +6054,60 @@ test('engine: a deck that goes out is stopped on its line, one that stays keeps 
   assert.equal(engine.grid().deck, 'A', 'one deck stopped is not a stop');
   engine.dispose();
 });
+
+test('account: the email view says what the server answered, and only a confirmed address may publish', async () => {
+  const A = await import('../web/js/account.js');
+  assert.deepEqual([null, { open: false, confirmed: true }, { open: true, confirmed: false }, { open: true, confirmed: true }].map(A.mayPublish), [false, false, false, true]);
+  assert.equal(A.emailStatus({ open: false }).form, '', 'closed: no form');
+  assert.match(A.emailStatus({ open: true, confirmed: false }).lines[0], /needs a confirmed email/);
+  const p = A.emailStatus({ open: true, confirmed: false, pending: 'a\u2026@m\u2026.org' });
+  assert.ok(p.state === 'pending' && /30 minutes/.test(p.lines[0]) && p.lines[0].includes('a\u2026@m\u2026.org'));
+  const both = A.emailStatus({ open: true, confirmed: true, address: 'a\u2026@m\u2026.org', pending: 'b\u2026@n\u2026.org' });
+  assert.equal(both.lines.length, 2, 'a new address waits while the old one stays');
+  const pend = (delivery) => A.emailStatus({ open: true, confirmed: false, pending: 'a\u2026@m\u2026.org', delivery });
+  assert.match(pend('sending').lines[0], /^Sending/);
+  assert.match(pend('sent').lines[0], /was sent.*spam/);
+  assert.ok(pend('failed').failed && /could not be sent.*send it again/.test(pend('failed').lines[0]) && pend('failed').form === 'Send it again');
+  const { describeError, ApiError } = await import('../web/js/errors.js');
+  assert.match(describeError(new ApiError({ status: 429, code: 'mail_limit', retryAfter: 40000 })).title, /after midnight UTC/);
+  // the link's token: the fragment and nothing else
+  const t = 'A'.repeat(43);
+  assert.equal(A.tokenOf(`#${t}`), t);
+  for (const bad of ['', '#', '#short', `#${t}?x`, '#z4EBG9j6QXgY1Yz.abc']) assert.equal(A.tokenOf(bad), '', bad);
+});
+
+test('account: one key is a plain warning, and both sides of a link read the same sentences', async () => {
+  const A = await import('../web/js/account.js');
+  const key = `ed25519:${'ab'.repeat(32)}`;
+  const one = A.keysNote([{ id: key }]);
+  assert.ok(one.warn && /If you lose it, you lose the account/.test(one.text) && /email address can't either/.test(one.text) && /Link a second key/.test(one.text));
+  assert.equal(A.keysNote([{ id: key }, { id: 'eip155:0x1' }]).warn, false);
+  assert.equal(A.shortKey(key), 'ed25519:abababab…ababab');
+  const v = { starter: key, joiner: `eip155:0x${'1'.repeat(40)}`, joining_keys: ['x'], address: 'moves', confirmed: true, moves: { playlists: 1, drafts: 2, marks: 0 } };
+  const lines = A.linkLines(v).join(' ');
+  assert.ok(lines.includes('0x111111…111111 joins the account of ed25519:abababab…ababab') && lines.includes('1 playlist, 2 drafts.') && /email address becomes the account's/.test(lines) && /cannot be undone/.test(lines), lines);
+  assert.match(A.linkLines({ ...v, address: 'none', moves: {} }).join(' '), /no playlists, drafts or marks to move/);
+});
+
+test('account: a program goes to the server to play only when it is there already or this account may store it', async () => {
+  const { App } = await import('../web/js/app.js');
+  const app = (o) => Object.assign(Object.create(App.prototype), { stored: new Set(['zS']), examples: [{ cid: 'zE' }], user: null, mail: null, editor: { text: 'tempo 120\n' } }, o);
+  const may = (o, cid = 'zN') => app(o).canStream({ ok: true, cid });
+  assert.equal(may({}), false, 'signed out');
+  assert.equal(may({}, 'zS'), true, 'signed out, already stored');
+  assert.equal(may({}, 'zE'), true, 'an example');
+  assert.equal(may({ user: { id: 'x' }, mail: { open: true, confirmed: false } }), false, 'not confirmed');
+  assert.equal(may({ user: { id: 'x' }, mail: { open: false, confirmed: true } }), false, 'closed');
+  assert.equal(may({ user: { id: 'x' }, mail: { open: true, confirmed: true } }), true, 'confirmed');
+  // and an example is never sent: signed out, the server would refuse it, and it plays there as it is
+  const puts = [];
+  const a = app({ api: { putProgram: async (cid) => { puts.push(cid); } }, storeClosure: async () => {}, storedText: (r, t) => t, _toldStored: true });
+  await a.ensureStored({ cid: 'zE' }, 'x');
+  await a.ensureStored({ cid: 'zS' }, 'x');
+  await a.ensureStored({ cid: 'zN' }, 'x');
+  assert.deepEqual(puts, ['zN']);
+  const errs = await import('../web/js/errors.js');
+  const d = errs.describeError(new errs.ApiError({ status: 403, code: 'confirm_email' }));
+  assert.equal(d.link.href, A_PAGE);
+});
+const A_PAGE = '/confirm-email';

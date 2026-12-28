@@ -144,9 +144,14 @@ impl Store {
     /// Change one account's playlists: `f` edits the file; every playlist is re-sealed (version), the caps are
     /// checked, and the file is replaced atomically. Nothing is written when `f` fails or a cap is hit.
     pub fn update<T>(&self, uid: &str, f: impl FnOnce(&mut AccountFile) -> Result<T, ApiError>) -> Result<T, ApiError> {
-        let key = account_key(uid);
-        let l = self.lock(&key);
+        let l = self.lock(&account_key(uid));
         let _g = l.lock().unwrap();
+        self.update_held(uid, f)
+    }
+
+    /// [`Store::update`], with the account's lock held.
+    fn update_held<T>(&self, uid: &str, f: impl FnOnce(&mut AccountFile) -> Result<T, ApiError>) -> Result<T, ApiError> {
+        let key = account_key(uid);
         let mut file = self.load(uid, &key)?;
         let out = f(&mut file)?;
         file.v = 1;
@@ -196,6 +201,48 @@ impl Store {
             }
         }
         Ok(out)
+    }
+
+    /// Delete everything of an account (its file, its share links).
+    pub fn delete(&self, uid: &str) -> Result<(), ApiError> {
+        self.update(uid, |f| {
+            f.playlists.clear();
+            Ok(())
+        })
+    }
+
+    /// Whether every playlist of `from` fits beside those of `to`: how many there are to move.
+    pub fn fits(&self, from: &str, to: &str) -> Result<usize, ApiError> {
+        let (a, b) = (self.read(from)?, self.read(to)?);
+        let n = a.playlists.len();
+        let size = |f: &AccountFile| serde_json::to_vec(f).map_or(0, |v| v.len());
+        if n > 0 && (n + b.playlists.len() > self.limits.max_playlists || size(&a) + size(&b) > self.limits.max_account_bytes) {
+            return Err(ApiError::new(409, "too_much", format!("the two accounts have {n} and {} playlists, more than one account can keep ({}, {} bytes): delete some first", b.playlists.len(), self.limits.max_playlists, self.limits.max_account_bytes)));
+        }
+        Ok(n)
+    }
+
+    /// Move the playlists of `from` to `to`, share links and all. Run again it moves what is still there. (The one caller moves one
+    /// account at a time, so holding two locks cannot wait in a ring.)
+    pub fn move_to(&self, from: &str, to: &str) -> Result<(), ApiError> {
+        let l = self.lock(&account_key(from));
+        let _g = l.lock().unwrap();
+        let mut left = self.load(from, &account_key(from))?.playlists;
+        if left.is_empty() {
+            return Ok(());
+        }
+        self.update(to, |f| {
+            left.retain(|p| !f.playlists.iter().any(|q| q.id == p.id));
+            for mut p in left {
+                p.owner = to.to_string();
+                f.playlists.push(p);
+            }
+            Ok(())
+        })?;
+        self.update_held(from, |f| {
+            f.playlists.clear();
+            Ok(())
+        })
     }
 
     /// The playlist a share token opens, when it is still shared.

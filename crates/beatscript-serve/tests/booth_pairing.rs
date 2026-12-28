@@ -44,6 +44,7 @@ fn start() -> Server {
     std::fs::write(d.join("session.secret"), hex::encode(SECRET) + "\n").unwrap();
     std::fs::write(d.join("site.json"), format!(r#"{{"site_id": "{SITE}", "created": "2026-11-19T00:00:00Z"}}"#)).unwrap();
     std::fs::create_dir_all(d.join("programs")).unwrap();
+    common::publisher(d);
     let (child, addr) = common::serve(|_| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", &d.join("log-rs").to_string_lossy(), "-public-url", ORIGIN, "-docs", ""]), false);
     Server { child, addr, dir }
 }
@@ -210,12 +211,12 @@ impl Stream {
     }
 }
 
-/// The CID of `text` as the site's checker gives it, and the text stored under it (PUT /api/programs, anonymous).
+/// The CID of `text` as the site's checker gives it, and the text stored under it (PUT /api/programs, by an account with a confirmed email).
 fn store(s: &Server, text: &str) -> String {
     let (st, rep) = http(s, "POST", "/api/check", &[("Content-Type", "application/json")], json!({"text": text}).to_string().as_bytes()).pipe(|(a, _, b)| (a, json_of(&b)));
     assert_eq!(st, 200, "{rep}");
     let cid = rep["cid"].as_str().unwrap().to_string();
-    let (st, _, b) = http(s, "PUT", &format!("/api/programs/{cid}"), &[("Content-Type", "text/plain")], text.as_bytes());
+    let (st, _, b) = http(s, "PUT", &format!("/api/programs/{cid}"), &[("Authorization", common::PUBLISHER_BEARER), ("Content-Type", "text/plain")], text.as_bytes());
     assert!(st == 200 || st == 201, "PUT {cid}: {st} {}", String::from_utf8_lossy(&b));
     cid
 }

@@ -377,22 +377,22 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let parent = gate::admit("#! beatscript 2\ntempo 121\ndeck A: kick x ~ x ~\n", "", "").unwrap();
         let child = gate::admit(&format!("#! from: {} kind=fork\n{OK}", parent.cid()), "", "").unwrap();
-        let e = gate::write_program(d.path(), &child, json!({}), |v| v.to_string()).unwrap_err();
+        let e = gate::write_program(&crate::accounts::Publisher::operator(), d.path(), &child, json!({}), |v| v.to_string()).unwrap_err();
         assert_eq!(e.kind(), std::io::ErrorKind::PermissionDenied);
         let r = gate::refusal_in(&e).expect("a refusal, not a failure");
         assert_eq!((r.status, r.code), (422, gate::NOT_FOR_DISTRIBUTION));
         assert!(r.message.contains("not stored on beatscript.app"), "{}", r.message);
         assert!(!d.path().join(format!("{}.json", child.cid())).exists());
-        gate::write_program(d.path(), &parent, json!({}), |v| v.to_string()).unwrap();
-        assert!(gate::write_program(d.path(), &child, json!({}), |v| v.to_string()).unwrap().is_some());
+        gate::write_program(&crate::accounts::Publisher::operator(), d.path(), &parent, json!({}), |v| v.to_string()).unwrap();
+        assert!(gate::write_program(&crate::accounts::Publisher::operator(), d.path(), &child, json!({}), |v| v.to_string()).unwrap().is_some());
         // the meta's forked_from can only add an ancestor: one not here refuses
         let other = gate::admit("#! beatscript 2\ntempo 122\ndeck A: kick x ~ x ~\n", "", "").unwrap();
-        let e = gate::write_program(d.path(), &other, json!({"forked_from": P}), |v| v.to_string()).unwrap_err();
+        let e = gate::write_program(&crate::accounts::Publisher::operator(), d.path(), &other, json!({"forked_from": P}), |v| v.to_string()).unwrap_err();
         assert_eq!(gate::refusal_in(&e).map(|r| r.code), Some(gate::NOT_FOR_DISTRIBUTION));
         // the stored lineage keeps the records, and the index reads them back
         let lic = gate::admit(&format!("#! from: {} kind=take license=CC-BY-4.0\n#! beatscript 2\ntempo 123\ndeck A: kick x ~ x ~\n", sha('b')), "", "");
         let lic = lic.unwrap_or_else(|_| gate::admit(&format!("#! beatscript 2\n#! from: {} kind=take license=CC-BY-4.0\ntempo 123\ndeck A: kick x ~ x ~\n", sha('b')), "", "").unwrap());
-        gate::write_program(d.path(), &lic, json!({}), |v| v.to_string()).unwrap();
+        gate::write_program(&crate::accounts::Publisher::operator(), d.path(), &lic, json!({}), |v| v.to_string()).unwrap();
         let ix = crate::lineage::Lineage::new(d.path(), Vec::new());
         let e = ix.effective_licence(lic.cid()).unwrap();
         assert_eq!((e.state, e.licences.clone()), (LicenseState::Licensed, vec!["CC-BY-4.0".to_string()]));

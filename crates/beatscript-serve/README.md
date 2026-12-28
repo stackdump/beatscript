@@ -29,7 +29,8 @@ site for every path no Go route takes. The rest goes to `-fallback`, or is a JSO
   `<cid>.<sr>.r7rs.opus`: another encoder, so another render version (RUST-SERVER.md §5). Parts are `*.rs.part`.
 - **CID check**: the store re-hashes the text (`djlive::compile::program_cid`, what Go's `btw.ProgramCID` mirrors);
   `<cid>.<packed>` is opened with `beatscript_api::open_json` (what `beatscript open` prints), refused on a mismatch (422
-  `cid_mismatch`), and stored like an anonymous `PUT /api/programs/<cid>`, with the per-address limit.
+  `cid_mismatch`), and, when it is not here yet, stored as `PUT /api/programs/<cid>` stores: for a signed-in account with a confirmed email
+  address only (`src/accounts.rs`), with the per-address limit. A program that is here already is rendered for anyone.
 - **Responses**: status codes, error JSON (`{"error":{...}}` + newline, Go's `<>&` escaping), and every header
   (security, CSP, license `Link`s, CORS for `Origin`, `X-Btw-*`, `ETag`, `Range`/`If-None-Match`, 416 as Go 1.23+
   sends it), sorted and title-cased as Go writes them. `bench/compare.sh` diffs both servers: **23 of 24 cases

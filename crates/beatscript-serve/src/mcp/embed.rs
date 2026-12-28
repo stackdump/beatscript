@@ -30,7 +30,7 @@ const COUNT_DEFAULT: i64 = 8;
 const SANDBOX: &str = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
 const SIZE: (u32, u32) = (480, 152);
 const SIZE_COMPACT: (u32, u32) = (480, 80);
-const STORE_FIRST: &str = "store it first (share, signed in)";
+const STORE_FIRST: &str = "store it first (share, from an account with a confirmed email address)";
 const ONE_PROGRAM: &str = "this target takes one program: give text or cid, not a set or a station";
 
 fn schema() -> &'static Value {
@@ -872,7 +872,7 @@ fn fill(t: &Target, c: &Config, ctx: &Ctx, a: &mut Ans) {
                 // the link-preview page of a program the site does not keep: /c/<CID>.<packed>, from the sealed link
                 let packed = ctx.sealed.strip_prefix(&format!("{}/#", ctx.site)).filter(|p| p.starts_with(ctx.cid));
                 a.snippet = packed.map_or_else(|| sealed_or_site(ctx).to_string(), |p| format!("{}/c/{p}", ctx.site));
-                a.less(format!("the site does not store it, so the preview is a card without sound: {STORE_FIRST} for the player and the audio"));
+                a.less(format!("the site does not store it, so the link shows the site's own card, not the program's: {STORE_FIRST} for its card, the player and the audio"));
             }
             a.link("preview", a.snippet.clone());
         }

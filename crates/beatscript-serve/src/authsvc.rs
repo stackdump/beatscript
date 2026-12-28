@@ -8,6 +8,12 @@
 //! | `GET /api/auth/me` | `{"user":…}` or `{"user":null}` (a bad cookie is cleared) |
 //! | `POST /api/auth/token` | mints `btw_<43>` for the cookie's user (a token cannot mint one); at most 5 per user, the oldest dropped |
 //! | `DELETE /api/auth/token` | revokes every token of the caller (cookie or bearer) |
+//! | `GET /api/auth/email` | the cookie's own account: `{open, confirmed, address, pending, pending_expires}`, addresses masked |
+//! | `POST /api/auth/email` | `{email}`: attach it to the cookie's account and send its confirmation link; the answer is the same for every address |
+//! | `POST /api/auth/email/confirm` | `{token}`: the confirmation page's button. No sign-in: mail is often opened on another device |
+//! | `DELETE /api/auth/account` | deletes what the site keeps of the cookie's account: email, tokens, connected apps, paired devices, playlists, drafts and marks |
+//!
+//! The email routes are `beatscript_serve::accounts`: a confirmed address is what lets an account publish.
 //!
 //! Files (shared with the Go server, same shapes): `<data>/session.secret` (hex, 0600, made at start when missing,
 //! as `auth.LoadSecret`; `BEATSCRIPT_SESSION_SECRET` wins) and `<data>/tokens.json` (`[{hash,user,created}]`, SHA-256 of
@@ -47,11 +53,14 @@ use sha2::{Digest, Sha256};
 use beatscript_serve::playlists::auth::{cookie_value, Auth, AuthConfig, AuthError, Caller, COOKIE_NAME, TOKEN_PREFIX};
 use beatscript_serve::playlists::Limiter;
 
+mod keys;
 pub use sig::User;
+
+use beatscript_serve::accounts::{Accounts, Delivery};
 
 use crate::{ApiError, AppState};
 
-const COOKIE_TTL: u64 = 7 * 24 * 3600;
+const COOKIE_TTL: u64 = beatscript_serve::playlists::auth::SESSION_TTL as u64;
 const CHALLENGE_TTL: Duration = Duration::from_secs(5 * 60);
 const MAX_TOKENS_PER_USER: usize = 5;
 const MAX_CHALLENGES: usize = 20000;
@@ -65,6 +74,8 @@ pub struct Options {
     pub public_url: String,
     pub alt_origins: String,
     pub legacy_hosts: String,
+    /// Which account a key is on.
+    pub accounts: Arc<Accounts>,
     /// The clock (tests move it).
     pub now: Box<dyn Fn() -> SystemTime + Send + Sync>,
 }
@@ -84,6 +95,9 @@ pub struct AuthSvc {
     now: Box<dyn Fn() -> SystemTime + Send + Sync>,
     challenges: Mutex<HashMap<String, (String, SystemTime)>>,
     tokens: Mutex<()>,
+    /// Held while accounts' data is moved or deleted: one at a time.
+    settling: Mutex<()>,
+    accounts: Arc<Accounts>,
     limit_challenge: Mutex<Limiter>,
     limit_login: Mutex<Limiter>,
     limit_token: Mutex<Limiter>,
@@ -301,6 +315,7 @@ impl AuthSvc {
             public_url: cfg.public_url.clone(),
             alt_origins: cfg.alt_origins.clone(),
             legacy_hosts: cfg.legacy_hosts.clone(),
+            accounts: app.accounts.clone(),
             now: Box::new(SystemTime::now),
         };
         match AuthSvc::with(o) {
@@ -320,7 +335,7 @@ impl AuthSvc {
         let domain = o.public_url.split_once("://").and_then(|_| origin_host(&o.public_url)).unwrap_or_else(|| "localhost".into());
         let min = Duration::from_secs(60);
         Ok(AuthSvc {
-            verify: Auth::new(AuthConfig { data: o.data.clone(), secret_env, hosts }),
+            verify: Auth::new(AuthConfig { data: o.data.clone(), secret_env, hosts, accounts: o.accounts.clone() }),
             secret,
             data: o.data,
             domain,
@@ -330,6 +345,8 @@ impl AuthSvc {
             now: o.now,
             challenges: Mutex::new(HashMap::new()),
             tokens: Mutex::new(()),
+            settling: Mutex::new(()),
+            accounts: o.accounts,
             limit_challenge: Mutex::new(Limiter::new(30, min)),
             limit_login: Mutex::new(Limiter::new(20, min)),
             limit_token: Mutex::new(Limiter::new(10, min)),
@@ -352,12 +369,15 @@ impl AuthSvc {
         let cookie = cookie_value(h.get_all("cookie").iter().filter_map(|v| v.to_str().ok()), COOKIE_NAME);
         let authz = h.get("authorization").and_then(|v| v.to_str().ok()).filter(|a| !a.starts_with("BtwDevice "));
         let c = self.verify.caller_at(self.now(), cookie, authz, "", "", b"")?;
-        Ok(c.and_then(|c| User::from_id(&c.uid, if c.via == beatscript_serve::playlists::auth::Via::Token { "token" } else { "cookie" })))
+        Ok(c.and_then(|c| {
+            let via = if c.via == beatscript_serve::playlists::auth::Via::Token { "token" } else { "cookie" };
+            User::of(c, via)
+        }))
     }
 
     /// Go's `UserFromToken` (MCP): the user of a bearer token, None when it is not one.
     pub fn user_from_token(&self, tok: &str) -> Option<User> {
-        self.verify.user_from_token(tok).and_then(|uid| User::from_id(&uid, "token"))
+        self.verify.user_from_token(tok).and_then(|c| User::of(c, "token"))
     }
 
     /// Go's `AuthHelp`.
@@ -447,8 +467,7 @@ impl AuthSvc {
 
     fn cookie_user(&self, h: &HeaderMap) -> Option<User> {
         let v = self.session_cookie(h)?;
-        let uid = self.verify.parse_cookie(v, unix(self.now()).0).ok()?;
-        User::from_id(&uid, "cookie")
+        self.verify.cookie_caller(v, unix(self.now()).0).ok().and_then(|c| User::of(c, "cookie"))
     }
 
     fn load_tokens(&self) -> Result<Vec<TokenRec>, String> {
@@ -497,8 +516,8 @@ impl AuthSvc {
     }
 
     /// The pasted tokens of a user, for the MCP panel: when each was made (the token itself is never kept).
-    pub fn tokens_of(&self, uid: &str) -> Vec<Value> {
-        self.load_tokens().unwrap_or_default().iter().filter(|t| t.user == uid).map(|t| json!({"created": t.created})).collect()
+    pub fn tokens_of(&self, account: &str) -> Vec<Value> {
+        self.load_tokens().unwrap_or_default().iter().filter(|t| self.accounts.account_of(&t.user) == account).map(|t| json!({"created": t.created})).collect()
     }
 
     /// Tokens of a user in tokens.json (Go's `TokenCount`; tests).
@@ -568,6 +587,10 @@ impl AuthSvc {
             return Reply::err(401, "bad_signature", "the signature does not verify for that address");
         }
         let _ = exp;
+        // (a key that was just removed from an account, until what it had is cleared away)
+        if let Err(e) = self.accounts.resolve(&user.id, unix(self.now()).0) {
+            return Reply::Raw(ApiError::from(e).response());
+        }
         user.via = "cookie".into();
         Reply::Json(json!({"user": user.json()}), vec![self.set_cookie(&user.id)])
     }
@@ -634,7 +657,7 @@ impl AuthSvc {
         let mut n = 0;
         let res = self.load_tokens().map_err(std::io::Error::other).and_then(|mut recs| {
             let before = recs.len();
-            recs.retain(|t| t.user != u.id);
+            recs.retain(|t| self.accounts.account_of(&t.user) != u.account);
             n = before - recs.len();
             self.save_tokens(&recs)
         });
@@ -644,6 +667,176 @@ impl AuthSvc {
         }
         Reply::json(json!({"revoked": n}))
     }
+}
+
+impl AuthSvc {
+    /// The cookie's account, for the routes that show or change the account itself (a token or a phone does not reach them), or the
+    /// answer to send.
+    fn own_account(&self, h: &HeaderMap) -> Result<User, Reply> {
+        if let Some(r) = self.refuse_cross_site(h) {
+            return Err(Reply::Raw(r));
+        }
+        self.cookie_user(h).ok_or_else(|| Reply::err(401, "auth_required", "sign in on the site (with the session cookie) first"))
+    }
+
+    /// Forget every pasted token made with the key `uid`.
+    fn forget_tokens(&self, uid: &str) -> Result<(), String> {
+        let _g = self.tokens.lock().unwrap();
+        let mut recs = self.load_tokens()?;
+        let before = recs.len();
+        recs.retain(|t| t.user != uid);
+        if recs.len() == before {
+            return Ok(());
+        }
+        self.save_tokens(&recs).map_err(|e| e.to_string())
+    }
+}
+
+impl AuthSvc {
+    /// End everything a key was given: its pasted tokens, its connected apps, its phones, its open tabs. (Its session cookies are
+    /// refused by [`Accounts::resolve`].)
+    fn forget_key(&self, app: &AppState, key: &str, why: &str) -> bool {
+        let ok = self.forget_tokens(key).is_ok();
+        if let Some(o) = crate::oauth::get() {
+            o.revoke_user(key);
+        }
+        if let Some(h) = app.hub.get() {
+            h.unpair_all(key, why);
+            h.core.drop_key(key);
+        }
+        ok
+    }
+
+    /// Do what a link or a removal left to do: clear away what removed keys were given, and move data to its account's name. Run right
+    /// after either, and every minute, which finishes what a stopped server had begun. All of it can be done again.
+    pub fn settle(&self, app: &AppState) {
+        let _one = self.settling.lock().unwrap();
+        let w = self.accounts.work();
+        let (Some(p), Some(h)) = (app.playlists.get(), app.hub.get()) else { return };
+        let mut ok = true;
+        for k in &w.removed {
+            ok &= self.forget_key(app, k, "its key was removed from the account");
+        }
+        for m in &w.moves {
+            h.core.reown(&m.from, &m.to);
+            if let Err(e) = p.move_account(&m.from, &m.to) {
+                eprintln!("beatscript-serve: accounts: an account's playlists, drafts and marks are not all moved yet: {}", e.message);
+                ok = false;
+            }
+        }
+        if ok {
+            self.accounts.worked(&w);
+        }
+    }
+}
+
+fn email_json(app: &AppState, uid: &str) -> Value {
+    let v = app.accounts.view(uid);
+    json!({
+        "open": app.accounts.closed().is_none(), "confirmed": v.confirmed, "address": v.address, "pending": v.pending,
+        "pending_expires": v.pending_expires.map(|t| rfc3339(UNIX_EPOCH + Duration::from_secs(t.max(0) as u64))),
+        "delivery": v.delivery.map(|d| d.name()),
+    })
+}
+
+/// One string field of a small JSON body.
+fn one_field(b: &[u8], k: &str) -> Result<String, Reply> {
+    match serde_json::from_slice::<Value>(b) {
+        Ok(v) if b.len() <= LOGIN_MAX_BODY => match v[k].as_str() {
+            Some(s) => Ok(s.to_string()),
+            None => Err(Reply::err(400, "bad_request", format!("send a JSON object with the string {k}"))),
+        },
+        _ => Err(Reply::err(400, "bad_request", format!("send a JSON object with the string {k}"))),
+    }
+}
+
+async fn email_get(a: &AuthSvc, app: &AppState, req: Request) -> Reply {
+    match a.own_account(req.headers()) {
+        Ok(u) => Reply::json(email_json(app, &u.account)),
+        Err(r) => r,
+    }
+}
+
+async fn email_post(a: &AuthSvc, app: &AppState, req: Request) -> Reply {
+    let ip = ip_of(&req);
+    let (parts, body) = req.into_parts();
+    let u = match a.own_account(&parts.headers) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let email = match one_field(&read_upto(body, LOGIN_MAX_BODY).await, "email") {
+        Ok(e) => e,
+        Err(r) => return r,
+    };
+    match app.accounts.ask(&u.account, &ip, &email) {
+        Err(e) => Reply::Raw(ApiError::from(e).response()),
+        Ok(letter) => {
+            // sent after the answer, so neither its time nor its text says whether a message went out; what became of it is in the
+            // next GET (an address that has had its emails for this hour looks sent, after about as long)
+            let (acc, uid) = (app.accounts.clone(), u.account.clone());
+            match letter {
+                Some(l) => drop(tokio::task::spawn_blocking(move || acc.send(&l, &uid))),
+                None => drop(tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(400)).await;
+                    acc.delivered(&uid, Delivery::Sent);
+                })),
+            }
+            Reply::json(email_json(app, &u.account))
+        }
+    }
+}
+
+async fn email_confirm(a: &AuthSvc, app: &AppState, req: Request) -> Reply {
+    let ip = ip_of(&req);
+    let (parts, body) = req.into_parts();
+    if let Some(r) = a.refuse_cross_site(&parts.headers) {
+        return Reply::Raw(r);
+    }
+    let token = match one_field(&read_upto(body, LOGIN_MAX_BODY).await, "token") {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    match app.accounts.confirm(&ip, &token) {
+        Ok(()) => Reply::json(json!({"confirmed": true})),
+        Err(e) => Reply::Raw(ApiError::from(e).response()),
+    }
+}
+
+/// Everything the site keeps by account. Stored programs stay: they do not say whose they are. Each step can be run again, so a
+/// failure is answered as one and the person asks once more.
+async fn account_delete(a: &Arc<AuthSvc>, app: &AppState, req: Request) -> Reply {
+    let u = match a.own_account(req.headers()) {
+        Ok(u) => u,
+        Err(r) => return r,
+    };
+    let (a2, app2, uid) = (a.clone(), app.clone(), u.account.clone());
+    let failed = tokio::task::spawn_blocking(move || {
+        let _one = a2.settling.lock().unwrap();
+        let mut failed: Vec<&str> = Vec::new();
+        for k in app2.accounts.keys(&uid) {
+            if !a2.forget_key(&app2, &k.id, "the account was deleted") {
+                failed.push("the tokens");
+            }
+        }
+        // (with what a link has still to move here)
+        if let Some(p) = app2.playlists.get() {
+            for name in app2.accounts.names(&uid) {
+                failed.extend(p.delete_account(&name).err());
+            }
+        }
+        // last: until it is gone the keys are still one account, which can ask again
+        if failed.is_empty() && app2.accounts.delete(&uid).is_err() {
+            failed.push("the email address");
+        }
+        failed.dedup();
+        failed
+    })
+    .await
+    .unwrap_or_else(|_| vec!["everything"]);
+    if !failed.is_empty() {
+        return Reply::err(500, "internal", format!("could not delete {}; try again", failed.join(", ")));
+    }
+    Reply::Json(json!({"deleted": true}), vec![a.clear_cookie()])
 }
 
 /// What a handler answers: Go's `writeJSON` (no-store, the JSON, any cookies), or an answer made already (an error).
@@ -735,11 +928,11 @@ async fn h_token_create(State((a, _)): State<St>, req: Request) -> Response<Body
 }
 
 async fn h_token_revoke(State((a, _)): State<St>, req: Request) -> Response<Body> {
-    let uid = a.user(req.headers()).ok().flatten().map(|u| u.id);
+    let keys = a.user(req.headers()).ok().flatten().map(|u| a.accounts.keys(&u.account));
     let mut r = a.token_revoke(req.headers());
-    // "Revoke all my tokens" disconnects the OAuth clients too
-    if let (Reply::Json(v, _), Some(uid), Some(o)) = (&mut r, uid, crate::oauth::get()) {
-        v["oauth_revoked"] = json!(o.revoke_user(&uid));
+    // "Revoke all my tokens" disconnects the OAuth clients too: the account's, whichever of its keys made them
+    if let (Reply::Json(v, _), Some(keys), Some(o)) = (&mut r, keys, crate::oauth::get()) {
+        v["oauth_revoked"] = json!(keys.iter().map(|k| o.revoke_user(&k.id)).sum::<usize>());
     }
     r.response()
 }
@@ -761,6 +954,14 @@ async fn h_route(State(st): State<St>, req: Request) -> Response<Body> {
         "/api/auth/me" if get => h_me(State(st), req).await,
         "/api/auth/token" if post => h_token_create(State(st), req).await,
         "/api/auth/token" if req.method() == Method::DELETE => h_token_revoke(State(st), req).await,
+        "/api/auth/email" if get => email_get(&st.0, &st.1, req).await.response(),
+        "/api/auth/email" if post => email_post(&st.0, &st.1, req).await.response(),
+        "/api/auth/email/confirm" if post => email_confirm(&st.0, &st.1, req).await.response(),
+        "/api/auth/account" if req.method() == Method::DELETE => account_delete(&st.0, &st.1, req).await.response(),
+        p if p.starts_with("/api/auth/keys") || p.starts_with("/api/auth/link") => match keys::serve(&st.0, &st.1, req).await {
+            Ok(r) => r.response(),
+            Err(req) => other(&st.1, &req),
+        },
         _ => other(&st.1, &req),
     }
 }
@@ -769,7 +970,7 @@ pub fn routes(app: &AppState) -> Router {
     let svc = Arc::new(AuthSvc::new(app));
     let _ = app.authsvc.set(svc.clone());
     let mut r = Router::new();
-    for p in ["/api/auth/challenge", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/token"] {
+    for p in ["/api/auth/challenge", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/token", "/api/auth/email", "/api/auth/email/confirm", "/api/auth/account", "/api/auth/keys", "/api/auth/keys/rename", "/api/auth/keys/remove", "/api/auth/link", "/api/auth/link/open", "/api/auth/link/accept", "/api/auth/link/approve"] {
         r = r.route(p, any(h_route));
     }
     r.with_state((svc, app.clone()))

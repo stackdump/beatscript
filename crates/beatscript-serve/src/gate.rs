@@ -16,15 +16,18 @@
 //!   unknown) and refuses as `not_for_distribution` too, an io::Error of kind PermissionDenied carrying the [`Refusal`]
 //!   ([`refusal_in`]). Sharing on beatscript.app is storing it publicly, so this is the share-time check, and the only one.
 //!
+//! Who may store is the other half: [`write_program`] and [`write_twin`] also take a [`Publisher`], the proof that the caller is
+//! signed in to an account with a confirmed email (`accounts.rs`, the only code that makes one).
+//!
 //! An [`Admitted`] can only be made here, and [`write_program`] (the only code that writes `programs/<cid>.json`)
 //! takes one, so a write path that skips the gate does not compile. It also carries what the text as sent says it
 //! vendored (its `# from: <call> -> <cid>` lines, [`Admitted::based_on`]), which `write_program` keeps in `meta.based_on`:
 //! the stored text is canonical and has no comments, so every write path keeps the provenance the same way. `tests/storage_gate.rs` also reads the source
 //! tree and fails if anything else writes into the programs directory.
 //!
-//! Write paths (each calls [`admit`]; `tests/storage_gate.rs` enumerates them):
-//! `PUT /api/programs/<cid>`, `PUT /api/shares/<cid>` (signed-in share, web and phone), the render route's
-//! `<cid>.<packed>` store, MCP `share` (signed in), MCP `render` / `record` with `text`, playlists (an item must name
+//! Write paths (each calls [`admit`] and needs a [`Publisher`]; `tests/storage_gate.rs` enumerates them):
+//! `PUT /api/programs/<cid>`, `PUT /api/shares/<cid>` (web and phone), `POST /api/generate`, the render route's
+//! `<cid>.<packed>` store, MCP `share`, `generate`, `render` / `record` with `text`, `artifact` / `embed` with `store`. Playlists (an item must name
 //! an admitted stored program or an example: [`admit_stored`]) and MCP `queue` items (held in memory, gated the same
 //! way). Beta sign-ups are not programs and are not gated.
 //!
@@ -40,6 +43,8 @@
 use std::path::Path;
 
 use serde_json::{json, Value};
+
+use crate::accounts::Publisher;
 
 /// What a refused program is told.
 pub const CC_ONLY: &str = "beatscript.app only stores Creative Commons programs; keep this one local";
@@ -293,7 +298,7 @@ pub fn audit_dir(dir: &Path) -> Vec<(String, String)> {
 /// A BeatScript 1 program (old clients still send the old spelling) is stored with its BeatScript 2 twin, whether this call
 /// stored it or it was already there and has no twin yet ([`write_twin`]): the map from old CIDs to new stays complete. A twin
 /// that cannot be stored is said on stderr and does not fail the program's own write.
-pub fn write_program(dir: &Path, a: &Admitted, meta: Value, encode: impl Fn(&Value) -> String) -> std::io::Result<Option<usize>> {
+pub fn write_program(by: &Publisher, dir: &Path, a: &Admitted, meta: Value, encode: impl Fn(&Value) -> String) -> std::io::Result<Option<usize>> {
     // the licence at share time: the programs it grew from, as this store has them (lineage::licence)
     if let Err(r) = share_check(dir, a, &meta) {
         return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, r));
@@ -301,7 +306,7 @@ pub fn write_program(dir: &Path, a: &Admitted, meta: Value, encode: impl Fn(&Val
     let out = write_file(dir, a, meta, &encode)?;
     if djlive::version::of_canonical(&a.canonical) == djlive::version::Version::V1 {
         let x_meta = stored_meta(dir, &a.cid).unwrap_or(Value::Null);
-        if let Err(r) = write_twin(dir, &a.cid, &a.canonical, &x_meta, &now_rfc3339(), &encode) {
+        if let Err(r) = write_twin(by, dir, &a.cid, &a.canonical, &x_meta, &now_rfc3339(), &encode) {
             eprintln!("beatscript-serve: the BeatScript 2 twin of {} is not stored: {}", a.cid, r.message);
         }
     }
@@ -347,7 +352,7 @@ pub fn twin_meta(x_meta: &Value, x_cid: &str, renamed_at: &str) -> Value {
 /// with [`twin_meta`]. References to other programs in the text are left as they are (old CIDs still resolve). Ok((the
 /// twin's CID, Some(bytes) when this call stored it, None when it was already there)); Err when `x_canonical` is not a
 /// BeatScript 1 program with that CID, or the gate refuses the twin.
-pub fn write_twin(dir: &Path, x_cid: &str, x_canonical: &str, x_meta: &Value, renamed_at: &str, encode: impl Fn(&Value) -> String) -> Result<(String, Option<usize>), Refusal> {
+pub fn write_twin(_by: &Publisher, dir: &Path, x_cid: &str, x_canonical: &str, x_meta: &Value, renamed_at: &str, encode: impl Fn(&Value) -> String) -> Result<(String, Option<usize>), Refusal> {
     let mut y = admit_twin(x_cid, x_canonical, x_meta)?;
     if dir.join(format!("{}.json", y.cid)).exists() {
         return Ok((y.cid, None));
@@ -447,6 +452,10 @@ fn write_file(dir: &Path, a: &Admitted, meta: Value, encode: &impl Fn(&Value) ->
 mod tests {
     use super::*;
 
+    fn by() -> Publisher {
+        Publisher::operator()
+    }
+
     const OK: &str = "tempo 120\ndeck A: kick x ~ x ~\n";
     pub const PRIVATE_SAMPLE: &str = "use restricted\nsample harp from \"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\" license restricted-private else bright-pluck\ntempo 120\ndeck A: kick x ~ x ~ | bass c2 ~ c2 ~ inst=harp\n";
 
@@ -513,7 +522,7 @@ mod tests {
         let x = admit(OK, "cc-by-4.0", "").unwrap();
         assert_eq!(djlive::version::of_canonical(x.canonical()), djlive::version::Version::V1);
         let meta = json!({"name": "four", "author": "ed25519:aa", "credits": ["someone"], "created": "2026-11-01T00:00:00Z", "source": "share"});
-        assert!(write_program(d.path(), &x, meta, |v| v.to_string()).unwrap().is_some());
+        assert!(write_program(&by(), d.path(), &x, meta, |v| v.to_string()).unwrap().is_some());
         let y = djlive::compile::renamed_cid(x.canonical());
         let f = read(d.path(), &y);
         assert_eq!(f["cid"], y);
@@ -533,7 +542,7 @@ mod tests {
         // a BeatScript 2 program has no twin
         let v2 = admit(&format!("#! beatscript 2\n{OK}").replace("x ~ x ~", "x x x x"), "", "").unwrap();
         assert_eq!(djlive::version::of_canonical(v2.canonical()), djlive::version::Version::V2);
-        write_program(d.path(), &v2, json!({}), |v| v.to_string()).unwrap();
+        write_program(&by(), d.path(), &v2, json!({}), |v| v.to_string()).unwrap();
         assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 3);
     }
 
@@ -543,11 +552,11 @@ mod tests {
         let x = admit(OK, "", "").unwrap();
         // as the store was: the old file alone
         std::fs::write(d.path().join(format!("{}.json", x.cid())), json!({"cid": x.cid(), "text": x.canonical(), "meta": {"license": "CC0-1.0", "visibility": "public", "name": "old", "created": "2026-01-01T00:00:00Z"}}).to_string()).unwrap();
-        assert_eq!(write_program(d.path(), &x, json!({"name": "new"}), |v| v.to_string()).unwrap(), None, "first write wins");
+        assert_eq!(write_program(&by(), d.path(), &x, json!({"name": "new"}), |v| v.to_string()).unwrap(), None, "first write wins");
         let f = read(d.path(), &djlive::compile::renamed_cid(x.canonical()));
         assert_eq!((f["meta"]["name"].as_str(), f["meta"]["created"].as_str()), (Some("old"), Some("2026-01-01T00:00:00Z")), "the twin's meta is the stored program's");
         // and again: nothing more
-        assert_eq!(write_twin(d.path(), x.cid(), x.canonical(), &json!({}), "t", |v| v.to_string()).unwrap().1, None);
+        assert_eq!(write_twin(&by(), d.path(), x.cid(), x.canonical(), &json!({}), "t", |v| v.to_string()).unwrap().1, None);
         assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 2);
     }
 
@@ -575,14 +584,14 @@ mod tests {
         assert!(admit(a.canonical(), "", "").unwrap().based_on().is_empty(), "the canonical text has no comments");
         let d = tempfile::tempdir().unwrap();
         let read = |cid: &str| -> Value { serde_json::from_slice(&std::fs::read(d.path().join(format!("{cid}.json"))).unwrap()).unwrap() };
-        assert!(write_program(d.path(), &a, json!({"license": "", "visibility": "", "name": "kept", "based_on": ["forged -> zforged"]}), |v| v.to_string()).unwrap().is_some());
+        assert!(write_program(&by(), d.path(), &a, json!({"license": "", "visibility": "", "name": "kept", "based_on": ["forged -> zforged"]}), |v| v.to_string()).unwrap().is_some());
         let v = read(a.cid());
         assert_eq!(v["text"], json!(OK));
         assert_eq!(v["meta"]["based_on"], json!([line]));
         assert_eq!(v["meta"]["name"], "kept");
         // a text with no lines: no key, and a caller's is dropped
         let plain = admit("tempo 121\ndeck A: kick x ~ x ~\n", "", "").unwrap();
-        write_program(d.path(), &plain, json!({"based_on": ["forged -> zforged"], "name": "plain"}), |v| v.to_string()).unwrap();
+        write_program(&by(), d.path(), &plain, json!({"based_on": ["forged -> zforged"], "name": "plain"}), |v| v.to_string()).unwrap();
         let v = read(plain.cid());
         assert!(v["meta"].get("based_on").is_none(), "{v}");
         assert_eq!(v["meta"]["name"], "plain");
@@ -619,7 +628,7 @@ mod tests {
     fn a_stored_file_keeps_the_text_as_written_beside_the_canonical_text() {
         let d = tempfile::tempdir().unwrap();
         let a = admit(NAMED, "", "").unwrap();
-        assert!(write_program(d.path(), &a, json!({"name": "Jazzy's Rave (synth)"}), |v| v.to_string()).unwrap().is_some());
+        assert!(write_program(&by(), d.path(), &a, json!({"name": "Jazzy's Rave (synth)"}), |v| v.to_string()).unwrap().is_some());
         let path = d.path().join(format!("{}.json", a.cid()));
         let mut v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(v["text"].as_str(), Some(a.canonical()));

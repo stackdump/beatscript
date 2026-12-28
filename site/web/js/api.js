@@ -80,6 +80,21 @@ export function makeApi({ base = '', fetchFn = (...a) => fetch(...a) } = {}) {
     login: (body) => req('POST', '/api/auth/login', { json: body }),
     logout: () => req('POST', '/api/auth/logout', { json: {} }),
     me: () => req('GET', '/api/auth/me'),
+    // the account's email address (account.js): what lets it publish. The addresses in the answers are masked
+    email: () => req('GET', '/api/auth/email'),
+    setEmail: (email) => req('POST', '/api/auth/email', { json: { email } }),
+    confirmEmail: (token) => req('POST', '/api/auth/email/confirm', { json: { token } }),
+    deleteAccount: () => req('DELETE', '/api/auth/account'),
+    // the account's keys, and linking another (account.js keysView, link-key.js)
+    keys: () => req('GET', '/api/auth/keys'),
+    renameKey: (key, label) => req('POST', '/api/auth/keys/rename', { json: { key, label } }),
+    removeKey: (key) => req('POST', '/api/auth/keys/remove', { json: { key } }),
+    startLink: () => req('POST', '/api/auth/link', { json: {} }),
+    linkState: () => req('GET', '/api/auth/link'),
+    cancelLink: () => req('DELETE', '/api/auth/link'),
+    openLink: (code) => req('POST', '/api/auth/link/open', { json: { code } }),
+    acceptLink: (code, seen) => req('POST', '/api/auth/link/accept', { json: { code, seen } }),
+    approveLink: (seen) => req('POST', '/api/auth/link/approve', { json: { seen } }),
     createToken: () => req('POST', '/api/auth/token', { json: {} }),
     revokeTokens: () => req('DELETE', '/api/auth/token'),
     // the MCP panel: OAuth connections (beatscript-serve oauth.rs) and the pasted tokens' dates

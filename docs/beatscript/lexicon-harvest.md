@@ -38,18 +38,18 @@ counts from the file when it starts. Bounds: 40 characters a word, 64 pairs a pr
 
 ## From the tools that store a program
 
-Four MCP tools record the pairs of a program the site stores publicly, with no flag: `share`, `render`, `record` and `generate`. The gate is
-one test, after the tool has stored what it stores: does the site answer this CID? Each of those answers carries a
+Four MCP tools record the pairs of a program they store publicly, with no flag: `share`, `render`, `record` and `generate`. The gate is
+one test, after the tool has done its work: did this call store the program? Storing needs an account with a confirmed email address, so a call without one records nothing. Each of those answers carries a
 short `lexicon` field, `{"harvested": 1, "new": 1}`: the pairs taken from this program, and how many of them (a word, a
 pronunciation and a source) no program had given before. The descriptions of the four end with the same words, from one constant
 (`mcp::text::LEXICON_DESC`; a test holds this page to it):
 
-> Lyric words are recorded, to grow the public CC0 pronunciation lexicon: from a program this site stores publicly (stored by this call or before it), each word spelled out as word=/phonemes/ and each word no lexicon knows, with its phonemes and the program's CID. Nothing is recorded from a program the site does not store, and never the program's text or anything about the caller. lexicon in the answer counts them, {harvested, new}.
+> Lyric words are recorded, to grow the public CC0 pronunciation lexicon: from a program this call stores publicly, each word spelled out as word=/phonemes/ and each word no lexicon knows, with its phonemes and the program's CID. Nothing is recorded when the call stores nothing, and never the program's text or anything about the caller. lexicon in the answer counts them, {harvested, new}.
 
 The other tools record nothing, so `check`, `listen` and `genre_template` are read-only as their hints say, and `eval`, `load` and
-`queue` leave no word behind (until 2026-12-23 all of them recorded). `render`, `record`, `generate` (one seed or many) and a signed-in
-`share` store the program, so its words are recorded. A `share` that is not signed in stores no program and records nothing, unless the
-same program is on the site already (until 2026-12-26 it recorded). An answer whose program was not stored has `lexicon` `{"harvested": 0, "new": 0}`.
+`queue` leave no word behind (until 2026-12-23 all of them recorded). `render` and `record` given a text, `generate` (one seed or many) and
+`share` store the program for an account with a confirmed email address, and its words are recorded. The same tools store nothing for anyone
+else, or given a CID or an example, and then record nothing, even when the program is on the site already. An answer whose program was not stored has `lexicon` `{"harvested": 0, "new": 0}`.
 
 **What that costs.** Of the 28 words the live harvest held on 2026-12-23, 17 had a stored program and 11 came only from programs
 nobody had stored. Such a word is recorded now when its track is stored. The words already in the file stay there, those 11 with

@@ -479,12 +479,14 @@ fn backup(data: &Path, out: &Path) -> Result<Value, String> {
 // ---------- the writes ----------
 
 fn write_twins(programs: &Path, p: &Plan, at: &str) -> (usize, Vec<String>) {
+    // the operator's own command line, on programs that are stored already
+    let by = beatscript_serve::accounts::Publisher::operator();
     let (mut wrote, mut errors) = (0, Vec::new());
     for (x, y, st) in &p.twins {
         if !matches!(st, TwinState::ToWrite) {
             continue;
         }
-        match gate::write_twin(programs, &x.cid, &x.text, &x.meta, at, crate::go_json) {
+        match gate::write_twin(&by, programs, &x.cid, &x.text, &x.meta, at, crate::go_json) {
             Ok((cid, Some(_))) if &cid == y => wrote += 1,
             Ok((cid, None)) if &cid == y => {} // stored meanwhile (the server writes twins too)
             Ok((cid, _)) => errors.push(format!("{}: its twin was stored as {cid}, not {y}", x.cid)),

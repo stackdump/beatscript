@@ -11,7 +11,7 @@ export function storedSource(v) {
 
 /**
  * 'engine' | 'stream' | 'render' | null.
- *   engine   the engine is loaded           stream  the program may go to the server (canStream)
+ *   engine   the engine is loaded           stream  the server has the program, or may be given it (canStream)
  *   render   the page can render it here (the module is loaded, the program needs no asset files)
  *   pref     the person's choice: 'engine' | 'stream' | 'render' | anything else (auto)
  *   trigger  'eval' (an edit, Cmd+Enter) or 'load' (open, generate, the landing's Play)

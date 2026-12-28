@@ -69,7 +69,7 @@ What the site knows about who stored a CID:
 | the same route from a phone (`BtwDevice`) | the device's owner at that moment | the same line, with `user` = owner (the device id is not logged) | 30 days | yes |
 | compose (`POST /api/compose`, `/api/device/compose`; removed 2026-12-05, its logs remain) | the account | `-data/log/compose-YYYYMMDD.jsonl` (0600) `{user, cid, forked_from, prompt_sha256, …}` | no pruning in code | yes, but only for successful composes: a failed attempt is not stored |
 | MCP `share`, `render`, `record` (bearer) | the account, known to mcpsrv for its limits only | **nowhere per CID**: the access log shows path `/mcp` and no user | – | **no** |
-| anonymous `PUT /api/programs/<cid>`, or the store write when a render runs from a link | no account (IP hash only) | the access log | 30 days | no account |
+| `PUT /api/programs/<cid>`, or the store write when a render runs from a link | an account with a confirmed email address, since 2026-12-28 (anyone before) | the access log | 30 days | the stored program does not name it |
 | `meta` | – | no uploader field; `meta.author` is never written | – | – |
 
 So the mapping exists for compose (durably) and for shares (for 30 days), but not for anything stored over MCP.

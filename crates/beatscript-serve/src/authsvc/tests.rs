@@ -24,6 +24,7 @@ fn harness_with(public_url: &str, alt: &str) -> H {
         public_url: public_url.into(),
         alt_origins: alt.into(),
         legacy_hosts: "legacy.example".into(),
+        accounts: Accounts::without_email(dir.path()),
         now: Box::new(move || UNIX_EPOCH + Duration::from_millis(c.load(Ordering::SeqCst) as u64)),
     })
     .unwrap();
@@ -257,8 +258,8 @@ fn tokens() {
     // accepted wherever the cookie is: by this service's verifier and by any other Auth on the same files
     let u = h.svc.user(&bearer(&tok)).unwrap().unwrap();
     assert_eq!((u.id.as_str(), u.via.as_str()), (format!("eip155:{a}").as_str(), "token"));
-    let other = Auth::new(AuthConfig { data: h.dir.path().to_path_buf(), secret_env: None, hosts: vec![] });
-    assert_eq!(other.user_from_token(&tok), Some(format!("eip155:{a}")));
+    let other = Auth::new(AuthConfig { data: h.dir.path().to_path_buf(), secret_env: None, hosts: vec![], accounts: Accounts::without_email(std::path::Path::new("/nonexistent")) });
+    assert_eq!(other.user_from_token(&tok).map(|c| c.uid), Some(format!("eip155:{a}")));
     let (_, _, _, me) = parts(h.svc.me(&bearer(&tok)));
     assert_eq!(me["user"]["via"], "token");
     for bad in [format!("btw_{}", "A".repeat(43)), "btw_".into(), format!("{tok}x"), tok[..tok.len() - 1].to_string()] {
@@ -304,7 +305,7 @@ fn tokens() {
 fn same_second_rewrite_is_noticed() {
     let h = harness();
     let (_, ck) = login_eth(&h, 50);
-    let reader = Auth::new(AuthConfig { data: h.dir.path().to_path_buf(), secret_env: None, hosts: vec![] });
+    let reader = Auth::new(AuthConfig { data: h.dir.path().to_path_buf(), secret_env: None, hosts: vec![], accounts: Accounts::without_email(std::path::Path::new("/nonexistent")) });
     for _ in 0..5 {
         let (_, _, _, v) = parts(h.svc.token_create(&with_cookie(&ck), "ip"));
         let t = v["token"].as_str().unwrap().to_string();
@@ -446,7 +447,7 @@ fn load_secret_as_go() {
     // the verifier reads the key made here
     let d2 = tempfile::tempdir().unwrap();
     let k = load_secret(d2.path(), "").unwrap();
-    let v = Auth::new(AuthConfig { data: d2.path().to_path_buf(), secret_env: None, hosts: vec![] });
+    let v = Auth::new(AuthConfig { data: d2.path().to_path_buf(), secret_env: None, hosts: vec![], accounts: Accounts::without_email(std::path::Path::new("/nonexistent")) });
     assert_eq!(v.secret(), Some(k));
 }
 

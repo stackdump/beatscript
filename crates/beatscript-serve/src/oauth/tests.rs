@@ -95,7 +95,7 @@ fn code_pkce_and_tokens() {
     assert_eq!(t["resource"], "https://beatscript.app/mcp");
     let at = t["access_token"].as_str().unwrap();
     assert!(at.starts_with(ACCESS_PREFIX));
-    assert_eq!(o.access_user(at).as_deref(), Some(UID));
+    assert_eq!(o.access_user(at).map(|k| k.0).as_deref(), Some(UID));
     // the code cannot be used twice
     assert_eq!(exchange(&o, &cid, &code, VERIFIER).unwrap_err().error, "invalid_grant");
     // the store holds hashes only
@@ -159,7 +159,7 @@ fn audience() {
     let at = exchange(&o, &cid, &code, VERIFIER).unwrap()["access_token"].as_str().unwrap().to_string();
     let other = OAuth::new(d.path().to_path_buf(), "https://staging.beatscript.app", vec![1u8; 32]);
     assert_eq!(other.access_user(&at), None, "audience is https://beatscript.app/mcp");
-    assert_eq!(o.access_user(&at).as_deref(), Some(UID));
+    assert_eq!(o.access_user(&at).map(|k| k.0).as_deref(), Some(UID));
     // expired access token
     let mut o2 = oauth(d.path());
     o2.now = Box::new(|| unix_now() + ACCESS_TTL + 1);
@@ -179,7 +179,7 @@ fn refresh_rotates_and_reuse_revokes() {
     let t2 = refresh(r1, &cid).unwrap();
     let (a1, a2) = (t1["access_token"].as_str().unwrap(), t2["access_token"].as_str().unwrap());
     assert_eq!(o.access_user(a1), None, "the old access token is replaced");
-    assert_eq!(o.access_user(a2).as_deref(), Some(UID));
+    assert_eq!(o.access_user(a2).map(|k| k.0).as_deref(), Some(UID));
     // r1 again: a stolen copy; the whole grant goes
     assert_eq!(refresh(r1, &cid).unwrap_err().error, "invalid_grant");
     assert_eq!(o.access_user(a2), None);
@@ -194,27 +194,27 @@ fn revoke_and_panel() {
     let code = code_for(&o, &cid);
     let t = exchange(&o, &cid, &code, VERIFIER).unwrap();
     let at = t["access_token"].as_str().unwrap();
-    let l = o.list(UID);
+    let l = o.list(&[UID.to_string()]);
     assert_eq!(l.len(), 1);
     assert_eq!((l[0]["client_name"].as_str(), l[0]["redirect_uri"].as_str()), (Some("Claude Code"), Some(REDIRECT)));
     // RFC 7009 by refresh token
     o.revoke_token(t["refresh_token"].as_str().unwrap());
     assert_eq!(o.access_user(at), None);
-    assert!(o.list(UID).is_empty());
+    assert!(o.list(&[UID.to_string()]).is_empty());
     // the panel's disconnect, and "revoke all"
     for _ in 0..2 {
         let code = code_for(&o, &cid);
         exchange(&o, &cid, &code, VERIFIER).unwrap();
     }
-    let id = o.list(UID)[0]["id"].as_str().unwrap().to_string();
-    assert!(!o.revoke_grant("ed25519:0000000000000000000000000000000000000000000000000000000000000000", &id), "only the owner");
-    assert!(o.revoke_grant(UID, &id));
+    let id = o.list(&[UID.to_string()])[0]["id"].as_str().unwrap().to_string();
+    assert!(!o.revoke_grant(&["ed25519:0000000000000000000000000000000000000000000000000000000000000000".to_string()], &id), "only the owner");
+    assert!(o.revoke_grant(&[UID.to_string()], &id));
     assert_eq!(o.revoke_user(UID), 1);
-    assert!(o.list(UID).is_empty());
+    assert!(o.list(&[UID.to_string()]).is_empty());
     // a store survives a restart
     let code = code_for(&o, &cid);
     let at = exchange(&o, &cid, &code, VERIFIER).unwrap()["access_token"].as_str().unwrap().to_string();
-    assert_eq!(oauth(d.path()).access_user(&at).as_deref(), Some(UID));
+    assert_eq!(oauth(d.path()).access_user(&at).map(|k| k.0).as_deref(), Some(UID));
 }
 
 #[test]
