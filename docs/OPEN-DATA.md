@@ -52,6 +52,8 @@ A program's name is its CID: the hash of its canonical text.
 | `audio/*` | `303 See Other` to the render |
 | anything else (a browser) | the page |
 
+A program that is not stored here is `404` in every one of these.
+
 A program written before the rename (BeatScript 1, the old spelling) whose BeatScript 2 twin is stored redirects:
 `/p/<old CID>` answers `308` to `/p/<new CID>`, and `/api/programs/<old CID>` still answers its own text, naming its successor.
 Both CIDs stay good names ([Versions](/docs/language#versions)).

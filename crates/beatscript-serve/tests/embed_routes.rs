@@ -273,3 +273,39 @@ fn the_cards_audio_is_rendered_once_by_cid_and_only_for_a_stored_program() {
     let (unstored, _) = canonical(UNSTORED);
     assert_eq!(s.get("GET", &format!("/api/render/{unstored}?format=opus")).status, 404);
 }
+
+#[test]
+fn the_p_page_of_a_program_that_is_not_stored_is_a_404_that_stays() {
+    let s = start();
+    let (unstored, _) = canonical(UNSTORED);
+    let p = format!("/p/{unstored}");
+    for accept in ["text/html,application/xhtml+xml,*/*;q=0.8", "*/*", "text/plain", "application/ld+json", "audio/ogg"] {
+        let r = s.get_with("GET", &p, &format!("Accept: {accept}\r\n"));
+        assert_eq!(r.status, 404, "{accept}: {}", r.text());
+    }
+    let r = s.get_with("GET", &p, "Accept: text/html\r\n");
+    let html = r.text();
+    assert!(r.headers["content-type"].starts_with("text/html"), "{:?}", r.headers);
+    assert_eq!(r.headers.get("cache-control").map(String::as_str), Some("no-cache"));
+    assert_eq!(r.headers.get("vary").map(String::as_str), Some("Accept"));
+    assert!(html.contains("is not stored here") && html.contains(&unstored), "{html}");
+    // it does not hop into the editor, and is no program's page
+    assert!(!html.contains("<script") && !html.contains("beatscript-view") && !html.contains("og:title"), "{html}");
+    assert!(!html.contains("style=") && !html.contains("<style"), "{html}");
+    let h = s.get("HEAD", &p);
+    assert_eq!((h.status, h.body.len()), (404, 0));
+    // stored a moment later, the same address is its page
+    assert_eq!(store(&s.programs(), UNSTORED, json!({"license": "CC0-1.0", "visibility": "public"})), unstored);
+    let r = s.get("GET", &p);
+    assert_eq!(r.status, 200, "{}", r.text());
+    assert!(r.text().contains("beatscript-view"), "{}", r.text());
+    // a stored private program is there, and says it is private; it is not "not stored"
+    let private = store(&s.programs(), PRIVATE, json!({"visibility": "private"}));
+    let r = s.get("GET", &format!("/p/{private}"));
+    assert_eq!(r.status, 200);
+    assert!(r.text().contains("a private BeatScript program"), "{}", r.text());
+    // `/c/<cid>` is the address of a link that may carry its text: as it was
+    let (other, _) = canonical(&UNSTORED.replace("tempo 100", "tempo 103"));
+    assert_eq!(s.get("GET", &format!("/c/{other}")).status, 200);
+    assert_eq!(s.get("GET", &format!("/p/{other}")).status, 404);
+}
