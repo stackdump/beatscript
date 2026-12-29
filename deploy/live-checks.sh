@@ -87,6 +87,8 @@ print("/ JSON-LD:", ", ".join(ok), "codeRepository", src)' "$SRC"
 curl -s -m 20 $U/llms.txt | grep -qF "Source: $SRC (MIT); programs CC0"; echo 'llms.txt names the source'
 C=$(curl -s -m 20 $U/sitemap.xml | grep -o '/p/z[1-9A-HJ-NP-Za-km-z]*' | head -1)
 if [ -n "$C" ]; then curl -s -m 20 $U$C.jsonld | grep -q "\"usageInfo\": \"$U/authorship\""; echo "$C.jsonld: usageInfo -> /authorship"; else echo 'no stored public program in the sitemap: usageInfo not checked live'; fi
+if [ -n "$C" ]; then c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U$C); echo "$C $c"; test "$c" = 200; fi
+c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U/p/z4EBG9jNotStoredNotStoredNotStoredNotStoredNotStored11); echo "/p/ of a program that is not stored: $c"; test "$c" = 404
 mcp() { curl -s -m 30 -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d "$1" $U/mcp; }
 T=$(mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}')
 for n in listen generate expand push_private genre_template share list_examples; do printf '%s' "$T" | grep -q "\"name\":\"$n\""; echo "mcp tool $n ok"; done
