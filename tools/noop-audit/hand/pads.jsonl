@@ -1,0 +1,8 @@
+{"group": "pad", "id": "ex-progression-harmony", "text": "#! beatscript 2\ntempo 120\nkey am\ndeck B: harmony <i VI III VII>\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "pad", "id": "am-pad long", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=am-pad len=16\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "pad", "id": "warm-pad melody", "text": "#! beatscript 2\ntempo 120\ndeck B: melody a4 c5 e5 a5 inst=warm-pad len=4\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "pad", "id": "dark-pad", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=dark-pad len=16\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "pad", "id": "pad", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] inst=pad len=16\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "pad", "id": "default vel127", "text": "#! beatscript 2\ntempo 120\ndeck B: harmony [a3,c4,e4] vel=127 len=16\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "pad", "id": "default deckA with kick", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x x x x | harmony [a3,c4,e4] len=16\nend at bar 4\n", "page": true, "want": "differs"}
+{"group": "pad", "id": "kick alone", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x x x x\nend at bar 4\n", "page": true, "want": "differs"}

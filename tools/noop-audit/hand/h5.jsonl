@@ -1,0 +1,20 @@
+{"group": "s2", "id": "airhorn", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x ~ x ~\ndeck B: bass a1 ~ e2 ~ inst=airhorn len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "s2", "id": "booj", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x ~ x ~\ndeck B: bass a1 ~ e2 ~ inst=booj len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "s2", "id": "metallic", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x ~ x ~\ndeck B: bass a1 ~ e2 ~ inst=metallic len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "s2", "id": "noise-hit", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x ~ x ~\ndeck B: bass a1 ~ e2 ~ inst=noise-hit len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "s2", "id": "unbound", "text": "#! beatscript 2\ntempo 120\ndeck A: kick x ~ x ~\ndeck B: bass a1 ~ e2 ~ inst=unbound len=4\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "kv", "id": "none", "text": "#! beatscript 2\ntempo 95\ndeck A: snare ~ x ~ x\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "kv", "id": "piano", "text": "#! beatscript 2\ntempo 95\ndeck A: snare ~ x ~ x inst=piano\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "kv", "id": "voice-robot", "text": "#! beatscript 2\ntempo 95\ndeck A: snare ~ x ~ x inst=voice-robot\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "clap", "id": "drums", "text": "#! beatscript 2\ntempo 95\ndeck A: clap ~ x ~ x kit=drums\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "sn", "id": "drums", "text": "#! beatscript 2\ntempo 95\ndeck A: snare ~ x ~ x kit=drums\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "clap", "id": "drums-808", "text": "#! beatscript 2\ntempo 95\ndeck A: clap ~ x ~ x kit=drums-808\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "sn", "id": "drums-808", "text": "#! beatscript 2\ntempo 95\ndeck A: snare ~ x ~ x kit=drums-808\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "clap", "id": "drums-breakbeat", "text": "#! beatscript 2\ntempo 95\ndeck A: clap ~ x ~ x kit=drums-breakbeat\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "sn", "id": "drums-breakbeat", "text": "#! beatscript 2\ntempo 95\ndeck A: snare ~ x ~ x kit=drums-breakbeat\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "clap", "id": "drums-cr78", "text": "#! beatscript 2\ntempo 95\ndeck A: clap ~ x ~ x kit=drums-cr78\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "sn", "id": "drums-cr78", "text": "#! beatscript 2\ntempo 95\ndeck A: snare ~ x ~ x kit=drums-cr78\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "clap", "id": "drums-v8", "text": "#! beatscript 2\ntempo 95\ndeck A: clap ~ x ~ x kit=drums-v8\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "sn", "id": "drums-v8", "text": "#! beatscript 2\ntempo 95\ndeck A: snare ~ x ~ x kit=drums-v8\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "clap", "id": "drums-lofi", "text": "#! beatscript 2\ntempo 95\ndeck A: clap ~ x ~ x kit=drums-lofi\nend at bar 2\n", "page": true, "want": "differs"}
+{"group": "sn", "id": "drums-lofi", "text": "#! beatscript 2\ntempo 95\ndeck A: snare ~ x ~ x kit=drums-lofi\nend at bar 2\n", "page": true, "want": "differs"}
