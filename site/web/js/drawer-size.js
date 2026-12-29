@@ -56,8 +56,8 @@ export function wireDrawerSize(drawer, grip) {
     drag.moved = true;
     show(drag.width + drag.x - e.clientX);
   });
-  grip.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) end(false); });
-  // the system took the pointer, or the panel closed under it (Esc)
+  grip.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) end(drawer.hidden); }); // the panel closed under it (Esc): not kept
+  // the system took the pointer
   for (const t of ['pointercancel', 'lostpointercapture']) grip.addEventListener(t, (e) => { if (drag && e.pointerId === drag.id) end(true); });
   grip.addEventListener('dblclick', () => { want = null; prefRemove('drawerWidth'); show(want); });
   grip.addEventListener('keydown', (e) => {

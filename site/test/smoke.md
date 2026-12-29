@@ -123,6 +123,9 @@ browser. Exit code 1 if any check fails or the page logs a console error.
    length is another text's is refused; on a reference line exactly as wide as the row the expansion is shown with no note
    over the text; a pasted stored reference (`<cid>.drop.bass`, its program PUT to the mock server first) has its lens and
    Alt+E as soon as the program is fetched; opening the whole is read out.
+21. **The side panel's left edge** (`js/drawer-size.js`): a drag, the arrow keys, Home and End resize it, a reload keeps the width, a
+   narrower window clamps it and a wide one gives it back, a double-click puts it back to 400 px, Esc in a drag drops the drag;
+   at 412 px the panel is the screen's width with no handle. Shots `21-panel-wide.png`, `21-panel-phone.png`.
 
 ## What it does not cover
 
@@ -133,6 +136,3 @@ fake AudioContext, the engine's sound by R2's own tests. `?mock=1` pages use a s
 When the Mac's audio device is stuck, headless Chrome's AudioContext clock stands still and steps 3 and 4 time out (the markers
 never advance). That is the machine, not the page: run with `CHROME=<a script that execs Chrome with --disable-audio-output "$@">`,
 which gives the page a null audio sink driven by the wall clock.
-21. **The side panel's left edge** (`js/drawer-size.js`): a drag, the arrow keys, Home and End resize it, a reload keeps the width, a
-   narrower window clamps it and a wide one gives it back, a double-click puts it back to 400 px, Esc in a drag drops the drag;
-   at 412 px the panel is the screen's width with no handle. Shots `21-panel-wide.png`, `21-panel-phone.png`.
