@@ -18,7 +18,7 @@ import { headerModel, programName, arrangePlay, arrangeLabel } from './header-mo
 import { readProgramView, defineProgramView } from './program-ld.js';
 import { reportedMixer } from './mixer-model.js';
 import { chooseSource, renderEndedMessage, storedSource, stuttering, STUTTER_HINT, transportStatus, transportTempo, sourceNote } from './source-model.js';
-import { describeError, diagLine, diagDetails, summary, ApiError, severityKind, isProblem, problemBadge } from './errors.js';
+import { describeError, diagLine, diagDetails, diagMessage, collapse, summary, ApiError, severityKind, isProblem, problemBadge } from './errors.js';
 import { suggestionsFor } from './suggest.js';
 import { h, debounce, fmtTime, shortCid, accountKind, mapCaret, clamp, CID_RE, MAX_LOAD_TEXT, trunc, cleanName, isLoopbackHost, marksPrivate, namesAudio, notForDistribution } from './util.js';
 import { fragmentOf, guardLink } from './link.js';
@@ -704,6 +704,8 @@ export class App {
         r = this.resolver.settle(r, text);
       }
     } catch (e) { console.warn('beatscript: check failed', e); return null; }
+    // the same finding twice at one place (a template's line in two sections) is one, wherever the page lists or counts them
+    r = collapse(r);
     this.report = r;
     this.reportText = text;
     this.editor.setDiagnostics(r.diagnostics || []);
@@ -768,11 +770,11 @@ export class App {
     this.el['t-prob'].title = badge.count || infos ? said : 'No problems';
     const first = ds.find((d) => severityKind(d.severity) === 'error') || ds.find(isProblem);
     // the summary already counts the skipped lines ("1 not played here"); the slot beside it names them, once
-    this.el['pr-first'].textContent = first ? `${first.line}:${first.col} ${first.message}` : notes.length ? notes.join(', ') : '';
+    this.el['pr-first'].textContent = first ? `${first.line}:${first.col} ${diagMessage(first)}` : notes.length ? notes.join(', ') : '';
     const list = this.el['pr-list'];
     list.replaceChildren(...ds.map((d) => {
-      const b = h('button', { type: 'button', class: 'pr-row', title: 'Jump to this' }, h('span', { class: 'pos' }, `${d.line}:${d.col}`), h('span', { class: `sev-${severityKind(d.severity)}` }, `${d.severity || 'error'}: `), d.message,
-        ...diagDetails(d).map((t) => h('span', { class: `more${t.startsWith('did you mean') ? ' help' : ''}` }, t)));
+      const b = h('button', { type: 'button', class: 'pr-row', title: 'Jump to this' }, h('span', { class: 'pos' }, `${d.line}:${d.col}`), h('span', { class: `sev-${severityKind(d.severity)}` }, `${d.severity || 'error'}: `), diagMessage(d),
+        ...diagDetails(d).map((t) => h('span', { class: `more${/^(did you mean|help:)/i.test(t) ? ' help' : ''}` }, t)));
       // in Blocks, the piece the problem is on comes into view; in Code (or with no piece for it) the caret goes there
       b.addEventListener('click', () => { if (!(this.blocks && this.blocks.shown && this.blocks.reveal(d.line, d.col))) this.editor.jumpTo(d.line, d.col, d.end_col); });
       // one Apply button per candidate, only while the report still matches the text (a stale span is never edited)

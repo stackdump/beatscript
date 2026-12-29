@@ -1047,6 +1047,22 @@ fn capability_warnings(c: &Compiler, diags: &mut Vec<Diagnostic>) {
     }
 }
 
+/// The findings an expansion puts in one place with the same words (a template's line in two sections is the template, twice), each
+/// with the section of `expanded` it was found in (`at`, the places there), so a host can show them as one and say where it is.
+fn name_sections(ds: &mut [Diagnostic], at: &[Span], expanded: &str) {
+    let same: Vec<usize> = (0..ds.len()).filter(|i| ds.iter().enumerate().any(|(j, d)| j != *i && *d == ds[*i])).collect();
+    if same.is_empty() {
+        return;
+    }
+    let program = crate::parse::parse(expanded).program;
+    for i in same {
+        let within = |s: &&crate::ast::Stmt| s.span.start <= at[i].start && at[i].end <= s.span.end;
+        if let Some(StmtKind::Section(b)) = program.stmts.iter().find(within).map(|s| &s.kind) {
+            ds[i].section = Some(b.name.text.clone());
+        }
+    }
+}
+
 /// What `one_kit`'s warning says, whichever kits they are.
 const ONE_KIT: &str = "a deck has one drum kit";
 
@@ -1121,9 +1137,11 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         let mut chk = crate::gen::with_generated(&generated, || check_mode_in(&exp.text, env, enforce, scene));
         // (two kits on a deck is the reference's own affair: its `kit=` is not in this text, to change)
         chk.diagnostics.retain(|d| !(d.message.contains(ONE_KIT) && exp.edits.iter().any(|(_, new)| new.start <= d.span.start && d.span.end <= new.end)));
+        let at: Vec<Span> = chk.diagnostics.iter().map(|d| d.span).collect();
         for d in &mut chk.diagnostics {
             d.span = exp.back(d.span);
         }
+        name_sections(&mut chk.diagnostics, &at, &exp.text);
         chk.diagnostics.extend(exp.warnings.iter().cloned());
         chk.diagnostics.sort_by_key(|d| (d.span.start, d.severity != crate::diag::Severity::Error));
         if let Some(c) = chk.compiled.as_mut() {

@@ -2,6 +2,8 @@
 // diagnostics (line:col, message, expected, did-you-mean), and which of them are problems (severityKind). Pure, so the tests
 // can pin the wording.
 
+import { parseHelp } from './suggest.js';
+
 export class ApiError extends Error {
   constructor({ status = 0, code = 'error', message = '', retryAfter = 0, details = null } = {}) {
     super(message || code);
@@ -31,8 +33,45 @@ export function diagDetails(d) {
   const out = [];
   if (d.expected && d.expected.length) out.push(`expected: ${d.expected.join(', ')}`);
   if (d.found) out.push(`found: ${d.found}`);
-  if (d.help) out.push(/^did you mean/i.test(d.help) ? d.help : `did you mean: ${d.help}`);
+  if (d.help) out.push(helpLine(d.help));
   return out;
+}
+
+/**
+ * A diagnostic's help as a line of its own: `did you mean` only where it is a replacement (it says so itself, or it is the word
+ * or words the page offers to put there: suggest.js), else `help`, for advice, a template to copy or what plays the line.
+ */
+export function helpLine(help) {
+  if (/^did you mean/i.test(help)) return help;
+  return `${parseHelp(help).length ? 'did you mean' : 'help'}: ${help}`;
+}
+
+/** A diagnostic's message, with how often it is there and in which sections when it stands for several (collapse). */
+export function diagMessage(d) {
+  if (!(d.count > 1)) return d.message;
+  const s = d.sections || [];
+  const names = s.length > 1 ? `${s.slice(0, -1).join(', ')} and ${s[s.length - 1]}` : s[0];
+  return `${d.message} (${d.count} times${s.length ? `, in section${s.length === 1 ? '' : 's'} ${names}` : ''})`;
+}
+
+/**
+ * A check's report with the same finding at the same place listed once: {..., count, sections} (the sections the checker named,
+ * in order), and the report's counts to match. A template that writes a line in two sections has both its warnings at the
+ * template: one thing to read, and one to fix. The report itself when nothing is there twice.
+ */
+export function collapse(report) {
+  const ds = report && report.diagnostics;
+  if (!Array.isArray(ds)) return report;
+  const by = new Map();
+  for (const d of ds) {
+    const key = JSON.stringify([severityKind(d.severity), d.line, d.col, d.end_col, d.message, d.help, d.expected, d.found]);
+    const g = by.get(key);
+    if (g) g.push(d);
+    else by.set(key, [d]);
+  }
+  if (by.size === ds.length) return report;
+  const diagnostics = [...by.values()].map((g) => (g.length === 1 ? g[0] : { ...g[0], count: g.length, sections: [...new Set(g.map((d) => d.section).filter(Boolean))] }));
+  return { ...report, diagnostics, ...countKinds(diagnostics) };
 }
 
 /** The severities that are notes, not problems: what the check (or the generator, or the genre's conventions) noticed with

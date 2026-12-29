@@ -63,11 +63,14 @@ pub struct Diagnostic {
     /// What was there instead (empty: nothing to quote).
     pub found: String,
     pub help: Option<String>,
+    /// The section it is in, said only where one place in the text stands for several: a template that writes a line in two
+    /// sections has the same finding twice at the template (compile.rs `name_sections`).
+    pub section: Option<String>,
 }
 
 impl Diagnostic {
     pub fn error(span: Span, message: impl Into<String>) -> Diagnostic {
-        Diagnostic { severity: Severity::Error, span, message: message.into(), expected: Vec::new(), found: String::new(), help: None }
+        Diagnostic { severity: Severity::Error, span, message: message.into(), expected: Vec::new(), found: String::new(), help: None, section: None }
     }
 
     pub fn warning(span: Span, message: impl Into<String>) -> Diagnostic {

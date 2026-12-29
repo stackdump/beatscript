@@ -50,7 +50,7 @@ browser. Exit code 1 if any check fails or the page logs a console error.
    Shot `01-load.png`.
 2. **A broken program.** Type `deck A: kick | snare ~ x` and `foo bar`. A red squiggle under the span, a red mark in
    the gutter, "2 errors" in the problems bar; its row reads `2:14 error: ...`, `expected: ...` and
-   `did you mean: kick x ~ x ~`; hovering the squiggle shows the message; clicking the row puts the caret on the span.
+   `help: kick x ~ x ~`; hovering the squiggle shows the message; clicking the row puts the caret on the span.
    Fix the text: squiggles gone, "no problems". Shot `02-error.png`.
 3. **An example, evaluated.** Pick an example (nothing plays). Cmd+Enter: it plays; the header says
    `section n/m`; gutter dots light on playing lines, a token flashes (a lamp behind it), the section bar is under

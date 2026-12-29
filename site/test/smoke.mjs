@@ -117,7 +117,7 @@ try {
     await page.click('#pr-sum');
     await sleep(100);
     const rows = await page.eval('[...document.querySelectorAll(".pr-row")].map(r=>r.textContent)');
-    check('a problem row has line:col, the message, expected: and did you mean', rows.length >= 1 && /2:\d+/.test(rows[0]) && /expected:/.test(rows[0]) && /did you mean: kick x ~ x ~/.test(rows[0]), JSON.stringify(rows[0]));
+    check('a problem row has line:col, the message, expected: and help', rows.length >= 1 && /2:\d+/.test(rows[0]) && /expected:/.test(rows[0]) && /help: kick x ~ x ~/.test(rows[0]), JSON.stringify(rows[0]));
     // hover the squiggle: the message appears at the pointer
     const sq = await page.rect('.sq-error');
     await page.hover(sq.x + 4, sq.y - 6);

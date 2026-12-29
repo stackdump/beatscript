@@ -14,6 +14,12 @@
   Where a duck ends on the line its deck goes out on, a kick on that line can still duck what rings on (`site/PARITY.md`).
 - A trick is played every time its line is reached. The same one twice (two sections, a loop's next lap) was sent once.
 
+### The editor's problems list says a thing once (2026-12-29)
+- **The same finding at the same place is one row** with how often it is there and in which sections ("2 times, in sections night and spot"), and is
+  counted once. A track from a template had one row for every section the template wrote the line in.
+- **"did you mean" is only for a suggestion** the page can put there. Advice and lines to copy say "help:". The Apply buttons are as they were.
+- `check` answers `section` on a diagnostic that is at one place more than once.
+
 ### Several keys on one account (2026-12-28)
 - **Link a second key** at `/confirm-email` or in the editor's Account panel: the first key shows a QR code or link (`/link-key`, 10 minutes, one use), the
   other key signs in there and agrees to what will move, and the first approves. Playlists, drafts and marks become one account's. A shared email address

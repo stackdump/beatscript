@@ -50,12 +50,13 @@ fn str_map<'a>(m: impl IntoIterator<Item = (&'a String, &'a String)>) -> JsonVal
 
 /// One diagnostic as JSON: `severity`, `line` and `col` (1-based, `col` in characters), `end_col`,
 /// byte offsets `start`/`end` and UTF-16 offsets `start16`/`end16`, `message`, `expected`, `found`, `help`
-/// and `render` (the caret form, for sending back to a model).
+/// and `render` (the caret form, for sending back to a model). `section` only where the same finding is in one place more than
+/// once: the section each is in (a template's line, written in two sections).
 pub fn diagnostic_json(d: &Diagnostic, text: &str, ix: &Utf16Index) -> JsonValue {
     let (line, col, end_col) = d.position(text);
     let (start, end) = (d.span.start.min(text.len()), d.span.end.min(text.len()));
     let help = if d.message == NO_IMPORT { Some(IMPORT_HELP.to_string()) } else { d.help.clone() };
-    obj([
+    let mut j = obj([
         ("severity", JsonValue::str(d.severity.name())),
         ("line", int(line)),
         ("col", int(col)),
@@ -69,7 +70,11 @@ pub fn diagnostic_json(d: &Diagnostic, text: &str, ix: &Utf16Index) -> JsonValue
         ("found", JsonValue::str(d.found.clone())),
         ("help", opt_str(help)),
         ("render", JsonValue::str(render(d, text, help_override(d)))),
-    ])
+    ]);
+    if let (Some(s), JsonValue::Object(o)) = (&d.section, &mut j) {
+        o.set("section", JsonValue::str(s.clone()));
+    }
+    j
 }
 
 fn help_override(d: &Diagnostic) -> Option<&'static str> {
