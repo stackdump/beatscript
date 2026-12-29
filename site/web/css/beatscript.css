@@ -343,7 +343,12 @@ a.tb { text-decoration: none; color: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---- drawer, toasts, popovers ------------------------------------------------------------------------ */
-.drawer { position: absolute; top: 46px; right: 0; bottom: var(--bar-h, 54px); width: min(400px, 100%); z-index: 30; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(0,0,0,.4); display: flex; flex-direction: column; }
+.drawer { position: absolute; top: 46px; right: 0; bottom: var(--bar-h, 54px); width: min(var(--drawer-w, 400px), 100%); z-index: 30; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(0,0,0,.4); display: flex; flex-direction: column; }
+/* its left edge: drag, arrow keys or a double-click (js/drawer-size.js sets --drawer-w); none where the panel is the screen's width */
+.drawer-grip { position: absolute; z-index: 1; top: 0; bottom: 0; left: -5px; width: 10px; cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.drawer-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 3px; }
+.drawer-grip:hover::after, .drawer-grip:focus-visible::after, .drawer-grip.on::after { background: var(--link); }
+@media (pointer: coarse) { .drawer-grip { left: -12px; width: 24px; } .drawer-grip::after { left: 11px; } }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .drawer-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .drawer-body { overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
@@ -360,6 +365,8 @@ a.tb { text-decoration: none; color: inherit; }
 .drawer pre.acct-key { user-select: all; -webkit-user-select: all; }
 .acct-keylist { list-style: none; margin: 8px 0; padding: 0; } .acct-key-row { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; } .acct-key-row .btnrow, .acct-link .btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; } .acct-full { overflow-wrap: anywhere; } .acct-qr { display: block; background: #fff; border-radius: 4px; max-width: 100%; height: auto; }
 .drawer pre, .pop pre { margin: 0; background: var(--stage); border: 1px solid var(--line-2); border-radius: 4px; padding: 8px 10px; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--code); }
+.drawer .tokrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .drawer .tokrow .tb { flex: none; }
+.drawer pre.tok { flex: 1; min-width: 0; white-space: pre; overflow-wrap: normal; overflow-x: auto; user-select: all; -webkit-user-select: all; }
 .drawer .primary, .pop .primary { background: var(--accent); border-color: transparent; color: #fff; }
 .drawer .err { background: #3a1822; border: 1px solid #7a2a3a; border-radius: 4px; padding: 8px 10px; color: #ffd6dc; font-size: 12.5px; }
 .drawer .err pre { background: #26101a; border-color: #5a2030; margin-top: 6px; }
@@ -408,6 +415,7 @@ a.tb { text-decoration: none; color: inherit; }
   .decks { flex-direction: column; }
   :root { --fs: 13px; --lh: 20px; --gut-w: 58px; --padx: 10px; }
   .drawer { top: 46px; width: 100%; }
+  .drawer-grip { display: none; }
 }
 @media (max-width: 480px) { .t-bpm { display: none; } .tb { padding: 7px 8px; } .rd-seek { width: 80px; } }
 /* a phone's code: one size smaller and a narrower gutter, so a 16-step pattern line (`let kicks = x ~ ~ ~ ...`, 47 columns) fits a 412 px

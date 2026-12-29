@@ -68,7 +68,8 @@ browser. Exit code 1 if any check fails or the page logs a console error.
    a bare `#<CID>` is fetched and verified. Shots `05-share.png`, `06-open-link.png`.
 6. **Compose (the seeded generator), sign-in, MCP** (mock server only). Compose needs no sign-in and has no prompt box:
    a genre, BPM, key, length and a seed put the generated program in the editor; sign in with a browser-local
-   Ed25519 key (`btw-ed25519-v1` in localStorage); the MCP panel shows the session id and a created token once, with the `claude mcp add` line.
+   Ed25519 key (`btw-ed25519-v1` in localStorage); the MCP panel shows the session id and a created token once, with the `claude mcp add` line. The token
+   is on one line that scrolls, and its Copy button copies exactly the token.
    Shots `07` to `11`.
 7. **The MCP bridge.** Mock server: the page opens a session and an event stream; a pushed `eval` (with `play`) sets
    the text (as the server sends it, formatted: the page does not change it, and fmt finds nothing to change) and plays; the page's report carries text, cid, playing, source and marks; a pushed `get` is answered with
@@ -132,3 +133,6 @@ fake AudioContext, the engine's sound by R2's own tests. `?mock=1` pages use a s
 When the Mac's audio device is stuck, headless Chrome's AudioContext clock stands still and steps 3 and 4 time out (the markers
 never advance). That is the machine, not the page: run with `CHROME=<a script that execs Chrome with --disable-audio-output "$@">`,
 which gives the page a null audio sink driven by the wall clock.
+21. **The side panel's left edge** (`js/drawer-size.js`): a drag, the arrow keys, Home and End resize it, a reload keeps the width, a
+   narrower window clamps it and a wide one gives it back, a double-click puts it back to 400 px, Esc in a drag drops the drag;
+   at 412 px the panel is the screen's width with no handle. Shots `21-panel-wide.png`, `21-panel-phone.png`.

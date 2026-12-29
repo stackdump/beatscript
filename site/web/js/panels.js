@@ -194,7 +194,9 @@ export class Panels {
       try {
         const r = await app.api.createToken();
         const cmd = `claude mcp add --transport http beatscript ${origin.replace(/\/$/, '')}/mcp --header "Authorization: Bearer ${r.token}"`;
-        this.tokenView = h('div', { class: 'okbox' }, h('b', {}, 'Your token (shown once):'), h('pre', {}, r.token), h('div', { class: 'note' }, 'Add it to Claude Code:'), h('pre', {}, cmd),
+        this.tokenView = h('div', { class: 'okbox' }, h('b', {}, 'Your token (shown once):'),
+          h('div', { class: 'tokrow' }, h('pre', { class: 'tok' }, r.token), h('button', { type: 'button', class: 'tb tb-sm', 'aria-label': 'Copy the token', onclick: () => this.copy(r.token) }, 'Copy')),
+          h('div', { class: 'note' }, 'Add it to Claude Code:'), h('pre', {}, cmd),
           h('button', { type: 'button', class: 'tb tb-sm', onclick: () => this.copy(cmd) }, 'Copy the command'),
           h('p', { class: 'note warn' }, 'It is not stored and cannot be shown again. Make another if you lose it. It leaves this page when you close this panel.'));
         result.replaceChildren(this.tokenView);

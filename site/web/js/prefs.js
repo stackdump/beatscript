@@ -30,6 +30,8 @@ export const PREFS = Object.freeze({
   // '1' once the page said that the server keeps a program it streams (app.js ensureStored: once per visitor): new with that
   // short toast, so its old key was never written
   storeNoted: ['beatscript.storeNoted', 'btw.storeNoted'],
+  // the side panel's width in px, once it was dragged (drawer-size.js): new with its handle, so its old key was never written
+  drawerWidth: ['beatscript.drawerWidth', 'btw.drawerWidth'],
 });
 
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };

@@ -368,6 +368,13 @@ try {
     await page.waitFor('document.querySelector("#drawer-body .okbox")', 4000);
     const tok = await q('#drawer-body .okbox pre');
     check('create MCP token shows the token once with the claude mcp add command', /^btw_/.test(tok || '') && /claude mcp add --transport http beatscript .*\/mcp --header "Authorization: Bearer btw_/.test(await q('#drawer-body .okbox')), String(tok));
+    const tb = JSON.parse(await page.eval('(()=>{const p=document.querySelector("#drawer-body .okbox pre"); const r=document.createRange(); r.selectNodeContents(p); const cs=getComputedStyle(p); return JSON.stringify({lines:r.getClientRects().length, h:p.clientHeight, one:parseFloat(cs.lineHeight)+parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom), scrolls:p.scrollWidth>p.clientWidth, ox:cs.overflowX, panel:document.getElementById("drawer-body").scrollWidth<=document.getElementById("drawer-body").clientWidth})})()'));
+    check('the token is on one line, which scrolls inside its box', tb.lines === 1 && tb.h <= tb.one + 1 && tb.scrolls && tb.ox === 'auto' && tb.panel, JSON.stringify(tb));
+    await page.eval('window.__copied=[]; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { window.__copied.push(t); } } }); 0');
+    await page.click('#drawer-body .okbox .tokrow button');
+    await sleep(100);
+    check('its Copy button copies exactly the token, and says so', (await page.eval('JSON.stringify(window.__copied)')) === JSON.stringify([tok]) && /Copied/.test(await q('#toasts')), await q('#toasts'));
+    await page.eval('delete window.__copied; delete navigator.clipboard; 0');
     const cc = await page.eval('(()=>{const a=document.getElementById("connect-claude");return a?JSON.stringify({href:a.href,target:a.target,rel:a.rel}):null})()');
     const ccv = cc ? JSON.parse(cc) : {};
     check('the MCP panel has a Connect to Claude link to the add-custom-connector dialog for this origin', ccv.href === 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=BeatScript&connectorUrl=' + encodeURIComponent((await page.eval('location.origin')) + '/mcp') && ccv.target === '_blank' && /noopener/.test(ccv.rel || ''), cc);
@@ -1249,6 +1256,66 @@ try {
     } finally {
       await other.close();
     }
+  }
+
+  // ---- 21. the side panel's left edge: drag, keys, double-click, remembered, clamped; none on a phone ------------------------------
+  step = 21;
+  if (want()) {
+    const g = async () => JSON.parse(await page.eval('(()=>{const d=document.getElementById("drawer"), s=document.getElementById("drawer-grip"), r=d.getBoundingClientRect(); return JSON.stringify({w:r.width, x:r.x, right:r.right, grip:s.getClientRects().length>0, now:+s.getAttribute("aria-valuenow"), min:+s.getAttribute("aria-valuemin"), max:+s.getAttribute("aria-valuemax"), kept:localStorage.getItem("beatscript.drawerWidth"), focus:document.activeElement===s, open:!d.hidden})})()'));
+    const mouse = (type, x, clickCount = 1) => page.cdp('Input.dispatchMouseEvent', { type, x, y: 300, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount });
+    const open = async () => { await page.click('#btn-generate'); await page.waitFor('!document.getElementById("drawer").hidden', 3000); };
+    await page.resize(1280, 800);
+    await page.eval('localStorage.removeItem("beatscript.drawerWidth"); 0');
+    await fresh(url());
+    await ready();
+    await open();
+    let v = await g();
+    check('the panel opens at 400 px with a handle, and the handle does not take the focus', v.w === 400 && v.grip && v.now === 400 && !v.focus && v.kept === null, JSON.stringify(v));
+    await mouse('mousePressed', v.x);
+    await mouse('mouseMoved', v.x - 60);
+    await mouse('mouseMoved', v.x - 150);
+    await mouse('mouseReleased', v.x - 150);
+    v = await g();
+    check('dragging its left edge 150 px makes it 550, still at the right edge, and remembers it', v.w === 550 && v.right === 1280 && v.now === 550 && v.kept === '550', JSON.stringify(v));
+    await shot(21, 'panel-wide');
+    await page.key('ArrowLeft', { code: 'ArrowLeft', vk: 37 });
+    const left = await g();
+    await page.key('ArrowRight', { code: 'ArrowRight', vk: 39 });
+    await page.key('Home', { code: 'Home', vk: 36 });
+    const home = await g();
+    await page.key('End', { code: 'End', vk: 35 });
+    const end = await g();
+    check('the arrow keys, Home and End move it, and the separator says where it is', left.focus && left.w === 566 && left.now === 566 && home.w === home.min && end.w === end.max && end.now === end.max && end.kept === String(end.max), JSON.stringify([left, home, end]));
+    await fresh(url());
+    await ready();
+    await open();
+    v = await g();
+    check('a reload keeps the width', v.w === end.w, JSON.stringify(v));
+    await page.resize(1000, 800);
+    await sleep(150);
+    v = await g();
+    check('a narrower window clamps it and leaves some of the page in view', v.w === 680 && v.now === 680 && v.max === 680, JSON.stringify(v));
+    await page.resize(1280, 800);
+    await sleep(150);
+    v = await g();
+    check('and a wide one gives it back', v.w === end.w, JSON.stringify(v));
+    await page.resize(412, 915);
+    await sleep(150);
+    v = await g();
+    check('on a phone it is the screen\'s width, with no handle', v.w === 412 && v.x === 0 && !v.grip, JSON.stringify(v));
+    await shot(21, 'panel-phone');
+    await page.resize(1280, 800);
+    await sleep(150);
+    v = await g();
+    for (const n of [1, 2]) { await mouse('mousePressed', v.x, n); await mouse('mouseReleased', v.x, n); }
+    v = await g();
+    check('a double-click puts it back to 400 px and forgets the width', v.w === 400 && v.kept === null, JSON.stringify(v));
+    await mouse('mousePressed', v.x);
+    await mouse('mouseMoved', v.x - 80);
+    await page.key('Escape');
+    await mouse('mouseReleased', v.x - 80);
+    v = await g();
+    check('Esc in a drag closes the panel and drops the drag', !v.open && v.kept === null && v.now === 400, JSON.stringify(v));
   }
 
   // ---- 10. no console errors anywhere ----------------------------------------------------------------------------------------------------------------
