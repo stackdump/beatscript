@@ -492,13 +492,47 @@ test('errors: the API error shape becomes the sentences the page shows', () => {
   assert.equal(errs.describeError(new Error('boom')).kind, 'error');
 });
 
-test('errors: diagnostics read as line:col, the message, "expected: ..." and a did-you-mean', () => {
+test('errors: diagnostics read as line:col, the message, "expected: ..." and the help', () => {
   const d = { severity: 'error', line: 1, col: 14, message: '`kick` has no pattern', expected: ['`x`', '`~`'], found: '`|`', help: 'kick x ~ x ~' };
   assert.equal(errs.diagLine(d), '1:14 error: `kick` has no pattern');
-  assert.deepEqual(errs.diagDetails(d), ['expected: `x`, `~`', 'found: `|`', 'did you mean: kick x ~ x ~']);
+  // a template to copy is help; "did you mean" is for what can be put in its place
+  assert.deepEqual(errs.diagDetails(d), ['expected: `x`, `~`', 'found: `|`', 'help: kick x ~ x ~']);
   assert.equal(errs.summary({ errors: 2, warnings: 1 }), '2 errors, 1 warning');
   assert.equal(errs.summary({ errors: 0, warnings: 0 }), 'no problems');
   assert.equal(errs.summary({ errors: 1, warnings: 0 }), '1 error');
+});
+
+test('errors: "did you mean" is said only of a suggestion the page can put there; anything else is help', () => {
+  const line = (help) => errs.diagDetails({ message: 'm', help })[0];
+  assert.equal(line('did you mean `kick`?'), 'did you mean `kick`?', 'the checker says it itself');
+  assert.equal(line('snare'), 'did you mean: snare');
+  assert.equal(line('`snare`, `clap`'), 'did you mean: `snare`, `clap`');
+  for (const h of ['it checks, and `render`, `listen` and the BeatScript app (the booth) play it; here the line does nothing', 'a pumping duck is 3db to 12db', 'decks are A and B', 'bars=8']) assert.equal(line(h), `help: ${h}`);
+});
+
+test('errors: the same finding at the same place is listed and counted once, with how often and in which sections', () => {
+  const w = { severity: 'warning', line: 14, col: 1, end_col: 55, message: 'the browser does not play this: the delay insert', expected: [], found: '', help: 'it checks' };
+  const r = { ok: true, errors: 0, warnings: 3, infos: 0, diagnostics: [{ ...w, section: 'night' }, { ...w, section: 'spot' }, { ...w, line: 15 }], cid: 'z1' };
+  const c = errs.collapse(r);
+  assert.deepEqual(c.diagnostics.map((d) => [d.line, d.count, d.sections]), [[14, 2, ['night', 'spot']], [15, undefined, undefined]]);
+  assert.deepEqual([c.warnings, c.cid, errs.summary(c), errs.problemBadge(c).label], [2, 'z1', '2 warnings', '2 problems']);
+  assert.equal(r.diagnostics.length, 3, 'the report given is as it was');
+  const said = (n) => errs.diagMessage(errs.collapse({ diagnostics: n.map((section) => ({ ...w, message: 'm', section })) }).diagnostics[0]);
+  assert.equal(said(['night', 'spot']), 'm (2 times, in sections night and spot)');
+  assert.equal(said(['a', 'b', 'a', 'c']), 'm (4 times, in sections a, b and c)');
+  assert.equal(said(['night', 'night']), 'm (2 times, in section night)');
+  assert.equal(said([undefined, undefined]), 'm (2 times)');
+  assert.equal(said(['night']), 'm');
+  // another severity, place, message or help is another finding
+  const each = { ...r, diagnostics: [w, { ...w, severity: 'error' }, { ...w, col: 2 }, { ...w, message: 'x' }, { ...w, help: 'y' }] };
+  assert.equal(errs.collapse(each), each);
+  for (const none of [null, undefined, {}, { diagnostics: [] }]) assert.equal(errs.collapse(none), none);
+  // one row, and its fix is the one there was
+  const text = 'deck A: kikc x';
+  const e = { severity: 'error', line: 1, col: 9, end_col: 13, message: 'no part `kikc`', found: '`kikc`', help: 'did you mean `kick`?' };
+  const [d] = errs.collapse({ diagnostics: [{ ...e, section: 'a' }, { ...e, section: 'b' }] }).diagnostics;
+  assert.deepEqual(sg.suggestionsFor(d, text), sg.suggestionsFor(e, text));
+  assert.equal(sg.suggestionsFor(d, text)[0].replacement, 'kick');
 });
 
 test('errors: only errors and warnings are problems; info, note, hint and style are notes, counted apart and never red', () => {
@@ -531,11 +565,13 @@ test('errors: the page counts problems with severityKind everywhere it counts th
   for (const [f, src] of [['app.js', app], ['editor.js', editor], ['closure.js', closure]]) {
     assert.doesNotMatch(src, /severity !== 'warning'/, `${f} counts a note as an error`);
   }
+  assert.match(app, /\^\(did you mean\|help:\)/, 'a help line is in the help colour, whichever way it begins');
+  assert.match(app, /r = collapse\(r\);\n    this\.report = r;/, 'what the page lists, underlines and counts is one list');
   assert.match(app, /problemBadge\(r, notes\.length\)/);
   assert.match(editor, /sq-\$\{kind === 'warning' \? 'warn' : kind\}/);
 });
 
-test('errors: the real checker gives line, column and a did-you-mean for a broken part', { skip: !realWasm }, () => {
+test('errors: the real checker gives line, column and a line to copy for a broken part', { skip: !realWasm }, () => {
   const r = facade.check('deck A: kick | snare ~ x\n');
   assert.equal(r.ok, false);
   const d = r.diagnostics[0];

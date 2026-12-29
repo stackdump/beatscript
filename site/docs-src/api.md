@@ -89,7 +89,7 @@ tools and drive their own browser tabs.
 ```
 
 `line` and `col` are 1-based; `start` and `end` are UTF-8 byte offsets into the text you sent; `help` says what would fix it; `render` is the
-error in caret form. `version` is the language version of the text (1 or 2) and `renamed_cid` the program's CID in the
+error in caret form; `section` is there only when the same finding is at one place more than once (a template's line in two sections). `version` is the language version of the text (1 or 2) and `renamed_cid` the program's CID in the
 other one. `cid` and `canonical` are null when `ok` is false. **Always check before you play, share or render, and fix every
 error at its line:col**; a program with an error is refused whole.
 

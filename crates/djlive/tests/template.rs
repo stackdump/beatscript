@@ -769,3 +769,33 @@ fn the_found_phrases_reference_programs_are_the_programs_the_page_names() {
         }
     }
 }
+
+/// A finding on a line the template writes in two sections is at the template twice, with the section each is in, so a page can list
+/// it once and say where; a finding that is there once names none.
+#[test]
+fn the_same_finding_in_two_sections_of_a_template_names_them() {
+    /// A control language with no nouns: what a duck is made of (`trick`) is not in it, which `check` says at the line.
+    struct NoNouns;
+    impl djlive::env::Registry for NoNouns {
+        fn noun(&self, _name: &str) -> Option<djlive::env::NounSpec> {
+            None
+        }
+        fn noun_names(&self) -> Vec<String> {
+            Vec::new()
+        }
+    }
+    let said = |src: &str| -> Vec<(usize, Option<String>)> {
+        let env = Env { registry: Some(&NoNouns), ..Env::none() };
+        check_with(src, &env).diagnostics.into_iter().filter(|d| d.message.contains("no `trick` noun")).map(|d| (d.span.start, d.section)).collect()
+    };
+    let src = "#! beatscript 2\narrange from template(deep-house, @tempest_such_stuff)\n";
+    let at = src.find("template(").unwrap();
+    let got = said(src);
+    assert_eq!(got.iter().map(|g| g.1.as_deref()).collect::<Vec<_>>(), [Some("night"), Some("spot")], "{got:?}");
+    assert!(got.iter().all(|g| g.0 == got[0].0 && g.0 <= at), "{got:?}");
+    // written out, each has a place of its own, and that says it
+    let sec = |n: &str| format!("section {n} 4 bars {{\n  deck A: kick x ~ x ~\n  deck B: bass c2\n  duck B under A.kick 3db\n}}\n");
+    let got = said(&format!("#! beatscript 2\ntempo 122\n{}{}arrange one two\n", sec("one"), sec("two")));
+    assert_eq!(got.len(), 2);
+    assert!(got[0].0 != got[1].0 && got.iter().all(|g| g.1.is_none()), "{got:?}");
+}

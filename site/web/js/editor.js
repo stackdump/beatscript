@@ -10,7 +10,7 @@ import { lineStarts, lineEnd, offsetOfLineCol, visualCol, lineOf, TAB } from './
 import { buildLayout, cellXY, pieces, hit, lineTop, rowsOf } from './wrap-model.js';
 import { spansToHtml, plainSpans } from './highlight.js';
 import { h } from './util.js';
-import { severityKind } from './errors.js';
+import { severityKind, diagMessage, helpLine } from './errors.js';
 
 /** The hanging indent of a wrapped line's later rows, in columns (the CSS's --hang must say the same). 0: a
  *  <textarea> cannot render one the way the <pre> does (beatscript.css). */
@@ -505,7 +505,7 @@ export class Editor {
       this.tip.classList.add('as-hover');
     } else {
       this.tip.classList.remove('as-hover');
-      this.tip.replaceChildren(h('strong', { class: `sev-${severityKind(d.severity)}` }, `${d.line}:${d.col} ${d.severity || 'error'}`), h('span', {}, ` ${d.message}`), ...(d.help ? [h('em', {}, /^did you mean/i.test(d.help) ? d.help : `did you mean: ${d.help}`)] : []));
+      this.tip.replaceChildren(h('strong', { class: `sev-${severityKind(d.severity)}` }, `${d.line}:${d.col} ${d.severity || 'error'}`), h('span', {}, ` ${diagMessage(d)}`), ...(d.help ? [h('em', {}, helpLine(d.help))] : []));
     }
     this.tip.hidden = false;
     const x = Math.min(Math.max(8, e.clientX - er.left + 12), Math.max(8, er.width - this.tip.offsetWidth - 8));

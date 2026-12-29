@@ -3753,7 +3753,8 @@ nothing wrong to say about: a chance's period, a polymeter's period, the ontolog
 assertion), a byte span, a line and column, a message, the
 list of what was expected, what was found, and an optional help line. The caret form above is
 `render`; `live eval` and `live check` return the same as JSON (`diagnostics`) with `line`, `col`,
-`end_col`, `message`, `expected`, `found`, `help`.
+`end_col`, `message`, `expected`, `found`, `help`. When a template or a macro writes the same line in several sections, a
+finding on it is at the template once for each, with `section`, the section it is in; the page lists those as one.
 
 ## The `btw` noun
 
