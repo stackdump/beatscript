@@ -46,7 +46,7 @@
  */
 
 import { AudioCalls, hashOf } from './audio-deck.js';
-import { mapCall, mapSound, WHEEL_WINDS } from './engine-calls.js';
+import { mapCall, mapSound, isPump, WHEEL_WINDS } from './engine-calls.js';
 import { parseMixer } from './mixer-model.js';
 
 const DECKS = ['A', 'B'];
@@ -321,6 +321,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         }
         else if (it.kind === 'audio') send(it.msg);
         else if (it.kind === 'stop_next') send({ type: 'play', deck: it.deck, on: false, atBar: true });
+        else if (it.kind === 'live') send(it.op);
         else if (it.kind === 'sound') post(mapSound(it.deck, it.role, it.option), false);
     }
 
@@ -332,6 +333,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
     let touched = false; // a live op (the vocoder) or a move was sent: resetLive() puts it back
     const inserted = new Set(); // the strips whose insert filter the program touched (`inserts` live ops): resetLive() switches them off
     let crushed = false; // the program touched the master's insert crush: resetLive() puts it back
+    const pumped = new Set(); // the decks the program ducked (`trick` kind pump): resetLive() lets them go
     function post(op, dedupe) {
         if (disposed) return;
         if (op.type === 'move') {
@@ -356,8 +358,20 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
             // (no value of its own) is never deduped
             if (op.type === 'live') {
                 const j = JSON.parse(op.params);
-                // a macro (`effects`) fires each time its line comes round, the same params every pass: never deduped
-                if (j.swap || j.remove || op.phrase || op.method === 'effects') { send(op); touched = true; return; }
+                // a macro (`effects`) or a trick fires each time its line comes round, the same params every time (a `duck` in two
+                // sections is the same `on` twice, with an `off` between them): never deduped
+                if (j.swap || j.remove || op.phrase || op.method === 'effects' || op.method === 'trick') {
+                    touched = true;
+                    if (op.method === 'trick' && isPump(j.kind)) {
+                        pumped.add(j.deck);
+                        // a deck on its way in (its play waits for the nets) takes its pump after it starts, as in the render: a
+                        // pump starts on the next beat of a deck that plays, and at once on one that does not
+                        const q = queues[j.deck];
+                        if (q && q.some((x) => x.kind === 'play' && x.on)) { q.push({ kind: 'live', deck: j.deck, op }); return; }
+                    }
+                    send(op);
+                    return;
+                }
                 key += `:${op.method}:${j.instance ?? 0}:${Object.keys(j).sort().join(',')}`;
                 // an insert knob or switch is its own key per strip and knob, so a sweep and a resonance ramping together each dedupe
                 if (op.method === 'inserts') { key += `:${j.target}:${j.param ?? j.effect}`; inserted.add(j.target); if ((j.param ?? j.effect).startsWith('crush')) crushed = true; }
@@ -476,8 +490,10 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                 batch.offs = offs.filter((c) => queues[c.deck]).length;
             }
             let seq = 0;
+            const tricks = []; // after the decks these commands start (post, above)
             for (const c of commands) {
                 seq++;
+                if (c.op === 'call' && c.noun === 'trick') { tricks.push(c); continue; }
                 if (c.op === 'call') { call(c.noun, c.params); continue; }
                 const deck = c.deck;
                 if (!queues[deck]) continue;
@@ -504,6 +520,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                     queues[deck].push({ kind: 'sound', deck, role: c.role, option: c.option, batch });
                 }
             }
+            for (const c of tricks) call(c.noun, c.params);
             for (const msg of starts) queues[msg.deck].push({ kind: 'audio', deck: msg.deck, msg, batch, seq: ++seq });
             // a batch that lost a load may now be waiting only for the ones left
             for (const b of dropped) advance(b);
@@ -636,7 +653,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         /** Forget which ignored calls were noted, so a new program's are emitted ('ignored') again. */
         resetNotes() { noted.clear(); },
 
-        /** The program stopped: the vocoders it used go off and the extra instances away, the insert filters it used off, and its moves in flight are let go (the next program starts clean). */
+        /** The program stopped: the vocoders it used go off and the extra instances away, the insert filters it used off, the pump of its ducks off, and its moves in flight are let go (the next program starts clean). */
         resetLive() {
             if (audio.on) engine.audioEnd();
             stopped = true;
@@ -658,6 +675,11 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
                 send({ type: 'live', method: 'inserts', params: JSON.stringify({ param: 'filter.res', target, value: 0.3 }) });
             }
             inserted.clear();
+            // a pump goes off now: the runtime's own put-back is on the deck's next beat, and one switched on by name has none
+            // (one still waiting for its deck's nets never goes out)
+            for (const deck of pumped) if (queues[deck]) queues[deck] = queues[deck].filter((x) => x.kind !== 'live');
+            for (const deck of pumped) send({ type: 'live', method: 'trick', params: JSON.stringify({ action: 'off', deck, kind: 'pump', quant: 'now' }) });
+            pumped.clear();
             if (crushed) {
                 crushed = false;
                 for (const p of [{ effect: 'crush', on: false }, { param: 'crush.mix', value: 1 }, { param: 'crush.bits', value: 0.6 }, { param: 'crush.rate', value: 0.3 }]) {

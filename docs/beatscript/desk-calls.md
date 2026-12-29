@@ -26,4 +26,4 @@ loads nothing onto, with the stems it names. A host shows `MissingReel::notice`;
 that waits for a reel has no clock, so the program's time is that of the deck that plays its own parts: live on the phone, a section
 with no part of the program's own (only the reel) does not go by, as any section with no part in it does not today.
 
-A `duck` is the `pump` trick: the render, the booth and the phone play it, and the page still does not.
+A `duck` is the `pump` trick, and the page plays it too (2026-12-29), as the render, the booth and the phone do.

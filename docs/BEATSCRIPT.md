@@ -3829,7 +3829,7 @@ it, the FX unit's drive, the vocoder, **the Wheel** (the page's own voice), `kit
 booth's move scheduler (docs/PERFORM.md, which the page's `MoveScheduler` ports), on the render's clock and never the wall
 clock: each lands on the next bar or phrase line after its line (the song's lines, counted from its first bar), as on the
 page, and a strip it muted is put back on the first phrase line after it. What the page does not play yet (a delay, a
-crush on a deck, a `duck`: `check` on the page warns at the line, for a value, a ramp or an lfo) the render plays the booth's way. A line neither plays is named in its notes
+crush on a deck: `check` on the page warns at the line, for a value, a ramp or an lfo) the render plays the booth's way. A line neither plays is named in its notes
 (a `phrase_sync` that steps a seed: a program's deck plays its own nets, not a seed). A tempo curve is not followed (the
 render runs at the opening tempo).
 

@@ -50,9 +50,9 @@ audio is the same up to when a call lands (the page acts within a 25 ms pass, th
 | `move vocoder_handoff` | the vocoder swapped on the deck's phrase line | not played | the booth's `Moves` (vocoder swap) |
 | `delay`, `crush` on a deck, the filter's mix (a value, a ramp or an lfo) | ignored; `check` warns | the booth's inserts | the booth's inserts (the render plays more) |
 | `macro` lines (`effects fire`/`release`) | played (djrust `live_op("effects")`, the DJ catalogue) | played (the same op) | played |
-| `duck` | ignored; `check` warns | played (the pump) | played (the render plays more) |
+| `duck`, `do trick on kind=pump` (2026-12-29) | `trick` live op: the engine's pump, each time the line is reached; a stop lets it go at once | played (the pump) | played (the same pump) |
 | `phrase_sync` that steps a seed, `freeze`, a timed or performed vocal, `deck load/sync`, `queue`, `autodj`, `td3`, other nouns | ignored | not played | not played (named in the render's notes) |
-| `do trick ...` (not the pump, not `td3_*`; 2026-12-22) | `trick` live op, on its `quant` | played (the same op) | played (the same op: djhost `desk_calls`) |
+| `do trick ...` (not `td3_*`; 2026-12-22) | `trick` live op, on its `quant` | played (the same op) | played (the same op: djhost `desk_calls`) |
 | `do deck seek` / `stem_level` / `pitch_range`, `do key ...` (a split track on a deck) | ignored; `check` warns | not played (the deck and its stems named: `Render::missing`) | not played (named in the notes) |
 | a tempo curve or a section's own tempo | each section's net plays at its tempo; the `deck tempo` calls are ignored | the timeline at the opening tempo | the same: **a remaining gap** |
 
@@ -74,7 +74,7 @@ Per program: bars flagged (of all), the worst bar's |dLUFS| and log-mel distance
 | 24-reverb-ramp | 1 / 8 | 3.30 / 4.2 | 0.504 | 0 / 8 | 0.01 / 0.0 | 0.009 |
 | 27-kit | 6 / 8 | 0.36 / 2.0 | 0.921 | 0 / 8 | 0.00 / 0.0 | 0 |
 | 28-sound-voice | 7 / 8 | 2.89 / 3.5 | 1.996 | 0 / 8 | 0.00 / 0.0 | 0 |
-| 06-master-delay, 25-delay-ramp, 08-deck-crush, 21-duck | | | 1.772, 1.274, 0.357, 0.135 | | | unchanged: the render plays them, the page does not |
+| 06-master-delay, 25-delay-ramp, 08-deck-crush, 21-duck | | | 1.772, 1.274, 0.357, 0.135 | | | unchanged: the render plays them, the page does not (21-duck: the page plays it since 2026-12-29, 0.004) |
 | the other repros (00-04, 10-20, 23, 26) | | | 0 to 0.085 | | | unchanged |
 | acid-line | 16 / 16 | 0.03 / 0.6 | 1.488 | 0 / 16 | 0.07 / 0.5 | 0.023 |
 | hand-dubstep-140-v2 | 0 / 64 | 1.13 / 2.5 | 0.212 | 0 / 64 | 0.37 / 1.2 | 0.034 |
@@ -110,10 +110,19 @@ examples above held to 1 LU and 3 dB a bar and 0.5 LU a song, with the known gap
 2. **Tempo curves and a section's own tempo**: fixed on both sides. The render follows the program's tempo map (2026-12-21), and the page
    plays a section's tempo from its bar line and a ramp as it goes (2026-12-23: `site/test/playback-browser.mjs`). The rows below that
    name `tempo.beatscript` were measured before both.
-3. **What the render plays and the page does not**: a delay, a crush on a deck, `duck` (`macro` lines play on both since 2026-11-30). These are the page's
+3. **What the render plays and the page does not**: a delay, a crush on a deck (`macro` lines play on both since 2026-11-30, `duck` since
+   2026-12-29: `site/test/parity/duck.mjs` holds every beat's dip to the render's, live and in the page's own render. The levels above could not
+   see it: 21-duck was at 0.135 and in bounds with no pump at all). These are the page's
    gap (engine-calls.js IGNORED), not the render's.
 4. **When a call lands**: the page acts within a pass (25 ms live, 1024 frames in the harness), the render on the exact
-   frame; under the insert filter's glide that is a fraction of a dB.
+   frame; under the insert filter's glide that is a fraction of a dB. A `duck` that ends on the line its deck goes out on, with a kick on
+   that line, is let go just after the kick: what still rings on that deck goes down once more, and one extra dip can come a beat into its next
+   duck (repro 39, beats 24 and 33).
+5. **How hard a hit with a `vel=` range is, after a section change** (found 2026-12-29, not new): deck A alone, with no control line, is the
+   same in a song's first section, and from the next one on many hits are a fraction of a dB to 1.5 dB apart on the two sides: the range is
+   drawn from another place. It is not heard as such, but a snare that is just loud enough to set off a `duck` can do so on one side and not
+   the other. In generated dnb, dubstep, electro, garage and synthwave tracks that is 3 to 26 beats of 160; each drop played alone (dnb, dubstep,
+   electro) has none, and the house, techno and lofi tracks and the deep-house template have none.
 
 The rest of this file is the 2026-11-19 report, kept as it was.
 
@@ -279,7 +288,7 @@ From `engine-calls.js` and from the `ignored` events and console lines captured 
 | `inserts crush on A` / `on B` | `deck B: crush 0.6` (crush is honoured only on the master) |
 | `inserts <param>` | `do inserts set target=Master param=filter.mix value=0.5` (anything but `filter.sweep`, `filter.res`, `reverb.mix`, `crush.mix`, `crush.bits`, `crush.rate`) |
 | `inserts on Wheel` | `do inserts ... target=Wheel` |
-| `trick pump` | `duck B under A.kick 6db` (a `pump` trick). Every other trick plays since 2026-12-22 |
+| `trick pump` | `duck B under A.kick 6db` (a `pump` trick): **played since 2026-12-29**, and every other trick since 2026-12-22 |
 | `freeze` | `freeze phrase bars=1`, `do freeze ...` |
 | `vocoder` | `do vocoder set mix=0 -> 0.8 over 8 bars`, `vocoder ...` |
 | `moves phrase_sync seed` | `move phrase_sync on B` with no `do=cut` (a program's deck plays its own nets, not a seed; every other move plays: engine-calls.js `MoveScheduler`) |

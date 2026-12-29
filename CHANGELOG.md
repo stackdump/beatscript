@@ -8,6 +8,12 @@
   At 760 px and under the panel is the screen's width, as before.
 - **"Your token (shown once)"** stays on one line, which scrolls, and has a Copy button. It is still shown once and kept nowhere.
 
+### The page plays `duck` (2026-12-29)
+- **`duck` and `do trick on kind=pump` pump on beatscript.app** as they do in the booth and in a render: the engine's own sidechain, the same depth, release,
+  deck and kick, held to the end of its section and let go on stop. It was left out and `check` warned; both are gone. Live and in the page's own render.
+  Where a duck ends on the line its deck goes out on, a kick on that line can still duck what rings on (`site/PARITY.md`).
+- A trick is played every time its line is reached. The same one twice (two sections, a loop's next lap) was sent once.
+
 ### Several keys on one account (2026-12-28)
 - **Link a second key** at `/confirm-email` or in the editor's Account panel: the first key shows a QR code or link (`/link-key`, 10 minutes, one use), the
   other key signs in there and agrees to what will move, and the first approves. Playlists, drafts and marks become one account's. A shared email address

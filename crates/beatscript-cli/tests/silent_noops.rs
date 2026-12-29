@@ -155,9 +155,13 @@ fn an_unknown_wheel_preset_is_said_by_the_check_and_by_the_render() {
 }
 
 #[test]
-fn what_the_page_does_not_play_is_said_for_a_duck_and_an_lfo() {
+fn what_the_page_does_not_play_is_said_for_an_lfo_and_a_duck_is_played() {
     let with = |l: &str| format!("#! beatscript 2\ntempo 120\nsection one 4 bars {{\n  deck A: kick x ~ x ~\n  deck B: bass c2 ~ ~ ~\n  {l}\n}}\narrange one\nend after one\n");
-    warns(&with("duck B under A.kick 6db"), "duck B", "does not play this: `duck`");
+    // the pump is the engine's own, on the page as in the render (every_feature_is_heard.rs hears it on both)
+    for l in ["duck B under A.kick 6db", "do trick on kind=pump deck=B source=A"] {
+        let w = warnings(&with(l));
+        assert!(!w.iter().any(|(_, _, m)| m.contains("does not play this")), "{l}: {w:?}");
+    }
     for l in ["deck A: delay lfo sine 1 bar depth=0.2 center=0.3", "master: delay lfo sine 1 bar depth=0.2 center=0.3", "deck A: crush lfo sine 1 bar depth=0.2 center=0.3"] {
         let w = warnings(&with(l));
         assert!(w.iter().any(|(_, _, m)| m.contains("does not play this")), "{l}: {w:?}");

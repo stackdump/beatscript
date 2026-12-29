@@ -2415,9 +2415,11 @@ test('engine-calls: `do trick` is the engine\'s own `trick` live op, quant and a
   assert.deepEqual(mapCall('trick', { action: 'on', kind: 'riser', deck: 'b', bars: 4, amount: 0.2, quant: 'now' }), op({ action: 'on', amount: 0.2, bars: 4, deck: 'B', kind: 'riser', quant: 'now' }));
   assert.deepEqual(mapCall('trick', { action: 'off', kind: 'delay', deck: 'A' }), op({ action: 'off', deck: 'A', kind: 'delay' }));
   assert.deepEqual(mapCall('trick', { action: 'knob', deck: 'A', value: 0.3 }), op({ action: 'knob', deck: 'A', kind: 'filter', value: 0.3 }));
-  // the pump (a `duck` line) and the hardware's are not the page's; a reel's stems are not here (its seek is a recording's op, and
-  // engine.js says so where the deck has none)
-  assert.deepEqual(mapCall('trick', { action: 'on', kind: 'pump', deck: 'B', source: 'A' }), { ops: [], ignored: 'trick pump' });
+  // the pump: a `duck` line's calls, as the runtime makes them
+  assert.deepEqual(mapCall('trick', { action: 'on', amount: 0.292, deck: 'B', div: 16, kind: 'pump', source: 'A' }), op({ action: 'on', amount: 0.292, deck: 'B', div: 16, kind: 'pump', source: 'A' }));
+  assert.deepEqual(mapCall('trick', { action: 'off', deck: 'B', kind: 'pump' }), op({ action: 'off', deck: 'B', kind: 'pump' }));
+  // the hardware's are not the page's; a reel's stems are not here (its seek is a recording's op, and engine.js says so where the
+  // deck has none)
   assert.deepEqual(mapCall('trick', { action: 'on', kind: 'td3_slide', deck: 'A' }), { ops: [], ignored: 'trick td3_slide' });
   assert.deepEqual(mapCall('deck', { action: 'stem_level', deck: 'A', stem: 'vocals', value: 0 }), { ops: [], ignored: 'deck stem_level' });
   for (const p of [null, undefined, 3, {}, { action: 'on' }, { action: 'on', kind: 3 }]) assert.equal(mapCall('trick', p).ops.length, 0);
@@ -6060,6 +6062,54 @@ test('engine: a master crush is the master insert\'s, reaches the wheel, and a s
   engine.apply([crush({ action: 'on', effect: 'crush', on: true })]);
   await Promise.resolve();
   assert.deepEqual([live(), wheel()], [[{ effect: 'crush', on: true, target: 'master' }], [['crush.on', 1]]], 'the next program\'s is sent again');
+  engine.dispose();
+});
+
+test('engine: a duck is sent each time its section comes round, and a stop lets the pump go at once', async () => {
+  const { engine, sent } = await fakeEngine();
+  const trick = (params) => ({ op: 'call', noun: 'trick', params: { deck: 'B', kind: 'pump', ...params } });
+  const on = trick({ action: 'on', amount: 0.292, div: 16, source: 'A' });
+  const off = trick({ action: 'off' });
+  // `night` and `spot` write the same duck: on, off where the first ends, the same on again, and its off
+  for (const c of [on, off, on, off]) engine.apply([c]);
+  await Promise.resolve();
+  const live = () => sent.filter((m) => m.type === 'live' && m.method === 'trick').map((m) => JSON.parse(m.params));
+  assert.deepEqual(live().map((p) => p.action), ['on', 'off', 'on', 'off'], 'the second is not taken for a knob that has not moved');
+  sent.length = 0;
+  engine.resetLive();
+  await Promise.resolve();
+  assert.deepEqual(live(), [{ action: 'off', deck: 'B', kind: 'pump', quant: 'now' }]);
+  sent.length = 0;
+  engine.apply([trick({ action: 'on', kind: 'stutter' })]);
+  engine.resetLive();
+  await Promise.resolve();
+  assert.deepEqual(live().map((p) => p.action), ['on'], 'the next program ducked nothing');
+  engine.dispose();
+});
+
+test('engine: a duck on the first line goes to a deck that has started, as in the render; a stop before that drops it', async () => {
+  const { engine, sent, say, report } = await fakeEngine();
+  report(0, false, false);
+  const duck = { op: 'call', noun: 'trick', params: { action: 'on', amount: 0.5, deck: 'B', div: 16, kind: 'pump', source: 'A' } };
+  const start = [duck, ...['A', 'B'].flatMap((deck) => [{ op: 'load_net', deck, envelope: {} }, { op: 'play', deck, on: true }])];
+  const what = () => sent.filter((m) => m.type === 'play' || m.method === 'trick').map((m) => (m.type === 'play' ? `${m.deck} ${m.on}` : `pump ${JSON.parse(m.params).action}`));
+  const land = () => { for (const m of sent.filter((x) => x.type === 'load_share')) say({ type: 'installed', id: m.id, deck: m.deck, quanta: 1 }); };
+  engine.apply(start);
+  await Promise.resolve();
+  assert.deepEqual(what(), [], 'nothing before the nets are in');
+  land();
+  await Promise.resolve();
+  assert.deepEqual(what(), ['A true', 'B true', 'pump on']);
+  // the same again, stopped while the nets are on their way
+  engine.resetLive();
+  await Promise.resolve();
+  sent.length = 0;
+  engine.apply(start);
+  engine.resetLive();
+  await Promise.resolve();
+  land();
+  await Promise.resolve();
+  assert.ok(!what().includes('pump on'), what().join(', '));
   engine.dispose();
 });
 
