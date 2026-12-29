@@ -81,3 +81,5 @@ jobs:
       - run: bash deploy/test-live-checks.sh
       # the ~/services steps against a synthetic host: the btw-rust -> beatscript cutover, its rollbacks, the steady state
       - run: bash deploy/test-services.sh
+      # a variable deleted from ~/.env-services/<name> is gone after a restart, however late the window runs its line
+      - run: bash deploy/test-services-env.sh
