@@ -16,7 +16,7 @@ recorded here.
 - [x] The speech files are gone from the live host: no `site/web/speech` folder, and `/speech/` answers 404.
 - [x] The slug is `beatscript`. It is permanent.
 - [ ] The reviewer's test account (below): delete it if one was made and the review is over.
-- [ ] The AI media question (below): the answer given, and whether the publisher's audio route was mentioned.
+- [ ] The AI media question (below): the answer given. The publisher's audio route was on when the connector was approved, and is off now.
 - [ ] Every tool run from Claude as a custom connector.
 - [ ] The category label chosen, and the icon as the portal shows it.
 - [ ] The Software Directory Terms, the design guidelines and the authentication page read.
@@ -49,12 +49,12 @@ What is true of BeatScript as deployed:
   one's own machine can be started with `-local-speech`, and the desktop booth can play samples from ACE-Step, a music model
   (`sample ... from ace`). None of the three is reachable from beatscript.app or its MCP server. The site has a docs page on using ACE-Step on
   one's own machine (`/docs/stems-and-ace`).
-- **A route for finished audio exists and is on** (seen 2026-12-29; this page said it was off). `POST /api/publish` and `PUT /api/publish/audio/<sha256>` ([TRACKS.md](../TRACKS.md)) take audio
+- **A route for finished audio exists and is off.** It was on until 2026-12-29, when it was turned off with nothing published. `POST /api/publish` and `PUT /api/publish/audio/<sha256>` ([TRACKS.md](../TRACKS.md)) take audio
   files signed by one publisher key, Matt's, and serve them at `/t/<sha256>` and `/c/<name>`. They answer only when the server has
-  `-publisher-key` or `BEATSCRIPT_PUBLISHER_KEY`. `deploy/deploy.sh` does not set the flag, but the live host's env file sets the variable.
-  No track had been published there on 2026-12-29. A track there could have been made with ACE-Step: a bundle's
-  lineage can name an ACE take, its model and its prompt. No MCP tool reaches it. If a track like that is
-  published, the site hosts such audio, and the answer to this acknowledgment has to say so. Taking the variable out turns the route off.
+  `-publisher-key` or `BEATSCRIPT_PUBLISHER_KEY`. `deploy/deploy.sh` does not set the flag; the live host's
+  env file is where the variable would be, so check there too. A track there could have been made with ACE-Step: a bundle's
+  lineage can name an ACE take, its model and its prompt. No MCP tool reaches it. If the key is
+  set again and a track like that is published, the site hosts such audio, and the answer to this acknowledgment has to say so.
 - **Claude writes the program.** It is text (notes and structure), and the synthesizer plays it. Whether Anthropic counts that
   as music made by an AI model is a judgment for them: ask mcp-review@anthropic.com before ticking.
 
