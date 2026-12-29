@@ -68,7 +68,8 @@ browser. Exit code 1 if any check fails or the page logs a console error.
    a bare `#<CID>` is fetched and verified. Shots `05-share.png`, `06-open-link.png`.
 6. **Compose (the seeded generator), sign-in, MCP** (mock server only). Compose needs no sign-in and has no prompt box:
    a genre, BPM, key, length and a seed put the generated program in the editor; sign in with a browser-local
-   Ed25519 key (`btw-ed25519-v1` in localStorage); the MCP panel shows the session id and a created token once, with the `claude mcp add` line.
+   Ed25519 key (`btw-ed25519-v1` in localStorage); the MCP panel shows the session id and a created token once, with the `claude mcp add` line. The token
+   is on one line that scrolls, and its Copy button copies exactly the token.
    Shots `07` to `11`.
 7. **The MCP bridge.** Mock server: the page opens a session and an event stream; a pushed `eval` (with `play`) sets
    the text (as the server sends it, formatted: the page does not change it, and fmt finds nothing to change) and plays; the page's report carries text, cid, playing, source and marks; a pushed `get` is answered with
@@ -122,6 +123,9 @@ browser. Exit code 1 if any check fails or the page logs a console error.
    length is another text's is refused; on a reference line exactly as wide as the row the expansion is shown with no note
    over the text; a pasted stored reference (`<cid>.drop.bass`, its program PUT to the mock server first) has its lens and
    Alt+E as soon as the program is fetched; opening the whole is read out.
+21. **The side panel's left edge** (`js/drawer-size.js`): a drag, the arrow keys, Home and End resize it, a reload keeps the width, a
+   narrower window clamps it and a wide one gives it back, a double-click puts it back to 400 px, Esc in a drag drops the drag;
+   at 412 px the panel is the screen's width with no handle. Shots `21-panel-wide.png`, `21-panel-phone.png`.
 
 ## What it does not cover
 

@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+### The side panel resizes, and a new token is one line (2026-12-29)
+- **Drag the side panel's left edge** (or focus it and use the arrow keys, Home and End). A double-click puts it back. The browser remembers the width.
+  At 760 px and under the panel is the screen's width, as before.
+- **"Your token (shown once)"** stays on one line, which scrolls, and has a Copy button. It is still shown once and kept nowhere.
+
 ### Several keys on one account (2026-12-28)
 - **Link a second key** at `/confirm-email` or in the editor's Account panel: the first key shows a QR code or link (`/link-key`, 10 minutes, one use), the
   other key signs in there and agrees to what will move, and the first approves. Playlists, drafts and marks become one account's. A shared email address

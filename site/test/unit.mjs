@@ -3859,6 +3859,7 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
     blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'], blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],
     codeSeen: ['beatscript.codeSeen', 'btw.codeSeen'],
     storeNoted: ['beatscript.storeNoted', 'btw.storeNoted'],
+    drawerWidth: ['beatscript.drawerWidth', 'btw.drawerWidth'],
   });
   // only the old key (a browser that used the page before the deploy): read, copied to the new key, the old one left
   for (const [name, [key, legacy]] of Object.entries(prefs.PREFS)) {
@@ -5355,6 +5356,26 @@ test('store toast: the first program the server keeps says so in one line with a
   }
   // the long explanation is the authorship page's, not the toast's
   assert.doesNotMatch(fs.readFileSync(path.join(web, 'js', 'app.js'), 'utf8'), /The server keeps the programs it streams/);
+});
+
+test('the side panel\'s width: within its bounds and the window\'s room, the default for anything else, and what each key asks for', async () => {
+  const ds = await J('drawer-size.js');
+  const { dflt, min, max, keep, step, bigStep } = ds.DRAWER;
+  assert.equal(ds.drawerWidth(null, 1440), dflt);
+  for (const bad of ['', 'wide', 'NaN', 'Infinity', '-5', '0']) assert.equal(ds.drawerWidth(bad, 1440), dflt, `stored ${JSON.stringify(bad)}`);
+  assert.equal(ds.drawerWidth('512', 1440), 512);
+  assert.equal(ds.drawerWidth(10, 1440), min);
+  assert.equal(ds.drawerWidth(5000, 1440), max);
+  assert.equal(ds.drawerWidth(800, 1000), 1000 - keep, 'a window made narrow keeps some of the page in view');
+  assert.ok(ds.drawerWidth(null, 761) === dflt, 'the narrowest window with a handle has room for the default');
+  assert.equal(ds.drawerWidth(800, 200), min, 'the least width wins over the room');
+  assert.equal(ds.drawerKey('ArrowLeft', 400, 1440), 400 + step);
+  assert.equal(ds.drawerKey('ArrowRight', 400, 1440), 400 - step);
+  assert.equal(ds.drawerKey('ArrowLeft', 400, 1440, true), 400 + bigStep);
+  assert.equal(ds.drawerKey('ArrowRight', min, 1440), min);
+  assert.equal(ds.drawerKey('Home', 400, 1440), min);
+  assert.equal(ds.drawerKey('End', 400, 1440), max);
+  assert.equal(ds.drawerKey('a', 400, 1440), null);
 });
 
 test('top-bar modes: generate and radio are one group with one active tab (compose is generate\'s Advanced)', async () => {
