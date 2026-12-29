@@ -55,7 +55,7 @@ nothing on stdout. No disk, no network.
   beat the render places (each section's load, every control line, the length and `--from-bar`) is a frame on that staircase's
   clock: each bar lasts what its tempo says, and the song is as long as the tempo map's seconds (`check`'s `seconds`). The
   start event's `bpm` is the program's first tempo. A program whose tempo is one number has the steady clock it always had.
-- **Spoken samples** (`sample NAME from say "..."`, docs/beatscript/ext-say.md; branch `feat/phonon-speech`): only in a build
+- **Spoken samples** (`sample NAME from say "..."`, docs/beatscript/ext-say.md): only in a build
   with the `speech` feature (`cargo build --release -p beatscript-cli --features speech`), which links the speech runtime
   (crates/beatscript-speech). Before the first chunk every clip comes from the clip cache (`$BEATSCRIPT_SPEECH_CACHE`) or is
   made with the model in `$BEATSCRIPT_PHONON_DIR` (`scripts/fetch-phonon.sh`; no network during a render: a missing model is
