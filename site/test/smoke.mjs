@@ -1211,6 +1211,46 @@ try {
     }
   }
 
+  // ---- 20. Mobile: a phone that pairs goes on to the key in its browser, and the two accounts are one ------------------------------------------
+  step = 20;
+  if (want() && isMock) {
+    const other = await launch({ width: 420, height: 800 });
+    try {
+      const drawer = (re) => page.waitFor(`${re}.test(document.querySelector('.drawer').textContent)`, 10000).then(() => true, () => false);
+      const btn = (label) => page.eval(`(()=>{ const b=[...document.querySelectorAll('.drawer button')].find((x)=>x.textContent.trim()===${JSON.stringify(label)}); if (b) b.click(); return !!b })()`);
+      const keys = () => page.eval("(async()=>(await (await fetch('/api/auth/keys')).json()).keys.length)()", true);
+      const mobile = async (kind) => {
+        await page.eval(`fetch('/__pairkind/${kind}').then(()=>1)`, true);
+        await page.goto(T(''));
+        await page.waitFor("document.querySelector('#btn-phone')", 10000);
+        await page.eval("document.querySelector('#btn-phone').click()");
+        await page.waitFor("document.querySelector('#pair-show')", 10000);
+        await page.eval("document.querySelector('#pair-show').click()");
+      };
+      await page.eval("fetch('/__signin').then(()=>1)", true);
+      await mobile('booth');
+      check('a booth that pairs is not asked for a browser key', await drawer('/Connected: Test booth/') && (await count('.drawer .acct-qr')) === 0);
+      await mobile('phone');
+      check('a phone that pairs goes on to its browser\'s key', await drawer('/Connected: Test phone/') && await page.waitFor("document.querySelector('.drawer .acct-link input')", 8000).then(() => true, () => false));
+      const link = await page.eval("document.querySelector('.drawer .acct-link input').value");
+      check('with a linking code, and what to scan it with', /\/link-key#[A-Za-z0-9_-]{40,}$/.test(link) && await drawer('/phone\'s camera, not in the app/'), link);
+      await shot(20, 'mobile-link');
+      await other.goto(T(`link-key#${link.split('#')[1]}`));
+      await other.waitFor("document.querySelector('#link-ed25519')", 8000);
+      await other.click('#link-ed25519');
+      await other.waitFor("document.querySelector('#link-accept')", 8000);
+      check('nothing is linked by the pairing alone', (await keys()) === 1);
+      await other.click('#link-accept');
+      check('Mobile asks to approve, with what linking does', await drawer('/asks to join this account.*cannot be undone.*Approve/') && (await keys()) === 1);
+      await btn('Approve');
+      check('approved: one account with two keys', await drawer('/Linked\\./') && (await keys()) === 2);
+      check('the phone\'s browser says it is done', await other.waitFor("document.querySelector('#link-done')", 10000).then(() => true, () => false));
+      check('no console error in the phone\'s browser', other.errors().length === 0, other.errors().map((e) => e.text).join('; '));
+    } finally {
+      await other.close();
+    }
+  }
+
   // ---- 10. no console errors anywhere ----------------------------------------------------------------------------------------------------------------
   step = 10;
   const errors = page.errors().filter((e) => !/wasm=off|switched off by/.test(e.text) && !/Failed to load resource.*\/api\/programs\/z2222/.test(e.text)); // step 15 asks for a program that is not there

@@ -144,15 +144,74 @@ const keyLine = (k) => {
 const LINK_POLL_MS = 2500;
 
 /**
+ * Linking another key to the account, this side of it: the button, the code to open with the other key, and the approval. The
+ * Account panel has it, and so does Mobile, where it follows a pairing. `status` is where its messages go; `onLinked` hears the
+ * account's keys once the two are one. Returns {node, start, setKeys, resume}.
+ */
+export function linkView(api, { status, label = 'Link another key', how = 'On the other device, scan this code or open the link, and sign in there with the key to add. Then come back here to approve it.', stop = 'Cancel', onLinked = () => {}, pollMs = LINK_POLL_MS }) {
+  let full = false;
+  let timer = 0;
+  const fail = (e) => status.replaceChildren(errorNode(e));
+  const button = () => h('button', { type: 'button', class: 'tb tb-sm', disabled: full, onclick: start }, full ? 'This account has as many keys as it can' : label);
+  const box = h('div', { class: 'acct-link' }, button());
+  const idle = () => box.replaceChildren(button());
+  const wait = (f) => { clearTimeout(timer); timer = setTimeout(() => { if (box.isConnected) f(); }, pollMs); };
+  const cancel = async () => { clearTimeout(timer); try { await api.cancelLink(); } catch (e) { fail(e); } idle(); };
+
+  async function start() {
+    status.replaceChildren();
+    let l;
+    try { l = await api.startLink(); } catch (e) { fail(e); return; }
+    const url = h('input', { type: 'text', readonly: true, value: l.url, 'aria-label': 'Link for the other device', onfocus: (e) => e.target.select() });
+    box.replaceChildren(
+      h('p', { class: 'note' }, `${how} The code works once, for 10 minutes. Show it to nobody else.`),
+      h('img', { class: 'acct-qr', src: l.qr, alt: 'QR code of the link', width: '220', height: '220' }),
+      h('div', { class: 'linkrow' }, url, h('button', { type: 'button', class: 'tb tb-sm', onclick: () => navigator.clipboard.writeText(l.url).then(() => status.replaceChildren(h('p', { class: 'note' }, 'Copied.')), () => url.focus()) }, 'Copy')),
+      h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'tb tb-sm', onclick: cancel }, stop)));
+    wait(look);
+  }
+
+  /** Whether the other key has agreed; asked while a code is open. */
+  async function look() {
+    let v;
+    try { v = await api.linkState(); } catch { wait(look); return; }
+    if (v.state === 'waiting') { wait(look); return; }
+    if (v.state !== 'accepted') { idle(); status.replaceChildren(h('p', { class: 'note' }, 'The code has expired. Nothing was linked.')); return; }
+    approval(v.link);
+  }
+
+  function approval(v) {
+    clearTimeout(timer);
+    const yes = h('button', { type: 'button', class: 'tb tb-sm primary', onclick: async () => {
+      yes.disabled = true;
+      try {
+        const m = await api.approveLink(v.seen);
+        setKeys(m);
+        onLinked(m);
+        status.replaceChildren(h('p', { class: 'ok' }, 'Linked.'));
+      } catch (e) { fail(e); idle(); }
+    } }, 'Approve');
+    box.replaceChildren(
+      h('p', {}, 'Another key asks to join this account: ', h('code', { class: 'acct-full' }, v.joiner)),
+      ...linkLines(v).map((l) => h('p', { class: 'note' }, l)),
+      h('p', { class: 'note warn' }, 'Approve it only if this is your key. It gets everything this account has.'),
+      h('div', { class: 'btnrow' }, yes, h('button', { type: 'button', class: 'tb tb-sm', onclick: cancel }, 'Refuse')));
+  }
+
+  /** The account's keys as they are now (GET /api/auth/keys): back to the button, and whether there is room for one more. */
+  function setKeys(m) { full = (m.keys || []).length >= m.max; idle(); }
+
+  return { node: box, start: () => (full ? undefined : start()), setKeys, resume: (l) => { if (l && l.state === 'accepted') approval(l.link); } };
+}
+
+/**
  * The account's keys: list, name, remove, and link another. `onSignedOut` hears that this browser's own key was removed.
  */
 export function keysView(api, { onSignedOut = () => {}, pollMs = LINK_POLL_MS } = {}) {
   const box = h('div', { class: 'acct-keys' });
   const status = h('div', { role: 'status' });
-  const linkBox = h('div', { class: 'acct-link' });
   const fail = (e) => status.replaceChildren(errorNode(e));
-  let timer = 0;
-  const wait = (f) => { clearTimeout(timer); timer = setTimeout(() => { if (box.isConnected) f(); }, pollMs); };
+  const link = linkView(api, { status, pollMs, onLinked: (m) => paint(m) });
 
   const row = (k, only) => {
     const el = h('li', { class: 'acct-key-row' });
@@ -183,57 +242,14 @@ export function keysView(api, { onSignedOut = () => {}, pollMs = LINK_POLL_MS } 
     return el;
   };
 
-  const linkButton = (full) => linkBox.replaceChildren(h('button', { type: 'button', class: 'tb tb-sm', disabled: full, onclick: start }, full ? 'This account has as many keys as it can' : 'Link another key'));
-  let lastFull = false;
-  const cancel = async () => { clearTimeout(timer); try { await api.cancelLink(); } catch (e) { fail(e); } linkButton(lastFull); };
-
-  async function start() {
-    status.replaceChildren();
-    let l;
-    try { l = await api.startLink(); } catch (e) { fail(e); return; }
-    const url = h('input', { type: 'text', readonly: true, value: l.url, 'aria-label': 'Link for the other device', onfocus: (e) => e.target.select() });
-    linkBox.replaceChildren(
-      h('p', { class: 'note' }, 'On the other device, scan this code or open the link, and sign in there with the key to add. Then come back here to approve it. The code works once, for 10 minutes. Show it to nobody else.'),
-      h('img', { class: 'acct-qr', src: l.qr, alt: 'QR code of the link', width: '220', height: '220' }),
-      h('div', { class: 'linkrow' }, url, h('button', { type: 'button', class: 'tb tb-sm', onclick: () => navigator.clipboard.writeText(l.url).then(() => status.replaceChildren(h('p', { class: 'note' }, 'Copied.')), () => url.focus()) }, 'Copy')),
-      h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'tb tb-sm', onclick: cancel }, 'Cancel')));
-    wait(look);
-  }
-
-  /** Whether the other key has agreed; asked while a code is open. */
-  async function look() {
-    let v;
-    try { v = await api.linkState(); } catch { wait(look); return; }
-    if (v.state === 'waiting') { wait(look); return; }
-    if (v.state !== 'accepted') { linkButton(lastFull); status.replaceChildren(h('p', { class: 'note' }, 'The code has expired. Nothing was linked.')); return; }
-    approval(v.link);
-  }
-
-  function approval(v) {
-    clearTimeout(timer);
-    const yes = h('button', { type: 'button', class: 'tb tb-sm primary', onclick: async () => {
-      yes.disabled = true;
-      try {
-        paint(await api.approveLink(v.seen));
-        status.replaceChildren(h('p', { class: 'ok' }, 'Linked.'));
-      } catch (e) { fail(e); linkButton(lastFull); }
-    } }, 'Approve');
-    linkBox.replaceChildren(
-      h('p', {}, 'Another key asks to join this account: ', h('code', { class: 'acct-full' }, v.joiner)),
-      ...linkLines(v).map((l) => h('p', { class: 'note' }, l)),
-      h('p', { class: 'note warn' }, 'Approve it only if this is your key. It gets everything this account has.'),
-      h('div', { class: 'btnrow' }, yes, h('button', { type: 'button', class: 'tb tb-sm', onclick: cancel }, 'Refuse')));
-  }
-
   function paint(m) {
     const keys = m.keys || [];
     const note = keysNote(keys);
-    lastFull = keys.length >= m.max;
-    linkButton(lastFull);
-    box.replaceChildren(h('p', { class: note.warn ? 'note warn' : 'note' }, note.text), h('ul', { class: 'acct-keylist' }, ...keys.map((k) => row(k, keys.length === 1))), linkBox, status);
+    link.setKeys(m);
+    box.replaceChildren(h('p', { class: note.warn ? 'note warn' : 'note' }, note.text), h('ul', { class: 'acct-keylist' }, ...keys.map((k) => row(k, keys.length === 1))), link.node, status);
   }
 
   box.replaceChildren(h('p', { class: 'note' }, 'Loading…'));
-  Promise.all([api.keys(), api.linkState()]).then(([m, l]) => { paint(m); if (l.state === 'accepted') approval(l.link); }, (e) => box.replaceChildren(errorNode(e)));
+  Promise.all([api.keys(), api.linkState()]).then(([m, l]) => { paint(m); link.resume(l); }, (e) => box.replaceChildren(errorNode(e)));
   return box;
 }

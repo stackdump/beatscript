@@ -5,7 +5,7 @@ import { h, shortCid, accountKind, namesAudio } from './util.js';
 import { describeError, ApiError } from './errors.js';
 import { qrChoice } from './qr-model.js';
 import { SHARE_RIGHTS } from './rights.js';
-import { deleteView, emailView, keysView, mayPublish } from './account.js';
+import { deleteView, emailView, keysView, linkView, mayPublish } from './account.js';
 import { signIn, hasWallet, localKeyInfo, resetLocalKey } from './auth.js';
 import { prefGet, prefSet, prefRemove } from './prefs.js';
 import { generateBody } from './generate.js';
@@ -327,9 +327,15 @@ export class Panels {
     const list = h('div', { class: 'pair-devices' });
     const fps = h('div', { class: 'pair-fps' });
     const booth = h('div', { class: 'stack pair-booth' });
-    const show = h('button', { type: 'button', class: 'tb primary', id: 'pair-show', onclick: () => this.phoneOfferNew(qrBox, list, fps, booth) }, 'Connect your phone');
+    const show = h('button', { type: 'button', class: 'tb primary', id: 'pair-show', onclick: () => this.phoneOfferNew(qrBox, list, fps, booth, link) }, 'Connect your phone');
+    // the app has no account of its own: paired, it acts as this one. A key in the phone's browser is another account until it is
+    // linked, so a pairing goes on to that (account.js linkView: both sides agree, as in the Account panel)
+    const linked = h('div', { role: 'status' });
+    const link = linkView(app.api, { status: linked, label: 'Link the phone\'s browser key', stop: 'Skip', how: 'Now scan this code with the phone\'s camera, not in the app. It opens the phone\'s browser: sign in there with its key, agree, then come back here to approve it.' });
+    this.phoneKeys(link);
     out.push(show, qrBox);
     out.push(h('h3', {}, 'Your phones'), list);
+    out.push(h('h3', {}, 'The key in your phone\'s browser'), h('p', { class: 'note' }, 'The app uses this account once it is connected. If you also sign in to this site in the phone\'s browser, link that key: the two accounts become one, and you have a second key if you lose this one.'), link.node, linked);
     out.push(this.more('phone',
       h('p', { class: 'note' }, 'In the app open the menu, then beatscript.app › Scan to connect (or scan it with the phone\'s camera, which opens the app). Then this page, and an assistant over MCP, can send programs to the phone and play them there.'),
       h('p', { class: 'note' }, 'The code works once and for two minutes. It carries no lasting secret: the phone makes its own key, and only its public half is kept here. Unpair here or on the phone at any time.'),
@@ -338,8 +344,17 @@ export class Panels {
     return out;
   }
 
+  /** What the link part of the panel starts from: whether the account has room for a key, and an approval that waits. */
+  async phoneKeys(link) {
+    try {
+      const [m, l] = await Promise.all([this.app.api.keys(), this.app.api.linkState()]);
+      link.setKeys(m);
+      link.resume(l);
+    } catch { /* the button stays, and says what is wrong when it is pressed */ }
+  }
+
   /** Show a pairing code: its QR in `qrBox`, the same link for a booth in `booth` (under Details) while it lasts. */
-  async phoneOfferNew(qrBox, list, fps, booth) {
+  async phoneOfferNew(qrBox, list, fps, booth, link) {
     this.phoneStop();
     try {
       const o = await this.app.api.pairNew();
@@ -365,6 +380,7 @@ export class Panels {
           if (booth) booth.replaceChildren();
           this.phoneOffer = null;
           this.phoneList(list, fps);
+          if (link && d.kind !== 'booth') { await link.start(); link.node.scrollIntoView({ block: 'nearest' }); }
           return;
         }
         if ((st && st.state !== 'waiting') || s === 0) {

@@ -42,7 +42,7 @@ moves none of them.
 
 **Linking** needs both keys. Two accounts that share an email address are not linked by it.
 
-1. A signed-in key asks for a code: a link to `/link-key` and its QR code. It works once, for 10 minutes, and is kept in memory only.
+1. A signed-in key asks for a code (Account, or Mobile, which goes on to it when a phone has paired): a link to `/link-key` and its QR code. It works once, for 10 minutes, and is kept in memory only.
 2. The other key signs in on that page, is shown what would move, and agrees.
 3. The first key is shown the same and approves. Both sides send back a digest of what they were shown. If anything changed in between (a key, the
    address, the number of playlists, drafts or marks), the link is refused and starts again.
