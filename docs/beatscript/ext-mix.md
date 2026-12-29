@@ -140,6 +140,13 @@ Every error has a line and column, what was expected and a help line. Among them
 | `mix { A level 0.7, A level 0.8 }` | `A level` is set twice in this mix |
 | an error in one item | one error, not one for each line left in the block (the parser skips to the closing `}`) |
 
+## The page
+
+The page's engine is the same djrust engine, so a `duck` there is the same pump: `engine-calls.js` hands the `trick` calls to
+`live_op("trick")`. Two sections with the same duck make the same call twice, so a trick is never taken for a value that has not
+moved, and a stop turns off each pump the program turned on. A duck on the first line waits for its deck to start, so it begins on
+the second beat, as in the render. `site/test/parity/duck.mjs` holds each beat's dip to the render's.
+
 ## Offline render (`djctl btw render`, `djhost::beatscript_render`)
 
 The render honours both: `duck` is a `trick` live op at the bar line (the offline

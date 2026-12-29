@@ -41,7 +41,9 @@ nothing on stdout. No disk, no network.
     every block on the render's clock, so a move starts on the line after the bar line that armed it, as on the page, and a
     `vocoder_handoff` swaps the vocoder;
   - and, where the page has no op yet, the booth's way: a delay, a crush on a deck or the filter's mix on the strip's insert
-    chain, a `macro` line (the control net's `effects fire` / `release`) and a `duck` (the `trick` pump).
+    chain;
+  - a `macro` line (the control net's `effects fire` / `release`) and a `duck` (the `trick` pump), the same engine calls the page
+    makes for them.
 
   Timing is honoured: a section's lines fire on its bar line, `at` / `every` / `for N bars` on theirs (the page acts within
   a pass of its 25 ms loop; the render on the exact frame). A line none of these plays (a `do` call to another noun, a

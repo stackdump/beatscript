@@ -1,0 +1,30 @@
+# sidechain duck, heard alone: deck A's fader is down (the pump listens before it), deck B holds one note a bar.
+# two sections write the same duck with one without between them, then deck B comes back in on a section with it
+# late: 24 33 (deck B goes out on beat 24, where its duck ends and a kick lands: the page's `off` is up to a pass after the kick, so
+# what rings on goes down once more, and the detector it leaves behind hears one extra kick as the last duck starts)
+tempo 124
+deck A: level 0
+section one 2 bars {
+  deck A: kick x ~ x ~
+  deck B: bass c2 len=16
+  duck B under A.kick 12db
+}
+section gap 2 bars {
+  deck A: kick x ~ x ~
+  deck B: bass c2 len=16
+}
+section two 2 bars {
+  deck A: kick x ~ x ~
+  deck B: bass c2 len=16
+  duck B under A.kick 12db
+}
+section rest 2 bars {
+  deck A: kick x ~ x ~
+}
+section enter 2 bars {
+  deck A: kick x ~ x ~
+  deck B: bass c2 len=16
+  duck B under A.kick 12db
+}
+arrange one gap two rest enter
+end after enter

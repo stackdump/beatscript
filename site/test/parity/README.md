@@ -12,6 +12,7 @@ This directory renders both from the same text, headlessly, and compares them ba
 make parity                                   # repros + site examples, then the loop check (BEATSCRIPT_CLI= the beatscript binary)
 node site/test/parity/run.mjs --corpus repros,examples,<dir>... [--only REGEX] [--keep-wav] [--out DIR]
 node site/test/parity/loop.mjs             # `loop` in the engine vs the same arrangement written out
+node site/test/parity/duck.mjs             # a duck, beat by beat: the page and the page's own render vs the stream
 node site/test/parity/loop-status.mjs [file.beatscript]   # the header's numbers through a looping program (Node only)
 PARITY_WASM_DIR=<dir with beatscript.js, beatscript_bg.wasm> ...    # test another build of the module (the deployed one, say)
 site/test/parity/render-parity.sh [--beatscript PATH]   # the render test: five site examples held to the level gate (below)

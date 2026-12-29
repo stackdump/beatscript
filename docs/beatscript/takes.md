@@ -108,8 +108,6 @@ What to expect:
 - `filter hp` can make a deck louder, because it lifts what sits near its cutoff. To clear low end, try `mix { B eq low -6 }` first.
 - `notes` says some parts were "not measured on its own". Those parts are missing from the clashes, so an empty `warnings` does not
   clear them. `listen` to the busiest `section` alone if you have listens left.
-- `check` warns that the browser does not play `duck`. `listen`, `render` and the app do, but someone pressing Play on the page will
-  not hear it, so don't let a take depend on it.
 - A drop is no louder than the build. That one is worth fixing: take the build down (`deck B: level 0.7`), not the drop up.
 
 ## 5. Compare all six

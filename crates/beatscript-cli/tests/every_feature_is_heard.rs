@@ -79,6 +79,9 @@ fn page_render(text: &str, want: usize) -> Result<Pcm, String> {
             "play" => {
                 let _ = e.apply_arrange_op(&ArrangeOp::Deck(DeckAction::Play { deck: deck.into(), on: c.get("on").and_then(JsonValue::as_bool).unwrap_or(false) }));
             }
+            "call" => {
+                let _ = page.call(e, &s("noun"), c.get("params").unwrap_or(&JsonValue::Null));
+            }
             _ => page.sound(e, deck, &s("role"), &s("option")),
         }
     };
@@ -125,6 +128,11 @@ fn page_render(text: &str, want: usize) -> Result<Pcm, String> {
                         } else {
                             run_one(cond.engine_mut(), &mut page, &op, &deck, c);
                         }
+                    }
+                    // (a pump on a deck that is on its way in goes after its start: engine.js `post`)
+                    "call" if s("noun") == "trick" && c.get("params").is_some_and(|p| p.get("kind").and_then(JsonValue::as_str) == Some("pump") && held.iter().any(|h| h.0 == "play" && h.2.get("on").and_then(JsonValue::as_bool) == Some(true) && p.get("deck").and_then(JsonValue::as_str) == Some(h.1.as_str()))) => {
+                        let deck = c.get("params").and_then(|p| p.get("deck")).and_then(JsonValue::as_str).unwrap_or("").to_string();
+                        held.push((op, deck, c.clone()));
                     }
                     "call" => {
                         let _ = page.call(cond.engine_mut(), &s("noun"), c.get("params").unwrap_or(&JsonValue::Null));
@@ -530,6 +538,76 @@ fn every_feature_is_heard() {
     warned.sort();
     println!("{} programs, {} known; not heard, and said so ({}):\n{}", jobs.len(), KNOWN.len(), warned.len(), warned.join("\n"));
     assert!(new.is_empty() && heard.is_empty(), "\nchecks, and is not heard ({}):\n{}\n\nin KNOWN, and heard now: take it out ({}):\n{}\n", new.len(), new.join("\n"), heard.len(), heard.join("\n"));
+}
+
+/// A song whose deck B is a held bass and whose kick is heard only by the pump (deck A's fader is down; the pump listens before
+/// it): `duck` in two sections with one without between them, then a section deck B comes in on with a duck. `line` is the duck.
+fn ducked(line: &str) -> String {
+    let both = "  deck A: kick x ~ x ~\n  deck B: bass c2 len=16\n";
+    let sec = |name: &str, body: &str| format!("section {name} 2 bars {{\n{body}}}\n");
+    format!(
+        "#! beatscript 2\ntempo 124\ndeck A: level 0\n{}{}{}{}{}arrange one gap two rest enter\nend after enter\n",
+        sec("one", &format!("{both}  {line}\n")),
+        sec("gap", both),
+        sec("two", &format!("{both}  {line}\n")),
+        sec("rest", "  deck A: kick x ~ x ~\n"),
+        sec("enter", &format!("{both}  {line}\n")),
+    )
+}
+
+/// How far each beat of `x` is under the same beat of `plain`, in dB: the 5 to 30 ms after it (where a pump is down) and the 350 to
+/// 450 ms after it (where it is back). None: a beat where nothing plays.
+fn dips(x: &Pcm, plain: &Pcm, bpm: f64) -> Vec<Option<(f64, f64)>> {
+    let sr = f64::from(SR);
+    let beat = 60.0 / bpm;
+    let win = |p: &Pcm, k: usize, a: f64, b: f64| level(&p[((k as f64 * beat + a) * sr) as usize..((k as f64 * beat + b) * sr) as usize].to_vec());
+    (0..(plain.len() as f64 / sr / beat).round() as usize)
+        .map(|k| (win(plain, k, 0.35, 0.45) > SOUNDS_DB).then(|| (win(x, k, 0.005, 0.03) - win(plain, k, 0.005, 0.03), win(x, k, 0.35, 0.45) - win(plain, k, 0.35, 0.45))))
+        .collect()
+}
+
+/// `duck` on the page is the render's: down on the same beats, as far, and back before the next; in the second section that writes it
+/// as in the first (the same call twice), and let go where its section ends.
+#[test]
+fn a_duck_on_the_page_goes_down_where_the_render_does() {
+    for line in ["duck B under A.kick 12db", "do trick on kind=pump deck=B source=A amount=0.749 div=16"] {
+        let (with, without) = (ducked(line), ducked(""));
+        let render = dips(&cli_render(&with).unwrap().0, &cli_render(&without).unwrap().0, 124.0);
+        let n = cli_render(&with).unwrap().0.len();
+        let page = dips(&page_render(&with, n).unwrap(), &page_render(&without, n).unwrap(), 124.0);
+        println!("{line}\n  render {render:.1?}\n  page   {page:.1?}");
+        assert_eq!(render.len(), 40, "{line}");
+        for (k, (r, p)) in render.iter().zip(&page).enumerate() {
+            match (r, p) {
+                (Some(r), Some(p)) => assert!((r.0 - p.0).abs() < 1.0 && (r.1 - p.1).abs() < 1.0, "{line}, beat {k}: the render {r:?}, the page {p:?}"),
+                (r, p) => assert_eq!(r.is_some(), p.is_some(), "{line}, beat {k}"),
+            }
+        }
+        // (a pump starts on the beat after its line: the first kick of a section is before it)
+        let down = |k: usize| page[k].is_some_and(|d| d.0 < -6.0 && d.1 > -1.0);
+        assert!([2, 4, 6].iter().all(|k| down(*k)), "{line}: down on the kicks of the first section: {page:.1?}");
+        if line.starts_with("duck") {
+            assert!([10, 12, 14].iter().all(|k| page[*k].is_some_and(|d| d.0.abs() < 0.5)), "{line}: let go where its section ends: {page:.1?}");
+        }
+        assert!([18, 20, 22, 34, 36, 38].iter().all(|k| down(*k)), "{line}: and down again in the sections after: {page:.1?}");
+    }
+}
+
+/// The pump lets go when it is told to, now: what the page sends for each deck a program ducked when it is stopped (engine.js
+/// `resetLive`). A kick on every beat, and the off on the second bar's line: down before it, not after.
+#[test]
+fn a_pump_told_to_stop_lets_go_on_the_page_as_in_the_render() {
+    let song = |lines: &str| format!("#! beatscript 2\ntempo 124\ndeck A: level 0\nsection s 3 bars {{\n  deck A: kick x x x x\n  deck B: bass c2 len=16\n}}\narrange s\nend after s\n{lines}");
+    let with = song("at bar 0: do trick on kind=pump deck=B source=A amount=0.749 div=16\nat bar 1: do trick off kind=pump deck=B quant=now\n");
+    let without = song("");
+    let (render, plain) = (cli_render(&with).unwrap().0, cli_render(&without).unwrap().0);
+    let n = render.len();
+    for (at, d) in [("render", dips(&render, &plain, 124.0)), ("page", dips(&page_render(&with, n).unwrap(), &page_render(&without, n).unwrap(), 124.0))] {
+        println!("{at} {d:.1?}");
+        assert!([2, 3].iter().all(|k| d[*k].is_some_and(|x| x.0 < -6.0)), "{at}: down while it is on: {d:.1?}");
+        // (the page acts within a pass of the line, so the kick on the line itself may still be ducked)
+        assert!((5..12).all(|k| d[k].is_some_and(|x| x.0.abs() < 0.5 && x.1.abs() < 0.5)), "{at}: let go: {d:.1?}");
+    }
 }
 
 /// The language's tables, each word with a case (or a line in [`NO_CASE`]).

@@ -42,7 +42,8 @@
  *   trick     {action: on | off | toggle | knob, kind, deck?, div | rise | amount | bars | beats | feedback | res?, quant?}
  *             `do trick ...`: the engine's own performance tricks (djrust `live_op("trick", ..)`, `Engine::trick`), what the
  *             booth's `trick` noun runs, on the grid `quant` says (now, beat, bar ...; none: the trick's own). The same reading as
- *             the render's and the phone's (djhost desk_calls.rs `trick_params`)
+ *             the render's and the phone's (djhost desk_calls.rs `trick_params`). A `duck` line is one: kind pump, the engine's
+ *             sidechain, keyed by the `source` deck's kick, on where its section starts and off where it ends
  *   wheel     {action: load | key | sequence | brightness | play | pause | toggle | motor | level | interval | sync |
  *             step | follow | pluck | trigger | status | presets, ...}  the Wheel: windwheel's tonewheel, the booth's own
  *             instrument (djweb src/wheel.rs). One op per call, `{type:'wheel', action, params}`: engine.js has a load,
@@ -58,7 +59,7 @@
  *   so it is sung through the deck like any part and stops with the net.
  * IGNORED, with one console note per kind (and `check` warns about each where the program is written)
  *   inserts delay, filter mix, crush on a deck, delay time; the Wheel target
- *   trick pump (a `duck` line, or the pump by name), trick status and the td3_* kinds (the hardware's)
+ *   trick status and the td3_* kinds (the hardware's)
  *   deck stem_level | pitch | pitch_range, key: they work a split track, and the page has none; a deck seek where the deck has no
  *   recording from this device (engine.js says so)
  *   vocal (a `sing` line that is timed or performed, `do vocal ...`), vocoder status / list / select / cycle_* / preset_*,
@@ -86,9 +87,13 @@ export const WHEEL_WINDS = new Set(['load', 'key', 'sequence', 'brightness']);
 const WHEEL_ACTIONS = new Set([...WHEEL_WINDS, 'play', 'pause', 'toggle', 'motor', 'level', 'interval', 'sync', 'step', 'follow', 'pluck', 'trigger']);
 const WHEEL_READS = new Set(['status', 'presets']);
 
-/** The words the engine reads as a trick (djrust `TrickKind::parse`), without the pump's and the hardware's (`td3_*`). */
-const TRICKS = new Set(['stutter', 'beat_repeat', 'repeat', 'delay', 'dub_delay', 'echo', 'throw', 'wash', 'wash_out', 'washout', 'reverb', 'tape_stop', 'tapestop', 'stop', 'brake', 'spin_back', 'spinback', 'rewind', 'backspin', 'half_time', 'halftime', 'half', 'double_time', 'doubletime', 'double', 'filter', 'filter_ride', 'ride', 'resonant_filter', 'riser', 'noise_riser', 'uplifter', 'sweep', 'verb_freeze', 'verbfreeze', 'reverb_freeze', 'space_freeze']);
+/** The words the engine reads as a trick (djrust `TrickKind::parse`), without the hardware's (`td3_*`). */
+const TRICKS = new Set(['stutter', 'beat_repeat', 'repeat', 'pump', 'sidechain', 'duck', 'delay', 'dub_delay', 'echo', 'throw', 'wash', 'wash_out', 'washout', 'reverb', 'tape_stop', 'tapestop', 'stop', 'brake', 'spin_back', 'spinback', 'rewind', 'backspin', 'half_time', 'halftime', 'half', 'double_time', 'doubletime', 'double', 'filter', 'filter_ride', 'ride', 'resonant_filter', 'riser', 'noise_riser', 'uplifter', 'sweep', 'verb_freeze', 'verbfreeze', 'reverb_freeze', 'space_freeze']);
 const FILTER_TRICKS = new Set(['filter', 'filter_ride', 'ride', 'resonant_filter']);
+const PUMP_TRICKS = new Set(['pump', 'sidechain', 'duck']);
+const trickWord = (kind) => (typeof kind === 'string' ? kind.trim().toLowerCase().replace(/[- ]/g, '_') : '');
+/** Whether a trick's `kind` is the pump (a `duck` line), by any of its names. */
+export const isPump = (kind) => PUMP_TRICKS.has(trickWord(kind));
 
 /** The insert sweep knob's corners (mirror of djrust `fx::insert::sweep_corners`): {lp, hp} in Hz, or null. */
 export function sweepCorners(v) {
@@ -282,7 +287,7 @@ export function mapCall(noun, params) {
         const str = (v) => (typeof v === 'string' ? v.trim() : '');
         const { action } = p;
         const kind = str(p.kind) || (action === 'knob' ? 'filter' : '');
-        const word = kind.toLowerCase().replace(/[- ]/g, '_');
+        const word = trickWord(kind);
         const played = action === 'knob' ? FILTER_TRICKS.has(word) && Number.isFinite(num(p.value)) : ['on', 'off', 'toggle'].includes(action) && TRICKS.has(word);
         if (!played) { skipped.push(`trick ${word || action || '?'}`); break; }
         const q = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== null && v !== undefined));

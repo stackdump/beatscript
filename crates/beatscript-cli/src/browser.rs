@@ -23,7 +23,8 @@
 //! before the page could): an insert the page has no op for (a delay, a crush on a deck, the filter's mix) is switched and
 //! set on the strip's insert chain (`inserts` live op), as the booth's registry does. The moves are not here: the booth's
 //! scheduler (`djhost::offline_moves`, which `MoveScheduler` ports) plays them on the render's clock; a `macro` line and a
-//! `duck` are played by the render's control net and arrangement. [`Browser::ignored`] lists what the page itself drops.
+//! `duck`, which the page plays too, reach the render's engine by its control net and arrangement. [`Browser::ignored`] lists what
+//! the page itself drops.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -366,13 +367,11 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
                 skipped.push(format!("wheel {action}"));
             }
         }
-        // `do trick ...`: the engine's `trick` live op, as every host reads it (djhost desk_calls.rs); the page has no pump
+        // `do trick ...`, and a `duck` line (kind pump): the engine's `trick` live op, as every host reads it (djhost desk_calls.rs)
         "trick" => {
-            use djengine::fx::tricks::TrickKind;
             let action = text(p, "action");
             let kind = text(p, "kind").map(|k| k.trim().to_lowercase().replace(['-', ' '], "_")).filter(|k| !k.is_empty()).or_else(|| (action.as_deref() == Some("knob")).then(|| "filter".to_string()));
-            let pump = kind.as_deref().and_then(TrickKind::parse) == Some(TrickKind::Pump);
-            match djhost::desk_calls::trick_params(params).filter(|_| !pump) {
+            match djhost::desk_calls::trick_params(params) {
                 Some(q) => ops.push(live("trick", q)),
                 None => skipped.push(format!("trick {}", kind.or(action).unwrap_or_else(|| "?".into()))),
             }
@@ -533,7 +532,8 @@ impl Browser {
                 Op::Play { deck, on } => (format!("play:{deck}:"), format!("{on}")),
                 Op::Perform { deck, json } => (format!("perform:{deck}::{}:{}", json.get("op").and_then(JsonValue::as_str).unwrap_or(""), json.get("key").and_then(JsonValue::as_str).unwrap_or("")), json.canonical_js()),
                 Op::Live { method, params, phrase } => {
-                    if phrase.is_some() || params.get("swap").is_some_and(JsonValue::is_truthy) || params.get("remove").is_some_and(JsonValue::is_truthy) {
+                    // (a trick is an event, as on the page: a `duck` in two sections is the same `on` twice)
+                    if phrase.is_some() || method == "trick" || params.get("swap").is_some_and(JsonValue::is_truthy) || params.get("remove").is_some_and(JsonValue::is_truthy) {
                         self.apply(e, op);
                         return;
                     }
