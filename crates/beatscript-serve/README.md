@@ -25,8 +25,8 @@ site for every path no Go route takes. The rest goes to `-fallback`, or is a JSO
 ## What is the same as Go
 
 - **Data on disk**: `<data>/programs/<cid>.json` (read and, for `<cid>.<packed>`, written in Go's shape), and
-  `<data>/render/<cid>.<sr>.r7.wav` + `.meta` (Go's names, at the render version `r7`). Opus is
-  `<cid>.<sr>.r7rs.opus`: another encoder, so another render version (RUST-SERVER.md §5). Parts are `*.rs.part`.
+  `<data>/render/<cid>.<sr>.r8.wav` + `.meta` (Go's names, at the render version `r8`). Opus is
+  `<cid>.<sr>.r8rs.opus`: another encoder, so another render version (RUST-SERVER.md §5). Parts are `*.rs.part`.
 - **CID check**: the store re-hashes the text (`djlive::compile::program_cid`, what Go's `btw.ProgramCID` mirrors);
   `<cid>.<packed>` is opened with `beatscript_api::open_json` (what `beatscript open` prints), refused on a mismatch (422
   `cid_mismatch`), and, when it is not here yet, stored as `PUT /api/programs/<cid>` stores: for a signed-in account with a confirmed email

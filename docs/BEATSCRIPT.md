@@ -3223,7 +3223,13 @@ deck A: bass riff inst=harp
 `hoover`, `detuned-saw`, `pwm-lead`, `acid-bass` and `acid-square` (a 303's; `acid` is `acid-bass`), the `voice-*` singers,
 the stingers), the **family words** (`bass`, `reese`, `sub`, `pad` ...: a name that contains one plays that family's generic
 voice; `acid-bass` and `acid` are a voice of their own, `acid-lead` is the generic saw bass), the drum **kits** and the sound
-**palettes**. In a part:
+**palettes**.
+
+Some names are one sound: `fm-bass` and `drop-bass` are other names for `bass` (a plain saw), as `acid` is for `acid-bass` and
+`resonator` for `resonator-string`. The sub family is three: `sub-bass` is a pure sine, `808-bass` starts with a punch and rings long with
+a little drive, `subdrop` falls two octaves onto its note.
+
+In a part:
 
 | param | takes | does |
 |---|---|---|
