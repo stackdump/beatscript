@@ -91,6 +91,15 @@ invite code", and the Play app was built without the `network` feature, so it ha
 camera-opened `/pair` link did nothing. beatscript-app `fix/pairing-qr` added the router and made the Play build a
 network build.
 
+## After a phone pairs: the key in its browser
+
+The app has no account of its own. Paired, it acts as the account that showed the code. A person who also signs in to the
+site in the phone's browser has a second account there, with its own key. So once a phone has paired, the Mobile panel
+shows a second code: a linking code (`/link-key`, docs/EMAIL-CONFIRMATION.md "Several keys on one account"), scanned with
+the phone's camera. Pairing alone links nothing: the phone's browser signs in with its key and agrees, and the page that
+showed the code approves. The panel has the same step as a button for a phone that is paired already. A booth is not
+asked.
+
 ## The host (beatscript.app only, 2026-12-05)
 
 `host` in both signed texts is the server's public host: **beatscript.app**. A pairing code is

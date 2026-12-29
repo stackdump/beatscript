@@ -45,6 +45,7 @@ const CACHE_PAGE: &str = "public, max-age=3600";
 const CACHE_SHORT: &str = "public, max-age=300";
 const GENERIC_TITLE: &str = "BeatScript: write a whole track as text";
 const GENERIC_DESC: &str = "AI-assisted algorithmic composition";
+const NOT_STORED_TITLE: &str = "This BeatScript program is not stored here";
 const PRIVATE_TITLE: &str = "a private BeatScript program";
 const PRIVATE_DESC: &str = "This BeatScript program is private. AI-assisted algorithmic composition.";
 const GENERIC_ALT: &str = "BeatScript: a few lines of code on a dark stage, over a strip of song sections";
@@ -1338,6 +1339,16 @@ fn page_html(d: &PageData) -> String {
     s
 }
 
+/// The page `/p/<cid>` answers a browser with, as a 404, when no such program is stored here. It says so and stays: the
+/// generic page's go.js would hop into the editor, and the reader would never see that there is nothing at this address.
+fn not_stored_html(cid: &str) -> String {
+    let c = esc(cid);
+    format!(
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>{NOT_STORED_TITLE}</title>\n<meta name=\"description\" content=\"{NOT_STORED_TITLE}\">\n<link rel=\"stylesheet\" href=\"/card/card.css\">\n</head>\n<body>\n<main>\n<h1>{NOT_STORED_TITLE}</h1>\n<p>There is no program at this address: <code>{c}</code></p>\n<p>If someone sent you this link, ask them to publish the program, or to send the longer link that carries its text.</p>\n<p><a class=\"open\" href=\"/\">Go to BeatScript &rarr;</a></p>\n</main>\n{}</body>\n</html>\n",
+        beatscript_serve::rights::FOOTER
+    )
+}
+
 fn program_page(d: &mut PageData, p: &Prog, origin: &str, req_packed: &str) {
     let r = p.report.clone().unwrap();
     let name = p.label();
@@ -1602,9 +1613,6 @@ async fn serve_page(State(c): State<Arc<Cards>>, req: Request) -> Response<Body>
             if valid_cid(cid) {
                 d.url = format!("{origin}/c/{cid}");
                 d.open = if p.packed.is_empty() { format!("/#{cid}") } else { format!("/#{cid}.{}", p.packed) };
-                if short {
-                    d.url = format!("{origin}/p/{cid}");
-                }
             }
             cache = CACHE_SHORT;
         }
@@ -1651,6 +1659,17 @@ async fn serve_page(State(c): State<Arc<Cards>>, req: Request) -> Response<Body>
         h.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
         h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
         return written(req.method(), h, ld_indent(&doc).into_bytes());
+    }
+    // `/p/<cid>` names a stored program and nothing else, so one that is not stored is a 404, as its .jsonld, its .beatscript
+    // and /embed/<cid> are. Not kept by a cache: the program may be stored a minute from now. (`/c/<cid>` stays a 200: its
+    // link may carry the program's text, which the page passes on to the editor.)
+    if short && st == St::Unknown {
+        h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));
+        h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+        h.insert("x-btw-card", HeaderValue::from_static(state_name(st)));
+        let mut r = written(req.method(), h, not_stored_html(cid).into_bytes());
+        *r.status_mut() = axum::http::StatusCode::NOT_FOUND;
+        return r;
     }
     d.ld = doc.as_ref().map(go_json);
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));

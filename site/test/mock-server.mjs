@@ -66,6 +66,8 @@ const nonces = new Map();
 const users = new Map(); // cookie -> user
 const tokens = new Map([['btw_mock', { id: 'ed25519:mock', kind: 'ed25519', address: 'mock', via: 'token' }]]); // token -> user (btw_mock: a test's own)
 const emails = new Map(); // user id -> {confirmed, pending} (an account starts confirmed; /__email/<none|confirmed> sets the next ones)
+let pairKind = 'phone'; // what claims the next pairing offer
+const devices = []; // the paired ones, each with its owner
 const accountKeys = []; // the accounts with more than one key, or a named one: [[{id, label}]]
 let linkOffer = null; // the one open linking code: {code, starter, joiner}
 let newEmail = { confirmed: true, pending: '' };
@@ -347,6 +349,19 @@ async function route(req, res) {
     }
     return err(res, 404, 'not_found', 'not found');
   }
+  // pairing (site/PAIRING.md), as far as the page goes: an offer is claimed as soon as it is asked about; /__pairkind/<kind> says by what
+  if ((mm = /^\/__pairkind\/(phone|booth)$/.exec(p))) { pairKind = mm[1]; return send(res, 200, { kind: pairKind }); }
+  if (p === '/api/pair' || p.startsWith('/api/pair/') || p === '/api/devices') {
+    const u = userOf(req);
+    if (!u) return err(res, 401, 'auth_required', 'sign in first');
+    if (p === '/api/devices') return send(res, 200, { devices: devices.filter((d) => d.owner === u.id).map(({ owner, ...d }) => d) });
+    if (m === 'POST') return send(res, 200, { pair_id: crypto.randomBytes(9).toString('base64url'), url: `http://${req.headers.host}/pair#x.y`, expires_in: 120, qr: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' });
+    const d = { id: crypto.randomBytes(9).toString('base64url'), name: pairKind === 'booth' ? 'Test booth' : 'Test phone', kind: pairKind, fingerprint: 'ab12 cd34', connected: true, state: {} };
+    devices.push({ ...d, owner: u.id });
+    return send(res, 200, { state: 'paired', device: d });
+  }
+  // drafts and marks (docs/MARKS.md): an account that has none, and keeps none
+  if (m === 'POST' && p === '/api/marks/sync') return userOf(req) ? send(res, 200, { cursor: 0, drafts: [], marks: [], removed: [] }) : err(res, 401, 'auth_required', 'sign in first');
   if (p === '/api/auth/token') {
     const u = userOf(req);
     if (!u) return err(res, 401, 'auth_required', 'sign in first');
