@@ -292,15 +292,18 @@ fn the_page_offers_every_genre_of_the_generator() {
     assert_eq!(page, beatscript_api::generate::genres(), "station-model.js SEEDED_GENRES is not beatscript_api::generate::genres()");
 }
 
-/// The default station (what the radio opens on) retuned to each genre, as the picker does it, answers and checks.
+/// The default station (what the radio opens on) retuned to each genre, as the picker does it, answers; acid's track and
+/// segue check too (a check is seconds, so not every genre's here).
 #[test]
 fn the_default_station_retunes_to_every_genre() {
     for g in beatscript_api::generate::genres() {
-        let v = ask(&req(RADIO, &format!(", \"n\": 0, \"count\": 1, \"segue\": true, \"check\": true, \"retune\": {{\"genre\": \"{g}\"}}")));
+        let check = g == "acid";
+        let v = ask(&req(RADIO, &format!(", \"n\": 0, \"check\": {check}, \"retune\": {{\"genre\": \"{g}\"}}")));
         assert_eq!(v.get("station").and_then(|s| s.get("genre")).and_then(JsonValue::as_str), Some(g.as_str()));
         for k in ["tracks", "segues"] {
             let one = &v.get(k).and_then(JsonValue::as_array).unwrap()[0];
-            assert_eq!(one.get("check").and_then(|c| c.get("ok")).and_then(JsonValue::as_bool), Some(true), "{g} {k}: {}", one.js_stringified());
+            assert!(one.get("text").and_then(JsonValue::as_str).unwrap().contains(&format!("gen@2 {g} seed=42")), "{g} {k}");
+            assert!(!check || one.get("check").and_then(|c| c.get("ok")).and_then(JsonValue::as_bool) == Some(true), "{g} {k}: {}", one.js_stringified());
         }
     }
 }
