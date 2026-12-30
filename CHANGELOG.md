@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+### Acid on the radio (2026-12-30)
+- **The radio's genre picker offers acid, electro, deep house and italo disco**, and next genre goes to them. The page had its own list of the
+  generator's genres, which stopped at the first 19; a test now holds it to the generator's. The landing's, the generator panel's and
+  `<beatscript-studio>`'s pickers read the same list, so they have them too.
+- No station, track or CID changes. **Next genre** changes only where it now goes to one of the four, about one press in five.
+
 ### The side panel resizes, and a new token is one line (2026-12-29)
 - **Drag the side panel's left edge** (or focus it and use the arrow keys, Home and End). A double-click puts it back. The browser remembers the width.
   At 760 px and under the panel is the screen's width, as before.

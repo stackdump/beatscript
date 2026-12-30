@@ -635,7 +635,7 @@ export async function createMockEngine({ context, destination }) {
 // ---- stations (BeatScript radio): the answer of beatscript_station / POST /api/station, with the mock's fake CIDs ----------------
 
 /** The from call's own tempo and key, as the mock pretends the generator prints them (the real ones are the genre tables'). */
-const MOCK_GENRE_DEFAULTS = { techno: [128, 'am'], house: [124, 'c'], jazz: [110, 'dm'], ambient: [80, 'c'], dnb: [174, 'am'], edm: [128, 'fm'], speedcore: [220, 'em'], dubstep: [140, 'fm'], country: [110, 'g'], blues: [96, 'e'], synthwave: [100, 'am'], trance: [138, 'am'], lofi: [85, 'dm'], reggae: [80, 'g'], funk: [105, 'em'], bossa: [120, 'dm'], trap: [140, 'cm'], garage: [132, 'fm'], metal: [160, 'em'] };
+const MOCK_GENRE_DEFAULTS = { techno: [128, 'am'], house: [124, 'c'], jazz: [110, 'dm'], ambient: [80, 'c'], dnb: [174, 'am'], edm: [128, 'fm'], speedcore: [220, 'em'], dubstep: [140, 'fm'], country: [110, 'g'], blues: [96, 'e'], synthwave: [100, 'am'], trance: [138, 'am'], lofi: [85, 'dm'], reggae: [80, 'g'], funk: [105, 'em'], bossa: [120, 'dm'], trap: [140, 'cm'], garage: [132, 'fm'], metal: [160, 'em'], electro: [118, 'am'], deephouse: [122, 'am'], italo: [120, 'am'], acid: [125, 'am'] };
 /** A stand-in phrase id for phrasebook line k (stations v1 pins 46 real ids; the mock does not know them). */
 export const mockPhrase = (k) => `@pd_${String(k).padStart(2, '0')}`;
 const mockCidOf = (text) => mockCheck(text).cid;
