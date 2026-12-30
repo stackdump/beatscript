@@ -72,6 +72,10 @@ async function run(label, { width, height, touch }) {
     await choose('#k-genre', third);
     await page.waitFor(`document.getElementById('p-genre').value === ${JSON.stringify(third)} && !document.getElementById('p-genre').disabled`, 10000);
     check(`${label}: the tuner's genre control retunes at once too (${third}), the picker follows`, await page.eval(`location.href.includes(${JSON.stringify(third)})`), await page.eval('location.href'));
+    // a genre the generator gained after the first ones is offered and retunes like any other
+    await choose('#p-genre', 'acid');
+    await page.waitFor(`document.getElementById('k-genre').value === 'acid' && !document.getElementById('p-genre').disabled`, 10000);
+    check(`${label}: acid is offered and retunes the station`, (await val('p-genre')) === 'acid' && await page.eval(`location.href.includes('acid')`), await page.eval('location.href'));
     // the lock beside the picker holds the genre (and the tuner's lock says so too)
     check(`${label}: nothing covers the genre lock`, await press('#p-genre-lock'));
     await page.waitFor(`document.getElementById('p-genre').disabled`, 5000);

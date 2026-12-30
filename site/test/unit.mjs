@@ -3642,6 +3642,18 @@ test('transport: the source is behind a gear (auto, engine, stream, render), not
       assert.ok(sm.SEEDED_GENRES.includes(g.next) && g.next !== 'techno', g.next);
       assert.equal(g.next, sm.nextGenre('techno', st.cid, 7), 'the same station at the same position goes to the same genre');
       assert.match(g.nextTitle, new RegExp(`^Next genre: ${g.next}`));
+      // a genre the generator gained later (acid) is reached, and moves only the picks that go to it
+      const founding = sm.SEEDED_GENRES.slice(0, sm.FIRST_GENRES);
+      const later = sm.SEEDED_GENRES.slice(sm.FIRST_GENRES);
+      assert.equal(founding.at(-1), 'metal', 'the 19 genres next genre began with: a new one goes last');
+      assert.ok(later.includes('acid') && sm.validValue('genre', 'acid') && g.options.includes('acid'));
+      const picks = Array.from({ length: 2000 }, (_, n) => [sm.nextGenre('techno', st.cid, n), sm.nextGenre('techno', st.cid, n, founding)]);
+      for (const x of sm.SEEDED_GENRES) if (x !== 'techno') assert.ok(picks.some(([p]) => p === x), `next genre reaches ${x}`);
+      for (const [p, before] of picks) assert.ok(p === before || later.includes(p), `${before} became ${p}`);
+      // pinned, with the Android app's StationGenreTest
+      const cid = 'z4EBG9j79FsQaBchMGcKHL55KLeH6FjsjLQ7V1AE9oj2PencNUE';
+      assert.deepEqual([0, 1, 2, 7, 41].map((n) => sm.nextGenre('techno', cid, n)), ['garage', 'trap', 'bossa', 'synthwave', 'acid']);
+      assert.deepEqual([0, 7].map((n) => sm.nextGenre('acid', cid, n)), ['electro', 'metal']);
       const nexts = new Set(Array.from({ length: 40 }, (_, n) => sm.nextGenre('techno', st.cid, n)));
       assert.ok(nexts.size > 4, `N moves the pick about (${nexts.size} different)`);
       assert.ok(!nexts.has('techno'), 'never the genre it is on');

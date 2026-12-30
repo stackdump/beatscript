@@ -255,7 +255,9 @@ before they turned to it.
 **Genre first.** The player's first row is the genre: `GENRE techno ▾`, the station's genre, a lock beside it, and
 **next genre**. Picking a genre retunes at once (no Tune press), at the same position, and the change comes in over a bridge as
 any retune does. Next genre goes to a genre picked from the station's CID and N (`station-model.js` `nextGenre`, never
-`Math.random`), so the same station at the same position always goes to the same one. A locked genre cannot be picked or
+`Math.random`), so the same station at the same position always goes to the same one. The genres are the seeded generator's,
+all of them (a test holds the page's list to the generator's), and one it gains goes last: next genre then changes only where
+it goes to the new genre. A pick keeps the station's tempo and key, when it says them. A locked genre cannot be picked or
 shuffled. The genre has no notch (its neighbourhoods are later work); the other knobs are what **scan nearby** and the tuner's
 − and + turn. On a phone this row comes before the playlist, so a listener picks a vibe and then wanders.
 

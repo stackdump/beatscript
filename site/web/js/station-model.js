@@ -16,10 +16,13 @@
 import { CID_RE, MAX_LOAD_TEXT, cleanName } from './util.js';
 
 export const VERSION = 'stations/1';
-/** The seeded generator's genres (beatscript-api::generate::genres, beats' catalogue): the genre knob's values. */
-export const SEEDED_GENRES = ['techno', 'house', 'jazz', 'ambient', 'dnb', 'edm', 'speedcore', 'dubstep', 'country', 'blues', 'synthwave', 'trance', 'lofi', 'reggae', 'funk', 'bossa', 'trap', 'garage', 'metal'];
+/** The seeded generator's genres (beatscript-api::generate::genres), in its order: the genre knob's values. The generator is the
+ * source: crates/beatscript-api/tests/station.rs fails when this list is not its list. A new genre goes last (nextGenre). */
+export const SEEDED_GENRES = ['techno', 'house', 'jazz', 'ambient', 'dnb', 'edm', 'speedcore', 'dubstep', 'country', 'blues', 'synthwave', 'trance', 'lofi', 'reggae', 'funk', 'bossa', 'trap', 'garage', 'metal', 'electro', 'deephouse', 'italo', 'acid'];
+/** The first genres of the list, the radio's when next genre was written: its first draw is over these (nextGenre). */
+export const FIRST_GENRES = 19;
 /** Genres whose names are not a word to capitalise. */
-const GENRE_WORDS = Object.freeze({ dnb: 'Drum and bass', edm: 'EDM', lofi: 'Lo-fi', bossa: 'Bossa nova' });
+const GENRE_WORDS = Object.freeze({ dnb: 'Drum and bass', edm: 'EDM', lofi: 'Lo-fi', bossa: 'Bossa nova', deephouse: 'Deep house', italo: 'Italo disco' });
 
 /** A genre as a person reads it: `trance` -> `Trance`, `dnb` -> `Drum and bass`; '' for none. (The landing and the
  * generator say a genre this way, and the radio's track titles: `Techno · Solar Colimit`.) */
@@ -608,11 +611,22 @@ export function scanRequest(state, opts = {}) {
  * "Next genre": where the shuffle goes from the station's genre. Picked from the station's CID and N (never Math.random),
  * so the same station at the same position always goes to the same genre; never the genre it is on. null when nothing
  * else is left.
+ *
+ * A genre the generator gains must not move every pick: the draw is over the first FIRST_GENRES, then each later genre in
+ * turn takes the pick one time in as many as there are so far. Every genre is as likely, and a new one (put last) changes
+ * only the picks that go to it. The Android app picks the same (Station.nextGenre).
  */
 export function nextGenre(genre, cid, n, genres = SEEDED_GENRES) {
-  const rest = genres.filter((g) => g !== genre);
-  if (!rest.length) return null;
-  return rest[fnv1a32(`genre|${cid || ''}#${n}`) % rest.length];
+  const at = `${cid || ''}#${n}`;
+  const first = genres.slice(0, FIRST_GENRES).filter((g) => g !== genre);
+  let pick = first.length ? first[fnv1a32(`genre|${at}`) % first.length] : null;
+  let count = first.length;
+  for (const g of genres.slice(FIRST_GENRES)) {
+    if (g === genre) continue;
+    count += 1;
+    if (fnv1a32(`genre|${g}|${at}`) % count === 0) pick = g;
+  }
+  return pick;
 }
 
 /**

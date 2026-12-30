@@ -281,3 +281,26 @@ fn a_bad_request_says_what_is_wrong() {
         assert!(e.contains(says), "{r}: {e}");
     }
 }
+
+/// The page's genre list (site/web/js/station-model.js SEEDED_GENRES: the radio's picker and next genre, and the landing's
+/// and the generator panel's) is the generator's, in its order: a genre the generator gains is offered, or this fails.
+#[test]
+fn the_page_offers_every_genre_of_the_generator() {
+    let js = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/web/js/station-model.js")).unwrap();
+    let list = js.split_once("export const SEEDED_GENRES = [").and_then(|(_, r)| r.split_once(']')).expect("station-model.js has SEEDED_GENRES").0;
+    let page: Vec<String> = list.split(',').map(|g| g.trim().trim_matches('\'').to_string()).filter(|g| !g.is_empty()).collect();
+    assert_eq!(page, beatscript_api::generate::genres(), "station-model.js SEEDED_GENRES is not beatscript_api::generate::genres()");
+}
+
+/// The default station (what the radio opens on) retuned to each genre, as the picker does it, answers and checks.
+#[test]
+fn the_default_station_retunes_to_every_genre() {
+    for g in beatscript_api::generate::genres() {
+        let v = ask(&req(RADIO, &format!(", \"n\": 0, \"count\": 1, \"segue\": true, \"check\": true, \"retune\": {{\"genre\": \"{g}\"}}")));
+        assert_eq!(v.get("station").and_then(|s| s.get("genre")).and_then(JsonValue::as_str), Some(g.as_str()));
+        for k in ["tracks", "segues"] {
+            let one = &v.get(k).and_then(JsonValue::as_array).unwrap()[0];
+            assert_eq!(one.get("check").and_then(|c| c.get("ok")).and_then(JsonValue::as_bool), Some(true), "{g} {k}: {}", one.js_stringified());
+        }
+    }
+}
