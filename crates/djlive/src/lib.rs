@@ -30,6 +30,7 @@ pub mod format;
 pub mod gen;
 pub mod grammar;
 pub mod highlight;
+pub mod jam;
 pub mod knobs;
 pub mod launch;
 pub mod lex;

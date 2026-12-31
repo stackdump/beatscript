@@ -22,6 +22,18 @@
 - **A track with a tilt and no other master line sounds different**: its level moves toward -14 LUFS, by up to 6 dB, and its low end is mono.
   Texts and CIDs do not change. `master: tilt dark` with `master: auto off` is what it was.
 - Renders are `r10`: every cached render is made again when it is next asked for.
+### Boxes: a program with knobs that never ends (2026-12-31)
+- **`knob cutoff = 460 in 90..3400 exp`** declares a number the program can be turned by, and `cutoff=cutoff`, `tempo 126 + song % 15` or
+  `when song % 4 == 0` use it by name. Turning a knob is changing that number in the text: the program at its current settings is always a
+  program, with its own CID, and there is no other state. `docs/beatscript/ext-box.md`.
+- **`next lap=+1`** (or `=~`, a draw) says what comes after the last bar: the same program with that knob a step on, for ever, landing on the bar
+  line. Every lap is a program with a CID.
+- **The acid voice is turned while it sounds**: a knob on `cutoff=`, `res=`, `env=`, `accent=`, `drive=` or `tone=` is heard at once, not at the
+  next bar line. `do acid deck=B sweep=lfo sine 16 bars depth=0.4` moves its whole filter by octaves.
+- **`jam(pool, density, seed, bars)`**: a drawn line of sixteenths with accents, slides and octaves, a few steps redrawn every 4 bars and all of it
+  every 32.
+- **`open` and `crash`** in a hat part, and the kit **`drums-606`**: short and bright, the one kit with a crash of its own.
+- Additive: no existing program changes its text, its CID or its sound.
 
 ### An EQ for the listener (2026-12-30)
 - **Low, Mid and High, and Reset**, beside the auto master: in the editor's sound settings, behind the `eq` key on `/radio`, and in the Android app.

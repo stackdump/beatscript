@@ -211,7 +211,7 @@ fn statement_start_items(a: &Analysis, top: bool) -> Vec<Item> {
     v.push(Item::new("master:", kind::SNIPPET, 1).detail("a control line on the master").snippet("master: $0"));
     for (w, doc, snip) in lang::STATEMENTS {
         // a section, an arrange, an import ... belong at the top
-        let top_only = matches!(*w, "section" | "arrange" | "import" | "def" | "sample" | "set" | "use" | "end" | "loop" | "wire" | "launch");
+        let top_only = matches!(*w, "section" | "arrange" | "import" | "def" | "sample" | "set" | "use" | "end" | "loop" | "wire" | "launch" | "knob" | "next");
         if top_only && !top {
             continue;
         }

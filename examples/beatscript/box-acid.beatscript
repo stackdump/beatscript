@@ -1,0 +1,45 @@
+#! beatscript 2
+# The acid box: two knobs, a song number, and no end.
+knob cutoff = 462 in 90..3420 exp
+knob res = 83 in 42..93
+knob song = 7 in 0..99999
+knob lap = 0 in 0..9999
+tempo 126 + song % 15
+key gm
+
+let hats = [[~ ~ open ~]*4, [x. x x x]*4]
+let roll = [~ [x. x. x. x.] [x. x. x x] [x x x! x!]]
+
+# the 303: a drawn line in one of four scales, on a saw two songs in three, else a square
+def line(scale, notes) {
+  deck B: bass transpose(jam($notes, 0.74, song * 10000 + lap, 64), song % 9) oct=1 inst=acid-bass cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 != 2
+  deck B: bass transpose(jam($notes, 0.74, song * 10000 + lap, 64), song % 9) oct=1 inst=acid-square cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 == 2
+}
+
+# eight bars of drums: in the last the kick may drop out and a snare may roll; a loud eight opens on a crash
+def push(from, hits) {
+  at bar $from for 8 bars: deck A: kick every(8, [choose [x*4 ~] weights 2 3], [x*4]) seed=song * 10 + lap kit=drums-606 | hihat $hits | clap ~ x ~ x | snare every(8, [choose [roll ~] weights 11 9], [~]) seed=song * 10 + lap
+}
+let loud = <[hats, crash] hats hats hats hats hats hats hats>
+
+section lap64 64 bars {
+  line(0, [1 1 1 3 4 5 7])
+  line(1, deg(1 1 1 b2 3 5 6 7))
+  line(2, deg(1 1 1 3 b5 5 7))
+  line(3, [1 1 1 2 3 5 7])
+  at bar 0 for 8 bars: deck A: kick x*4 kit=drums-606 when lap == 0
+  at bar 0 for 8 bars: deck A: hihat [~ ~ open ~]*4 when lap == 0
+  push(8, hats)
+  push(16, loud)
+  push(24, loud)
+  at bar 32 for 8 bars: deck A: kick x*4 kit=drums-606 | hihat [~ ~ open ~]*4
+  push(40, loud)
+  push(48, hats)
+  push(56, loud)
+  duck B under A.kick 7db release=160ms
+}
+arrange lap64
+
+do acid deck=B sweep=lfo sine 16 bars depth=0.45
+do trick on kind=delay deck=B beats=0.75 feedback=0.38 amount=0.2
+next lap=+1

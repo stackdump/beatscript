@@ -169,7 +169,8 @@ pub fn reserved(name: &str) -> Option<String> {
     if crate::music::parse_note(name).is_some() || crate::music::Chord::parse(name).is_some() || crate::music::Key::parse(name).is_some() {
         return Some(format!("`{name}` reads as a note, chord or key"));
     }
-    if crate::pattern::GENERATORS.contains(&name) || crate::pattern::TRANSFORMS.contains(&name) {
+    // (`jam` came later than the programs that had a let of that name: it is a generator only before a `(`)
+    if (crate::pattern::GENERATORS.contains(&name) && name != "jam") || crate::pattern::TRANSFORMS.contains(&name) {
         return Some(format!("`{name}` is a generator or transform"));
     }
     if crate::stored::is_cid(name) {
@@ -670,7 +671,10 @@ fn prepass(toks: Vec<Token>, src: &str, env: &Env, depth: usize, diags: &mut Vec
                 continue;
             }
             // not a parameter's name (`name=`), not a def's header, not a word the language reads where it stands
-            let named = toks.get(i + 1).map(|n| &n.tok) != Some(&Tok::Eq) && !in_header && !is_syntax_here(w, &toks, i, &out, in_assert);
+            // (a knob before `==` is the knob's number: `when lap == 0`)
+            let eq = |k: usize| toks.get(i + k).filter(|n| n.tok == Tok::Eq).map(|n| n.span);
+            let compared = matches!((eq(1), eq(2)), (Some(a), Some(b)) if a.end == b.start) && matches!(scalars.get(w).map(|v| &v.tok), Some(Tok::Knob { .. }));
+            let named = (eq(1).is_none() || compared) && !in_header && !is_syntax_here(w, &toks, i, &out, in_assert);
             if named {
                 if let Some(v) = scalars.get(w) {
                     subs.push(Sub { span: t.span, name: w.clone(), value: describe_value(&v.tok), at: scalar_at.get(w).copied().unwrap_or(t.span) });

@@ -241,6 +241,7 @@ fn call_ops(noun: &str, p: &JsonValue) -> Vec<ArrangeOp> {
             }
         }
         "trick" => crate::desk_calls::trick_params(p).map(|params| ArrangeOp::Live { method: "trick".into(), params }).into_iter().collect(),
+        "acid" => crate::desk_calls::acid_params(p).map(|params| ArrangeOp::Live { method: "acid".into(), params }).into_iter().collect(),
         _ => Vec::new(),
     }
 }

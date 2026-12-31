@@ -237,3 +237,22 @@ fn a_control_line_that_names_a_knob_is_said_again_when_it_moves() {
     assert_eq!(said.iter().map(|s| s.0).collect::<Vec<_>>(), [-1.0, 8.0], "{:?}", host.calls);
     assert_ne!(said[0].1, said[1].1);
 }
+
+#[test]
+fn a_knob_is_compared_as_the_number_it_is() {
+    let says = |lap: u32| format!("#! beatscript 2\nknob lap = {lap} in 0..9\ntempo 120\ndeck A: kick x*4 | hihat [~ x]*4 when lap == 0\n");
+    let bars = |lap: u32| {
+        let c = check(&says(lap));
+        assert!(c.compiled.is_some(), "{:?}", c.diagnostics);
+        c.compiled.unwrap().decks.values().flat_map(|d| d.parts.iter()).count()
+    };
+    assert_ne!(bars(0), bars(1), "the line is there on lap 0 and not on lap 1");
+}
+
+#[test]
+fn a_duck_is_keyed_by_a_kick_placed_later_in_its_section() {
+    compiled("#! beatscript 2\ntempo 120\nsection a_lap 8 bars {\n  deck B: bass c2 ~ c2 ~\n  at bar 4 for 4 bars: deck A: kick x*4\n  duck B under A.kick 6db\n}\narrange a_lap\n");
+    // another section's kick does not key it
+    let says = refused("#! beatscript 2\ntempo 120\nsection a_lap 8 bars {\n  deck B: bass c2 ~ c2 ~\n  duck B under A.kick 6db\n}\nsection b_lap 8 bars {\n  deck A: kick x*4\n}\narrange a_lap b_lap\n");
+    assert!(says.contains("nothing to key the duck"), "{says}");
+}

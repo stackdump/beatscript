@@ -624,6 +624,7 @@ hihat x*8?              a bare ? is ?0.5
 |---|---|
 | `e(k, n)` / `e(k, n, rot)` / `euclid(...)` | `k` hits over `n` steps (Bjorklund, as `djrust::gen::euclidean`), rotated by `rot`. As a term it fills one slot (`kick x e(3,8)`: the second half). `0 <= k <= n <= 64` ("Euclidean rhythms and polymeter"). |
 | `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a one-bar Markov melody in the scale of `key` (default: the program's or section's). `density` 0..1. Same seed, same notes (default: from the part's text). |
+| `jam(pool, density, seed)` | a drawn line that keeps changing: a few steps every 4 bars, all of it every 32 |
 | `arp(chord, mode, n)` | the chord's notes one at a time over `n` steps (default 8) in `up`, `down` or `updown`. Either takes `shift=n`: its notes `n` key degrees up (-21..21; `up n` writes it). |
 | `arp(chord, mode[, n], on=RING)` | a note a hit of the ring `RING` (`on=e(3,8)`): notes and rhythm come round at their own lengths. |
 | `against(p, q, ...)` | rings over one slot, a count of hits or a pattern each, played where they fall: `against(3, 4)`. |
@@ -1341,6 +1342,15 @@ section drop 16 bars {
 }
 ```
 
+**`jam`**, in full: `jam(pool, density)`, `jam(pool, density, seed)` or `jam(pool, density, seed, bars)`. A line of sixteenths drawn
+from a few notes, that changes the way a hand on a step sequencer changes it. The **pool** is one bar of a pattern read as a bag
+of notes: one written twice is drawn twice as often (`[1 1 1 3 4 5 7]`), and its first note is the first step of every bar. Every
+other step plays with the chance `density` (0 to 1) and draws a note of the pool, one in five an octave up and about one in ten an
+octave down; three in ten are accented (`!`) and about one in four slides into the next step (`^`). Every 4 bars one to three
+steps are drawn again and the rest stay; every 32 bars it is a new line. It comes round after `bars` bars (1 to 64, default 32).
+Every choice is a hash of (seed, line, step, redraw); with no seed the part's is used. On a drum part it is an error. `jam` is a
+word of the language only before a `(`: a `let jam` is still a let.
+
 Marks touch their step: `c2!` an accent (velocity +27), `x.` a ghost (40%), `e2^` a slide (held into the next
 step; with `glide=` it bends), `x&` a flam, `x:3` a ratchet (3 hits in the sixteenth, 2 to 8). Not `!` with `.`.
 
@@ -1391,6 +1401,32 @@ with its decisions: `docs/beatscript/ext-acid.md`. Example: `examples/beatscript
 `pitchDrop`, `ratchet`, `flam`; written only when set), and the engine plays them in the browser, the app and renders
 alike. Glide and pitch drop bend every tonal voice: a wavetable, a pluck, a sung vowel, a resonator. Example:
 `examples/beatscript/trap-expression.beatscript`.
+
+### Knobs and laps: `knob` and `next`
+
+```text
+knob cutoff = 460 in 90..3400 exp      # a number of the program a host may turn
+knob lap = 0 in 0..9999
+deck B: bass jam([1 1 1 3 4 5 7], 0.74, lap) inst=acid-bass cutoff=cutoff
+next lap=+1                            # after the last bar: the same program with lap one more
+```
+
+- **`knob NAME = N in LO..HI [exp]`**, outside every section, is a `let` of one number that says how far it may go and that the
+  canonical text keeps by name. The name stands wherever arithmetic does (`cutoff=cutoff`, `tempo 126 + song % 15`,
+  `when lap == 0`); where only a written number may stand it is an error. **Turning a knob is changing that number**: the program
+  with the knob elsewhere is another program with a CID of its own, and nothing about it is kept outside the text. A host that turns
+  one while it plays lands the new text on the next bar line, as any edit, and moves at once what the engine can move inside a bar
+  (the acid voice's `cutoff=`, `res=`, `env=`, `accent=`, `drive=`, `tone=`). `exp`: equal turns are equal ratios.
+- **`next NAME=+N`** or **`next NAME=~`** says what comes after the last bar: the same program with that knob N on (round to `LO` past
+  `HI`), or drawn from a hash of where it is. It needs a section or an `arrange`, and does not go with `loop`. A render plays the one
+  lap the text is.
+- **The filter over many bars**: `do acid deck=B sweep=lfo sine 16 bars depth=0.45` moves the acid voice's filter by octaves on top of
+  every note's cutoff (-4 to 4, with a ramp or an lfo), until another line sets it.
+- **`open`** in a hi-hat's steps is the open hat and **`crash`** a crash cymbal, on any drum part (`hihat [~ ~ open ~]*4`). Only
+  `kit=drums-606` has a crash of its own: another kit plays its open hat there, and `check` says so.
+
+A program with knobs and a `next` is a **box**: endless, seeded, with its controls in its text. The long note, with a whole one:
+`docs/beatscript/ext-box.md`. Example: `examples/beatscript/box-acid.beatscript`.
 
 ### Arrange mutations
 

@@ -231,6 +231,46 @@ impl Run {
         ])
     }
 
+    /// Turn knobs the program declares (`knob cutoff = 460 in 90..3400`): `{"cutoff": 900}`. It is an edit of those numbers, staged
+    /// for the next bar as any edit is, and `commands` is what makes it heard at once, to be applied like a `service` pass's.
+    /// The answer is `eval`'s with `commands` added; an error (no such knob, nothing plays) is `ok: false` and `error`.
+    pub fn turn(&mut self, to: &[(&str, f64)]) -> JsonValue {
+        self.host.out.clear();
+        let turned = self.live.turn(&mut self.host, to, &web_env().env());
+        let commands = self.take_commands();
+        match turned {
+            Ok(ev) => {
+                let text = ev.canonical.clone().unwrap_or_default();
+                let mut j = self.eval_answer(&ev, &text);
+                if let JsonValue::Object(o) = &mut j {
+                    o.set("commands", commands);
+                }
+                j
+            }
+            Err(e) => obj([("ok", false.into()), ("error", e.into()), ("commands", commands)]),
+        }
+    }
+
+    /// The knobs of `text`, for a face to draw: `[{name, value, lo, hi, exp, position}]` (`position` 0..1 along the dial).
+    pub fn knobs(text: &str) -> JsonValue {
+        let c = djlive::compile::check_with(text, &web_env().env());
+        let list = c.compiled.map(|c| c.knobs).unwrap_or_default();
+        JsonValue::Array(
+            list.iter()
+                .map(|k| {
+                    obj([
+                        ("name", k.name.clone().into()),
+                        ("value", JsonValue::Number(k.value)),
+                        ("lo", JsonValue::Number(k.lo)),
+                        ("hi", JsonValue::Number(k.hi)),
+                        ("exp", k.exp.into()),
+                        ("position", JsonValue::Number(k.position())),
+                    ])
+                })
+                .collect(),
+        )
+    }
+
     /// End the program, first putting back what its lines still hold changed (a muted strip, a filter):
     /// the decks play on. The commands that does.
     pub fn stop(&mut self) -> JsonValue {
@@ -252,6 +292,10 @@ impl Run {
             }
         }
         self.host.out.clear();
+        // a program with a `next`: the lap after this one is read against the web's own tables, bars before it is due
+        if let Some(text) = self.live.lap_due() {
+            self.live.prepare_lap(text, &web_env().env());
+        }
         self.live.service(&mut self.host);
         self.take_commands()
     }
@@ -290,6 +334,17 @@ impl Run {
 
     pub fn eval_str(&mut self, text: &str) -> String {
         self.eval(text).js_stringified()
+    }
+
+    /// [`turn`](Self::turn) from a JSON object of names and numbers.
+    pub fn turn_str(&mut self, knobs_json: &str) -> Result<String, String> {
+        let v = JsonValue::parse(knobs_json).map_err(|e| format!("the knobs do not read as JSON: {e:?}"))?;
+        let o = v.as_object().ok_or("the knobs are an object of names and numbers")?;
+        let mut to = Vec::new();
+        for (k, x) in o.iter() {
+            to.push((k.as_ref(), x.as_f64().filter(|x| x.is_finite()).ok_or_else(|| format!("`{k}` is not a number"))?));
+        }
+        Ok(self.turn(&to).js_stringified())
     }
 
     pub fn stop_str(&mut self) -> String {

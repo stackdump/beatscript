@@ -69,10 +69,34 @@ pub fn trick_params(p: &JsonValue) -> Option<JsonValue> {
     Some(JsonValue::Object(o))
 }
 
+/// `do acid ...`, and a program's knob turned while its 303 plays: the engine's `acid` live op, with only what that op reads
+/// (engine-calls.js `acid`). None when it turns nothing, or names a deck that is not A or B.
+pub fn acid_params(p: &JsonValue) -> Option<JsonValue> {
+    let deck = text(p, "deck").map_or_else(|| "A".to_string(), |d| d.trim().to_uppercase());
+    if !matches!(deck.as_str(), "A" | "B") || text(p, "action").is_some_and(|a| a != "set") {
+        return None;
+    }
+    let mut o = JsonObject::new();
+    for k in ["cutoff", "res", "env", "accent", "drive", "tone", "sweep"] {
+        if let Some(v) = num(p, k).filter(|v| v.is_finite()) {
+            o.set(k, JsonValue::Number(v));
+        }
+    }
+    if o.is_empty() {
+        return None;
+    }
+    o.set("deck", JsonValue::str(deck));
+    if let Some(part) = text(p, "part") {
+        o.set("part", JsonValue::str(part));
+    }
+    Some(JsonValue::Object(o))
+}
+
 /// Whether `noun action` is a desk call [`play`] carries out.
 pub fn is_desk_call(noun: &str, p: &JsonValue) -> bool {
     match (noun, text(p, "action")) {
         ("trick", _) => trick_params(p).is_some(),
+        ("acid", _) => acid_params(p).is_some(),
         ("deck", Some("seek" | "stem_level" | "pitch" | "pitch_range")) | ("key", Some("lock" | "tempo")) => true,
         _ => false,
     }
@@ -86,6 +110,10 @@ pub fn play(e: &mut Engine, noun: &str, p: &JsonValue) -> Result<Option<String>,
     if noun == "trick" {
         let q = trick_params(p).ok_or_else(|| format!("{at}: not a trick the engine plays"))?;
         return e.apply_live_op("trick", &q).map(|()| None).map_err(|w| format!("{at}: {w}"));
+    }
+    if noun == "acid" {
+        let q = acid_params(p).ok_or_else(|| "acid: a deck (A or B) and a knob to turn: cutoff, res, env, accent, drive, tone or sweep".to_string())?;
+        return e.apply_live_op("acid", &q).map(|()| None);
     }
     let deck = text(p, "deck").map_or_else(|| e.focus.clone(), str::to_uppercase);
     let (sample, net) = match e.deck(&deck) {

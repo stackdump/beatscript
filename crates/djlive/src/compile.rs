@@ -2091,7 +2091,7 @@ impl<'a> Compiler<'a> {
                     match out.last_mut().filter(|_| r.part.right) {
                         Some(owner) => {
                             // a sampled voice plays on the sampler, which sits in the middle: both copies are heard there
-                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:") && !crate::seed::KITS.contains(&k)) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
+                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:") && !crate::seed::KITS.contains(&k) && k != pattern::CRASH_KIT) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
                             if sampled {
                                 let what = owner.kit.as_deref().map(|k| format!("kit={k}")).or_else(|| owner.sound.as_deref().map(|s| format!("sound={s}"))).unwrap_or_default();
                                 self.diags.push(
@@ -2140,6 +2140,17 @@ impl<'a> Compiler<'a> {
                         named.push((&r.part.role, w, k.strip_prefix("synth:").unwrap_or(k)));
                     }
                 }
+            }
+        }
+        // `crash` is a crash only on the kit that has one
+        let kit = named.last().map(|(_, _, k)| *k);
+        if kit != Some(pattern::CRASH_KIT) {
+            let drum = |r: &&RawPart| matches!(r.part.role.text.as_str(), "kick" | "snare" | "hihat" | "clap");
+            if let Some(at) = parts.iter().filter(drum).find_map(|r| pattern::finds_word(&r.part.pattern, "crash")) {
+                self.diags.push(
+                    Diagnostic::warning(at, format!("{} has no crash of its own: `crash` plays its open hat", kit.map_or_else(|| "the deck's own kit".to_string(), |k| format!("`{k}`"))))
+                        .help(format!("`kit={}` has one", pattern::CRASH_KIT)),
+                );
             }
         }
         let Some(&(_, _, heard)) = named.last() else { return };

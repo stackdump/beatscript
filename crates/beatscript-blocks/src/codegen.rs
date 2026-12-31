@@ -163,6 +163,10 @@ pub const COVERAGE: &[(&str, Class)] = &[
     ("sexpr", Class::Field),
     ("end", Class::Piece("End")),
     ("loop", Class::Piece("Loop")),
+    // a program's own knobs, and what comes after its last bar: grey pieces that keep their text
+    ("knob", Class::Raw),
+    ("next", Class::Raw),
+    ("signed", Class::Field),
     // arrange mutations: a C-block whose body is lines of section names and `~`/`@` mutation lines, its tail a foot
     ("arrange_block", Class::Piece("ArrangeBlock")),
     ("arr_gap", Class::Piece("ArrLine")),

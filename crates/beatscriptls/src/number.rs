@@ -563,6 +563,8 @@ fn classify(a: &Analysis, i: usize, reg: &dyn Registry) -> (Limit, String) {
             ("markov", _) if !matches!(toks.get(c + 2).map(|t| &t.tok), Some(Tok::Num { .. })) && argi == 1 => Some("density"),
             ("markov", 0) => Some("density"),
             ("markov", 2) => Some("seed"),
+            ("jam", 1) => Some("density"),
+            ("jam", 2) => Some("seed"),
             ("maybe", 1) => Some("chance"),
             ("maybe" | "degrade" | "humanize" | "vary", 2) => Some("seed"),
             ("vary", 1) => Some("share"),
