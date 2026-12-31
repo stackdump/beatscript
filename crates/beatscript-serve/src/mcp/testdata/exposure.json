@@ -14,6 +14,7 @@
     "ext-ports.md": "the language (typed ports, wire): check compiles it",
     "ext-render.md": "the offline render's control lines: render's own description says what it plays",
     "ext-say.md": "the language (sample NAME from say): check compiles it and warns that spoken samples are local only; no tool makes or plays one (tests/local_speech.rs)",
+    "listener-eq.md": "a listener's setting in the players (the editor, /radio, the Android app), kept on the device: it is outside every program and render, so no tool reads or sets it",
     "mcp.md": "the reference of the tools themselves: every row's `say` is looked for there too",
     "ext-scale.md": "the language (scale degrees, Roman numerals): check compiles it",
     "ext-shape.md": "the language (shapes, lfo): check compiles it",
