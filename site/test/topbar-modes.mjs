@@ -1,11 +1,9 @@
 #!/usr/bin/env node
-// topbar-modes.mjs: the mode tabs (generate in the bar, radio in the menu) are one group with one active tab, in every order.
+// topbar-modes.mjs: generate, the bar's one mode tab, is active while its panel is open, in every order.
 //   node site/test/topbar-modes.mjs
 // Headless Chrome against mock-server.mjs. Checks, at 1280 and at 390 (touch): there is no compose tab (it is generate's
 // Advanced); opening generate, then a panel from the menu (marks), then generate again leaves generate active only while it is
-// open; radio never shows as active beside an open panel; leaving for /radio closes
-// the drawer; a page restored by the back button (pageshow, persisted) shows no stale tab; the deep link /radio has exactly
-// one current page in its nav; and the group holds after playback starts.
+// open; a page restored by the back button (pageshow, persisted) shows no stale tab; and it holds after playback starts.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -30,7 +28,7 @@ const active = () => page.eval('window.__btw.app.activeModes()');
 const click = (id) => page.eval(`document.getElementById(${JSON.stringify(id)}).click(); true`);
 const drawerOpen = () => page.eval('!document.getElementById("drawer").hidden');
 // the tab's look: a tab that is not active has the plain button's colours (the CSS keys on aria-expanded / aria-current)
-const looks = () => page.eval(`['btn-generate','lnk-radio'].map((id) => { const e = document.getElementById(id); const a = e.getAttribute('aria-expanded') === 'true' || e.getAttribute('aria-current') === 'page'; return [id, a, getComputedStyle(e).borderTopColor]; })`);
+const looks = () => page.eval(`['btn-generate','btn-menu'].map((id) => { const e = document.getElementById(id); const a = e.getAttribute('aria-expanded') === 'true' || e.getAttribute('aria-current') === 'page'; return [id, a, getComputedStyle(e).borderTopColor]; })`);
 
 async function suite(label, width, height, touch) {
   await page.cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: touch });
@@ -49,13 +47,8 @@ async function suite(label, width, height, touch) {
   await show('btn-generate'); await click('btn-generate'); await sleep(300);
   check(`${label}: and generate replaces it`, JSON.stringify(await active()) === '["btn-generate"]', JSON.stringify(await active()));
   const lk = await looks();
-  const gen = lk.find((x) => x[0] === 'btn-generate'), rad = lk.find((x) => x[0] === 'lnk-radio');
-  check(`${label}: the active tab looks active and radio looks idle`, gen[1] && !rad[1] && gen[2] !== rad[2], JSON.stringify(lk));
-  // leaving for radio: the click closes the drawer first (navigation itself is stopped here so the page stays to be read)
-  await page.eval(`window.__nav = []; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a#lnk-radio'); if (a) { window.__nav.push(a.getAttribute('href')); e.preventDefault(); } }, true); true`);
-  await show('lnk-radio'); await click('lnk-radio'); await sleep(300);
-  check(`${label}: choosing radio leaves no panel active behind it`, (await active()).length === 0 && !(await drawerOpen()), JSON.stringify(await active()));
-  check(`${label}: radio is a link to /radio`, JSON.stringify(await page.eval('window.__nav')) === '["/radio"]');
+  const gen = lk.find((x) => x[0] === 'btn-generate'), idle = lk.find((x) => x[0] === 'btn-menu');
+  check(`${label}: the active tab looks active, and the menu button idle`, gen[1] && !idle[1] && gen[2] !== idle[2], JSON.stringify(lk));
   // the back button restores the page from the cache (persisted pageshow): no stale tab
   await show('btn-generate'); await click('btn-generate'); await sleep(200);
   await page.eval(`window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); true`);

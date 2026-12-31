@@ -3596,10 +3596,10 @@ test('transport: the source is behind a gear (auto, engine, stream, render), not
     }
   });
 
-  test('radio: the share URL /radio?s=<text or CID>&n=N goes round', () => {
+  test('radio: the share URL /boxes/radio/?s=<text or CID>&n=N goes round', () => {
     const st = tuned(sm.DEFAULT_STATION, 12);
     const u = sm.shareUrl(st);
-    assert.match(u, /^\/radio\?s=[^&]+&n=12$/);
+    assert.match(u, /^\/boxes\/radio\/\?s=[^&]+&n=12$/);
     const back = sm.parseShare(new URL(u, 'http://127.0.0.1').search);
     assert.equal(back.text, st.text, 'the text, newlines, `#!`, `+`, `~` and all');
     assert.equal(back.n, 12);
@@ -3607,8 +3607,8 @@ test('transport: the source is behind a gear (auto, engine, stream, render), not
     const tricky = { ...st, text: '#! name: a+b & c=d # e\nstation {\n  from gen@2 techno seed=1\n  next seed=+2\n}\n', n: 0 };
     assert.equal(sm.parseShare(new URL(sm.shareUrl(tricky), 'http://x').search).text, tricky.text);
     const byCid = sm.shareUrl(st, { byCid: true });
-    assert.equal(byCid, `/radio?s=${st.cid}&n=12`);
-    assert.deepEqual(sm.parseShare(byCid.slice('/radio'.length)), { cid: st.cid, n: 12 });
+    assert.equal(byCid, `/boxes/radio/?s=${st.cid}&n=12`);
+    assert.deepEqual(sm.parseShare(byCid.slice('/boxes/radio/'.length)), { cid: st.cid, n: 12 });
     assert.deepEqual(sm.parseShare('?n=-4'), { n: 0 }, 'no station: the page plays its default');
     assert.deepEqual(sm.parseShare('s=&n=x'), { n: 0 });
     assert.equal(sm.parseShare(new URLSearchParams({ s: 'x'.repeat(40000), n: '1' })).text, undefined, 'a text past the bound is not taken');
@@ -4843,10 +4843,10 @@ test('blocks-model: on a phone the starting camera puts the program just right o
 
 test('fit: the bar\'s tools that do not fit go to the menu, share before generate; enough to free the excess', async () => {
   const { dropOrder, countToDrop, TOOL_PRIORITY, BAR_STEPS } = await J('fit.js');
-  const ids = ['btn-generate', 'btn-share'];
-  assert.deepEqual(dropOrder(ids), ['btn-share', 'btn-generate'], 'generate stays longest');
+  const ids = ['lnk-boxes', 'btn-generate', 'btn-share'];
+  assert.deepEqual(dropOrder(ids), ['lnk-boxes', 'btn-share', 'btn-generate'], 'generate stays longest');
   // the menu's own tools never leave it, so they have no priority; fmt is not in the bar (the code editor has it)
-  for (const id of ['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-mcp', 'btn-phone', 'btn-beta', 'lnk-docs', 'lnk-grammar', 'lnk-boxes', 'lnk-radio', 'btn-fmt', 'btn-compose']) assert.equal(TOOL_PRIORITY[id], undefined, id);
+  for (const id of ['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-mcp', 'btn-phone', 'btn-beta', 'lnk-docs', 'lnk-grammar', 'lnk-likstatik', 'btn-fmt', 'btn-compose']) assert.equal(TOOL_PRIORITY[id], undefined, id);
   assert.ok(ids.every((id) => TOOL_PRIORITY[id] > 0));
   // of equals, the one further right leaves first
   assert.deepEqual(dropOrder(['a', 'b', 'c'], { a: 1, b: 1, c: 2 }), ['b', 'a', 'c']);
@@ -4863,15 +4863,31 @@ test('fit: the bar\'s tools that do not fit go to the menu, share before generat
   assert.deepEqual(BAR_STEPS, ['fit-legal', 'fit-hint', 'fit-status', 'fit-meta'], 'the sound source is behind the gear: no step for it');
 });
 
+test('the bars: Likstatik\'s icon is one drawing on every page, with a name, and the boxes beside it', () => {
+  const svg = fs.readFileSync(path.join(web, 'boxes', 'icons', 'likstatik.svg'), 'utf8').trim();
+  assert.ok(svg.length < 1200 && !/style=|<style|<script/.test(svg), 'small, and nothing the policy refuses');
+  for (const p of ['index.html', 'privacy/index.html', 'delete-account/index.html', 'confirm-email/index.html', 'link-key/index.html']) {
+    const html = fs.readFileSync(path.join(web, p), 'utf8');
+    const top = html.slice(html.indexOf('<header class="top"'), html.indexOf('</header>'));
+    const tag = /<a class="lk"[^>]*>/.exec(top)[0];
+    assert.ok(top.includes(`${tag}${svg}</a>`), `${p}: the drawing is boxes/icons/likstatik.svg`);
+    assert.match(tag, /href="\/boxes\/likstatik\/".*aria-label="Likstatik, a music box/, p);
+    assert.match(top, /href="\/boxes\/"[^>]*>(?:.*>)?music boxes</, p);
+    assert.doesNotMatch(html, /href="\/radio"/, p);
+    // the text in the editor is not saved until it plays: from there the boxes open beside it
+    assert.equal(/target="_blank" rel="noopener"/.test(tag), p === 'index.html', p);
+  }
+});
+
 test('toolbar: the bar is the examples, generate, share and the menu; the menu holds the rest in groups; no compose', () => {
   const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
   const top = html.slice(html.indexOf('<header class="top"'), html.indexOf('</header>'));
   const bar = top.slice(top.indexOf('id="tools"'), top.indexOf('id="btn-menu"'));
   const menu = top.slice(top.indexOf('id="tools-more"'));
   const ids = (s) => [...s.matchAll(/<(?:button|a)\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids(bar), ['btn-generate', 'btn-share']);
+  assert.deepEqual(ids(bar), ['lnk-boxes', 'btn-generate', 'btn-share']);
   assert.ok(top.indexOf('id="examples"') < top.indexOf('id="tools"'), 'the examples picker first');
-  assert.deepEqual(ids(menu), ['btn-fmt-m', 'btn-open', 'btn-export', 'btn-audio', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-boxes', 'lnk-radio', 'btn-mcp']);
+  assert.deepEqual(ids(menu), ['btn-fmt-m', 'btn-open', 'btn-export', 'btn-audio', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'btn-mcp']);
   assert.match(menu, /^id="tools-more">\s*<div class="tm-group tm-bar" id="tools-moved"><\/div>/, 'the bar\'s tools that do not fit go to the menu\'s top');
   assert.doesNotMatch(html, /btn-compose|>compose</);
   // the docs: Start here and the cheat sheet (the id stays #lnk-docs: deploy/live-checks.sh greps it)
@@ -5317,17 +5333,14 @@ test('the side panel\'s width: within its bounds and the window\'s room, the def
   assert.equal(ds.drawerKey('a', 400, 1440), null);
 });
 
-test('top-bar modes: generate and radio are one group with one active tab (compose is generate\'s Advanced)', async () => {
+test('top-bar modes: generate is active while its panel is open (compose is generate\'s Advanced)', async () => {
   const md = await J('modes-model.js');
-  assert.deepEqual(md.MODE_TABS, { generate: 'btn-generate', radio: 'lnk-radio' });
-  assert.equal(md.activeMode(null, '/'), null);
-  assert.equal(md.activeMode('generate', '/'), 'generate');
-  assert.equal(md.activeMode('compose', '/'), null, 'there is no compose panel');
-  assert.equal(md.activeMode(null, '/radio'), 'radio', 'the radio page is the radio mode');
-  assert.equal(md.activeMode(null, '/radio/'), 'radio');
-  assert.equal(md.activeMode('share', '/'), null, 'a popover (share, open) is not a mode');
-  assert.equal(md.activeMode('generate', '/radio'), 'generate', 'an open panel is the active one; never two');
-  for (const mode of [null, 'generate', 'radio']) {
+  assert.deepEqual(md.MODE_TABS, { generate: 'btn-generate' });
+  assert.equal(md.activeMode(null), null);
+  assert.equal(md.activeMode('generate'), 'generate');
+  assert.equal(md.activeMode('compose'), null, 'there is no compose panel');
+  assert.equal(md.activeMode('share'), null, 'a popover (share, open) is not a mode');
+  for (const mode of [null, 'generate']) {
     const on = Object.values(md.modeStates(mode)).filter(Boolean).length;
     assert.equal(on, mode ? 1 : 0, `at most one tab is active (${mode})`);
   }

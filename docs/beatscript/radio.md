@@ -35,7 +35,7 @@ station {
 
 - **A station program holds the `station { }` block, `tempo`, `key` and comments, nothing else**, as a set holds its `set`
   block. A deck line, a `section`, an `arrange` or a `set` beside it is an error that says so.
-- **The radio always starts on the latest generator.** The station `/radio`, `<beatscript-radio>` and an embed open on is this one,
+- **The radio always starts on the latest generator.** The station the owl, `<beatscript-radio>` and an embed open on is this one,
   its `gen@V` from one constant (`generate::GENERATOR_VERSION`; today `gen@8`). The version is written into the
   station's text, so a station you keep or share plays the same tracks when a later generator comes; a station that says
   `gen@2`, like the example at the end of this page, stays on it.
@@ -251,14 +251,14 @@ The answer has this shape (the numbers and CIDs here stand in for real ones):
 - **`diagnostics`**: the station program's errors and warnings, each with its `severity`, `message`, `line` and `col`.
 - An error answer is `{"ok": false, "error": "...", "diagnostics": [...]}`.
 
-## The `/radio` page
+## The owl
 
-The page has two addresses, with the same query on both: https://beatscript.app/radio, and https://beatscript.app/boxes/radio/, the radio on
-the shelf of [music boxes](https://beatscript.app/boxes/), which can be installed as an app. It is an owl, and the owl is all of it:
+A person listens to stations on the owl, https://beatscript.app/boxes/radio/, one of the [music boxes](https://beatscript.app/boxes/), which can
+be installed as an app. https://beatscript.app/radio, its address until 2026-12-31, redirects there with the query and the fragment, so old links work:
 
 | part of the owl | what it does |
 |---|---|
-| the beak | starts the radio, and then goes on to what is next; held, it keeps the genre (the left eye is locked), and held again it lets go |
+| the beak | starts it, and then goes on to what is next; held, it keeps the genre (the left eye is locked), and held again it lets go |
 | the sign on its chest | shows the genre, the track, the tempo and the key; pressed, it opens **every genre** |
 | the left eye | the genre, as a dial |
 | the right eye | the tempo |
@@ -280,7 +280,7 @@ page by itself. A pick keeps the station's tempo and key.
 **The other knobs** (seed, step, forms, key, length) are in the station's text: a link that says them plays them, and the editor and the MCP
 `station` tool turn them.
 
-**The queue.** What was queued plays first: by MCP's `queue` tool, by the editor's Up next, or by a link (`/radio?queue=<cid>,<cid>`). The **?**
+**The queue.** What was queued plays first: by MCP's `queue` tool, by the editor's Up next, or by a link (`/boxes/radio/?queue=<cid>,<cid>`). The **?**
 panel lists it and can clear it.
 
 A station track is titled by its genre and the name the generator gives its seed, `Techno · Solar Colimit` (the answer's `name`;
@@ -310,7 +310,7 @@ The player package, `@stackdump/beatscript-player` from 0.4.0 (`site/player`), h
 - **No server.** A station's tracks are deterministic from its text, so the element computes them in the page with the
   engine's own station answer (the wasm's `beatscript_station`, the function behind `POST /api/station`). Nothing is fetched
   from beatscript.app; its links there are plain links. It stores nothing: no cookies, no localStorage.
-- **What it is**: a player for a station, on the `/radio` page's models (`station-model.js` for the knobs, the answer and the play
+- **What it is**: a player for a station, on the owl's models (`station-model.js` for the knobs, the answer and the play
   order, `handoff-model.js` for what is next and its CC0 bridges, `playlist-model.js` and `queue-model.js` for the rows and the
   presence pause, `driver.js`): a transport, now playing, the section and bar, the tempo and key, a level meter, the playlist
   of the station's next tracks (and the segue after the one playing) with each row's status, and the peek drawer. It has no
@@ -318,7 +318,7 @@ The player package, `@stackdump/beatscript-player` from 0.4.0 (`site/player`), h
 - **Never dead air, and no gap.** The next item is compiled while the current one plays and primed on an engine of its own:
   its nets installed, its decks held. Half a beat before the current item's last bar line (or at once, on Next) the held
   decks are let go, and the outgoing engine fades out over 120 ms under the incoming one. When the next item is not ready
-  in time, the bridge plays, as on `/radio`. `site/test/player-radio.mjs` measures it: across every track change, no
+  in time, the bridge plays, as on the owl. `site/test/player-radio.mjs` measures it: across every track change, no
   silence on the element's output longer than one 1024-frame buffer.
 - **Attributes**: `station` (the text, or its CID with the text in a child `<script type="text/beatscript">`), `cid` (the CID the
   text must have), the knobs `genre`, `seed`, `step`, `forms`, `tempo`, `key` and `length` (each a retune before it plays),

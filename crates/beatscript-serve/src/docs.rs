@@ -674,6 +674,12 @@ fn inline(evs: &[Event], out: &mut String) {
 
 // ---------- the page shell (html.go's template) ----------
 
+/// The bar's way to the music boxes, the same on every page with a bar: Likstatik's icon, then the shelf.
+pub fn boxes_links() -> String {
+    const ICON: &str = include_str!("../../../site/web/boxes/icons/likstatik.svg");
+    format!("<a class=\"lk\" href=\"/boxes/likstatik/\" aria-label=\"Likstatik, a music box\" title=\"Likstatik: press the tongue\">{}</a><a class=\"lk-all\" href=\"/boxes/\">music boxes</a>", ICON.trim_end())
+}
+
 fn shell(title: &str, blurb: &str, canonical: &str, raw: &str, slug: &str, nav: &[&Page], toc: &[(u8, String, String)], body: &str) -> String {
     let mut s = String::new();
     s.push_str("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"theme-color\" content=\"#16213e\">\n<meta name=\"color-scheme\" content=\"dark\">\n");
@@ -686,7 +692,9 @@ fn shell(title: &str, blurb: &str, canonical: &str, raw: &str, slug: &str, nav: 
     for p in nav {
         s.push_str(&format!("<a href=\"/docs/{}\"{}>{}</a>\n    ", p.slug, if p.slug == slug { " aria-current=\"page\"" } else { "" }, tmpl(p.title)));
     }
-    s.push_str("\n  </nav>\n  <span class=\"spacer\"></span>\n  <a class=\"tb\" href=\"/\" title=\"Back to the editor\"><span class=\"gl-ic\" aria-hidden=\"true\">←</span><span class=\"lbl\">Editor</span></a>\n</header>\n<div class=\"layout\">\n");
+    s.push_str("\n  </nav>\n  <span class=\"spacer\"></span>\n  ");
+    s.push_str(&boxes_links());
+    s.push_str("\n  <a class=\"tb\" href=\"/\" title=\"Back to the editor\"><span class=\"gl-ic\" aria-hidden=\"true\">←</span><span class=\"lbl\">Editor</span></a>\n</header>\n<div class=\"layout\">\n");
     if !toc.is_empty() {
         s.push_str("<nav class=\"toc\" aria-label=\"On this page\"><p class=\"toc-title\">On this page</p>\n<ul>\n");
         for (l, id, t) in toc {
@@ -1128,7 +1136,7 @@ impl Docs {
         b.push_str(&format!("- [Forms]({p}{FORMS_PATH}.md): arrange shapes from classical music: quodlibet (themes take turns and cross-morph), passacaglia (a fixed ground under cumulative variations), canon (a theme chasing its own copy), rondo (a refrain returning mutated), fugue (a subject re-entering transposed), theme and variations (one source, a transform a section); each a template built from public-domain themes, `arrange from template(quodlibet, @psalm42_deep_calleth)` ([page]({p}{FORMS_PATH}))\n"));
         b.push_str(&format!("- [Albums]({p}{ALBUM_PATH}.md): `album \"TITLE\" by \"ARTIST\" {{ note \"...\"  play <cid> \"a note\" }}` is a set with a head, played in order (no gap); title, artist and notes are in its CID, so an edited note is a new version; `check` gives its `album` object, each track's provenance marked derived, record, claim or unknown; it is public only when every track is a public Creative Commons program, and its page at /p/<cid> is a schema.org MusicAlbum ([page]({p}{ALBUM_PATH}))\n"));
         b.push_str(&format!("- [Radio: stations]({p}{RADIO_PATH}.md): a station is one small program (`station {{ from gen@{latest} techno seed=42; next seed=~; forms seeded passacaglia }}`) naming an endless, deterministic run of tracks: position N is always the same track (the same CID), the walk steps the seed (`seed=+N` counts on, `seed=~` draws from the CID of the track before), the forms take turns, and the segue from N to N+1 is the cross form of their seeds; a listener turns knobs (genre, seed, step, forms, tempo, key, length) and keeps N; the MCP `station` tool and POST {p}/api/station answer it ([page]({p}{RADIO_PATH}))\n", latest = beatscript_api::generate::GENERATOR_VERSION));
-        b.push_str(&format!("- [Music boxes]({p}/boxes/): pages for a person to listen with, not for writing programs: the radio ({p}/boxes/radio/, the same page as {p}/radio, with the same query) five boxes that each play one genre without end in the browser (acid, tropical, deep, dnb, bossa) and an old TV that plays twenty-minute episodes (likstatik); they do not read or write BeatScript programs; any page can hold one with `<script type=\"module\" src=\"{p}/js/box.js\"></script>` and `<beatscript-box name=\"acid\"></beatscript-box>` ([how]({p}/boxes/embed/), [attributes]({p}{EMBED_PATH}.md))\n"));
+        b.push_str(&format!("- [Music boxes]({p}/boxes/): pages for a person to listen with, not for writing programs: the Owl ({p}/boxes/radio/, which plays stations in every genre; {p}/radio redirects to it with its query), five boxes that each play one genre without end in the browser (acid, tropical, deep, dnb, bossa) and an old TV that plays twenty-minute episodes (likstatik); they do not read or write BeatScript programs; any page can hold one with `<script type=\"module\" src=\"{p}/js/box.js\"></script>` and `<beatscript-box name=\"acid\"></beatscript-box>` ([how]({p}/boxes/embed/), [attributes]({p}{EMBED_PATH}.md))\n"));
         b.push_str(&format!("- [Vocal flips]({p}{FLIP_PATH}.md): a beat made around a vocal the user provides (their stems by content address, private; or typed lyrics on the formant voice, CC0) with the MCP `flip` tool or `beatscript flip`: the beat in the vocal's key and tempo, a half- or double-time grid, a club edit's lift or a 0.8x screw with the key shift computed, the phrases from `beatscript phrases`, phrase-end delay throws, stutters, washes and tape stops; how to choose the vocal and the style, the Camelot wheel (an adjacent key still rubs under a vocal), key lock or varispeed, hygiene and licensing ([page]({p}{FLIP_PATH}))\n"));
         b.push_str(&format!("- [The auto master]({p}{AUTO_PATH}.md): every program that sets no master of its own is finished by the engine (near -14 LUFS, the low end mono, peaks under -1 dBTP), with the same text and CID; `master: auto GENRE`, `master: auto off`, a master of your own, stems, radio, and the balance targets by genre ([page]({p}{AUTO_PATH}))\n"));
         b.push_str(&format!("- [Polish a mix]({p}{POLISH_PATH}.md): the loop for polishing a mix with the MCP `listen` tool: check, listen, change one line, listen again with `compare` (the previous version's CID or text: deltas, and the warnings fixed and introduced); what it measures per part and on the master (bands, centroid, width, correlation, crest; true peak, PLR, short-term max, loudness range), clashes between parts, delivery `targets` (streaming -14 LUFS / -1 dBTP, apple, broadcast, club), the order of fixes (not heard, clipping, clashes, balance, loudness, width) and the lines that make each one (`level`, `vel=`, `mix {{ B eq low -6 }}`, `duck B under A.kick 6db`, `filter hp`, `drive`), and what the language cannot do yet ([page]({p}{POLISH_PATH}))\n"));
@@ -1661,7 +1669,7 @@ mod tests {
         ] {
             assert!(read(file).contains(label), "{file} no longer has {label}: say the page's control as the editor does");
         }
-        for said in ["**Play**", "**See the code**", "**Another one**", "**hide code**", "**generate**", "**Generate & play**", "**examples**", "**Tracks**", "**Learn the language**", "**Ctrl+Enter**", "**Radio**"] {
+        for said in ["**Play**", "**See the code**", "**Another one**", "**hide code**", "**generate**", "**Generate & play**", "**examples**", "**Tracks**", "**Learn the language**", "**Ctrl+Enter**", "**Music boxes**"] {
             assert!(START_MD.contains(said), "the page does not say {said}");
         }
         assert!(root.join("site/examples/first-beat.beatscript").is_file(), "the page names first-beat");

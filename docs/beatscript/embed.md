@@ -38,7 +38,7 @@ versioned, the engine crates for a native app, and the language service outside 
 | `source.text` | the program text, at most 64 KiB | | what plays |
 | `source.cid` | a CID | | alone: a program stored on the site, for the site's own forms and the `embed` tool (the elements fetch nothing, so they need the text). With `text`: the CID the text must have (any other text is refused) |
 | `source.set` | 1 to 64 items, each `{text}` or `{cid}`, with an optional `title` | | a set or playlist, played in order |
-| `source.station` | a radio station's name | | position `n` always gives the same track (`/radio`) |
+| `source.station` | a radio station's name | | position `n` always gives the same track |
 | `source.n` | 0 or more | `0` | with `station`: the position to start at |
 | `source.count` | 1 to 64 | `8` | with `station`: how many tracks to queue |
 | `audio` | `live`, `render`, `inline`, `url` | by kind | how it sounds |
@@ -335,7 +335,7 @@ a plain script with no inline styles, so a page with a strict Content Security P
 
 ### Music boxes
 
-A [music box](/boxes/) is not a program: it is a small instrument that plays one genre without end, and the radio is one
+A [music box](/boxes/) is not a program: it is a small instrument that plays one genre without end, and the owl, which plays stations, is one
 of them. One script, then one element for each box:
 
 ```html
@@ -356,7 +356,7 @@ of them. One script, then one element for each box:
 | `roll`, `growl`, `swing`, `pace` | dnb's: 0 to 100, and `pace` 172 to 176 |
 | `breeze`, `warmth`, `spice`, `pace` | bossa's: 0 to 100, and `pace` 120 to 145 |
 | `lick`, `static` | likstatik's, 0 to 100 |
-| `station`, `n` | the radio's station, as `<beatscript-radio>` takes it (its text, at most 2000 characters, or the CID of a stored one), and the position to start at |
+| `station`, `n` | the owl's station, as `<beatscript-radio>` takes it (its text, at most 2000 characters, or the CID of a stored one), and the position to start at |
 
 A value that is not one of these is left out, and a number outside its range goes to the nearest end. Changing an
 attribute loads the box again, so it stops until it is pressed. There is no autoplay attribute. What you write inside the
@@ -502,7 +502,7 @@ page (docs/beatscript/radio.md, "A station on any page"), pinned by its own lock
 - An iframe of the studio: the site frames only `/embed/` and the music boxes' `/boxes/<name>/embed`.
 - A music box from the `embed` tool, or in an embed config: write the element or the iframe above.
 - Knobs and the mixer.
-- A station in the studio, or in an `embed` config: the studio says so and points at /radio; `<beatscript-radio>` (and the `artifact` tool's `station`) plays one. A CID alone in the studio or the player: neither fetches anything, so give the text too.
+- A station in the studio, or in an `embed` config: the studio says so and points at the owl, /boxes/radio/; `<beatscript-radio>` (and the `artifact` tool's `station`) plays one. A CID alone in the studio or the player: neither fetches anything, so give the text too.
 - A set or playlist as one embed on the site (`/embed/set/<id>`). The player plays a set's first item.
 - The `embed` tool's `audio` target with the render inline; it links it by URL. The `artifact` tool carries it inline.
 - The artifact player page with `audio` `render`, `highlight`, `theme` or `compact`.

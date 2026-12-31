@@ -176,7 +176,7 @@ function sync() {
   const bpm = (coming || {}).tempo || s.tempo || (k && k.tempo);
   tempo.set(bpm ? Math.min(TEMPOS - 1, Math.max(0, Math.round((bpm - TEMPO_MIN) / 2))) : 0, TEMPOS, !k);
   const facts = [bpm && `${Math.round(bpm)} bpm`, s.key].filter(Boolean).join(' · ');
-  const name = genreLabel(chosen()) || clip(s.title, 26) || 'Radio';
+  const name = genreLabel(chosen()) || clip(s.title, 26) || 'Owl';
   if (!genre.turning && !tempo.turning) {
     small(held ? `${name} · staying` : name,
       !k ? 'tuning in…' : radio.starting ? 'waking up…' : coming && live ? 'coming in on the bar' : live ? [genreLabel(chosen()) && clip(s.name, 26), facts].filter(Boolean).join(' · ')
@@ -190,7 +190,7 @@ function sync() {
     Shell.state({ live, held, line, kept: `It stays in ${name}. Hold the beak again to let go.` });
     if ('mediaSession' in navigator && globalThis.MediaMetadata) {
       navigator.mediaSession.playbackState = live ? 'playing' : 'none';
-      navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || name, artist: 'BeatScript radio', artwork: [{ src: '/boxes/radio/icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }) : null;
+      navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || name, artist: 'BeatScript Owl', artwork: [{ src: '/boxes/radio/icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }) : null;
     }
   }
   if ($('panel').open) panel();
@@ -239,5 +239,5 @@ Embed.ready({ stop: () => { if (radio.isPlaying() || radio.starting) { radio.sto
 setInterval(sync, 200);
 sync();
 document.addEventListener('visibilitychange', sync);
-// installed from the shelf: its own small worker, for this address only (the same page at /radio has none)
+// installed from the shelf: its own small worker, for this address only (/radio redirects here)
 if (!Embed.on && location.pathname.startsWith('/boxes/radio/') && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/boxes/radio/sw.js', { updateViaCache: 'none' }).catch(() => {});

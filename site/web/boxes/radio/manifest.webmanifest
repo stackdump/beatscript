@@ -1,8 +1,8 @@
 {
   "id": "/boxes/radio/",
-  "name": "BeatScript Radio",
-  "short_name": "Radio",
-  "description": "The wise one: knows every genre. A walnut owl that plays endless radio, made on your device.",
+  "name": "BeatScript Owl",
+  "short_name": "Owl",
+  "description": "The wise one: knows every genre. A walnut owl that plays endless music, made on your device.",
   "lang": "en",
   "start_url": "/boxes/radio/",
   "scope": "/boxes/radio/",

@@ -5,7 +5,7 @@
 const Embed = (() => {
   const $ = (i) => document.getElementById(i);
   const on = document.documentElement.classList.contains("embed");
-  const name = /^\/boxes\/([a-z]+)\//.exec(location.pathname)?.[1] || "radio"; /* the radio is at /radio too */
+  const name = /^\/boxes\/([a-z]+)\//.exec(location.pathname)?.[1] || "radio";
   const query = new URLSearchParams(location.search);
   const TYPE = "beatscript-box";
   let box = {}, seed = "", live = false;

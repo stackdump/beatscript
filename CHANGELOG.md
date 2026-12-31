@@ -3,6 +3,15 @@
 
 ## Unreleased
 
+### Likstatik in the top bar, and the radio is the Owl (2026-12-31)
+- **A small television with its tongue out is in every top bar**: the editor, the home page, the docs, the ontology and the account pages. It opens
+  Likstatik's music box, `/boxes/likstatik/`. Beside it, **music boxes** goes to the shelf; on a narrow editor bar that is the menu's first row.
+  From the editor and the home page both open in a tab of their own, because a program that has not been played is not saved.
+- **There is no separate radio page any more.** The owl on the shelf is the one way in, and it is called Owl. `/radio` redirects to
+  `/boxes/radio/` with the query and the fragment, so old station, queue and shared links work. The Radio links on the home page and in the menu are gone.
+- The language is as it was: `station`, `next`, `gen`, the MCP `station` tool, `<beatscript-radio>` and `<beatscript-box name="radio">`.
+- At 360 px the examples picker gives up 10 px and generate its glyph, so that both stay in the bar beside the icon.
+
 ### Every music box leads to the others (2026-12-31)
 - **A menu button at the top left of every box**, opposite the **?**, opens a panel with all the boxes, this one marked, and links to the shelf and
   to BeatScript. The music goes on while it is open. With no network it says which boxes need one. Embedded boxes do not have it.

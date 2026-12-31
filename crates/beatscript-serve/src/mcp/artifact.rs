@@ -265,7 +265,7 @@ pub struct StationPage {
     pub cid: String,
     pub text: String,
     pub n: u64,
-    /// `<site>/radio?s=<text>&n=<n>`: the station on the site (the text is in the link, so it opens whether or not it is stored).
+    /// `<site>/boxes/radio/?s=<text>&n=<n>`: the station on the site (the text is in the link, so it opens whether or not it is stored).
     pub link: String,
 }
 
@@ -345,7 +345,7 @@ impl Tools {
             None if !name.is_empty() => (name.clone(), "header"),
             None => (format!("{} radio", st["genre"].as_str().unwrap_or("BeatScript")), "default"),
         };
-        let link = format!("{}/radio?s={}&n={n}", self.public, urlencoding(&text));
+        let link = format!("{}/boxes/radio/?s={}&n={n}", self.public, urlencoding(&text));
         let page = StationPage { title: title.clone(), cid: cid.clone(), text: text.clone(), n, link: link.clone() };
         let html = page.html();
         let cdn = PlayerCdn::radio();
@@ -868,7 +868,7 @@ mod tests {
         assert!(attr(&page, "beatscript-radio", "n").is_none(), "position 0 says nothing");
         assert!(page.contains(&format!("<meta name=\"beatscript:station\" content=\"{cid}\">")));
         let link = sum["link"].as_str().unwrap();
-        assert!(link.starts_with(&format!("{}/radio?s=", t.public)) && link.ends_with("&n=0"), "{link}");
+        assert!(link.starts_with(&format!("{}/boxes/radio/?s=", t.public)) && link.ends_with("&n=0"), "{link}");
         assert!(page.contains(&format!("href=\"{}\"", esc(link))));
         assert!(page.contains("spdx.org/licenses/CC0-1.0.html"));
         // the same station, the same page

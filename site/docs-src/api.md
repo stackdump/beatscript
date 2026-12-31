@@ -216,7 +216,7 @@ A session belongs to the user that created it (cookie or token) or is anonymous.
 session owned by the caller. An anonymous tab is reached only by its explicit id, which the page shows in its **MCP** panel (top bar), and the caller
 must still hold a token. This is how `eval`, `load`, `stop` and `get` work.
 
-**Up next.** A session can hold a queue of programs that MCP's `queue` tool writes, and the radio page can clear
+**Up next.** A session can hold a queue of programs that MCP's `queue` tool writes, and the owl (`/boxes/radio/`) can clear
 (`POST /api/session/<id>/queue` `{"action": "add|remove|move|clear", "items": [{"cid"} | {"example"}], "item", "to"}`: an added item is a
 stored program's CID or an example's; `item` is an id from the queue or a CID; `to` is the index a `move` puts it at; about 60 a minute per
 address; the editor only shows it). When the playing program ends, or a looping one has played its length (an item's `bars` or `minutes`,

@@ -363,14 +363,17 @@ async function links(base) {
     const plain = await state();
     // a browser of its own for each: the event streams of the pages before can hold all six of its connections to a plain http server
     const go = async (u) => { await page.close(); page = await open(`${base}${u}`); await page.waitFor(READY, 20000); return state(); };
-    check('links: /radio opens the default station, and its own address is as before', plain.length > 20 && !(await page.eval("location.pathname.startsWith('/boxes')")));
+    check('links: /radio opens the default station, on the owl', plain.length > 20 && (await page.eval('location.pathname')) === '/boxes/radio/', await page.eval('location.href'));
     check('links: /boxes/radio/ is the same', (await go('/boxes/radio/')) === plain);
     const want = JSON.stringify([text.slice(text.indexOf('station')), 7]); // the station's answer leaves its header out
     for (const u of [`/radio?s=${s}&n=7`, `/radio/?s=${s}&n=7`, `/boxes/radio?s=${s}&n=7`, `/boxes/radio/?s=${s}&n=7`]) { const got = await go(u); check(`links: ${u.split('?')[0]}?s=…&n=7`, got === want, got); }
     await page.eval(`${R}.goto(8)`); await sleep(400);
     check('links: stepping keeps the box address', /^\/boxes\/radio\/\?s=.*&n=8$/.test(await page.eval('location.pathname+location.search')));
-    await go(`/radio?s=${s}&n=7`); await page.eval(`${R}.goto(8)`); await sleep(400);
-    check('links: at /radio it keeps /radio', /^\/radio\?s=.*&n=8$/.test(await page.eval('location.pathname+location.search')), await page.eval('location.href'));
+    // behind the site's own worker too, and a fragment stays (this page writes its own address once the station answers: read it before)
+    await page.close(); page = await open(`${base}/`); await page.waitFor("navigator.serviceWorker.getRegistration('/').then((r)=>!!(r&&r.active))", 15000).catch(() => {});
+    await page.eval(`fetch('/radio?n=7').then((r)=>r.redirected&&new URL(r.url).pathname+new URL(r.url).search)`, true).then((at) => check('links: /radio redirects with its query', at === '/boxes/radio/?n=7', at));
+    await page.goto(`${base}/radio?n=7#keep`); await page.waitFor(READY, 20000);
+    check('links: /radio keeps the fragment', /#keep$/.test(await page.eval("performance.getEntriesByType('navigation')[0].name")) || (await page.eval('location.hash')) === '#keep', await page.eval('location.href'));
     check('links: n alone', JSON.parse(await go('/radio?n=5'))[1] === 5);
     const cid = await page.eval("fetch('/api/examples').then((r)=>r.json()).then((l)=>((l.examples||l)[0]||{}).cid)", true);
     for (const at of ['/radio', '/boxes/radio/']) {
@@ -379,8 +382,8 @@ async function links(base) {
       check(`links: ${at}?queue=<cid> queues it`, await page.eval(`((${R}.queue||{}).up_next||[]).some((x)=>x.cid==='${cid}')`));
     }
     await page.goto(`${base}/`); await sleep(1000);
-    const home = await page.eval("['lnk-boxes','lnk-radio'].map((i)=>document.getElementById(i).getAttribute('href')).join()");
-    check('links: the home page links the shelf and the radio', home === '/boxes/,/radio', home);
+    const home = await page.eval("['lnk-boxes','lnk-likstatik'].map((i)=>document.getElementById(i).getAttribute('href')).join()");
+    check('links: the home page links the shelf and Likstatik', home === '/boxes/,/boxes/likstatik/', home);
   } finally { await page.close(); }
 }
 
@@ -390,8 +393,6 @@ async function offline(base, server) {
   try {
     await sleep(1500);
     for (const b of ['', ...MADE.map((x) => `${x}/`), 'radio/']) { await page.goto(`${base}/boxes/${b}`); await page.waitFor(`navigator.serviceWorker.controller&&navigator.serviceWorker.controller.scriptURL.endsWith('/boxes/${b}sw.js')&&navigator.serviceWorker.controller.state==='activated'`, 15000).catch(() => {}); check(`offline: /boxes/${b} is its own worker's`, await page.eval(`!!navigator.serviceWorker.controller&&navigator.serviceWorker.controller.scriptURL.endsWith('/boxes/${b}sw.js')`)); }
-    await page.goto(`${base}/radio`); await sleep(800);
-    check('offline: /radio is not the radio box’s worker’s', await page.eval("!(navigator.serviceWorker.controller&&/boxes/.test(navigator.serviceWorker.controller.scriptURL))"));
     const keys = await page.eval('caches.keys()', true);
     check('offline: one cache each', ['shelf', ...MADE, 'radio'].every((b) => keys.filter((k) => k.startsWith(`box-${b}-`)).length === 1), keys);
     const scopes = await page.eval('navigator.serviceWorker.getRegistrations().then((l)=>l.map((r)=>new URL(r.scope).pathname).sort())', true);

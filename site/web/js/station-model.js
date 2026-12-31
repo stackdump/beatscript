@@ -617,10 +617,10 @@ export function scanRequest(state, opts = {}) {
 
 // ---- the share URL ---------------------------------------------------------------------------------------------------------------
 
-/** `/radio?s=<the station text, or its CID>&n=N`. The text form carries the station; the CID form needs it stored. */
+/** `/boxes/radio/?s=<the station text, or its CID>&n=N`. The text form carries the station; the CID form needs it stored. */
 export function shareUrl(state, { byCid = false } = {}) {
   const s = byCid && state.cid ? state.cid : state.text;
-  return `/radio?s=${encodeURIComponent(s)}&n=${state.n}`;
+  return `/boxes/radio/?s=${encodeURIComponent(s)}&n=${state.n}`;
 }
 
 /** A share URL's query (a string or URLSearchParams) -> {text} | {cid} | {} with n (0 when it is not a whole number). */

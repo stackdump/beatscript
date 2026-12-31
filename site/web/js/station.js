@@ -1,4 +1,4 @@
-// The radio (/radio and /boxes/radio/, site/web/radio/index.html): what plays, and nothing of how it looks. The page is an owl
+// The radio (the owl, /boxes/radio/; /radio redirects there; site/web/radio/index.html): what plays, and nothing of how it looks. The page is an owl
 // (boxes/radio/front.js), which turns this radio's knobs, presses its buttons and shows what it says. A station (a BeatScript
 // program, station-model.js) and the tab's "up next" queue (queue-model.js, DESIGN.md "Up next") play through one transport.
 //
@@ -315,9 +315,7 @@ class Radio {
   }
 
   href() {
-    const url = shareUrl(this.state);
-    // the same page is the radio's box (/boxes/radio/): an address there stays there, inside the installed app
-    return `${location.pathname.startsWith('/boxes/radio') ? url.replace(/^\/radio/, '/boxes/radio/') : url}${this.mock ? '&mock=1' : ''}`;
+    return `${shareUrl(this.state)}${this.mock ? '&mock=1' : ''}`;
   }
 
   // ---- what plays next (handoff-model's provider) -------------------------------------------------------------------------

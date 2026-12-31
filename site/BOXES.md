@@ -6,7 +6,7 @@ does not end. Five play one genre each with an engine of their own, Likstatik pl
 | Address | What it is | Where |
 |---|---|---|
 | `/boxes/` | the shelf | `web/boxes/index.html`, `shelf.css`, `shelf.js`, from `boxes.json` |
-| `/boxes/radio/` | the radio, the wise one: knows every genre | the page is `web/radio/index.html`; its box is `web/boxes/radio/` |
+| `/boxes/radio/` | the Owl, the wise one: knows every genre | the page is `web/radio/index.html`; its box is `web/boxes/radio/` |
 | `/boxes/acid/` | acid house | `web/boxes/acid/` |
 | `/boxes/acid/beatscript/` | the acid box as one BeatScript program, on the editor's engine; not on the shelf | `web/boxes/acid/beatscript/` |
 | `/boxes/tropical/` | tropical house | `web/boxes/tropical/` |
@@ -43,13 +43,16 @@ in the address after `#`.
 - **The policy** (`script-src 'self'`, `style-src 'self'`, `worker-src 'self'`) is the site's and is not loosened: no inline script or style. Styles
   set from a script go through the CSSOM, which it allows.
 - Nothing here is in the editor's precache (`SHELL_DIRS` in `site.rs`), and the editor and the home page load none of it.
+- **The way in from the site** is Likstatik's icon in every top bar, with "music boxes" beside it (in the editor's menu when the bar is narrow).
+  The drawing is `icons/likstatik.svg`: the docs and ontology pages take it from there (`boxes_links`, `docs.rs`), the static pages hold a copy, and a test
+  compares them. From the editor and the home page both open a tab of their own, because a program that has not been played is saved nowhere.
 
-## The radio is one page at two addresses
+## The radio is the owl
 
-`/radio` and `/boxes/radio/` answer the same bytes (`Static::serve_full`), with the same query. A redirect was the other way to do it. The same
-page was chosen because every link to `/radio` that is out there, from embeds, documents, the player package and people, keeps working with
-nothing in between, and because an installed app has to stay inside its scope, `/boxes/radio/`. The page keeps the address it was opened at.
-Its canonical address, card and manifest are the box's.
+There is no separate radio page: the owl on the shelf, `/boxes/radio/`, is the one way in, and it is called by its character, Owl. `/radio` answers a
+307 to it with the query kept (`mux_redirect`, `crates/beatscript-serve/src/main.rs`), and the browser keeps the fragment, so station, queue and shared
+links, the player package and copies installed from `/radio` go on working. The language is as it was: `station`, `next`, `gen`, the MCP `station` tool,
+`<beatscript-radio>` and `<beatscript-box name="radio">`. The page itself is still kept in `web/radio/`.
 
 The owl (`boxes/radio/front.js`) has no radio of its own: it turns the knobs and presses the buttons of the page's `Radio` (`js/station.js`). The
 beak starts it and then goes to the next track; held, it locks the genre. The sign on its chest opens every genre

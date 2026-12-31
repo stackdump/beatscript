@@ -5,26 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16213e">
 <meta name="color-scheme" content="dark">
-<title>Radio · BeatScript</title>
-<meta name="description" content="The wise one: knows every genre. A walnut owl that plays endless radio, made on your device.">
+<title>Owl · BeatScript</title>
+<meta name="description" content="The wise one: knows every genre. A walnut owl that plays endless music, made on your device.">
 <link rel="canonical" href="https://beatscript.app/boxes/radio/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BeatScript">
-<meta property="og:title" content="BeatScript radio">
-<meta property="og:description" content="The wise one: knows every genre. A walnut owl that plays endless radio, made on your device.">
+<meta property="og:title" content="Owl">
+<meta property="og:description" content="The wise one: knows every genre. A walnut owl that plays endless music, made on your device.">
 <meta property="og:url" content="https://beatscript.app/boxes/radio/">
 <meta property="og:image" content="https://beatscript.app/boxes/radio/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A walnut radio shaped like an owl: two brass dials for eyes, an orange beak for a button and a crescent moon for a lamp.">
+<meta property="og:image:alt" content="A walnut owl: two brass dials for eyes, an orange beak for a button and a crescent moon for a lamp.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://beatscript.app/boxes/radio/og.png">
 <link rel="manifest" href="/boxes/radio/manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/boxes/radio/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Radio">
+<meta name="apple-mobile-web-app-title" content="Owl">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/css/listener-eq.css">
@@ -33,8 +33,8 @@
 </head>
 <body>
 <main>
-<h1 class="sr">Radio</h1>
-<svg id="box" viewBox="0 0 680 470" role="group" aria-label="Radio owl">
+<h1 class="sr">Owl</h1>
+<svg id="box" viewBox="0 0 680 470" role="group" aria-label="Owl">
  <defs>
   <linearGradient id="walnut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5a34"/><stop offset=".5" stop-color="#6b4227"/><stop offset="1" stop-color="#432617"/></linearGradient>
   <linearGradient id="mask" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dcb4"/><stop offset="1" stop-color="#d8b17c"/></linearGradient>
@@ -67,13 +67,13 @@
  <g id="sign" class="b" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Choose a genre">
   <rect x="150" y="306" width="380" height="132" fill="transparent"/>
   <rect class="f" x="166" y="312" width="348" height="68" rx="14" fill="#1c110b" stroke="#c98d4a" stroke-width="3"/>
-  <text id="shown" class="shown" x="340" y="343" font-size="27" text-anchor="middle">Radio</text><text id="shown2" class="shown small" x="340" y="368" font-size="18" text-anchor="middle">tuning in…</text>
+  <text id="shown" class="shown" x="340" y="343" font-size="27" text-anchor="middle">Owl</text><text id="shown2" class="shown small" x="340" y="368" font-size="18" text-anchor="middle">tuning in…</text>
   <path id="more" d="M478 329l9 10l9 -10" fill="none" stroke="#ffd58a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
  </g>
  <g id="leds" aria-hidden="true"></g>
  <path d="M262 452v14M282 452v14M302 452v14M378 452v14M398 452v14M418 452v14" stroke="#e58a2c" stroke-width="9" stroke-linecap="round"/>
  <!-- the beak: play, then the next track; held, the genre stays -->
- <g id="btn" class="b" role="button" tabindex="0" aria-label="Start the radio" data-next="Next track. Hold to stay with this genre.">
+ <g id="btn" class="b" role="button" tabindex="0" aria-label="Start the music" data-next="Next track. Hold to stay with this genre.">
   <circle cx="340" cy="262" r="42" fill="transparent"/><path id="ring" class="f" d="M340 222C366 232 376 252 370 266C362 288 350 300 340 306C330 300 318 288 310 266C304 252 314 232 340 222Z" fill="#5a3a26" stroke-width="6" stroke-linejoin="round"/>
   <g id="cap"><path d="M340 228C360 236 368 250 364 262C357 281 348 291 340 296C332 291 323 281 316 262C312 250 320 236 340 228Z" fill="url(#beak)"/><path d="M328 242q8 -7 16 -6" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round"/></g>
  </g>
@@ -87,7 +87,7 @@
 </svg>
 <p id="note" class="sh-note" role="status"></p>
 <p id="heard" class="sr" role="status"></p>
-<noscript><p class="sh-note">The radio needs JavaScript: the music is made in your browser.</p></noscript>
+<noscript><p class="sh-note">The owl needs JavaScript: the music is made in your browser.</p></noscript>
 <button type="button" id="help" class="sh-help" aria-label="Help: how this box works" aria-haspopup="dialog">?</button>
 </main>
 <dialog id="genres" class="sh-panel" aria-labelledby="genres-name">
@@ -102,7 +102,7 @@
 </dialog>
 <dialog id="panel" class="sh-panel" aria-labelledby="panel-name">
 <button type="button" id="panel-x" aria-label="Close">×</button>
-<h2 id="panel-name">Radio</h2>
+<h2 id="panel-name">Owl</h2>
 <p id="now" class="now">Not playing.</p>
 <p class="do"><a id="open" href="/" hidden>Open in BeatScript</a> <button type="button" id="copy">Copy a link to this station</button></p>
 <div id="queued" hidden>
@@ -124,7 +124,7 @@
 <dt>right eye</dt><dd>The tempo.</dd>
 <dt>right wing</dt><dd>The EQ, for your ears only. The wing glows while it is on.</dd>
 </dl>
-<nav class="links" aria-label="Elsewhere"><a href="/boxes/">All the boxes</a><a href="/">BeatScript</a><a href="/docs/radio">How the radio works</a><a href="https://github.com/stackdump/beatscript">Source</a></nav>
+<nav class="links" aria-label="Elsewhere"><a href="/boxes/">All the boxes</a><a href="/">BeatScript</a><a href="/docs/radio">How stations work</a><a href="https://github.com/stackdump/beatscript">Source</a></nav>
 <p class="small">Code MIT, music CC0. <a href="/authorship">Authorship</a> <a href="/privacy">Privacy</a></p>
 </dialog>
 <script src="/boxes/shell/shell.js"></script>

@@ -1,7 +1,7 @@
 // fit.js: the top bar and the transport fit their width by measuring, never by overflowing it.
 //
 // The rule (the UI style guide): nothing the user can act on is clipped, hidden or off screen at any width. So
-//   - the top bar is short: the examples picker, generate, share and the menu (☰, always there). The menu (#tools-more) holds
+//   - the top bar is short: the examples picker, Likstatik's icon (it never leaves), music boxes, generate, share and the menu (☰, always there). The menu (#tools-more) holds
 //     every other tool in groups (index.html). The bar's tools that do not fit move, lowest priority first, into the menu's first
 //     group (#tools-moved); they are the same elements, moved, so their listeners and the panels that set aria-expanded on them
 //     are unchanged. generate stays longest (fmt is the code editor's own, in its corner). The examples picker keeps its width
@@ -14,7 +14,7 @@
 // takes steps until it fits.
 
 /** How long each of the bar's tools stays in the bar: higher stays longer. The menu's own tools are not here: they never leave it. */
-export const TOOL_PRIORITY = { 'btn-generate': 9, 'btn-share': 8 };
+export const TOOL_PRIORITY = { 'btn-generate': 9, 'btn-share': 8, 'lnk-boxes': 1 };
 
 /** The order the tools leave the bar: the lowest priority first, and of equals the one further right first. */
 export function dropOrder(ids, pri = TOOL_PRIORITY) {

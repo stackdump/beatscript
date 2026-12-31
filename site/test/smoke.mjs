@@ -98,7 +98,7 @@ try {
     // the top bar is short: the examples, generate, share and the menu; every other tool is in the menu
     const seen = (ids) => page.eval(`${JSON.stringify(ids)}.map((id) => { const e = document.getElementById(id); return [id, !!e && e.getClientRects().length > 0]; })`);
     const inBar = await seen(['examples', 'btn-generate', 'btn-share', 'btn-menu']);
-    const inMenu = await seen(['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
+    const inMenu = await seen(['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-phone', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'btn-mcp']);
     check('the top bar shows the examples, generate, share and the menu, and nothing else', inBar.every((x) => x[1]) && inMenu.every((x) => !x[1]), JSON.stringify(inBar.concat(inMenu).filter((x) => x[1])));
     await shot(1, 'load');
   }

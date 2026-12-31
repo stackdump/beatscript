@@ -1018,6 +1018,9 @@ fn mux_redirect(method: &Method, raw: &str, query: Option<&str>) -> Option<Respo
         clean
     } else if raw == "/docs" {
         "/docs/".to_string()
+    } else if raw == "/radio" || raw == "/radio/" {
+        // the radio is the owl on the shelf (site/BOXES.md); the browser keeps the fragment
+        "/boxes/radio/".to_string()
     } else if raw == "/boxes" || raw.strip_prefix("/boxes/").is_some_and(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_lowercase())) {
         format!("{raw}/")
     } else {
