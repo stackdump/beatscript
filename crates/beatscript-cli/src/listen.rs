@@ -34,6 +34,9 @@ use djhost::deck::offline::OfflineConductor;
 use djlive::ast::Deck;
 use djlive::compile::{Compiled, DeckIr};
 
+#[path = "balance.rs"]
+pub mod balance;
+
 use crate::mix::{self, MixStats, Spectrum, Targets, TruePeak};
 use crate::render::{self, Events, Format, Options, Plan, RenderError, Tap};
 
@@ -64,11 +67,15 @@ pub struct ListenOptions {
     pub sr: u32,
     /// The delivery target the master is measured against (`targets` in the answer, and the loudness warnings).
     pub targets: Targets,
+    /// The genre whose balance targets the mix is held to (None: the one the program names, [`balance::genre_of`]).
+    pub genre: Option<String>,
+    /// Measure each part on its own (`parts`). Off: the mix and its balance only, in two passes.
+    pub parts: bool,
 }
 
 impl Default for ListenOptions {
     fn default() -> Self {
-        ListenOptions { section: None, bars: None, max_bars: 128, budget_seconds: 900.0, sr: SR, targets: Targets::default() }
+        ListenOptions { section: None, bars: None, max_bars: 128, budget_seconds: 900.0, sr: SR, targets: Targets::default(), genre: None, parts: true }
     }
 }
 
@@ -190,7 +197,7 @@ pub mod serde_like {
 
 /// One stereo signal measured in 100 ms sub-blocks: K-weighted mean square (both channels summed, as BS.1770),
 /// plain mean square (the channels' mean) and peak.
-struct Meter {
+pub(crate) struct Meter {
     kl: KWeighting,
     kr: KWeighting,
     sub: usize,
@@ -199,14 +206,14 @@ struct Meter {
     acc_peak: f32,
     acc_n: usize,
     /// Per sub-block: (K-weighted energy, raw mean square, peak).
-    blocks: Vec<(f64, f64, f32)>,
+    pub(crate) blocks: Vec<(f64, f64, f32)>,
     acc_st: (f64, f64, f64),
     /// Per sub-block: the sums of l², r² and l·r (the stereo image).
     stereo: Vec<(f64, f64, f64)>,
     /// The bands, frame by frame (a part's and the master's: mix.rs).
     spec: Option<Spectrum>,
     /// The true peak (the master's).
-    tp: Option<TruePeak>,
+    pub(crate) tp: Option<TruePeak>,
 }
 
 impl Meter {
@@ -215,7 +222,7 @@ impl Meter {
     }
 
     /// A meter that also takes the spectrum (`spec`) and the true peak (`tp`).
-    fn with(sr: f64, spec: bool, tp: bool) -> Meter {
+    pub(crate) fn with(sr: f64, spec: bool, tp: bool) -> Meter {
         let sub = ((sr * SUB_SECONDS) as usize).max(1);
         Meter {
             kl: KWeighting::new(sr),
@@ -233,7 +240,7 @@ impl Meter {
         }
     }
 
-    fn push(&mut self, l: &[f32], r: &[f32]) {
+    pub(crate) fn push(&mut self, l: &[f32], r: &[f32]) {
         if let Some(s) = &mut self.spec {
             s.push(l, r);
         }
@@ -291,7 +298,7 @@ impl Meter {
         self.acc_n = 0;
     }
 
-    fn finish(&mut self) {
+    pub(crate) fn finish(&mut self) {
         if self.acc_n > 0 {
             self.close();
         }
@@ -304,7 +311,7 @@ impl Meter {
     }
 
     /// The bands, centroid and stereo image over sub-block `ranges` taken together.
-    fn mix_over(&self, ranges: &[std::ops::Range<usize>]) -> MixStats {
+    pub(crate) fn mix_over(&self, ranges: &[std::ops::Range<usize>]) -> MixStats {
         let (mut ll, mut rr, mut lr) = (0.0, 0.0, 0.0);
         for r in ranges {
             let end = r.end.min(self.stereo.len());
@@ -319,7 +326,7 @@ impl Meter {
     }
 
     /// The measures over sub-blocks `range` (clamped).
-    fn stats(&self, range: std::ops::Range<usize>) -> Stats {
+    pub(crate) fn stats(&self, range: std::ops::Range<usize>) -> Stats {
         let end = range.end.min(self.blocks.len());
         let start = range.start.min(end);
         let b = &self.blocks[start..end];
@@ -358,10 +365,10 @@ fn db_amp(a: f64) -> Option<f64> {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-struct Stats {
-    lufs: Option<f64>,
-    rms_db: Option<f64>,
-    peak_db: Option<f64>,
+pub(crate) struct Stats {
+    pub(crate) lufs: Option<f64>,
+    pub(crate) rms_db: Option<f64>,
+    pub(crate) peak_db: Option<f64>,
     /// Mean K-weighted energy (ungated): a bar's curve point.
     loudness: f64,
 }
@@ -445,6 +452,11 @@ struct ListenTap {
     spec_for: Option<BTreeSet<String>>,
     /// The master bus in the window (djrust `host::deck::master_bus`): its reduction, block by block.
     bus: BusWatch,
+    /// The main pass: what came into the master bus, before the auto master, and the low end's width before and after it.
+    before: Option<Meter>,
+    low: Option<(balance::LowWidth, balance::LowWidth)>,
+    /// Only these parts sound (deck, role): the rest of each lane is turned down, so the engine's balance is the mix's.
+    only: Vec<(String, String)>,
 }
 
 /// What the master bus did in the window, read off the engine's mirror after each block: the limiter's deepest reduction
@@ -465,6 +477,9 @@ struct BusWatch {
     /// The mix's colour heard in the window: each knob's least and greatest value (`reverb` is the decks' strip reverb, the
     /// wettest deck's; `tape`, `tilt`, `noise` the bus's colour stages), kept only for a knob that was ever off its rest.
     colour: BTreeMap<&'static str, (f64, f64)>,
+    /// The auto master's gain, least and most, and its glue's deepest reduction.
+    auto_gain: Option<(f64, f64)>,
+    auto_glue_db: f64,
 }
 
 impl BusWatch {
@@ -477,6 +492,11 @@ impl BusWatch {
         self.frames += n as u64;
         self.limited += limited.min(n as u64);
         self.limiter_max_db = self.limiter_max_db.max(m.limiter_db);
+        if e.master_bus.auto.is_some() {
+            let g = m.auto_gain_db;
+            self.auto_gain = Some(self.auto_gain.map_or((g, g), |(a, b)| (a.min(g), b.max(g))));
+            self.auto_glue_db = self.auto_glue_db.max(m.auto_glue_db);
+        }
         if e.master_bus.comp > 0.0 || m.comp_db > 0.0 {
             self.comp_max_db = self.comp_max_db.max(m.comp_db);
             self.comp_sum += m.comp_db * n as f64;
@@ -531,20 +551,52 @@ impl BusWatch {
 impl ListenTap {
     fn new(win: Window, sr: f64, main: bool) -> ListenTap {
         let master = if main { Meter::with(sr, true, true) } else { Meter::new(sr) };
-        ListenTap { win, sr, master, stems: BTreeMap::new(), clipped: 0, mono: Vec::new(), mono_acc: (0.0, 0), mix: Vec::new(), decks: Vec::new(), main, notes: Vec::new(), spec_for: None, bus: BusWatch::default() }
+        ListenTap { win, sr, master, stems: BTreeMap::new(), clipped: 0, mono: Vec::new(), mono_acc: (0.0, 0), mix: Vec::new(), decks: Vec::new(), main, notes: Vec::new(), spec_for: None, bus: BusWatch::default(), before: main.then(|| Meter::with(sr, true, false)), low: main.then(|| (balance::LowWidth::new(sr), balance::LowWidth::new(sr))), only: Vec::new() }
+    }
+}
+
+impl ListenTap {
+    /// Turn down every lane of the decks in `only` but the part's own, and every other deck's: what is left plays as it does in
+    /// the mix (a duck still ducks: the kick keys it whether it is heard or not).
+    fn mute_the_rest(&self, cond: &mut OfflineConductor) {
+        for name in &self.decks {
+            let Some(p) = cond.renderer.deck_mut(name).and_then(|d| d.runner.project_mut()) else { continue };
+            let keep: Vec<String> = p.graph.nets.iter().filter(|n| {
+                let g = djengine::musicality::note_log::group_name(&n.bundle, &n.id);
+                let g = g.strip_suffix(djlive::compile::TWIN_SUFFIX).unwrap_or(&g);
+                self.only.iter().any(|(d, r)| d == name && r == g)
+            }).map(|n| n.id.clone()).collect();
+            for lane in p.lanes_mut().iter_mut() {
+                if !keep.contains(&lane.net_id) && lane.level() != 0.0 {
+                    lane.set_base_level(0.0);
+                }
+            }
+        }
     }
 }
 
 impl Tap for ListenTap {
     fn start(&mut self, cond: &mut OfflineConductor, _plan: &Plan, notes: &[String]) {
         cond.renderer.enable_stems();
+        if self.before.is_some() {
+            cond.renderer.master_bus_mut().set_input_tap(true);
+        }
         self.decks = cond.engine().decks.iter().map(|d| d.name.clone()).collect();
         self.notes = notes.to_vec();
+        if !self.only.is_empty() {
+            // (the first section's projects installed now, so their lanes are down before the first note)
+            cond.pump();
+            self.mute_the_rest(cond);
+        }
     }
 
     fn block(&mut self, cond: &mut OfflineConductor, at: i64, l: &[f32], r: &[f32]) {
         let n = l.len();
         let stems = cond.renderer.take_stems();
+        if !self.only.is_empty() {
+            self.mute_the_rest(cond);
+        }
+        let input = std::mem::take(&mut cond.renderer.master_bus_mut().input);
         let (w0, w1) = (self.win.start(), self.win.end());
         let (a, b) = (at, at + n as i64);
         if b <= w0 || a >= w1 {
@@ -586,6 +638,14 @@ impl Tap for ListenTap {
         }
         let (ml, mr) = (&l[lo..hi], &r[lo..hi]);
         self.master.push(ml, mr);
+        if let (Some(before), Some(low)) = (&mut self.before, &mut self.low) {
+            if input.0.len() == n {
+                let (il, ir) = (&input.0[lo..hi], &input.1[lo..hi]);
+                before.push(il, ir);
+                low.0.push(il, ir);
+            }
+            low.1.push(ml, mr);
+        }
         self.clipped += ml.iter().chain(mr.iter()).filter(|x| x.abs() > 1.0).count() as u64;
         for (x, y) in ml.iter().zip(mr) {
             self.mono_acc.0 += (x + y) * 0.5;
@@ -808,7 +868,7 @@ fn key_json(mono: &[f32], sr: f64, declared: Option<djlive::music::Key>) -> Json
 pub fn listen(text: &str, lo: &ListenOptions) -> Result<JsonValue, RenderError> {
     let t0 = Instant::now();
     let c = render::check_text(text)?;
-    let mut v = listen_compiled(&c, lo, t0)?;
+    let mut v = listen_compiled(&c, lo, &balance::genre_of(&c, text, lo.genre.as_deref()), t0)?;
     switched(text, &mut v);
     referenced(text, &c.cid, &mut v);
     Ok(v)
@@ -1050,7 +1110,7 @@ fn referenced(text: &str, cid: &str, v: &mut JsonValue) {
     }
 }
 
-pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<JsonValue, RenderError> {
+pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, genre: &balance::Genre, t0: Instant) -> Result<JsonValue, RenderError> {
     let check_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let probe = Options { sr: lo.sr, format: Format::F32le, max_bars: u32::MAX, ..Default::default() };
     let full: Plan = render::plan(c, &probe)?;
@@ -1088,7 +1148,7 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     let sr = f64::from(lo.sr);
     let bar_frames = 4.0 * 60.0 / full.bpm * sr;
     let win = Window { from_bar, bars, bar_frames, clock: full.tempo.curve.is_some().then(|| full.tempo.clock(sr)) };
-    let opts = Options { sr: lo.sr, format: Format::F32le, max_bars: from_bar + bars, from_bar: 0, chunk_ms: 1000, file: None };
+    let opts = Options { sr: lo.sr, format: Format::F32le, max_bars: from_bar + bars, from_bar: 0, chunk_ms: 1000, file: None, auto_master: true };
 
     // the main pass (a deck of one part is that part: its spectrum is taken here; a deck of several, in the part passes)
     let all_roles = roles(c);
@@ -1098,6 +1158,9 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     let mut ev = Events::new(&mut ev_sink);
     let main = render::render_compiled(c, check_ms, &opts, &mut std::io::sink(), &mut ev, t0, &mut tap)?;
     tap.master.finish();
+    if let Some(m) = &mut tap.before {
+        m.finish();
+    }
     for m in tap.stems.values_mut() {
         m.finish();
     }
@@ -1119,7 +1182,7 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     let mut spent = 0.0;
     let mut skipped_parts = 0;
     let keys = duck_keys(c);
-    if max_roles > 1 {
+    if max_roles > 1 && lo.parts {
         for k in 0..max_roles {
             let multi: Vec<(Deck, String)> = roles.iter().filter(|(_, r)| r.len() > 1).filter_map(|(d, r)| r.get(k).map(|x| (*d, x.clone()))).collect();
             if multi.is_empty() {
@@ -1168,6 +1231,34 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
             }
         }
     }
+    // the bass and the kick as they sit in the mix, one pass more (two when they share a deck)
+    let on = |role: &str| all_roles.iter().find(|(d, r)| r.iter().any(|x| x == role) && deck_heard(d)).map(|(d, _)| *d);
+    let (kick, bass) = (on("kick"), on("bass"));
+    let mut bass_to_kick = None;
+    if let (Some(kd), Some(bd), true) = (kick, bass, lo.parts && lo.budget_seconds > 0.0 || !lo.parts) {
+        let ranges: Vec<std::ops::Range<usize>> = in_win
+            .iter()
+            .filter(|s| [(kd, "kick"), (bd, "bass")].iter().all(|(d, r)| s.decks.get(d).is_some_and(|ir| ir.parts.iter().any(|p| p.role == *r && has_notes(p)))))
+            .map(|s| { let (a, b) = clip(s); sub_of(a)..sub_of(b) })
+            .collect();
+        let (k, b) = ((kd.name().to_string(), "kick".to_string()), (bd.name().to_string(), "bass".to_string()));
+        let passes = if ranges.is_empty() { vec![] } else if kd == bd { vec![vec![k], vec![b]] } else { vec![vec![k, b]] };
+        let mut lufs: BTreeMap<String, Option<f64>> = BTreeMap::new();
+        for only in passes {
+            let mut pt = ListenTap::new(win.clone(), sr, false);
+            pt.spec_for = Some(BTreeSet::new());
+            pt.only = only.clone();
+            let mut ev = Events::new(&mut ev_sink);
+            render::render_compiled(c, check_ms, &opts, &mut std::io::sink(), &mut ev, t0, &mut pt)?;
+            for (d, role) in only {
+                if let Some(m) = pt.stems.get_mut(&d) {
+                    m.finish();
+                    lufs.insert(role, stats_over(m, &ranges).lufs);
+                }
+            }
+        }
+        bass_to_kick = lufs.get("bass").copied().flatten().zip(lufs.get("kick").copied().flatten()).map(|(b, k)| b - k);
+    }
     if skipped_parts > 0 {
         notes.push(format!("{skipped_parts} part{} not measured on its own: past the budget of {:.0} s of part renders", if skipped_parts == 1 { "" } else { "s" }, lo.budget_seconds));
     }
@@ -1204,6 +1295,29 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
     out.set("master", JsonValue::Object(m));
     out.set("master_bus", tap.bus.json());
     out.set("targets", lo.targets.json(ms.lufs, true_peak));
+    // the balance, before the auto master and after it
+    let auto = c.auto_master();
+    let applied = matches!(auto, djlive::compile::AutoMaster::On { .. });
+    out.set("auto_master", balance::auto_json(&auto, tap.bus.auto_gain, tap.bus.auto_glue_db));
+    let measured = |m: &Meter, low: Option<f64>| {
+        let (mm, st) = (m.mix_over(&[0..usize::MAX]), m.stats(0..usize::MAX));
+        balance::Measures {
+            lufs: st.lufs,
+            // (against the mix's own level: a target is a tone, not a loudness)
+            bands: mm.bands.map(|b| b.zip(st.rms_db).map(|(b, r)| b - r)),
+            width: mm.width,
+            sub_width: low,
+            sections: in_win.iter().map(|s| { let (a, b) = clip(s); (s.name.clone(), m.stats(sub_of(a)..sub_of(b)).lufs) }).collect(),
+            bass_to_kick,
+        }
+    };
+    let after = measured(&tap.master, tap.low.as_ref().and_then(|l| l.1.share()));
+    let before = match (&tap.before, applied) {
+        (Some(m), true) => measured(m, tap.low.as_ref().and_then(|l| l.0.share())),
+        // (nothing between them: the mix is what is heard, its own master included)
+        _ => after.clone(),
+    };
+    out.set("balance", balance::json(genre, &before, &after));
 
     // tempo and key
     let msr = sr / DECIMATE as f64;
@@ -1432,6 +1546,26 @@ pub fn listen_compiled(c: &Compiled, lo: &ListenOptions, t0: Instant) -> Result<
             }
         }
     }
+    // the balance against the genre's targets
+    let mut loudest: [Option<(&str, f64)>; 6] = [None; 6];
+    for h in &heard {
+        for (b, best) in loudest.iter_mut().enumerate() {
+            if h.mix.power[b] > best.map_or(0.0, |x| x.1) {
+                *best = Some((h.deck.name(), h.mix.power[b]));
+            }
+        }
+    }
+    let levels = in_win
+        .iter()
+        .map(|s| {
+            let (a, b) = clip(s);
+            let rows = &tap.mix[(a - from_bar) as usize..((b - from_bar) as usize).min(tap.mix.len()).max((a - from_bar) as usize)];
+            let of = |d: &Deck| rows.iter().filter_map(|m| m.get(d.name()).map(|x| x.volume)).sum::<f64>() / rows.len().max(1) as f64;
+            (s.name.clone(), s.decks.keys().map(|d| (d.name().to_string(), of(d))).collect())
+        })
+        .collect();
+    let facts = balance::Facts { loudest: loudest.map(|x| x.map(|x| x.0)), roles: &roles_of, levels, kick: kick.as_ref().map(|d| d.name()), bass: bass.as_ref().map(|d| d.name()) };
+    warnings.extend(balance::warnings(&before, &after, genre, applied, &facts));
     // loudness and the ceiling against the target, and the dynamics
     warnings.extend(target_w.into_iter().filter(|(id, _)| !(clipping && id == "true_peak")));
     // the master limiter working hard: more than 3 dB off the loudest hits, or turning the master down a fifth of the time
@@ -1518,7 +1652,7 @@ fn silent_entry(deck: &str, part: Option<&str>, section: &str, a: u32, b: u32, c
 // ---------------------------------------------------------------------------------------------
 // the command
 
-/// `beatscript listen [--file F] [--section NAME] [--bars N] [--max-bars N] [--budget S] [--sr HZ] [--targets T] [--compare F]`:
+/// `beatscript listen [--file F] [--section NAME] [--bars N] [--max-bars N] [--budget S] [--sr HZ] [--targets T] [--genre G] [--no-parts] [--compare F]`:
 /// the summary on stdout, one line of JSON (with `compare`: the summary gains `compare`, what changed from that program,
 /// [`mix::compare`]). Exit 0, or 1 with `{"error":{"code","message"}}` on stdout.
 pub fn main(args: Vec<String>) -> i32 {
@@ -1551,9 +1685,11 @@ pub fn main(args: Vec<String>) -> i32 {
             "--budget" => lo.budget_seconds = num(value()).unwrap_or(lo.budget_seconds),
             "--sr" => lo.sr = num(value()).map_or(lo.sr, |x| x as u32),
             "--targets" => targets = value(),
+            "--genre" => lo.genre = value(),
+            "--no-parts" => lo.parts = false,
             "--compare" => compare = value(),
             "-h" | "--help" => {
-                println!("beatscript listen [--file F | stdin] [--section NAME] [--bars N] [--max-bars N] [--budget SECONDS] [--sr HZ] [--targets streaming|apple|broadcast|club|LUFS/dBTP] [--compare F]");
+                println!("beatscript listen [--file F | stdin] [--section NAME] [--bars N] [--max-bars N] [--budget SECONDS] [--sr HZ] [--targets streaming|apple|broadcast|club|LUFS/dBTP] [--genre G] [--no-parts] [--compare F]");
                 return 0;
             }
             f => return fail("usage", format!("unknown flag `{f}`")),
@@ -1678,21 +1814,21 @@ mod tests {
     /// does not move it): the master's loudness, true peak, dynamics, bands and stereo; the parts' bands and centroids; the
     /// kick and the sub bass sharing 60-250 Hz all through; the pad, which the engine left 26 LU under the mix until its short
     /// notes were heard (djrust, 2026-12-22: the numbers with the pad in them are from then); the targets; and the warnings, in
-    /// the order to fix them. The same text gives the same answer.
+    /// the order to fix them. The same text gives the same answer. The master's numbers were re-taken 2026-12-30 with the auto
+    /// master, which the program gets as it sets none of its own (the loudness was -12.7, and warned about as high).
     #[test]
     fn mix_golden_numbers_of_first_beat() {
         let lo = ListenOptions::default();
         let v = listen(FIRST_BEAT, &lo).unwrap_or_else(|e| panic!("{e:?}"));
         assert_eq!(v.get("version").and_then(JsonValue::as_str), Some("listen/2"));
-        near(&v, "master/lufs", -12.7, 0.3);
+        near(&v, "master/lufs", -13.4, 0.3);
         // the master bus's limiter (on at -1 dBTP by default since 2026-12-13) holds the peak at its ceiling: it was -0.2
         near(&v, "master/true_peak_db", -1.0, 0.3);
-        // (and so takes the crest down: 13.8 before)
-        near(&v, "master/crest_db", 13.0, 0.5);
-        near(&v, "master/plr_db", 11.8, 0.5); // 12.5 before the limiter, as the crest
-        near(&v, "master/short_term_max_lufs", -12.2, 0.3);
-        near(&v, "master/lra", 0.6, 0.5);
-        for (band, want) in [("sub", -24.1), ("low", -14.6), ("low_mid", -28.3), ("mid", -33.2), ("high_mid", -35.0), ("high", -33.9)] {
+        near(&v, "master/crest_db", 13.7, 0.5);
+        near(&v, "master/plr_db", 12.4, 0.5);
+        near(&v, "master/short_term_max_lufs", -12.9, 0.3);
+        near(&v, "master/lra", 0.7, 0.5);
+        for (band, want) in [("sub", -24.8), ("low", -15.5), ("low_mid", -29.0), ("mid", -34.2), ("high_mid", -35.6), ("high", -34.4)] {
             near(&v, &format!("master/bands/{band}"), want, 1.0);
         }
         near(&v, "master/centroid_hz", 242.0, 15.0);
@@ -1714,12 +1850,16 @@ mod tests {
         assert_eq!(clashes[0].get("parts").map(JsonValue::canonical_js).as_deref(), Some(r#"["B.bass","A.kick"]"#));
         assert_eq!(clashes[0].get("band").and_then(JsonValue::as_str), Some("low"));
         assert_eq!(clashes[0].get("bars").map(JsonValue::canonical_js).as_deref(), Some("[[1,8]]"));
-        near(&v, "targets/lufs_delta", 1.2, 0.3);
-        assert_eq!(at(&v, "targets/met").and_then(JsonValue::as_bool), Some(false));
-        // (no `true_peak` warning: the master bus's limiter keeps it at the ceiling)
-        assert_eq!(ids(&v), ["clash:A.kick/B.bass:low", "loudness:high"], "{}", v.canonical_js());
+        near(&v, "targets/lufs_delta", 0.6, 0.3);
+        assert_eq!(at(&v, "targets/met").and_then(JsonValue::as_bool), Some(true));
+        // (no `true_peak` or `loudness` warning: the auto master sees to both; what it does not touch, the thin middle, is said)
+        assert_eq!(ids(&v), ["clash:A.kick/B.bass:low", "balance:tone:mid"], "{}", v.canonical_js());
         let w = v.get("warnings").map(JsonValue::canonical_js).unwrap_or_default();
-        assert!(w.contains("duck B under A.kick 6db") && w.contains("`master: level 0.87` gives the room back to the peaks"), "{w}");
+        assert!(w.contains("duck B under A.kick 6db"), "{w}");
+        // the listener's text with the auto master off is the mix as it was: loud, and warned about
+        let off = listen(&FIRST_BEAT.replace("end at bar 8", "master: auto off\nend at bar 8"), &lo).unwrap();
+        near(&off, "master/lufs", -12.7, 0.3);
+        assert!(ids(&off).iter().any(|i| i == "loudness:high"), "{}", off.canonical_js());
         assert_eq!(without_ms(&listen(FIRST_BEAT, &lo).unwrap()), without_ms(&v), "the same text, the same answer");
     }
 
@@ -1738,9 +1878,8 @@ mod tests {
         assert_eq!(c.get("introduced").map(JsonValue::canonical_js).as_deref(), Some("[]"), "{}", c.canonical_js());
         let bass = c.get("parts").and_then(JsonValue::as_array).and_then(|a| a.iter().find(|p| p.get("part").and_then(JsonValue::as_str) == Some("bass"))).cloned().expect("the bass moved");
         assert!(at(&bass, "bands/low").and_then(JsonValue::as_f64).is_some_and(|d| d < -0.5), "{}", c.canonical_js());
-        // the bass a little lower brings the master within 1 LU of the target too: that warning goes as well, and none is left
-        assert!(c.get("summary").and_then(JsonValue::as_str).is_some_and(|s| s.ends_with("2 warnings fixed, 0 introduced, 0 kept")), "{}", c.canonical_js());
-        assert!(fixed.contains("LU over the streaming target"), "{}", c.canonical_js());
+        // (the thin middle is still there)
+        assert!(c.get("summary").and_then(JsonValue::as_str).is_some_and(|s| s.ends_with("1 warning fixed, 0 introduced, 1 kept")), "{}", c.canonical_js());
     }
 
     /// A ducked part of a deck of several is measured with the deck that keys its duck playing: deck B's bass, soloed on its own
@@ -1773,7 +1912,7 @@ mod tests {
         near(&v, "master/lufs", -14.0, 0.5);
         near(&v, "master/true_peak_db", -0.9, 0.5);
         near(&v, "master/lra", 9.9, 1.5);
-        near(&v, "master/short_term_max_lufs", -11.8, 0.5);
+        near(&v, "master/short_term_max_lufs", -11.2, 0.5); // -11.8 before the auto master
         for (band, want) in [("sub", -27.8), ("low", -20.0), ("low_mid", -22.1), ("mid", -24.8), ("high_mid", -35.7), ("high", -44.3)] {
             near(&v, &format!("master/bands/{band}"), want, 1.5);
         }
@@ -1795,7 +1934,7 @@ mod tests {
         // (-0.9 dBTP measured), which is all that is left to say
         assert_eq!(ids.first().map(String::as_str), Some("clash:A.bass/A.kick:sub"), "{ids:?}");
         assert!(!ids.iter().any(|i| i.starts_with("loudness") || i.starts_with("buried")), "{ids:?}");
-        near(&v, "targets/lufs_delta", 0.0, 0.5);
+        near(&v, "targets/lufs_delta", 0.3, 0.5);
         let w = v.get("warnings").map(JsonValue::canonical_js).unwrap_or_default();
         assert!(w.contains("put the bass on a deck of its own and `duck` it under A.kick"), "{w}");
     }

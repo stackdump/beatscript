@@ -498,7 +498,7 @@
             "type": "string"
           },
           "generator": {
-            "description": "The version of the seeded generator, as gen@N names it in a program: 1 (seeded@1, frozen), 2 (seeded@2, the chords and arps as Roman numerals), 3 (seeded@3: seeded@2's music written in BeatScript 2, `#! beatscript 2` first), 4 (seeded@4: seeded@3 with the acid genre's bass on the 303, `inst=acid-bass`), 5 (seeded@5: each genre's conventions written out, its drum patterns, bass figure, chord style and voices, a progression from the tonic, a four-bar hook, a song's sections and a mix calibrated with listen), 6 (seeded@6: seeded@5's music gain-staged: deck trims with the kick and the bass on top and the chords under them, deck B ducked under the kick, the bass's root out of the kick's sub, the hook an octave over the chords, a lighter drive, the song near -14 LUFS with its true peak under -1 dBTP) or 7 (seeded@7: seeded@6 with each pitched part's velocity set from a static table of every voice's measured loudness, so a soft voice is not buried and a loud one does not cover the rest, a voice that cannot reach its role's level not picked for it, and the chords and the hook kept two octaves apart); default 7. A version always prints the same program for the same inputs.",
+            "description": "The version of the seeded generator, as gen@N names it in a program: 1 (seeded@1, frozen), 2 (seeded@2, the chords and arps as Roman numerals), 3 (seeded@3: seeded@2's music written in BeatScript 2, `#! beatscript 2` first), 4 (seeded@4: seeded@3 with the acid genre's bass on the 303, `inst=acid-bass`), 5 (seeded@5: each genre's conventions written out, its drum patterns, bass figure, chord style and voices, a progression from the tonic, a four-bar hook, a song's sections and a mix calibrated with listen), 6 (seeded@6: seeded@5's music gain-staged: deck trims with the kick and the bass on top and the chords under them, deck B ducked under the kick, the bass's root out of the kick's sub, the hook an octave over the chords, a lighter drive, the song near -14 LUFS with its true peak under -1 dBTP), 7 (seeded@7: seeded@6 with each pitched part's velocity set from a static table of every voice's measured loudness, so a soft voice is not buried and a loud one does not cover the rest, a voice that cannot reach its role's level not picked for it, and the chords and the hook kept two octaves apart) or 8 (seeded@8: seeded@7's music balanced against its genre's targets, no section more than 6 LU from the next, and its genre named for the auto master); default 8. A version always prints the same program for the same inputs.",
             "enum": [
               1,
               2,
@@ -506,7 +506,8 @@
               4,
               5,
               6,
-              7
+              7,
+              8
             ],
             "type": "integer"
           },
@@ -813,7 +814,7 @@
         "readOnlyHint": true,
         "title": "Listen to a program (a summary, no audio)"
       },
-      "description": "Measure what a program sounds like, without the audio: it is rendered offline through render's engine and answered as a JSON summary. Use it to find out why a part cannot be heard, or how the mix sits, before or after an edit.\n\nAnswers the loudness of each deck, part and section; silent (parts that have notes and are not heard, with the reason); the tempo and key heard against the declared ones; the mix (bands, stereo width, true peak, clashes between parts) against a delivery target (targets); and warnings, each with the BeatScript line that would fix it. With compare (the previous version's CID or text) it says what changed, and which warnings were fixed or introduced.\n\nGive exactly one of text, cid or example; section and bars narrow it. Read-only: nothing is stored, no sign-in. At most 30 new listens an hour per caller (a repeat is answered from the cache), programs of at most 16384 bytes, and 96 bars from the start. Every field: https://beatscript.app/docs/mcp#listen. Polishing a mix with it: https://beatscript.app/docs/polish.md.",
+      "description": "Measure what a program sounds like, without the audio: it is rendered offline through render's engine and answered as a JSON summary. Use it to find out why a part cannot be heard, or how the mix sits, before or after an edit.\n\nAnswers the loudness of each deck, part and section; silent (parts that have notes and are not heard, with the reason); the tempo and key heard against the declared ones; the mix (bands, stereo width, true peak, clashes between parts) against a delivery target (targets) and its balance against the genre's (balance, before and after the auto master); and warnings, each with the BeatScript line that would fix it. With compare (the previous version's CID or text) it says what changed, and which warnings were fixed or introduced.\n\nGive exactly one of text, cid or example; section and bars narrow it. Read-only: nothing is stored, no sign-in. At most 30 new listens an hour per caller (a repeat is answered from the cache), programs of at most 16384 bytes, and 96 bars from the start. Every field: https://beatscript.app/docs/mcp#listen. Polishing a mix with it: https://beatscript.app/docs/polish.md.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -838,6 +839,35 @@
             "description": "Name of an example, from list_examples.",
             "maxLength": 64,
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          },
+          "genre": {
+            "description": "The genre whose balance targets the mix is held to (default: the one the program names; with none, broad targets, and `balance.genre_from` says so). It judges only: it never changes the sound.",
+            "enum": [
+              "acid",
+              "ambient",
+              "blues",
+              "bossa",
+              "country",
+              "deephouse",
+              "dnb",
+              "dubstep",
+              "edm",
+              "electro",
+              "funk",
+              "garage",
+              "house",
+              "italo",
+              "jazz",
+              "lofi",
+              "metal",
+              "reggae",
+              "speedcore",
+              "synthwave",
+              "techno",
+              "trance",
+              "trap"
+            ],
             "type": "string"
           },
           "section": {

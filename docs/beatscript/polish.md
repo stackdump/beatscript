@@ -166,7 +166,28 @@ A part `buried` (over 22 LU under the mix) is barely heard; a part much louder t
 - Compare the parts' `lufs` and the sections' `lufs`: a drop a few LU louder than the build is the point; a breakdown that
   is louder than the drop is usually not.
 
+**The balance targets.** `balance` holds the mix to its genre's targets, the table the
+[auto master](https://beatscript.app/docs/auto-master.md) works to. Each miss is a warning with the line that fixes it:
+
+| warning id | what is out | the line |
+|---|---|---|
+| `balance:bass_to_kick` | the bass over or under the kick, both as they sit in the mix | `deck B: trim -2db`, or the bass's `vel=` |
+| `balance:tone:BAND` | too much or too little in one band, against the mix's own level | `mix { B eq low -3 }`, or the `vel=` of the part that makes it |
+| `balance:step:A>B` | section B is much louder or quieter than A before it | `deck B: level 0.8` in the louder one |
+| `balance:width` | the mix is too wide | a narrower voice (`inst=`) |
+| `balance:width:sub` | the low end is wide | a mono bass voice (`inst=sub-bass`) |
+
+- They judge **the mix before the auto master**. The warning says whether the auto master covers it: fix it in the mix all the
+  same.
+- `balance.genre` is the genre they come from, and `genre_from` says who named it: the `genre` argument, `master: auto GENRE`, a
+  `#! genre:` header, or a whole song's `gen` call. With none of them the targets are broad, and it says so. Nothing is guessed.
+- They are provisional, and a guide: a track outside them on purpose is not wrong.
+
 ### 5. Loudness and the ceiling
+
+A program that sets no master of its own already lands near -14 LUFS under -1 dBTP: the auto master does it
+(`auto_master.applied`). This step is for a program with its own master, or another target.
+
 
 With the master clean and balanced, move it to the target. A true peak over the target's ceiling (and no clipping) is
 said here, with the loudness: both are the master's level, and one warning's level agrees with the other's (one level

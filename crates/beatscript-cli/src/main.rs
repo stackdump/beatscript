@@ -7,6 +7,7 @@ mod files;
 mod flip;
 mod listen;
 mod mix;
+mod measure;
 mod phrases;
 #[cfg(test)]
 mod radio_listen;
@@ -29,6 +30,8 @@ usage: beatscript <command> [options]
                                          carries its text) the same song, by its nets; with --expand, each entry of refs carries
                                          its expansion (the BeatScript the reference is written out as)
   phrases      FILE.wav [--name N] [--bpm B --downbeat S] [--phrase BARS]  a recording's phrases (from its loudness on its
+  measure      FILE.wav...               the numbers `listen` gives a master, for any recording: loudness, true peak, bands,
+                                         stereo image (JSON, a line a file)
                                          beat grid: a quiet start, 8-bar phrases, dips, the most repeated one as the hook) as
                                          `cue N.PLACE at bar K` lines to paste into a program (docs/beatscript/audio.md)
   diff         A B                       are A and B (each a file or a share link) the same song, and if not, what changed in
@@ -66,7 +69,7 @@ usage: beatscript <command> [options]
                                          part before its deck and the master, the moves it leaves out in manifest.json
   lsp                                    the language server (LSP over stdio): diagnostics, quick-fixes, outline, navigation,
                                          rename, completion, hover, signature help, inlay hints, refactors (crates/beatscriptls)
-  listen       [--section NAME] [--bars N] [--max-bars N] [--budget SECONDS] [--sr N] [--file F | -]
+  listen       [--section NAME] [--bars N] [--max-bars N] [--budget SECONDS] [--sr N] [--genre G] [--no-parts] [--file F | -]
                                          render offline and summarise it as JSON: loudness per deck, part and section,
                                          silent parts and why, detected tempo and key, clipping (listen.rs)
   voice-levels [--write PATH | --check] [--tolerance DB]   each voice the seeded generator picks, measured in each of its
@@ -261,6 +264,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "cheatsheet" => out(&beatscript_api::cheatsheet()),
         "selftest" => selftest::run(),
         "set-program" => out(&djhost::set_program::cli(rest, Some(&beatscript_api::known::Known))?),
+        "measure" => out(&measure::run(rest)?),
         "--version" | "-V" | "version" => out(&format!("beatscript {}", env!("CARGO_PKG_VERSION"))),
         "" | "help" | "--help" | "-h" => {
             println!("{USAGE}");

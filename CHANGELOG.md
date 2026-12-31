@@ -27,6 +27,13 @@
 - **A station's rondo plays in every genre again**: from generator 8 on its episodes are the melody. They asked for an arp, which the
   generators since 5 do not write in ten genres (techno, house and acid among them), so that track did not compile.
 
+### `listen` holds a mix to its genre (2026-12-30)
+- **`listen` answers `balance`**: tone by band, stereo width, the jump from section to section and bass against kick, against the genre's targets,
+  before and after the auto master, and `auto_master`: whether it was applied and what it did. A warning names the line that fixes it. The
+  genre comes from the program or the new `genre` argument; with neither, broad targets are used and it says so. Nothing was renamed or removed.
+- **`beatscript balance`** renders every genre at five seeds and fails when one is outside; `scripts/balance-gate.sh` runs it on a build host, and
+  a deploy runs that when the generator or the sound changed.
+
 ### Acid on the radio (2026-12-30)
 - **The radio's genre picker offers acid, electro, deep house and italo disco**, and next genre goes to them. The page had its own list of the
   generator's genres, which stopped at the first 19; a test now holds it to the generator's. The landing's, the generator panel's and
