@@ -155,6 +155,10 @@ fn dice_call(c: &Call) -> Option<String> {
     if c.name.text == "vary" && c.args.iter().filter(|a| !matches!(a, Arg::Named(..))).count() < 3 {
         return Some(crate::print::call(c));
     }
+    // and so does `jam` with none
+    if c.name.text == "jam" && c.args.iter().filter(|a| !matches!(a, Arg::Named(..))).count() < 3 {
+        return Some(crate::print::call(c));
+    }
     c.args.iter().find_map(dice_arg)
 }
 

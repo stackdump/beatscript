@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Acid forever, as a BeatScript program</title>
+<meta name="description" content="A yellow box that plays endless acid house. Every note is made on your device, and all of it is one BeatScript program.">
+<meta name="theme-color" content="#262118">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="192x192" href="/boxes/acid/icons/icon-192.png">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/boxes/acid/beatscript/box.css">
+</head>
+<body>
+<div id="stage"><div id="glow"></div>
+<svg id="box" viewBox="-15 -8 520 560" role="group" aria-label="Acid machine">
+ <defs>
+  <pattern id="g" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="3.1" fill="#1b1a17"/></pattern>
+ </defs>
+ <rect x="0" y="22" width="490" height="510" rx="66" fill="#d9a900"/>
+ <rect x="0" y="12" width="490" height="506" rx="66" fill="#ffd60a"/>
+ <g id="sw" class="b" role="switch" tabindex="0" aria-checked="false" aria-label="Power">
+  <rect x="20" y="0" width="112" height="92" fill="transparent"/>
+  <rect class="f" x="56" y="44" width="58" height="28" rx="14" fill="#1b1a17"/><rect class="t" x="60" y="48" width="24" height="20" rx="10" fill="#ffd60a"/>
+ </g>
+ <rect x="336" y="44" width="98" height="28" fill="url(#g)"/>
+ <g class="k" id="cut" role="slider" tabindex="0" aria-label="Cutoff" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="res" role="slider" tabindex="0" aria-label="Resonance" aria-valuemin="0" aria-valuemax="100"></g>
+ <text x="142" y="292" text-anchor="middle" font-size="17" font-weight="700">cutoff</text>
+ <text x="348" y="292" text-anchor="middle" font-size="17" font-weight="700">resonance</text>
+ <g id="btn" class="b" role="button" tabindex="0" aria-label="New pattern. Hold to keep this one.">
+  <rect x="191" y="410" width="108" height="106" fill="transparent"/>
+  <g transform="translate(245 394)"><g id="tongue"><g id="lick">
+   <path class="f" d="M-42-18V46a42 42 0 0 0 84 0V-18z" fill="#ff5a36"/><path d="M0-8V50" stroke="#c9381b" stroke-width="6" stroke-linecap="round"/>
+  </g></g></g>
+ </g>
+ <path d="M72 318Q245 470 418 318" fill="none" stroke="#1b1a17" stroke-width="42" stroke-linecap="round"/>
+ <g id="leds"></g>
+ <text x="122" y="482" text-anchor="middle" font-size="19" font-weight="800">acid</text>
+ <text x="368" y="482" text-anchor="middle" font-size="19" font-weight="800">forever</text>
+</svg></div>
+<p id="msg" aria-live="polite">Press the tongue.</p>
+<p id="more"><a id="open" href="#" target="_blank" rel="noopener">Open this in BeatScript</a> · <a href="/boxes/acid/">The small acid box</a></p>
+<script type="module" src="/boxes/acid/beatscript/box.js"></script>
+</body>
+</html>

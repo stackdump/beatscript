@@ -260,14 +260,7 @@ impl PartIr {
                 if let Some(st) = self.expr.pitch_drop {
                     x.set("pitchDrop", JsonValue::int(i64::from(st)));
                 }
-                if self.expr.acid.cutoff_hz > 0 {
-                    x.set("cutoff", JsonValue::int(i64::from(self.expr.acid.cutoff_hz)));
-                }
-                for (k, v) in [("res", self.expr.acid.res), ("env", self.expr.acid.env), ("accent", self.expr.acid.accent), ("drive", self.expr.acid.drive), ("tone", self.expr.acid.tone)] {
-                    if let Some(v) = v {
-                        x.set(k, JsonValue::int(i64::from(v)));
-                    }
-                }
+                set_acid(&mut x, &self.expr.acid);
                 // the resonator voice's knobs (djrust `ResKnobs`), only those set
                 for (k, v) in [("bright", self.expr.res.bright), ("structure", self.expr.res.structure), ("mix", self.expr.res.mix)] {
                     if let Some(v) = v {
@@ -442,6 +435,29 @@ pub enum Timing {
 pub struct Call {
     pub noun: String,
     pub params: JsonValue,
+}
+
+/// The acid voice's knobs a part sets, as a net's note and the `acid` live op both spell them.
+fn set_acid(o: &mut JsonObject, a: &djengine::pflow::AcidKnobs) {
+    if a.cutoff_hz > 0 {
+        o.set("cutoff", JsonValue::int(i64::from(a.cutoff_hz)));
+    }
+    for (k, v) in [("res", a.res), ("env", a.env), ("accent", a.accent), ("drive", a.drive), ("tone", a.tone)] {
+        if let Some(v) = v {
+            o.set(k, JsonValue::int(i64::from(v)));
+        }
+    }
+}
+
+impl PartIr {
+    /// The acid voice's knobs as this part has them, for the net `part` of `deck` while it plays (djrust's `acid` live op).
+    pub(crate) fn acid_call(&self, deck: Deck, part: &str) -> Call {
+        let mut o = JsonObject::new();
+        o.set("deck", JsonValue::str(deck.name()));
+        o.set("part", JsonValue::str(part));
+        set_acid(&mut o, &self.expr.acid);
+        Call { noun: "acid".to_string(), params: JsonValue::Object(o) }
+    }
 }
 
 impl Call {
@@ -630,6 +646,10 @@ pub struct Compiled {
     pub assertions: Vec<crate::assertion::Checked>,
     /// A set (set.rs): its tracks, mixes and length.
     pub set: Option<crate::set::SetReport>,
+    /// The knobs it declares, in order, and which one steps when it has played its last bar (knobs.rs). Empty and None for a
+    /// program with neither (every program before them).
+    pub knobs: Vec<crate::knobs::KnobDecl>,
+    pub next: Option<crate::knobs::NextLap>,
     /// A station (station.rs): its knobs, the walk and the first tracks. A station compiles to its track 0.
     pub station: Option<crate::station::StationReport>,
     /// Does it use the DJ tier (Selecta: a cue point, a deck's stem, loop or jump, docs/dj-language.md)? check says
@@ -1238,6 +1258,11 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         return Check { compiled: None, diagnostics: diags };
     }
     let text = print::canonical(&as_written);
+    let decls = crate::knobs::knobs(&parsed);
+    if let Some(d) = (!decls.is_empty()).then(|| crate::knobs::lost(src, &text, &decls)).flatten() {
+        diags.push(d);
+        return Check { compiled: None, diagnostics: diags };
+    }
     // (a section played in several generations is lowered once a generation: its warnings are said once)
     let mut seen: Vec<(usize, usize, String)> = Vec::new();
     diags.retain(|d| {
@@ -1277,6 +1302,8 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         source: src.to_string(),
         rights,
         set: None,
+        knobs: decls,
+        next: crate::knobs::next(&parsed),
         station: None,
         booth: c.booth,
         plays: parse::closure_of(&parsed.imports),
@@ -2064,7 +2091,7 @@ impl<'a> Compiler<'a> {
                     match out.last_mut().filter(|_| r.part.right) {
                         Some(owner) => {
                             // a sampled voice plays on the sampler, which sits in the middle: both copies are heard there
-                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:") && !crate::seed::KITS.contains(&k)) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
+                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:") && !crate::seed::KITS.contains(&k) && k != pattern::CRASH_KIT) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
                             if sampled {
                                 let what = owner.kit.as_deref().map(|k| format!("kit={k}")).or_else(|| owner.sound.as_deref().map(|s| format!("sound={s}"))).unwrap_or_default();
                                 self.diags.push(
@@ -2113,6 +2140,17 @@ impl<'a> Compiler<'a> {
                         named.push((&r.part.role, w, k.strip_prefix("synth:").unwrap_or(k)));
                     }
                 }
+            }
+        }
+        // `crash` is a crash only on the kit that has one
+        let kit = named.last().map(|(_, _, k)| *k);
+        if kit != Some(pattern::CRASH_KIT) {
+            let drum = |r: &&RawPart| matches!(r.part.role.text.as_str(), "kick" | "snare" | "hihat" | "clap");
+            if let Some(at) = parts.iter().filter(drum).find_map(|r| pattern::finds_word(&r.part.pattern, "crash")) {
+                self.diags.push(
+                    Diagnostic::warning(at, format!("{} has no crash of its own: `crash` plays its open hat", kit.map_or_else(|| "the deck's own kit".to_string(), |k| format!("`{k}`"))))
+                        .help(format!("`kit={}` has one", pattern::CRASH_KIT)),
+                );
             }
         }
         let Some(&(_, _, heard)) = named.last() else { return };

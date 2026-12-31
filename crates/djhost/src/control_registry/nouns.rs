@@ -98,6 +98,8 @@ const A_FX: &[Action] = &[
     Action::new("params", "list the param ids", Effect::Read),
 ];
 
+const A_ACID: &[Action] = &[Action::new("set", "turn the 303's knobs while it plays", Effect::Write)];
+
 const A_LOOPS: &[Action] = &[
     Action::new("list", "the loop row", Effect::Read),
     Action::new("removed", "the Removed menu: loops taken off the row, this run's and earlier runs'", Effect::Read),
@@ -1415,6 +1417,21 @@ pub(super) const NOUNS: &[Noun] = &[
         "The FX unit on a deck (A, B, or both when omitted): set (param, value), kill (on), \
          reset, params (list the ids).",
         schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["set","kill","reset","params"]},"deck":{"type":"string"},"param":{"type":"string"},"value":{"type":"number"},"on":{"type":"boolean"}},"required":["action"]}"#,
+        params: &[],
+        aliases: &[],
+        local: false,
+    },
+    Noun {
+        name: "acid",
+        tool: Some("djapp_acid"),
+        summary: "the 303 of a deck, turned while it plays: cutoff, res, env, accent, drive, tone, sweep",
+        default_action: "set",
+        actions: A_ACID,
+        doc: "The acid voice (a part on inst=acid-bass or acid-square) of a deck, turned while its notes sound, without a \
+              strike or a click: cutoff in Hz, res, env, accent and drive 0..100 and tone 0..100, which stand over what \
+              the net writes until its next load, on one part (part: bass) or all of them; and sweep, the whole filter \
+              moved up or down in octaves (-4..4), which stays until it is set again (0 puts it back).",
+        schema: r#"{"type":"object","properties":{"action":{"type":"string","enum":["set"]},"deck":{"type":"string","description":"A or B (default A)"},"part":{"type":"string","description":"one part of the deck, by name (bass); every acid part when omitted"},"cutoff":{"type":"number","description":"the filter's cutoff, Hz"},"res":{"type":"number","description":"0..100"},"env":{"type":"number","description":"0..100"},"accent":{"type":"number","description":"0..100"},"drive":{"type":"number","description":"0..100"},"tone":{"type":"number","description":"0..100"},"sweep":{"type":"number","description":"octaves, -4..4"}}}"#,
         params: &[],
         aliases: &[],
         local: false,

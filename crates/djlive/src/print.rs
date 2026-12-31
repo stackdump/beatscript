@@ -250,6 +250,7 @@ fn tokens_glued<'a>(toks: impl Iterator<Item = &'a Tok>, glued: impl Fn(usize) -
             // a deck's `A` / `B` stay as they are; a pitch word is spelled the canonical way
             Tok::Word(w) => if w == "A" || w == "B" { w.clone() } else { crate::scale::canonical_word(w) },
             Tok::Num { value, .. } => num(*value),
+            Tok::Knob { name, .. } => name.clone(),
             Tok::Colon => ":".into(),
             Tok::Comma => ",".into(),
             Tok::Pipe => "|".into(),
@@ -377,6 +378,8 @@ pub fn stmt(s: &Stmt) -> String {
         StmtKind::End(EndWhen::At(n)) => format!("end at bar {n}"),
         StmtKind::End(EndWhen::After(w)) => format!("end after {}", w.text),
         StmtKind::Loop => "loop".into(),
+        StmtKind::Knob(k) => k.text(),
+        StmtKind::Next(n) => n.text(),
         StmtKind::Arrange(names) => format!("arrange {}", names.iter().map(|n| n.text.clone()).collect::<Vec<_>>().join(" ")),
         StmtKind::ArrangeExpr(items) => crate::algebra::arrange_text(items),
         StmtKind::ArrangeNamed(d) => format!("arrange {}: {}{}", d.name.text, d.items.iter().map(crate::algebra::SExpr::canonical).collect::<Vec<_>>().join(" "), arr_end(&d.ends)),

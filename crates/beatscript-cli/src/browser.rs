@@ -376,6 +376,11 @@ pub fn map_call(noun: &str, params: &JsonValue) -> Mapped {
                 None => skipped.push(format!("trick {}", kind.or(action).unwrap_or_else(|| "?".into()))),
             }
         }
+        // `do acid ...`, and a knob of the program turned while its 303 plays: the engine's `acid` live op
+        "acid" => match djhost::desk_calls::acid_params(params) {
+            Some(q) => ops.push(live("acid", q)),
+            None => skipped.push("acid".to_string()),
+        },
         other => skipped.push(other.to_string()),
     }
     Mapped { ops, ignored: (!skipped.is_empty()).then(|| skipped.join(", ")) }

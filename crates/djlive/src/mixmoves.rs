@@ -471,7 +471,7 @@ impl Parser<'_> {
     /// The number of an item, as arithmetic.
     fn mix_value(&mut self, what: &MixWhat) -> R<Expr> {
         let starts = match self.peek() {
-            Tok::Num { .. } | Tok::Minus | Tok::LParen | Tok::Dollar(_) => true,
+            Tok::Num { .. } | Tok::Knob { .. } | Tok::Minus | Tok::LParen | Tok::Dollar(_) => true,
             Tok::Word(w) => (w == "min" || w == "max") && self.peek_n(1) == &Tok::LParen,
             _ => false,
         };
@@ -535,7 +535,7 @@ fn first_input(e: &Expr) -> Option<(String, Span)> {
         }
         Expr::Neg(x, _) | Expr::Not(x, _) => first_input(x),
         Expr::Bin(_, a, b, _) | Expr::Cmp(_, a, b, _) | Expr::And(a, b, _) | Expr::Or(a, b, _) => first_input(a).or_else(|| first_input(b)),
-        Expr::Num(..) | Expr::Word(..) | Expr::Unbound(..) => None,
+        Expr::Num(..) | Expr::Knob(..) | Expr::Word(..) | Expr::Unbound(..) => None,
     }
 }
 
@@ -1020,6 +1020,19 @@ fn when_span(fl: &FlatLine) -> Span {
     fl.line.when.as_ref().map_or(fl.span, |(_, s)| *s)
 }
 
+/// The parts each stretch's section plays: the song's own, and those of every stretch from here to the section's end (a part placed
+/// `at bar N` plays in a later stretch of the same section, and a duck of the section is keyed by it when it comes).
+fn roles_by_section(lw: &Lowered, global: &Roles) -> Vec<Roles> {
+    let mut out: Vec<Roles> = lw.segments.iter().map(|s| global.iter().cloned().chain(roles_of(&s.lines)).collect()).collect();
+    for i in (0..out.len().saturating_sub(1)).rev() {
+        if lw.segments[i + 1].chain {
+            let later = out[i + 1].clone();
+            out[i].extend(later);
+        }
+    }
+    out
+}
+
 impl Compiler<'_> {
     /// Every `duck` and `mix` line becomes a control. Run once the other controls are made, in the song's order (the lines
     /// outside every section first, then each section's), so a section's snapshot is put back before the next one's is taken.
@@ -1030,7 +1043,7 @@ impl Compiler<'_> {
         }
         let mut known = Known::from_controls(&self.controls);
         let global = roles_of(&lw.globals);
-        let per_seg: Vec<Roles> = lw.segments.iter().map(|s| global.iter().cloned().chain(roles_of(&s.lines)).collect()).collect();
+        let per_seg = roles_by_section(lw, &global);
         let mut all = global;
         for r in &per_seg {
             all.extend(r.iter().cloned());
@@ -1054,7 +1067,7 @@ impl Compiler<'_> {
             return;
         }
         let global = roles_of(&lw.globals);
-        let per_seg: Vec<Roles> = lw.segments.iter().map(|s| global.iter().cloned().chain(roles_of(&s.lines)).collect()).collect();
+        let per_seg = roles_by_section(lw, &global);
         let mut all = global;
         for r in &per_seg {
             all.extend(r.iter().cloned());

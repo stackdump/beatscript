@@ -163,6 +163,16 @@ pub fn browser_plays(noun: &str, p: &JsonValue) -> Result<(), String> {
                 (a, _) => Err(format!("`trick {}` (the browser fires, lets go of and toggles a trick)", kind.unwrap_or(a))),
             }
         }
+        // `do acid ...`, and a program's knob turned while its 303 plays (djrust `live_op("acid", ..)`; engine-calls.js `acid`)
+        "acid" => {
+            if has("deck") && !deck_ok(s("deck")) {
+                Err("the acid voice of a deck other than A or B".into())
+            } else if ["cutoff", "res", "env", "accent", "drive", "tone", "sweep"].iter().any(|k| has(k)) {
+                Ok(())
+            } else {
+                Err("`acid` with no knob to turn".into())
+            }
+        }
         // the Wheel: windwheel's tonewheel, the booth's own instrument (djweb src/wheel.rs), every action of the noun
         // (engine-calls.js `wheel`); `status` and `presets` ask and play nothing
         "wheel" => Ok(()),

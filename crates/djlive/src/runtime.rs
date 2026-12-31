@@ -14,6 +14,7 @@
 //! - a deck's new net starts where the old one was in its alternation.
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use djengine::json::{JsonObject, JsonValue};
 
@@ -356,6 +357,8 @@ struct Item {
     /// What a line that follows its input (R1, [`crate::perform::Follow`]) sent last: it sends again only when the value it reads has
     /// moved, and says so in the words once, when it first sends.
     sent: Option<Effect>,
+    /// An edit moved a knob the line names (knobs.rs): it is the same line with another value, said again on this bar line.
+    again: Option<i64>,
 }
 
 impl Item {
@@ -402,10 +405,12 @@ struct Running {
     /// evaluated in (the bar `clock0` calls bar 1); when nothing played it is bar 0, the same bar. (The offline render starts the music
     /// on its bar 0.)
     first: i64,
-    /// The program's net CIDs, as `Compiled::net_cids` has them (kept: the status says them and hashing a net costs a millisecond).
-    nets: BTreeMap<String, String>,
-    /// The nets' keys, by section (one entry for a song with no timeline).
-    keys: Vec<BTreeMap<Deck, String>>,
+    /// The program's net CIDs, as `Compiled::net_cids` has them (kept: the status says them and hashing a net costs a millisecond; a
+    /// turned knob or a new lap has them worked out when somebody asks).
+    nets: OnceLock<BTreeMap<String, String>>,
+    /// The nets' keys, by section (one entry for a song with no timeline), each worked out when its section is first loaded (a key is a
+    /// hash of the whole net).
+    keys: Vec<Option<BTreeMap<Deck, String>>>,
     pending: Vec<PendingSound>,
     /// Decks the next stretch has no net for: they play out the bar they are on and stop on the bar line (deck, bar).
     stops: Vec<(Deck, i64)>,
@@ -484,20 +489,17 @@ fn lfo_until(e: &Effect) -> Option<Option<u32>> {
     }
 }
 
-fn keys_of(c: &Compiled) -> Vec<BTreeMap<Deck, String>> {
-    if c.arranged {
-        c.segments.iter().map(|s| s.decks.iter().map(|(d, ir)| (*d, ir.load_key())).collect()).collect()
-    } else {
-        vec![c.decks.iter().map(|(d, ir)| (*d, ir.load_key())).collect()]
-    }
+fn keys_of(c: &Compiled) -> Vec<Option<BTreeMap<Deck, String>>> {
+    vec![None; if c.arranged { c.segments.len() } else { 1 }]
 }
 
 struct Staged {
     compiled: Compiled,
-    plan: Plan,
+    /// What changes (None: a turned knob or a new lap, whose difference is worked out when somebody asks).
+    plan: Option<Plan>,
     /// The program's net CIDs (deck, section → CID), worked out once, when it was evaluated: hashing every net again on each look at the
-    /// status was R-07's cost.
-    nets: BTreeMap<String, String>,
+    /// status was R-07's cost. Empty until asked for when a knob or a lap made the program: nobody waits for them.
+    nets: OnceLock<BTreeMap<String, String>>,
     /// A scene to start in (a pad hit after the song ended): the program is the one as written, and it begins as the scene.
     scene: Option<String>,
 }
@@ -573,6 +575,12 @@ pub struct Live {
     pad_down: BTreeMap<u32, bool>,
     /// The program that came to its end, while it has launches: a pad hit after the end starts its scene (a dead pad would be a stop).
     finished: Option<Compiled>,
+    /// The acid voice's knobs as a [`turn`](Self::turn) left them on the parts that sound, until a net lands with them written.
+    turned: BTreeMap<(Deck, String), djengine::pflow::AcidKnobs>,
+    /// The next lap of a program with a `next` (knobs.rs), read ahead of its bar line: the text it follows, and it.
+    lap: Option<(String, Box<Compiled>)>,
+    /// The bar line the last lap was staged for.
+    lapped: Option<i64>,
 }
 
 impl Default for Live {
@@ -583,7 +591,7 @@ impl Default for Live {
 
 impl Live {
     pub fn new() -> Live {
-        Live { running: None, pos: None, fires: Default::default(), cfires: Vec::new(), last_gen: None, gen_flash: None, ended: None, staged: None, errors: Vec::new(), error_text: None, line: 0, frac: 0.0, sub_pos: None, anchored: false, last: None, tempo_sent: BTreeMap::new(), tempo_failed: Vec::new(), tempo_before: BTreeMap::new(), tempo_set: Vec::new(), words: Vec::new(), perf: Default::default(), queued: None, pad_down: BTreeMap::new(), finished: None }
+        Live { running: None, pos: None, fires: Default::default(), cfires: Vec::new(), last_gen: None, gen_flash: None, ended: None, staged: None, errors: Vec::new(), error_text: None, line: 0, frac: 0.0, sub_pos: None, anchored: false, last: None, tempo_sent: BTreeMap::new(), tempo_failed: Vec::new(), tempo_before: BTreeMap::new(), tempo_set: Vec::new(), words: Vec::new(), perf: Default::default(), queued: None, pad_down: BTreeMap::new(), finished: None, turned: BTreeMap::new(), lap: None, lapped: None }
     }
 
     fn word(&mut self, w: impl Into<String>) {
@@ -662,6 +670,95 @@ impl Live {
         diff(self.running.as_ref().map(|r| &r.compiled), new)
     }
 
+    /// The text a turn or a lap goes on from: what is staged, else what runs.
+    fn latest_text(&self) -> Option<&str> {
+        self.staged.as_ref().map(|s| &s.compiled).or(self.running.as_ref().map(|r| r.written())).map(|c| c.text.as_str())
+    }
+
+    /// Turn knobs the program declares: an edit of those numbers and nothing else. It is staged for the next bar line as any edit
+    /// is; what the engine can move while it sounds (the acid voice's knobs) it is told to move now, so the bar line then changes
+    /// nothing there. An error: nothing runs, there is no such knob, or the program does not take that value.
+    pub fn turn<H: LiveHost>(&mut self, host: &mut H, to: &[(&str, f64)], env: &Env) -> Result<Eval, String> {
+        let Some(base) = self.latest_text() else { return Err("nothing plays".into()) };
+        let text = crate::knobs::turn(base, to)?;
+        let ev = self.stage(&text, env, false);
+        if !ev.ok {
+            return Err(ev.diagnostics.iter().find(|d| d.is_error()).map_or_else(|| "it does not read".into(), |d| d.message.clone()));
+        }
+        // (turned back to what runs: nothing is staged, and what sounds is turned back too)
+        let (Some(run), latest) = (self.running.as_ref(), self.staged.as_ref().map(|s| &s.compiled)) else { return Ok(ev) };
+        let new = latest.unwrap_or(&run.compiled);
+        let rel = self.line - run.origin;
+        // (in the last bar of a lap the lap after it is what runs: what sounds is the end of the one before, whose parts it has)
+        let at = |c: &Compiled| if c.arranged { c.segments.iter().rposition(|s| i64::from(s.start) <= rel.max(0)).map(|i| c.segments[i].decks.clone()) } else { Some(c.decks.clone()) };
+        let (Some(was), Some(is)) = (at(&run.compiled), at(new)) else { return Ok(ev) };
+        let mut calls = Vec::new();
+        for (deck, ir) in &is {
+            for p in &ir.parts {
+                let Some(old) = was.get(deck).and_then(|w| w.parts.iter().find(|o| o.role == p.role)) else { continue };
+                let key = (*deck, p.role.clone());
+                let sounding = self.turned.get(&key).copied().unwrap_or(old.expr.acid);
+                if p.expr.acid == sounding || p.expr.acid.is_plain() {
+                    continue;
+                }
+                calls.push(p.acid_call(*deck, &p.role));
+                if p.twin.is_some() {
+                    calls.push(p.acid_call(*deck, &format!("{}{}", p.role, crate::compile::TWIN_SUFFIX)));
+                }
+                self.turned.insert(key, p.expr.acid);
+            }
+        }
+        for c in calls {
+            self.call(host, &c.noun, &c.params);
+        }
+        Ok(ev)
+    }
+
+    /// The text whose next lap a host should read ahead now ([`prepare_lap`](Self::prepare_lap)): the program ends within two bars
+    /// and what comes after it is not read yet. A host with an [`Env`] asks before each pass; for one that does not, the pass reads
+    /// it with none.
+    pub fn lap_due(&self) -> Option<String> {
+        let run = self.running.as_ref()?;
+        let text = self.latest_text()?;
+        let ends = self.lap_ends(run)?;
+        (self.lapped != Some(ends) && self.line >= ends - 2 && self.lap.as_ref().is_none_or(|(of, _)| of != text)).then(|| text.to_string())
+    }
+
+    /// The bar line the lap that plays ends on, for a program with a `next`.
+    fn lap_ends(&self, run: &Running) -> Option<i64> {
+        run.compiled.next.as_ref()?;
+        if !self.anchored || run.scene.is_some() {
+            return None;
+        }
+        run.compiled.song_bars().filter(|t| *t > 0).map(|t| run.origin + i64::from(t))
+    }
+
+    /// Read the lap after `text`, to be staged when the bar before it begins.
+    pub fn prepare_lap(&mut self, text: String, env: &Env) {
+        let next = crate::knobs::next_lap(&text).and_then(|t| check_with(&t, env).compiled);
+        match next {
+            Some(c) => self.lap = Some((text, Box::new(c))),
+            None => {
+                self.word("the next lap does not read: this one plays again");
+                self.lapped = self.running.as_ref().and_then(|r| self.lap_ends(r));
+            }
+        }
+    }
+
+    /// In the last bar of a lap: the next one takes the place of what runs, as an edit would, and the bar line starts it.
+    fn turn_the_lap(&mut self) {
+        let Some(ends) = self.running.as_ref().and_then(|r| self.lap_ends(r)) else { return };
+        if self.lapped == Some(ends) || self.line != ends - 1 || self.frac > APPLY_BY {
+            return;
+        }
+        if let Some(text) = self.lap_due() {
+            self.prepare_lap(text, &Env::none());
+        }
+        let Some((_, comp)) = self.lap.take() else { return };
+        self.lapped = Some(ends);
+        self.staged = Some(Staged { nets: OnceLock::new(), compiled: *comp, plan: None, scene: None });
+    }
+
     /// Check without staging.
     pub fn check(&self, text: &str) -> Eval {
         self.check_with(text, &Env::none())
@@ -700,6 +797,11 @@ impl Live {
     }
 
     pub fn eval_with(&mut self, text: &str, env: &Env) -> Eval {
+        self.stage(text, env, true)
+    }
+
+    /// `cids`: the answer names the nets (hashing each is most of an evaluation's time, and a turned knob does not wait for it).
+    fn stage(&mut self, text: &str, env: &Env, cids: bool) -> Eval {
         let c = check_with(text, env);
         self.errors = c.diagnostics.clone();
         self.error_text = Some(text.to_string());
@@ -708,16 +810,16 @@ impl Live {
             self.word(format!("not applied: {n} error{}; the last good program plays on", if n == 1 { "" } else { "s" }));
             return Eval { ok: false, diagnostics: c.diagnostics, cid: None, canonical: None, nets: BTreeMap::new(), plan: None, lands: None, unchanged: false, lineage: Vec::new(), evolve: Vec::new(), mix: Vec::new(), length: None, set: None };
         };
-        let plan = self.plan_for(&comp);
+        let plan = cids.then(|| self.plan_for(&comp));
         let unchanged = self.running.as_ref().is_some_and(|r| r.compiled.cid == comp.cid);
         let lands = self.lands_now();
         let ev = Eval {
             ok: true,
             diagnostics: c.diagnostics,
             cid: Some(comp.cid.clone()),
-            nets: comp.net_cids(),
+            nets: if cids { comp.net_cids() } else { BTreeMap::new() },
             canonical: Some(comp.text.clone()),
-            plan: Some(plan.clone()),
+            plan: plan.clone(),
             lands,
             unchanged: unchanged && self.staged.is_none(),
             lineage: comp.lineage.clone(),
@@ -739,7 +841,7 @@ impl Live {
             Some(l) => format!("lands on bar {l}"),
             None => "starts at once".into(),
         }));
-        self.staged = Some(Staged { compiled: comp, plan, nets: ev.nets.clone(), scene: None });
+        self.staged = Some(Staged { compiled: comp, plan, nets: if cids { OnceLock::from(ev.nets.clone()) } else { OnceLock::new() }, scene: None });
         ev
     }
 
@@ -832,6 +934,8 @@ impl Live {
         let prev = self.sub_pos;
         self.sub_pos = now;
         self.fire_between(host, prev, now);
+        // ---- the next lap of a box, staged in the last bar of this one
+        self.turn_the_lap();
         // ---- what is staged, in the first part of a bar
         if self.staged.is_some() && (!self.anchored || self.frac <= APPLY_BY) {
             self.apply(host);
@@ -1037,6 +1141,7 @@ impl Live {
                     it.ramp = None;
                     it.lfo = None;
                     it.sent = None;
+                    it.again = None;
                     it.start_line = l;
                 }
                 run.pending.clear();
@@ -1102,6 +1207,8 @@ impl Live {
                 Timing::AtPos(_) | Timing::EveryPos { .. } => false,
             };
             // a track's line in a set runs only while the track does
+            // (a knob moved under a line that had fired: its new value, unless a later line has the target now)
+            let due = due || it.again.take_if(|b| l >= *b).is_some();
             let due = due && it.control.window.is_none_or(|(a, b)| rel >= i64::from(a) && rel < i64::from(b));
             if due {
                 self.fire(host, it, l, l as f64, off);
@@ -1418,7 +1525,7 @@ impl Live {
             items: Vec::new(),
             origin: land,
             first: land,
-            nets: BTreeMap::new(),
+            nets: OnceLock::new(),
             keys: Vec::new(),
             pending: Vec::new(),
             stops: Vec::new(),
@@ -1444,7 +1551,7 @@ impl Live {
         let (new, nets) = match want.as_deref().and_then(|n| written.launches.scene(n)) {
             Some(sc) => {
                 let sc = sc.clone();
-                let nets = sc.net_cids();
+                let nets = OnceLock::from(sc.net_cids());
                 run.base = Some(written);
                 run.scene = want.clone();
                 (sc, nets)
@@ -1492,6 +1599,16 @@ impl Live {
             match old.iter().position(|i| i.control.key == c.key) {
                 Some(p) => {
                     let mut it = old.remove(p);
+                    // a line that names a knob is the same line when the knob moves: what runs goes on to the new value, and a
+                    // value it set is set again (only in a program with knobs: in any other the same text is the same effect)
+                    if !new.knobs.is_empty() && it.control.effect != c.effect {
+                        match (&c.effect, it.lfo.as_mut(), it.ramp.as_mut()) {
+                            (Effect::Lfo(l), Some(lr), _) => lr.retune(l),
+                            (Effect::Ramp(r), _, Some(rr)) if !rr.done => rr.ramp = r.clone(),
+                            _ if it.fired && it.undo_at.is_none() => it.again = Some(land),
+                            _ => {}
+                        }
+                    }
                     let old_hold = it.control.hold;
                     it.control = c.clone();
                     // the key (the section's start and the line's text) did not change, but the section's length may have: what its end
@@ -1507,7 +1624,7 @@ impl Live {
                     }
                     items.push(it);
                 }
-                None => items.push(Item { control: c.clone(), start_line: land, fired: false, ramp: None, lfo: None, undo_at: None, snapshot: Vec::new(), clip: None, sent: None }),
+                None => items.push(Item { control: c.clone(), start_line: land, fired: false, ramp: None, lfo: None, undo_at: None, snapshot: Vec::new(), clip: None, sent: None, again: None }),
             }
         }
         for gone in old {
@@ -1523,8 +1640,20 @@ impl Live {
             }
             self.word(format!("stopped: {}", gone.control.key));
         }
+        // of the lines a knob moved, only the last to have set a target says it again
+        let slots: Vec<Vec<Slot>> = items.iter().map(|i| effect_slots(&i.control.effect)).collect();
+        let said = |i: &Item| match i.control.timing {
+            Timing::At(b) => i64::from(b),
+            _ => -1,
+        };
+        for i in 0..items.len() {
+            if items[i].again.is_some() && (0..items.len()).any(|j| j != i && items[j].fired && (said(&items[j]), j) > (said(&items[i]), i) && slots[j].iter().any(|s| slots[i].contains(s))) {
+                items[i].again = None;
+            }
+        }
         run.items = items;
-        let lines = st.plan.lines();
+        self.turned.clear();
+        let lines = st.plan.map(|p| p.lines()).unwrap_or_default();
         self.word(if lines.is_empty() { format!("applied {}", short(&run.compiled.cid)) } else { format!("applied {}: {}", short(&run.compiled.cid), lines.join("; ")) });
         self.running = Some(run);
         if !clock {
@@ -1565,7 +1694,10 @@ impl Live {
         } else {
             (0, &run.compiled.decks, 0, false)
         };
-        let keys = run.keys.get(idx).cloned().unwrap_or_default();
+        if let Some(k) = run.keys.get_mut(idx).filter(|k| k.is_none()) {
+            *k = Some(decks.iter().map(|(d, ir)| (*d, ir.load_key())).collect());
+        }
+        let keys = run.keys.get(idx).cloned().flatten().unwrap_or_default();
         // the section's first bar: what it loads plays from its own start, even when it is the net that plays now (the section
         // again, by `loop` or a second mention in `arrange`: else that net runs on, and a pattern whose cycle does not divide the
         // section is heard mid-cycle where the section begins). Once for that bar line: this runs on every pass of the bar before.
@@ -1688,11 +1820,11 @@ impl Live {
             self.finished = Some(f);
             return;
         };
-        let (plan, nets) = (diff(None, sc), sc.net_cids());
+        let (plan, nets) = (diff(None, sc), OnceLock::from(sc.net_cids()));
         self.ended = None;
         self.perf.log_launch(self.line, scene);
         self.word(format!("{scene}: the song had ended, the scene starts"));
-        self.staged = Some(Staged { compiled: f, plan, nets, scene: Some(scene.to_string()) });
+        self.staged = Some(Staged { compiled: f, plan: Some(plan), nets, scene: Some(scene.to_string()) });
     }
 
     /// Decide the scene that lands on the bar line `target`, if one is queued for it (or the replay's log has it): its first nets are
@@ -1758,12 +1890,12 @@ impl Live {
         run.scene = Some(ln.scene.clone());
         run.origin = l;
         run.keys = keys_of(&run.compiled);
-        run.nets = run.compiled.net_cids();
+        run.nets = OnceLock::from(run.compiled.net_cids());
         run.items = run
             .compiled
             .controls
             .iter()
-            .map(|c| Item { control: c.clone(), start_line: l, fired: false, ramp: None, lfo: None, undo_at: None, snapshot: Vec::new(), clip: None, sent: None })
+            .map(|c| Item { control: c.clone(), start_line: l, fired: false, ramp: None, lfo: None, undo_at: None, snapshot: Vec::new(), clip: None, sent: None, again: None })
             .collect();
         // a scene whose tempo moves takes the decks' tempo from its own curve (its bar 0 is here)
         self.tempo_sent.clear();
@@ -1975,7 +2107,7 @@ impl Live {
         if let Some(r) = &self.running {
             o.set("cid", JsonValue::str(r.compiled.cid.clone()));
             o.set("text", JsonValue::str(r.compiled.text.clone()));
-            o.set("nets", JsonValue::Object(JsonObject::from_pairs(r.nets.iter().map(|(k, v)| (k.clone(), JsonValue::str(v.clone()))).collect::<Vec<_>>())));
+            o.set("nets", JsonValue::Object(JsonObject::from_pairs(r.nets.get_or_init(|| r.compiled.net_cids()).iter().map(|(k, v)| (k.clone(), JsonValue::str(v.clone()))).collect::<Vec<_>>())));
             let controls = r
                 .items
                 .iter()
@@ -2009,7 +2141,7 @@ impl Live {
                 JsonValue::Object(JsonObject::from_pairs([
                     ("cid", JsonValue::str(s.compiled.cid.clone())),
                     ("lands", self.lands_now().map_or(JsonValue::Null, JsonValue::int)),
-                    ("changes", JsonValue::Array(s.plan.lines().into_iter().map(JsonValue::str).collect())),
+                    ("changes", JsonValue::Array(s.plan.clone().unwrap_or_else(|| self.plan_for(&s.compiled)).lines().into_iter().map(JsonValue::str).collect())),
                 ])),
             );
         }

@@ -98,7 +98,11 @@ impl Catalog for CatalogView {
     }
 
     fn kits(&self) -> Vec<String> {
-        djengine::wave::synth::synth_drum_kits().into_iter().map(str::to_string).collect()
+        // beats' kits, and the engine's own
+        let mut v: Vec<String> = djengine::wave::synth::synth_drum_kits().into_iter().map(str::to_string).collect();
+        v.push(djengine::wave::synth::KIT_606.to_string());
+        v.sort();
+        v
     }
 
     fn palettes(&self) -> Vec<String> {

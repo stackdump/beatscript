@@ -216,7 +216,7 @@ line end ends a statement (except before `|`).
 (* == Programs and lines == *)
 program     = { line } ;
 line        = [ statement ] NEWLINE ;                         (* a comment is "#" to the end of the line; it is not a token *)
-statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop
+statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop | knob | next
             | evolve | wire | assert | sample | cue | use | set | album | station ;
 
 (* == Settings == *)
@@ -358,12 +358,12 @@ arith       = sum ;                                           (* worked out once
 sum         = product { ( "+" | "-" ) product } ;
 product     = unary { ( "*" | "/" | "%" ) unary } ;           (* "/" is exact; "%" is Euclidean *)
 unary       = [ "-" ] primary ;
-primary     = NUMBER | PARAM | "(" arith ")" | ( "min" | "max" ) "(" arith { "," arith } ")" ;
+primary     = NUMBER | PARAM | KNOB | "(" arith ")" | ( "min" | "max" ) "(" arith { "," arith } ")" ;
 carith      = csum ;                                          (* arithmetic that may read inputs: only in a control *)
 csum        = cproduct { ( "+" | "-" ) cproduct } ;
 cproduct    = cunary { ( "*" | "/" | "%" ) cunary } ;
 cunary      = [ "-" ] cprimary ;
-cprimary    = NUMBER | PARAM | "(" carith ")" | ( "min" | "max" ) "(" carith { "," carith } ")" | input ;
+cprimary    = NUMBER | PARAM | KNOB | "(" carith ")" | ( "min" | "max" ) "(" carith { "," carith } ")" | input ;
 expr        = or ;                                            (* a guard: kept when it is true *)
 or          = and { "or" and } ;
 and         = not { "and" not } ;
@@ -408,6 +408,9 @@ sexpr       = NAME                                            (* a section, or a
             | "then" "(" sexpr { "," sexpr } ")" ;            (* one after another *)
 end         = "end" [ "at" "bar" INT | "after" NAME ] ;       (* a song ends after its last section by default *)
 loop        = "loop" ;                                        (* a song starts again at its end *)
+knob        = "knob" NAME "=" signed "in" signed ".." signed [ "exp" ] ;   (* a number of the program a host may turn: knob cutoff = 460 in 90..3400 exp *)
+signed      = [ "-" ] NUMBER ;
+next        = "next" NAME "=" ( "+" INT | "~" ) ;             (* after the last bar, the same program with that knob a step on, or drawn *)
 
 (* == Arrange mutations == *)
 arrange_block = "arrange" "{" { arr_gap } NAME { arr_gap | NAME } "}" [ block_end ]   (* at least one section; see "Arrange mutations" *)
@@ -620,7 +623,8 @@ hihat x*8?              a bare ? is ?0.5
 | call | does |
 |---|---|
 | `e(k, n)` / `e(k, n, rot)` / `euclid(...)` | `k` hits over `n` steps (Bjorklund, as `djrust::gen::euclidean`), rotated by `rot`. As a term it fills one slot (`kick x e(3,8)`: the second half). `0 <= k <= n <= 64` ("Euclidean rhythms and polymeter"). |
-| `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a one-bar Markov melody in the scale of `key` (default: the program's or section's). `density` 0..1. Same seed, same notes (default: from the part's text). |
+| `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a one-bar Markov melody in the scale of `key` (default: the program's or section's). `density` 0..1. |
+| `jam(pool, density, seed)` | a drawn line; it changes every 4 bars |
 | `arp(chord, mode, n)` | the chord's notes one at a time over `n` steps (default 8) in `up`, `down` or `updown`. Either takes `shift=n`: its notes `n` key degrees up (-21..21; `up n` writes it). |
 | `arp(chord, mode[, n], on=RING)` | a note a hit of the ring `RING` (`on=e(3,8)`): notes and rhythm come round at their own lengths. |
 | `against(p, q, ...)` | rings over one slot, a count of hits or a pattern each, played where they fall: `against(3, 4)`. |
@@ -638,8 +642,8 @@ hihat x*8?              a bare ? is ?0.5
 | `len=3` | 1..16 | note length in steps (drums 1, tonal 2). |
 | `inst=sub-bass` | a name | the instrument (drums: `kit=`). |
 | `seed=7` | a whole number | the seed of the part's generators (and of its chance terms, unless they say their own). |
-| `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `acid-bass` `^` slides unasked (60 ms) and `decay=` is its filter sweep. |
-| `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: filter floor, resonance, strike depth (100 is 6 octaves), accent `!` amount, drive, shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100; another voice ignores them (a warning). |
+| `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `acid-bass` `^` slides unasked, `decay=` is its sweep. |
+| `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: filter floor, resonance, strike depth (100 is 6 octaves), accent `!` amount, drive, shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100. |
 | `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs; `decay=` is its ring (else `len=` scales it). |
 | `gain=+6db` | dB -24..24 | the part's level on top of `vel=`. |
 | `swing=0.2` | 0..1 | the part's own swing, on top of the program's. |
@@ -1338,6 +1342,17 @@ section drop 16 bars {
 }
 ```
 
+**`jam`**, in full: `jam(pool, density)`, `jam(pool, density, seed)`, `jam(pool, density, seed, bars)` or `jam(pool, density, seed, bars, from)`. A line of sixteenths drawn
+from a few notes, that changes the way a hand on a step sequencer changes it. The **pool** is one bar of a pattern read as a bag
+of notes: one written twice is drawn twice as often (`[1 1 1 3 4 5 7]`), and its first note is the first step of every bar. Every
+other step plays with the chance `density` (0 to 1) and draws a note of the pool, one in five an octave up and about one in ten an
+octave down; three in ten are accented (`!`) and about one in four slides into the next step (`^`). Every 4 bars one to three
+steps are drawn again and the rest stay; every 32 bars it is a new line. It comes round after `bars` bars (1 to 64, default 32).
+`from` is the bar of the line the cycle starts at (0 when not written): the line has no end, so `64, 64` goes on where `64, 0` stopped
+and `4, 20` is one phrase of it, kept.
+Every choice is a hash of (seed, line, step, redraw); with no seed the part's is used. On a drum part it is an error. `jam` is a
+word of the language only before a `(`: a `let jam` is still a let.
+
 Marks touch their step: `c2!` an accent (velocity +27), `x.` a ghost (40%), `e2^` a slide (held into the next
 step; with `glide=` it bends), `x&` a flam, `x:3` a ratchet (3 hits in the sixteenth, 2 to 8). Not `!` with `.`.
 
@@ -1388,6 +1403,32 @@ with its decisions: `docs/beatscript/ext-acid.md`. Example: `examples/beatscript
 `pitchDrop`, `ratchet`, `flam`; written only when set), and the engine plays them in the browser, the app and renders
 alike. Glide and pitch drop bend every tonal voice: a wavetable, a pluck, a sung vowel, a resonator. Example:
 `examples/beatscript/trap-expression.beatscript`.
+
+### Knobs and laps: `knob` and `next`
+
+```text
+knob cutoff = 460 in 90..3400 exp      # a number of the program a host may turn
+knob lap = 0 in 0..9999
+deck B: bass jam([1 1 1 3 4 5 7], 0.74, lap) inst=acid-bass cutoff=cutoff
+next lap=+1                            # after the last bar: the same program with lap one more
+```
+
+- **`knob NAME = N in LO..HI [exp]`**, outside every section, is a `let` of one number that says how far it may go and that the
+  canonical text keeps by name. The name stands wherever arithmetic does (`cutoff=cutoff`, `tempo 126 + song % 15`,
+  `when lap == 0`); where only a written number may stand it is an error. **Turning a knob is changing that number**: the program
+  with the knob elsewhere is another program with a CID of its own, and nothing about it is kept outside the text. A host that turns
+  one while it plays lands the new text on the next bar line, as any edit, and moves at once what the engine can move inside a bar
+  (the acid voice's `cutoff=`, `res=`, `env=`, `accent=`, `drive=`, `tone=`). `exp`: equal turns are equal ratios.
+- **`next NAME=+N`** or **`next NAME=~`** says what comes after the last bar: the same program with that knob N on (round to `LO` past
+  `HI`), or drawn from a hash of where it is. It needs a section or an `arrange`, and does not go with `loop`. A render plays the one
+  lap the text is.
+- **The filter over many bars**: `do acid deck=B sweep=lfo sine 16 bars depth=0.45` moves the acid voice's filter by octaves on top of
+  every note's cutoff (-4 to 4, with a ramp or an lfo), until another line sets it.
+- **`open`** in a hi-hat's steps is the open hat and **`crash`** a crash cymbal, on any drum part (`hihat [~ ~ open ~]*4`). Only
+  `kit=drums-606` has a crash of its own: another kit plays its open hat there, and `check` says so.
+
+A program with knobs and a `next` is a **box**: endless, seeded, with its controls in its text. The long note, with a whole one:
+`docs/beatscript/ext-box.md`. Example: `examples/beatscript/box-acid.beatscript`.
 
 ### Arrange mutations
 

@@ -3,6 +3,20 @@
 
 ## Unreleased
 
+### Boxes: a program with knobs that never ends (2026-12-31)
+- **`knob cutoff = 460 in 90..3400 exp`** declares a number the program can be turned by, and `cutoff=cutoff`, `tempo 126 + song % 15` or
+  `when song % 4 == 0` use it by name. Turning a knob is changing that number in the text: the program at its current settings is always a
+  program, with its own CID, and there is no other state. `docs/beatscript/ext-box.md`.
+- **`next lap=+1`** (or `=~`, a draw) says what comes after the last bar: the same program with that knob a step on, for ever, landing on the bar
+  line. Every lap is a program with a CID.
+- **The acid voice is turned while it sounds**: a knob on `cutoff=`, `res=`, `env=`, `accent=`, `drive=` or `tone=` is heard at once, not at the
+  next bar line. `do acid deck=B sweep=lfo sine 16 bars depth=0.4` moves its whole filter by octaves.
+- **`jam(pool, density, seed, bars, from)`**: a drawn line of sixteenths with accents, slides and octaves, a few steps redrawn every 4 bars and all of it
+  every 32. It has no end: `from` says where in it to start, so a lap goes on from the one before and a phrase can be kept.
+- **`open` and `crash`** in a hat part, and the kit **`drums-606`**: short and bright, the one kit with a crash of its own.
+- Additive: no existing program changes its text, its CID or its sound.
+- The acid box as a program is at `/boxes/acid/beatscript/`. The acid box on the shelf is the one it was.
+
 ### Two small fixes to the music boxes (2026-12-31)
 - **Tropical's card reads at phone size**: its words stand lower, so the small line is on the dark water and not on the sunset.
 - Acid's power switch no longer slides for people who ask for reduced motion.

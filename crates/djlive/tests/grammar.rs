@@ -128,6 +128,9 @@ const SEMANTIC: &[&str] = &[
     "a seed's bars",
     // the same kind as the `start` and `arrange { }` entries: a `let` gave the name a number, so a section named in `arrange` reads a number
     "expected a section, found a number",
+    // and a `knob`'s name is the knob: it cannot name a section too
+    "expected a section, found the knob",
+    "a section needs a name of its own",
     // `master` is a subject of `assert level`, and the one subject of a rule about notes cannot be (constraint.rs): the mix has no parts
     "`master` has no parts: it is the mix of both decks",
     // which target takes which action is BEATSCRIPT.md's table, not the grammar's (`deck B: tempo ...`; the grammar's `tempo` action

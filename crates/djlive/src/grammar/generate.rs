@@ -51,6 +51,8 @@ pub fn sample(class: &str, rng: &mut Rng) -> String {
         "ASSET" => "\"sha256:0e5f3a1c9b2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f\"".into(),
         "CUEREF" => pick(rng, &["@verse", "@hook", "@drop_2"]),
         "PARAM" => "$n".into(),
+        // (never written: a knob's name is one only under the line that declares it)
+        "KNOB" => "1".into(),
         "NOTE" => pick(rng, &["c3", "f#2", "bb4", "a"]),
         "PITCH" => pick(rng, &["c4", "f#2"]),
         "KEY" => pick(rng, &["am", "c", "f#m", "d:dorian"]),
@@ -306,6 +308,7 @@ impl<'g> Writer<'g> {
                 // minus or a modulo (the grammar cannot know a value: a length, a count or a bar is not negative or 0)
                 let ok: Vec<usize> = (0..v.len())
                     .filter(|&i| self.body.get() > 0 || !mentions(&v[i], "PARAM"))
+                    .filter(|&i| v[i] != Node::Ref("KNOB".into()))
                     .filter(|&i| !self.needs_host(&v[i]) && v[i] != Node::Term("-".into()) && v[i] != Node::Term("%".into()))
                     .collect();
                 let ok = if ok.is_empty() { (0..v.len()).collect() } else { ok };

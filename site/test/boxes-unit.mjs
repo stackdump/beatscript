@@ -107,10 +107,20 @@ test('the service workers: up to date, one scope each, and nothing outside it an
 test('only what may be public: no recorded sound, no address of a machine or a person', () => {
   for (const f of files()) {
     const rel = path.relative(boxes, f);
-    assert.match(rel, /\.(html|css|js|json|png|svg|webmanifest)$/, `${rel}: a kind of file the boxes do not have`);
+    assert.match(rel, /\.(html|css|js|json|png|svg|webmanifest|beatscript)$/, `${rel}: a kind of file the boxes do not have`);
     if (rel.endsWith('.png')) { assert.doesNotMatch(fs.readFileSync(f).toString('latin1'), /(tEXt|iTXt|zTXt|eXIf)/, `${rel}: carries metadata`); continue; }
     assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /vocal|\bbtw\b|\/home\/|\b10\.\d+\.\d+\.|192\.168\.|localhost|@[a-z]+\.(com|io|org)/i, rel);
   }
+});
+
+test('the acid box as a program: beside the box, not on the shelf, and the example\u2019s own text', () => {
+  const at = 'acid/beatscript', html = read(`${at}/index.html`);
+  assert.equal(read(`${at}/acid.beatscript`), fs.readFileSync(path.join(here, '../../examples/beatscript/box-acid.beatscript'), 'utf8'));
+  assert.ok(!read('boxes.json').includes(at), 'not a card');
+  assert.doesNotMatch(html, /<style|\sstyle=|<script>|\son\w+=/, 'the strict policy');
+  assert.match(page('acid'), /<dialog[\s\S]*href="\/boxes\/acid\/beatscript\/"[\s\S]*<\/dialog>/, 'the way to it is in the help panel');
+  for (const m of (html + read(`${at}/box.js`)).matchAll(/(?:src=|href=|from |fetch\()["'](\/(?!wasm\/)[^"']*\.\w+)["']/g)) assert.ok(fs.existsSync(path.join(web, m[1])), m[1]);
+  assert.ok(!JSON.parse(/^const FILES = (\[.*\]);$/m.exec(read('acid/sw.js'))[1]).some((f) => f.includes('beatscript')), 'the small box\u2019s worker does not keep it');
 });
 
 test('<beatscript-box>: its list of boxes is the pages\u2019 and the server\u2019s', () => {

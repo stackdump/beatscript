@@ -8,6 +8,7 @@ does not end. Five play one genre each with an engine of their own; the sixth is
 | `/boxes/` | the shelf | `web/boxes/index.html`, `shelf.css`, `shelf.js`, from `boxes.json` |
 | `/boxes/radio/` | the radio: every genre, stations that never end | the page is `web/radio/index.html`; its box is `web/boxes/radio/` |
 | `/boxes/acid/` | acid house | `web/boxes/acid/` |
+| `/boxes/acid/beatscript/` | the acid box as one BeatScript program, on the editor's engine; not on the shelf | `web/boxes/acid/beatscript/` |
 | `/boxes/tropical/` | tropical house | `web/boxes/tropical/` |
 | `/boxes/deep/` | deep house | `web/boxes/deep/` |
 | `/boxes/dnb/` | drum and bass | `web/boxes/dnb/` |

@@ -483,8 +483,31 @@ impl<'a> Lower<'a> {
         let song_bars: u32 = timeline.last().map_or(0, |(_, s, b)| s + b);
         let (mut end, mut looped): (Option<u32>, bool) = (None, false);
         let mut end_at: Option<Span> = None;
+        let (mut knobs, mut next): (Vec<&crate::knobs::KnobDecl>, Option<&crate::knobs::NextLap>) = (Vec::new(), None);
         for st in &parsed.program.stmts {
             match &st.kind {
+                StmtKind::Knob(k) => {
+                    if let Some(d) = k.check() {
+                        self.err(d);
+                    }
+                    knobs.push(k);
+                    if knobs.len() == crate::knobs::MAX_KNOBS + 1 {
+                        self.err(Diagnostic::error(st.span, format!("a program has at most {} knobs", crate::knobs::MAX_KNOBS)));
+                    }
+                }
+                StmtKind::Next(n) => {
+                    if next.replace(n).is_some() {
+                        self.err(Diagnostic::error(st.span, "`next` is said once"));
+                    }
+                    if !knobs.iter().any(|k| k.name == n.name) {
+                        self.err(Diagnostic::error(n.name_span, format!("there is no knob `{}` above to step", n.name)).help(format!("knob {} = 0 in 0..9999", n.name)));
+                    }
+                    if !arrs.is_empty() {
+                        self.err(Diagnostic::error(st.span, "named arrangements say how they end: `next` is for a program with one arrangement, or none"));
+                    } else if !self.arranged && arrange.is_none() && sections.is_empty() {
+                        self.err(Diagnostic::error(st.span, "a program with no section has no last bar for `next` to come after").help("put its lines in a section: `section groove 64 bars { ... }`"));
+                    }
+                }
                 StmtKind::Loop => {
                     if looped {
                         self.err(Diagnostic::error(st.span, "`loop` is said once"));
@@ -519,6 +542,13 @@ impl<'a> Lower<'a> {
             }
         }
         looped |= flow_loops;
+        if let Some(n) = next {
+            if looped {
+                self.err(Diagnostic::error(n.name_span, "a song either plays again (`loop`) or goes on to the next lap (`next`)").help("take out the `loop`"));
+            }
+            // (a host that brings no next lap plays this one again)
+            looped = true;
+        }
         if let (true, Some(sp)) = (looped && end.is_some(), end_at) {
             self.err(Diagnostic::error(sp, "a song either ends or loops").help("take out the `end` or the `loop`"));
         }
@@ -541,7 +571,7 @@ impl<'a> Lower<'a> {
         let mut globals = Vec::new();
         for st in &parsed.program.stmts {
             match &st.kind {
-                StmtKind::Section(_) | StmtKind::Arrange(_) | StmtKind::ArrangeExpr(_) | StmtKind::ArrangeNamed(_) | StmtKind::Start(_) | StmtKind::Launch(_) | StmtKind::LetSection(_) | StmtKind::Let(_) | StmtKind::Def(_) | StmtKind::Import(_) | StmtKind::Setting(_) | StmtKind::End(_) | StmtKind::Loop | StmtKind::Sample(_) | StmtKind::Say(_) | StmtKind::Ace(_) | StmtKind::UseRestricted | StmtKind::Cue(_) | StmtKind::Use(_) | StmtKind::Wire(_) | StmtKind::Assert(_) | StmtKind::Set(_) | StmtKind::Station(_) | StmtKind::Seed(_) => {}
+                StmtKind::Section(_) | StmtKind::Arrange(_) | StmtKind::ArrangeExpr(_) | StmtKind::ArrangeNamed(_) | StmtKind::Start(_) | StmtKind::Launch(_) | StmtKind::LetSection(_) | StmtKind::Let(_) | StmtKind::Def(_) | StmtKind::Import(_) | StmtKind::Setting(_) | StmtKind::End(_) | StmtKind::Loop | StmtKind::Knob(_) | StmtKind::Next(_) | StmtKind::Sample(_) | StmtKind::Say(_) | StmtKind::Ace(_) | StmtKind::UseRestricted | StmtKind::Cue(_) | StmtKind::Use(_) | StmtKind::Wire(_) | StmtKind::Assert(_) | StmtKind::Set(_) | StmtKind::Station(_) | StmtKind::Seed(_) => {}
                 StmtKind::Evolve(b) => {
                     if self.arranged && !timeline.is_empty() && timeline[0].0 == "evolve" {
                         self.evolves.push((0, b.clone()));
@@ -782,6 +812,7 @@ impl<'a> Lower<'a> {
             StmtKind::Station(_) => self.err(Diagnostic::error(st.span, "a `station` is a whole program: it belongs at the top, with its `tempo` and `key`")),
             StmtKind::Sample(_) | StmtKind::Say(_) | StmtKind::Ace(_) | StmtKind::UseRestricted => self.err(Diagnostic::error(st.span, "`sample`, `loop \"...\" as` and `use restricted` belong at the top of the program")),
             StmtKind::Cue(_) => self.err(Diagnostic::error(st.span, "a `cue` point goes at the top of the program, beside its sample").help("move the `cue SAMPLE.NAME at bar N` line out of the block")),
+            StmtKind::Knob(_) | StmtKind::Next(_) => self.err(Diagnostic::error(st.span, "`knob` and `next` belong at the top of the program, outside blocks")),
             StmtKind::End(_) | StmtKind::Loop => self.err(Diagnostic::error(st.span, "`end` and `loop` belong at the top of the program")),
             StmtKind::Wire(_) => self.err(Diagnostic::error(st.span, "a `wire` belongs at the top of the program, outside blocks")),
             StmtKind::Seed(_) => self.err(Diagnostic::error(st.span, "`section ... from seed(...)` and `arrange from seed(...)` belong at the top of the program")),

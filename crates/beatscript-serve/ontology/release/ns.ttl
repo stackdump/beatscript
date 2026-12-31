@@ -874,6 +874,11 @@
 	skos:prefLabel "euclid"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "euclid" .
+<https://beatscript.app/ontology/concept/generator-jam> a skos:Concept , ns:PatternGenerator ;
+	skos:definition "The pattern generator jam: a call that makes a pattern from its arguments."@en ;
+	skos:prefLabel "jam"@en ;
+	ns:status "stable" ;
+	ns:writtenAs "jam" .
 <https://beatscript.app/ontology/concept/generator-markov> a skos:Concept , ns:PatternGenerator ;
 	skos:definition "The pattern generator markov: a call that makes a pattern from its arguments."@en ;
 	skos:prefLabel "markov"@en ;
@@ -1222,12 +1227,12 @@
 <https://beatscript.app/ontology/concept/grammar-cprimary> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The cprimary production of BeatScript's grammar."@en ;
 	skos:prefLabel "cprimary"@en ;
-	ns:ebnf "NUMBER | PARAM | \"(\" carith \")\" | ( \"min\" | \"max\" ) \"(\" carith { \",\" carith } \")\" | input" ;
+	ns:ebnf "NUMBER | PARAM | KNOB | \"(\" carith \")\" | ( \"min\" | \"max\" ) \"(\" carith { \",\" carith } \")\" | input" ;
 	ns:grammarSection "Arithmetic and guards"@en ;
 	ns:status "stable" ;
 	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-max> , <https://beatscript.app/ontology/concept/keyword-min> , <https://beatscript.app/ontology/concept/keyword-symbol-close-paren> , <https://beatscript.app/ontology/concept/keyword-symbol-comma> , <https://beatscript.app/ontology/concept/keyword-symbol-open-paren> ;
 	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-carith> , <https://beatscript.app/ontology/concept/grammar-input> ;
-	ns:usesToken <https://beatscript.app/ontology/concept/token-number> , <https://beatscript.app/ontology/concept/token-param> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-knob> , <https://beatscript.app/ontology/concept/token-number> , <https://beatscript.app/ontology/concept/token-param> ;
 	ns:writtenAs "cprimary" .
 <https://beatscript.app/ontology/concept/grammar-cproduct> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The cproduct production of BeatScript's grammar."@en ;
@@ -1538,6 +1543,16 @@
 	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-tokens> ;
 	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
 	ns:writtenAs "invoke" .
+<https://beatscript.app/ontology/concept/grammar-knob> a skos:Concept , ns:GrammarProduction ;
+	skos:definition "The knob production of BeatScript's grammar (a number of the program a host may turn: knob cutoff = 460 in 90..3400 exp)."@en ;
+	skos:prefLabel "knob"@en ;
+	ns:ebnf "\"knob\" NAME \"=\" signed \"in\" signed \"..\" signed [ \"exp\" ]" ;
+	ns:grammarSection "Structure: lets, defs, sections, the arrangement"@en ;
+	ns:status "stable" ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-exp> , <https://beatscript.app/ontology/concept/keyword-in> , <https://beatscript.app/ontology/concept/keyword-knob> , <https://beatscript.app/ontology/concept/keyword-symbol-equals> , <https://beatscript.app/ontology/concept/keyword-symbol-range> ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-signed> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-name> ;
+	ns:writtenAs "knob" .
 <https://beatscript.app/ontology/concept/grammar-launch> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The launch production of BeatScript's grammar (a hit of the pad brings the scene, a section or an arrangement, in on that bar line: 8 bars by default)."@en ;
 	skos:prefLabel "launch"@en ;
@@ -1758,6 +1773,15 @@
 	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-mut-op> , <https://beatscript.app/ontology/concept/grammar-mut-target> , <https://beatscript.app/ontology/concept/grammar-switch> ;
 	ns:usesToken <https://beatscript.app/ontology/concept/token-int> ;
 	ns:writtenAs "mutation" .
+<https://beatscript.app/ontology/concept/grammar-next> a skos:Concept , ns:GrammarProduction ;
+	skos:definition "The next production of BeatScript's grammar (after the last bar, the same program with that knob a step on, or drawn)."@en ;
+	skos:prefLabel "next"@en ;
+	ns:ebnf "\"next\" NAME \"=\" ( \"+\" INT | \"~\" )" ;
+	ns:grammarSection "Structure: lets, defs, sections, the arrangement"@en ;
+	ns:status "stable" ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-next> , <https://beatscript.app/ontology/concept/keyword-symbol-equals> , <https://beatscript.app/ontology/concept/keyword-symbol-plus> , <https://beatscript.app/ontology/concept/keyword-symbol-tilde> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-int> , <https://beatscript.app/ontology/concept/token-name> ;
+	ns:writtenAs "next" .
 <https://beatscript.app/ontology/concept/grammar-not> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The not production of BeatScript's grammar."@en ;
 	skos:prefLabel "not"@en ;
@@ -1904,12 +1928,12 @@
 <https://beatscript.app/ontology/concept/grammar-primary> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The primary production of BeatScript's grammar."@en ;
 	skos:prefLabel "primary"@en ;
-	ns:ebnf "NUMBER | PARAM | \"(\" arith \")\" | ( \"min\" | \"max\" ) \"(\" arith { \",\" arith } \")\"" ;
+	ns:ebnf "NUMBER | PARAM | KNOB | \"(\" arith \")\" | ( \"min\" | \"max\" ) \"(\" arith { \",\" arith } \")\"" ;
 	ns:grammarSection "Arithmetic and guards"@en ;
 	ns:status "stable" ;
 	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-max> , <https://beatscript.app/ontology/concept/keyword-min> , <https://beatscript.app/ontology/concept/keyword-symbol-close-paren> , <https://beatscript.app/ontology/concept/keyword-symbol-comma> , <https://beatscript.app/ontology/concept/keyword-symbol-open-paren> ;
 	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-arith> ;
-	ns:usesToken <https://beatscript.app/ontology/concept/token-number> , <https://beatscript.app/ontology/concept/token-param> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-knob> , <https://beatscript.app/ontology/concept/token-number> , <https://beatscript.app/ontology/concept/token-param> ;
 	ns:writtenAs "primary" .
 <https://beatscript.app/ontology/concept/grammar-prob> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The prob production of BeatScript's grammar (0 to 1, or a percent: ?0.3 ?30% ?(1 / 4))."@en ;
@@ -2095,6 +2119,15 @@
 	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-exp> , <https://beatscript.app/ontology/concept/keyword-linear> , <https://beatscript.app/ontology/concept/keyword-log> , <https://beatscript.app/ontology/concept/keyword-s-curve> , <https://beatscript.app/ontology/concept/keyword-step> ;
 	ns:usesToken <https://beatscript.app/ontology/concept/token-int> ;
 	ns:writtenAs "shape" .
+<https://beatscript.app/ontology/concept/grammar-signed> a skos:Concept , ns:GrammarProduction ;
+	skos:definition "The signed production of BeatScript's grammar."@en ;
+	skos:prefLabel "signed"@en ;
+	ns:ebnf "[ \"-\" ] NUMBER" ;
+	ns:grammarSection "Structure: lets, defs, sections, the arrangement"@en ;
+	ns:status "stable" ;
+	ns:usesKeyword <https://beatscript.app/ontology/concept/keyword-symbol-minus> ;
+	ns:usesToken <https://beatscript.app/ontology/concept/token-number> ;
+	ns:writtenAs "signed" .
 <https://beatscript.app/ontology/concept/grammar-sing> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The sing production of BeatScript's grammar (a tonal role; PHRASE: a phrasebook id, @hands_up; NAME: a phrase a `use phrase` line named)."@en ;
 	skos:prefLabel "sing"@en ;
@@ -2135,10 +2168,10 @@
 <https://beatscript.app/ontology/concept/grammar-statement> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The statement production of BeatScript's grammar."@en ;
 	skos:prefLabel "statement"@en ;
-	ns:ebnf "setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop | evolve | wire | assert | sample | cue | use | set | album | station" ;
+	ns:ebnf "setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop | knob | next | evolve | wire | assert | sample | cue | use | set | album | station" ;
 	ns:grammarSection "Programs and lines"@en ;
 	ns:status "stable" ;
-	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-album> , <https://beatscript.app/ontology/concept/grammar-arrange-block> , <https://beatscript.app/ontology/concept/grammar-arrange> , <https://beatscript.app/ontology/concept/grammar-assert> , <https://beatscript.app/ontology/concept/grammar-cue> , <https://beatscript.app/ontology/concept/grammar-def> , <https://beatscript.app/ontology/concept/grammar-end> , <https://beatscript.app/ontology/concept/grammar-evolve> , <https://beatscript.app/ontology/concept/grammar-headed> , <https://beatscript.app/ontology/concept/grammar-import> , <https://beatscript.app/ontology/concept/grammar-launch> , <https://beatscript.app/ontology/concept/grammar-let> , <https://beatscript.app/ontology/concept/grammar-loop> , <https://beatscript.app/ontology/concept/grammar-repeat> , <https://beatscript.app/ontology/concept/grammar-sample> , <https://beatscript.app/ontology/concept/grammar-section> , <https://beatscript.app/ontology/concept/grammar-set> , <https://beatscript.app/ontology/concept/grammar-setting> , <https://beatscript.app/ontology/concept/grammar-start> , <https://beatscript.app/ontology/concept/grammar-station> , <https://beatscript.app/ontology/concept/grammar-use> , <https://beatscript.app/ontology/concept/grammar-wire> ;
+	ns:usesProduction <https://beatscript.app/ontology/concept/grammar-album> , <https://beatscript.app/ontology/concept/grammar-arrange-block> , <https://beatscript.app/ontology/concept/grammar-arrange> , <https://beatscript.app/ontology/concept/grammar-assert> , <https://beatscript.app/ontology/concept/grammar-cue> , <https://beatscript.app/ontology/concept/grammar-def> , <https://beatscript.app/ontology/concept/grammar-end> , <https://beatscript.app/ontology/concept/grammar-evolve> , <https://beatscript.app/ontology/concept/grammar-headed> , <https://beatscript.app/ontology/concept/grammar-import> , <https://beatscript.app/ontology/concept/grammar-knob> , <https://beatscript.app/ontology/concept/grammar-launch> , <https://beatscript.app/ontology/concept/grammar-let> , <https://beatscript.app/ontology/concept/grammar-loop> , <https://beatscript.app/ontology/concept/grammar-next> , <https://beatscript.app/ontology/concept/grammar-repeat> , <https://beatscript.app/ontology/concept/grammar-sample> , <https://beatscript.app/ontology/concept/grammar-section> , <https://beatscript.app/ontology/concept/grammar-set> , <https://beatscript.app/ontology/concept/grammar-setting> , <https://beatscript.app/ontology/concept/grammar-start> , <https://beatscript.app/ontology/concept/grammar-station> , <https://beatscript.app/ontology/concept/grammar-use> , <https://beatscript.app/ontology/concept/grammar-wire> ;
 	ns:writtenAs "statement" .
 <https://beatscript.app/ontology/concept/grammar-station-line> a skos:Concept , ns:GrammarProduction ;
 	skos:definition "The station_line production of BeatScript's grammar (the first track's call; the step from a track to the next; the forms in turn)."@en ;
@@ -2791,7 +2824,7 @@
 	ns:keywordText "exciter" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-exp> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword exp of BeatScript, written in: shape."@en ;
+	skos:definition "The keyword exp of BeatScript, written in: knob, shape."@en ;
 	skos:prefLabel "exp"@en ;
 	ns:keywordText "exp" ;
 	ns:status "stable" .
@@ -2911,7 +2944,7 @@
 	ns:keywordText "import" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-in> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword in of BeatScript, written in: assert, def, port."@en ;
+	skos:definition "The keyword in of BeatScript, written in: assert, def, knob, port."@en ;
 	skos:prefLabel "in"@en ;
 	ns:keywordText "in" ;
 	ns:status "stable" .
@@ -2956,7 +2989,7 @@
 	ns:keywordText "kit" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-knob> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword knob of BeatScript, written in: input."@en ;
+	skos:definition "The keyword knob of BeatScript, written in: input, knob."@en ;
 	skos:prefLabel "knob"@en ;
 	ns:keywordText "knob" ;
 	ns:status "stable" .
@@ -3116,7 +3149,7 @@
 	ns:keywordText "never" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-next> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword next of BeatScript, written in: engine, launch, set_next, station_line, when."@en ;
+	skos:definition "The keyword next of BeatScript, written in: engine, launch, next, set_next, station_line, when."@en ;
 	skos:prefLabel "next"@en ;
 	ns:keywordText "next" ;
 	ns:status "stable" .
@@ -3566,7 +3599,7 @@
 	ns:keywordText "==" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-equals> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword = of BeatScript, written in: arg, binding, cparam, do, gen, gen_param, let, param, sample, step."@en ;
+	skos:definition "The keyword = of BeatScript, written in: arg, binding, cparam, do, gen, gen_param, knob, let, next, param, sample, step."@en ;
 	skos:prefLabel "="@en ;
 	ns:keywordText "=" ;
 	ns:status "stable" .
@@ -3591,7 +3624,7 @@
 	ns:keywordText "<" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-minus> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword - of BeatScript, written in: binding, csum, cunary, levelexpr, lop, mut_op, sum, unary."@en ;
+	skos:definition "The keyword - of BeatScript, written in: binding, csum, cunary, levelexpr, lop, mut_op, signed, sum, unary."@en ;
 	skos:prefLabel "-"@en ;
 	ns:keywordText "-" ;
 	ns:status "stable" .
@@ -3626,7 +3659,7 @@
 	ns:keywordText "±" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-plus> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword + of BeatScript, written in: ace_gate, csum, levelexpr, lop, stems, step, sum."@en ;
+	skos:definition "The keyword + of BeatScript, written in: ace_gate, csum, levelexpr, lop, next, stems, step, sum."@en ;
 	skos:prefLabel "+"@en ;
 	ns:keywordText "+" ;
 	ns:status "stable" .
@@ -3636,7 +3669,7 @@
 	ns:keywordText "?" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-range> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword .. of BeatScript, written in: cparam, pvalue, sample, seed."@en ;
+	skos:definition "The keyword .. of BeatScript, written in: cparam, knob, pvalue, sample, seed."@en ;
 	skos:prefLabel ".."@en ;
 	ns:keywordText ".." ;
 	ns:status "stable" .
@@ -3651,7 +3684,7 @@
 	ns:keywordText "*" ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/keyword-symbol-tilde> a skos:Concept , ns:Keyword ;
-	skos:definition "The keyword ~ of BeatScript, written in: atom, dterm, hit, mutation, step, term."@en ;
+	skos:definition "The keyword ~ of BeatScript, written in: atom, dterm, hit, mutation, next, step, term."@en ;
 	skos:prefLabel "~"@en ;
 	ns:keywordText "~" ;
 	ns:status "stable" .
@@ -4154,6 +4187,14 @@
 	ns:defaultVerb <https://beatscript.app/ontology/concept/verb-list> ;
 	ns:status "stable" ;
 	ns:writtenAs "do ace" .
+<https://beatscript.app/ontology/concept/noun-acid> a skos:Concept , ns:ControlNoun ;
+	skos:definition "The control noun acid: do acid <verb>."@en ;
+	skos:prefLabel "acid"@en ;
+	ns:acceptsVerb <https://beatscript.app/ontology/concept/verb-set> ;
+	ns:controlParameter "accent" , "cutoff" , "deck" , "drive" , "env" , "part" , "res" , "sweep" , "tone" ;
+	ns:defaultVerb <https://beatscript.app/ontology/concept/verb-set> ;
+	ns:status "stable" ;
+	ns:writtenAs "do acid" .
 <https://beatscript.app/ontology/concept/noun-analysis> a skos:Concept , ns:ControlNoun ;
 	skos:definition "The control noun analysis: do analysis <verb>."@en ;
 	skos:prefLabel "analysis"@en ;
@@ -5242,7 +5283,7 @@
 	ns:status "stable" ;
 	ns:writtenAs "GLOB" .
 <https://beatscript.app/ontology/concept/token-int> a skos:Concept , ns:TokenClass ;
-	skos:definition "The lexer's INT token, used in: SPEC, arg, arr_end, assert, atom, binding, block_end, bound, choose, cparam, dleaf, dterm, end, engine, evolve, gen, input, launch, mutation, op, part, repeat, rule, sample, section, seed, set_mix, shape, sing, step, term, until_when."@en ;
+	skos:definition "The lexer's INT token, used in: SPEC, arg, arr_end, assert, atom, binding, block_end, bound, choose, cparam, dleaf, dterm, end, engine, evolve, gen, input, launch, mutation, next, op, part, repeat, rule, sample, section, seed, set_mix, shape, sing, step, term, until_when."@en ;
 	skos:prefLabel "INT"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "INT" .
@@ -5251,13 +5292,18 @@
 	skos:prefLabel "KEY"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "KEY" .
+<https://beatscript.app/ontology/concept/token-knob> a skos:Concept , ns:TokenClass ;
+	skos:definition "The lexer's KNOB token, used in: cprimary, primary."@en ;
+	skos:prefLabel "KNOB"@en ;
+	ns:status "stable" ;
+	ns:writtenAs "KNOB" .
 <https://beatscript.app/ontology/concept/token-macro> a skos:Concept , ns:TokenClass ;
 	skos:definition "The lexer's MACRO token, used in: engine."@en ;
 	skos:prefLabel "MACRO"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "MACRO" .
 <https://beatscript.app/ontology/concept/token-name> a skos:Concept , ns:TokenClass ;
-	skos:definition "The lexer's NAME token, used in: SPEC, ace_gate, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, launch, let, mut_op, mut_target, play, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire."@en ;
+	skos:definition "The lexer's NAME token, used in: SPEC, ace_gate, ace_src, action, arg, arr_end, arrange, arrange_block, assert, atom, binding, block_end, call, cue, def, do, end, engine, form, gen, gen_param, headed, import, invoke, knob, launch, let, mut_op, mut_target, next, play, sample, section, seed, set_play, sexpr, sing, source, start, station_line, stored, switch, template, track, until_when, use, use_source, when, wire."@en ;
 	skos:prefLabel "NAME"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "NAME" .
@@ -5272,7 +5318,7 @@
 	ns:status "stable" ;
 	ns:writtenAs "NOTE" .
 <https://beatscript.app/ontology/concept/token-number> a skos:Concept , ns:TokenClass ;
-	skos:definition "The lexer's NUMBER token, used in: cprimary, gen_param, lfactor, lfo, mut_op, op, primary, prob, set_mix, weight."@en ;
+	skos:definition "The lexer's NUMBER token, used in: cprimary, gen_param, lfactor, lfo, mut_op, op, primary, prob, set_mix, signed, weight."@en ;
 	skos:prefLabel "NUMBER"@en ;
 	ns:status "stable" ;
 	ns:writtenAs "NUMBER" .
@@ -6962,9 +7008,9 @@
 	ns:actsOn <https://beatscript.app/ontology/concept/noun-clips> , <https://beatscript.app/ontology/concept/noun-wheel> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-set> a skos:Concept , ns:ControlVerb ;
-	skos:definition "The control verb set, accepted by: analysis, autodj, automix, autonext, config, freeze, fx, inserts, key, pads, perf, post, route, vocoder, vox."@en ;
+	skos:definition "The control verb set, accepted by: acid, analysis, autodj, automix, autonext, config, freeze, fx, inserts, key, pads, perf, post, route, vocoder, vox."@en ;
 	skos:prefLabel "set"@en ;
-	ns:actsOn <https://beatscript.app/ontology/concept/noun-analysis> , <https://beatscript.app/ontology/concept/noun-autodj> , <https://beatscript.app/ontology/concept/noun-automix> , <https://beatscript.app/ontology/concept/noun-autonext> , <https://beatscript.app/ontology/concept/noun-config> , <https://beatscript.app/ontology/concept/noun-freeze> , <https://beatscript.app/ontology/concept/noun-fx> , <https://beatscript.app/ontology/concept/noun-inserts> , <https://beatscript.app/ontology/concept/noun-key> , <https://beatscript.app/ontology/concept/noun-pads> , <https://beatscript.app/ontology/concept/noun-perf> , <https://beatscript.app/ontology/concept/noun-post> , <https://beatscript.app/ontology/concept/noun-route> , <https://beatscript.app/ontology/concept/noun-vocoder> , <https://beatscript.app/ontology/concept/noun-vox> ;
+	ns:actsOn <https://beatscript.app/ontology/concept/noun-acid> , <https://beatscript.app/ontology/concept/noun-analysis> , <https://beatscript.app/ontology/concept/noun-autodj> , <https://beatscript.app/ontology/concept/noun-automix> , <https://beatscript.app/ontology/concept/noun-autonext> , <https://beatscript.app/ontology/concept/noun-config> , <https://beatscript.app/ontology/concept/noun-freeze> , <https://beatscript.app/ontology/concept/noun-fx> , <https://beatscript.app/ontology/concept/noun-inserts> , <https://beatscript.app/ontology/concept/noun-key> , <https://beatscript.app/ontology/concept/noun-pads> , <https://beatscript.app/ontology/concept/noun-perf> , <https://beatscript.app/ontology/concept/noun-post> , <https://beatscript.app/ontology/concept/noun-route> , <https://beatscript.app/ontology/concept/noun-vocoder> , <https://beatscript.app/ontology/concept/noun-vox> ;
 	ns:status "stable" .
 <https://beatscript.app/ontology/concept/verb-share> a skos:Concept , ns:ControlVerb ;
 	skos:definition "The control verb share, accepted by: btw, setlist, track, vocal."@en ;
@@ -8349,6 +8395,11 @@
 	ns:inVoiceFamily <https://beatscript.app/ontology/concept/voice-family-bass> ;
 	ns:status "stable" ;
 	ns:writtenAs "inst=drop-bass" .
+<https://beatscript.app/ontology/instrument/drums-606> a ns:DrumKit ;
+	skos:definition "The drum kit drums-606, written kit=drums-606."@en ;
+	skos:prefLabel "drums-606"@en ;
+	ns:status "stable" ;
+	ns:writtenAs "kit=drums-606" .
 <https://beatscript.app/ontology/instrument/drums-808> a ns:DrumKit , ns:Instrument ;
 	rdfs:label "drums-808"@en ;
 	skos:definition "A drum kit styled on the TR-808 rhythm machine."@en ;
