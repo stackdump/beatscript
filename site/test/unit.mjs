@@ -3791,7 +3791,7 @@ test('rename: djweb exports only the new names, and each had an old one the faca
     assert.ok(now && names.includes(now), `${old} is ${now}, which djweb exports`);
   }
   // an export added after the rename has no old name (the legacy shim's tab predates it)
-  const AFTER_RENAME = ['beatscript_speech', 'beatscript_audio', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds', 'BeatscriptTimeline', 'BeatscriptClock', 'beatscript_beats_per_bar'];
+  const AFTER_RENAME = ['beatscript_write_eq', 'beatscript_speech', 'beatscript_audio', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds', 'BeatscriptTimeline', 'BeatscriptClock', 'beatscript_beats_per_bar'];
   for (const n of names) assert.ok(LEGACY[n] || AFTER_RENAME.includes(n), `${n} has its old name in LEGACY`);
 });
 
@@ -3811,7 +3811,7 @@ test('wasm facade: every feature the page looks for is found in the module djweb
   // the module of the release before, under its old names: the same features
   // (less those added after the rename: an old module has no beatscript_speech, and the page plays without them; nor the
   // Timeline's view, and the Timeline says to reload)
-  const added = ['speech', 'audio', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds', 'newTimeline', 'clockFromData', 'beatsPerBar'];
+  const added = ['speech', 'audio', 'writeEq', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds', 'newTimeline', 'clockFromData', 'beatsPerBar'];
   const old = Object.fromEntries(names.filter((n) => LEGACY[n]).map((n) => [LEGACY[n], stub[n]]));
   assert.deepEqual(featuresOf(old).found, f.found.filter((k) => !added.includes(k)));
   for (const k of added) assert.equal(FEATURES[k][1], false, `${k} is optional: a module from before it still loads`);
@@ -6100,6 +6100,78 @@ test('listener EQ: flat makes and connects nothing; a turn adds a node beside th
     c.stage.set([5, 0, 0]);
     assert.deepEqual([c.wires, c.states.at(-1)], [['source>dest'], 'unavailable']);
   } finally { console.warn = w; }
+});
+
+test('listener EQ: "Write to code" is there only where there is a program to write into, and off while flat or while the program has errors', async () => {
+  const { listenerEqControls } = await J('listener-eq.js');
+  const node = (tag) => {
+    const n = { tag, id: '', textContent: '', dataset: {}, attrs: {}, on: {}, kids: [], classList: { add() {} }, append: (...k) => n.kids.push(...k), setAttribute: (k, v) => { n.attrs[k] = v; }, getAttribute: (k) => n.attrs[k] ?? null, addEventListener: (t, f) => { n.on[t] = f; } };
+    return n;
+  };
+  const doc = { createElement: node };
+  const plain = node('div');
+  listenerEqControls(plain, () => {}, { doc, win: null });
+  assert.ok(!plain.kids.some((k) => k.textContent === 'Write to code'), 'the radio has none');
+  const host = node('div');
+  host.id = 'listener-eq';
+  const wrote = [];
+  const c = listenerEqControls(host, () => {}, { doc, win: null, onWrite: (v) => wrote.push(v) });
+  const key = host.kids.find((k) => k.textContent === 'Write to code');
+  const note = host.kids.find((k) => k.className === 'leq-note');
+  assert.deepEqual([key.type, key.attrs['aria-disabled'], key.attrs['aria-describedby'], note.id], ['button', 'true', 'listener-eq-note', 'listener-eq-note']);
+  key.on.click();
+  c.set([3, 0, -2]);
+  assert.equal(key.attrs['aria-disabled'], 'false');
+  key.on.click();
+  c.writable('The program has errors.');
+  assert.deepEqual([key.attrs['aria-disabled'], note.textContent], ['true', 'The program has errors.']);
+  key.on.click();
+  c.writable('');
+  c.set([0, 0, 0]);
+  key.on.click();
+  assert.deepEqual([wrote, key.attrs['aria-disabled']], [[[3, 0, -2]], 'true'], 'pressed while off, nothing is written');
+  c.unavailable();
+  assert.equal(key.disabled, true);
+});
+
+test('listener EQ: a written setting is added by the page until what plays has it, and undo and redo hand it back and forth', async () => {
+  const { EqWrites, eqBandsSet } = await J('listener-eq.js');
+  const low = [true, false, false];
+  const all = [true, true, true];
+  // the live engine: the page adds it until the bar the program lands on, band by band
+  const w = new EqWrites();
+  w.wrote('A', 'B', [3, -2, 0], true);
+  assert.deepEqual(w.offset(), [3, -2, 0]);
+  w.evaluated('B', false);
+  assert.deepEqual(w.offset(), [3, -2, 0], 'evaluated, not landed');
+  assert.ok(w.landed(low) && !w.landed(low));
+  assert.deepEqual(w.offset(), [0, -2, 0]);
+  w.landed(all);
+  assert.deepEqual(w.offset(), [0, 0, 0]);
+  // undo: the sliders get it back, and what plays still has it, so the page takes it away
+  assert.deepEqual(w.edited('B2'), [0, 0, 0], 'another edit is no undo');
+  assert.deepEqual([w.edited('A'), w.offset()], [[3, -2, 0], [-3, 2, 0]]);
+  assert.deepEqual(w.edited('A'), [0, 0, 0], 'once');
+  w.evaluated('A', false); // the engine keeps what a removed line set, until it is set or stopped
+  assert.deepEqual(w.offset(), [-3, 2, 0]);
+  assert.deepEqual([w.edited('B'), w.offset()], [[-3, 2, 0], [0, 0, 0]], 'redo');
+  w.edited('A');
+  w.evaluated('A', true); // stopped, then played
+  assert.deepEqual(w.offset(), [0, 0, 0]);
+  // a render: nothing lands until a new one plays
+  const r = new EqWrites();
+  r.wrote('A', 'B', [1, 0, 0], true);
+  r.wrote('B', 'C', [2, 0, 0], true);
+  assert.deepEqual(r.offset(), [3, 0, 0]);
+  r.evaluated('C', true);
+  assert.deepEqual(r.offset(), [0, 0, 0]);
+  assert.deepEqual([r.edited('B'), r.edited('A'), r.offset()], [[2, 0, 0], [1, 0, 0], [-3, 0, 0]], 'two undos');
+  // nothing plays: there is nothing to add
+  const s = new EqWrites();
+  s.wrote('A', 'B', [1, 0, 0], false);
+  assert.deepEqual(s.offset(), [0, 0, 0]);
+  assert.deepEqual(eqBandsSet([{ op: 'play' }, { op: 'call', noun: 'mixer', params: { master_low: 0 } }, { op: 'call', noun: 'mixer', params: { deck: 'A', high: 0.5 } }]), low);
+  assert.deepEqual(eqBandsSet(null), [false, false, false]);
 });
 
 test('listener EQ: nothing that makes a program, a render, a request or the engine knows of it', () => {

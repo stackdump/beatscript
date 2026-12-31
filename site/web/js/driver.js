@@ -85,6 +85,7 @@ export class Driver {
     this.src = null;
     this.evalText = null; // the text the running program was evaluated from (markers are in its coordinates)
     this.evalCid = null;
+    this.onCommands = null; // told each pass what the program did (app.js: a written EQ has landed)
     this.last = null; // the last tick's {marks, status, grid}
   }
 
@@ -148,6 +149,7 @@ export class Driver {
     }
     const cmds = this.run.service(grid);
     this.src.handle(cmds);
+    if (this.onCommands) this.onCommands(cmds, this.src.kind);
     const marks = this.run.marks();
     if (this.src.after) this.src.after(this.run, marks);
     this.last = { marks, status: this.statusFor(marks), grid, evalText: this.evalText };

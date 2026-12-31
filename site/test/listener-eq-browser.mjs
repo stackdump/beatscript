@@ -1,13 +1,15 @@
 // The listener's EQ in headless Chrome, under the site's own CSP, with the real module.
 //
-//   BEATSCRIPT_WASM=<dir> node site/test/listener-eq-browser.mjs [--part sound|editor|radio] [--shots <dir>]
+//   BEATSCRIPT_WASM=<dir> node site/test/listener-eq-browser.mjs [--part sound|editor|write|radio] [--shots <dir>]
 //
 // sound    the stage by itself in an OfflineAudioContext: flat and back-at-flat are the source's own samples; +9 on all three
 //          stays under -1 dBTP; a turn makes no click
 // editor   the live engine and a render: what reaches the output changes, the text, the CID and the rendered WAV do not; the
 //          first turn on a playing render keeps its place; a reload keeps the setting; the keys; desktop and phone layouts
+// write    "Write to code": what the press, its undo and its redo do to the text, the sliders and the sound (level and bands at the
+//          output, before and after), on the live engine and on a render; off while flat or in error; keys; desktop and phone
 // radio    the same controls on /radio, on a track and over a jump to the next one
-// (no --part: all three; they do not depend on each other)
+// (no --part: all four; they do not depend on each other)
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -57,10 +59,10 @@ async function page(width, height, opts = {}) {
 }
 const turn = (b, v) => b.eval(`(() => { for (const [k, v] of Object.entries(${JSON.stringify(v)})) { const i = document.querySelector('#listener-eq input[data-band="' + k + '"]'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
 const controls = (b) => b.eval(`(() => { const h = document.getElementById('listener-eq'); return { role: h.getAttribute('role'), label: h.getAttribute('aria-label'), bands: [...h.querySelectorAll('input')].map((i) => ({ label: i.getAttribute('aria-label'), text: i.getAttribute('aria-valuetext'), v: i.value })), reset: h.querySelector('button').getAttribute('aria-disabled') }; })()`);
-async function layout(b, what, touch) {
+async function layout(b, what, touch, keys = 1) {
   const r = await b.eval(`(() => { const h = document.getElementById('listener-eq'); const box = h.getBoundingClientRect(); return { w: innerWidth, h: innerHeight, page: document.documentElement.scrollWidth, box: [box.left, box.top, box.right, box.bottom], items: [...h.querySelectorAll('input,button')].map((e) => { const q = e.getBoundingClientRect(); const at = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return [q.width, q.height, at === e]; }) }; })()`);
   check(r.page <= r.w && r.box[0] >= 0 && r.box[2] <= r.w && r.box[1] >= 0 && r.box[3] <= r.h, `${what}: on the screen, nothing overflows (${JSON.stringify(r.box.map(Math.round))} in ${r.w}x${r.h})`);
-  check(r.items.length === 4 && r.items.every(([w, h, top]) => top && w >= 44 && h >= (touch ? 44 : 16)), `${what}: three sliders and Reset, ${touch ? '44 px, ' : ''}none covered (${r.items.map(([w, h]) => `${Math.round(w)}x${Math.round(h)}`).join(' ')})`);
+  check(r.items.length === 3 + keys && r.items.every(([w, h, top]) => top && w >= 44 && h >= (touch ? 44 : 16)), `${what}: three sliders and ${keys === 2 ? 'two keys' : 'Reset'}, ${touch ? '44 px, ' : ''}none covered (${r.items.map(([w, h]) => `${Math.round(w)}x${Math.round(h)}`).join(' ')})`);
 }
 const clean = async (b, what) => {
   const errs = b.errors().filter((l) => !/favicon|404/.test(l.text));
@@ -126,7 +128,7 @@ async function editor() {
   await open();
   const c = await controls(b);
   check(c.role === 'group' && c.label === 'EQ for listening' && c.bands.map((x) => x.label).join() === 'EQ Low,EQ Mid,EQ High' && c.bands.every((x) => x.text === '0 dB') && c.reset === 'true', `three named sliders at 0 dB in a named group (${JSON.stringify(c)})`);
-  await layout(b, 'desktop', false);
+  await layout(b, 'desktop', false, 2);
   if (shots) await b.shot(path.join(shots, 'editor-desktop-flat.png'));
 
   // ---- the live engine
@@ -211,7 +213,7 @@ async function editor() {
   await b.cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
   await sleep(300);
   await open();
-  await layout(b, 'phone', true);
+  await layout(b, 'phone', true, 2);
   if (shots) await b.shot(path.join(shots, 'editor-phone.png'));
   await clean(b, 'the editor');
   await b.close();
@@ -222,9 +224,149 @@ async function editor() {
   await n.waitFor(`!!document.getElementById('hero-play') && !!window.__app`, 20000);
   await n.eval(`document.getElementById('btn-sound').click()`);
   await sleep(200);
-  await layout(n, 'the landing player on a phone', true);
+  await layout(n, 'the landing player on a phone', true, 2);
   if (shots) await n.shot(path.join(shots, 'player-phone.png'));
   await n.close();
+}
+
+// low, mid, high and all of what the analyser hears, dB, over whole bars of a song that repeats every 2 s (every sample of them, so
+// that where in the bar it starts does not matter)
+const BANDS = `window.__bands = async (s) => {
+  const ctx = __app.ctx; const want = Math.round(s * ctx.sampleRate);
+  const cut = (type, f) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; return b; };
+  const chains = [[cut('lowpass', 250)], [cut('highpass', 250), cut('lowpass', 4000)], [cut('highpass', 4000)], [ctx.createGain()]];
+  const out = await Promise.all(chains.map((c) => new Promise((res) => {
+    c.forEach((n, i) => (i ? c[i - 1] : __app.analyser).connect(n));
+    const sp = ctx.createScriptProcessor(1024, 1, 1); let sum = 0, n = -4096;
+    sp.onaudioprocess = (e) => { for (const v of e.inputBuffer.getChannelData(0)) { if (n >= 0 && n < want) sum += v * v; n++; } if (n >= want) { sp.onaudioprocess = null; __app.analyser.disconnect(c[0]); sp.disconnect(); res(10 * Math.log10(sum / want)); } };
+    c.at(-1).connect(sp); sp.connect(ctx.destination);
+  })));
+  return out;
+}`;
+const apart = (a, b) => a.map((v, i) => Number((b[i] - v).toFixed(2)));
+const near = (a, b, by) => apart(a, b).every((d) => Math.abs(d) <= by);
+
+async function write() {
+  const b = await page(1280, 800);
+  const text = () => b.eval('__app.editor.text');
+  const kept = () => b.eval(`localStorage.getItem('beatscript.listenerEq')`);
+  const open = async () => { if (await b.eval(`document.getElementById('t-set').hidden`)) await b.click('#btn-sound'); await sleep(80); };
+  const load = (t) => b.eval(`__app.setProgram(${JSON.stringify(t)}, { name: 'eq', quiet: true, keepHash: true }), __app.runCheckNow(), true`);
+  const off = () => b.eval(`document.querySelector('.leq-write').getAttribute('aria-disabled')`);
+  const toast = () => b.eval(`[...document.querySelectorAll('.toast')].at(-1)?.textContent || ''`);
+  const undo = async (redo = false) => { await b.eval('__app.editor.ta.focus()'); await b.eval(`document.execCommand('${redo ? 'redo' : 'undo'}')`); await sleep(50); };
+  await b.goto(`${base}/`);
+  await b.eval('(async()=>{ for (let i=0;i<300 && !(window.__btw);i++) await new Promise(r=>setTimeout(r,50)); await window.__btw.ready; return true })()', true);
+  await b.eval(BANDS);
+  const HEAD = '#! beatscript 2\n# a comment \u2014 kept\n';
+  const song = HEAD + SONG;
+  const line = (t) => t.replace('key am\n', 'key am\nmaster: low 5db\nmaster: mid -3db\nmaster: high 4db\n');
+  await load(song);
+  await open();
+
+  // ---- off, and why
+  const key = await b.eval(`(() => { const k = document.querySelector('.leq-write'); return [k.tagName, k.type, k.textContent, k.tabIndex, document.getElementById(k.getAttribute('aria-describedby')).textContent]; })()`);
+  check(key[0] === 'BUTTON' && key[1] === 'button' && key[2] === 'Write to code' && key[3] === 0 && /your ears/.test(key[4]), `a named button in the tab order, described by the note (${key.join(' | ')})`);
+  check(await off() === 'true', 'flat: it is off');
+  await b.click('.leq-write');
+  check(await text() === song, 'and pressed all the same, nothing is written');
+  await turn(b, { low: 5, mid: -3, high: 4 });
+  check(await off() === 'false', 'turned: it is on');
+  await load('deck A: kick (');
+  check(await off() === 'true' && /errors/.test(await b.eval(`document.querySelector('.leq-note').textContent`)), 'a program with errors: it is off, and the note says why');
+  await load(song);
+  check(await off() === 'false', 'a program that checks: on again');
+  if (shots) { await open(); await b.shot(path.join(shots, 'write-desktop-before.png')); }
+
+  // ---- the live engine
+  await b.click('#src-engine');
+  await b.click('#btn-play');
+  await b.waitFor(`__app.driver && __app.driver.last && __app.driver.last.status && __app.driver.last.status.bar >= 1`, 30000);
+  await b.eval(`window.__t = __tap(__app.ctx, __app.analyser), true`);
+  await sleep(6000); // the auto master settles
+  const before = await b.eval('__bands(4)', true);
+  await open();
+  await b.click('.leq-write');
+  const sent = await b.eval('({ now: __app.eqNow(), off: __app.eqWrites.offset() })');
+  check(await text() === line(song), 'pressed: three lines under the settings, and every other byte is kept');
+  check(await kept() === '0,0,0' && (await controls(b)).bands.every((x) => x.text === '0 dB') && await off() === 'true', 'the sliders are flat, and the button is off');
+  check(sent.now.join() === '5,-3,4', `until the bar the program lands on, the page goes on adding it (${sent.now})`);
+  check(/written/i.test(await toast()) && !/btw/i.test(await toast()), `it says so: ${await toast()}`);
+  if (shots) { await open(); await b.shot(path.join(shots, 'write-desktop-after.png')); }
+  const turning = b.eval('__level(__t, 3)', true);
+  await b.waitFor('__app.eqWrites.offset().every((v) => v === 0)', 8000, 20);
+  check((await turning).quiet === 0, 'no gap while it changes hands');
+  await b.waitFor('!__app.eqStage.connected', 5000);
+  const after = await b.eval('__bands(4)', true);
+  check(near(before, after, 1), `the live engine, auto master on, sounds as it did: low, mid, high, all ${JSON.stringify(apart(before, after))} dB apart`);
+
+  // ---- undo and redo
+  await undo();
+  check(await text() === song && await kept() === '5,-3,4', `one undo: the text is back, and the sliders have the setting again (${await kept()})`);
+  const undone = await b.eval('__bands(4)', true);
+  check(near(after, undone, 0.5), `and nothing is heard of it (${JSON.stringify(apart(after, undone))} dB)`);
+  await undo(true);
+  check(await text() === line(song) && await kept() === '0,0,0', 'redo: written, and flat, again');
+  await undo();
+  await turn(b, { low: 0, mid: 0, high: 0 });
+  await b.eval(`document.getElementById('btn-play').click()`);
+
+  // ---- by key, over what is there, past the range
+  const own = song.replace('key am\n', 'key am\nmaster: auto off   # mine\nmaster: low +7db   # warm\n');
+  await load(own);
+  await turn(b, { low: 5, mid: 0, high: -2 });
+  await open();
+  await b.eval(`document.querySelector('.leq-write').focus()`);
+  await b.key('Enter');
+  check(await text() === own.replace('low +7db', 'low 9db').replace('# warm\n', '# warm\nmaster: high -2db\n'), 'Enter: the line that was there is edited, a new one goes under it, the comments and auto off stay');
+  check((await b.eval('document.activeElement.className')) === 'leq-write', 'the focus stays on the key (a phone\'s keyboard stays down)');
+  check(/limited to \+9 dB/.test(await toast()), `and what was limited is said: ${await toast()}`);
+
+  // ---- a render: the press is not heard, the next Play has it
+  await load(own.replace('low +7db', 'low 1db'));
+  await turn(b, { low: 5, mid: -3, high: 4 });
+  await open();
+  await b.click('#src-render');
+  await b.eval(`document.getElementById('btn-play').click()`);
+  await b.waitFor(`__app.player && __app.player.kind === 'render' && __app.player.state === 'playing' && __app.player.transport.routed`, 60000);
+  await sleep(600);
+  const level = (v) => b.eval(`(() => { const l = document.getElementById('level'); l.value = '${v}'; l.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const d0 = await b.eval('__bands(4)', true); // at the page's own volume, 0.8
+  await level(1);
+  await sleep(300);
+  const r0 = await b.eval('__bands(4)', true);
+  await open();
+  await b.click('.leq-write');
+  check(await kept() === '0,0,0' && (await b.eval('__app.eqNow().join()')) === '5,-3,4' && /Press Play/.test(await toast()), `a render plays on as it was, and it says to press Play (${await toast()})`);
+  await b.eval(`__app.play('key'), true`);
+  await b.waitFor(`__app.player && __app.player.kind === 'render' && __app.player.state === 'playing' && __app.eqNow().every((v) => v === 0)`, 60000);
+  await sleep(600);
+  const r1 = await b.eval('__bands(4)', true);
+  await level(0.8);
+  await sleep(300);
+  const d1 = await b.eval('__bands(4)', true);
+  check(near(r0, r1, 0.5), `the new render, auto master off, sounds as it did: ${JSON.stringify(apart(r0, r1))} dB apart at full volume`);
+  // the page's volume comes before the sliders' limiter and after the program's: turned down, the sliders had room that a loud program has not
+  check(near(d0, d1, 1.5), `and at the page's own volume, where the sliders' limiter has room the program's has not: ${JSON.stringify(apart(d0, d1))} dB apart`);
+  await b.eval(`document.getElementById('btn-play').click()`);
+
+  // ---- a phone
+  await load(song);
+  await turn(b, { low: 5, mid: -3, high: 4 });
+  await b.resize(390, 844);
+  await b.cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await sleep(300);
+  await open();
+  await layout(b, 'phone', true, 2);
+  if (shots) await b.shot(path.join(shots, 'write-phone-before.png'));
+  const at = await b.rect('.leq-write');
+  await b.cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x + at.w / 2, y: at.y + at.h / 2 }] });
+  await b.cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(300);
+  check(await text() === line(song) && await kept() === '0,0,0', 'a tap writes it');
+  if (shots) await b.shot(path.join(shots, 'write-phone-after.png'));
+  await clean(b, 'write');
+  await b.close();
 }
 
 async function radio() {
@@ -232,6 +374,7 @@ async function radio() {
   await b.goto(`${base}/radio`);
   await b.waitFor(`!!window.__radio || !!document.querySelector('#listener-eq input')`, 20000);
   check(await b.eval(`document.getElementById('listener-eq').hidden`), 'the EQ is behind its key');
+  check(await b.eval(`!document.querySelector('.leq-write')`), 'the radio has no "Write to code": there is no text to write into');
   await b.click('#p-eq');
   await sleep(100);
   check((await b.eval(`document.getElementById('p-eq').getAttribute('aria-expanded')`)) === 'true', 'the key opens it, and says so');
@@ -261,7 +404,7 @@ async function radio() {
   await b.close();
 }
 
-const parts = { sound, editor, radio };
+const parts = { sound, editor, write, radio };
 for (const [name, run] of Object.entries(parts)) {
   if (part && part !== name) continue;
   console.log(`# ${name}`);

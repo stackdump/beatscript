@@ -12,7 +12,7 @@ export const EQ_BANDS = Object.freeze([['low', 'Low'], ['mid', 'Mid'], ['high', 
 export const EQ_MAX_DB = 9;
 export const EQ_STEP_DB = 0.5;
 
-const clampDb = (v) => {
+export const clampDb = (v) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(-EQ_MAX_DB, Math.min(EQ_MAX_DB, Math.round(n / EQ_STEP_DB) * EQ_STEP_DB)) || 0 : 0;
 };
@@ -101,12 +101,76 @@ export class ListenerEqStage {
   }
 }
 
+const NOTE = 'For your ears, on this device. The track and its downloads stay as they are.';
+const NOTE_WRITE = 'For your ears, on this device. Write to code puts it in the track, for everyone who plays it.';
+
+/**
+ * What of a written setting is on its way, so that pressing "Write to code" (and undoing it) does not change what is heard now.
+ *
+ * A write moves the setting from the sliders into the text at once, but what plays has it only when the program that plays does:
+ * on the next bar in the live engine, at the next Play for a render or a stream. Until then the page's EQ goes on adding it
+ * (`offset`, beside the sliders); after an undo, while what plays still has it, it takes it away. Each write is kept, so undo and
+ * redo find theirs by the text (`edited`): the sliders get the setting back on undo and give it up again on redo.
+ */
+export class EqWrites {
+  constructor() {
+    this.list = []; // {before, after, db, inText, inEval, heard: [bool x 3]}
+  }
+
+  /** A setting was written: `before` became `after`. `playing`: something sounds now, without it. */
+  wrote(before, after, db, playing) {
+    this.list.push({ before, after, db: [...db], inText: true, inEval: !playing, heard: [!playing, !playing, !playing] });
+    if (this.list.length > 32) this.list.shift();
+  }
+
+  /** The text is `text` now: what the sliders have to change by, [0, 0, 0] when it is no undo or redo of a write. */
+  edited(text) {
+    const move = [0, 0, 0];
+    const by = (w, k) => { w.inText = k < 0; w.db.forEach((v, i) => { move[i] += k * v; }); };
+    const last = this.list.findLast((w) => w.inText && w.before === text);
+    if (last) by(last, 1);
+    else {
+      const next = this.list.find((w) => !w.inText && w.after === text);
+      if (next) by(next, -1);
+    }
+    return move;
+  }
+
+  /** `text` was evaluated. `fresh`: what plays is that program from its start (or a render of it), not a change to what plays. */
+  evaluated(text, fresh) {
+    for (const w of this.list) {
+      w.inEval = text === w.before ? false : text === w.after ? true : w.inText;
+      if (fresh) w.heard = [w.inEval, w.inEval, w.inEval];
+    }
+  }
+
+  /** The program that plays set these bands (true for each): it has what its text had. True when that changes the offset. */
+  landed(bands) {
+    let any = false;
+    for (const w of this.list) bands.forEach((b, i) => { if (b && w.heard[i] !== w.inEval) { w.heard[i] = w.inEval; any = true; } });
+    return any;
+  }
+
+  /** What the page's EQ adds to the sliders, dB. */
+  offset() {
+    return EQ_BANDS.map((_, i) => this.list.reduce((s, w) => s + w.db[i] * (Number(w.inText) - Number(w.heard[i])), 0));
+  }
+}
+
+/** The master bands the runtime's commands set: [low, mid, high]. */
+export function eqBandsSet(cmds) {
+  const calls = (cmds || []).filter((c) => c && c.op === 'call' && c.noun === 'mixer' && c.params);
+  return EQ_BANDS.map(([id]) => calls.some((c) => c.params[`master_${id}`] != null));
+}
+
 /**
  * The controls, made in `host`: Low, Mid and High (range inputs, so a finger, a mouse, the arrow keys and a screen reader all
  * turn them) and Reset. They show the kept setting, keep it, and call `onChange([low, mid, high])`; a turn in another tab
- * comes here too. Returns {set(v), unavailable()}.
+ * comes here too. With `onWrite` (the editor's: a page with a program to write into) there is a "Write to code" key as well, which
+ * calls it with the setting; it is off while the EQ is flat, and while `writable(why)` says why there is nothing to write into.
+ * Returns {set(v), get(), writable(why), unavailable()}.
  */
-export function listenerEqControls(host, onChange = () => {}, { doc = globalThis.document, win = globalThis.window } = {}) {
+export function listenerEqControls(host, onChange = () => {}, { onWrite = null, doc = globalThis.document, win = globalThis.window } = {}) {
   if (!host) return null;
   const el = (tag, cls, text) => {
     const n = doc.createElement(tag);
@@ -136,8 +200,18 @@ export function listenerEqControls(host, onChange = () => {}, { doc = globalThis
     input.addEventListener('dblclick', () => turn(now.map((v, k) => (k === i ? 0 : v))));
     return { row, input, out };
   });
-  const note = el('p', 'leq-note', 'For your ears, on this device. The track and its downloads stay as they are.');
+  const note = el('p', 'leq-note', NOTE);
   host.append(head, ...rows.map((r) => r.row), note);
+  let why = '';
+  let write = null;
+  if (onWrite) {
+    write = el('button', 'leq-write', 'Write to code');
+    write.type = 'button';
+    note.id = `${host.id || 'leq'}-note`;
+    write.setAttribute('aria-describedby', note.id);
+    write.addEventListener('click', () => { if (write.getAttribute('aria-disabled') !== 'true') onWrite([...now]); });
+    host.append(write);
+  }
 
   const show = () => {
     rows.forEach(({ input, out }, i) => {
@@ -147,6 +221,10 @@ export function listenerEqControls(host, onChange = () => {}, { doc = globalThis
     });
     // not `disabled`: that would drop the focus of the person who just pressed it
     reset.setAttribute('aria-disabled', String(eqIsFlat(now)));
+    if (write) {
+      write.setAttribute('aria-disabled', String(eqIsFlat(now) || !!why));
+      note.textContent = eqIsFlat(now) ? NOTE : why || NOTE_WRITE;
+    }
   };
   const turn = (v, keep = true) => {
     now = v.map(clampDb);
@@ -163,9 +241,17 @@ export function listenerEqControls(host, onChange = () => {}, { doc = globalThis
   show();
   return {
     set: (v) => turn(v),
+    get: () => [...now],
+    /** `text`: why the setting cannot be written into the program now ('' when it can). */
+    writable(text) {
+      if (!write || why === text) return;
+      why = text;
+      show();
+    },
     unavailable() {
       for (const { input } of rows) input.disabled = true;
       reset.disabled = true;
+      if (write) write.disabled = true;
       note.textContent = 'The EQ does not work in this browser.';
     },
   };

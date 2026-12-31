@@ -72,6 +72,14 @@ pub fn beatscript_fmt(text: &str) -> String {
     beatscript_api::fmt_json(text)
 }
 
+/// `write_eq(text, low, mid, high)` -> `{"ok","cid","from16","to16","insert","limited","left","held","text"}` or `{"ok":false,"error"}`:
+/// the listener's EQ written into the program's text as `master: low / mid / high` (the editor's "Write to code"), as one edit.
+#[wasm_bindgen]
+pub fn beatscript_write_eq(text: &str, low: f64, mid: f64, high: f64) -> String {
+    init();
+    beatscript_api::write_eq_json(text, low, mid, high)
+}
+
 /// `expand(text, lineage)`: the program with its `seed(...)` references written out as plain BeatScript (beatscript-api).
 #[wasm_bindgen]
 pub fn beatscript_expand(text: &str, lineage: bool) -> String {

@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+### "Write to code" for the listener's EQ (2026-12-31)
+- **A key under the EQ sliders in the editor** writes them into the program as `master: low`, `mid` and `high`, as one edit that keeps every
+  other byte, and sets the sliders to flat. A band that is set already is moved by the slider's dB; past 9 dB it is held there, and the page
+  says so. One undo takes back the text and the sliders. `docs/beatscript/listener-eq.md`.
+
 ### `master: low`, `mid` and `high` (2026-12-31)
 - **An EQ for the whole mix, in dB**: `master: low +3db`, `master: mid -2db`, `master: high 1.5db`, -9 to +9 each. The bands are the listener's EQ's,
   so a value written in a program is the slider at that value. They ramp, take an lfo and hold a plain value (`at bar 8 for 4 bars: master: low -9db`), and a
