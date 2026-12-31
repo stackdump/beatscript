@@ -53,9 +53,9 @@ pub const EXT_WORDS: [&str; 68] = [
 /// `assert ...`, `sing "..."`, `emit ...`, an operator of a guard) that a name in its place could not be told from.
 pub const EXT_RESERVED: [&str; 17] = ["stack", "then", "silence", "wire", "assert", "sing", "under", "choose", "maybe", "deg", "lfo", "and", "or", "not", "voice-lead", "s-curve", "emit"];
 /// Every word that can start a statement: what a typo at the start of a line is compared with.
-pub const STATEMENT_WORDS: [&str; 30] = [
+pub const STATEMENT_WORDS: [&str; 32] = [
     "tempo", "swing", "key", "let", "def", "repeat", "section", "arrange", "end", "loop", "sample", "use", "set", "wire", "assert", "evolve", "import", "deck", "master", "every", "on", "at", "after", "before", "do", "launch",
-    "control", "station", "macro", "album",
+    "control", "station", "macro", "album", "knob", "next",
 ];
 pub const KEY_VERBS: [&str; 6] = ["status", "detect", "set", "lock", "tempo", "compat"];
 /// What the control deck takes, after `control:` (docs/beatscript/ext-control.md): the engine calls that take no target.

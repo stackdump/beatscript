@@ -24,4 +24,7 @@ assert.deepEqual(marks('vel=90..110'), ['=', '..']);
 const mutation = new RegExp(g.repository.mutation.begin);
 for (const l of ['  ~ acid rev', '  ~3 acid rev', '  @4 kik double']) assert.ok(mutation.test(l), l);
 assert.ok(!mutation.test('  ~acid rev'));
+// a knob's name is coloured as a let's is, and its line's words are words
+assert.deepEqual([...'knob cutoff = 462 in 90..3420 exp'.matchAll(rx.definition)].map((m) => m[2]), ['cutoff']);
+assert.deepEqual([...'next lap=+1'.matchAll(rx.keyword)].map((m) => m[0]), ['next']);
 console.log('grammar ok');
