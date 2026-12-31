@@ -118,7 +118,7 @@ function draw() {
 }
 
 // ---- power, and the beak ----------------------------------------------------------------------------------------------------
-const start = () => { if (radio.playing) return; radio.toggle(); if (radio.ctx) Shell.sound(radio.ctx, () => radio.isPlaying()); sync(); };
+const start = () => { if (radio.playing) return; Embed.pressed(); radio.toggle(); if (radio.ctx) Shell.sound(radio.ctx, () => radio.isPlaying()); sync(); };
 const power = () => { if (radio.isPlaying()) { radio.stopAll(); sync(); } else start(); };
 $('sw').addEventListener('click', power);
 $('sw').addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) power(); } });
@@ -145,7 +145,7 @@ if (Embed.on) {
   const banner = $('p-banner');
   new MutationObserver(() => Shell.say(banner.hidden ? '' : banner.firstChild.textContent, true)).observe(banner, { childList: true, attributes: true, attributeFilter: ['hidden'] });
 }
-Embed.ready({ stop: () => { if (radio.isPlaying()) { radio.stopAll(); sync(); } }, station: () => ({ text: radio.state.text, n: radio.state.n }) });
+Embed.ready({ stop: () => { if (radio.isPlaying() || radio.starting) { radio.stopAll(); sync(); } }, station: () => ({ text: radio.state.text, n: radio.state.n }) });
 setInterval(sync, 200);
 sync();
 document.addEventListener('visibilitychange', sync);

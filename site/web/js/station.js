@@ -661,6 +661,9 @@ class Radio {
   async start(desc = null) {
     this.presence.touch();
     this.starting = true;
+    // in a frame another box may be started while this one loads: a stop then ends the start too, so that it does not come up over it
+    const go = this.go = {};
+    const off = () => EMBED && this.go !== go;
     // the context is made and resumed inside the click
     if (!this.ctx) this.ctx = new AudioContext({ latencyHint: 'playback' });
     const resumed = this.ctx.resume();
@@ -668,20 +671,23 @@ class Radio {
     try {
       await resumed;
       await this.ready();
+      if (off()) return;
       this.auto = 0;
       this.lastAdvanceAt = this.presence.now();
       clearInterval(this.timer);
       this.timer = setInterval(() => this.tick(), TICK_MS);
       // "Still listening?": the queue's pause is lifted by this interaction, and the next item plays
       if (EMBED && !this.state.now) await this.ask(); // it had no answer when the page opened
+      if (off()) return;
       const d = desc || this.resumeDesc();
       if (!d) { this.banner('Waiting for the station…'); return; }
       await this.handoff.start(d);
+      if (off()) { if (!this.go) this.halt(); return; }
       this.banner(null);
     } catch (e) {
       this.banner(String((e && e.message) || e));
     } finally {
-      this.starting = false;
+      if (!off() || !this.go) this.starting = false;
       this.render();
     }
   }
@@ -721,6 +727,8 @@ class Radio {
   }
 
   stopAll() {
+    this.go = null;
+    if (EMBED) this.starting = false;
     this.halt();
     this.banner(null);
     this.render();

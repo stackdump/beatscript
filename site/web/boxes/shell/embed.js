@@ -90,19 +90,23 @@ const Embed = (() => {
   }
 
   /* shell.js says what the box does, each time it changes */
-  let first = true;
+  let first = true, told = false; /* told: the page around us knows of this start */
+  const start = () => { told = true; say({ event: "play" }); };
   document.addEventListener("box", (e) => {
     const was = live;
     live = e.detail.live;
     if (e.detail.seed) seed = e.detail.seed;
     /* a song brings a pace and a swing of its own; the first one keeps the address's, put back when the box is done loading it */
     if (live && first) { first = false; if (box.knobs) queueMicrotask(turn); }
-    if (on && live && !was) say({ event: "play" });
+    if (on && live && !told) start();
+    if (was && !live) told = false;
   });
 
   return {
     on,
     /* The box's script is ready. knobs: id -> a function that takes 0 to 1. stop: silence. station: the radio's {text, n}. */
+    /* For a box that sounds some time after its press (the radio): the page is told at the press, so the others stop then. */
+    pressed() { if (on) start(); },
     ready(b) { box = b; if (b.knobs) turn(); if (!on) offer(); },
   };
 })();

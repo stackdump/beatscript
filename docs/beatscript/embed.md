@@ -372,8 +372,8 @@ attributes above, except that `station` is `s`:
 - **Your page's policy**: `https://beatscript.app` in `script-src` and `frame-src`. Nothing inline is needed.
 - **One at a time**: starting a box stops the others that the element made on the page. Plain iframes do not know about
   each other.
-- **The messages**, all there are. A box that starts posts `{type: "beatscript-box", event: "play"}` to the page around
-  it. `box.js` takes that only from `https://beatscript.app` and only from the frame of one of its own elements, and posts
+- **The messages**, all there are. A box that is started posts `{type: "beatscript-box", event: "play"}` to the page around
+  it, at the press, though the radio sounds a few seconds later. `box.js` takes that only from `https://beatscript.app` and only from the frame of one of its own elements, and posts
   `{type: "beatscript-box", command: "stop"}` to the others. A box takes `stop` only from the page around it, which may be
   any page, so `stop` is the only thing it can be asked. Neither message says what plays.
 - **What the frame holds**: the box, its **?** panel and a link to the full box. It has no sign-in and nothing that

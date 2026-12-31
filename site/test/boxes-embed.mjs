@@ -3,7 +3,7 @@
 //   node site/test/boxes-embed.mjs [part ...] [--base <url>] [--only desk|phone] [--shots <dir>]
 //
 // Parts, each a Chrome of its own (default: all, one after another; they share nothing, so they can also be run side by side):
-// acid, tropical, deep, dnb, radio (the box in a frame), many (several on a page), keys (no mouse, less motion), attrs (attributes
+// acid, tropical, deep, dnb, radio (the box in a frame), many and turns (several on a page), keys (no mouse, less motion), attrs (attributes
 // changed), nonsense (values that are none), sizes, blocked (site data blocked), refuse (what may not be framed), copy-made and copy-radio
 // (the code in a box's panel, put on a page), docs (/boxes/embed/), cost.
 //
@@ -213,6 +213,35 @@ async function many() {
   } finally { await page.close(); }
 }
 
+/** The radio among the others: it loads its engine at the first press and sounds seconds later, so who plays is settled by the press. */
+async function turns() {
+  const page = await open(`${TAG}${tag('acid', 'size="small"')}${tag('radio', 'size="small"')}`, [1280, 900]);
+  try {
+    const fs = await page.frames(2), acid = fs.find((f) => f.url.includes('/acid/')), radio = fs.find((f) => f.url.includes('/radio/'));
+    const on = async () => [await acid.eval('live'), await radio.eval(`!!${R}.playing`)].map(Number).join('');
+    await radio.waitFor(`${R}.state.now`);
+    await press(page, acid, 0, '#btn'); await acid.waitFor(LIVE('acid'));
+    let t = Date.now();
+    await press(page, radio, 1, '#btn'); await acid.waitFor('!live', 8000).catch(() => {});
+    const gone = Date.now() - t;
+    check(`turns: a press on the radio stops Acid at once (${gone} ms), before the radio sounds`, (await on()) === '00' && gone < 2500, [await on(), gone]);
+    t = Date.now();
+    await press(page, acid, 0, '#btn'); await acid.waitFor(LIVE('acid'));
+    const both = [];
+    for (const t0 = Date.now(); Date.now() - t0 < 12000; await sleep(200)) if (await radio.eval(`!!${R}.playing`)) both.push(Date.now() - t0);
+    check('turns: Acid pressed while the radio still loads: the radio never comes up over it', !both.length && (await on()) === '10', [both.slice(0, 3), await on()]);
+    await press(page, radio, 1, '#btn'); await radio.waitFor(LIVE('radio'), 30000); await sleep(1500);
+    check('turns: the radio still starts after that, alone', (await on()) === '01' && (await peak(radio, 'radio')) > 0.01, await on());
+    const track = `${R}.handoff.current&&${R}.handoff.current.desc.kind!=='bridge'&&${R}.handoff.current.desc.title`, was = await radio.eval(track);
+    await press(page, radio, 1, '#btn'); await radio.waitFor(`(${track})&&(${track})!==${JSON.stringify(was)}`, 20000).catch(() => {}); await sleep(1500);
+    const asked = radio.asked.filter((u) => /\/api\/(session|me|email|render|auth|programs)/.test(u.url) || (u.method !== 'GET' && !/\/api\/station$/.test(u.url)));
+    check('turns: its next track too asks for no session, account or render, and writes nothing', !!was && (await radio.eval(track)) !== was && !asked.length && !radio.cookies, [was, await radio.eval(track), asked]);
+    await press(page, acid, 0, '#btn'); await acid.waitFor(LIVE('acid')); await radio.waitFor(`!${R}.playing`, 4000).catch(() => {});
+    check('turns: Acid stops a radio that plays', (await on()) === '10', await on());
+    clean(page, 'turns');
+  } finally { await page.close(); }
+}
+
 /** Without a mouse: Tab goes from the page into the box, Enter starts it, Tab goes out again. And a listener who asks for less motion gets a still box. */
 async function keys() {
   const boxes = [...MADE, 'radio'];
@@ -410,7 +439,7 @@ async function cost() {
   }
 }
 
-const PARTS = { acid: () => one('acid'), tropical: () => one('tropical'), deep: () => one('deep'), dnb: () => one('dnb'), radio: () => one('radio'), many, keys, attrs, nonsense, sizes, blocked, refuse, 'copy-made': () => copy('dnb'), 'copy-radio': () => copy('radio'), docs, cost };
+const PARTS = { acid: () => one('acid'), tropical: () => one('tropical'), deep: () => one('deep'), dnb: () => one('dnb'), radio: () => one('radio'), many, turns, keys, attrs, nonsense, sizes, blocked, refuse, 'copy-made': () => copy('dnb'), 'copy-radio': () => copy('radio'), docs, cost };
 const named = process.argv.slice(2).filter((a) => PARTS[a]);
 const unknown = process.argv.slice(2).find((a, i, l) => !PARTS[a] && !a.startsWith('--') && !(l[i - 1] || '').startsWith('--'));
 if (unknown) { console.error(`no part ${unknown}: ${Object.keys(PARTS).join(', ')}`); process.exit(2); }
