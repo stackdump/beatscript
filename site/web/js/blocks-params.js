@@ -17,6 +17,10 @@ export function signature(fn, args) {
     case 'e': case 'euclid': return ['hits', 'steps', 'rotate'];
     // markov(density), markov(density, seed) or markov(key, density, seed): a key is a word, a density a number
     case 'markov': return first != null && !isNumber(first) ? ['key', 'density', 'seed'] : ['density', 'seed'];
+    case 'comp': return ['changes', 'rhythm'];
+    case 'fit': return ['tune', 'changes'];
+    case 'rich': return ['changes', 'amount'];
+    case 'pick': return ['which'];
     case 'jam': return [null, 'density', 'seed', 'bars', 'from'];
     case 'arp': return ['chord', 'mode', 'steps'];
     case 'chord': return ['chord', 'octave'];

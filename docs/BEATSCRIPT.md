@@ -602,8 +602,8 @@ harmony [c3,e3,g3]      a comma inside [] stacks: three notes at once
 hihat x*8?0.7           each of the eight hits kept with chance 0.7 (seeded)
 bass choose [c2 e2 g2] weights 3 1 1    one of the three a bar, c2 three times as often
 melody deg(1 b3 5' ~)   degrees with accidentals and octave marks, one slot
-harmony <I V vi IV>     Roman numerals: a chord of the key a bar (bare, one a quarter); a section's own `key` re-reads them
-hihat/12 x x ~ x        a cycle of twelve sixteenths: four terms of three steps, drifting against the bar
+harmony <I V vi IV>     Roman numerals: a chord of the key a bar (bare, one a quarter)
+hihat/12 x x ~ x        a cycle of twelve sixteenths, drifting against the bar
 bass c2~3 e2            elongate: c2 ~ ~, the step takes three slots
 hihat x*8?              a bare ? is ?0.5
 ```
@@ -630,22 +630,22 @@ hihat x*8?              a bare ? is ?0.5
 | `arp(chord, mode, n)` | the chord's notes one at a time over `n` steps (default 8) in `up`, `down` or `updown`. Either takes `shift=n`: its notes `n` key degrees up (-21..21; `up n` writes it). |
 | `arp(chord, mode[, n], on=RING)` | a note a hit of the ring `RING` (`on=e(3,8)`): notes and rhythm come round at their own lengths. |
 | `against(p, q, ...)` | rings over one slot, a count of hits or a pattern each, played where they fall: `against(3, 4)`. |
-| `chord(chord)` / `chord(chord, octave)` | the chord's notes together. A chord is a symbol (`am7`, `c69`, `d13`, `cmaj9#11`) or a numeral (`V7`). |
-| `comp(changes, rhythm)` with `push=1` `voices=3` `low=e1` `land=root` | one rhythm over a row of chords ("Chords under a rhythm"). |
-| `fit(tune, changes)` | the tune with each lasting note moved to one its chord can hold. |
-| `rich(changes, n)` | a row of chords, each as plain or as rich as `n` says (0 to 1). |
-| `pick(n, p, q, ...)` | the pattern, or the chord, numbered `n` from 0. |
+| `chord(chord)` / `chord(chord, octave)` | the chord's notes together. A chord is a symbol (`am7`, `d13`) or a numeral (`V7`). |
+| `comp(changes, rhythm)` with `push=1` `voices=3` `low=e1` `land=root` | one rhythm over a row of chords: `x` is the chord there, `5` its fifth; `push=2` takes the next chord 2 sixteenths early. |
+| `fit(tune, changes)` | the tune, its lasting notes moved to ones the chord can hold. |
+| `rich(changes, n)` | the row, plain (0) to rich (1). |
+| `pick(n, p, q, ...)` | the pattern or chord numbered `n`, from 0. |
 | `choose [a b c] weights 3 1 1 [seed=4]` | one option a bar, picked by a hash, by weight (not a call: it has its own words, "Seeded chance"). |
 
 **Chord names.** A symbol is a root and one of these, written as one word:
 
-| kind | after the root |
+| chord | after the root |
 |---|---|
-| major | nothing or `maj`, `6`, `69`, `add9`, `maj7`, `maj9`, `maj7#11`, `maj9#11` |
+| major | nothing, `maj`, `6`, `69`, `add9`, `maj7`, `maj9`, `maj7#11`, `maj9#11` |
 | minor | `m` or `min`, `m6`, `m69`, `madd9`, `m7`, `m9`, `m11`, `mmaj7`, `mmaj9` |
 | dominant | `7`, `9`, `13`, `7b5`, `7#5`, `7b9`, `7#9`, `7#11`, `7b13`, `9#11`, `13#11` |
-| suspended | `sus2`, `sus4`, `7sus4`, `9sus4`, `13sus4` |
-| diminished, augmented, bare | `dim`, `dim7`, `m7b5`, `m9b5`, `aug`, `5` |
+| sus | `sus2`, `sus4`, `7sus4`, `9sus4`, `13sus4` |
+| others | `dim`, `dim7`, `m7b5`, `m9b5`, `aug`, `5` |
 
 So `f#m7b5`, `bb13` (which prints as `a#13`) and `cmaj9#11`. The notes go up from the root in the order the name says them; a 13 leaves
 its eleventh out. The `#` of a `#11` is read inside `( )`, `[ ]` or a let's `< >`; anywhere else `#` still starts a comment. The names
@@ -662,14 +662,14 @@ called `a13`.
 | `oct=2` | -1..8 | the part's octave. |
 | `len=3` | 1..16 | note length in steps (drums 1, tonal 2). |
 | `inst=sub-bass` | a name | the instrument (drums: `kit=`). |
-| `seed=7` | a whole number | the seed of the part's generators (and of its chance terms, unless they say their own). |
+| `seed=7` | a whole number | the seed of the part's generators and chance terms. |
 | `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `acid-bass` `^` slides unasked, `decay=` is its sweep. |
 | `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: filter floor, resonance, strike depth (100 is 6 octaves), accent `!` amount, drive, shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100. |
 | `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs; `decay=` is its ring (else `len=` scales it). |
 | `gain=+6db` | dB -24..24 | the part's level on top of `vel=`. |
 | `swing=0.2` | 0..1 | the part's own swing, on top of the program's. |
-| `late=-5..10` | ms -50..100 | a hand: each step sounds that long after its place (below 0, before it). |
-| `strum=3..9` `tilt=20` | ms -60..60, percent -90..100 | tonal: a chord's notes one after another, lowest first (below 0, highest first); the last that much louder than the first. |
+| `late=-5..10` | ms -50..100 | a hand: each step that long after its place (below 0, before it). |
+| `strum=3..9` `tilt=20` | ms -60..60, percent -90..100 | tonal: a chord's notes one by one, lowest first (below 0, highest first); the last that much louder. |
 | `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part: each chord voiced for the least motion from the one before; bare is on. |
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
@@ -706,7 +706,7 @@ deck B: harmony comp(changes, hand, push=2, voices=3) voice-lead late=-3..7 stru
   already. At the end of the row that is the first chord again.
 - **`voices=N`** (1 to 6): how many notes an `x` plays. The root goes first (the bass has it), then a plain fifth, then the notes under
   the top one, so what is left says what the chord is: `c69` in three is e, a and d. With `voice-lead` they move as little as they
-  can, stay round the C at the top of the part's octave (c4 on a `harmony` part) and keep off semitone rubs, as a hand on a guitar neck does.
+  can, stay round the C at the top of the part's octave (from d3 to c5 on a `harmony` part) and keep off semitone rubs, as a hand on a guitar neck does.
 - **`low=e1`**: the lowest note. Each root, and each tone a number asks for, is the first one from there up, as on a bass whose lowest string
   is that note. Without it a root is the first from the C of the part's octave, and its tones go up from it.
 - **`land=root`**: a hit that a chord comes in on plays its root, whatever number it is, so `[1 5]` under two chords a bar plays two roots.
@@ -729,7 +729,8 @@ knob spice = 0.4 in 0..1
 deck B: harmony comp(rich(<c [dm7 g7]>, spice), pick(breeze * 3, [x ~ ~ ~], [x ~ x ~], [x x ~ x])) voice-lead
 ```
 
-The four are words of the language only before a `(`: a `let comp` or a section `fit` is still one.
+The four are words of the language only before a `(`: a `let comp` or a section `fit` is still one. Long note: `docs/beatscript/ext-hand.md`, and a
+whole band: `examples/beatscript/box-bossa.beatscript`.
 
 ### Playing like a hand
 
@@ -942,14 +943,14 @@ Any line can have a time word, then the target, then what it does: `at bar 16 fo
 
 | word | fires |
 |---|---|
-| (none) | once, on the first bar line after the line is added or changed (a `section`'s first bar); a value naming an input (`knob(1)`) follows it every bar |
+| (none) | once, on the next bar line (a `section`'s first bar); a value naming an input (`knob(1)`) follows it every bar |
 | `every 16 bars:` | on bars 16, 32, 48 ... (never on bar 0) |
-| `every 2 beats:` | every half bar from the first: 1/2, 1, 1 1/2 ... (never 0). The finest is `every 1/64 bar` |
-| `every 4 bars from 8:` | on bars 8, 12, 16 ... (`from` takes a bar, a fraction of one, or a position: `from bar 3 beat 2`) |
+| `every 2 beats:` | every half bar (never 0); the finest is `every 1/64 bar` |
+| `every 4 bars from 8:` | on bars 8, 12, 16 ... (or `from bar 3 beat 2`) |
 | `on phrase:` | on bars 8, 16, 24 ...: every phrase |
 | `on next phrase [8\|16\|32]:` | once, on the first bar that is a multiple of 8 (or 16, 32) |
-| `at bar 32:` | once, on bar 32 (in a `section`: bar 0 is its first bar, so `at bar 4` is the fifth) |
-| `at bar 16 beat 3:` | once, on the last quarter of bar 16 (beats count from 0: `beat 4` is an error, write `at bar 17`) |
+| `at bar 32:` | once, on bar 32 (in a `section`: bar 0 is its first bar) |
+| `at bar 16 beat 3:` | once, on the last quarter of bar 16 (beats count from 0) |
 | `after drop:` | once, on the bar the section `drop` ends on |
 | `before drop 4 bars:` | once, four bars ahead of the section: the roll that leads into a drop (`before drop 2 beats:` is a half bar ahead) |
 | `for 4 bars` / `for 2 beats` | after any of the above: the effect is **put back** after that long (`for 4 bars:` alone is now) |
@@ -1130,11 +1131,11 @@ The `wheel` lines play windwheel's tonewheel instrument (the Wheel window, on th
 sugar for `do wheel <verb>`, checked against the registry like any other call:
 
 ```text
-wheel load preset=NAME          # an instrument, by its id from `do wheel presets`
-wheel key root=C transpose=2    # the key every note is re-wound for: root C, F#3, Bb2 ..., transpose -24..24
-wheel sequence notes="C E G B"  # the notes the path plays, in order; without notes, the preset's own
-wheel motor on=true speed=2     # a cord instrument's motor: on / off, speed in m/s (0..25)
-wheel level db=3                # the wheel's level, dB -20..40
+wheel load preset=NAME          # an id from `do wheel presets`
+wheel key root=C transpose=2    # the key: root C, F#3, Bb2 ..., transpose -24..24
+wheel sequence notes="C E G B"  # in order; without notes, the preset's own
+wheel motor on=true speed=2     # a cord instrument's motor, m/s (0..25)
+wheel level db=3                # dB -20..40
 wheel play
 wheel pause
 ```
@@ -1171,7 +1172,7 @@ arrange intro build drop breakdown drop2 outro
 - **`let name = ...`** at the top. One token (`8`, `c2`, `am`) is a value that replaces every later use of
   the name. More tokens are a
   pattern, used as `bass kicks`, in `<a b>` alternations, in `[a, b]` stacks and as the pattern a transform
-  takes. **Arithmetic** that is the whole value is a number: `let n = 2 * 4` is 8; `let r = 3*2` is the number 6, the degree 3 twice is `let r = [3 3]`. A section expression
+  takes. **Arithmetic** that is the whole value is a number: `let r = 3*2` is 6, the degree 3 twice is `[3 3]`. A section expression
   names a composition (`let verse = stack(groove, wash)`). A name cannot be a
   word of the language, a note, a chord, a key or a Roman numeral (`let kick`, `let a` and `let vi` are errors).
 - **`def name(a, b) { ... }`** is a macro: its body is lines, and `$a` is where an argument goes. A call
@@ -1181,8 +1182,8 @@ arrange intro build drop breakdown drop2 outro
   typed ports, below.
 - **`repeat N { ... }`** with `N` written out (1 to 64). `repeat 8 every 2 bars { ... }` shifts copy `i` by
   `i * 2` bars; `$i` and `$n` are the index and the count, substituted before an expression is read
-  (`at bar $i * 2 + 1`). Written out, a program is at most 4096 lines ("Bounds on the text"). A def's body may have a
-  `repeat` of its own: its `$i` and `$n` are the repeat's.
+  (`at bar $i * 2 + 1`). Written out, a program is at most 4096 lines ("Bounds on the text"). In a def's body
+  `$i` and `$n` are the repeat's.
 - **`when` guards** end a line (`drop(A, 8) when $i != 0`, `deck A: kick x ~ x ~ when $i % 4 == 3`): the line is kept
   in the copies where the condition holds and removed, before it is checked, in the others. They see `$i`, `$n` and a
   def's `$params` ("Guards", above).
@@ -1218,7 +1219,7 @@ echo or a fade says so in its own lines (`move echo_out on A over 8 bars` in an 
 | `loop` | at the song's end it starts again from the first section, its `at` lines firing again each lap |
 | `arrange set: drop wubs then close` | a named arrangement that goes on to another one (below) |
 | `arrange set: drop wubs loop` | a named arrangement that loops for ever: the song's lap starts at it |
-| `launch drop on pad(2)` | a hit of pad 2 brings in `drop` (a section or arrangement) on the next phrase line, looping; `next bar` / `next phrase 16` set the line |
+| `launch drop on pad(2)` | pad 2 brings in `drop` on the next phrase line, looping (or `next bar`, `next phrase 16`) |
 | `arrange close: outro end` | a named arrangement that ends the song |
 | `start set` | the arrangement that plays first (default: the first written) |
 
@@ -1333,9 +1334,12 @@ the text, so a `thin` takes away what the last generation still had.
 | `transpose n` / `octave n` | pitches up `n` semitones / octaves (tonal parts; a drum's note is the drum) |
 | `invert` | pitches turned over about the part's first note (tonal parts) |
 | `thin p [seed=s]` | drops the share `p` of the hits, picked by a hash of (seed, generation, bar, step, note): the same seed, the same hits |
-| `fill p [seed=s]` | each empty step takes, with chance `p` (hashed), the hits of the last step before it with some; an empty bar stays empty |
-| `slow n` | the first `1/n` of each bar over the whole bar: step `s` moves to `s*n` (its length too), past the bar is gone (`n` 1 to 16) |
-| `fast n` | each bar `n` times in the time of one: `s` lands at `s/n`, again every `16/n` steps (`n` 1, 2, 4, 8 or 16) |
+| `fill p [seed=s]` | each empty step takes, with chance `p`, the hits of the step before it |
+| `slow n` | the first `1/n` of each bar over the whole bar (`n` 1 to 16) |
+| `fast n` | each bar `n` times in the time of one (`n` 1, 2, 4, 8 or 16) |
+
+`fill` copies the last step before it that has hits, so an empty bar stays empty. Under `slow n` step `s` moves to `s*n`, its length too, and
+what goes past the bar is gone; under `fast n` it lands at `s/n`, and again every `16/n` steps.
 
 The transforms act on realized hits, so they are not the arrange mutations' operators (which rewrite a pattern's text): a
 mutation operator an evolve does not take (`drift`, `ratchet`, `morph` ...) is an error that says it belongs to `arrange { }`.
@@ -3410,12 +3414,12 @@ In a part:
 
 | param | takes | does |
 |---|---|---|
-| `inst=wobble-lead` | a voice | the part's instrument. An unknown name is an **error with the nearest names**; a family word (`inst=reese`) plays the generic saw bass, with a **warning**. `inst=acid-bass` (`acid`) is a 303: `!` accents, `^` slides, the acid knobs |
+| `inst=wobble-lead` | a voice | the part's instrument. An unknown name is an error with the nearest names. `inst=acid-bass` (`acid`) is a 303: `!` accents, `^` slides, the acid knobs |
 | `kit=drums-808` | a kit | the deck's one drum kit (the last named) |
 | `sound=synth:wobble-lead` | `own`, `synth`, `synth:NAME`, `inst:NAME` | the role's sound option (drums: only `kit:NAME`) |
 | `route=td3` | `td3` | a tonal part also fills the TD-3 editor's sixteen steps (note, octave shift, accent, slide, rest) once its net lands; `do td3 write confirm=true` sends it (a dry run unless confirmed) |
 
-A deck has **one drum kit**. It is named on a drum part, and every drum part on the deck plays it: where parts name different kits
+A family word (`inst=reese`) plays the generic saw bass, with a **warning**. A deck has **one drum kit**. It is named on a drum part, and every drum part on the deck plays it: where parts name different kits
 the last one named is heard on all of them, and `check` warns at each of the others. For two kits at once, use both decks.
 
 A `sing` line (see "Sung lyrics") takes `voice=` from the same host: the formant presets (`robot`, `robot-choir`,

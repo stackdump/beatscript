@@ -107,6 +107,9 @@ group("voice-lead", prog(["deck B: harmony <i VI III VII> len=4"], 4), [("on", p
 group("voice-lead/arp", prog(["deck B: arp <i VI III VII>"], 4), [("on", prog(["deck B: arp <i VI III VII> voice-lead"], 4)), ("on call", prog(["deck B: arp <arp(i,up,8) arp(VI,up,8)> voice-lead"], 4))])
 group("voice-lead/chordcalls", prog(["deck B: harmony <chord(am) chord(f) chord(c) chord(g)> len=4"], 4), [("on", prog(["deck B: harmony <chord(am) chord(f) chord(c) chord(g)> len=4 voice-lead"], 4))])
 group("voice-lead/notes", prog(["deck B: harmony <[a3,c4,e4] [f3,a3,c4] [c4,e4,g4]> len=4"], 3), [("on", prog(["deck B: harmony <[a3,c4,e4] [f3,a3,c4] [c4,e4,g4]> len=4 voice-lead"], 3))])
+for v, p in [("late", ["late=20", "late=-10..10", "late=0..30"]), ("strum", ["strum=20", "strum=-20", "strum=3..9"]), ("tilt", ["tilt=60", "tilt=-60"])]:
+    group(f"param/{v}/harmony", prog(["deck B: harmony chord(am9) ~ chord(d13) ~"], 1), [(x, prog([f"deck B: harmony chord(am9) ~ chord(d13) ~ {x}"], 1)) for x in p])
+group("param/late/hihat", prog(["deck A: hihat x*8"], 1), [(x, prog([f"deck A: hihat x*8 {x}"], 1)) for x in ("late=20", "late=-10..10")])
 group("route", prog(["deck B: bass a1 ~ c2 e2"], 1), [("td3", prog(["deck B: bass a1 ~ c2 e2 route=td3"], 1))])
 # the same knobs on a voice picked with sound=
 group("param/cutoff/sound-acid", prog(["deck B: bass a1 a1! c2 e2 sound=synth:acid-bass"], 1), [(v, prog([f"deck B: bass a1 a1! c2 e2 sound=synth:acid-bass {v}"], 1)) for v in ["cutoff=2000", "res=0", "drive=90"]])
@@ -127,6 +130,7 @@ group("transform", B(m), [(p, B(p)) for p in [
     f"slow({m}, 2)", f"fast({m}, 2)", f"humanize({m}, 3)", f"humanize({m}, 3, 40)", f"humanize({m}, 4, 40)", f"maybe({m}, 0.4)", f"maybe({m}, 0.4, 9)", f"rests({m})", f"rests({m}, [a3 a3 a3 a3 a3 a3 a3 a3])",
     f"vary({m}, 0.6, 7)", f"vary({m}, 0.6, 8)", f"vary({m}, 1, 7, 2)", f"ply({m}, 2)", f"palindrome({m})", f"iter({m}, 4)", f"off({m}, 2)", f"off({m}, 2, 7)", f"poly({m}, [c4 d4 e4])", f"poly(4, {m}, [c4 d4 e4])",
     "arp(am7, up, 8)", "arp(am7, down, 8)", "arp(am7, updown, 8)", "arp(am7, up, 4)", "arp(am7, up, 8, shift=2)", "arp(am7, up, on=e(3,8))", "arp(am7, up, on=e(5,8))", "chord(am7)", "chord(am7, 5)", "chord(V7)",
+    "comp(<am9 d13>, [x ~ x x])", "comp(<am9 d13>, [x ~ x x], push=4)", "comp(<am9 d13>, [1 ~ 5 7])", "comp(<am9 d13>, [1 5 5 5], land=root)", "comp(<am9 d13>, [1 5], low=e3)", f"fit({m}, <a#m7 e7b9>)", f"pick(1, {m}, [a4 a4])", f"fit({m}, rich(<a#m7 e7b9>, 0.9))",
     "markov(am, 0.5)", "markov(0.5)", "markov(am, 0.9)", "markov(am, 0.5, 3)", "markov(am, 0.5, 4)", "markov(0.5, 3, shift=2)", "e(3,8)", "e(3,8,2)", "e(5,8)", "against(3, 4)", "against(3, 5)", "choose [a4 c5 e5] weights 3 1 1", "choose [a4 c5 e5] weights 3 1 1 seed=4", "choose [a4 c5 e5] weights 1 1 9 seed=4",
     "deg(1 b3 5' ~)", "deg(1 3 5 ~)", "deg(1 #4 5, ~)", "1 3 5 8", "i ~ ~ ~", "V7 ~ ~ ~", "V7/7 ~ ~ ~", "V7/3 ~ ~ ~", "a4~3 e5", "[a4,c5] e5", "<a4 c5>", "a4*4", "a4*8", "a4*8?0.5", "a4*8?"]], page=False)
 group("numeral/harmony", prog(["deck B: harmony V7 len=4"], 1), [(p, prog([f"deck B: harmony {p} len=4"], 1)) for p in ["V7/3", "V7/5", "V7/7", "V", "bVII", "ii°"]], page=False)
