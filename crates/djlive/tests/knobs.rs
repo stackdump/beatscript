@@ -256,3 +256,13 @@ fn a_duck_is_keyed_by_a_kick_placed_later_in_its_section() {
     let says = refused("#! beatscript 2\ntempo 120\nsection a_lap 8 bars {\n  deck B: bass c2 ~ c2 ~\n  duck B under A.kick 6db\n}\nsection b_lap 8 bars {\n  deck A: kick x*4\n}\narrange a_lap b_lap\n");
     assert!(says.contains("nothing to key the duck"), "{says}");
 }
+
+/// A level in dB says its unit; after a knob's name it would be part of the name.
+#[test]
+fn a_knob_moves_a_level_in_db() {
+    for line in ["master: low -3.5 + 7 * warm", "master: high 5 - 13 * warm", "master: trim warm", "master: low 0 -> 6 * warm over 4 bars", "deck A: kick x gain=6 * warm"] {
+        let c = compiled(&format!("#! beatscript 2\nknob warm = 0.5 in 0..1\ntempo 120\n{line}\n"));
+        assert!(c.text.contains("* warm") || c.text.contains("trim warm\n"), "{}", c.text);
+        assert_eq!(compiled(&c.text).text, c.text);
+    }
+}
