@@ -191,7 +191,8 @@ pub fn voicing(intervals: &[i32], n: usize) -> Vec<i32> {
 }
 
 /// `base` (rising) where a hand would take it next: any inversion, in the octave that moves the fingers least from `prev`, not far from
-/// `middle`, and with no two notes a semitone apart when it can be helped.
+/// `middle` (its notes from ten semitones under it to twelve over, the part of a neck a hand comps on), and with no two notes a semitone
+/// apart when it can be helped. Without those ends a long row that always falls takes the hand down with it.
 fn place(prev: Option<&[i32]>, base: &[i32], middle: i32) -> Vec<i32> {
     let mut best: Option<(i64, Vec<i32>)> = None;
     for inv in 0..base.len() {
@@ -203,7 +204,8 @@ fn place(prev: Option<&[i32]>, base: &[i32], middle: i32) -> Vec<i32> {
                 continue;
             }
             let mean = cand.iter().sum::<i32>() as i64 * 100 / cand.len() as i64;
-            let cost = 1_000_000 * rub + prev.map_or(0, |p| 100 * scale::motion(p, &cand)) + (mean - i64::from(middle) * 100).abs() * 4 / 10;
+            let off: i64 = cand.iter().map(|n| i64::from((middle - 10 - n).max(n - middle - 12).max(0))).sum();
+            let cost = 1_000_000 * rub + 10_000 * off + prev.map_or(0, |p| 100 * scale::motion(p, &cand)) + (mean - i64::from(middle) * 100).abs() * 4 / 10;
             if best.as_ref().is_none_or(|(c, _)| cost < *c) {
                 best = Some((cost, cand));
             }
