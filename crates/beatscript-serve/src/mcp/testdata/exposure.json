@@ -7,6 +7,7 @@
     "ext-arith.md": "the language (arithmetic): check compiles it",
     "ext-assert.md": "the language (assertions): check compiles it",
     "ext-box.md": "the language (knob, next, jam, open, crash, do acid): check compiles it; BEATSCRIPT.md and the cheat sheet teach it",
+    "ext-hand.md": "the language (late=, strum=, tilt=, chord names, comp, fit, rich, pick, rim, shaker): check compiles it; BEATSCRIPT.md and the cheat sheet teach it",
     "ext-chance.md": "the language (seeded chance): check compiles it",
     "ext-linked.md": "the language (#! genre / #! tags / JSON-LD): check compiles it; the genre-conventions row covers #! genre",
     "ext-meter.md": "the language (Euclidean rhythms, polymeter): check compiles it",
