@@ -43,7 +43,8 @@ try {
   await page.click('#p-play');
   await page.waitFor('window.__radio.playing && window.__radio.item && window.__radio.item.kind === "track"', 30000);
   // five rows added from the playlist (the page's own POST …/queue), one at a time as a person would, from its details
-  await page.eval(`document.getElementById('pl-more').open = true`);
+  // (the box's front is above the player, so the playlist is scrolled to, as a person would)
+  await page.eval(`document.getElementById('pl-more').open = true; document.getElementById('pl-more').scrollIntoView({ block: 'center' })`);
   for (const name of QUEUE) {
     await page.eval(`document.getElementById('pl-add-in').value = ${JSON.stringify(name)}`);
     await page.click('#pl-add button');
@@ -56,6 +57,7 @@ try {
   await sleep(800);
   const states = await page.eval('JSON.stringify(window.__radio.rows.map((r) => [r.kind, r.title, r.render.state, r.source]))');
   console.log('rows:', states);
+  await page.eval('window.scrollTo(0, 0)');
   await page.shot(path.join(OUT, 'player-desktop.png'));
   // the peek drawer, open over the playing track
   await page.click('#p-peek');
