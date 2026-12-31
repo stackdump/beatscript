@@ -45,6 +45,15 @@ fn store(programs: &Path, text: &str, meta: Value) -> String {
 }
 
 fn start() -> Server {
+    start_at(None)
+}
+
+/// A server over the static files in `web`.
+fn start_with(web: &Path) -> Server {
+    start_at(Some(web))
+}
+
+fn start_at(site: Option<&Path>) -> Server {
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();
     std::fs::write(d.join("session.secret"), hex::encode([42u8; 32]) + "\n").unwrap();
@@ -54,7 +63,7 @@ fn start() -> Server {
     std::fs::create_dir_all(d.join("web")).unwrap();
     std::fs::write(d.join("web/embed.js"), "/* <beatscript-player> */\n").unwrap();
     // a server of its own (tests/common: a -version per server, /healthz names it, a dead child retried on another port)
-    let web = d.join("web");
+    let web = site.map_or_else(|| d.join("web"), Path::to_path_buf);
     let (child, addr) = common::serve(|_| common::flags(&["-data", &d.to_string_lossy(), "-log-dir", &d.join("log-rs").to_string_lossy(), "-public-url", "https://beatscript.app", "-web", &web.to_string_lossy(), "-docs", ""]), false);
     Server { child, addr, dir }
 }
@@ -167,6 +176,39 @@ fn the_elements_script_is_served_and_readable_from_any_origin() {
     assert_eq!(r.status, 200, "{}", r.text());
     assert!(r.headers["content-type"].contains("javascript"), "{:?}", r.headers);
     assert_eq!(r.headers.get("access-control-allow-origin").map(String::as_str), Some("*"));
+}
+
+/// The music boxes (site/web, as it is deployed): the six embed pages may be framed and carry no app and no worker of their own;
+/// nothing else under /boxes/, and not the radio, may be.
+#[test]
+fn a_music_box_may_be_framed_at_its_embed_page_only() {
+    let web = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/web");
+    let s = start_with(&web);
+    for b in ["radio", "acid", "tropical", "deep", "dnb", "bossa"] {
+        let r = s.get("GET", &format!("/boxes/{b}/embed?seed=abc&n=3"));
+        assert_eq!(r.status, 200, "{b}: {}", r.text());
+        let csp = &r.headers["content-security-policy"];
+        assert!(csp.ends_with("frame-ancestors *") && csp.contains("style-src 'self';") && csp.contains("script-src 'self' 'wasm-unsafe-eval';"), "{csp}");
+        assert!(!r.headers.contains_key("x-frame-options") && !r.headers.contains_key("set-cookie"), "{b}: {:?}", r.headers);
+        assert_eq!(r.headers["x-robots-tag"], "noindex");
+        let html = r.text();
+        assert!(html.contains("<html lang=\"en\" class=\"embed\">") && !html.contains("rel=\"manifest\"") && !html.contains(" style="), "{b}");
+        assert!(html.contains(&format!("<link rel=\"canonical\" href=\"https://beatscript.app/boxes/{b}/\">")), "{b}");
+        for p in [format!("/boxes/{b}/"), format!("/boxes/{b}"), format!("/boxes/{b}/embed/"), format!("/boxes/{b}/sw.js"), format!("/boxes/{b}/og.png"), format!("/boxes/{b}/manifest.webmanifest")] {
+            let o = s.get("GET", &p);
+            assert_eq!(o.headers.get("x-frame-options").map(String::as_str), Some("DENY"), "{p}: {:?}", o.headers);
+            assert!(o.headers["content-security-policy"].ends_with("frame-ancestors 'none'"), "{p}");
+        }
+    }
+    for p in ["/", "/radio", "/radio?embed=1", "/boxes/", "/boxes/embed/", "/boxes/embed", "/boxes/embed/embed", "/boxes/nope/embed", "/boxes/shell/embed.js", "/js/box.js", "/docs/embed"] {
+        let o = s.get("GET", p);
+        assert_eq!(o.headers.get("x-frame-options").map(String::as_str), Some("DENY"), "{p}: {:?}", o.headers);
+        assert!(o.headers["content-security-policy"].ends_with("frame-ancestors 'none'"), "{p}");
+    }
+    // a module script is always fetched with CORS: without this header no other site could load the tag
+    let r = s.get_with("GET", "/js/box.js", "Origin: https://blog.example\r\n");
+    assert_eq!(r.headers.get("access-control-allow-origin").map(String::as_str), Some("*"));
+    assert!(r.headers["content-type"].contains("javascript"), "{:?}", r.headers);
 }
 
 fn enc(s: &str) -> String {

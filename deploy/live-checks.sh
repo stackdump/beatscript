@@ -62,10 +62,33 @@ for p in /grammar.css /lineage.css /mcp.css /card/card.css /css/beatscript.css /
   c=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U$p); echo "$p $c"
   case "$c" in '200 text/css'*) ;; *) echo "$p: want 200 text/css"; exit 1;; esac
 done
-for p in / /docs/ /docs/cheatsheet /docs/found-phrases /docs/forms /themes /phrasebook /schema /mcp /grammar /authorship /privacy /radio; do
+for p in / /docs/ /docs/cheatsheet /docs/found-phrases /docs/forms /themes /phrasebook /schema /mcp /grammar /authorship /privacy /radio /boxes/ /boxes/radio/ /boxes/acid/ /boxes/tropical/ /boxes/deep/ /boxes/dnb/ /boxes/bossa/; do
   if curl -s -m 20 $U$p | grep -qiE '<style| style='; then echo "$p has an inline style"; exit 1; fi
 done
-echo 'no inline styles on / /docs/ /docs/cheatsheet /docs/found-phrases /docs/forms /themes /phrasebook /schema /mcp /grammar /authorship /privacy /radio'
+echo 'no inline styles on / /docs/ /docs/cheatsheet /docs/found-phrases /docs/forms /themes /phrasebook /schema /mcp /grammar /authorship /privacy /radio /boxes/ and the six boxes'
+# the music boxes (site/BOXES.md), in a build that has them: the address without the slash goes to the one with it (the scope of the
+# box's app), the radio is one page at two addresses, and each box's worker and manifest are its own
+if curl -s -o /dev/null -m 20 -w '%{http_code}' $U/boxes/ | grep -q 200; then
+  curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "$U/boxes/radio?n=3" | grep -q '^307 .*/boxes/radio/?n=3$'
+  [ "$(curl -s -m 20 $U/radio | sha256sum)" = "$(curl -s -m 20 $U/boxes/radio/ | sha256sum)" ]
+  for b in '' radio/ acid/ tropical/ deep/ dnb/ bossa/; do
+    curl -s -m 20 $U/boxes/${b}manifest.webmanifest | grep -q "\"id\": \"/boxes/$b\"" || { echo "/boxes/$b: not its own manifest"; exit 1; }
+    curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U/boxes/${b}sw.js | grep -q '^200 text/javascript' || { echo "/boxes/$b: no service worker"; exit 1; }
+    curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U/boxes/${b}og.png | grep -q '^200 image/png' || { echo "/boxes/$b: no share card"; exit 1; }
+  done
+  echo '/boxes/: the shelf, six boxes, /radio the same page as /boxes/radio/'
+  # <beatscript-box>: the embed pages may be framed, the boxes themselves may not, and another site can load the tag
+  if curl -s -o /dev/null -m 20 -w '%{http_code}' $U/js/box.js | grep -q 200; then
+    for b in radio acid tropical deep dnb bossa; do
+      BH=$(curl -s -D - -o /dev/null -m 20 $U/boxes/$b/embed)
+      printf '%s' "$BH" | grep -i '^content-security-policy:' | grep -q 'frame-ancestors \*' || { echo "/boxes/$b/embed: may not be framed"; exit 1; }
+      if printf '%s' "$BH" | grep -qi '^x-frame-options:'; then echo "/boxes/$b/embed sends X-Frame-Options"; exit 1; fi
+      curl -s -D - -o /dev/null -m 20 $U/boxes/$b/ | grep -i '^content-security-policy:' | grep -q "frame-ancestors 'none'" || { echo "/boxes/$b/ may be framed"; exit 1; }
+    done
+    curl -s -D - -o /dev/null -m 20 -H 'Origin: https://example.com' $U/js/box.js | grep -iq '^access-control-allow-origin: \*' || { echo '/js/box.js: another site cannot load it'; exit 1; }
+    echo '/boxes/<name>/embed: six that may be framed, the boxes may not; /js/box.js from another origin'
+  fi
+fi
 # --- wave 1 / authorship (from wave2-deploy-beatscript.sh) ---
 A=$(curl -s -m 20 $U/authorship)
 curl -s -o /dev/null -m 20 -w '%{content_type}' $U/authorship | grep -q '^text/html'; echo '/authorship is text/html'

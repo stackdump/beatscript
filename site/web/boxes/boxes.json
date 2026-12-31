@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Radio",
+    "description": "A walnut owl with two dials for eyes. Every genre, and stations that never end.",
+    "url": "/boxes/radio/",
+    "colour": "#5a3a26"
+  },
+  {
+    "name": "Acid",
+    "description": "A yellow box with two knobs and a squelch.",
+    "url": "/boxes/acid/",
+    "colour": "#ffd60a"
+  },
+  {
+    "name": "Tropical",
+    "description": "A coconut drink on a beach bar at dusk, with fruit slices for knobs.",
+    "url": "/boxes/tropical/",
+    "colour": "#7c3a6b"
+  },
+  {
+    "name": "Deep",
+    "description": "A brass anglerfish with porthole knobs.",
+    "url": "/boxes/deep/",
+    "colour": "#2b3a86"
+  },
+  {
+    "name": "DNB",
+    "description": "A graphite bat with speakers for ears, magenta wings and two big knobs for eyes.",
+    "url": "/boxes/dnb/",
+    "colour": "#22242c"
+  },
+  {
+    "name": "Bossa",
+    "description": "A drowsy terracotta capybara at sunset, with two big knobs for eyes and a green bird on its head.",
+    "url": "/boxes/bossa/",
+    "colour": "#174a3b"
+  }
+]

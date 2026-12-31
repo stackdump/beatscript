@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bossa forever</title>
+<meta name="description" content="A drowsy capybara on a balcony that plays endless bossa nova. The music is made on your device.">
+<link rel="canonical" href="https://beatscript.app/boxes/bossa/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BeatScript">
+<meta property="og:url" content="https://beatscript.app/boxes/bossa/">
+<meta property="og:title" content="Bossa forever">
+<meta property="og:description" content="A drowsy capybara on a balcony that plays endless bossa nova. The music is made on your device.">
+<meta property="og:image" content="https://beatscript.app/boxes/bossa/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A terracotta music box shaped like a sleepy capybara at sunset: two heavy-lidded knobs for eyes, a black nose, a small green bird on its head and a black and white wave pavement below.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bossa forever">
+<meta name="twitter:description" content="A drowsy capybara on a balcony that plays endless bossa nova. The music is made on your device.">
+<meta name="twitter:image" content="https://beatscript.app/boxes/bossa/og.png">
+<meta name="twitter:image:alt" content="A terracotta music box shaped like a sleepy capybara at sunset: two heavy-lidded knobs for eyes, a black nose, a small green bird on its head and a black and white wave pavement below.">
+<meta name="theme-color" content="#12392f">
+<link rel="manifest" href="/boxes/bossa/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/boxes/bossa/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bossa">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="192x192" href="/boxes/bossa/icons/icon-192.png">
+<link rel="stylesheet" href="/boxes/bossa/box.css">
+<link rel="stylesheet" href="/boxes/shell/shell.css">
+</head>
+<body>
+<div class="walk" aria-hidden="true"></div>
+<svg id="box" viewBox="0 0 680 600" role="group" aria-label="Bossa nova machine">
+ <defs><clipPath id="face"><rect x="34" y="486" width="612" height="100" rx="12"/></clipPath>
+  <clipPath id="eyeL"><circle cx="212" cy="214" r="71"/></clipPath><clipPath id="eyeR"><circle cx="468" cy="214" r="71"/></clipPath></defs>
+ <!-- the sun, going down, and two leaves of the balcony -->
+ <circle cx="340" cy="262" r="238" fill="#f3d9a4"/>
+ <g id="leaves"><path d="M64 470C-10 380 -8 236 52 150C96 226 116 356 84 470Z" fill="#1f6b52"/><path d="M72 470C50 372 42 262 53 166" fill="none" stroke="#0f3a2d" stroke-width="5" stroke-linecap="round"/><path d="M616 470C690 380 688 236 628 150C584 226 564 356 596 470Z" fill="#1f6b52"/><path d="M608 470C630 372 638 262 627 166" fill="none" stroke="#0f3a2d" stroke-width="5" stroke-linecap="round"/></g>
+ <!-- the head: a box with ears -->
+ <g id="head">
+  <g id="earL"><ellipse cx="172" cy="112" rx="33" ry="30" fill="#a54a2c"/><ellipse cx="170" cy="112" rx="16" ry="15" fill="#5e2716"/></g><g id="earR"><ellipse cx="508" cy="112" rx="33" ry="30" fill="#a54a2c"/><ellipse cx="510" cy="112" rx="16" ry="15" fill="#5e2716"/></g>
+  <path d="M130 480V214Q130 94 250 94H430Q550 94 550 214V480Z" fill="#c8633f"/>
+  <path d="M296 116v16M318 112v22M340 116v18M362 112v22M384 116v16" stroke="#a54a2c" stroke-width="7" stroke-linecap="round"/>
+  <path d="M152 480V356Q152 262 246 262H434Q528 262 528 356V480Z" fill="#dc8159"/>
+  <path d="M340 344V372M268 374Q300 404 340 372Q380 404 412 374" fill="none" stroke="#1b1714" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M288 418h.1M312 430h.1M368 430h.1M392 418h.1" stroke="#a54a2c" stroke-width="8" stroke-linecap="round"/>
+  <g class="k" id="breeze" data-knob="breeze" role="slider" tabindex="0" aria-label="Breeze: from a few notes to a busy band" aria-valuemin="0" aria-valuemax="100"></g>
+  <g class="k" id="warmth" data-knob="warmth" role="slider" tabindex="0" aria-label="Warmth: from a bright tone to a dark, round one" aria-valuemin="0" aria-valuemax="100"></g>
+  <g class="k" id="pace" data-knob="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="120" aria-valuemax="145"></g>
+  <g class="k" id="spice" data-knob="spice" role="slider" tabindex="0" aria-label="Spice: from plain chords to adventurous ones" aria-valuemin="0" aria-valuemax="100"></g>
+  <!-- heavy lids -->
+  <g clip-path="url(#eyeL)" pointer-events="none"><path class="lid" d="M130 130H296V155Q216 155 130 183Z" fill="#a54a2c"/><path class="lid" d="M130 182Q216 154 296 154" fill="none" stroke="#1b1714" stroke-width="7"/></g>
+  <g clip-path="url(#eyeR)" pointer-events="none"><path class="lid" d="M550 130H384V155Q464 155 550 183Z" fill="#a54a2c"/><path class="lid" d="M550 182Q464 154 384 154" fill="none" stroke="#1b1714" stroke-width="7"/></g>
+  <text x="212" y="314" font-size="22" text-anchor="middle">breeze</text><text x="468" y="314" font-size="22" text-anchor="middle">warmth</text>
+  <text x="212" y="450" font-size="20" text-anchor="middle">pace</text><text x="468" y="450" font-size="20" text-anchor="middle">spice</text>
+  <!-- the nose is the button -->
+  <g id="btn" class="b" role="button" tabindex="0" aria-label="Start the music" data-next="New song. Hold to stay on this part.">
+   <rect x="276" y="252" width="128" height="104" rx="40" fill="transparent"/>
+   <rect id="ring" x="277" y="257" width="126" height="94" rx="44" stroke-width="9"/>
+   <rect x="286" y="272" width="108" height="76" rx="36" fill="#5e2716"/>
+   <g id="cap"><path class="f" d="M320 264H360Q394 264 394 296Q394 340 340 340Q286 340 286 296Q286 264 320 264Z" fill="#1b1714"/><path d="M312 300q-3 -14 11 -15M368 300q3 -14 -11 -15" fill="none" stroke="#8a4a35" stroke-width="8" stroke-linecap="round"/><path d="M322 274h22" stroke="#6b5a50" stroke-width="6" stroke-linecap="round"/></g>
+  </g>
+  <!-- power: the bird on its head, asleep until it is switched on -->
+  <g id="sw" class="b" role="switch" tabindex="0" aria-checked="false" aria-label="Power">
+   <rect x="282" y="4" width="116" height="106" fill="transparent"/>
+   <g id="bird"><path d="M382 84L416 66L410 88L420 100L380 98Z" fill="#0f3a2d"/><path class="f" d="M296 62C296 30 318 16 340 18C366 20 372 44 378 60C388 84 372 104 340 104C308 104 296 88 296 62Z" fill="#1f6b52"/><path d="M302 72C304 94 318 104 338 104C356 104 360 78 340 66C326 58 306 58 302 72Z" fill="#f6ead2"/><path d="M344 60C362 56 380 70 384 92C366 98 346 88 344 60Z" fill="#0f3a2d"/>
+    <path d="M298 46L276 56L300 62Z" fill="#e07a3f"/><path class="asleep" d="M309 44q7 7 14 0" fill="none" stroke="#f6ead2" stroke-width="5" stroke-linecap="round"/><g class="awake"><circle cx="316" cy="43" r="8" fill="#f6ead2"/><circle cx="314" cy="43" r="4.500" fill="#1b1714"/></g></g>
+  </g>
+ </g>
+ <!-- the balcony wall: a stone edge, and the wave pavement with the sixteen steps set in it -->
+ <rect x="34" y="480" width="612" height="106" rx="12" fill="#1b1714"/>
+ <g clip-path="url(#face)" fill="#f6ead2"><path d="M34 497Q72.2 471 110.5 497Q148.8 523 187.0 497Q225.2 471 263.5 497Q301.8 523 340.0 497Q378.2 471 416.5 497Q454.8 523 493.0 497Q531.2 471 569.5 497Q607.8 523 646.0 497L646 511Q607.8 537 569.5 511Q531.2 485 493.0 511Q454.8 537 416.5 511Q378.2 485 340.0 511Q301.8 537 263.5 511Q225.2 485 187.0 511Q148.8 537 110.5 511Q72.2 485 34.0 511Z"/><path d="M34 565Q72.2 539 110.5 565Q148.8 591 187.0 565Q225.2 539 263.5 565Q301.8 591 340.0 565Q378.2 539 416.5 565Q454.8 591 493.0 565Q531.2 539 569.5 565Q607.8 591 646.0 565L646 579Q607.8 605 569.5 579Q531.2 553 493.0 579Q454.8 605 416.5 579Q378.2 553 340.0 579Q301.8 605 263.5 579Q225.2 553 187.0 579Q148.8 605 110.5 579Q72.2 553 34.0 579Z"/></g>
+ <g id="leds"></g>
+ <rect x="16" y="462" width="648" height="32" rx="14" fill="#c9b48c"/><rect x="16" y="458" width="648" height="30" rx="14" fill="#f6ead2"/>
+ <text x="340" y="480" font-size="19" font-weight="800" text-anchor="middle" letter-spacing="4" class="name">BOSSA FOREVER</text>
+ <g fill="#8a3b22"><path d="M64 452Q64 432 92 432H112Q140 432 140 452V484Q140 504 102 504Q64 504 64 484Z"/><path d="M540 452Q540 432 568 432H588Q616 432 616 452V484Q616 504 578 504Q540 504 540 484Z"/></g>
+ <path d="M90 480v18M114 480v18M566 480v18M590 480v18" stroke="#5e2716" stroke-width="5" stroke-linecap="round"/>
+</svg>
+<p id="note" class="sh-note" role="status"></p>
+<p id="heard" class="sr" role="status"></p>
+<noscript><p class="sh-note">This box needs JavaScript: the music is made in your browser.</p></noscript>
+<button type="button" id="help" class="sh-help" aria-label="Help: how this box works" aria-haspopup="dialog">?</button>
+<dialog id="panel" class="sh-panel" aria-labelledby="panel-name">
+<button type="button" id="panel-x" aria-label="Close">×</button>
+<h2 id="panel-name">Bossa forever</h2>
+<p id="now" class="now">Not playing.</p>
+<h3>Start</h3>
+<p>Press the nose. The music is made on your device.</p>
+<p>The bird turns the box on and off.</p>
+<h3>New song, and hold to keep</h3>
+<p>Press the nose again for a new song. Hold it to stay on this part of the song, and hold it again to go on.</p>
+<h3>Knobs</h3>
+<p>Drag up or down, or use the arrow keys.</p>
+<dl>
+<dt>breeze</dt><dd>How much is played, from a few notes to the whole band.</dd>
+<dt>warmth</dt><dd>The tone, from bright to dark and round.</dd>
+<dt>pace</dt><dd>The tempo, 120 to 145 beats a minute.</dd>
+<dt>spice</dt><dd>The chords, from plain to adventurous.</dd>
+</dl>
+<nav class="links" aria-label="Elsewhere"><a href="/boxes/">All the boxes</a><a href="/">BeatScript</a><a href="https://github.com/stackdump/beatscript/tree/main/site/web/boxes">Source</a></nav>
+<p class="small">Code MIT, artwork CC0.</p>
+</dialog>
+<script src="/boxes/shell/shell.js"></script>
+<script src="/boxes/shell/embed.js"></script>
+<script src="/boxes/bossa/score.js"></script>
+<script src="/boxes/bossa/sound.js"></script>
+<script src="/boxes/bossa/box.js"></script>
+</body>
+</html>

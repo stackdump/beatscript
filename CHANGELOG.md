@@ -3,6 +3,33 @@
 
 ## Unreleased
 
+### Boxes: a program with knobs that never ends (2026-12-31)
+- **`knob cutoff = 460 in 90..3400 exp`** declares a number the program can be turned by, and `cutoff=cutoff`, `tempo 126 + song % 15` or
+  `when song % 4 == 0` use it by name. Turning a knob is changing that number in the text: the program at its current settings is always a
+  program, with its own CID, and there is no other state. `docs/beatscript/ext-box.md`.
+- **`next lap=+1`** (or `=~`, a draw) says what comes after the last bar: the same program with that knob a step on, for ever, landing on the bar
+  line. Every lap is a program with a CID.
+- **The acid voice is turned while it sounds**: a knob on `cutoff=`, `res=`, `env=`, `accent=`, `drive=` or `tone=` is heard at once, not at the
+  next bar line. `do acid deck=B sweep=lfo sine 16 bars depth=0.4` moves its whole filter by octaves.
+- **`jam(pool, density, seed, bars, from)`**: a drawn line of sixteenths with accents, slides and octaves, a few steps redrawn every 4 bars and all of it
+  every 32. It has no end: `from` says where in it to start, so a lap goes on from the one before and a phrase can be kept.
+- **`open` and `crash`** in a hat part, and the kit **`drums-606`**: short and bright, the one kit with a crash of its own.
+- Additive: no existing program changes its text, its CID or its sound.
+- The acid box as a program is at `/boxes/acid/beatscript/`. The acid box on the shelf is the one it was.
+
+### Two small fixes to the music boxes (2026-12-31)
+- **Tropical's card reads at phone size**: its words stand lower, so the small line is on the dark water and not on the sunset.
+- Acid's power switch no longer slides for people who ask for reduced motion.
+
+### What a new listener meets is on the latest generator (2026-12-31)
+- **"Insert as reference" writes the version the Generate panel previewed** (`gen@8` today). It wrote `gen@2`, another track, in which the
+  section it named might not exist. The language service's completions, the hints in error messages and every call to copy out of the docs,
+  the cheat sheet and `llms.txt` name the latest version too, and the studio tools' `generate` takes any version, the latest by default.
+- **Play pressed while a shared link is still opening plays that link's program.** It played the first-program starter under the link's name,
+  or nothing at all before the language module was there.
+- A test (`default_generator`) fails when a default or an example to copy lags the generator; the old versions kept on purpose are listed in
+  it, each with its reason. No stored program, station or CID changes, and a bare `gen` is still `gen@2`.
+
 ### "Write to code" for the listener's EQ (2026-12-31)
 - **A key under the EQ sliders in the editor** writes them into the program as `master: low`, `mid` and `high`, as one edit that keeps every
   other byte, and sets the sliders to flat. A band that is set already is moved by the slider's dB; past 9 dB it is held there, and the page
@@ -23,18 +50,15 @@
   Texts and CIDs do not change. `master: tilt dark` with `master: auto off` is what it was.
 - Renders are `r10`: every cached render is made again when it is next asked for.
 
-### Boxes: a program with knobs that never ends (2026-12-31)
-- **`knob cutoff = 460 in 90..3400 exp`** declares a number the program can be turned by, and `cutoff=cutoff`, `tempo 126 + song % 15` or
-  `when song % 4 == 0` use it by name. Turning a knob is changing that number in the text: the program at its current settings is always a
-  program, with its own CID, and there is no other state. `docs/beatscript/ext-box.md`.
-- **`next lap=+1`** (or `=~`, a draw) says what comes after the last bar: the same program with that knob a step on, for ever, landing on the bar
-  line. Every lap is a program with a CID.
-- **The acid voice is turned while it sounds**: a knob on `cutoff=`, `res=`, `env=`, `accent=`, `drive=` or `tone=` is heard at once, not at the
-  next bar line. `do acid deck=B sweep=lfo sine 16 bars depth=0.4` moves its whole filter by octaves.
-- **`jam(pool, density, seed, bars, from)`**: a drawn line of sixteenths with accents, slides and octaves, a few steps redrawn every 4 bars and all of it
-  every 32. It has no end: `from` says where in it to start, so a lap goes on from the one before and a phrase can be kept.
-- **`open` and `crash`** in a hat part, and the kit **`drums-606`**: short and bright, the one kit with a crash of its own.
-- Additive: no existing program changes its text, its CID or its sound.
+### Music boxes (2026-12-31)
+- **`/boxes/` is a shelf of six music boxes**: the radio, and Acid, Tropical, Deep, DNB and Bossa, each a small instrument that plays one genre
+  without end, made in the browser. Each can be installed as an app of its own; the five play with no network once opened.
+- **The radio is a box too**, at `/boxes/radio/`: an owl whose eyes are the genre and the tempo and whose beak starts it and goes to the next
+  track, above the player it always had. `/radio` is the same page, and every link to it works as before.
+- A **?** on each box says how to start it and what its knobs do. `site/BOXES.md`.
+- **`<beatscript-box>` puts a box on any page**: `js/box.js` and one element, with its song, knobs, size or station as attributes. It frames
+  `/boxes/<name>/embed`, the box alone, which any site may frame; every other page still refuses. **?** on a box has the code to copy, and
+  `/boxes/embed/` shows them all.
 
 ### An EQ for the listener (2026-12-30)
 - **Low, Mid and High, and Reset**, beside the auto master: in the editor's sound settings, behind the `eq` key on `/radio`, and in the Android app.

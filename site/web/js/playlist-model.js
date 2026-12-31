@@ -51,7 +51,7 @@ export function nameOf(text) {
   return m ? m[1] : '';
 }
 
-/** A program's genre: its `#! genre:` header, else the genre of its first generator call (`gen@2 techno ...`), else ''. */
+/** A program's genre: its `#! genre:` header, else the genre of its first generator call (`gen@8 techno ...`), else ''. */
 export function genreOf(text) {
   const t = String(text || '');
   const h = /^[ \t]*#![ \t]*genre:[ \t]*([\w-]+)/m.exec(t);

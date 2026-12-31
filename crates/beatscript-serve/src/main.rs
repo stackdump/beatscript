@@ -848,15 +848,17 @@ fn public_read(path: &str) -> bool {
         path,
         "/healthz" | "/api/info" | "/api/examples" | "/api/instruments" | "/llms.txt" | "/llms-full.txt" | "/sitemap.xml" | "/feed.json" | "/feed.atom" | "/robots.txt" | "/schema" | "/schema.jsonld" | "/schema.md" | "/grammar" | "/grammar.ebnf"
             | "/authorship" | "/authorship.md" | "/phrasebook" | "/phrasebook.txt" | "/phrasebook.jsonld" | "/context" | "/context.jsonld" | "/context/v1.jsonld" | "/context/beatscript-v1.jsonld" | "/.well-known/btw-site" | "/.well-known/beatscript-site"
-            | "/embed.js" | "/oembed"
+            | "/embed.js" | "/js/box.js" | "/oembed"
     ) || ["/examples/", "/docs/", "/card/", "/api/programs/", "/api/render/", "/p/", "/c/", "/dumps/", "/phrasebook/"].iter().any(|p| path.starts_with(p))
 }
 
 fn add_site(h: &mut HeaderMap, app: &App, path: &str) {
     h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
     h.entry("content-security-policy").or_insert(HeaderValue::from_static(CSP));
-    // the embed player is the one page other sites may frame (its CSP says `frame-ancestors *`: cards/embed.rs)
-    if !path.starts_with(cards::EMBED_PREFIX) {
+    // the embed player and the music boxes' embed pages are the only pages other sites may frame. A box's embed page is known by
+    // the policy its handler set (site.rs `box_embed`), so the two headers cannot disagree about it
+    let framed = h.get("content-security-policy").is_some_and(|v| v.as_bytes() == cards::FRAME_CSP.as_bytes());
+    if !framed && !path.starts_with(cards::EMBED_PREFIX) {
         h.insert("x-frame-options", HeaderValue::from_static("DENY"));
     }
     h.insert("cross-origin-opener-policy", HeaderValue::from_static("same-origin"));
@@ -1004,7 +1006,9 @@ async fn dispatch(State(app): State<AppState>, req: Request) -> Response<Body> {
 
 /// The redirects Go's ServeMux makes before any handler runs: a path that is not clean (`//x`, `/a/../b`, `/./x`) goes
 /// to its clean form, and a subtree root asked without its slash (`/docs`) to the slash (`/docs/{$}`); 307, the query
-/// kept, the body `http.Redirect` writes. `/c` and `/card` are Go's subtrees and go to -fallback with the rest.
+/// kept, the body `http.Redirect` writes. `/c` and `/card` are Go's subtrees and go to -fallback with the rest. The music
+/// boxes go to the slash too (`/boxes`, `/boxes/acid`: site/BOXES.md): the folder is the scope of a box's service worker and
+/// installed app, and the address without the slash is outside it.
 fn mux_redirect(method: &Method, raw: &str, query: Option<&str>) -> Option<Response<Body>> {
     let mut clean = site::clean(raw);
     if raw.ends_with('/') && clean != "/" {
@@ -1014,6 +1018,8 @@ fn mux_redirect(method: &Method, raw: &str, query: Option<&str>) -> Option<Respo
         clean
     } else if raw == "/docs" {
         "/docs/".to_string()
+    } else if raw == "/boxes" || raw.strip_prefix("/boxes/").is_some_and(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_lowercase())) {
+        format!("{raw}/")
     } else {
         return None;
     };

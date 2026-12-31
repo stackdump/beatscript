@@ -53,7 +53,7 @@ pub const CLASSES: &[(&str, &str)] = &[
     ("GHOST", "a `.` touching the step before it, with no word after it: a ghost note (`x.`, `c3.`)"),
     ("RATCHET", "a `:` touching the step before it and a whole number touching it: a ratchet (`x:3`)"),
     ("CID", "a saved program's CID: `z` and 20 to 80 base58 characters (`z4EBG9jDzsE2UHZfL8A9ouKLU5vUJsgHC8nVaTE7sWjci7PCukZ`)"),
-    ("GEN", "the generator's call word, its version glued with `@` (`gen@2`, `gen@1`), or a bare `gen` (gen@2)"),
+    ("GEN", "the generator's call word, its version glued with `@` (`gen@8`), or a bare `gen`, which is version 2 for ever"),
     ("MACRO", "the macro line's word, its version glued with `@` (`macro@1`), or a bare `macro` (macro@1)"),
     ("SEED", "a seed's head, touching its `(`: `seed` (seeds v1), or its version glued with `@` (`seed@2`, `seed@1`)"),
     ("GENRE", "the genre templates' word, its version glued with `@` (`genre@1`), or a bare `genre` (genre@1)"),

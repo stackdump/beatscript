@@ -5,8 +5,8 @@
 //
 // The engine is the editor's own (js/engine.js: an AudioWorklet around the wasm module); this page owns the runtime and the clock loop.
 
-import * as glue from './wasm/beatscript.js';
-import { createEngine } from './js/engine.js';
+import * as glue from '/wasm/beatscript.js';
+import { createEngine } from '/js/engine.js';
 
 const EDITOR = document.documentElement.dataset.editor || 'https://beatscript.app/';
 const TURN_MS = 40; // a hand on a dial asks for this many turns a second at the most; the newest one wins
@@ -32,11 +32,11 @@ let live = false, busy = false, timer = 0, raf = 0, status = null;
 let nets = { A: [], B: [] }; // what each deck was given, and the bar it lands on: for the lights
 let pending = {}, turnTimer = 0, lastTurn = 0;
 const loaded = (async () => {
-  text = await (await fetch('./acid.beatscript')).text();
+  text = await (await fetch('/boxes/acid/beatscript/acid.beatscript')).text();
   const h = /^#(\d{1,5})$/.exec(location.hash);
   written({ song: h ? Number(h[1]) : fresh() });
   for (const d of Object.values(dials)) d.paint(d.from(knob(d.knob)));
-  module = await WebAssembly.compileStreaming(fetch('./wasm/beatscript_bg.wasm'));
+  module = await WebAssembly.compileStreaming(fetch('/wasm/beatscript_bg.wasm'));
   await glue.default({ module_or_path: module });
   say();
 })();
@@ -264,4 +264,5 @@ document.addEventListener('visibilitychange', () => { if (live && !document.hidd
 // for the browser tests: what plays, and the parts
 globalThis.__box = { get text() { return text; }, get status() { return status; }, get engine() { return engine; }, get ctx() { return ctx; }, get live() { return live; }, power, turn, another, keep };
 
-if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+// only the folder build.mjs writes has a worker of its own: on the site this page needs the network
+if (document.documentElement.dataset.offline && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});

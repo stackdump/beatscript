@@ -1,0 +1,26 @@
+/* The radio as a box: the owl at the top of the radio's page. The player under it is css/station.css and css/player.css; what every
+   box shares is in ../shell/shell.css. */
+html{--sh-ratio:1.447;--sh-face:#3a2417;--sh-ink:#ffd58a;--sh-edge:#c98d4a;--sh-paper:#2b1a12;--sh-text:#f6e6cf;--sh-link:#ffc56e;--sh-line:#5a3a26}
+.radio .rbox{position:relative;margin:0 0 12px;padding:8px 0 4px;border:0;border-radius:18px;overflow:hidden;text-align:center;color:#f6e6cf;
+ background:radial-gradient(circle at 12% 22%,#fff8 0 1px,#0000 1.6px),radial-gradient(circle at 24% 58%,#fff6 0 1px,#0000 1.6px),radial-gradient(circle at 7% 74%,#fff5 0 1px,#0000 1.6px),radial-gradient(circle at 78% 68%,#fff6 0 1px,#0000 1.6px),radial-gradient(circle at 92% 46%,#fff7 0 1px,#0000 1.6px),radial-gradient(circle at 33% 9%,#fff6 0 1px,#0000 1.6px),linear-gradient(#141230,#2c2350 78%,#3b2a52)}
+#box{display:block;width:min(100%,470px);height:auto;margin:0 auto;overflow:visible;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#box text{pointer-events:none;font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;font-weight:700;fill:#f6e6cf}
+#box .shown{fill:#ffd58a}#box .shown.small{fill:#c79a5a}
+/* touch-action on a <g> does not reach the shapes the finger lands on: without the "*" the browser takes a drag for a scroll */
+#box .k,#box .k *,#box .b,#box .b *{touch-action:none}
+#box .k{cursor:grab;outline:none}#box .k:active{cursor:grabbing}#box .k[aria-disabled=true]{cursor:default}
+#box .b{cursor:pointer;outline:none}
+#box .k:focus-visible .f,#box .b:focus-visible .f{stroke:#8ff0ff;stroke-width:7}
+#box .eye{opacity:.35;transition:opacity .3s}.live #box .eye{opacity:1}
+#box #cap{transition:transform .08s}#box .b.down #cap{transform:translateY(5px)}
+#box #ring{stroke:#5a3a26;transition:stroke .15s}.held #box #ring{stroke:#ffd58a}
+#box #moon{fill:#6b6480;transition:fill .4s}.live #box #moon{fill:#ffe3a0}
+#box #halo{opacity:0;transition:opacity .4s}.live #box #halo{opacity:.8}
+#box .led{fill:#5a3a26}#box .led.n{fill:#c98d4a}#box .led.on{fill:#ffd58a}
+.rbox .sh-note{margin:0 auto;padding:0 12px;font-size:14px;min-height:1.4em}
+@media(max-width:640px){#box{width:min(100%,340px)}.radio .rbox{margin-bottom:10px;padding-top:4px}}
+@media(prefers-reduced-motion:reduce){#box *{transition:none!important}}
+/* on another site the night sky is the whole frame */
+html.embed .radio{width:100%;max-width:none;height:100%;margin:0;padding:0}
+html.embed .radio .rbox{position:static;display:flex;height:100%;margin:0;padding:0;border-radius:0;overflow:visible;background:none}
+html.embed body{background:linear-gradient(#141230,#2c2350 78%,#3b2a52)}

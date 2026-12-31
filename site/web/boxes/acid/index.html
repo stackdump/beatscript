@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Acid forever</title>
+<meta name="description" content="A yellow box that plays endless acid house. Every note is made on your device.">
+<link rel="canonical" href="https://beatscript.app/boxes/acid/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BeatScript">
+<meta property="og:url" content="https://beatscript.app/boxes/acid/">
+<meta property="og:title" content="Acid forever">
+<meta property="og:description" content="A yellow box that plays endless acid house. Every note is made on your device.">
+<meta property="og:image" content="https://beatscript.app/boxes/acid/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A yellow music box with two black knobs, a row of red lights and a red tongue.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Acid forever">
+<meta name="twitter:description" content="A yellow box that plays endless acid house. Every note is made on your device.">
+<meta name="twitter:image" content="https://beatscript.app/boxes/acid/og.png">
+<meta name="twitter:image:alt" content="A yellow music box with two black knobs, a row of red lights and a red tongue.">
+<meta name="theme-color" content="#262118">
+<link rel="manifest" href="/boxes/acid/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/boxes/acid/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/boxes/acid/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Acid">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="/boxes/acid/box.css">
+<link rel="stylesheet" href="/boxes/shell/shell.css">
+</head>
+<body>
+<div id="stage"><div id="glow"></div>
+<svg id="box" viewBox="-15 -8 520 560" role="group" aria-label="Acid machine">
+ <defs>
+  <pattern id="g" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="3.1" fill="#1b1a17"/></pattern>
+ </defs>
+ <rect x="0" y="22" width="490" height="510" rx="66" fill="#d9a900"/>
+ <rect x="0" y="12" width="490" height="506" rx="66" fill="#ffd60a"/>
+ <g id="sw" class="b" role="switch" tabindex="0" aria-checked="false" aria-label="Power">
+  <rect x="20" y="0" width="112" height="92" fill="transparent"/>
+  <rect class="f" x="56" y="44" width="58" height="28" rx="14" fill="#1b1a17"/><rect class="t" x="60" y="48" width="24" height="20" rx="10" fill="#ffd60a"/>
+ </g>
+ <rect x="336" y="44" width="98" height="28" fill="url(#g)"/>
+ <g class="k" id="cut" data-knob="cutoff" role="slider" tabindex="0" aria-label="Cutoff" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="res" data-knob="resonance" role="slider" tabindex="0" aria-label="Resonance" aria-valuemin="0" aria-valuemax="100"></g>
+ <text x="142" y="292" text-anchor="middle" font-size="17" font-weight="700">cutoff</text>
+ <text x="348" y="292" text-anchor="middle" font-size="17" font-weight="700">resonance</text>
+ <g id="btn" class="b" role="button" tabindex="0" aria-label="Start the music" data-next="New pattern. Hold to keep this one.">
+  <rect x="191" y="410" width="108" height="106" fill="transparent"/>
+  <g transform="translate(245 394)"><g id="tongue"><g id="lick">
+   <path class="f" d="M-42-18V46a42 42 0 0 0 84 0V-18z" fill="#ff5a36"/><path d="M0-8V50" stroke="#c9381b" stroke-width="6" stroke-linecap="round"/>
+  </g></g></g>
+ </g>
+ <path d="M72 318Q245 470 418 318" fill="none" stroke="#1b1a17" stroke-width="42" stroke-linecap="round"/>
+ <g id="leds"></g>
+ <text x="122" y="482" text-anchor="middle" font-size="19" font-weight="800">acid</text>
+ <text x="368" y="482" text-anchor="middle" font-size="19" font-weight="800">forever</text>
+</svg></div>
+<p id="note" class="sh-note" role="status"></p>
+<p id="heard" class="sr" role="status"></p>
+<noscript><p class="sh-note">This box needs JavaScript: the music is made in your browser.</p></noscript>
+<button type="button" id="help" class="sh-help" aria-label="Help: how this box works" aria-haspopup="dialog">?</button>
+<dialog id="panel" class="sh-panel" aria-labelledby="panel-name">
+<button type="button" id="panel-x" aria-label="Close">×</button>
+<h2 id="panel-name">Acid forever</h2>
+<p id="now" class="now">Not playing.</p>
+<h3>Start</h3>
+<p>Press the tongue. Every note is made on your device.</p>
+<p>The small switch at the top left turns the box on and off.</p>
+<h3>New song, and hold to keep</h3>
+<p>Press the tongue again for a new pattern. Hold it to keep the one you hear: it stays out. Hold it again to let it wander.</p>
+<h3>Knobs</h3>
+<p>Drag up or down, or use the arrow keys.</p>
+<dl>
+<dt>cutoff</dt><dd>How open the filter is, from dark to bright.</dd>
+<dt>resonance</dt><dd>How hard the filter squelches.</dd>
+</dl>
+<nav class="links" aria-label="Elsewhere"><a href="/boxes/">All the boxes</a><a href="/">BeatScript</a><a href="https://github.com/stackdump/beatscript/tree/main/site/web/boxes">Source</a></nav>
+<p class="small"><a href="/boxes/acid/beatscript/">Acid as a BeatScript program</a>: a bigger download.</p>
+<p class="small">Code MIT, artwork CC0.</p>
+</dialog>
+<script src="/boxes/shell/shell.js"></script>
+<script src="/boxes/shell/embed.js"></script>
+<script src="/boxes/acid/box.js"></script>
+</body>
+</html>

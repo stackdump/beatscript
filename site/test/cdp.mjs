@@ -3,7 +3,7 @@
 // and type through Input.*, collect console messages and exceptions, screenshot to a PNG.
 
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
@@ -25,10 +25,13 @@ function freePort() {
 // fresh profile is given that preference before any page script runs; `newcomer: true` leaves it unset (landing-shots.mjs).
 const RETURNING = "try { localStorage.setItem('beatscript.codeSeen', '1'); } catch { /* a document with no storage (about:blank) */ }";
 
-export async function launch({ width = 1280, height = 800, args = [], newcomer = false } = {}) {
+/** `prefs`: the fresh profile's Preferences, as Chrome's settings page would leave them (boxes-embed.mjs blocks site data with it). */
+export async function launch({ width = 1280, height = 800, args = [], newcomer = false, prefs = null } = {}) {
   const port = await freePort();
   const profile = mkdtempSync(join(tmpdir(), 'beatscript-chrome-'));
-  const proc = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${width},${height}`, '--force-device-scale-factor=1', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-gpu-vsync', '--font-render-hinting=none', ...(process.env.BEATSCRIPT_CHROME_ARGS || '').split(' ').filter(Boolean), ...args, 'about:blank'], { stdio: 'ignore' });
+  if (prefs) { mkdirSync(join(profile, 'Default')); writeFileSync(join(profile, 'Default', 'Preferences'), JSON.stringify(prefs)); }
+  // the profile is thrown away, so its cookies need no key from the desktop's keyring: one that does not answer holds the first page for 25 s
+  const proc = spawn(CHROME, ['--headless=new', '--password-store=basic', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${width},${height}`, '--force-device-scale-factor=1', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-gpu-vsync', '--font-render-hinting=none', ...(process.env.BEATSCRIPT_CHROME_ARGS || '').split(' ').filter(Boolean), ...args, 'about:blank'], { stdio: 'ignore' });
   const kill = () => { try { proc.kill('SIGKILL'); } catch { /* gone */ } try { rmSync(profile, { recursive: true, force: true }); } catch { /* busy */ } };
   process.on('exit', kill);
   let target;

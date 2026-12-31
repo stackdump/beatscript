@@ -69,6 +69,19 @@ It says which surfaces are supported and how each is versioned: the player and e
 as a git dependency pinned by rev (with the FFI the Android and iPad apps use), and the language service outside the
 studio.
 
+## Put a music box on a page
+
+The [music boxes](https://beatscript.app/boxes/) go on any page with one tag:
+
+```html
+<script type="module" src="https://beatscript.app/js/box.js"></script>
+<beatscript-box name="acid" seed="k3x9q"></beatscript-box>
+```
+
+The attributes, the iframe and a linked picture for places that allow neither are at
+[beatscript.app/boxes/embed/](https://beatscript.app/boxes/embed/), and how it works is in
+[`docs/beatscript/embed.md`](docs/beatscript/embed.md).
+
 ## Stems and ACE
 
 To make your own stems and ACE-Step takes on your own machine and play them from a program, see

@@ -45,6 +45,7 @@ export class Hero {
     const genre = h('select', { id: 'hero-genre', 'aria-label': 'Genre' }, ...SEEDED_GENRES.map((g) => h('option', { value: g }, genreLabel(g))));
     genre.value = this.lastGenre;
     const radio = h('a', { class: 'tb hero-radio', id: 'hero-radio', href: '/radio' }, 'Radio: pick a genre, press play');
+    const boxes = h('a', { class: 'hero-code hero-boxes', id: 'hero-boxes', href: '/boxes/' }, 'Music boxes');
     const code = h('button', { type: 'button', class: 'hero-code', id: 'hero-code', 'aria-controls': 'ed', 'aria-expanded': 'false' }, 'See the code');
     const msg = h('p', { class: 'hero-msg', id: 'hero-msg', role: 'status', 'aria-live': 'polite' });
     this.root = h('section', { class: 'hero', id: 'hero', 'aria-label': 'Player', hidden: true },
@@ -52,9 +53,9 @@ export class Hero {
       h('div', { class: 'hero-txt' }, title, line, prog, where),
       h('div', { class: 'hero-row' }, another, h('label', { class: 'hero-genre' }, h('span', { class: 'hero-genre-lbl' }, 'Genre'), genre)),
       radio,
-      code,
+      h('div', { class: 'hero-row' }, boxes, code),
       msg);
-    this.el = { play, title, line, fill, where, another, genre, radio, code, msg };
+    this.el = { play, title, line, fill, where, another, genre, radio, boxes, code, msg };
     const stage = document.querySelector('main.stage');
     stage.prepend(this.root);
     this.hideBtn = document.getElementById('btn-hide-code');

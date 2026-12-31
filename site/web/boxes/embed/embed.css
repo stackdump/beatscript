@@ -1,0 +1,5 @@
+/* How to embed a box (/boxes/embed/): the live examples beside their code. The page itself is css/legal.css. */
+pre{overflow-x:auto;padding:12px 14px;border:1px solid var(--line-2);border-radius:4px;background:#12192f;font-size:14px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+pre:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.one{margin:0 0 28px}

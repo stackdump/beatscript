@@ -1,0 +1,18 @@
+{
+  "id": "/boxes/",
+  "name": "Music boxes",
+  "short_name": "Boxes",
+  "description": "A shelf of endless music boxes: a radio for every genre, and five boxes with one genre each.",
+  "lang": "en",
+  "start_url": "/boxes/",
+  "scope": "/boxes/",
+  "display": "standalone",
+  "background_color": "#3a3142",
+  "theme_color": "#3a3142",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    { "src": "/boxes/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/boxes/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/boxes/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

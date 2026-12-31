@@ -131,7 +131,7 @@ fn word_markdown(a: &Analysis, i: usize, env: &EnvNames) -> Option<String> {
     }
     // a generator call's head (when the call cannot be worked out: a working one is hovered as a reference)
     if crate::refs::is_gen_head(w) && matches!(next, Some(Tok::Word(_))) {
-        return Some(format!("{}\n\na call of the seeded generator (an engine call): the program it prints for the genre, the seed and the rest, pinned by its CID; `section=` and `part=` say which piece of it this is", code("gen@2 GENRE seed=N [bpm=B] [key=K] [length=short|standard|long] [section=NAME] [part=ROLE]")));
+        return Some(format!("{}\n\na call of the seeded generator (an engine call): the program it prints for the genre, the seed and the rest, pinned by its CID; `section=` and `part=` say which piece of it this is", code("gen@8 GENRE seed=N [bpm=B] [key=K] [length=short|standard|long] [section=NAME] [part=ROLE]")));
     }
     // a macro line: its head, and the id after it (macros.rs)
     let line_head = |p: Option<&Tok>| matches!(p, None | Some(Tok::Newline | Tok::Colon | Tok::LBrace));

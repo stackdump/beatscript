@@ -50,6 +50,13 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Matt York (stackdump)"
 SPDX-License-Identifier = "CC0-1.0"
 
+# The music boxes' artwork: their drawings (the SVG in each page is part of it), icons and share cards. Their code is MIT.
+[[annotations]]
+path = ["site/web/boxes/**/*.png", "site/web/boxes/**/*.svg", "site/web/boxes/boxes.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Matt York (stackdump)"
+SPDX-License-Identifier = "CC0-1.0"
+
 # The Go fonts (Bigelow & Holmes, for the Go project), drawn into share cards.
 [[annotations]]
 path = "crates/beatscript-serve/assets/gofont/**"
