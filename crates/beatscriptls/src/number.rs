@@ -572,6 +572,7 @@ fn classify(a: &Analysis, i: usize, reg: &dyn Registry) -> (Limit, String) {
             ("jam", 1) => Some("density"),
             ("jam", 2) => Some("seed"),
             ("jam", 4) => Some("from"),
+            ("pick", 0) => Some("from"),
             ("maybe", 1) => Some("chance"),
             ("maybe" | "degrade" | "humanize" | "vary", 2) => Some("seed"),
             ("vary", 1) => Some("share"),

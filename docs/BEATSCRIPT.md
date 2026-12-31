@@ -291,14 +291,15 @@ atom        = "x"                                             (* a hit *)
             | "(" arith ")"                                   (* a degree computed: ($i + 1) *)
             | degrees                                         (* deg(1 b3 5' ~) *)
             | ROMAN [ "/" INT ]                               (* i  VI  V7/7: a chord of the key; /3 /5 /7 an inversion *)
+            | CHORD                                           (* am9  d13: a step of the chords of comp( ) and fit( ) *)
             | PARAM                                           (* a def's parameter: $chords *)
             | "[" pattern { "," pattern } "]"                 (* a group: squeezed into one slot; commas stack *)
             | "<" pattern ">"                                 (* alternation: one term per cycle *)
             | choose                                          (* choose [a b c] weights 3 1 1 *)
             | call
             | NAME ;                                          (* a let pattern's name *)
-call        = NAME "(" [ arg { "," arg } ] ")" ;              (* e(5,8)  markov(0.6, shift=2)  arp(am7, up)  chord(am)  maybe(p, 0.5)  against(3, 4) *)
-arg         = arith | KEY | CHORD | ROMAN [ "/" INT ] | NAME | NAME "=" ( arith | WORD | "[" pattern "]" | call ) | "[" pattern "]" | degrees | call | PARAM ;
+call        = NAME "(" [ arg { "," arg } ] ")" ;              (* e(5,8)  markov(0.6, shift=2)  arp(am7, up)  chord(am)  maybe(p, 0.5)  against(3, 4)  comp(<am9 d13>, [x ~ x x]) *)
+arg         = arith | KEY | CHORD | ROMAN [ "/" INT ] | NAME | NAME "=" ( arith | WORD | "[" pattern "]" | call ) | "[" pattern "]" | "<" pattern ">" | degrees | call | PARAM ;
                                                               (* a chord of chord() and arp(): a symbol (am7) or a numeral (V7  bVII  V7/7), the numeral read in the key in force *)
 
 (* == Degrees, Roman numerals, chance == *)
@@ -630,6 +631,9 @@ hihat x*8?              a bare ? is ?0.5
 | `arp(chord, mode[, n], on=RING)` | a note a hit of the ring `RING` (`on=e(3,8)`): notes and rhythm come round at their own lengths. |
 | `against(p, q, ...)` | rings over one slot, a count of hits or a pattern each, played where they fall: `against(3, 4)`. |
 | `chord(chord)` / `chord(chord, octave)` | the chord's notes together. A chord is a symbol (`am7`, `c69`, `d13`, `cmaj9#11`) or a numeral (`V7`). |
+| `comp(changes, rhythm)` with `push=1` `voices=3` `low=e1` | one rhythm over a row of chords ("Chords under a rhythm"). |
+| `fit(tune, changes)` | the tune with each lasting note moved to one its chord can hold. |
+| `pick(n, p, q, ...)` | the pattern, or the chord, numbered `n` from 0. |
 | `choose [a b c] weights 3 1 1 [seed=4]` | one option a bar, picked by a hash, by weight (not a call: it has its own words, "Seeded chance"). |
 
 **Chord names.** A symbol is a root and one of these, written as one word:
@@ -680,6 +684,46 @@ word. (A clip's `gain=0.8` on a `row:` is a factor, not dB.)
 
 A **range** `a..b` is *any value from a to b*, only for a parameter of a part. A **ramp** `a -> b` is
 *moving from a to b*, only for a control change, with `over N bars` (or beats).
+
+### Chords under a rhythm
+
+`comp(changes, rhythm)` keeps the chords and the rhythm apart, each as long as it likes:
+
+```text
+let changes = <[c69 ~] [a7b9 ~] [dm9 ~] [g13 ~]>
+let hand = <[x ~ ~ x ~ ~ x ~] [~ x ~ ~ x ~ ~ x]>
+deck B: harmony comp(changes, hand, push=2, voices=3) voice-lead late=-3..7 strum=3..9 tilt=16 | bass comp(changes, [1 ~ ~ 5, 5 ~ ~ 1], low=e1)
+```
+
+- **`changes`** is a pattern whose steps are chords, symbols or numerals. A rest goes on with the chord before it, over the bar line too.
+  The transforms work on it: `transpose(changes, 5)` is the row a fourth up.
+- **`rhythm`** is a pattern of hits. `x` plays the chord that sounds there as the part's role plays a chord: `harmony` its notes
+  together, `bass` and `melody` its bass note, `arp` the next note of it. A number plays that tone of the chord: `1` its root, `3` its
+  third (minor on a minor chord, the fourth on a `sus4`), `5` its fifth, `7`, `9`, `11`, `13`; a `deg( )` around them takes `5,` an octave
+  down and `b`/`#`. `!`, `^`, marks and chances go on the steps as anywhere.
+- **`push=N`** (sixteenths, 0 to 8, default 0) is the anticipation: a hit up to N sixteenths before a change plays the new chord
+  already. At the end of the row that is the first chord again.
+- **`voices=N`** (1 to 6): how many notes an `x` plays. The root goes first (the bass has it), then a plain fifth, then the notes under
+  the top one, so what is left says what the chord is: `c69` in three is e, a and d. With `voice-lead` they move as little as they
+  can, stay near the middle of the part's octave and keep off semitone rubs, as a hand on a guitar neck does.
+- **`low=e1`**: each root is the first one from that note up. Without it, from the C of the part's octave.
+
+`fit(tune, changes)` is a tune written once over any changes: a note that lasts three sixteenths or more goes to the nearest note the
+chord under it can hold (its tones and the ninth, eleventh, fifth and thirteenth its kind takes, never a semitone over one of its
+tones), keeping the way the tune moves; a shorter one passes as written. It is `melody fit(tune, changes)`, and `transpose(fit(...), 5)`
+moves both.
+
+`pick(n, p, q, ...)` plays the pattern numbered `n`: `pick(0, p, q)` is `p`, a fraction is rounded down, under 0 is the first and past the
+end the last. With a `knob` it is how a turn changes what is played, and in a row of chords which chord it is:
+
+```text
+knob breeze = 0.5 in 0..1
+knob spice = 0.4 in 0..1
+let home = pick(spice * 3, c6, cmaj7, cmaj9)
+deck B: harmony comp(<home [d7 g7]>, pick(breeze * 3, [x ~ ~ ~], [x ~ x ~], [x x ~ x])) voice-lead
+```
+
+All three are words of the language only before a `(`: a `let comp` or a section `fit` is still one.
 
 ### Playing like a hand
 

@@ -88,6 +88,8 @@ pub struct Ctx<'a> {
     pub over: bool,
     /// The chords the section's Roman numerals name, when it has any: what `vary` re-picks toward (vary.rs).
     pub chords: Option<std::sync::Arc<crate::vary::SectionChords>>,
+    /// What the words being read are: steps, or in a `comp(...)` its chords or its rhythm (comp.rs).
+    pub reading: crate::comp::Reading,
 }
 
 impl Ctx<'_> {
@@ -235,6 +237,8 @@ fn call_period(c: &Call) -> Option<u64> {
         // a new bar every bar for `bars` bars (vary.rs), with the line's own cycle
         "vary" => lcm(pats()?, crate::vary::cycle_bars(c)),
         "jam" => lcm(pats()?, crate::jam::cycle_bars(c)),
+        "comp" | "fit" => pats(),
+        "pick" => crate::comp::picked(c).map_or(Some(1), ring_period),
         // (the answer to a pattern comes round when the call and the reply both have)
         name if crate::answer::ANSWERS.contains(&name) => pats(),
         _ => Some(1),
@@ -360,14 +364,19 @@ pub(crate) fn eval_term(t: &Term, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
 fn eval_atom(t: &Term, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
     match &t.atom {
         Atom::Rest => Vec::new(),
+        Atom::Hit if crate::comp::hit(t.span, ctx) => Vec::new(),
         Atom::Hit => vec![Ev { at: 0.0, sound: Sound::Hit, vel: None, accent: false, slide: false, marks: Marks::default(), sid: NO_SPAN }],
         Atom::Degree(d) => {
             if *d > 28 {
                 ctx.err(Diagnostic::error(t.span, format!("scale degree {d} is out of reach")).help("degrees go 1..28 (four octaves of a seven-note scale)"));
                 return Vec::new();
             }
+            if let Some(evs) = crate::comp::tone(*d, 0, t.span, ctx) {
+                return evs;
+            }
             vec![Ev { at: 0.0, sound: Sound::Note(ctx.key.degree(*d, ctx.octave)), vel: None, accent: false, slide: false, marks: Marks::default(), sid: NO_SPAN }]
         }
+        Atom::Note(w) if !matches!(ctx.reading, crate::comp::Reading::Steps) => crate::comp::chord_word(w, ctx).unwrap_or_default(),
         Atom::Note(w) => match music::parse_note(&w.text) {
             Some((pc, oct)) => vec![Ev { at: 0.0, sound: Sound::Note(music::midi(pc, oct.unwrap_or(ctx.octave))), vel: None, accent: false, slide: false, marks: Marks::default(), sid: NO_SPAN }],
             // `hihat ~ open ~ crash`: the other two sounds of a hat, by name (their notes, 49 and 57, were always there)
@@ -408,7 +417,10 @@ fn eval_atom(t: &Term, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
             }
             out
         }
-        Atom::ScaleDeg(d) => crate::scale::eval_degree(d, t.span, ctx),
+        Atom::ScaleDeg(d) => match crate::comp::tone(d.n, i32::from(d.acc) + 12 * i32::from(d.oct), t.span, ctx) {
+            Some(evs) => evs,
+            None => crate::scale::eval_degree(d, t.span, ctx),
+        },
         Atom::Alt(terms) => {
             let n = terms.len() as i64;
             let pick = cycle.rem_euclid(n) as usize;
@@ -527,6 +539,12 @@ impl ChordArg {
     }
 }
 
+/// The notes of a word that is no chord symbol, a Roman numeral, from its root up, and the one its inversion puts in the bass.
+pub(crate) fn chord_word_notes(ctx: &mut Ctx, w: &Word) -> Option<(Vec<i32>, Option<usize>)> {
+    let c = chord_arg(ctx, &Arg::Word(w.clone()))?;
+    Some((c.base(ctx.key, ctx.octave), c.written_bass()))
+}
+
 fn chord_arg(ctx: &mut Ctx, a: &Arg) -> Option<ChordArg> {
     match a {
         Arg::Word(w) => {
@@ -555,9 +573,11 @@ fn chord_arg(ctx: &mut Ctx, a: &Arg) -> Option<ChordArg> {
     }
 }
 
-pub const GENERATORS: [&str; 7] = ["e", "euclid", "markov", "arp", "chord", "against", "jam"];
+pub const GENERATORS: [&str; 10] = ["e", "euclid", "markov", "arp", "chord", "against", "jam", "comp", "fit", "pick"];
+/// The generators that came later than the programs that may have a `let` or a section of that name: calls only before a `(`.
+pub const LATE_GENERATORS: [&str; 4] = ["jam", "comp", "fit", "pick"];
 /// The calls whose words are chords.
-pub const CHORD_CALLS: [&str; 2] = ["arp", "chord"];
+pub const CHORD_CALLS: [&str; 4] = ["arp", "chord", "comp", "fit"];
 /// The most rings an `against(...)` stacks, and the most hits a ring given as a count has.
 pub const AGAINST_RINGS: usize = 8;
 pub const AGAINST_HITS: i64 = 64;
@@ -640,6 +660,18 @@ pub(crate) fn slots(p: &Seq) -> usize {
             if let Some(a) = first {
                 return slots(&pattern_arg(a));
             }
+        }
+    }
+    // (a comp has the steps of its rhythm, a fit those of its tune, a pick those of the pattern it plays)
+    if let [Term { atom: Atom::Call(c), fast: None, .. }] = p.terms.as_slice() {
+        let of = match c.name.text.as_str() {
+            "comp" => c.args.get(1),
+            "fit" => c.args.first(),
+            "pick" => crate::comp::picked(c),
+            _ => None,
+        };
+        if let Some(a) = of {
+            return slots(&pattern_arg(a));
         }
     }
     if let [Term { atom: Atom::Group(seqs) | Atom::Deg(seqs), fast: None, .. }] = p.terms.as_slice() {
@@ -941,6 +973,9 @@ fn arp_on_ring(r: &Arg, notes: &[i32], cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
 }
 
 fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
+    if crate::comp::makes_notes(c, ctx) {
+        return Vec::new();
+    }
     if TRANSFORMS.contains(&c.name.text.as_str()) {
         return eval_transform(c, cycle, ctx);
     }
@@ -951,6 +986,9 @@ fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
     match c.name.text.as_str() {
         "e" | "euclid" => crate::meter::eval_euclid(c, &args.pos, ctx),
         "jam" => crate::jam::eval_jam(c, cycle, ctx),
+        "comp" => crate::comp::eval_comp(c, cycle, ctx),
+        "fit" => crate::comp::eval_fit(c, cycle, ctx),
+        "pick" => crate::comp::eval_pick(c, cycle, ctx),
         "markov" => {
             // markov(density) | markov(key, density) | markov(key, density, seed)
             if !arity(c, ctx, "markov(am, 0.7): key, density, seed", 1, 3, args.pos.len()) {
@@ -1058,7 +1096,7 @@ fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
         }
         other => {
             let mut d = Diagnostic::error(c.name.span, format!("`{other}` is not a generator"))
-                .expected(&["e(k, n)", "against(3, 4)", "markov(key, density)", "jam([1 1 3 5], density)", "arp(chord, mode, n)", "chord(chord)", "transpose(p, n)", "reverse(p)", "rotate(p, n)", "every(n, p)", "degrade(p, a)", "slow(p, n)", "fast(p, n)", "octave(p, n)", "humanize(p, seed)", "vary(p, depth, seed)", "rests(p, q)"])
+                .expected(&["e(k, n)", "against(3, 4)", "markov(key, density)", "jam([1 1 3 5], density)", "arp(chord, mode, n)", "chord(chord)", "comp(changes, rhythm)", "fit(tune, changes)", "pick(n, p, q)", "transpose(p, n)", "reverse(p)", "rotate(p, n)", "every(n, p)", "degrade(p, a)", "slow(p, n)", "fast(p, n)", "octave(p, n)", "humanize(p, seed)", "vary(p, depth, seed)", "rests(p, q)"])
                 .found(format!("`{other}`"));
             if let Some(n) = crate::parse::nearest(other, GENERATORS.iter().chain(TRANSFORMS.iter()).chain(crate::sugar::CALLS.iter()).chain(crate::answer::ANSWERS.iter()).copied()) {
                 d = d.help(format!("did you mean `{n}`?"));

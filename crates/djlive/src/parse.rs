@@ -169,8 +169,8 @@ pub fn reserved(name: &str) -> Option<String> {
     if crate::music::parse_note(name).is_some() || crate::music::Chord::plain(name).is_some() || crate::music::Key::parse(name).is_some() {
         return Some(format!("`{name}` reads as a note, chord or key"));
     }
-    // (`jam` came later than the programs that had a let of that name: it is a generator only before a `(`)
-    if (crate::pattern::GENERATORS.contains(&name) && name != "jam") || crate::pattern::TRANSFORMS.contains(&name) {
+    // (`jam`, `comp`, `fit` and `pick` came later than the programs that had a let of that name: generators only before a `(`)
+    if (crate::pattern::GENERATORS.contains(&name) && !crate::pattern::LATE_GENERATORS.contains(&name)) || crate::pattern::TRANSFORMS.contains(&name) {
         return Some(format!("`{name}` is a generator or transform"));
     }
     if crate::stored::is_cid(name) {
@@ -417,7 +417,7 @@ pub(crate) fn is_syntax_here(w: &str, toks: &[Token], i: usize, out: &[Token], i
         _ if matches!(prev, Some(Tok::Word(p)) if crate::macros::is_head(p)) && matches!(out.len().checked_sub(2).map(|k| &out[k].tok), None | Some(Tok::Newline | Tok::Colon | Tok::LBrace)) => true,
         "min" | "max" | "knob" | "pad" | "fader" | "held" => next == Some(&Tok::LParen),
         // (`rests` names a `let` as any word may, and is the call only before its `(`)
-        n if crate::answer::ANSWERS.contains(&n) => next == Some(&Tok::LParen),
+        n if crate::answer::ANSWERS.contains(&n) || crate::pattern::LATE_GENERATORS.contains(&n) => next == Some(&Tok::LParen),
         "sine" | "tri" | "square" | "saw" => prev_word("lfo"),
         "exp" | "log" | "linear" | "step" => after_duration,
         "beat" | "beats" => matches!(prev, Some(Tok::Num { .. } | Tok::RParen)),
@@ -2896,7 +2896,8 @@ impl<'a> Parser<'a> {
         match self.peek().clone() {
             Tok::Num { .. } | Tok::Knob { .. } | Tok::Minus | Tok::LParen | Tok::Dollar(_) => Ok(Arg::Num(self.num("a number")?)),
             Tok::Word(w) if (w == "min" || w == "max" || crate::perform::is_input_word(&w)) && self.peek_n(1) == &Tok::LParen => Ok(Arg::Num(self.num("a number")?)),
-            Tok::LBrack => {
+            // a pattern: `[x ~ x]`, or one of its terms a cycle, `<am9 ~ d13 ~>`
+            Tok::LBrack | Tok::Lt => {
                 let start = self.span();
                 let mut seq = self.seq()?;
                 seq.span = start.to(self.prev_span());

@@ -90,14 +90,15 @@ atom        = "x"                                             (* a hit *)
             | "(" arith ")"                                   (* a degree computed: ($i + 1) *)
             | degrees                                         (* deg(1 b3 5' ~) *)
             | ROMAN [ "/" INT ]                               (* i  VI  V7/7: a chord of the key; /3 /5 /7 an inversion *)
+            | CHORD                                           (* am9  d13: a step of the chords of comp( ) and fit( ) *)
             | PARAM                                           (* a def's parameter: $chords *)
             | "[" pattern { "," pattern } "]"                 (* a group: squeezed into one slot; commas stack *)
             | "<" pattern ">"                                 (* alternation: one term per cycle *)
             | choose                                          (* choose [a b c] weights 3 1 1 *)
             | call
             | NAME ;                                          (* a let pattern's name *)
-call        = NAME "(" [ arg { "," arg } ] ")" ;              (* e(5,8)  markov(0.6, shift=2)  arp(am7, up)  chord(am)  maybe(p, 0.5)  against(3, 4) *)
-arg         = arith | KEY | CHORD | ROMAN [ "/" INT ] | NAME | NAME "=" ( arith | WORD | "[" pattern "]" | call ) | "[" pattern "]" | degrees | call | PARAM ;
+call        = NAME "(" [ arg { "," arg } ] ")" ;              (* e(5,8)  markov(0.6, shift=2)  arp(am7, up)  chord(am)  maybe(p, 0.5)  against(3, 4)  comp(<am9 d13>, [x ~ x x]) *)
+arg         = arith | KEY | CHORD | ROMAN [ "/" INT ] | NAME | NAME "=" ( arith | WORD | "[" pattern "]" | call ) | "[" pattern "]" | "<" pattern ">" | degrees | call | PARAM ;
                                                               (* a chord of chord() and arp(): a symbol (am7) or a numeral (V7  bVII  V7/7), the numeral read in the key in force *)
 
 (* == Degrees, Roman numerals, chance == *)

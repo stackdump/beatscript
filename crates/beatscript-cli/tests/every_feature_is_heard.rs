@@ -261,13 +261,13 @@ fn groups() -> Vec<Group> {
     add(kit("kick", ""), vec![("param kit".into(), kit("kick", "kit=drums-808")), ("param sound (kick, a kit)".into(), kit("kick", "sound=kit:drums-808"))]);
     add(melody(""), vec![("param sound (synth)".into(), melody("sound=synth:wobble-lead")), ("param sound (inst)".into(), melody("sound=inst:wobble-lead"))]);
     let chords = |x: &str| prog(&[&format!("deck B: harmony <i VI III VII> len=4 {x}")], 4);
-    add(chords(""), vec![("param voice-lead".into(), chords("voice-lead"))]);
+    add(chords(""), vec![("param voice-lead".into(), chords("voice-lead")), ("param late".into(), chords("late=0..30")), ("param strum".into(), chords("strum=20")), ("param tilt".into(), chords("tilt=60"))]);
 
     // the calls: against the plain pattern they are given
     let m = "[a4 c5 ~ e5 g5 ~ a5 ~]";
     let b = |p: &str| prog(&[&format!("deck B: melody {p}")], 4);
     let calls = [
-        ("e", "e(3,8)".to_string()), ("euclid", "euclid(5,8)".into()), ("markov", "markov(am, 0.5, 3)".into()), ("jam", "jam([1 1 3 5 7], 0.7, 3)".into()), ("arp", "arp(am7, up, 8)".into()), ("against", "against(3, 4)".into()), ("chord", "chord(am7)".into()),
+        ("e", "e(3,8)".to_string()), ("euclid", "euclid(5,8)".into()), ("markov", "markov(am, 0.5, 3)".into()), ("jam", "jam([1 1 3 5 7], 0.7, 3)".into()), ("comp", "comp(<am9 d13>, [x ~ 3 5])".into()), ("fit", "fit([a4 c5 e5 g5], <f7b9 ab13>)".into()), ("pick", "pick(1, x, [a4 ~ c5 ~])".into()), ("arp", "arp(am7, up, 8)".into()), ("against", "against(3, 4)".into()), ("chord", "chord(am7)".into()),
         ("maybe", format!("maybe({m}, 0.4)")), ("transpose", format!("transpose({m}, 5)")), ("octave", format!("octave({m}, 1)")), ("reverse", format!("reverse({m})")), ("rotate", format!("rotate({m}, 2)")),
         ("every", format!("every(2, {m})")), ("degrade", format!("degrade({m}, 0.5)")), ("slow", format!("slow({m}, 2)")), ("fast", format!("fast({m}, 2)")), ("humanize", format!("humanize({m}, 3, 40)")),
         ("vary", format!("vary({m}, 0.6, 7)")), ("rests", format!("rests({m})")), ("deg", "deg(1 b3 5' ~)".into()), ("choose", "choose [a4 c5 e5] weights 3 1 1".into()), ("numeral", "V7 ~ ~ ~".into()), ("alternation", "<a4 c5>".into()), ("polyphony", "[a4,c5] e5".into()),

@@ -2143,7 +2143,7 @@ impl<'a> Compiler<'a> {
         let mut table = crate::pattern::SpanTable::default();
         let mut diags = Vec::new();
         let seed = fnv(&format!("chords:{}", print::part(&long)));
-        let mut ctx = Ctx { key, octave: 4, vel: 100, seed, hit_root: Some(music::midi(key.tonic, 4)), src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("harmony", false), reads: 0, over: false, chords: None };
+        let mut ctx = Ctx { key, octave: 4, vel: 100, seed, hit_root: Some(music::midi(key.tonic, 4)), src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("harmony", false), reads: 0, over: false, chords: None, reading: Default::default() };
         let mut out = crate::vary::SectionChords::default();
         for c in 0..bars {
             ctx.chance.bar = c;
@@ -2687,7 +2687,7 @@ impl<'a> Compiler<'a> {
             let mut cycles: Vec<Vec<Hit>> = vec![Vec::new(); period];
             let mut snapped = false;
             let hit_root = (!drum).then(|| music::midi(key.tonic, octave));
-            let mut ctx = Ctx { key, octave, vel: base_vel, seed, hit_root, src: self.src, diags, spans: table, chance: crate::chance::ChanceCtx { all, ..Default::default() }, scale: crate::scale::ScaleCtx::new(role, lead), reads: 0, over: false, chords: self.section_chords.clone() };
+            let mut ctx = Ctx { key, octave, vel: base_vel, seed, hit_root, src: self.src, diags, spans: table, chance: crate::chance::ChanceCtx { all, ..Default::default() }, scale: crate::scale::ScaleCtx::new(role, lead), reads: 0, over: false, chords: self.section_chords.clone(), reading: Default::default() };
             // a part with a cycle of its own (`hihat/12`) says `period * 16 / N` cycles in the net, each `N` steps long
             for c in 0..crate::meter::cycles_in_net(period, cycle_steps) {
                 ctx.chance.bar = c as i64;
@@ -3076,7 +3076,7 @@ impl<'a> Compiler<'a> {
         let mut diags = Vec::new();
         let mut bars = Vec::new();
         {
-            let mut ctx = Ctx { key, octave: 3, vel: 100, seed: fnv(&print::seq(p)), hit_root: None, src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("kick", false), reads: 0, over: false, chords: None };
+            let mut ctx = Ctx { key, octave: 3, vel: 100, seed: fnv(&print::seq(p)), hit_root: None, src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("kick", false), reads: 0, over: false, chords: None, reading: Default::default() };
             for bar in 0..period {
                 ctx.chance.bar = bar as i64;
                 ctx.chance.slot = Some((crate::rat::Rat::ZERO, crate::rat::Rat::ONE));
