@@ -53,9 +53,9 @@ pub const EXT_WORDS: [&str; 68] = [
 /// `assert ...`, `sing "..."`, `emit ...`, an operator of a guard) that a name in its place could not be told from.
 pub const EXT_RESERVED: [&str; 17] = ["stack", "then", "silence", "wire", "assert", "sing", "under", "choose", "maybe", "deg", "lfo", "and", "or", "not", "voice-lead", "s-curve", "emit"];
 /// Every word that can start a statement: what a typo at the start of a line is compared with.
-pub const STATEMENT_WORDS: [&str; 30] = [
+pub const STATEMENT_WORDS: [&str; 32] = [
     "tempo", "swing", "key", "let", "def", "repeat", "section", "arrange", "end", "loop", "sample", "use", "set", "wire", "assert", "evolve", "import", "deck", "master", "every", "on", "at", "after", "before", "do", "launch",
-    "control", "station", "macro", "album",
+    "control", "station", "macro", "album", "knob", "next",
 ];
 pub const KEY_VERBS: [&str; 6] = ["status", "detect", "set", "lock", "tempo", "compat"];
 /// What the control deck takes, after `control:` (docs/beatscript/ext-control.md): the engine calls that take no target.
@@ -169,7 +169,8 @@ pub fn reserved(name: &str) -> Option<String> {
     if crate::music::parse_note(name).is_some() || crate::music::Chord::parse(name).is_some() || crate::music::Key::parse(name).is_some() {
         return Some(format!("`{name}` reads as a note, chord or key"));
     }
-    if crate::pattern::GENERATORS.contains(&name) || crate::pattern::TRANSFORMS.contains(&name) {
+    // (`jam` came later than the programs that had a let of that name: it is a generator only before a `(`)
+    if (crate::pattern::GENERATORS.contains(&name) && name != "jam") || crate::pattern::TRANSFORMS.contains(&name) {
         return Some(format!("`{name}` is a generator or transform"));
     }
     if crate::stored::is_cid(name) {
@@ -364,7 +365,7 @@ fn explain_lets(d: &mut Diagnostic, src: &str, subs: &[Sub], scalars: &BTreeSet<
 
 fn describe_value(t: &Tok) -> String {
     match t {
-        Tok::Num { value, .. } => crate::print::num(*value),
+        Tok::Num { value, .. } | Tok::Knob { value, .. } => crate::print::num(*value),
         Tok::Word(w) => format!("`{w}`"),
         Tok::Str(s) => format!("\"{s}\""),
         other => other.describe(),
@@ -515,6 +516,25 @@ fn prepass(toks: Vec<Token>, src: &str, env: &Env, depth: usize, diags: &mut Vec
                 }
             }
         }
+        // a knob: its line is left as it is, and every later use of its name is the knob's (knobs.rs)
+        if at_start && brace == 0 {
+            if let Some((name, nspan, value, len)) = crate::knobs::declared(&toks[i..]) {
+                if let Some(why) = reserved(&name) {
+                    diags.push(Diagnostic::error(nspan, format!("`{name}` cannot be a name: {why}")).help(rename_hint(&name)));
+                } else if scalars.contains_key(&name) || unit_scalars.contains_key(&name) {
+                    let (line, _) = scalar_here(&name, &scalars, &unit_scalars, &scalar_at, src);
+                    diags.push(Diagnostic::error(nspan, format!("`{name}` is already a name, on line {line}: a knob needs a name of its own")).help(rename_hint(&name)));
+                } else {
+                    scalars.insert(name.clone(), Token { tok: Tok::Knob { name: name.clone(), value }, span: nspan });
+                    set_ratio(ratios, &name, false);
+                    scalar_at.insert(name, nspan);
+                }
+                out.extend_from_slice(&toks[i..i + len]);
+                i += len;
+                at_start = false;
+                continue;
+            }
+        }
         // a scalar let
         if at_start && brace == 0 && matches!(&t.tok, Tok::Word(w) if w == "let") && !crate::audio::is_audio_let(&toks[i..]) {
             // a let of a number and a unit (`let atk = 5ms`): put in place as both tokens
@@ -640,13 +660,21 @@ fn prepass(toks: Vec<Token>, src: &str, env: &Env, depth: usize, diags: &mut Vec
             if known && (def_name_at == Some(i) || section_name_at == Some(i)) {
                 let what = if def_name_at == Some(i) { "def" } else { "section" };
                 let (line, value) = scalar_here(w, &scalars, &unit_scalars, &scalar_at, src);
-                diags.push(Diagnostic::error(t.span, format!("`{w}` is the let on line {line} (= {value}): a {what} needs a name of its own")).help(rename_hint(w)));
+                let says = if matches!(scalars.get(w).map(|v| &v.tok), Some(Tok::Knob { .. })) {
+                    format!("a {what} needs a name of its own: `{w}` is the knob on line {line}")
+                } else {
+                    format!("`{w}` is the let on line {line} (= {value}): a {what} needs a name of its own")
+                };
+                diags.push(Diagnostic::error(t.span, says).help(rename_hint(w)));
                 out.push(t.clone());
                 i += 1;
                 continue;
             }
             // not a parameter's name (`name=`), not a def's header, not a word the language reads where it stands
-            let named = toks.get(i + 1).map(|n| &n.tok) != Some(&Tok::Eq) && !in_header && !is_syntax_here(w, &toks, i, &out, in_assert);
+            // (a knob before `==` is the knob's number: `when lap == 0`)
+            let eq = |k: usize| toks.get(i + k).filter(|n| n.tok == Tok::Eq).map(|n| n.span);
+            let compared = matches!((eq(1), eq(2)), (Some(a), Some(b)) if a.end == b.start) && matches!(scalars.get(w).map(|v| &v.tok), Some(Tok::Knob { .. }));
+            let named = (eq(1).is_none() || compared) && !in_header && !is_syntax_here(w, &toks, i, &out, in_assert);
             if named {
                 if let Some(v) = scalars.get(w) {
                     subs.push(Sub { span: t.span, name: w.clone(), value: describe_value(&v.tok), at: scalar_at.get(w).copied().unwrap_or(t.span) });
@@ -938,12 +966,15 @@ impl<'a> Parser<'a> {
                 }
                 Ok(n)
             }
+            Tok::Knob { name, .. } => Err(crate::knobs::refused(&name, self.span(), what)),
             _ => Err(self.expected(&[what], &format!("expected {what}, found {}", self.found()))),
         }
     }
 
     pub(crate) fn int(&mut self, what: &str) -> R<(u32, Span)> {
+        let from = self.at;
         let n = self.num(what)?;
+        self.no_knob(from, what)?;
         self.whole(n, what)
     }
 
@@ -1283,6 +1314,9 @@ impl<'a> Parser<'a> {
                 self.bump();
                 StmtKind::Loop
             }
+            // (`knob(3)` is an input, and no statement)
+            "knob" if matches!(self.peek_n(1), Tok::Word(_)) => StmtKind::Knob(self.knob_stmt()?),
+            "next" if matches!(self.peek_n(1), Tok::Word(_)) && self.peek_n(2) == &Tok::Eq => StmtKind::Next(self.next_stmt()?),
             "sample" => {
                 self.bump();
                 let name = self.sample_name()?;
@@ -2342,7 +2376,7 @@ impl<'a> Parser<'a> {
                 let span = self.bump().span;
                 Ok(DoValue::Str(text, span))
             }
-            Tok::Num { .. } | Tok::Minus | Tok::LParen | Tok::Dollar(_) => self.do_number(),
+            Tok::Num { .. } | Tok::Knob { .. } | Tok::Minus | Tok::LParen | Tok::Dollar(_) => self.do_number(),
             Tok::Word(w) if (w == "min" || w == "max" || crate::perform::is_input_word(&w)) && self.peek_n(1) == &Tok::LParen => self.do_number(),
             Tok::LBrack => {
                 let open = self.bump().span;
@@ -2860,7 +2894,7 @@ impl<'a> Parser<'a> {
 
     pub(crate) fn arg(&mut self) -> R<Arg> {
         match self.peek().clone() {
-            Tok::Num { .. } | Tok::Minus | Tok::LParen | Tok::Dollar(_) => Ok(Arg::Num(self.num("a number")?)),
+            Tok::Num { .. } | Tok::Knob { .. } | Tok::Minus | Tok::LParen | Tok::Dollar(_) => Ok(Arg::Num(self.num("a number")?)),
             Tok::Word(w) if (w == "min" || w == "max" || crate::perform::is_input_word(&w)) && self.peek_n(1) == &Tok::LParen => Ok(Arg::Num(self.num("a number")?)),
             Tok::LBrack => {
                 let start = self.span();

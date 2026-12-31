@@ -533,6 +533,7 @@ fn heard(ctl: &djlive::compile::Control, moves: &djhost::offline_moves::ProgramM
             "deck" => matches!(action, Some("play" | "stop" | "pause")),
             "trick" => djhost::desk_calls::trick_params(p).is_some(),
             "inserts" | "wheel" => true,
+            "acid" => djhost::desk_calls::acid_params(p).is_some(),
             "speech" => cfg!(feature = "speech"),
             "fx" => browser::map_call("fx", p).ignored.is_none(),
             "vocoder" => browser::map_call("vocoder", p).ignored.is_none(),

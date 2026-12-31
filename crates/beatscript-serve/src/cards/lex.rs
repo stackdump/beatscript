@@ -11,12 +11,12 @@ pub struct Span {
 
 const KEYWORDS: &[&str] = &[
     "deck", "master", "every", "on", "at", "bar", "bars", "phrase", "over", "tempo", "key", "swing", "with", "pairs", "pair", "group", "bpm", "section", "def", "let", "repeat", "arrange", "end",
-    "after", "evolve", "before", "stop", "when", "import", "use", "sample", "loop", "now", "for", "in",
+    "after", "evolve", "before", "stop", "when", "import", "use", "sample", "loop", "now", "for", "in", "knob", "next",
 ];
 const ROLES: &[&str] = &["kick", "snare", "hihat", "hat", "clap", "rim", "tom", "perc", "ride", "crash", "bass", "sub", "melody", "harmony", "lead", "pad", "arp", "chords", "stab", "drums", "fx"];
 const ACTIONS: &[&str] = &[
     "filter", "reverb", "level", "resonance", "move", "wheel", "swap", "delay", "pan", "volume", "mute", "unmute", "solo", "load", "play", "pause", "rotate", "transpose", "reverse", "octave", "slow",
-    "fast", "degrade", "humanize", "vary", "lp", "hp", "bp", "off",
+    "fast", "degrade", "humanize", "vary", "jam", "lp", "hp", "bp", "off",
 ];
 
 /// `^[A-Za-z_$][A-Za-z0-9_$#-]*` at the start of `s`: the match length (0 = none).

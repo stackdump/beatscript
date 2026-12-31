@@ -283,6 +283,8 @@ pub fn statement(t: &mut Tree, code: &str) -> Option<u32> {
     match first {
         "tempo" | "swing" | "key" => setting(t, code),
         "let" => let_(t, code),
+        "knob" => knob(t, code),
+        "next" => next(t, code),
         "arrange" => arrange(t, code).or_else(|| crate::forms::arrange(t, code)),
         "assert" => crate::forms::assert(t, code),
         "wire" => crate::forms::wire(t, code),
@@ -364,6 +366,31 @@ fn let_(t: &mut Tree, code: &str) -> Option<u32> {
     };
     let id = t.alloc(PieceKind::Let, "let");
     t.get_mut(id).segs = vec![kw("let"), child(nid), kw("="), child(v)];
+    Some(id)
+}
+
+/// `knob NAME = N in LO..HI [exp]`.
+fn knob(t: &mut Tree, code: &str) -> Option<u32> {
+    let (name, rest) = code.strip_prefix("knob ")?.split_once(" = ")?;
+    let (value, range) = rest.split_once(" in ")?;
+    if !vocab::is_name(name) || !range.contains("..") {
+        return None;
+    }
+    let fields = [t.field("NAME", name, FieldKind::Name), t.field("signed", value, FieldKind::Number), t.field("TOKEN", range, FieldKind::Text)];
+    let id = t.alloc(PieceKind::Knob, "knob");
+    t.get_mut(id).segs = vec![kw("knob"), child(fields[0]), kw("="), child(fields[1]), kw("in"), child(fields[2])];
+    Some(id)
+}
+
+/// `next NAME=+N` or `next NAME=~`.
+fn next(t: &mut Tree, code: &str) -> Option<u32> {
+    let (name, step) = code.strip_prefix("next ")?.split_once('=')?;
+    if !vocab::is_name(name) || step.contains(' ') {
+        return None;
+    }
+    let fields = [t.field("NAME", name, FieldKind::Name), t.field("TOKEN", step, FieldKind::Text)];
+    let id = t.alloc(PieceKind::Next, "next");
+    t.get_mut(id).segs = vec![kw("next"), child(fields[0]), glued(SegKind::Kw("=".into())), glued(SegKind::Child(fields[1]))];
     Some(id)
 }
 

@@ -11,6 +11,9 @@ pub enum Tok {
     /// A number with its marks folded in (`2k` = 2000, `50%` = 0.5). `int` is set when it was
     /// written as a whole number with no mark.
     Num { value: f64, int: bool },
+    /// A use of a knob the program declares (`knob cutoff = 460 in 90..3400`), put in place of its name by the parser's prepass
+    /// (knobs.rs): arithmetic reads the number, the printer writes the name. The lexer never makes one.
+    Knob { name: String, value: f64 },
     Colon,
     Comma,
     Pipe,
@@ -78,6 +81,7 @@ impl Tok {
         match self {
             Tok::Word(w) => format!("`{w}`"),
             Tok::Num { .. } => "a number".into(),
+            Tok::Knob { name, .. } => format!("the knob `{name}`"),
             Tok::Colon => "`:`".into(),
             Tok::Comma => "`,`".into(),
             Tok::Pipe => "`|`".into(),

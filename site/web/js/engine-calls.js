@@ -53,6 +53,8 @@
  *             rest played by the worklet's voice, all in the order the program gave them. It plays after the decks into
  *             the master, through the master as the browser plays it (engine.js gives it the decks' `master:` filter,
  *             crush, reverb and level, set alike); status and presets ask, and play nothing
+ *   acid      {deck, part?, cutoff | res | env | accent | drive | tone | sweep}  the 303 turned while it plays: the
+ *             engine's `acid` live op (djrust), for `do acid ...` and for a program's own knob (`knob cutoff = 460 in ..`)
  *   speech    {action: play | stop, sample, text, voice, seed, crop?, gain?, fade?, bars?}  a spoken sample
  *             (docs/beatscript/ext-say.md): a {type:'speech'} op; the worklet's speech-voices.js plays the clip js/speech.js
  *             made before playback, dry, on the leading deck's grid (one hit, or a hit on every hit of its pattern)
@@ -252,6 +254,17 @@ export function mapCall(noun, params) {
         else if (action === 'add') ops.push(live('vocoder', { instance: rest.instance ?? 1, on: rest.on ?? true }));
         else if (action === 'remove') ops.push(live('vocoder', { instance: rest.instance ?? 1, remove: true }));
         else skipped.push(`vocoder ${action}`);
+        break;
+    }
+    // `do acid ...`, and a knob of the program turned while its 303 plays (djhost desk_calls.rs `acid_params`)
+    case 'acid': {
+        const deck = typeof p.deck === 'string' ? p.deck.trim().toUpperCase() : 'A';
+        const q = {};
+        for (const k of ['cutoff', 'res', 'env', 'accent', 'drive', 'tone', 'sweep']) if (Number.isFinite(p[k])) q[k] = p[k];
+        if (!DECKS.includes(deck) || (p.action !== undefined && p.action !== 'set') || !Object.keys(q).length) { skipped.push('acid'); break; }
+        q.deck = deck;
+        if (typeof p.part === 'string') q.part = p.part;
+        ops.push(live('acid', q));
         break;
     }
     case 'effects': {

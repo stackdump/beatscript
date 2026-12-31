@@ -16,7 +16,7 @@ export function layoutChoice(search, width) {
 }
 
 /** The piece kinds that are one row: a statement or a comment line (docs/blocks.md, "The piece model"). */
-export const ROW_KINDS = new Set(['Setting', 'Let', 'Def', 'Section', 'Arrange', 'End', 'Loop', 'DeckLine', 'Control', 'Invoke', 'Repeat', 'Evolve', 'Rule', 'Assert', 'Wire', 'Use', 'Launch', 'Start', 'Emit', 'MixLine', 'Station', 'Item', 'Comment', 'Header']);
+export const ROW_KINDS = new Set(['Setting', 'Let', 'Def', 'Section', 'Arrange', 'End', 'Loop', 'Knob', 'Next', 'DeckLine', 'Control', 'Invoke', 'Repeat', 'Evolve', 'Rule', 'Assert', 'Wire', 'Use', 'Launch', 'Start', 'Emit', 'MixLine', 'Station', 'Item', 'Comment', 'Header']);
 
 const PALETTE_BASE = 1 << 30;
 const inside = (o, i) => o.x <= i.x + 0.5 && o.y <= i.y + 0.5 && o.x + o.w >= i.x + i.w - 0.5 && o.y + o.h >= i.y + i.h - 0.5;

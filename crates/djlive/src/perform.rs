@@ -387,7 +387,7 @@ pub fn mentions_input(e: &Expr) -> bool {
         Expr::Call(n, args, _) => is_input_word(n) || args.iter().any(mentions_input),
         Expr::Neg(x, _) | Expr::Not(x, _) => mentions_input(x),
         Expr::Bin(_, a, b, _) | Expr::Cmp(_, a, b, _) | Expr::And(a, b, _) | Expr::Or(a, b, _) => mentions_input(a) || mentions_input(b),
-        Expr::Num(..) | Expr::Word(..) | Expr::Unbound(..) => false,
+        Expr::Num(..) | Expr::Knob(..) | Expr::Word(..) | Expr::Unbound(..) => false,
     }
 }
 
@@ -603,7 +603,7 @@ fn lower(e: &Expr, bank: InputBank, from_host: bool) -> Result<LiveExpr, Diagnos
         Expr::Cmp(k, x, y, _) => LiveExpr::Cmp(*k, sub(x)?, sub(y)?),
         Expr::And(x, y, _) => LiveExpr::And(sub(x)?, sub(y)?),
         Expr::Or(x, y, _) => LiveExpr::Or(sub(x)?, sub(y)?),
-        Expr::Num(..) | Expr::Word(..) | Expr::Unbound(..) => return fold(e),
+        Expr::Num(..) | Expr::Knob(..) | Expr::Word(..) | Expr::Unbound(..) => return fold(e),
     })
 }
 
@@ -623,7 +623,7 @@ pub fn check_guard(e: &Expr) -> Result<(), Diagnostic> {
                 walk(a, bank, from_host)?;
                 walk(b, bank, from_host)
             }
-            Expr::Num(..) | Expr::Word(..) | Expr::Unbound(..) => Ok(()),
+            Expr::Num(..) | Expr::Knob(..) | Expr::Word(..) | Expr::Unbound(..) => Ok(()),
         }
     }
     let (bank, from_host) = bank_now();

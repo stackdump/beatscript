@@ -482,3 +482,41 @@ fn a_sections_filter_off_and_reverb_win_over_the_ramps_that_end_on_its_first_bar
     let sweeps = master[..off].iter().filter(|(_, j)| j.get("param").and_then(JsonValue::as_str) == Some("filter.sweep")).count();
     assert!(sweeps > 10, "the riser's high-pass moved: {sweeps}");
 }
+
+/// The box: a knob turned while it plays is heard at once and is in the text; the lap after the last bar is the next program.
+#[test]
+fn a_box_turns_its_knobs_and_never_ends() {
+    let text = "#! beatscript 2\nknob cut = 400 in 90..3400 exp\nknob lap = 0 in 0..9999\ntempo 120\nkey em\nsection a_lap 8 bars {\n  deck B: bass jam([1 1 3 5], 0.7, 7, 8, lap * 8) inst=acid-bass cutoff=cut res=80 len=1\n  deck A: kick x*4\n}\narrange a_lap\nnext lap=+1\n";
+    let mut run = beatscript_api::run::Run::new();
+    assert_eq!(run.eval(text).get("ok").and_then(JsonValue::as_bool), Some(true));
+    let mut playing = false;
+    let mut cids = std::collections::BTreeSet::new();
+    let mut starts = Vec::new();
+    for q in 0..(4 * 4 * 22) {
+        let beat = f64::from(q) / 4.0;
+        let grid = GridIn { deck: "A".into(), beat, bpm: 120.0, playing: [("A".to_string(), true), ("B".to_string(), true)].into() };
+        let out = run.service(playing.then_some(&grid));
+        let ops: Vec<String> = out.as_array().unwrap().iter().filter_map(|c| c.get("op").and_then(JsonValue::as_str).map(String::from)).collect();
+        assert!(!ops.iter().any(|o| o == "stop"), "it stopped at beat {beat}");
+        playing |= ops.iter().any(|o| o == "play");
+        if q > 0 && ops.iter().any(|o| o == "load_net") {
+            starts.push(beat);
+        }
+        cids.insert(run.running_cid().unwrap_or_default());
+        if q == 40 {
+            let t = run.turn(&[("cut", 900.0)]);
+            assert_eq!(t.get("ok").and_then(JsonValue::as_bool), Some(true), "{t:?}");
+            let calls = t.get("commands").and_then(JsonValue::as_array).unwrap();
+            assert_eq!(calls.len(), 1, "{calls:?}");
+            assert_eq!(calls[0].get("noun").and_then(JsonValue::as_str), Some("acid"));
+            assert_eq!(calls[0].get("params").and_then(|p| p.get("cutoff")).and_then(JsonValue::as_f64), Some(900.0));
+            assert!(t.get("canonical").and_then(JsonValue::as_str).unwrap().contains("knob cut = 900 in 90..3400 exp"));
+        }
+    }
+    // the program as written, with the knob turned, and the two laps after it
+    cids.remove("");
+    assert_eq!(cids.len(), 4, "{cids:?}");
+    let status = run.status();
+    assert_eq!(status.get("text").and_then(JsonValue::as_str).map(|t| t.contains("knob lap = 2") && t.contains("knob cut = 900")), Some(true));
+    assert!(starts.iter().any(|b| (28.0..32.0).contains(b)), "the second lap is loaded in the last bar of the first: {starts:?}");
+}

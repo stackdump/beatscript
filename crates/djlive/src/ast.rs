@@ -40,6 +40,10 @@ pub enum StmtKind {
     End(EndWhen),
     /// `loop`: a song starts again from its first section when it reaches its end.
     Loop,
+    /// `knob cutoff = 460 in 90..3400 exp`: a number of the program a host may turn (knobs.rs).
+    Knob(crate::knobs::KnobDecl),
+    /// `next lap=+1`: the program after the last bar is this one with a knob a step on (knobs.rs).
+    Next(crate::knobs::NextLap),
     /// `sample harp from "..." license restricted-private else bright-pluck`, `loop "name" as NAME`: a local file or an
     /// Apple Loop the program names by its hash (assets.rs).
     Sample(SampleDecl),

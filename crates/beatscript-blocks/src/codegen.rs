@@ -38,6 +38,8 @@ pub const KINDS: &[(&str, &str, &str, bool)] = &[
     ("Arrange", "arrange", "Structure", true),
     ("End", "end", "Structure", true),
     ("Loop", "loop", "Structure", true),
+    ("Knob", "knob", "Settings", true),
+    ("Next", "next", "Structure", true),
     ("DeckLine", "headed", "Deck", true),
     ("Control", "headed", "Control", true),
     ("Invoke", "headed", "Structure", true),
@@ -163,6 +165,10 @@ pub const COVERAGE: &[(&str, Class)] = &[
     ("sexpr", Class::Field),
     ("end", Class::Piece("End")),
     ("loop", Class::Piece("Loop")),
+    // a program's own knobs, and what comes after its last bar
+    ("knob", Class::Piece("Knob")),
+    ("next", Class::Piece("Next")),
+    ("signed", Class::Field),
     // arrange mutations: a C-block whose body is lines of section names and `~`/`@` mutation lines, its tail a foot
     ("arrange_block", Class::Piece("ArrangeBlock")),
     ("arr_gap", Class::Piece("ArrLine")),

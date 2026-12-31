@@ -267,7 +267,7 @@ fn groups() -> Vec<Group> {
     let m = "[a4 c5 ~ e5 g5 ~ a5 ~]";
     let b = |p: &str| prog(&[&format!("deck B: melody {p}")], 4);
     let calls = [
-        ("e", "e(3,8)".to_string()), ("euclid", "euclid(5,8)".into()), ("markov", "markov(am, 0.5, 3)".into()), ("arp", "arp(am7, up, 8)".into()), ("against", "against(3, 4)".into()), ("chord", "chord(am7)".into()),
+        ("e", "e(3,8)".to_string()), ("euclid", "euclid(5,8)".into()), ("markov", "markov(am, 0.5, 3)".into()), ("jam", "jam([1 1 3 5 7], 0.7, 3)".into()), ("arp", "arp(am7, up, 8)".into()), ("against", "against(3, 4)".into()), ("chord", "chord(am7)".into()),
         ("maybe", format!("maybe({m}, 0.4)")), ("transpose", format!("transpose({m}, 5)")), ("octave", format!("octave({m}, 1)")), ("reverse", format!("reverse({m})")), ("rotate", format!("rotate({m}, 2)")),
         ("every", format!("every(2, {m})")), ("degrade", format!("degrade({m}, 0.5)")), ("slow", format!("slow({m}, 2)")), ("fast", format!("fast({m}, 2)")), ("humanize", format!("humanize({m}, 3, 40)")),
         ("vary", format!("vary({m}, 0.6, 7)")), ("rests", format!("rests({m})")), ("deg", "deg(1 b3 5' ~)".into()), ("choose", "choose [a4 c5 e5] weights 3 1 1".into()), ("numeral", "V7 ~ ~ ~".into()), ("alternation", "<a4 c5>".into()), ("polyphony", "[a4,c5] e5".into()),
@@ -358,6 +358,12 @@ fn groups() -> Vec<Group> {
         (format!("evolve {n}"), evolve(&rule))
     }).collect());
 
+    // a knob turned is another number in the program
+    let knob = |n: u32| prog(&["deck B: bass [a1 a1! c2 e2] inst=acid-bass cutoff=bite res=70"], 2).replacen("tempo", &format!("knob bite = {n} in 100..4000 exp\ntempo"), 1);
+    add(knob(200), vec![("statement knob".into(), knob(3000))]);
+    let swept = |l: &str| prog(&["deck B: bass [a1 a1! c2 e2] inst=acid-bass cutoff=400 res=70", l], 2);
+    add(swept(""), vec![("control acid (sweep)".into(), swept("do acid deck=B sweep=2")), ("control acid (cutoff)".into(), swept("do acid deck=B cutoff=3000"))]);
+
     // the sung line, and each voice for it
     let sing = |l: &str| prog(&["deck A: kick x ~ x ~", "deck B: melody [a4 c5 e5 c5]", l], 2);
     let words = "deck B: sing \"lamps in the harbor\" on melody";
@@ -401,6 +407,7 @@ const NO_CASE: &[(&str, &str)] = &[
     ("statement wire", "joins two defs' ports: written out before anything plays"),
     ("statement assert", "a statement about the program: it is checked, not played"),
     ("statement loop", "the song has no end: a render is as long as it is asked for"),
+    ("statement next", "what comes after the last bar: a render is one lap (beatscript-api tests/run.rs)"),
     ("statement cue", "a place in a sample, the DJ tier's (`needs: booth`)"),
     ("statement row", "a sample's place, the booth's (`needs: booth`)"),
     ("statement sample", "a sound file on the host"),

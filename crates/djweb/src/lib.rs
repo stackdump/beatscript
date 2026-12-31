@@ -412,6 +412,18 @@ impl BeatscriptRun {
         self.inner.check(text).js_stringified()
     }
 
+    /// Turn knobs the program declares: `{"cutoff":900}`. The answer is `eval`'s, with `commands` to apply now (what makes the
+    /// turn heard before the bar line); `ok` false and `error` when there is no such knob or nothing plays.
+    pub fn turn(&mut self, knobs_json: &str) -> Result<String, JsError> {
+        self.inner.turn_str(knobs_json).map_err(|e| JsError::new(&e))
+    }
+
+    /// The knobs a program declares, for a face to draw: `[{name, value, lo, hi, exp, position}]`.
+    pub fn knobs(text: &str) -> String {
+        init();
+        beatscript_api::run::Run::knobs(text).js_stringified()
+    }
+
     /// End the program: the commands (JSON array) that put back what its lines held. The decks play on.
     pub fn stop(&mut self) -> String {
         self.inner.stop_str()
