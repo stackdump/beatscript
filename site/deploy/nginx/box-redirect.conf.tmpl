@@ -1,0 +1,29 @@
+# PREPARED, NOT INSTALLED (site/BOXES.md, "Moving a box from its old address"). A box's old address, @OLD@, goes to its new one,
+# https://beatscript.app@PATH@ (/boxes/ for the shelf). It keeps the old vhost's certificate, and its blocklist, limit and header lines.
+#
+# 302, not 301, until the move has been watched for a while: a browser keeps a 301 for good, so it cannot be taken back.
+# The query is kept; the fragment (#seed) is kept by the browser.
+server {
+    server_name @OLD@;
+    listen 80;
+    include /etc/nginx/snippets/acme-challenge.conf;
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    server_name @OLD@;
+    listen 443 ssl http2;
+    ssl_certificate     /etc/letsencrypt/live/@OLD@/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/@OLD@/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    add_header Cache-Control          "no-cache" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    # an installed copy's service worker is replaced by one that removes itself. It has to be answered here: a browser refuses a
+    # service worker script that is a redirect, and would keep the old worker, with its saved copy of the box, for good
+    location = /sw.js { alias /var/www/box-moved/sw.js; default_type text/javascript; }
+    location = /og.png { return 302 https://beatscript.app@PATH@og.png; }
+    location / { return 302 https://beatscript.app@PATH@$is_args$args; }
+}

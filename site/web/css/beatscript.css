@@ -915,6 +915,7 @@ html.hero-on .hdr, html.hero-on .stage > :not(.hero) { display: none !important;
 .hero-genre select[aria-disabled="true"] { opacity: .45; cursor: default; }
 .hero-radio { min-height: 44px; padding: 0 20px; font-size: 15px; border-color: var(--link); background: rgba(136,170,255,.1); }
 .hero-code { min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--link); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.hero-boxes { display: inline-flex; align-items: center; }
 .hero-code:hover { color: var(--ink); }
 .hero-msg { margin: 0; min-height: 18px; font-size: 13px; color: var(--warn); }
 .hero-msg:empty { visibility: hidden; }

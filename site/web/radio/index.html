@@ -7,27 +7,108 @@
 <meta name="color-scheme" content="dark">
 <title>Radio · BeatScript</title>
 <meta name="description" content="BeatScript radio: endless stations that are always the same. A station is a BeatScript program, position N of a station is always the same track, and a knob turned a notch takes you to the station next door at the same position.">
-<link rel="canonical" href="https://beatscript.app/radio">
+<link rel="canonical" href="https://beatscript.app/boxes/radio/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BeatScript">
 <meta property="og:title" content="BeatScript radio">
 <meta property="og:description" content="Endless, deterministic stations: position N of a station is always the same track. Tune a knob, lock the ones you like.">
-<meta property="og:url" content="https://beatscript.app/radio">
+<meta property="og:url" content="https://beatscript.app/boxes/radio/">
+<meta property="og:image" content="https://beatscript.app/boxes/radio/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A walnut radio shaped like an owl: two brass dials for eyes, an orange beak for a button and a crescent moon for a lamp.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://beatscript.app/boxes/radio/og.png">
+<link rel="manifest" href="/boxes/radio/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/boxes/radio/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/css/legal.css">
 <link rel="stylesheet" href="/css/station.css">
 <link rel="stylesheet" href="/css/player.css">
 <link rel="stylesheet" href="/css/listener-eq.css">
+<link rel="stylesheet" href="/boxes/shell/shell.css">
+<link rel="stylesheet" href="/boxes/radio/front.css">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="/" aria-label="BeatScript home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">BeatScript</span></a>
   <span class="spacer"></span>
-  <nav aria-label="Site"><a href="/">Editor</a><a href="/radio" aria-current="page">Radio</a><a href="/docs/">Docs</a></nav>
+  <nav aria-label="Site"><a href="/">Editor</a><a href="/boxes/">Boxes</a><a href="/radio" aria-current="page">Radio</a><a href="/docs/">Docs</a></nav>
 </header>
 
 <main class="radio">
 <h1 class="sr">Radio</h1>
+
+<!-- the radio as a box (boxes/radio/front.js): the everyday controls, on the front of an owl. The player below has all of them. -->
+<section class="rbox" aria-label="Radio box">
+<svg id="box" viewBox="0 0 680 470" role="group" aria-label="Radio owl">
+ <defs>
+  <linearGradient id="walnut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5a34"/><stop offset=".5" stop-color="#6b4227"/><stop offset="1" stop-color="#432617"/></linearGradient>
+  <linearGradient id="mask" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dcb4"/><stop offset="1" stop-color="#d8b17c"/></linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe0a0"/><stop offset=".5" stop-color="#cf9040"/><stop offset="1" stop-color="#7a4a20"/></linearGradient>
+  <radialGradient id="iris"><stop offset="0" stop-color="#fff0c0"/><stop offset=".6" stop-color="#ffc75e"/><stop offset="1" stop-color="#e58a2c"/></radialGradient>
+  <linearGradient id="beak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa64a"/><stop offset="1" stop-color="#e0622a"/></linearGradient>
+  <radialGradient id="light"><stop offset="0" stop-color="#ffe3a0" stop-opacity=".8"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+ </defs>
+ <ellipse cx="340" cy="458" rx="210" ry="10" fill="#0b0918" opacity=".55"/>
+ <!-- the wings, the ears, the case -->
+ <path d="M138 226C84 262 84 372 128 424C146 400 152 330 150 250Z" fill="#432617"/><path d="M542 226C596 262 596 372 552 424C534 400 528 330 530 250Z" fill="#38200f"/>
+ <path d="M112 300q22 10 34 2M108 336q22 10 38 2M114 372q18 10 30 4" fill="none" stroke="#8a5a34" stroke-width="5" stroke-linecap="round"/><path d="M568 300q-22 10 -34 2M572 336q-22 10 -38 2M566 372q-18 10 -30 4" fill="none" stroke="#6b4227" stroke-width="5" stroke-linecap="round"/>
+ <path d="M150 170L128 22Q196 40 262 84Z" fill="#5a3620"/><path d="M530 170L552 22Q484 40 418 84Z" fill="#432617"/><path d="M160 130L148 50Q184 62 216 84Z" fill="#d8955a"/><path d="M520 130L532 50Q496 62 464 84Z" fill="#a86c3c"/>
+ <path d="M140 420V226C140 122 226 66 340 66S540 122 540 226V420Q540 454 506 454H174Q140 454 140 420Z" fill="url(#walnut)"/>
+ <path d="M150 420V228C150 134 234 78 330 76" fill="none" stroke="#c08a56" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+ <path d="M178 118q60 -30 120 -34M176 140q30 -20 56 -30M392 86q60 8 108 40" fill="none" stroke="#3a2213" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+ <!-- the face -->
+ <path d="M340 128C308 84 236 84 186 112C130 146 128 254 186 292C240 326 304 316 340 288C376 316 440 326 494 292C552 254 550 146 494 112C444 84 372 84 340 128Z" fill="url(#mask)" stroke="#432617" stroke-width="4"/>
+ <!-- the eyes: genre and tempo -->
+ <g class="k" id="eye-genre" role="slider" tabindex="0" aria-label="Genre" aria-valuemin="0" aria-valuemax="1" aria-disabled="true"></g>
+ <g class="k" id="eye-tempo" role="slider" tabindex="0" aria-label="Tempo" aria-valuemin="40" aria-valuemax="300" aria-disabled="true"></g>
+ <!-- the window on the chest: what plays -->
+ <rect x="166" y="312" width="348" height="68" rx="14" fill="#1c110b" stroke="#c98d4a" stroke-width="3"/>
+ <text id="shown" class="shown" x="340" y="342" font-size="24" text-anchor="middle">Tuning in…</text><text id="shown2" class="shown small" x="340" y="368" font-size="18" text-anchor="middle"></text>
+ <g id="leds" aria-hidden="true"></g>
+ <path d="M262 452v14M282 452v14M302 452v14M378 452v14M398 452v14M418 452v14" stroke="#e58a2c" stroke-width="9" stroke-linecap="round"/>
+ <!-- the beak: play, then the next track; held, the genre stays -->
+ <g id="btn" class="b" role="button" tabindex="0" aria-label="Start the radio" data-next="Next track. Hold to stay with this genre.">
+  <circle cx="340" cy="262" r="42" fill="transparent"/><path id="ring" class="f" d="M340 222C366 232 376 252 370 266C362 288 350 300 340 306C330 300 318 288 310 266C304 252 314 232 340 222Z" fill="#5a3a26" stroke-width="6" stroke-linejoin="round"/>
+  <g id="cap"><path d="M340 228C360 236 368 250 364 262C357 281 348 291 340 296C332 291 323 281 316 262C312 250 320 236 340 228Z" fill="url(#beak)"/><path d="M328 242q8 -7 16 -6" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round"/></g>
+ </g>
+ <!-- the moon on its wire: power -->
+ <circle id="halo" cx="54" cy="96" r="72" fill="url(#light)" pointer-events="none"/>
+ <g id="sw" class="b" role="switch" tabindex="0" aria-checked="false" aria-label="Power">
+  <rect class="f" x="2" y="42" width="106" height="110" rx="24" fill="transparent"/>
+  <path d="M148 150C120 40 70 20 46 58" fill="none" stroke="#c98d4a" stroke-width="5" stroke-linecap="round"/>
+  <path id="moon" d="M34 60A40 40 0 1 1 18 118A32 32 0 0 0 34 60Z" stroke="#3a2417" stroke-width="3" stroke-linejoin="round"/>
+ </g>
+</svg>
+<p id="note" class="sh-note" role="status"></p>
+<p id="heard" class="sr" role="status"></p>
+<button type="button" id="help" class="sh-help" aria-label="Help: how this box works" aria-haspopup="dialog">?</button>
+<dialog id="panel" class="sh-panel" aria-labelledby="panel-name">
+<button type="button" id="panel-x" aria-label="Close">×</button>
+<h2 id="panel-name">Radio</h2>
+<p id="now" class="now">Not playing.</p>
+<h3>Start</h3>
+<p>Press the beak. The music is made on your device, one track after another, and never stops by itself while you listen.</p>
+<p>The moon turns the box on and off.</p>
+<h3>Next track, and hold to keep</h3>
+<p>Press the beak again for the next track. Hold it to stay with the genre you hear, and hold it again to let it change.</p>
+<h3>Knobs</h3>
+<p>Drag up or down, or use the arrow keys.</p>
+<dl>
+<dt>left eye</dt><dd>The genre.</dd>
+<dt>right eye</dt><dd>The tempo.</dd>
+</dl>
+<h3>Below the owl</h3>
+<p>The player, the EQ, the auto master, the code of what plays, the playlist and queue, and every knob of the station.</p>
+<nav class="links" aria-label="Elsewhere"><a href="/boxes/">All the boxes</a><a href="/">BeatScript</a><a href="/docs/radio">How the radio works</a></nav>
+</dialog>
+</section>
 
 <section class="deck" id="deck" aria-label="Player">
   <div class="chrome-bar"><span class="chrome-title">BEATSCRIPT · RADIO</span><span class="chrome-led" id="p-led" aria-hidden="true"></span></div>
@@ -129,6 +210,8 @@
 <footer class="site">
   <a href="/">BeatScript</a> · <a href="/radio">Radio</a> · <a href="/privacy">Privacy</a> · <a href="/delete-account">Delete account</a> · <a href="/authorship">Authorship and rights</a> · <a href="https://github.com/stackdump/beatscript">Source</a> (code MIT · programs CC0) · <a href="mailto:myork@stackdump.com">Contact</a>
 </footer>
+<script src="/boxes/shell/shell.js"></script>
 <script type="module" src="/js/station.js"></script>
+<script type="module" src="/boxes/radio/front.js"></script>
 </body>
 </html>

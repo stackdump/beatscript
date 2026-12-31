@@ -1,0 +1,112 @@
+// The music boxes (site/web/boxes, site/BOXES.md) without a browser: what the server's policy, the installed apps and the
+// service workers need of the files, and what must never be in them.
+//   node --test site/test/boxes-unit.mjs        (the browser's part is site/test/boxes-browser.mjs)
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const web = path.join(here, '..', 'web');
+const boxes = path.join(web, 'boxes');
+const read = (f) => fs.readFileSync(path.join(boxes, f), 'utf8');
+const list = JSON.parse(read('boxes.json'));
+const MADE = ['acid', 'tropical', 'deep', 'dnb']; // the boxes with an engine of their own
+const ALL = ['radio', ...MADE];
+/** The page of a box: the radio's is the radio's own page, at both addresses. */
+const page = (b) => (b === 'radio' ? fs.readFileSync(path.join(web, 'radio/index.html'), 'utf8') : read(`${b}/index.html`));
+const pngSize = (f) => { const b = fs.readFileSync(path.join(boxes, f)); assert.equal(b.toString('latin1', 1, 4), 'PNG', f); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
+const files = (d = boxes) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(d, e.name)) : [path.join(d, e.name)]));
+
+test('the shelf: five boxes from one data file, the radio first, each with its page and its card', () => {
+  assert.deepEqual(list.map((b) => b.url), ALL.map((b) => `/boxes/${b}/`));
+  for (const b of list) {
+    assert.ok(b.name && b.description && /^#[0-9a-f]{6}$/.test(b.colour), b.name);
+    assert.equal(pngSize(`${b.url.slice('/boxes/'.length)}og.png`), '1200x630');
+  }
+  const noscript = /<noscript>([\s\S]*?)<\/noscript>/.exec(read('index.html'))[1];
+  assert.deepEqual([...noscript.matchAll(/href="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]), list.map((b) => [b.url, b.name]), 'the list without JavaScript is the same list');
+});
+
+test('the policy is not loosened: no inline script, style or handler in a box page', () => {
+  for (const [name, html] of [['shelf', read('index.html')], ['offline', read('radio/offline.html')], ...ALL.map((b) => [b, page(b)])]) {
+    for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) assert.ok(/\bsrc="\//.test(m[1]) && !m[2].trim(), `${name}: inline script`);
+    assert.doesNotMatch(html, /<style\b|\sstyle="|\son[a-z]+="/, name);
+    assert.doesNotMatch(html, /(src|href)="(https?:)?\/\/(?!beatscript\.app\/|github\.com\/stackdump\/beatscript)/, `${name}: something from another site`);
+  }
+  for (const b of MADE) assert.doesNotMatch(read(`${b}/box.js`), /new Worker\([^)]*blob|importScripts|\beval\(|new Function/, b);
+});
+
+test('each box is an app of its own: a distinct id, start_url and scope, its icons, its card', () => {
+  const ids = new Set([JSON.parse(fs.readFileSync(path.join(web, 'manifest.webmanifest'), 'utf8')).id]);
+  for (const b of ['', ...ALL]) {
+    const at = `/boxes/${b ? `${b}/` : ''}`;
+    const dir = at.slice('/boxes/'.length);
+    const m = JSON.parse(read(`${dir}manifest.webmanifest`));
+    for (const k of ['id', 'start_url', 'scope']) assert.equal(m[k], at, `${at} ${k}`);
+    assert.ok(!ids.has(m.id)); ids.add(m.id);
+    assert.equal(m.display, 'standalone');
+    for (const i of m.icons) { assert.ok(i.src.startsWith(at), i.src); assert.equal(pngSize(i.src.slice('/boxes/'.length)), i.sizes, i.src); }
+    assert.ok(m.icons.some((i) => i.purpose === 'maskable'));
+    assert.equal(pngSize(`${dir}apple-touch-icon.png`), '180x180');
+    const html = b ? page(b) : read('index.html');
+    for (const s of [`<link rel="manifest" href="${at}manifest.webmanifest">`, `<link rel="canonical" href="https://beatscript.app${at}">`, `property="og:url" content="https://beatscript.app${at}"`, `property="og:image" content="https://beatscript.app${at}og.png"`, `rel="apple-touch-icon" sizes="180x180" href="${at}apple-touch-icon.png"`]) assert.ok(html.includes(s), `${at}: ${s}`);
+  }
+});
+
+test('every file a page names is there, and is the box’s own or the shell’s', () => {
+  for (const b of MADE) {
+    const at = `/boxes/${b}/`;
+    for (const m of page(b).matchAll(/<(?:script|link|img)\b[^>]*\b(?:src|href)="(\/[^"]*)"/g)) {
+      assert.ok(m[1].startsWith(at) || m[1].startsWith('/boxes/shell/'), `${b}: ${m[1]}`);
+      assert.ok(fs.existsSync(path.join(web, m[1])), m[1]);
+    }
+    assert.ok(read(`${b}/box.js`).includes(`/boxes/${b}/clock.js`), `${b}: its clock is a file of its own`);
+    assert.equal(read(`${b}/clock.js`), read('acid/clock.js'), 'the clocks are one file, once per box: a worker is matched to a service worker by its own address');
+  }
+  for (const m of page('radio').matchAll(/<(?:script|link|img)\b[^>]*\b(?:src|href)="(\/[^"]*\.[a-z]+)"/g)) assert.ok(fs.existsSync(path.join(web, m[1])), m[1]);
+});
+
+test('the help panel is the same on all five: one button, its label, the start button’s, and the links', () => {
+  for (const b of ALL) {
+    const html = page(b);
+    for (const s of ['id="help" class="sh-help" aria-label="Help: how this box works" aria-haspopup="dialog">?</button>', '<dialog id="panel" class="sh-panel" aria-labelledby="panel-name">', 'id="panel-x" aria-label="Close"', '<a href="/boxes/">All the boxes</a>', '<script src="/boxes/shell/shell.js"></script>', 'href="/boxes/shell/shell.css"', '<p id="note" class="sh-note" role="status">']) assert.equal(html.split(s).length, 2, `${b}: ${s}`);
+    assert.match(html, /id="btn" class="b" role="button" tabindex="0" aria-label="Start [^"]+" data-next="[^"]+"/, b);
+    const outside = html.replace(/<dialog id="panel"[\s\S]*?<\/dialog>/, '');
+    assert.doesNotMatch(outside, /Press the/, `${b}: an instruction outside the panel`);
+  }
+});
+
+test('the service workers: up to date, one scope each, and nothing outside it answered', async () => {
+  execFileSync('node', [path.join(here, '../scripts/boxes-stamp.mjs'), '--check'], { stdio: 'pipe' });
+  for (const b of ['', ...ALL]) {
+    const at = `/boxes/${b ? `${b}/` : ''}`;
+    const on = {};
+    const deleted = [];
+    const self = { location: new URL(`https://beatscript.app${at}sw.js`), addEventListener: (t, f) => { on[t] = f; }, skipWaiting() {}, clients: { claim: async () => {} } };
+    const caches = { keys: async () => ['beatscript-shell-abc', 'beatscript-public-data', 'box-acid-0', 'box-deep-0', 'box-dnb-0', 'box-radio-0', 'box-shelf-0', 'box-tropical-0'], delete: async (k) => { deleted.push(k); }, open: async () => ({ match: async () => undefined, put: async () => {} }) };
+    const ctx = vm.createContext({ self, caches, URL, Promise, fetch: async () => { throw new Error('no network'); }, importScripts: () => {} });
+    vm.runInContext(`${read(`${at.slice('/boxes/'.length)}sw.js`)}\n${read('shell/worker.js')}`, ctx);
+    let done; on.activate({ waitUntil: (p) => { done = p; } }); await done;
+    assert.deepEqual(deleted, [`box-${b || 'shelf'}-0`], `${at} deletes only its own old caches`);
+    const answers = (url, mode = 'cors', method = 'GET') => { let yes = false; on.fetch({ request: { url, mode, method }, respondWith: (p) => { yes = true; p.catch(() => {}); }, waitUntil() {} }); return yes; };
+    const home = `https://beatscript.app${at}`;
+    assert.ok(answers(home, 'navigate'), `${at} its page`);
+    for (const u of ['/', '/js/station.js', '/wasm/beatscript_bg.wasm', '/api/info', '/api/session/x/events', '/radio', '/sw.js', ...ALL.filter((x) => x !== b).map((x) => `/boxes/${x}/`)]) assert.ok(!answers(`https://beatscript.app${u}`, u.endsWith('/') ? 'navigate' : 'cors'), `${at} answers for ${u}`);
+    assert.ok(!answers(home, 'cors', 'POST'));
+    assert.ok(!answers('https://elsewhere.example/', 'cors'));
+  }
+});
+
+test('only what may be public: no recorded sound, no address of a machine or a person', () => {
+  for (const f of files()) {
+    const rel = path.relative(boxes, f);
+    assert.match(rel, /\.(html|css|js|json|png|svg|webmanifest)$/, `${rel}: a kind of file the boxes do not have`);
+    if (rel.endsWith('.png')) { assert.doesNotMatch(fs.readFileSync(f).toString('latin1'), /(tEXt|iTXt|zTXt|eXIf)/, `${rel}: carries metadata`); continue; }
+    assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /vocal|\bbtw\b|\/home\/|\b10\.\d+\.\d+\.|192\.168\.|localhost|@[a-z]+\.(com|io|org)/i, rel);
+  }
+});

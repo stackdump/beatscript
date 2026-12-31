@@ -253,6 +253,11 @@ The answer has this shape (the numbers and CIDs here stand in for real ones):
 
 ## The `/radio` page
 
+The page has two addresses, with the same query on both: https://beatscript.app/radio, and https://beatscript.app/boxes/radio/, the radio on
+the shelf of [music boxes](https://beatscript.app/boxes/), which can be installed as an app. At the top is the box, an owl with the everyday
+controls: the beak starts it and then goes to the next track (held, it locks the genre), the left eye is the genre, the right eye the tempo,
+and the moon is the power. The player under it has all of them and the rest.
+
 beatscript.app/radio is a player for a station. It plays track N, the segue after it, track N+1, and on, each from the
 station's answer for that position (the page's wasm `beatscript_station` gives the same answer as `POST /api/station`). Its knobs are
 the station's knobs: a turn is a retune, so the next track is the new station's at the same position, and a lock holds a knob

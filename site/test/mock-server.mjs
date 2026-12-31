@@ -455,7 +455,9 @@ async function route(req, res) {
   if (p === '/__gets') return send(res, 200, programGets);
 
   // static
-  let file = path.join(WEB, p === '/' ? 'index.html' : p);
+  // as beatscript-serve: the shelf and its boxes go to the slash, and the radio's box is the radio's page
+  if (/^\/boxes(\/[a-z]+)?$/.test(p)) { res.writeHead(307, { Location: `${p}/${url.search}` }); return res.end(); }
+  let file = path.join(WEB, p === '/' ? 'index.html' : p === '/boxes/radio/' ? 'radio' : p);
   if (!file.startsWith(WEB)) return err(res, 403, 'forbidden', 'no');
   if (p.startsWith('/examples/')) file = path.join(EXAMPLES, p.slice('/examples/'.length));
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');

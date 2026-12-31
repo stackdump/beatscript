@@ -1004,7 +1004,9 @@ async fn dispatch(State(app): State<AppState>, req: Request) -> Response<Body> {
 
 /// The redirects Go's ServeMux makes before any handler runs: a path that is not clean (`//x`, `/a/../b`, `/./x`) goes
 /// to its clean form, and a subtree root asked without its slash (`/docs`) to the slash (`/docs/{$}`); 307, the query
-/// kept, the body `http.Redirect` writes. `/c` and `/card` are Go's subtrees and go to -fallback with the rest.
+/// kept, the body `http.Redirect` writes. `/c` and `/card` are Go's subtrees and go to -fallback with the rest. The music
+/// boxes go to the slash too (`/boxes`, `/boxes/acid`: site/BOXES.md): the folder is the scope of a box's service worker and
+/// installed app, and the address without the slash is outside it.
 fn mux_redirect(method: &Method, raw: &str, query: Option<&str>) -> Option<Response<Body>> {
     let mut clean = site::clean(raw);
     if raw.ends_with('/') && clean != "/" {
@@ -1014,6 +1016,8 @@ fn mux_redirect(method: &Method, raw: &str, query: Option<&str>) -> Option<Respo
         clean
     } else if raw == "/docs" {
         "/docs/".to_string()
+    } else if raw == "/boxes" || raw.strip_prefix("/boxes/").is_some_and(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_lowercase())) {
+        format!("{raw}/")
     } else {
         return None;
     };

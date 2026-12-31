@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tropical forever</title>
+<meta name="description" content="A coconut drink on a beach bar at dusk that plays endless tropical house. The music is made on your device.">
+<link rel="canonical" href="https://beatscript.app/boxes/tropical/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BeatScript">
+<meta property="og:url" content="https://beatscript.app/boxes/tropical/">
+<meta property="og:title" content="Tropical forever">
+<meta property="og:description" content="A coconut drink on a beach bar at dusk that plays endless tropical house. The music is made on your device.">
+<meta property="og:image" content="https://beatscript.app/boxes/tropical/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The words tropical forever beside a coconut drink on a beach bar at sunset, with fruit slices for knobs, a red flower for a button and a paper umbrella.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tropical forever">
+<meta name="twitter:description" content="A coconut drink on a beach bar at dusk that plays endless tropical house. The music is made on your device.">
+<meta name="twitter:image" content="https://beatscript.app/boxes/tropical/og.png">
+<meta name="twitter:image:alt" content="The words tropical forever beside a coconut drink on a beach bar at sunset, with fruit slices for knobs, a red flower for a button and a paper umbrella.">
+<meta name="theme-color" content="#2f2058">
+<link rel="manifest" href="/boxes/tropical/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/boxes/tropical/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/boxes/tropical/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tropical">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="/boxes/tropical/box.css">
+<link rel="stylesheet" href="/boxes/shell/shell.css">
+</head>
+<body>
+<!-- the scene: sky, sun, sea, sand, palms and the bar, each its own layer so that moving one paints nothing -->
+<div id="scene" aria-hidden="true">
+ <div class="sky" id="cool"></div><div class="sky" id="hot"></div><svg id="stars" preserveAspectRatio="none"></svg>
+ <div id="sunbox"><div id="glow"></div><div id="disc"></div></div>
+ <div class="sea"><svg id="waves" viewBox="0 0 100 100"></svg></div><svg id="glit" viewBox="0 0 100 100"></svg>
+ <div class="sand"><svg viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="M0 40Q180 6 420 30T1000 18V130H0Z" fill="#e79a86" opacity=".55"/><path d="M0 50Q180 16 420 40T1000 28V130H0Z" fill="#7d4668"/><path d="M0 74Q260 44 520 66T1000 52V130H0Z" fill="#65375c"/></svg></div>
+ <svg class="palm" id="pl" viewBox="0 0 100 100"></svg><svg class="palm" id="pr" viewBox="0 0 100 100"></svg>
+ <div class="bar"><svg viewBox="0 0 1000 740" preserveAspectRatio="none" id="grain"></svg></div>
+ <div class="night"></div>
+</div>
+<svg id="box" viewBox="0 0 680 668" role="group" aria-label="Tropical house machine">
+ <defs>
+  <linearGradient id="husk" x1="0" y1=".2" x2="1" y2=".75"><stop offset="0" stop-color="#c98247"/><stop offset=".22" stop-color="#96572f"/><stop offset=".6" stop-color="#693822"/><stop offset="1" stop-color="#3c1c22"/></linearGradient>
+  <linearGradient id="flesh" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#fff9e6"/><stop offset=".55" stop-color="#ffeed6"/><stop offset="1" stop-color="#d9b6bd"/></linearGradient>
+  <linearGradient id="well" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b98f9b"/><stop offset="1" stop-color="#f7dfc9"/></linearGradient>
+  <linearGradient id="drink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6fbe6"/><stop offset=".45" stop-color="#7fe3d3"/><stop offset="1" stop-color="#35a9b0"/></linearGradient>
+  <linearGradient id="socket" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#230d12"/><stop offset="1" stop-color="#4a231b"/></linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdf9a"/><stop offset=".5" stop-color="#cf9040"/><stop offset="1" stop-color="#7a4520"/></linearGradient>
+  <radialGradient id="cherry" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#ff7d78"/><stop offset=".45" stop-color="#e5263f"/><stop offset="1" stop-color="#97102f"/></radialGradient>
+  <radialGradient id="shine" cx=".32" cy=".26" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3b0f2a" stop-opacity=".42"/></radialGradient>
+  <radialGradient id="light"><stop offset="0" stop-color="#ffd77a" stop-opacity=".9"/><stop offset=".35" stop-color="#ffac4a" stop-opacity=".4"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>
+  <linearGradient id="paper" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#4a1048" stop-opacity=".3"/></linearGradient>
+  <linearGradient id="folds"><stop offset="0" stop-color="#6b1140" stop-opacity=".1"/><stop offset="1" stop-color="#6b1140" stop-opacity=".2"/></linearGradient>
+  <clipPath id="cup"><path d="M28 222C28 474 92 638 340 638C588 638 652 474 652 222Z"/></clipPath>
+ </defs>
+ <!-- the string of lights: one bulb a step -->
+ <path id="wire" d="M-2400 -210Q-900 -10 0 14Q340 66 680 14Q1580 -10 3080 -210" fill="none" stroke="#1d1030" stroke-width="4"/>
+ <g id="leds"></g>
+ <!-- the drink's shadow on the bar, and the rope ring it stands in -->
+ <ellipse cx="400" cy="640" rx="250" ry="20" fill="#1c0c1c" opacity=".5"/>
+ <ellipse cx="340" cy="634" rx="132" ry="20" fill="#5c3a24"/><ellipse cx="340" cy="631" rx="130" ry="17" fill="none" stroke="#d9a766" stroke-width="9"/><path id="rope" d="" stroke="#7c4e2a" stroke-width="3" fill="none"/>
+ <!-- the back of the cup: rim, white flesh, the drink -->
+ <ellipse cx="340" cy="222" rx="312" ry="64" fill="#6d3d25"/>
+ <ellipse cx="340" cy="222" rx="303" ry="58" fill="url(#flesh)"/><ellipse cx="340" cy="226" rx="256" ry="42" fill="url(#well)"/>
+ <ellipse cx="340" cy="230" rx="247" ry="35" fill="url(#drink)"/>
+ <path d="M108 222A247 35 0 0 1 300 196" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/>
+ <g id="ripple" fill="none" stroke="#fff"><ellipse cx="330" cy="230" rx="228" ry="31" stroke-width="4" stroke-opacity=".8"/><ellipse cx="330" cy="230" rx="160" ry="23" stroke-width="3" stroke-opacity=".6"/></g>
+ <g id="ice"></g>
+ <ellipse class="dusk" cx="340" cy="222" rx="312" ry="64"/>
+ <!-- the paper umbrella, drawn by parasol: always open, with a twirl at the drop. It stands in the drink and hides a few bulbs -->
+ <g id="brolly" fill="none" stroke-linecap="round"><path d="M490 119L455 241" stroke="#5b2f1d" stroke-width="9"/><path d="M490 119L455 241" stroke="#e0a95f" stroke-width="5.400"/><g id="canopy" transform="translate(490 119) rotate(16)"></g></g>
+ <!-- the front of the coconut -->
+ <path d="M28 222C28 474 92 638 340 638C588 638 652 474 652 222A312 64 0 0 1 28 222Z" fill="url(#husk)"/>
+ <g clip-path="url(#cup)" id="fibre"></g>
+ <path id="fuzz" d="" fill="none" stroke="#a9693a" stroke-width="2.500" stroke-linecap="round"/>
+ <path d="M31 232C36 470 98 630 320 635" fill="none" stroke="#ffb866" stroke-opacity=".9" stroke-width="5" stroke-linecap="round"/>
+ <path d="M649 236C642 420 606 540 520 598" fill="none" stroke="#b0689a" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
+ <path d="M37 222A303 58 0 0 0 643 222L652 222A312 64 0 0 1 28 222Z" fill="#8f5530"/><path d="M34 226A306 61 0 0 0 420 281" fill="none" stroke="#ffc987" stroke-width="4" stroke-linecap="round"/>
+ <path class="dusk" d="M28 222C28 474 92 638 340 638C588 638 652 474 652 222A312 64 0 0 1 28 222Z"/>
+ <g id="sockets"></g>
+ <!-- knobs -->
+ <g class="k" id="sun" role="slider" tabindex="0" aria-label="Sun: brightness" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="tide" role="slider" tabindex="0" aria-label="Tide: pump and echo" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="100" aria-valuemax="115"></g>
+ <g class="k" id="pluck" role="slider" tabindex="0" aria-label="Pluck: how many marimba notes" aria-valuemin="0" aria-valuemax="100"></g>
+ <text x="136" y="500" font-size="27" text-anchor="middle">sun</text><text x="340" y="520" font-size="27" text-anchor="middle">tide</text>
+ <text x="222" y="598" font-size="25" text-anchor="middle">pace</text><text x="458" y="598" font-size="25" text-anchor="middle">pluck</text>
+ <text x="340" y="570" font-size="30" font-weight="800" text-anchor="middle" class="name">tropical</text>
+ <!-- the flower is the button -->
+ <g id="btn" class="b" role="button" tabindex="0" aria-label="Start the music" data-next="New song. Hold to stay on these eight bars.">
+  <circle cx="524" cy="378" r="66" fill="transparent"/><g id="petals" transform="translate(524 378)"></g>
+  <circle cx="524" cy="386" r="41" fill="#3b0c1e"/><circle id="ring" class="f" cx="524" cy="378" r="40" fill="#5e0f2a" stroke-width="6"/>
+  <g id="cap"><circle cx="524" cy="377" r="33" fill="url(#cherry)"/><path d="M505 369a22 22 0 0 1 17 -14" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="6" stroke-linecap="round"/></g>
+ </g>
+ <text x="546" y="468" font-size="25" text-anchor="middle">new song</text>
+ <g id="drops" pointer-events="none"></g>
+ <!-- power: the lantern on the bar -->
+ <circle id="halo" cx="58" cy="594" r="190" fill="url(#light)" pointer-events="none"/>
+ <g id="sw" class="b" role="switch" tabindex="0" aria-checked="false" aria-label="Power">
+  <rect class="f" x="3" y="498" width="110" height="166" rx="20" fill="transparent"/>
+  <ellipse cx="70" cy="657" rx="58" ry="8" fill="#1c0c1c" opacity=".5"/>
+  <path d="M26 548C26 494 90 494 90 548" fill="none" stroke="#5b341c" stroke-width="8"/><path d="M26 548C26 494 90 494 90 548" fill="none" stroke="#d29a4c" stroke-width="4"/>
+  <path id="pane" d="M28 552C14 586 14 606 26 636H90C102 606 102 586 88 552Z"/><circle id="core" cx="58" cy="598" r="40" fill="url(#light)"/>
+  <path id="flame" d="M58 568C72 588 76 600 72 612C68 624 48 624 44 612C40 600 48 590 58 568Z"/>
+  <path d="M34 560C24 586 24 604 32 626" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"/>
+  <path d="M42 552C34 584 34 606 42 636M74 552C82 584 82 606 74 636" fill="none" stroke="#5b341c" stroke-width="3"/>
+  <path d="M20 552Q30 530 48 528V522H68V528Q86 530 96 552Z" fill="url(#brass)" stroke="#5b341c" stroke-width="2.500" stroke-linejoin="round"/>
+  <path d="M18 636H98L104 660H12Z" fill="url(#brass)" stroke="#5b341c" stroke-width="2.500" stroke-linejoin="round"/><path d="M53 644a7 7 0 1 0 10 0M58 641v7" fill="none" stroke="#3b1a18" stroke-width="3" stroke-linecap="round"/>
+ </g>
+</svg>
+<p id="note" class="sh-note" role="status"></p>
+<p id="heard" class="sr" role="status"></p>
+<noscript><p class="sh-note">This box needs JavaScript: the music is made in your browser.</p></noscript>
+<button type="button" id="help" class="sh-help" aria-label="Help: how this box works" aria-haspopup="dialog">?</button>
+<dialog id="panel" class="sh-panel" aria-labelledby="panel-name">
+<button type="button" id="panel-x" aria-label="Close">×</button>
+<h2 id="panel-name">Tropical forever</h2>
+<p id="now" class="now">Not playing.</p>
+<h3>Start</h3>
+<p>Press the red flower. The music is made on your device.</p>
+<p>The lantern turns the box on and off. The paper umbrella twirls at the drop.</p>
+<h3>New song, and hold to keep</h3>
+<p>Press the red flower again for a new song. Hold it to stay on the eight bars you hear, and hold it again to drift on.</p>
+<h3>Knobs</h3>
+<p>Drag up or down, or use the arrow keys.</p>
+<dl>
+<dt>sun</dt><dd>How bright the music is.</dd>
+<dt>tide</dt><dd>How much it pumps, and the echo.</dd>
+<dt>pace</dt><dd>The tempo, 100 to 115 beats a minute.</dd>
+<dt>pluck</dt><dd>How many marimba notes there are.</dd>
+</dl>
+<nav class="links" aria-label="Elsewhere"><a href="/boxes/">All the boxes</a><a href="/">BeatScript</a><a href="https://github.com/stackdump/beatscript/tree/main/site/web/boxes">Source</a></nav>
+<p class="small">Code MIT, artwork CC0.</p>
+</dialog>
+<script src="/boxes/shell/shell.js"></script>
+<script src="/boxes/tropical/box.js"></script>
+</body>
+</html>
