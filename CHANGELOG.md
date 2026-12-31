@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+### Two small fixes to the music boxes (2026-12-31)
+- **Tropical's card reads at phone size**: its words stand lower, so the small line is on the dark water and not on the sunset.
+- Acid's power switch no longer slides for people who ask for reduced motion.
+
 ### What a new listener meets is on the latest generator (2026-12-31)
 - **"Insert as reference" writes the version the Generate panel previewed** (`gen@8` today). It wrote `gen@2`, another track, in which the
   section it named might not exist. The language service's completions, the hints in error messages and every call to copy out of the docs,

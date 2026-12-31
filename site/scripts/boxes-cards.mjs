@@ -34,7 +34,7 @@ const CARDS = {
     colours: 256,
   },
   tropical: {
-    css: 'body{display:block;padding:0;height:630px;min-height:0;overflow:hidden}#box#box{position:absolute;right:20px;top:14px;width:600px;min-width:0}#scene{--h:372!important;--sx:-76!important;--lx:-668!important;--ly:16!important;--rx:640!important;--ry:-10!important}#wire{stroke-width:5}#say{position:absolute;left:56px;top:92px;color:#fff3dc;font-size:100px;text-shadow:0 3px 0 #3a1540,0 0 26px #3a154088}#say small{font-size:34px;margin-top:22px}',
+    css: 'body{display:block;padding:0;height:630px;min-height:0;overflow:hidden}#box#box{position:absolute;right:20px;top:14px;width:600px;min-width:0}#scene{--h:372!important;--sx:-76!important;--lx:-668!important;--ly:16!important;--rx:640!important;--ry:-10!important}#wire{stroke-width:5}#say{position:absolute;left:62px;top:158px;color:#fff3dc;font-size:104px;text-shadow:0 3px 0 #3a1540,0 0 24px #3a1540}#say small{font-size:35px;margin-top:30px;text-shadow:0 2px 0 #3a1540,0 0 14px #3a1540}',
     js: `document.getElementById('sw').setAttribute('aria-checked','true');place();${live('on,,n,ac,,n,on,,n,,ac,n,,on,n,')}${say('tropical<br>forever<small>endless tropical house,<br>made on your device</small>')}`,
     colours: 256,
   },
