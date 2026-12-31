@@ -126,6 +126,7 @@ export class App {
     this.heroWanted = heroShows({ pathname: location.pathname, search: location.search, hash: location.hash, codeSeen: prefGet('codeSeen'), record: this.record, stage: this.stage });
     this.hero = null;
     this.wasmReady = null; // loadWasm's promise: the landing's Play waits for it when pressed before the module is here
+    this.opening = null; // while the page opens what it was asked for (the module, then the link's program): playWhenOpen
   }
 
   // ---- boot --------------------------------------------------------------------------------------------
@@ -176,8 +177,8 @@ export class App {
     this.wasmReady = this.loadWasm();
     const boot = [this.wasmReady, this.loadInfo()];
     if (!this.record) boot.push(this.loadAuth());
-    await Promise.all(boot);
-    await this.loadInitial();
+    this.opening = Promise.all(boot).then(() => this.loadInitial()).finally(() => { this.opening = null; });
+    await this.opening;
     if (this.blocks) await this.blocks.init();
     if (!this.manual) this.loop();
     await install(this);
@@ -307,6 +308,27 @@ export class App {
     if (this.isPlaying() || this.isStarting()) return this.stop();
     // "Still listening? Press play to continue": a paused queue goes on with its next item
     if (this.upNext.pausedReason && this.upNext.wants()) return this.upNext.resume();
+    if (this.opening && !this.record && this.editor.text === STARTER) return this.playWhenOpen(trigger);
+    return this.play(trigger);
+  }
+
+  /**
+   * Play pressed while the starter still stands in for what the page opens (a shared link's program, the curated track): that is
+   * played once it is here, never the starter (a link pressed at once played the starter under the link's name, and before the
+   * module was here nothing at all: 2026-12-31). A second press, or a stop, lets go; a link that was refused plays nothing.
+   */
+  async playWhenOpen(trigger) {
+    const seq = ++this.playSeq;
+    this._playNext = seq; // starting already (isStarting): the button says Stop from the press
+    this.ensureAudio(); // in the press itself: a browser lets sound start only from one
+    this.updateTransport();
+    try {
+      await this.opening;
+    } finally {
+      if (this._playNext === seq) this._playNext = null;
+      this.updateTransport();
+    }
+    if (seq !== this.playSeq || this.editor.text === STARTER) return;
     return this.play(trigger);
   }
 
