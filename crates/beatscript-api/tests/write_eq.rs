@@ -110,6 +110,11 @@ fn every_example_takes_it_and_keeps_every_other_byte() {
         match write_eq(&src, [3.0, -1.5, 2.0]) {
             Ok(r) => {
                 n += 1;
+                // (the bossa box sets bands of its own, and by a knob: they are moved, and their lines say the sum)
+                if f.ends_with("box-bossa.beatscript") {
+                    assert_eq!(new_lines(&src, &r.text), ["master: low 3db", "master: high 0.5db", "master: mid -1.5db"]);
+                    continue;
+                }
                 assert_eq!(new_lines(&src, &r.text), ["master: low 3db", "master: mid -1.5db", "master: high 2db"], "{}", f.display());
                 let without: String = r.text.split_inclusive('\n').filter(|l| !["master: low 3db", "master: mid -1.5db", "master: high 2db"].contains(&l.trim_end())).collect();
                 assert_eq!(without, src, "{}", f.display());
