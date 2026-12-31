@@ -623,8 +623,8 @@ hihat x*8?              a bare ? is ?0.5
 | call | does |
 |---|---|
 | `e(k, n)` / `e(k, n, rot)` / `euclid(...)` | `k` hits over `n` steps (Bjorklund, as `djrust::gen::euclidean`), rotated by `rot`. As a term it fills one slot (`kick x e(3,8)`: the second half). `0 <= k <= n <= 64` ("Euclidean rhythms and polymeter"). |
-| `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a one-bar Markov melody in the scale of `key` (default: the program's or section's). `density` 0..1. Same seed, same notes (default: from the part's text). |
-| `jam(pool, density, seed)` | a drawn line that keeps changing: a few steps every 4 bars, all of it every 32 |
+| `markov(key, density)` / `markov(density)` / `markov(key, density, seed)` | a one-bar Markov melody in the scale of `key` (default: the program's or section's). `density` 0..1. |
+| `jam(pool, density, seed)` | a drawn line; it changes every 4 bars |
 | `arp(chord, mode, n)` | the chord's notes one at a time over `n` steps (default 8) in `up`, `down` or `updown`. Either takes `shift=n`: its notes `n` key degrees up (-21..21; `up n` writes it). |
 | `arp(chord, mode[, n], on=RING)` | a note a hit of the ring `RING` (`on=e(3,8)`): notes and rhythm come round at their own lengths. |
 | `against(p, q, ...)` | rings over one slot, a count of hits or a pattern each, played where they fall: `against(3, 4)`. |
@@ -642,8 +642,8 @@ hihat x*8?              a bare ? is ?0.5
 | `len=3` | 1..16 | note length in steps (drums 1, tonal 2). |
 | `inst=sub-bass` | a name | the instrument (drums: `kit=`). |
 | `seed=7` | a whole number | the seed of the part's generators (and of its chance terms, unless they say their own). |
-| `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `acid-bass` `^` slides unasked (60 ms) and `decay=` is its filter sweep. |
-| `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: filter floor, resonance, strike depth (100 is 6 octaves), accent `!` amount, drive, shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100; another voice ignores them (a warning). |
+| `glide=70` `decay=900` `pitch-drop=7` | ms, ms, semitones | tonal: `^` bends into the next note; each note's tail; starts 7 semitones high. On `acid-bass` `^` slides unasked, `decay=` is its sweep. |
+| `cutoff=400` `res=80` `env=60` `accent=90` `drive=20` `tone=30` | Hz 20..12000, then 0..100 each | tonal, the acid voice's knobs: filter floor, resonance, strike depth (100 is 6 octaves), accent `!` amount, drive, shape (0 a sine, 100 the saw). Defaults 300, 72, 45, 80, 0, 100. |
 | `bright=70` `structure=40` `mix=10` `exciter=impulse` | 0..100, `noise`/`impulse` | the resonator voice's knobs; `decay=` is its ring (else `len=` scales it). |
 | `gain=+6db` | dB -24..24 | the part's level on top of `vel=`. |
 | `swing=0.2` | 0..1 | the part's own swing, on top of the program's. |

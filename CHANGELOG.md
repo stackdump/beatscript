@@ -22,6 +22,7 @@
 - **A track with a tilt and no other master line sounds different**: its level moves toward -14 LUFS, by up to 6 dB, and its low end is mono.
   Texts and CIDs do not change. `master: tilt dark` with `master: auto off` is what it was.
 - Renders are `r10`: every cached render is made again when it is next asked for.
+
 ### Boxes: a program with knobs that never ends (2026-12-31)
 - **`knob cutoff = 460 in 90..3400 exp`** declares a number the program can be turned by, and `cutoff=cutoff`, `tempo 126 + song % 15` or
   `when song % 4 == 0` use it by name. Turning a knob is changing that number in the text: the program at its current settings is always a

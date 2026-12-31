@@ -8,21 +8,24 @@ The whole acid box, `examples/beatscript/box-acid.beatscript`:
 
 ```text
 #! beatscript 2
-# The acid box: two knobs, a song number, and no end.
+# The acid box: two knobs, a song number, and no end. keep: 0 wanders, N holds the line's Nth phrase of 4 bars.
 knob cutoff = 462 in 90..3420 exp
 knob res = 83 in 42..93
 knob song = 7 in 0..99999
 knob lap = 0 in 0..9999
+knob keep = 0 in 0..160000
 tempo 126 + song % 15
 key gm
 
 let hats = [[~ ~ open ~]*4, [x. x x x]*4]
 let roll = [~ [x. x. x. x.] [x. x. x x] [x x x! x!]]
 
-# the 303: a drawn line in one of four scales, on a saw two songs in three, else a square
+# the 303: an endless drawn line in one of four scales, on a saw two songs in three, else a square; or one phrase of it, kept
 def line(scale, notes) {
-  deck B: bass transpose(jam($notes, 0.74, song * 10000 + lap, 64), song % 9) oct=1 inst=acid-bass cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 != 2
-  deck B: bass transpose(jam($notes, 0.74, song * 10000 + lap, 64), song % 9) oct=1 inst=acid-square cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 == 2
+  deck B: bass transpose(jam($notes, 0.74, song, 64, lap * 64), song % 9) oct=1 inst=acid-bass cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 != 2 and keep == 0
+  deck B: bass transpose(jam($notes, 0.74, song, 64, lap * 64), song % 9) oct=1 inst=acid-square cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 == 2 and keep == 0
+  deck B: bass transpose(jam($notes, 0.74, song, 4, keep * 4 - 4), song % 9) oct=1 inst=acid-bass cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 != 2 and keep > 0
+  deck B: bass transpose(jam($notes, 0.74, song, 4, keep * 4 - 4), song % 9) oct=1 inst=acid-square cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 == 2 and keep > 0
 }
 
 # eight bars of drums: in the last the kick may drop out and a snare may roll; a loud eight opens on a crash
@@ -61,7 +64,7 @@ A `let` of one number that says how far it may go, and that the canonical text k
 * **Turning a knob is changing that number.** There is no other state: the program with the knob at 900 is the text with `= 900`, with
   its own CID, and it can be checked, saved, linked and rendered like any program.
 * **Where a name may stand:** wherever a number may be arithmetic. `cutoff=cutoff`, `tempo 126 + song % 15`, `when song % 4 == 0`,
-  `jam(p, 0.74, song * 10000 + lap)`. Where the grammar takes only a written number (a repeat's count, a section's bars) it is an
+  `jam(p, 0.74, song, 64, lap * 64)`. Where the grammar takes only a written number (a repeat's count, a section's bars) it is an
   error that says so. What a knob drives is what the text says it drives.
 * **When it is heard.** A turn is an edit, so it lands on the next bar line, as every edit does. What the engine can move inside a
   bar it moves at once (the acid voice's `cutoff=`, `res=`, `env=`), and the bar line then changes nothing.
@@ -91,6 +94,12 @@ next. With `len=1` the gate falls before the next step, and only a `^` runs on.
 ramp or an lfo as any `do` line. It stays until another line sets it. `do acid deck=B cutoff=900 res=80` turns the voice's own knobs for
 the notes from there on; in a box write the knob in the part instead, so the text says what is heard.
 
+## `jam(pool, density, seed, bars, from)`
+
+A line of sixteenths drawn from `pool`, with accents, slides and octaves. A few steps are redrawn every 4 bars and all of it every 32. The
+line has no end; `bars` (default 32) is how much of it is written out and `from` (default 0) the bar of it to start at. So a lap that starts
+at `lap * 64` goes on where the last one stopped, and `jam(p, 0.74, song, 4, keep * 4 - 4)` holds one phrase of it for as long as wanted.
+
 ## `open` and `crash`
 
 Two more words for a drum step, beside `x`: the open hat and a crash cymbal, with the marks a hit takes (`open!`, `crash.`). They are
@@ -108,3 +117,10 @@ its own; another plays its open hat there and `check` warns. A `let open` or `le
 | 5 | nothing over the 303 but drums | generated acid adds a pad, a lead, reverb and `drive 0.4` on the master | written, not generated |
 | 6 | never stops, never repeats | `loop` repeats exactly | `next` |
 | 7 | dotted-eighth echo on the 303 | `do trick on kind=delay` | nothing new |
+
+## The face
+
+`examples/boxes/acid/` is a page for this program: two dials, a red button and sixteen lights, on the editor's own engine. It holds no
+state but the program's text. The dials edit `cutoff` and `res`, a tap edits `song`, a hold edits `keep`, and "Open this in BeatScript"
+is a link that carries the text. `node examples/boxes/acid/build.mjs WASM_DIR OUT_DIR` writes it as a folder that plays with no internet
+once it has been opened.

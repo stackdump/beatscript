@@ -21,7 +21,7 @@
     }
   },
   "sources": {
-    "generated/beatscript.ttl": "7172fcad3afe2cd8f767fb05e85be81ae97810bbce226d92ad57b1709e391a34",
+    "generated/beatscript.ttl": "283227a34867f97d9ad4fd04b58d3d189c032d6bf1ea44731a28558e861d97e1",
     "ns/beatscript.ttl": "f6bbe93118ee3681683338c42d54e5541816a7823ec46a4397a401cd9cb50ea3",
     "ns/concepts.ttl": "fa588bb5017d3a19200ba5f83955fa7b98e4eb91058bd1912eb5089f704e33a0",
     "ns/conventions.ttl": "2e2c9737baedb1c6a04ac835316b84a07f976db1501bbb9c05d243e2499d674e",
@@ -33,21 +33,21 @@
     "ns/structures.ttl": "53599a2c8a3c136bde78cd8a3e999e3de2498ffb8ef86ad286375072b450205c",
     "ns/vocabulary.ttl": "fd962ddcc95b270dc5cc8b8f70e69188db65a45c217a0be87a1a593fa6c9b1d1"
   },
-  "pack_content_sha256": "4eebf778a1b7a4eea6a21877501a9484940963ca6298bc974f9f7bcaa0e62cbd",
+  "pack_content_sha256": "a3521c78a459c1ddb6ae35f6b120ae3589ecfc63895474797ae649d0ae76c80a",
   "pack_tool_version": "beatscript-serve-ontology-fork/1",
-  "pack_triples": 24094,
+  "pack_triples": 24186,
   "license": "CC0-1.0",
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
   "certificate_scope": "RDFS and OWL 2 RL schema rules only (rdfs2, rdfs3, rdfs5, rdfs7, rdfs9, rdfs11, eq-sym, prp-inv1, prp-inv2, prp-symp, prp-trp, scm-dom1, scm-dom2, scm-eqc1, scm-eqp1, scm-rng1, scm-rng2); other OWL axioms are not covered",
   "files": {
-    "cert/asserted.sha256": "2eb23663f10b62aca35b6fec8d5fc0d45722cdf1f753400e26c72b29ad053c57",
-    "cert/asserted.tsv": "e11a0f954c32934884e23195e1e87856a7dacfca409cc820cf9f2e50f673d510",
-    "cert/derivations.tsv": "20babce5bcd4701d8cf8a8c8da354baeb2634dfb15a3e75ed9614e514622a8d6",
+    "cert/asserted.sha256": "5cb9f43addee7e8d48cae243388e78511cfd954da506b3a71bfbab84bb5f180e",
+    "cert/asserted.tsv": "5bbcfa9f114066d1928879d602c824416e58d46909e30694b49a0f8f7336ed12",
+    "cert/derivations.tsv": "06b632cdbc506f638fdd7499ceba6cf9bb5dc705f22ef4e070d4f8620468ba66",
     "cert/scope.tsv": "2464cd751287051b9afdf7bb23ba05e2177452247a6e29fa155092434f487946",
-    "ns.jsonld": "2a849d9b6b57b5ca13de69f67290150f3b3446edfe78647655e4f3ae87265aab",
-    "ns.nt": "11ac2777d36e9ec83dfc45baf29830f006cdd64ba6c2b3059d8322233cf017a5",
-    "ns.rdf": "1141a5a80027c8c812872d0c54ee134dfe6802ee1f421334b2d65de98022fabf",
-    "ns.ttl": "a1297fbc79d6ffbc2c5a6635ac343f509b31b8609687352cee94f67cd29486d9",
-    "pack.json": "e0cdde76759b08041476a96a76e5305521f38b8ba7c70a6d53168c8d706f0da5"
+    "ns.jsonld": "d111619147d3ba8881327586ea61635b4380ba0cda0c0f196bee28bf1d24eede",
+    "ns.nt": "3b14d6c71d6239e088eed09af53ee8a4d6547d92cc0cdfd04a1f862a386d0660",
+    "ns.rdf": "78e7efcb1ef5b7275563ced676ced0567776b434bf1f2007043c864f590ce4ff",
+    "ns.ttl": "38c67247f72aca8984594e8d31892c2ebd091f8b612ffe4e2afee64e5e2c3388",
+    "pack.json": "d96ced61d4bb2a5dc9b4548e968bc93069991ab4b04ec3a44e1c1874386d9305"
   }
 }

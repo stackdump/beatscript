@@ -358,6 +358,12 @@ fn groups() -> Vec<Group> {
         (format!("evolve {n}"), evolve(&rule))
     }).collect());
 
+    // a knob turned is another number in the program
+    let knob = |n: u32| prog(&["deck B: bass [a1 a1! c2 e2] inst=acid-bass cutoff=bite res=70"], 2).replacen("tempo", &format!("knob bite = {n} in 100..4000 exp\ntempo"), 1);
+    add(knob(200), vec![("statement knob".into(), knob(3000))]);
+    let swept = |l: &str| prog(&["deck B: bass [a1 a1! c2 e2] inst=acid-bass cutoff=400 res=70", l], 2);
+    add(swept(""), vec![("control acid (sweep)".into(), swept("do acid deck=B sweep=2")), ("control acid (cutoff)".into(), swept("do acid deck=B cutoff=3000"))]);
+
     // the sung line, and each voice for it
     let sing = |l: &str| prog(&["deck A: kick x ~ x ~", "deck B: melody [a4 c5 e5 c5]", l], 2);
     let words = "deck B: sing \"lamps in the harbor\" on melody";
@@ -401,6 +407,7 @@ const NO_CASE: &[(&str, &str)] = &[
     ("statement wire", "joins two defs' ports: written out before anything plays"),
     ("statement assert", "a statement about the program: it is checked, not played"),
     ("statement loop", "the song has no end: a render is as long as it is asked for"),
+    ("statement next", "what comes after the last bar: a render is one lap (beatscript-api tests/run.rs)"),
     ("statement cue", "a place in a sample, the DJ tier's (`needs: booth`)"),
     ("statement row", "a sample's place, the booth's (`needs: booth`)"),
     ("statement sample", "a sound file on the host"),

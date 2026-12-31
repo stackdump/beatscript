@@ -28,6 +28,10 @@ pub enum PieceKind {
     End,
     /// `loop`
     Loop,
+    /// `knob`
+    Knob,
+    /// `next`
+    Next,
     /// `headed`
     DeckLine,
     /// `control`
@@ -87,7 +91,7 @@ pub enum PieceKind {
 }
 
 impl PieceKind {
-    pub const ALL: &'static [PieceKind] = &[PieceKind::Field, PieceKind::Raw, PieceKind::Comment, PieceKind::Header, PieceKind::Setting, PieceKind::Let, PieceKind::Def, PieceKind::Section, PieceKind::Arrange, PieceKind::End, PieceKind::Loop, PieceKind::DeckLine, PieceKind::Control, PieceKind::Invoke, PieceKind::Part, PieceKind::Pattern, PieceKind::Call, PieceKind::Cycle, PieceKind::Group, PieceKind::Param, PieceKind::RawValue, PieceKind::Repeat, PieceKind::Evolve, PieceKind::Rule, PieceKind::Op, PieceKind::Assert, PieceKind::Wire, PieceKind::Use, PieceKind::Launch, PieceKind::Start, PieceKind::Emit, PieceKind::Combine, PieceKind::MixItem, PieceKind::MixLine, PieceKind::Station, PieceKind::Item, PieceKind::ArrangeBlock, PieceKind::ArrLine, PieceKind::Mutation];
+    pub const ALL: &'static [PieceKind] = &[PieceKind::Field, PieceKind::Raw, PieceKind::Comment, PieceKind::Header, PieceKind::Setting, PieceKind::Let, PieceKind::Def, PieceKind::Section, PieceKind::Arrange, PieceKind::End, PieceKind::Loop, PieceKind::Knob, PieceKind::Next, PieceKind::DeckLine, PieceKind::Control, PieceKind::Invoke, PieceKind::Part, PieceKind::Pattern, PieceKind::Call, PieceKind::Cycle, PieceKind::Group, PieceKind::Param, PieceKind::RawValue, PieceKind::Repeat, PieceKind::Evolve, PieceKind::Rule, PieceKind::Op, PieceKind::Assert, PieceKind::Wire, PieceKind::Use, PieceKind::Launch, PieceKind::Start, PieceKind::Emit, PieceKind::Combine, PieceKind::MixItem, PieceKind::MixLine, PieceKind::Station, PieceKind::Item, PieceKind::ArrangeBlock, PieceKind::ArrLine, PieceKind::Mutation];
     /// The nonterminal its pieces stand for (what a slot must derive to take one).
     pub fn nonterminal(self) -> &'static str {
         match self {
@@ -102,6 +106,8 @@ impl PieceKind {
             PieceKind::Arrange => "arrange",
             PieceKind::End => "end",
             PieceKind::Loop => "loop",
+            PieceKind::Knob => "knob",
+            PieceKind::Next => "next",
             PieceKind::DeckLine => "headed",
             PieceKind::Control => "headed",
             PieceKind::Invoke => "headed",
@@ -145,6 +151,8 @@ impl PieceKind {
             PieceKind::Arrange => Category::Structure,
             PieceKind::End => Category::Structure,
             PieceKind::Loop => Category::Structure,
+            PieceKind::Knob => Category::Settings,
+            PieceKind::Next => Category::Structure,
             PieceKind::DeckLine => Category::Deck,
             PieceKind::Control => Category::Control,
             PieceKind::Invoke => Category::Structure,
@@ -177,7 +185,7 @@ impl PieceKind {
     }
     /// A statement stacks vertically (top notch, bottom tab); any other piece plugs into a slot.
     pub fn is_statement(self) -> bool {
-        matches!(self, PieceKind::Raw | PieceKind::Comment | PieceKind::Setting | PieceKind::Let | PieceKind::Def | PieceKind::Section | PieceKind::Arrange | PieceKind::End | PieceKind::Loop | PieceKind::DeckLine | PieceKind::Control | PieceKind::Invoke | PieceKind::Repeat | PieceKind::Evolve | PieceKind::Rule | PieceKind::Assert | PieceKind::Wire | PieceKind::Use | PieceKind::Launch | PieceKind::Start | PieceKind::Emit | PieceKind::MixLine | PieceKind::Station | PieceKind::Item | PieceKind::ArrangeBlock | PieceKind::ArrLine | PieceKind::Mutation)
+        matches!(self, PieceKind::Raw | PieceKind::Comment | PieceKind::Setting | PieceKind::Let | PieceKind::Def | PieceKind::Section | PieceKind::Arrange | PieceKind::End | PieceKind::Loop | PieceKind::Knob | PieceKind::Next | PieceKind::DeckLine | PieceKind::Control | PieceKind::Invoke | PieceKind::Repeat | PieceKind::Evolve | PieceKind::Rule | PieceKind::Assert | PieceKind::Wire | PieceKind::Use | PieceKind::Launch | PieceKind::Start | PieceKind::Emit | PieceKind::MixLine | PieceKind::Station | PieceKind::Item | PieceKind::ArrangeBlock | PieceKind::ArrLine | PieceKind::Mutation)
     }
 }
 
@@ -502,8 +510,8 @@ pub const COVERAGE: &[(&str, &str)] = &[
     ("sexpr", "field"),
     ("end", "piece:End"),
     ("loop", "piece:Loop"),
-    ("knob", "raw"),
-    ("next", "raw"),
+    ("knob", "piece:Knob"),
+    ("next", "piece:Next"),
     ("signed", "field"),
     ("arrange_block", "piece:ArrangeBlock"),
     ("arr_gap", "piece:ArrLine"),
@@ -585,6 +593,8 @@ pub const TERMINALS: &[(&str, &[&str])] = &[
     ("launch", &["(", ")", "16", "32", "8", "bar", "launch", "next", "on", "pad", "phrase"]),
     ("end", &["after", "at", "bar", "end"]),
     ("loop", &["loop"]),
+    ("knob", &["..", "=", "exp", "in", "knob"]),
+    ("next", &["+", "=", "next", "~"]),
     ("arrange_block", &[":", "arrange", "{", "}"]),
     ("arr_gap", &[","]),
     ("mutation", &[",", "@", "|", "~"]),

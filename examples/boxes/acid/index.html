@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Acid forever</title>
+<meta name="description" content="A yellow box that plays endless acid house. Every note is made on your device, and all of it is one BeatScript program.">
+<meta name="theme-color" content="#d5d8d2">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Acid">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='8' fill='%23ffd60a'/%3E%3Ccircle cx='10' cy='12' r='4.5' fill='%231b1a17'/%3E%3Ccircle cx='22' cy='12' r='4.5' fill='%231b1a17'/%3E%3Cpath d='M7 20q9 8 18 0' stroke='%231b1a17' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;overscroll-behavior:none}
+html{--t:max(16px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom));--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));
+ --vh:100vh;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@supports(height:100dvh){html{--vh:100dvh}}
+body{background:#d5d8d2;color:#1b1a17;font:16px/1.45 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
+ min-height:var(--vh);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+ padding:var(--t) var(--r) var(--b) var(--l);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* As wide as fits beside the padding, and as tall as fits above the status line (the box is 520 by 560). */
+svg{width:min(100vw - var(--l) - var(--r),(var(--vh) - var(--t) - var(--b) - 90px)*.928,520px);min-width:250px;height:auto;display:block;flex:none;overflow:visible;will-change:transform}
+@media(orientation:landscape) and (max-height:560px){
+ body{flex-direction:row;gap:28px}
+ svg{width:min((var(--vh) - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)))*.928,58vw)}
+ body{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ p{flex:0 1 17em}#more{margin:0;flex:0 0 auto}
+}
+/* The finger lands on the shapes inside each group, and touch-action on a <g> does not reach them: without the "*" the
+   browser takes the drag for a scroll or pull-to-refresh and cancels the knob. */
+.k,.k *,.b,.b *{touch-action:none}
+.k{cursor:grab;outline:none}.k:active{cursor:grabbing}
+.b{cursor:pointer;outline:none}
+.k:focus-visible .f,.b:focus-visible .f{stroke:#1746ff;stroke-width:5}
+.led{fill:#4a1510}.led.n{fill:#8d2015}.led.on{fill:#ff5a36}.led.ac{fill:#ffe9c9}
+#cap{transition:transform .06s}.b.down #cap{transform:translateY(5px)}
+#ring{stroke:#1b1a17;transition:stroke .15s}.held #ring{stroke:#ff5a36}
+#sw rect.t{transition:transform .12s}.live #sw rect.t{transform:translateX(26px)}
+text{font-family:inherit;fill:#1b1a17}
+p{margin:0;text-align:center;max-width:34em;min-height:4.4em;text-wrap:balance}
+#more{min-height:0;margin-top:-10px}#more a{color:inherit;font-weight:700;text-underline-offset:3px}
+code{font:600 1em ui-monospace,Menlo,monospace;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<svg id="box" viewBox="0 0 520 560" role="group" aria-label="Acid machine">
+ <defs>
+  <pattern id="g" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="3.1" fill="#1b1a17"/></pattern>
+ </defs>
+ <path d="M60 60h420a40 40 0 0 1 40 40v400a60 60 0 0 1-60 60H100a40 40 0 0 1-40-40z" fill="#a9ada5"/>
+ <rect x="0" y="22" width="490" height="510" rx="66" fill="#d9a900"/>
+ <rect x="0" y="12" width="490" height="506" rx="66" fill="#ffd60a"/>
+ <g id="sw" class="b" role="switch" tabindex="0" aria-checked="false" aria-label="Power">
+  <rect x="20" y="0" width="112" height="92" fill="transparent"/>
+  <rect class="f" x="56" y="44" width="58" height="28" rx="14" fill="#1b1a17"/><rect class="t" x="60" y="48" width="24" height="20" rx="10" fill="#ffd60a"/>
+ </g>
+ <rect x="336" y="44" width="98" height="28" fill="url(#g)"/>
+ <g class="k" id="cut" role="slider" tabindex="0" aria-label="Cutoff" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="res" role="slider" tabindex="0" aria-label="Resonance" aria-valuemin="0" aria-valuemax="100"></g>
+ <text x="142" y="292" text-anchor="middle" font-size="17" font-weight="700">cutoff</text>
+ <text x="348" y="292" text-anchor="middle" font-size="17" font-weight="700">resonance</text>
+ <path d="M72 318Q245 470 418 318" fill="none" stroke="#1b1a17" stroke-width="42" stroke-linecap="round"/>
+ <g id="leds"></g>
+ <g id="btn" class="b" role="button" tabindex="0" aria-label="New pattern. Hold to keep this one.">
+  <circle cx="245" cy="464" r="46" fill="transparent"/>
+  <circle id="ring" class="f" cx="245" cy="466" r="36" fill="#1b1a17" stroke-width="7"/>
+  <g id="cap"><circle cx="245" cy="462" r="27" fill="#ff5a36"/></g>
+ </g>
+ <text x="56" y="482" font-size="19" font-weight="800">acid forever</text>
+ <text x="434" y="482" text-anchor="end" font-size="19" font-weight="800">no internet</text>
+</svg>
+<p id="msg" aria-live="polite">Press the red button.</p>
+<p id="more"><a id="open" href="#" target="_blank" rel="noopener">Open this in BeatScript</a></p>
+<script type="module" src="./box.js"></script>
+</body>
+</html>
