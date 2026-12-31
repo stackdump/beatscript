@@ -2,7 +2,7 @@
 // (docs/beatscriptls.md "References: show, hide, copy, eject"). This is the pure side (assist.js draws it): no DOM, so
 // test/unit.mjs pins it.
 //
-// A reference is what the language service's `beatscript/expand` answers for one (a `gen@2 ...` call, a `seed(...)`, a stored
+// A reference is what the language service's `beatscript/expand` answers for one (a `gen@N ...` call, a `seed(...)`, a stored
 // program's `<cid>.drop.bass`, a `template(...)`): {range, replaced, kind, half, call, resolved, place, name, text, from, ...},
 // `text` being what eject writes in place of `replaced`, under the `from` line. Which expansions are shown is the page's
 // state, as it is the VS Code extension's (editors/vscode/extension.js): the service answers what a reference stands for and
@@ -273,6 +273,6 @@ export function ejectAll(text, ls, { uri = 'peek', max = MAX_EJECTS } = {}) {
  */
 export function expandButton({ available = false, expanded = false, changed = false } = {}) {
   if (!available) return { label: 'show expanded', pressed: false, disabled: true, title: 'The written-out program needs the language service, which this page has not loaded' };
-  if (expanded) return { label: 'show short', pressed: true, disabled: !!changed, title: changed ? 'You changed the written-out text: apply or keep it, or go back to the station, first' : 'Back to the short text, with its gen@2, seed(...) and template(...) references' };
-  return { label: 'show expanded', pressed: false, disabled: false, title: 'Show the program written out: every gen@2, seed(...) and template(...) as the notes it makes, each under its # from line' };
+  if (expanded) return { label: 'show short', pressed: true, disabled: !!changed, title: changed ? 'You changed the written-out text: apply or keep it, or go back to the station, first' : 'Back to the short text, with its gen@N, seed(...) and template(...) references' };
+  return { label: 'show expanded', pressed: false, disabled: false, title: 'Show the program written out: every gen@N, seed(...) and template(...) as the notes it makes, each under its # from line' };
 }

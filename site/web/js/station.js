@@ -966,7 +966,7 @@ class Radio {
       const text = ta.value;
       const r = ejectAll(text, this.service());
       if (!r.ok) return this.peekMsg(`Not written out: ${r.error}.`, 'err');
-      if (!r.ejected.length) return this.peekMsg('Nothing to write out: this track has no gen@2, seed(...) or template(...) reference.');
+      if (!r.ejected.length) return this.peekMsg('Nothing to write out: this track has no gen@N, seed(...) or template(...) reference.');
       this.peekX = { expanded: true, short: text, long: r.text };
       ta.value = r.text;
       this.peekMsg(`Written out: ${r.ejected.length} reference${r.ejected.length === 1 ? '' : 's'}, each under its # from line. Apply and keep work on this text too.`);

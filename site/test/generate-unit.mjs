@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const web = path.join(here, '..', 'web');
 const M = await import(pathToFileURL(path.join(web, 'js', 'generate-model.js')).href);
+const { LATEST_GENERATOR } = await import(pathToFileURL(path.join(web, 'js', 'station-model.js')).href);
 
 let wasm = null;
 {
@@ -80,7 +81,7 @@ test('generate: BPM and key (Advanced, what compose had) are sent only when give
   assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', bpm: 'fast' }), { genre: 'house', seed: '7', length: 'standard' }, 'not a number: the genre\'s');
   assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', bpm: '0' }), { genre: 'house', seed: '7', length: 'standard' });
   // the call that names a part does not carry them: a reference is fitted to the program it is in
-  assert.equal(M.genCall({ genre: 'house', seed: '7', section: 'drop', part: 'bass', bpm: '124', key: 'am' }), 'gen@2 house seed=7 section=drop part=bass');
+  assert.equal(M.genCall({ genre: 'house', seed: '7', section: 'drop', part: 'bass', bpm: '124', key: 'am' }), `${LATEST_GENERATOR} house seed=7 section=drop part=bass`);
 });
 
 test('generate: the request and the call say the same inputs; length is written only when not standard', () => {
@@ -90,11 +91,11 @@ test('generate: the request and the call say the same inputs; length is written 
   assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'long', ending: 'end' }), { genre: 'house', seed: '7', length: 'long' });
   assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'long', ending: 'loop' }), { genre: 'house', seed: '7', length: 'long', ending: 'loop' });
   assert.deepEqual(M.genRequest({ ending: 'forever' }), { genre: 'techno', seed: '1', length: 'standard' });
-  assert.equal(M.genCall({ genre: 'techno', seed: '42', length: 'standard', section: 'drop', part: 'bass' }), 'gen@2 techno seed=42 section=drop part=bass');
-  assert.equal(M.genCall({ genre: 'house', seed: '7', length: 'short', section: 'intro', part: 'kick' }), 'gen@2 house seed=7 length=short section=intro part=kick');
+  assert.equal(M.genCall({ genre: 'techno', seed: '42', length: 'standard', section: 'drop', part: 'bass' }), `${LATEST_GENERATOR} techno seed=42 section=drop part=bass`);
+  assert.equal(M.genCall({ genre: 'house', seed: '7', length: 'short', section: 'intro', part: 'kick' }), `${LATEST_GENERATOR} house seed=7 length=short section=intro part=kick`);
   // a NAME seed is written as it is; any other word as its number (the same track)
-  assert.equal(M.genCall({ genre: 'techno', seed: 'sunrise' }), 'gen@2 techno seed=sunrise');
-  assert.equal(M.genCall({ genre: 'techno', seed: 'two words' }), `gen@2 techno seed=${M.seedValue('two words')}`);
+  assert.equal(M.genCall({ genre: 'techno', seed: 'sunrise' }), `${LATEST_GENERATOR} techno seed=sunrise`);
+  assert.equal(M.genCall({ genre: 'techno', seed: 'two words' }), `${LATEST_GENERATOR} techno seed=${M.seedValue('two words')}`);
 });
 
 test('generate: the roles of a section come from its part lines and the defs it calls', () => {
@@ -138,7 +139,7 @@ test('generate: the loop length is offered, sends no ending, and names its parts
   assert.ok(!M.LENGTHS.includes('loop'), 'a station has no loop length');
   assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'loop' }), { genre: 'house', seed: '7', length: 'loop' });
   assert.deepEqual(M.genRequest({ genre: 'house', seed: '7', length: 'loop', ending: 'loop' }), { genre: 'house', seed: '7', length: 'loop' });
-  assert.equal(M.genCall({ genre: 'house', seed: '7', length: 'loop', section: 'chorus', part: 'bass' }), 'gen@2 house seed=7 section=chorus part=bass');
+  assert.equal(M.genCall({ genre: 'house', seed: '7', length: 'loop', section: 'chorus', part: 'bass' }), `${LATEST_GENERATOR} house seed=7 section=chorus part=bass`);
   const mem = (v) => ({ getItem: () => v, setItem() {} });
   assert.equal(M.loadGenState(mem('{"length":"loop"}'), ['techno']).length, 'loop');
 });
@@ -187,7 +188,7 @@ test('generate: the remembered inputs are checked, a bad one takes the default; 
   assert.deepEqual(saved, ['beatscript.gen', { genre: 'house', length: 'short', section: 'intro', part: 'kick' }], 'no seed, BPM or key: those are the page\'s');
 });
 
-test('generate: against the real generator, every section\'s roles make a gen@2 call that checks', { skip: !wasm }, () => {
+test('generate: against the real generator, every section\'s roles make a gen@N call that checks', { skip: !wasm }, () => {
   for (const [genre, seed, length] of [['techno', '42', 'standard'], ['house', '7', 'short'], ['dnb', 'sunrise', 'long']]) {
     const r = JSON.parse(wasm.beatscript_generate(JSON.stringify(M.genRequest({ genre, seed, length }))));
     assert.ok(r.ok, `${genre} ${seed}: ${r.error || ''}`);
@@ -210,4 +211,43 @@ test('generate: against the real generator, every section\'s roles make a gen@2 
     }
     assert.ok(calls > 0, `${genre} ${seed}: some part to reference`);
   }
+});
+
+// ---- no default of the page lags the generator (crates/beatscript-api/tests/default_generator.rs reads the sources; this calls them) ----
+
+const js = (name) => import(pathToFileURL(path.join(web, 'js', name)).href);
+/** Every generator version a text names, `gen@8` and `seeded@8` alike. */
+const versionsIn = (text) => [...String(text).matchAll(/\b(?:gen|seeded)@(\d+)/g)].map((m) => `gen@${m[1]}`);
+
+test('defaults: everything the page starts or writes for a visitor who chose nothing is on the latest generator', async () => {
+  const sm = await js('station-model.js');
+  const { GENERATOR_VERSION } = await js('generator-version.js');
+  assert.equal(LATEST_GENERATOR, `gen@${GENERATOR_VERSION}`);
+  // the radio: its default station, the same retuned by the page's own writer, and what a player with no station opens on
+  assert.deepEqual(versionsIn(sm.DEFAULT_STATION), [LATEST_GENERATOR]);
+  assert.deepEqual(versionsIn(sm.initialState().text), [LATEST_GENERATOR]);
+  for (const genre of sm.SEEDED_GENRES) assert.deepEqual(versionsIn(sm.stationText({ ...sm.initialState().knobs, genre })), [LATEST_GENERATOR], genre);
+  // Insert as reference, with everything set and with nothing
+  for (const inputs of [{}, { genre: 'house', seed: '7', length: 'short', section: 'drop', part: 'bass' }]) assert.deepEqual(versionsIn(M.genCall(inputs)), [LATEST_GENERATOR]);
+  // Generate and Another one name no version: the module (and POST /api/generate) then use the latest
+  const landing = await js('landing-model.js');
+  for (const r of [M.genRequest({}), landing.anotherRequest('trance')]) assert.ok(!('generator' in r) && !versionsIn(JSON.stringify(r)).length, JSON.stringify(r));
+  // the two first tracks are hand-written: no version to lag
+  assert.deepEqual(versionsIn((await js('landing-track.js')).LANDING_TRACK.text), []);
+  assert.deepEqual(versionsIn((await js('starter.js')).STARTER), []);
+});
+
+test('defaults: a station that says its version keeps it', async () => {
+  const sm = await js('station-model.js');
+  const old = sm.DEFAULT_STATION.replace(LATEST_GENERATOR, 'gen@2');
+  assert.deepEqual(versionsIn(sm.initialState({ text: old }).text), ['gen@2']);
+  assert.equal(sm.parseStation(old).generator, 'gen@2');
+});
+
+test('defaults: against the real generator, Generate is on the latest and the reference names a part of that same track', { skip: !wasm }, () => {
+  const r = JSON.parse(wasm.beatscript_generate(JSON.stringify(M.genRequest({ genre: 'house', seed: '7' }))));
+  assert.deepEqual([...new Set(versionsIn(r.generator))], [LATEST_GENERATOR]);
+  // house seed 7 has a `groove` section on the latest and none on gen@2, where the reference was an error (2026-12-31)
+  const c = JSON.parse(wasm.beatscript_check(`tempo ${r.bpm}\nkey ${r.key}\nlet bed = ${M.genCall({ genre: 'house', seed: '7', section: 'groove', part: 'bass' })}\ndeck A: bass bed\n`));
+  assert.equal(c.ok, true, JSON.stringify(c.diagnostics));
 });

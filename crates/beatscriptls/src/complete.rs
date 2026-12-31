@@ -416,13 +416,13 @@ fn macro_items(rest: &[djlive::lex::Token], version: u32) -> Vec<Item> {
     v
 }
 
-/// `gen@2`, the seeded generator's call, as an item: `what` says which piece of its program the place takes, `tail` the names
+/// The seeded generator's call, as an item, on the latest generator (`gen@8`; a bare `gen` means `gen@2` for ever, and is not offered): `what` says which piece of its program the place takes, `tail` the names
 /// the snippet goes on with.
 fn gen_item(rank: u8, what: &str, example: &str, tail: &str) -> Item {
-    let head = format!("gen@{}", djlive::gen::BARE);
+    let head = format!("gen@{}", beatscript_api::generate::GENERATOR_VERSION);
     Item::new(head.clone(), kind::SNIPPET, rank)
         .detail(format!("the seeded generator: {what}"))
-        .doc(format!("`{example}`: an engine call, pinned by the CID of the program it prints; it takes the program's key and tempo unless it says its own"))
+        .doc(format!("`{}`: an engine call, pinned by the CID of the program it prints; it takes the program's key and tempo unless it says its own", example.replace("gen@N", &head)))
         .snippet(format!("{head} ${{1:techno}} seed=${{2:42}}{tail}"))
 }
 
@@ -437,7 +437,7 @@ fn from_items(toks: &[djlive::lex::Token]) -> Vec<Item> {
                 .doc("`arrange from template(deep-house, @tempest_such_stuff)`: the phrase is the vocal line of the track; any words in quotes work too")
                 .snippet("template(${1:deep-house}, ${2:@tempest_such_stuff})"),
             Item::new("seed(", kind::SNIPPET, 1).detail("a track of the beats generator").doc("`arrange from seed(techno, 42)`").snippet("seed(${1:techno}, ${2:42})"),
-            gen_item(1, "its whole program", "arrange from gen@2 techno seed=42", ""),
+            gen_item(1, "its whole program", "arrange from gen@N techno seed=42", ""),
             Item::new("seed@2(", kind::SNIPPET, 2)
                 .detail("a track of the beats generator, with its genre's swing (seeds v2)")
                 .doc("`arrange from seed@2(jazz, 7)`: the track `seed(jazz, 7)` is, and the `swing` its genre has (jazz 0.6, house 0.2); a bare `seed(...)` is seeds v1 and writes none")
@@ -582,7 +582,7 @@ fn context_items(a: &Analysis, p: &Partial, at: usize, env: &EnvNames) -> Vec<It
         if words.first() == Some(&"let") {
             let mut v = call_items(1, |_| true);
             v.extend(symbol_items(a, &[Kind::Let, Kind::Section], 2));
-            v.push(gen_item(3, "one part of a section of its program, a let a bar", "let bed = gen@2 techno seed=42 section=drop part=bass", " section=${3:drop} part=${4:bass}"));
+            v.push(gen_item(3, "one part of a section of its program, a let a bar", "let bed = gen@N techno seed=42 section=drop part=bass", " section=${3:drop} part=${4:bass}"));
             return v;
         }
     }
@@ -686,7 +686,7 @@ fn context_items(a: &Analysis, p: &Partial, at: usize, env: &EnvNames) -> Vec<It
         return vec![Item::new("at bar", kind::KEYWORD, 0).snippet("at bar ${1:64}"), Item::new("after", kind::KEYWORD, 0).snippet("after ${1:outro}")];
     }
     if head == "section" && toks.len() == 3 && words.get(2) == Some(&"from") {
-        return vec![gen_item(0, "a section of its program", "section hook from gen@2 techno seed=42 section=drop", " section=${3:drop}")];
+        return vec![gen_item(0, "a section of its program", "section hook from gen@N techno seed=42 section=drop", " section=${3:drop}")];
     }
     if head == "section" && words.len() == 2 && toks.len() == 3 {
         return vec![Item::new("bars", kind::KEYWORD, 0).snippet("bars {\n  $0\n}")];

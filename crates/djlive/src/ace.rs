@@ -589,7 +589,7 @@ pub fn clip(d: &AceDecl, span: crate::diag::Span, cx: &Context, diags: &mut Vec<
     // a generator call's track is in the call's key (the program's, when it says none): its `key=` says it
     if gen_key.is_some() || matches!(d.source, Some(AceSource::Gen(_))) {
         if let Some(sp) = d.params.iter().find(|p| p.name.text == "key").map(|p| p.span) {
-            diags.push(Diagnostic::error(sp, "a generated sample made from a generator call is in the call's key: say `key=` on the call").help("remix gen@7 acid seed=42 key=am \"darker\""));
+            diags.push(Diagnostic::error(sp, "a generated sample made from a generator call is in the call's key: say `key=` on the call").help("remix gen@8 acid seed=42 key=am \"darker\""));
         }
     }
     if voice == Some("none") && d.strings.iter().any(|(k, _)| k.text == "lyrics") {

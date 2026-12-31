@@ -1,9 +1,9 @@
-// The ✦generate panel's pure parts (no DOM): the request the seeded generator takes, the `gen@2` call that names one
+// The ✦generate panel's pure parts (no DOM): the request the seeded generator takes, the `gen@N` call that names one
 // part of what it prints, the seed a press uses (seedToUse) and stepping a seed to its neighbour, the genre kept in step with
 // the program playing (followGenre), and reading a generated program's structure and roles.
 // Tested in site/test/generate-unit.mjs.
 
-import { LENGTHS } from './station-model.js';
+import { LATEST_GENERATOR, LENGTHS } from './station-model.js';
 
 export { LENGTHS };
 
@@ -66,7 +66,7 @@ export function followGenre({ genre, fromProgram = '' } = {}, programGenre, genr
   return { genre: g, fromProgram: g };
 }
 
-/** The seed as a `gen@2` call can write it: a whole number or a NAME; any other word is written as its number (the same track). */
+/** The seed as a `gen@N` call can write it: a whole number or a NAME; any other word is written as its number (the same track). */
 export function callSeed(seed) {
   const s = String(seed == null ? '' : seed).trim() || '1';
   if (/^\d+$/.test(s)) return String(seedValue(s));
@@ -91,11 +91,13 @@ export function genRequest({ genre, seed, length, ending, bpm, key }) {
 }
 
 /**
- * `gen@2 techno seed=42 section=drop part=bass` (with ` length=L` unless it is standard): one part of one section, as a reference.
+ * `gen@8 techno seed=42 section=drop part=bass` (with ` length=L` unless it is standard): one part of one section, as a reference.
+ * The version is the latest (station-model.js LATEST_GENERATOR), the one Generate makes its track with, so the call names a part of
+ * the track the panel shows.
  * A loop's sections are the standard song's, so its parts are named by the standard song's call (no `length=`).
  */
 export function genCall({ genre, seed, length, section, part }) {
-  let s = `gen@2 ${genre || 'techno'} seed=${callSeed(seed)}`;
+  let s = `${LATEST_GENERATOR} ${genre || 'techno'} seed=${callSeed(seed)}`;
   if (length && length !== 'standard' && LENGTHS.includes(length)) s += ` length=${length}`;
   if (section) s += ` section=${section}`;
   if (part) s += ` part=${part}`;
