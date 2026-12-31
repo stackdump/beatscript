@@ -45,7 +45,8 @@ const Shell = (() => {
 
     const item = (b) => {
       const face = make("span", { className: "face" }), why = make("small"), a = link(b.url, face, make("b", { textContent: b.name }), why);
-      const pic = make("img", { alt: "", width: 192, height: 192, src: new URL(b.url + "icons/icon-192.png", LIST).href });
+      const own = b.url === HERE && document.querySelector("link[rel=apple-touch-icon]"); /* this page has its own, also with no network */
+      const pic = make("img", { alt: "", width: 192, height: 192, src: own ? own.href : new URL(b.url + "icons/icon-192.png", LIST).href });
       face.style.background = b.colour; face.append(pic); pic.onerror = () => pic.remove(); /* its colour is there without it */
       if (b.url === HERE) { a.setAttribute("aria-current", "page"); why.textContent = "You are here"; }
       a.addEventListener("click", (e) => { if (b.url === HERE) { e.preventDefault(); s.close(); } else if (a.ariaDisabled === "true") e.preventDefault(); });
