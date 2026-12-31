@@ -545,9 +545,9 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
 
 <https://beatscript.app/ontology/concept/grammar-pname> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#GrammarProduction> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "pname"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The pname production of BeatScript's grammar (velocity, octave, length, voice, its generators' seed, a drum kit, a sound, where it plays; tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones; the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words; the resonator voice's knobs; gain=+6db: dB on top of vel=; swing=0.2: the part's own, on the program's)."@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The pname production of BeatScript's grammar (velocity, octave, length, voice, its generators' seed, a drum kit, a sound, where it plays; tonal, an 808: glide= decay= ms, pitch-drop= 1 to 24 semitones; the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words; the resonator voice's knobs; gain=+6db: dB on top of vel=; a hand: ms off the grid, ms between a chord's notes, % louder at its end; swing=0.2: the part's own, on the program's)."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
-    <https://beatscript.app/ontology/ns#ebnf> "\"vel\" | \"oct\" | \"len\" | \"inst\" | \"seed\" | \"kit\" | \"sound\" | \"route\" | \"glide\" | \"decay\" | \"pitch-drop\" | \"cutoff\" | \"res\" | \"env\" | \"accent\" | \"drive\" | \"tone\" | \"bright\" | \"structure\" | \"exciter\" | \"mix\" | \"gain\" | \"swing\"" ;
+    <https://beatscript.app/ontology/ns#ebnf> "\"vel\" | \"oct\" | \"len\" | \"inst\" | \"seed\" | \"kit\" | \"sound\" | \"route\" | \"glide\" | \"decay\" | \"pitch-drop\" | \"cutoff\" | \"res\" | \"env\" | \"accent\" | \"drive\" | \"tone\" | \"bright\" | \"structure\" | \"exciter\" | \"mix\" | \"gain\" | \"late\" | \"strum\" | \"tilt\" | \"swing\"" ;
     <https://beatscript.app/ontology/ns#writtenAs> "pname" ;
     <https://beatscript.app/ontology/ns#grammarSection> "Parts"@en ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-accent> ;
@@ -561,6 +561,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-glide> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-inst> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-kit> ;
+    <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-late> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-len> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-mix> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-oct> ;
@@ -570,7 +571,9 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-seed> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-sound> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-structure> ;
+    <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-strum> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-swing> ;
+    <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-tilt> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-tone> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-vel> .
 
@@ -628,11 +631,12 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
 
 <https://beatscript.app/ontology/concept/grammar-atom> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#GrammarProduction> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "atom"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The atom production of BeatScript's grammar (a hit; a rest; c3 f#2 bb4; a scale degree of the key: 1 3 5; a degree computed: ($i + 1); deg(1 b3 5' ~); i VI V7/7: a chord of the key; /3 /5 /7 an inversion; a def's parameter: $chords; a group: squeezed into one slot; commas stack; alternation: one term per cycle; choose [a b c] weights 3 1 1; a let pattern's name)."@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The atom production of BeatScript's grammar (a hit; a rest; c3 f#2 bb4; a scale degree of the key: 1 3 5; a degree computed: ($i + 1); deg(1 b3 5' ~); i VI V7/7: a chord of the key; /3 /5 /7 an inversion; am9 d13: a step of the chords of comp( ) and fit( ); a def's parameter: $chords; a group: squeezed into one slot; commas stack; alternation: one term per cycle; choose [a b c] weights 3 1 1; a let pattern's name)."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
-    <https://beatscript.app/ontology/ns#ebnf> "\"x\" | \"~\" | NOTE | INT | \"(\" arith \")\" | degrees | ROMAN [ \"/\" INT ] | PARAM | \"[\" pattern { \",\" pattern } \"]\" | \"<\" pattern \">\" | choose | call | NAME" ;
+    <https://beatscript.app/ontology/ns#ebnf> "\"x\" | \"~\" | NOTE | INT | \"(\" arith \")\" | degrees | ROMAN [ \"/\" INT ] | CHORD | PARAM | \"[\" pattern { \",\" pattern } \"]\" | \"<\" pattern \">\" | choose | call | NAME" ;
     <https://beatscript.app/ontology/ns#writtenAs> "atom" ;
     <https://beatscript.app/ontology/ns#grammarSection> "Mini-notation: the rhythm of a part"@en ;
+    <https://beatscript.app/ontology/ns#usesToken> <https://beatscript.app/ontology/concept/token-chord> ;
     <https://beatscript.app/ontology/ns#usesToken> <https://beatscript.app/ontology/concept/token-int> ;
     <https://beatscript.app/ontology/ns#usesToken> <https://beatscript.app/ontology/concept/token-name> ;
     <https://beatscript.app/ontology/ns#usesToken> <https://beatscript.app/ontology/concept/token-note> ;
@@ -656,7 +660,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
 
 <https://beatscript.app/ontology/concept/grammar-call> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#GrammarProduction> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "call"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The call production of BeatScript's grammar (e(5,8) markov(0.6, shift=2) arp(am7, up) chord(am) maybe(p, 0.5) against(3, 4))."@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The call production of BeatScript's grammar (e(5,8) markov(0.6, shift=2) arp(am7, up) chord(am) maybe(p, 0.5) against(3, 4) comp(<am9 d13>, [x ~ x x]))."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#ebnf> "NAME \"(\" [ arg { \",\" arg } ] \")\"" ;
     <https://beatscript.app/ontology/ns#writtenAs> "call" ;
@@ -671,7 +675,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <http://www.w3.org/2004/02/skos/core#prefLabel> "arg"@en ;
     <http://www.w3.org/2004/02/skos/core#definition> "The arg production of BeatScript's grammar."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
-    <https://beatscript.app/ontology/ns#ebnf> "arith | KEY | CHORD | ROMAN [ \"/\" INT ] | NAME | NAME \"=\" ( arith | WORD | \"[\" pattern \"]\" | call ) | \"[\" pattern \"]\" | degrees | call | PARAM" ;
+    <https://beatscript.app/ontology/ns#ebnf> "arith | KEY | CHORD | ROMAN [ \"/\" INT ] | NAME | NAME \"=\" ( arith | WORD | \"[\" pattern \"]\" | call ) | \"[\" pattern \"]\" | \"<\" pattern \">\" | degrees | call | PARAM" ;
     <https://beatscript.app/ontology/ns#writtenAs> "arg" ;
     <https://beatscript.app/ontology/ns#grammarSection> "Mini-notation: the rhythm of a part"@en ;
     <https://beatscript.app/ontology/ns#usesToken> <https://beatscript.app/ontology/concept/token-chord> ;
@@ -686,7 +690,9 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#usesProduction> <https://beatscript.app/ontology/concept/grammar-degrees> ;
     <https://beatscript.app/ontology/ns#usesProduction> <https://beatscript.app/ontology/concept/grammar-pattern> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-symbol-slash> ;
+    <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-symbol-lt> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-symbol-equals> ;
+    <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-symbol-gt> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-symbol-open-bracket> ;
     <https://beatscript.app/ontology/ns#usesKeyword> <https://beatscript.app/ontology/concept/keyword-symbol-close-bracket> .
 
@@ -2680,7 +2686,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
 
 <https://beatscript.app/ontology/concept/keyword-symbol-lt> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#Keyword> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "<"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The keyword < of BeatScript, written in: assert, atom, cmp, dterm, hit, notes, op."@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The keyword < of BeatScript, written in: arg, assert, atom, cmp, dterm, hit, notes, op."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#keywordText> "<" .
 
@@ -2704,7 +2710,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
 
 <https://beatscript.app/ontology/concept/keyword-symbol-gt> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#Keyword> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> ">"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The keyword > of BeatScript, written in: assert, atom, bound, cmp, dterm, hit, notes, op."@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The keyword > of BeatScript, written in: arg, assert, atom, bound, cmp, dterm, hit, notes, op."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#keywordText> ">" .
 
@@ -3368,6 +3374,12 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#keywordText> "knob" .
 
+<https://beatscript.app/ontology/concept/keyword-late> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#Keyword> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "late"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The keyword late of BeatScript, written in: pname."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#keywordText> "late" .
+
 <https://beatscript.app/ontology/concept/keyword-launch> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#Keyword> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "launch"@en ;
     <http://www.w3.org/2004/02/skos/core#definition> "The keyword launch of BeatScript, written in: launch."@en ;
@@ -3998,6 +4010,12 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#keywordText> "structure" .
 
+<https://beatscript.app/ontology/concept/keyword-strum> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#Keyword> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "strum"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The keyword strum of BeatScript, written in: pname."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#keywordText> "strum" .
+
 <https://beatscript.app/ontology/concept/keyword-swap> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#Keyword> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "swap"@en ;
     <http://www.w3.org/2004/02/skos/core#definition> "The keyword swap of BeatScript, written in: engine."@en ;
@@ -4054,7 +4072,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
 
 <https://beatscript.app/ontology/concept/keyword-tilt> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#Keyword> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "tilt"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The keyword tilt of BeatScript, written in: action."@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The keyword tilt of BeatScript, written in: action, pname."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#keywordText> "tilt" .
 
@@ -4210,7 +4228,7 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
 
 <https://beatscript.app/ontology/concept/token-chord> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#TokenClass> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "CHORD"@en ;
-    <http://www.w3.org/2004/02/skos/core#definition> "The lexer's CHORD token, used in: arg."@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The lexer's CHORD token, used in: arg, atom."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "CHORD" .
 
@@ -4516,6 +4534,30 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <http://www.w3.org/2004/02/skos/core#definition> "The pattern generator jam: a call that makes a pattern from its arguments."@en ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "jam" .
+
+<https://beatscript.app/ontology/concept/generator-comp> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#PatternGenerator> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "comp"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The pattern generator comp: a call that makes a pattern from its arguments."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#writtenAs> "comp" .
+
+<https://beatscript.app/ontology/concept/generator-fit> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#PatternGenerator> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "fit"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The pattern generator fit: a call that makes a pattern from its arguments."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#writtenAs> "fit" .
+
+<https://beatscript.app/ontology/concept/generator-rich> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#PatternGenerator> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "rich"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The pattern generator rich: a call that makes a pattern from its arguments."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#writtenAs> "rich" .
+
+<https://beatscript.app/ontology/concept/generator-pick> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#PatternGenerator> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "pick"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The pattern generator pick: a call that makes a pattern from its arguments."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#writtenAs> "pick" .
 
 <https://beatscript.app/ontology/concept/generator-choose> a <http://www.w3.org/2004/02/skos/core#Concept>, <https://beatscript.app/ontology/ns#PatternGenerator> ;
     <http://www.w3.org/2004/02/skos/core#prefLabel> "choose"@en ;
@@ -5342,6 +5384,12 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=noise-hit" .
 
+<https://beatscript.app/ontology/instrument/nylon-string> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "nylon-string"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice nylon-string, written inst=nylon-string."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#writtenAs> "inst=nylon-string" .
+
 <https://beatscript.app/ontology/instrument/organ> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=organ" ;
@@ -5501,6 +5549,13 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=unbound" .
 
+<https://beatscript.app/ontology/instrument/upright-bass> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "upright-bass"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The BeatScript voice upright-bass, written inst=upright-bass."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#writtenAs> "inst=upright-bass" ;
+    <https://beatscript.app/ontology/ns#inVoiceFamily> <https://beatscript.app/ontology/concept/voice-family-bass> .
+
 <https://beatscript.app/ontology/instrument/vibes> a <https://beatscript.app/ontology/ns#BeatScriptVoice> ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "inst=vibes" ;
@@ -5599,6 +5654,12 @@ ns:themeWork a owl:DatatypeProperty ; rdfs:domain ns:ThemeEntry ; rdfs:range xsd
 <https://beatscript.app/ontology/instrument/drums-breakbeat> a <https://beatscript.app/ontology/ns#DrumKit> ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
     <https://beatscript.app/ontology/ns#writtenAs> "kit=drums-breakbeat" .
+
+<https://beatscript.app/ontology/instrument/drums-brushes> a <https://beatscript.app/ontology/ns#DrumKit> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "drums-brushes"@en ;
+    <http://www.w3.org/2004/02/skos/core#definition> "The drum kit drums-brushes, written kit=drums-brushes."@en ;
+    <https://beatscript.app/ontology/ns#status> "stable" ;
+    <https://beatscript.app/ontology/ns#writtenAs> "kit=drums-brushes" .
 
 <https://beatscript.app/ontology/instrument/drums-cr78> a <https://beatscript.app/ontology/ns#DrumKit> ;
     <https://beatscript.app/ontology/ns#status> "stable" ;
