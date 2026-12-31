@@ -97,24 +97,82 @@ export function audioPlayer(url, probeMs = BLOB_PROBE_MS) {
   });
 }
 
-/** The transport of an <audio> element. */
-export function elementTransport(a) {
+/** How long an element's sound takes to go over to the page's Web Audio (`route`), seconds. */
+const ROUTE_FADE_S = 0.06;
+
+/**
+ * The transport of an <audio> element. It plays on its own, outside the page's Web Audio (which a busy machine can make
+ * underrun), until something there has to hear it (the listener's EQ): `route(ctx, node)` sends it through `node`, and from
+ * then on the level is the node's. While it plays, a second element on the same file takes over in a short crossfade, so
+ * there is no gap: an element that is moved while it sounds drops out.
+ */
+export function elementTransport(first) {
+  let a = first;
+  let volume = 1;
+  let routed = null; // the context it goes through, once it does
+  let routing = null;
+  let disposed = false;
+  const late = () => (routed ? routed.outputLatency || routed.baseLatency || 0 : 0);
+  const drop = (x) => { x.pause(); x.removeAttribute('src'); x.load(); };
+  const wire = (x) => x.addEventListener('ended', () => { if (x === a && tr.onended) tr.onended(); });
+  async function over(ctx, node) {
+    if (a.paused) {
+      ctx.createMediaElementSource(a).connect(node);
+      a.volume = 1;
+      routed = ctx;
+      return;
+    }
+    const b = await audioPlayer(a.src);
+    if (!b || disposed) { if (b) drop(b); return; }
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    ctx.createMediaElementSource(b).connect(gain);
+    gain.connect(node);
+    b.loop = a.loop;
+    b.currentTime = a.currentTime;
+    await b.play();
+    // where the first one will be when this one is heard
+    const lat = ctx.outputLatency || ctx.baseLatency || 0;
+    const to = a.currentTime + lat;
+    if (Math.abs(b.currentTime - to) > 0.01 && to < a.duration) {
+      await new Promise((r) => { b.addEventListener('seeked', r, { once: true }); setTimeout(r, 500); b.currentTime = a.currentTime + lat + 0.01; });
+    }
+    if (disposed) { drop(b); return; }
+    const old = a;
+    a = b;
+    wire(b);
+    routed = ctx;
+    if (old.paused) b.pause(); // paused meanwhile
+    const t = ctx.currentTime;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + ROUTE_FADE_S);
+    const v = old.volume;
+    const t0 = performance.now();
+    const fade = setInterval(() => {
+      const left = 1 - (performance.now() - t0 - lat * 1000) / (ROUTE_FADE_S * 1000);
+      old.volume = v * Math.max(0, Math.min(1, left));
+      if (left <= 0) { clearInterval(fade); drop(old); }
+    }, 5);
+  }
   const tr = {
     kind: 'audio',
-    el: a,
-    get time() { return a.currentTime; },
+    get el() { return a; },
+    get routed() { return !!routed; },
+    get time() { return a.paused ? a.currentTime : Math.max(0, a.currentTime - late()); },
     get duration() { return a.duration; },
     get paused() { return a.paused; },
     set loop(v) { a.loop = !!v; },
     get loop() { return a.loop; },
-    set volume(v) { a.volume = Math.max(0, Math.min(1, v)); },
+    set volume(v) { volume = Math.max(0, Math.min(1, v)); if (!routed) a.volume = volume; },
     onended: null,
     play: () => a.play(),
     pause: () => a.pause(),
     seek: (t) => { a.currentTime = Math.max(0, Math.min(t, a.duration || 0)); },
-    dispose: () => { a.pause(); a.removeAttribute('src'); a.load(); },
+    /** Through `node` from now on; asked twice, it is done once. It stays as it was where the browser will not. */
+    route: (ctx, node) => (routing ??= over(ctx, node).catch((e) => { routing = null; console.warn('beatscript: the render plays outside the EQ', e); })),
+    dispose: () => { disposed = true; drop(a); },
   };
-  a.addEventListener('ended', () => { if (tr.onended) tr.onended(); });
+  wire(a);
   return tr;
 }
 

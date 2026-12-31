@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/css/legal.css">
 <link rel="stylesheet" href="/css/station.css">
 <link rel="stylesheet" href="/css/player.css">
+<link rel="stylesheet" href="/css/listener-eq.css">
 </head>
 <body>
 <header class="top">
@@ -56,8 +57,10 @@
     <span class="t-spacer"></span>
     <label class="t-mode" title="auto: a row plays from its render when the render is ready, else live in this tab. render: wait for the render (a bridge plays meanwhile). live: always this tab's engine.">Play from <select id="p-mode"><option value="auto">auto</option><option value="render">render</option><option value="live">live</option></select></label>
     <label class="t-mode" title="Auto master: evens out each track's loudness, keeps its low end in the middle and holds its peaks. Turn it off to compare: a live track changes at once, a rendered one from the next track."><input type="checkbox" id="p-auto-master" checked> auto master</label>
+    <button type="button" class="tbtn tbtn-eq" id="p-eq" aria-expanded="false" aria-controls="listener-eq" aria-label="EQ, flat" title="EQ: low, mid and high, for your ears on this device">eq</button>
     <button type="button" class="tbtn tbtn-wide" id="p-peek" aria-expanded="false" aria-controls="peek" title="Peek at the playing program; playback goes on"><span aria-hidden="true">{ }</span> code</button>
   </div>
+  <div class="leq-panel" id="listener-eq" hidden></div>
   <div class="banner" id="p-banner" role="status" aria-live="polite" hidden></div>
 </section>
 

@@ -3907,7 +3907,7 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
   assert.deepEqual(JSON.parse(JSON.stringify(prefs.PREFS)), {
     follow: ['beatscript-follow', 'btw-follow'], level: ['beatscript-level', 'btw-level'],
     betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
-    source: ['beatscript-source', 'btw-source'], autoMaster: ['beatscript.autoMaster', 'btw.autoMaster'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
+    source: ['beatscript-source', 'btw-source'], autoMaster: ['beatscript.autoMaster', 'btw.autoMaster'], listenerEq: ['beatscript.listenerEq', 'btw.listenerEq'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
     editorView: ['beatscript.editorView', 'btw.editorView'],
     blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],
     blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'], blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],
@@ -6043,6 +6043,70 @@ test('auto master: the engine takes the program\'s call and the listener\'s swit
   await Promise.resolve();
   assert.deepEqual(live(off.sent), [['master_bus', { auto_bypass: true }]]);
   off.engine.dispose();
+});
+
+test('listener EQ: the kept setting is read back, bounded, in half dB, and anything else is flat', async () => {
+  const { parseEq, eqIsFlat, eqText } = await J('listener-eq.js');
+  assert.deepEqual(parseEq('3,-2.5,9'), [3, -2.5, 9]);
+  assert.deepEqual(parseEq('40,-40,0.3'), [9, -9, 0.5]);
+  for (const bad of ['', null, undefined, 'x', '1,2', '1,2,3,4']) assert.deepEqual(parseEq(bad), [0, 0, 0], String(bad));
+  assert.deepEqual(parseEq('NaN,Infinity,1'), [0, 0, 1]);
+  assert.ok(eqIsFlat(parseEq('-0,0,0')) && !eqIsFlat([0, 0.5, 0]));
+  assert.deepEqual([3, 0, -2.5].map(eqText), ['+3 dB', '0 dB', '−2.5 dB']);
+});
+
+test('listener EQ: flat makes and connects nothing; a turn adds a node beside the sound; flat again takes it out; a failure leaves the sound', async () => {
+  const { ListenerEqStage } = await J('listener-eq.js');
+  const make = (module = async () => 'module') => {
+    const wires = [];
+    const nodes = [];
+    const states = [];
+    const end = (name) => ({ name, connect: (to) => wires.push(`${name}>${to.name}`), disconnect: (to) => { for (let i = wires.length; i--;) if (wires[i].startsWith(`${name}>`) && (!to || wires[i].endsWith(`>${to.name}`))) wires.splice(i, 1); } });
+    const source = end('source');
+    const destination = end('dest');
+    source.connect(destination); // the page's own wire: the stage never touches it
+    const context = { audioWorklet: { addModule: async () => {} } };
+    const makeNode = () => { const n = { ...end('eq'), sent: [], port: { postMessage: (m) => n.sent.push(m) } }; nodes.push(n); return n; };
+    return { stage: new ListenerEqStage({ context, source, destination, module, makeNode, onState: (s) => states.push(s) }), wires, nodes, states };
+  };
+  const a = make();
+  a.stage.set([0, 0, 0]);
+  await a.stage.loading;
+  assert.deepEqual([a.nodes.length, a.wires], [0, ['source>dest']], 'flat: no node, no module asked for');
+  a.stage.set([3, 0, 0]);
+  a.stage.set([4, 0, 0]); // still loading: the last turn counts
+  await a.stage.loading;
+  assert.deepEqual([a.nodes.length, a.wires.sort()], [1, ['eq>dest', 'source>dest', 'source>eq']]);
+  assert.deepEqual(a.nodes[0].sent, [{ type: 'set', low: 4, mid: 0, high: 0 }]);
+  a.stage.set([0, 0, 0]);
+  assert.equal(a.wires.length, 3, 'it stays while it fades out');
+  a.stage.set([1, 0, 0]);
+  a.nodes[0].port.onmessage({ data: { type: 'idle' } });
+  assert.equal(a.wires.length, 3, 'turned again before the news came: it stays');
+  a.stage.set([0, 0, 0]);
+  a.nodes[0].port.onmessage({ data: { type: 'idle' } });
+  assert.deepEqual(a.wires, ['source>dest']);
+  const w = console.warn;
+  console.warn = () => {};
+  try {
+    const b = make(async () => { throw new Error('no module'); });
+    b.stage.set([3, 0, 0]);
+    await b.stage.loading;
+    assert.deepEqual([b.wires, b.states], [['source>dest'], ['unavailable']]);
+    const c = make();
+    c.stage.set([3, 0, 0]);
+    await c.stage.loading;
+    c.nodes[0].port.onmessage({ data: { type: 'error', message: 'trap' } });
+    c.stage.set([5, 0, 0]);
+    assert.deepEqual([c.wires, c.states.at(-1)], [['source>dest'], 'unavailable']);
+  } finally { console.warn = w; }
+});
+
+test('listener EQ: nothing that makes a program, a render, a request or the engine knows of it', () => {
+  const dir = path.join(here, '..', 'web', 'js');
+  const may = new Set(['listener-eq.js', 'listener-eq-worklet.js', 'app.js', 'station.js', 'prefs.js']);
+  const names = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !may.has(f) && /listenerEq|listener-eq/i.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  assert.deepEqual(names, []);
 });
 
 test('auto master: one switch for the site, on by default, kept in the browser', async () => {

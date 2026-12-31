@@ -26,6 +26,12 @@ code with the same settings. The runtime makes the call on the page and on a pho
 frame. What is added after the master bus is not mastered on either side: the Wheel's voice and a page's spoken samples.
 `docs/beatscript/auto-master.md` has the list of paths.
 
+## The listener's EQ (2026-12-30)
+
+Not a difference between the two sides: it is after both. `site/web/js/listener-eq.js` sits at the page's output and
+`djrust::fx::listener_eq` at the phone's, on whatever plays there (the engine, a render, the stream); no render has it.
+`docs/beatscript/listener-eq.md`.
+
 ## Now (2026-11-24, render version r3): the stream plays what the engine plays
 
 The 2026-11-19 report below took the stream as the reference and asked whether to move the engine toward it. Since then

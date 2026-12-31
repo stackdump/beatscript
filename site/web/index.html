@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="BeatScript">
 <link rel="stylesheet" href="css/beatscript.css">
+<link rel="stylesheet" href="css/listener-eq.css">
 <!-- the import chain to the engine, fetched at once rather than one module after another (main.js -> app.js -> wasm.js ->
      wasm/beatscript.js); the server adds the wasm's own preload (data-beatscript-wasm) -->
 <link rel="modulepreload" href="js/main.js">
@@ -133,6 +134,7 @@
         </span>
         <span class="t-set-note" id="t-src-note"></span>
         <label class="t-auto" title="Auto master: evens out a track's loudness, keeps its low end in the middle and holds its peaks, for every program that sets no master of its own. Turn it off to compare: the live engine changes at once, a render the next time it plays."><input type="checkbox" id="auto-master" checked> auto master</label>
+        <div id="listener-eq"></div>
         <span class="t-detail" id="t-detail"></span>
       </span>
     </span>

@@ -15,6 +15,7 @@ import { Driver, EngineSource, VirtualSource, ManualClock } from './driver.js';
 import { StreamPlayer } from './stream-player.js';
 import { RenderPlayer, RenderSource, RenderCache } from './render-player.js';
 import { autoMasterOn, autoMasterSwitch } from './auto-master.js';
+import { ListenerEqStage, eqIsFlat, listenerEq, listenerEqControls } from './listener-eq.js';
 import { headerModel, programName, arrangePlay, arrangeLabel } from './header-model.js';
 import { readProgramView, defineProgramView } from './program-ld.js';
 import { reportedMixer } from './mixer-model.js';
@@ -185,7 +186,7 @@ export class App {
   }
 
   dom() {
-    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'auto-master', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-fmt-m', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-audio', 'btn-mark', 'user-lbl', 'drawer', 'drawer-grip', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
+    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'auto-master', 'listener-eq', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-fmt-m', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-audio', 'btn-mark', 'user-lbl', 'drawer', 'drawer-grip', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
     this.el = {};
     for (const id of ids) this.el[id] = $(id);
     this.lights = [...this.el['h-phrase'].children];
@@ -272,6 +273,7 @@ export class App {
       if (p && p.kind === 'render') p.setLoop(el['rd-loop'].checked);
     });
     autoMasterSwitch(el['auto-master'], (on) => { if (this.engine && this.engine.autoMaster) this.engine.autoMaster(on); });
+    this.eqControls = listenerEqControls(el['listener-eq'], () => this.applyEq());
     el.level.value = prefGet('level', '0.8');
     el.level.addEventListener('input', () => {
       prefSet('level', el.level.value);
@@ -825,6 +827,11 @@ export class App {
     this.analyser.fftSize = 512;
     this.master.connect(this.analyser);
     this.analyser.connect(this.ctx.destination);
+    // the listener's EQ, after the level: not in a recording of the page (record.js taps the master), nor on the module's stand-in
+    if (!this.record && !this.mock) {
+      this.eqStage = new ListenerEqStage({ context: this.ctx, source: this.master, destination: this.analyser, module: () => this.compiledModule(), onState: (s) => { if (s === 'unavailable' && this.eqControls) this.eqControls.unavailable(); } });
+      this.applyEq();
+    }
     this.applyLevel();
     this.ctx.resume().catch(() => {});
     this.loadEngine();
@@ -863,6 +870,15 @@ export class App {
     this._stutterTold = true;
     this.emit('stutter');
     this.banner({ kind: 'info', html: [h('span', { class: 'grow' }, STUTTER_HINT)], actions: [{ label: 'Use render', primary: true, run: () => { this.banner(null); if (this.sourcePref !== 'render') this.setSourcePref('render'); } }] });
+  }
+
+  /** The listener's EQ as it is kept, on what sounds now. A render on an <audio> element is sent through the page's Web Audio for it. */
+  applyEq() {
+    if (!this.eqStage) return;
+    const v = listenerEq();
+    this.eqStage.set(v);
+    if (eqIsFlat(v)) return;
+    for (const p of [this.player, this.pendingPlayer]) if (p && p.kind === 'render') p.route();
   }
 
   applyLevel() {
@@ -1302,6 +1318,7 @@ export class App {
     // it, else the render's own: the Worker that renders checks the program, and the result carries its clock's data
     const v = Number(this.el.level.value);
     const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, clock: this.clockFor(text), clockFrom: this.beatscript.clockFromData, cache: this.renderCache, autoMaster: autoMasterOn(), volume: v * v, onChange: () => this.updateTransport() });
+    if (this.eqStage && !eqIsFlat(listenerEq())) player.route();
     if (this.pendingPlayer) this.pendingPlayer.stop();
     this.pendingPlayer = player;
     this.updateTransport();

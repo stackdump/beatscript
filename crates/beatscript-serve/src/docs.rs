@@ -127,6 +127,12 @@ const AUTO_PATH: &str = "/docs/auto-master";
 const AUTO_TITLE: &str = "The auto master";
 const AUTO_BLURB: &str = "Every program that sets no master of its own is finished by the engine: near -14 LUFS, the low end mono, peaks under -1 dBTP. What it does and its limits, how to turn it off or set your own, stems and radio, and the balance targets by genre.";
 const POLISH_BLURB: &str = "The listen loop: check, listen, change one line, listen again with compare. What listen measures (bands, clashes, true peak, loudness range, width), the delivery targets, the order of fixes and the BeatScript lines that make each one.";
+/// The listener's EQ (docs/beatscript/listener-eq.md): low, mid and high on what this device plays. `/docs/listener-eq` and its markdown,
+/// listed after the auto master.
+const LISTENER_EQ_MD: &str = include_str!("../../../docs/beatscript/listener-eq.md");
+const LISTENER_EQ_PATH: &str = "/docs/listener-eq";
+const LISTENER_EQ_TITLE: &str = "The listener's EQ";
+const LISTENER_EQ_BLURB: &str = "Low, Mid and High on what you hear on this device, up to 9 dB either way, with a true-peak limiter after them. Kept on the device; the program, its CID, renders, downloads, stems and listen do not change.";
 /// Start here: a person's first five minutes (docs/beatscript/start-here.md): press Play, change the tempo, hear it, then where
 /// to go next. The docs index's first card, ahead of the cheat sheet, whose page links it in one line at its top
 /// ([`START_LINE`]); `/docs/start-here` and its markdown, its JSON-LD, llms.txt and the sitemap. Built in, like the forms.
@@ -845,6 +851,7 @@ impl Docs {
         b.push_str("<li><a href=\"/docs/radio\">Radio: stations</a>: endless, deterministic stations, each one small program: position N is always the same track, and a knob turned moves you to a neighbouring station at the same position</li>\n");
         b.push_str("<li><a href=\"/docs/flip\">Vocal flips</a>: a beat made around a vocal you provide, in its key and tempo (or sped up, or screwed), arranged around its phrases with phrase-end throws, stutters, washes and tape stops; the CC0 route on the formant voice</li>\n");
         b.push_str("<li><a href=\"/docs/auto-master\">The auto master</a>: how a program that sets no master of its own is finished, its limits, how to turn it off, and the balance targets by genre</li>\n");
+        b.push_str("<li><a href=\"/docs/listener-eq\">The listener's EQ</a>: Low, Mid and High on what you hear on this device; the program and its renders do not change</li>\n");
         b.push_str("<li><a href=\"/docs/polish\">Polish a mix</a>: the listen loop: check, listen, change one line, listen again with compare; what listen measures, the delivery targets, the order of fixes and the lines that make them</li>\n");
         b.push_str("<li><a href=\"/docs/mcp\">The MCP tools</a>: every tool of the MCP server in full: what it reads and writes, its answer, its formats and limits</li>\n");
         b.push_str("<li><a href=\"/docs/takes\">Six takes</a>: one track made into six clearly different records: what to keep, the plan, the loop for each, comparing them, and whose rights they carry</li>\n");
@@ -946,6 +953,13 @@ impl Docs {
                 let r = render_markdown(AUTO_MD);
                 let nav = self.installed();
                 let html = shell(AUTO_TITLE, AUTO_BLURB, &format!("{}{AUTO_PATH}", self.public), "/docs/auto-master.md", "auto-master", &nav, &r.toc, &r.body);
+                Some(Answer::Body(HTML, Bytes::from(html), None, true))
+            }
+            "/docs/listener-eq.md" => body(MD, Some(LISTENER_EQ_MD.to_string())),
+            "/docs/listener-eq" => {
+                let r = render_markdown(LISTENER_EQ_MD);
+                let nav = self.installed();
+                let html = shell(LISTENER_EQ_TITLE, LISTENER_EQ_BLURB, &format!("{}{LISTENER_EQ_PATH}", self.public), "/docs/listener-eq.md", "listener-eq", &nav, &r.toc, &r.body);
                 Some(Answer::Body(HTML, Bytes::from(html), None, true))
             }
             "/docs/polish.md" => body(MD, Some(POLISH_MD.to_string())),
@@ -1082,7 +1096,7 @@ impl Docs {
         matches!(
             path,
             "/llms.txt" | "/llms-full.txt" | "/docs/BEATSCRIPT.md" | "/docs/BTW.md" | "/docs/cheatsheet.md" | "/docs/api.md" | "/docs/assets/docs.css" | "/docs/assets/docs.js" | "/docs/" | "/docs/cheatsheet" | "/docs/language" | "/docs/api" | "/docs/arrange.md" | "/docs/arrange" | "/schema" | "/schema.jsonld" | "/schema.md" | "/docs/open-data" | "/docs/open-data.md" | "/grammar" | "/grammar.ebnf" | "/grammar.css" | "/lineage.css" | "/mcp.css" | "/authorship" | "/authorship.md" | "/phrasebook" | "/docs/found-phrases" | "/docs/found-phrases.md" | "/docs/forms" | "/docs/forms.md" | "/themes"
-                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/album" | "/docs/album.md" | "/docs/polish" | "/docs/polish.md" | "/docs/auto-master" | "/docs/auto-master.md" | "/docs/takes" | "/docs/takes.md" | "/docs/mcp" | "/docs/mcp.md" | "/docs/flip" | "/docs/flip.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md" | "/docs/audio" | "/docs/audio.md" | "/docs/stems-and-ace" | "/docs/stems-and-ace.md"
+                | "/docs/embed" | "/docs/embed.md" | "/docs/radio" | "/docs/radio.md" | "/docs/album" | "/docs/album.md" | "/docs/polish" | "/docs/polish.md" | "/docs/auto-master" | "/docs/auto-master.md" | "/docs/listener-eq" | "/docs/listener-eq.md" | "/docs/takes" | "/docs/takes.md" | "/docs/mcp" | "/docs/mcp.md" | "/docs/flip" | "/docs/flip.md" | "/docs/sdk" | "/docs/sdk.md" | "/docs/marks" | "/docs/marks.md" | "/docs/start-here" | "/docs/start-here.md" | "/docs/audio" | "/docs/audio.md" | "/docs/stems-and-ace" | "/docs/stems-and-ace.md"
         )
     }
 

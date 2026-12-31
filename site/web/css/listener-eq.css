@@ -1,0 +1,24 @@
+/* The listener's EQ (js/listener-eq.js), the same on the editor's sound settings and on the radio. */
+.leq { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.leq[hidden] { display: none; }
+.leq-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
+.leq-h { color: var(--dim); font-size: 12px; letter-spacing: .04em; }
+.leq-reset { background: transparent; border: 1px solid var(--line-2); border-radius: 4px; color: var(--ink); font: inherit; font-size: 12.5px; min-height: 28px; padding: 2px 12px; cursor: pointer; }
+.leq-reset:hover { background: rgba(255, 255, 255, .06); }
+.leq-reset[aria-disabled="true"], .leq-reset:disabled { opacity: .45; cursor: default; }
+.leq-reset:focus-visible, .leq-row input:focus-visible { outline: 2px solid var(--dim); outline-offset: 1px; }
+.leq-row { display: grid; grid-template-columns: 3em minmax(0, 1fr) 4.6em; align-items: center; gap: 10px; min-height: 30px; font-size: 13px; color: var(--ink); }
+.leq-row input[type="range"] { width: 100%; min-width: 0; margin: 0; padding: 0; background: transparent; border: 0; accent-color: var(--accent, currentColor); touch-action: pan-y; }
+.leq-row input:disabled { opacity: .45; }
+.leq-v { font: 12.5px var(--mono); text-align: right; white-space: nowrap; }
+.leq-note { margin: 2px 0 0; color: var(--dim); font-size: 12px; line-height: 1.4; }
+@media (pointer: coarse), (max-width: 640px) {
+  .leq-head, .leq-row { min-height: 44px; }
+  .leq-reset { min-height: 44px; min-width: 64px; }
+  .leq-row input[type="range"] { height: 44px; }
+}
+
+/* the radio: a row under the transport, behind its key; the key is lit while the EQ is on */
+.leq-panel { margin-top: 10px; padding: 8px 12px 10px; max-width: 460px; background: var(--lcd-bg); border-radius: 3px; box-shadow: inset 2px 2px 0 #000, inset -1px -1px 0 #2a3352; }
+.tbtn-eq.lit { color: var(--lcd-ink); }
+@media (max-width: 640px) { .leq-panel { max-width: none; } .tbtn-eq { order: 5; } }
