@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+### The Likstatik box (2026-12-31)
+- **`/boxes/likstatik/`**: an old TV with its tongue out that plays episodes of twenty-odd minutes, one seed each: a cold open, a title, acts of acid,
+  halftime, electro, breaks, dub and more, a tag and end credits, then the next episode by itself. The opening acid line keeps coming back changed.
+  A robot speaks and sings; its voice is worked out by rules on your device, with no recording and no model, and its lines are one text file.
+- The knobs are **lick** and **static**; the tongue skips to the next part and, held, starts a new episode. It has an embed page and a place in
+  `<beatscript-box>` like the others.
+
 ### The owl is the whole radio (2026-12-31)
 - **`/radio` and `/boxes/radio/` show the owl and nothing else.** The player that was under it, with its playlist, tuner and code drawer, is
   gone. Every old link works, with the station, the position and the queue it names.

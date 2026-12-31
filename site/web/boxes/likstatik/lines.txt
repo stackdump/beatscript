@@ -1,0 +1,165 @@
+# Everything the robot says, one line each. Edit freely: the box reads this file when it loads.
+# [name] starts a group. A full stop or a comma is a pause. {word} is filled in by the program: {number} is the episode's
+# number read out digit by digit, {title} its title. Keep a line under about twelve syllables.
+# A word that is not in lexicon.txt is sounded out by rule, and may come out wrong: node test/words.cjs names those words.
+
+[ident]
+you are now listening to likstatik
+this is likstatik. you can stop looking
+likstatik. on every channel but one
+hello. i am the television
+likstatik. the night shift
+you found the signal. it was looking for you
+this machine is awake
+
+[title]
+likstatik. episode {number}. {title}
+
+[warning]
+warning. the line is coming back
+warning. do not lick the screen
+caution. this bass has no handle
+warning. the snow is not cold
+the picture is normal. you are not
+low battery. high voltage
+this machine has one idea
+warning. the floor is moving
+do not feed the antenna
+
+[instruction]
+move closer to the speaker
+turn one eye to the left
+hold the antenna. now hold still
+sit down. stand up. repeat
+press nothing. good
+breathe in. wait. breathe out
+put your ear on the glass
+keep one hand on the dial
+
+[act]
+act two. the same line
+meanwhile, in the machine
+later that night
+act three. it gets worse
+back at the transmitter
+
+[countdown]
+four. three. two. one
+
+[hook]
+one line, all night
+i will not let it go
+same line. new night
+again. again. again
+i only know one line
+
+[verse]
+i was built to hum. i learned to sing
+my heart is a clock. my mouth is a wire
+i sleep on the shelf. i dream in grey
+nobody pressed me. i started alone
+turn me off. i will wait
+i can hear you change the channel
+
+[channel]
+weather
+no signal
+wrong room
+sports for robots
+the news, but slower
+cooking with voltage
+fish. more fish
+nothing is on
+try the next one
+maps of the moon
+an hour of doors
+
+[test]
+this is a test. you are doing well
+testing. testing. still a machine
+this tone is for the dog
+please enjoy this square
+
+[anthem]
+hands up. antennas up
+everybody in the picture
+louder than the room
+
+[night]
+the city is on standby
+slow signal. long wire
+nobody is watching. good
+it is late in the machine
+
+[reprise]
+you know this one
+here is that line again
+he never let it go
+
+[tag]
+is it still on. it is still on
+who left the machine running
+one more time. no. one more time
+
+[credits]
+the kick was played by a circuit
+the bass was one long wire
+the snow was real
+the antenna did its own stunts
+the static played itself
+written by a number
+no humans were sampled
+the line will return
+this episode was made while you waited
+
+# titles are built from these: one pattern, one word for each slot
+[titles]
+the {adj} {noun}
+the {noun} and the {noun2}
+a {noun} for {name}
+{adj} {noun2}
+the {noun} knows
+
+[adj]
+patient
+crooked
+midnight
+second
+magnetic
+silent
+borrowed
+electric
+grey
+upside down
+
+[noun]
+antenna
+signal
+wire
+remote
+screen
+channel
+switch
+speaker
+picture
+dial
+
+[noun2]
+weather
+snow
+clock
+basement
+moon
+battery
+window
+elevator
+volume
+neighbor
+
+[name]
+nobody
+tuesday
+the dog
+two robots
+the night shift
+later

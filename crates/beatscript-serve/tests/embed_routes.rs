@@ -184,7 +184,7 @@ fn the_elements_script_is_served_and_readable_from_any_origin() {
 fn a_music_box_may_be_framed_at_its_embed_page_only() {
     let web = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/web");
     let s = start_with(&web);
-    for b in ["radio", "acid", "tropical", "deep", "dnb", "bossa"] {
+    for b in ["radio", "acid", "tropical", "deep", "dnb", "bossa", "likstatik"] {
         let r = s.get("GET", &format!("/boxes/{b}/embed?seed=abc&n=3"));
         assert_eq!(r.status, 200, "{b}: {}", r.text());
         let csp = &r.headers["content-security-policy"];

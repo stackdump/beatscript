@@ -34,5 +34,11 @@
     "description": "A drowsy terracotta capybara at sunset, with two big knobs for eyes and a green bird on its head.",
     "url": "/boxes/bossa/",
     "colour": "#174a3b"
+  },
+  {
+    "name": "Likstatik",
+    "description": "An old TV with its tongue out, two big knobs for eyes and colour bars on the screen.",
+    "url": "/boxes/likstatik/",
+    "colour": "#2b2433"
   }
 ]

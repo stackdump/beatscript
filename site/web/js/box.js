@@ -6,11 +6,12 @@
  *   <beatscript-box name="radio" station="z4EBG9j..." n="3" size="large"></beatscript-box>
  *
  * Attributes:
- *   name       acid, tropical, deep, dnb, bossa or radio
+ *   name       acid, tropical, deep, dnb, bossa, likstatik or radio
  *   seed       the song, as the box's own address has it after `#` (letters and digits); none: a new song each time
  *   the knobs  each by the name written on the box, in the units it reads out: 0 to 100, and `pace` in beats a minute
  *              acid: cutoff resonance; tropical: sun tide pace pluck; deep: depth haze pace swing; dnb: roll growl pace swing;
  *              bossa: breeze warmth pace spice
+ *              likstatik: lick static
  *   station n  the radio's station (its program text or its CID, as <beatscript-radio> takes it) and the position to start at
  *   size       small (240 px wide), medium (360, the default), large (520), or a width in pixels, 200 to 800
  * A value that is not one of these is left out, and the box starts as it would without it. There is no autoplay: a box starts
@@ -36,6 +37,7 @@ export const BOXES = {
   deep: { shape: [680, 560], knobs: { depth: [0, 100], haze: [0, 100], pace: [118, 124], swing: [0, 100] } },
   dnb: { shape: [680, 560], knobs: { roll: [0, 100], growl: [0, 100], pace: [172, 176], swing: [0, 100] } },
   bossa: { shape: [680, 600], knobs: { breeze: [0, 100], warmth: [0, 100], pace: [120, 145], spice: [0, 100] } },
+  likstatik: { shape: [700, 712], knobs: { lick: [0, 100], static: [0, 100] } },
 };
 const SIZES = { small: 240, medium: 360, large: 520 };
 /** A station's text is short; an address much longer than this is refused by servers on the way. */

@@ -21,7 +21,7 @@ On a phone, press the round button at the bottom twice: once to stop, once to pl
 
 - **Another one**, on the player: a new track in the genre picked beside it. **hide code** (✕ on a phone) takes you back to the player.
 - **Radio** ([beatscript.app/radio](https://beatscript.app/radio)): pick a genre and press play, and one track follows another without stopping.
-- **Music boxes** ([beatscript.app/boxes](https://beatscript.app/boxes/)): the radio, and five small instruments that each play one genre without end. Nothing to learn: press the button.
+- **Music boxes** ([beatscript.app/boxes](https://beatscript.app/boxes/)): the radio, and five small instruments that each play one genre without end, and an old TV that plays endless twenty-minute episodes. Nothing to learn: press the button.
 - **generate**, at the top or in the menu: pick a genre and a length and press **Generate & play**. The new track arrives as code to change.
 - **examples**, the list at the top: **Tracks** to listen to, then **Learn the language**, short programs that each show one idea. **First beat** is the first.
 - [Cheat sheet](https://beatscript.app/docs/cheatsheet.md): the whole language on one page.
