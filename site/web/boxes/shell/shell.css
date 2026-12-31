@@ -19,7 +19,7 @@
 .sh-panel .links{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:12px;border-top:2px solid var(--sh-line)}
 .sh-panel .links a{color:var(--sh-link);padding:12px 0 8px;text-underline-offset:3px}
 .sh-panel .small{font-size:13px;opacity:.85}
-#panel-x{position:absolute;top:12px;right:12px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--sh-line);color:inherit;font:700 24px/1 system-ui,sans-serif;cursor:pointer}
+#panel-x,.sh-x{position:absolute;top:12px;right:12px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--sh-line);color:inherit;font:700 24px/1 system-ui,sans-serif;cursor:pointer}
 .sh-note{position:relative;margin:0;min-height:1.5em;max-width:34em;text-align:center;text-wrap:balance}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* the start button breathes until the first start, so that a newcomer sees where to press; between breaths it rests, and so does the phone */
@@ -51,5 +51,3 @@ html.embed .sh-note{position:fixed;z-index:2;left:8px;right:8px;bottom:34px;max-
 html.embed .sh-note:not(:empty){padding:6px 10px;border-radius:10px;background:var(--sh-paper);color:var(--sh-text)}
 .sh-full{position:fixed;z-index:1;bottom:2px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:14px;background:var(--sh-paper);color:var(--sh-link);font:600 12px/1.4 system-ui,sans-serif;white-space:nowrap;text-underline-offset:3px}
 .sh-full:focus-visible{outline:3px solid var(--sh-focus,#8ff0ff);outline-offset:-1px}
-/* the radio's page is the owl alone: its player, and everything else that is not the box, is neither shown nor reachable */
-html.embed .top,html.embed .site,html.embed .radio>:not(.rbox),html.embed .below{display:none}

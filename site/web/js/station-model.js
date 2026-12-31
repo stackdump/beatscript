@@ -18,10 +18,9 @@ import { CID_RE, MAX_LOAD_TEXT, cleanName } from './util.js';
 
 export const VERSION = 'stations/1';
 /** The seeded generator's genres (beatscript-api::generate::genres), in its order: the genre knob's values. The generator is the
- * source: crates/beatscript-api/tests/station.rs fails when this list is not its list. A new genre goes last (nextGenre). */
+ * source: crates/beatscript-api/tests/station.rs fails when this list is not its list. The radio's picker asks the engine
+ * itself (wasm.js `genres`) and has this list until it is loaded. A new genre goes last. */
 export const SEEDED_GENRES = ['techno', 'house', 'jazz', 'ambient', 'dnb', 'edm', 'speedcore', 'dubstep', 'country', 'blues', 'synthwave', 'trance', 'lofi', 'reggae', 'funk', 'bossa', 'trap', 'garage', 'metal', 'electro', 'deephouse', 'italo', 'acid'];
-/** The first genres of the list, the radio's when next genre was written: its first draw is over these (nextGenre). */
-export const FIRST_GENRES = 19;
 /** Genres whose names are not a word to capitalise. */
 const GENRE_WORDS = Object.freeze({ dnb: 'Drum and bass', edm: 'EDM', lofi: 'Lo-fi', bossa: 'Bossa nova', deephouse: 'Deep house', italo: 'Italo disco' });
 
@@ -316,9 +315,9 @@ export function genCall(generator, genre, seed, length, extra = '') {
 // ---- retune and locks -------------------------------------------------------------------------------------------------------
 
 /** Whether `v` is a value knob `knob` may be retuned to (an explicit value, not a notch). */
-export function validValue(knob, v) {
+export function validValue(knob, v, genres = SEEDED_GENRES) {
   switch (knob) {
-    case 'genre': return typeof v === 'string' && SEEDED_GENRES.includes(v); // the generator's genres (the server refuses any other)
+    case 'genre': return typeof v === 'string' && genres.includes(v); // the generator's genres (the engine refuses any other)
     case 'seed': return SEED_RE.test(String(v));
     case 'step': return STEP_RE.test(String(v));
     case 'forms': return Array.isArray(v) && v.length > 0 && v.length <= 32 && v.every((f) => FORMS.includes(f));
@@ -343,7 +342,7 @@ export const stepRetuneValue = (step) => (String(step) === '~' ? '~' : `seed=${s
  * unknown knob, a value the knob cannot take, a notch that has no neighbour, or genre by a notch, are refused.
  * The position N is not here: a retune keeps it (stationRequest sends the same n).
  */
-export function retune(knobs, changes, locks = []) {
+export function retune(knobs, changes, locks = [], genres = SEEDED_GENRES) {
   const held = new Set(locks);
   const out = { ...knobs, forms: [...(knobs.forms || [])] };
   const retuned = [];
@@ -367,7 +366,7 @@ export function retune(knobs, changes, locks = []) {
         if (m) v = m[1];
         else if (v !== '~') return { ok: false, knob, error: `step is set as \`seed=+N\` or \`~\` ("+1" and "-1" turn it a notch): not ${JSON.stringify(raw)}` };
       }
-      if (!validValue(knob, v)) return { ok: false, knob, error: `${knob} cannot be ${JSON.stringify(raw)}` };
+      if (!validValue(knob, v, genres)) return { ok: false, knob, error: `${knob} cannot be ${JSON.stringify(raw)}` };
     }
     out[knob] = v;
     if (!retuned.includes(knob)) retuned.push(knob);
@@ -503,10 +502,11 @@ export function stationRequest(state, { retune: changes = null, n = state.n, cou
 /**
  * A retune, checked here first (a locked knob is refused before anything is asked): {ok, request} or {ok: false, error}.
  * `changes` is {knob: value | "+1" | "-1"}; what is sent is what was asked (a notch as "+1"/"-1": the server's notch).
+ * `genres`: the generator's, when the caller asked the engine for its list.
  */
-export function retuneRequest(state, changes, opts = {}) {
+export function retuneRequest(state, changes, { genres = SEEDED_GENRES, ...opts } = {}) {
   if (!state.knobs) return { ok: false, error: 'the station has not been answered yet' };
-  const r = retune(state.knobs, changes, state.locks);
+  const r = retune(state.knobs, changes, state.locks, genres);
   if (!r.ok) return r;
   return { ok: true, request: stationRequest(state, { ...opts, retune: changes, step: r.knobs.step }), knobs: r.knobs };
 }
@@ -613,56 +613,6 @@ export function scanRequest(state, opts = {}) {
   if (!pick) return { ok: false, error: 'every knob that turns is locked: unlock one to scan' };
   const r = retuneRequest(state, { [pick.knob]: pick.dir }, opts);
   return r.ok ? { ...r, pick } : r;
-}
-
-// ---- the genre picker -------------------------------------------------------------------------------------------------------------
-
-/**
- * "Next genre": where the shuffle goes from the station's genre. Picked from the station's CID and N (never Math.random),
- * so the same station at the same position always goes to the same genre; never the genre it is on. null when nothing
- * else is left.
- *
- * A genre the generator gains must not move every pick: the draw is over the first FIRST_GENRES, then each later genre in
- * turn takes the pick one time in as many as there are so far. Every genre is as likely, and a new one (put last) changes
- * only the picks that go to it. The Android app picks the same (Station.nextGenre).
- */
-export function nextGenre(genre, cid, n, genres = SEEDED_GENRES) {
-  const at = `${cid || ''}#${n}`;
-  const first = genres.slice(0, FIRST_GENRES).filter((g) => g !== genre);
-  let pick = first.length ? first[fnv1a32(`genre|${at}`) % first.length] : null;
-  let count = first.length;
-  for (const g of genres.slice(FIRST_GENRES)) {
-    if (g === genre) continue;
-    count += 1;
-    if (fnv1a32(`genre|${g}|${at}`) % count === 0) pick = g;
-  }
-  return pick;
-}
-
-/**
- * What the player's genre picker shows (the radio's first control on a phone): the station's genre, the genres to pick
- * from (the seeded generator's, and the station's own if it is another), whether a pick can be made now and why not, the
- * lock beside it, and where "next genre" goes. A pick retunes at once (no Tune press) and keeps the position.
- */
-export function genreBar(state, { waiting = false } = {}) {
-  const k = state && state.knobs;
-  const value = (k && k.genre) || '';
-  const locked = !!(state && Array.isArray(state.locks) && state.locks.includes('genre'));
-  const options = value && !SEEDED_GENRES.includes(value) ? [value, ...SEEDED_GENRES] : [...SEEDED_GENRES];
-  const why = !k || !state.cid ? 'tuning in' : locked ? 'the genre is locked: unlock it to change it' : waiting ? 'retuning' : '';
-  const next = k && state.cid ? nextGenre(value, state.cid, state.n) : null;
-  return {
-    value,
-    label: value || '…',
-    options,
-    locked,
-    disabled: !!why,
-    why,
-    next,
-    nextDisabled: !!why || !next,
-    nextTitle: why || (next ? `Next genre: ${next} (the same position)` : 'no other genre'),
-    lockLabel: locked ? 'Unlock genre' : 'Lock genre',
-  };
 }
 
 // ---- the share URL ---------------------------------------------------------------------------------------------------------------

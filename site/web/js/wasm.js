@@ -29,6 +29,7 @@ export const FEATURES = Object.freeze({
   generate: ['beatscript_generate', false],
   /** a radio station's answer; djweb does not have it (the page asks POST /api/station) */
   station: ['beatscript_station', false],
+  genres: ['beatscript_genres', false],
   /** the language service (crates/beatscriptls); without it the editor has no completion, hover or quick-fixes */
   ls: ['BeatscriptLs', false],
   /** a program's spoken samples (`from say`); without it the page plays a program without them */
@@ -130,6 +131,7 @@ export function makeFacade(mod, wasmUrl = null) {
   const expand = f('beatscript_expand');
   const generate = f('beatscript_generate');
   const station = f('beatscript_station');
+  const genres = f('beatscript_genres');
   const speech = f('beatscript_speech');
   const audio = f('beatscript_audio');
   const writeEq = f('beatscript_write_eq');
@@ -164,6 +166,8 @@ export function makeFacade(mod, wasmUrl = null) {
     generate: generate ? (req) => j(generate(JSON.stringify(req || {}))) : null,
     /** A radio station's answer (station-model.js: {station, n, count, segue, ...} -> {ok, station, tracks, segues, ...}); null when the module does not have it (the page asks POST /api/station). */
     station: station ? (req) => j(station(JSON.stringify(req || {}))) : null,
+    /** The genres `gen@version` can write, in the generator's order ([] for a version it does not have); null when the module predates it. */
+    genres: genres ? (version) => j(genres(version)) : null,
     /** A program's spoken samples, as JSON text ({ok, clips:[{name,text,voice,voice_id,voice_sha256,seed}]}); null when the module predates them. */
     speech: speech ? (text) => speech(text) : null,
     /** The recordings a program names: {ok, tempo, files:[{name,kind,sha256,bpm,key,offset,keylock,license}]}; null when the module predates them. */

@@ -7,18 +7,23 @@ const Shell = (() => {
   const help = $("help"), panel = $("panel"), note = $("note"), now = $("now"), heard = $("heard"), start = $("btn");
   const words = { start: start.getAttribute("aria-label"), next: start.dataset.next };
 
-  /* the panel. A modal <dialog>: the browser keeps the focus in it, closes it on Escape and gives the focus back to the button */
-  const open = () => { if (panel.open) return; if (panel.showModal) panel.showModal(); else panel.setAttribute("open", ""); };
-  const close = () => { if (panel.close) panel.close(); else panel.removeAttribute("open"); };
+  /* a sheet: the panel, and what a box opens beside it. A modal <dialog>: the browser keeps the focus in it, closes it on Escape and
+     gives the focus back to the button */
+  const sheet = (d, x) => {
+    const open = () => { if (d.open) return; if (d.showModal) d.showModal(); else d.setAttribute("open", ""); };
+    const close = () => { if (d.close) d.close(); else d.removeAttribute("open"); };
+    x.addEventListener("click", close);
+    /* a press on the dialog itself but outside its edges is a press on the page behind it */
+    d.addEventListener("click", (e) => {
+      const r = d.getBoundingClientRect();
+      if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) close();
+    });
+    /* the box's own keys (Escape stops the radio) are not for the sheet */
+    d.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape" && !d.showModal) close(); });
+    return { open, close };
+  };
+  const { open, close } = sheet(panel, $("panel-x"));
   help.addEventListener("click", open);
-  $("panel-x").addEventListener("click", close);
-  /* a press on the dialog itself but outside its edges is a press on the page behind it */
-  panel.addEventListener("click", (e) => {
-    const r = panel.getBoundingClientRect();
-    if (e.target === panel && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) close();
-  });
-  /* the box's own keys (Escape stops the radio) are not for the panel */
-  panel.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape" && !panel.showModal) close(); });
 
   /* the line under the box: empty until there is something to know. `stay`: until it is no longer true, else a few seconds. */
   let timer = 0;
@@ -26,7 +31,7 @@ const Shell = (() => {
 
   let was = false;
   return {
-    say, open, close,
+    say, open, close, sheet,
     /* live: it plays. held: it stays on what it plays. seed and line: what the panel says is playing. */
     state({ live, held = false, seed = "", line = "", kept = "" }) {
       if (live) document.body.classList.add("started");
