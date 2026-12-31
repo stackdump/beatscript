@@ -1,0 +1,18 @@
+{
+  "id": "/boxes/bossa/",
+  "name": "Bossa forever",
+  "short_name": "Bossa",
+  "description": "A drowsy capybara on a balcony that plays endless bossa nova. The music is made on your device.",
+  "lang": "en",
+  "start_url": "/boxes/bossa/",
+  "scope": "/boxes/bossa/",
+  "display": "standalone",
+  "background_color": "#12392f",
+  "theme_color": "#12392f",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    { "src": "/boxes/bossa/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/boxes/bossa/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/boxes/bossa/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
