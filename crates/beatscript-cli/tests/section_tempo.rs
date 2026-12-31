@@ -161,7 +161,15 @@ fn the_lazy_arrangement_of_a_tempo_curve_is_the_desktops() {
     ] {
         let c = compiled(text);
         assert!(c.controls.is_empty() && c.tempo_map().drives());
-        let (official, official_beats) = djhost::beatscript_render::arrangement(&c);
+        let (mut official, official_beats) = djhost::beatscript_render::arrangement(&c);
+        // the desktop's arrangement starts with the auto master; the CLI sets it as it starts, before its first event
+        if let Some(djengine::json::JsonValue::Array(es)) = official.get("events").cloned() {
+            let (auto, rest): (Vec<_>, Vec<_>) = es.into_iter().partition(|e| e.get("text").and_then(djengine::json::JsonValue::as_str) == Some(djhost::beatscript_render::AUTO_MASTER_TEXT));
+            assert_eq!(auto.len(), 1);
+            if let djengine::json::JsonValue::Object(o) = &mut official {
+                o.set("events", djengine::json::JsonValue::Array(rest));
+            }
+        }
         let (mine, mine_beats) = render::full_arrangement(&c);
         assert_eq!(mine_beats, official_beats);
         assert_eq!(mine.json().js_stringified(), official.js_stringified(), "{text}");
