@@ -329,4 +329,5 @@ B.onkeydown=e=>{if((e.key===" "||e.key==="Enter")){e.preventDefault();if(!e.repe
 $("sw").onclick=()=>power(!live);$("sw").onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!e.repeat)power(!live)}};
 for(const id in KN)turn[id](val[id]);
 place();{const o=new ResizeObserver(place);for(const e of[$("box"),$("note"),document.body])o.observe(e)}addEventListener("resize",place);
-if("serviceWorker"in navigator&&isSecureContext)navigator.serviceWorker.register("/boxes/tropical/sw.js",{updateViaCache:"none"}).catch(()=>{});
+Embed.ready({knobs:turn,stop:()=>power(false)});
+if(!Embed.on&&"serviceWorker"in navigator&&isSecureContext)navigator.serviceWorker.register("/boxes/tropical/sw.js",{updateViaCache:"none"}).catch(()=>{});

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16213e">
+<meta name="color-scheme" content="dark">
+<title>Put a music box on your site · BeatScript</title>
+<meta name="description" content="One tag puts a BeatScript music box on any page: acid, tropical, deep, dnb or the radio. An iframe and a linked picture for places that do not take the tag.">
+<link rel="canonical" href="https://beatscript.app/boxes/embed/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BeatScript">
+<meta property="og:title" content="Put a music box on your site">
+<meta property="og:description" content="One tag puts a BeatScript music box on any page.">
+<meta property="og:url" content="https://beatscript.app/boxes/embed/">
+<meta property="og:image" content="https://beatscript.app/boxes/og.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/boxes/icons/icon-192.png">
+<link rel="stylesheet" href="/css/legal.css">
+<link rel="stylesheet" href="/boxes/embed/embed.css">
+<script type="module" src="/js/box.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="BeatScript home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">BeatScript</span></a>
+  <span class="spacer"></span>
+  <nav aria-label="Site"><a href="/">Editor</a><a href="/boxes/">Boxes</a><a href="/docs/">Docs</a></nav>
+</header>
+<main>
+<h1>Put a music box on your site</h1>
+<p class="lede">Load one script, then write one element for each box. Nothing plays until someone presses a box, and starting one stops the others.</p>
+<pre tabindex="0" aria-label="The tag"><code>&lt;script type="module" src="https://beatscript.app/js/box.js"&gt;&lt;/script&gt;
+&lt;beatscript-box name="acid" seed="k3x9q" cutoff="70" resonance="55"&gt;&lt;/beatscript-box&gt;</code></pre>
+<p>To get the code for a song you like, open <a href="/boxes/">a box</a>, press <strong>?</strong>, then “Put it on your site”. It is filled in with the song and the knobs as they are.</p>
+
+<h2>The five boxes</h2>
+<p>These are the tags themselves, live.</p>
+<section class="one"><h3>Acid</h3><beatscript-box name="acid" seed="k3x9q" cutoff="70" resonance="55"><a href="/boxes/acid/">Acid music box</a></beatscript-box>
+<pre tabindex="0" aria-label="The tag for Acid"><code>&lt;beatscript-box name="acid" seed="k3x9q" cutoff="70" resonance="55"&gt;&lt;/beatscript-box&gt;</code></pre></section>
+<section class="one"><h3>Tropical</h3><beatscript-box name="tropical" seed="2n9c" sun="80"><a href="/boxes/tropical/">Tropical music box</a></beatscript-box>
+<pre tabindex="0" aria-label="The tag for Tropical"><code>&lt;beatscript-box name="tropical" seed="2n9c" sun="80"&gt;&lt;/beatscript-box&gt;</code></pre></section>
+<section class="one"><h3>Deep</h3><beatscript-box name="deep" seed="b7q2" depth="50" haze="60"><a href="/boxes/deep/">Deep music box</a></beatscript-box>
+<pre tabindex="0" aria-label="The tag for Deep"><code>&lt;beatscript-box name="deep" seed="b7q2" depth="50" haze="60"&gt;&lt;/beatscript-box&gt;</code></pre></section>
+<section class="one"><h3>DNB</h3><beatscript-box name="dnb" seed="x41m" growl="65"><a href="/boxes/dnb/">DNB music box</a></beatscript-box>
+<pre tabindex="0" aria-label="The tag for DNB"><code>&lt;beatscript-box name="dnb" seed="x41m" growl="65"&gt;&lt;/beatscript-box&gt;</code></pre></section>
+<section class="one"><h3>Radio</h3><beatscript-box name="radio" n="3"><a href="/boxes/radio/">Radio music box</a></beatscript-box>
+<pre tabindex="0" aria-label="The tag for the radio"><code>&lt;beatscript-box name="radio" n="3"&gt;&lt;/beatscript-box&gt;</code></pre></section>
+
+<h2>Attributes</h2>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Attribute</th><th scope="col">Value</th><th scope="col">Without it</th></tr></thead>
+<tbody>
+<tr><td><code>name</code></td><td><code>acid</code>, <code>tropical</code>, <code>deep</code>, <code>dnb</code> or <code>radio</code></td><td>a link to the boxes</td></tr>
+<tr><td><code>seed</code></td><td>the song: the letters and digits after <code>#</code> in a box's address</td><td>a new song each time</td></tr>
+<tr><td><code>size</code></td><td><code>small</code> (240 pixels wide), <code>medium</code> (360), <code>large</code> (520), or a number from 200 to 800</td><td><code>medium</code></td></tr>
+<tr><td><code>cutoff</code>, <code>resonance</code></td><td>Acid's knobs, 0 to 100</td><td>as the box has them</td></tr>
+<tr><td><code>sun</code>, <code>tide</code>, <code>pluck</code>, <code>pace</code></td><td>Tropical's knobs, 0 to 100; <code>pace</code> is 100 to 115 beats a minute</td><td>as the box has them; the pace is the song's</td></tr>
+<tr><td><code>depth</code>, <code>haze</code>, <code>swing</code>, <code>pace</code></td><td>Deep's knobs, 0 to 100; <code>pace</code> is 118 to 124</td><td>as the box has them; the pace and the swing are the song's</td></tr>
+<tr><td><code>roll</code>, <code>growl</code>, <code>swing</code>, <code>pace</code></td><td>DNB's knobs, 0 to 100; <code>pace</code> is 172 to 176</td><td>as the box has them; the pace and the swing are the song's</td></tr>
+<tr><td><code>station</code></td><td>the radio's station: its program text, or the CID of one stored here</td><td>the techno station</td></tr>
+<tr><td><code>n</code></td><td>the radio's position in its station, from 0</td><td>0</td></tr>
+</tbody>
+</table></div>
+<p>A value that makes no sense is left out, and a number outside its range goes to the nearest end. Changing an attribute loads the box again, so it stops until it is pressed.</p>
+
+<h2>Without the tag</h2>
+<p>Where scripts are not allowed, use the frame itself. The attributes go in its address; for the radio, <code>station</code> is <code>s</code>.</p>
+<pre tabindex="0" aria-label="The iframe"><code>&lt;iframe src="https://beatscript.app/boxes/acid/embed?seed=k3x9q&amp;amp;cutoff=70" width="360" height="414"
+  title="Acid music box, BeatScript" loading="lazy" frameborder="0" referrerpolicy="strict-origin-when-cross-origin"
+  sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"&gt;&lt;/iframe&gt;</code></pre>
+<p>Where frames are not allowed either, such as a README or an email, link a picture.</p>
+<pre tabindex="0" aria-label="The linked picture"><code>&lt;a href="https://beatscript.app/boxes/acid/#k3x9q"&gt;&lt;img src="https://beatscript.app/boxes/acid/og.png" width="600" height="315" alt="The Acid music box"&gt;&lt;/a&gt;
+
+[![The Acid music box](https://beatscript.app/boxes/acid/og.png)](https://beatscript.app/boxes/acid/#k3x9q)</code></pre>
+<p>Plain frames do not know about each other: starting one does not stop the rest. The tag does that.</p>
+
+<h2>What your page must allow, and what the box can do</h2>
+<ul>
+<li>With a Content Security Policy, allow <code>https://beatscript.app</code> in <code>script-src</code> (for the tag) and in <code>frame-src</code>. Nothing inline is needed.</li>
+<li>Your page and the box cannot read or change each other. The box has no sign-in, and nothing in it can publish or change an account.</li>
+<li>The tag and the box exchange two messages: “I started” and “stop”. Neither says what plays.</li>
+<li>A page that is cross-origin isolated (<code>Cross-Origin-Embedder-Policy</code>) cannot show the frame.</li>
+</ul>
+<p>The details are in <a href="/docs/embed#music-boxes">Embed: music boxes</a>. Code MIT, artwork CC0.</p>
+</main>
+<footer class="site"><a href="/">BeatScript</a> · <a href="/boxes/">Boxes</a> · <a href="/privacy">Privacy</a> · <a href="/authorship">Authorship and rights</a> · <a href="https://github.com/stackdump/beatscript">Source</a></footer>
+</body>
+</html>

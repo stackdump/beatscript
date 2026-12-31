@@ -1,5 +1,5 @@
 /* Tropical forever: the look of the box. The parts every box shares are in ../shell/shell.css. */
-html{--sh-face:#fff1d6;--sh-ink:#4a1c2c;--sh-edge:#b98a5c;--sh-paper:#2a1840;--sh-text:#ffe9c9;--sh-link:#ffd493;--sh-line:#5a3a63}
+html{--sh-ratio:1.018;--sh-face:#fff1d6;--sh-ink:#4a1c2c;--sh-edge:#b98a5c;--sh-paper:#2a1840;--sh-text:#ffe9c9;--sh-link:#ffd493;--sh-line:#5a3a63}
 *{box-sizing:border-box}
 html,body{margin:0;overscroll-behavior:none}
 html{--t:max(16px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom));--l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right));

@@ -1,5 +1,5 @@
 /* Acid forever: the look of the box. The parts every box shares are in ../shell/shell.css. */
-html{--sh-face:#ffd60a;--sh-ink:#1b1a17;--sh-edge:#1b1a17;--sh-paper:#ffd60a;--sh-text:#1b1a17;--sh-link:#1b1a17;--sh-line:#d9a900;--sh-focus:#1746ff}
+html{--sh-ratio:.928;--sh-face:#ffd60a;--sh-ink:#1b1a17;--sh-edge:#1b1a17;--sh-paper:#ffd60a;--sh-text:#1b1a17;--sh-link:#1b1a17;--sh-line:#d9a900;--sh-focus:#1746ff}
 *{box-sizing:border-box}
 html,body{margin:0;overscroll-behavior:none}
 html{background:#0e0c09;color-scheme:dark;overflow:auto}

@@ -63,10 +63,10 @@
  <g id="leds"></g>
  <path d="M132 341Q340 457 548 341" fill="none" stroke="#17181d" stroke-width="13" stroke-linecap="round"/><path d="M132 339Q340 455 548 339" fill="none" stroke="#ff3d9a" stroke-width="7" stroke-linecap="round"/>
  <!-- knobs -->
- <g class="k" id="roll" role="slider" tabindex="0" aria-label="Roll: drums, from a sparse two-step to full rolling breaks" aria-valuemin="0" aria-valuemax="100"></g>
- <g class="k" id="growl" role="slider" tabindex="0" aria-label="Growl: bass, from a clean sub to a snarling reese" aria-valuemin="0" aria-valuemax="100"></g>
- <g class="k" id="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="172" aria-valuemax="176"></g>
- <g class="k" id="swing" role="slider" tabindex="0" aria-label="Swing: from straight to loose" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="roll" data-knob="roll" role="slider" tabindex="0" aria-label="Roll: drums, from a sparse two-step to full rolling breaks" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="growl" data-knob="growl" role="slider" tabindex="0" aria-label="Growl: bass, from a clean sub to a snarling reese" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="pace" data-knob="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="172" aria-valuemax="176"></g>
+ <g class="k" id="swing" data-knob="swing" role="slider" tabindex="0" aria-label="Swing: from straight to loose" aria-valuemin="0" aria-valuemax="100"></g>
  <text x="290" y="176" font-size="21" text-anchor="end">roll</text><text x="390" y="176" font-size="21">growl</text>
  <text x="236" y="478" font-size="18">pace</text><text x="444" y="478" font-size="18" text-anchor="end">swing</text>
  <text x="340" y="506" font-size="22" font-weight="800" text-anchor="middle" letter-spacing="2.500" class="name">DNB FOREVER</text>
@@ -109,6 +109,7 @@
 <p class="small">Code MIT, artwork CC0.</p>
 </dialog>
 <script src="/boxes/shell/shell.js"></script>
+<script src="/boxes/shell/embed.js"></script>
 <script src="/boxes/dnb/box.js"></script>
 </body>
 </html>

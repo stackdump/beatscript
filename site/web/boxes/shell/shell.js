@@ -40,6 +40,7 @@ const Shell = (() => {
       const text = live ? now.textContent : "";
       if (heard.textContent !== text) heard.textContent = text;
       if (held !== was) { was = held; say(held ? kept : ""); }
+      document.dispatchEvent(new CustomEvent("box", { detail: { live, held, seed } })); /* for embed.js */
     },
     /* the sound was asked for: say so if it does not come */
     sound(ctx, still) {

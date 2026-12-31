@@ -11,6 +11,8 @@ does not end. Four play one genre each with an engine of their own; the fifth is
 | `/boxes/tropical/` | tropical house | `web/boxes/tropical/` |
 | `/boxes/deep/` | deep house | `web/boxes/deep/` |
 | `/boxes/dnb/` | drum and bass | `web/boxes/dnb/` |
+| `/boxes/<name>/embed` | the box alone, for another site's page | the box's own page, marked by the server |
+| `/boxes/embed/` | how to put a box on a page | `web/boxes/embed/` |
 
 The address without the last slash answers 307 to the one with it, query kept (`mux_redirect`, `crates/beatscript-serve/src/main.rs`): the folder
 is the scope of the box's app and of its service worker, and the address without the slash is outside it.
@@ -39,6 +41,23 @@ Its canonical address, card and manifest are the box's.
 The owl (`boxes/radio/front.js`) has no radio of its own: it turns the knobs and presses the buttons of the page's `Radio` (`js/station.js`). The
 beak starts it and then goes to the next track; held, it locks the genre. The left eye is the genre, the right eye the tempo, the moon the power.
 The player under it is as it was.
+
+## On another site
+
+`<beatscript-box>` (`web/js/box.js`) puts a box on any page as a sandboxed, lazy iframe of `/boxes/<name>/embed`. Its attributes, its two messages
+and what a page must allow are in `docs/beatscript/embed.md` ("Music boxes"); `/boxes/embed/` shows all five.
+
+- **The embed page is the box's own page**, so there is no second copy to fall behind. The server (`embed_page` in `site.rs`, and the same in
+  `test/mock-server.mjs`) puts `class="embed"` on its root, takes out the lines that make it an app, and sends the one policy that lets
+  another site frame it. Only the exact address gets that; a page without the mark's place is a 404.
+- **`shell/embed.js`** is what the two do differently: in a frame, links open a tab of their own, a wheel scrolls the page around the frame, and
+  the messages are sent and heard; on the full box, the panel offers the code to copy. A box ends its script with `Embed.ready({knobs, stop})` and
+  registers its service worker only when `Embed.on` is false. The look in a frame is at the end of `shell/shell.css`.
+- **A knob's name** is its `data-knob`, the word written on the box, and its value is what it reads out (`aria-valuenow`). The first song keeps the
+  address's pace and swing; the next one brings its own. The full box reads the same query.
+- **The radio in a frame is the owl alone** (`EMBED` in `js/station.js`): no session, queue, account or render, no cookie on any request, and the
+  engine loads at the first press. The player is in the page but not shown, so nothing in it can be reached.
+- A new box also needs its line in `BOXES` in `js/box.js` (its drawing's shape and its knobs) and in `site.rs`. A test compares them with the page.
 
 ## Apps and service workers
 

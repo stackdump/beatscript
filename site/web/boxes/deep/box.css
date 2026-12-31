@@ -1,5 +1,5 @@
 /* Deep forever: the look of the box. The parts every box shares are in ../shell/shell.css. */
-html{--sh-face:#121a42;--sh-ink:#f8dc98;--sh-edge:#d9a441;--sh-paper:#121a42;--sh-text:#f3dfb8;--sh-link:#ffc15a;--sh-line:#33408a}
+html{--sh-ratio:1.214;--sh-face:#121a42;--sh-ink:#f8dc98;--sh-edge:#d9a441;--sh-paper:#121a42;--sh-text:#f3dfb8;--sh-link:#ffc15a;--sh-line:#33408a}
 *{box-sizing:border-box}
 html,body{margin:0;overscroll-behavior:none}
 html{--t:max(16px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom));--l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right));

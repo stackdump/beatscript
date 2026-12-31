@@ -361,6 +361,29 @@ fn version_of(query: Option<&str>) -> Option<&str> {
     query?.split('&').find_map(|kv| kv.strip_prefix("v="))
 }
 
+/// The music boxes (site/BOXES.md), each with an embed page.
+const BOXES: &[&str] = &["radio", "acid", "tropical", "deep", "dnb"];
+
+/// `/boxes/<name>/embed`, exactly: the box alone, which any site may frame (js/box.js, `<beatscript-box>`). Its name, or None.
+fn box_embed(path: &str) -> Option<&'static str> {
+    let name = path.strip_prefix("/boxes/")?.strip_suffix("/embed")?;
+    BOXES.iter().copied().find(|b| *b == name)
+}
+
+/// A box's own page as its embed page: the root element says `class="embed"` (boxes/shell/shell.css then shows the box alone,
+/// boxes/shell/embed.js and js/station.js leave out what is not for another site's page), and the lines that make the page an
+/// installable app are gone. None when the page is not one this can mark: it is then not served to be framed.
+fn embed_page(page: &[u8]) -> Option<Vec<u8>> {
+    const ROOT: &str = "<html lang=\"en\">";
+    let page = std::str::from_utf8(page).ok()?;
+    if page.matches(ROOT).count() != 1 {
+        return None;
+    }
+    let app = |l: &str| ["<link rel=\"manifest\"", "<link rel=\"apple-touch-icon\"", "<meta name=\"mobile-web-app-", "<meta name=\"apple-mobile-web-app-"].iter().any(|s| l.starts_with(s));
+    let kept: String = page.split_inclusive('\n').filter(|l| !app(l)).collect();
+    Some(kept.replace(ROOT, "<html lang=\"en\" class=\"embed\">").into_bytes())
+}
+
 /// `path.Clean`.
 pub fn clean(p: &str) -> String {
     let rooted = p.starts_with('/');
@@ -513,6 +536,11 @@ impl Static {
         if p == "/boxes/radio" {
             p = "/radio".into();
         }
+        // a box's page is also its embed page, marked as one and with the policy that lets other sites frame it
+        let framed = box_embed(raw_path);
+        if let Some(name) = framed {
+            p = if name == "radio" { "/radio".into() } else { format!("/boxes/{name}") };
+        }
         // (the speech model's files are never the static site's, however the path is written: main.rs `handle_speech` decides)
         if p.split('/').any(|s| s.starts_with('.')) || p == "/speech" || p.starts_with("/speech/") {
             return not_found();
@@ -533,7 +561,11 @@ impl Static {
         let mtime = md.modified().unwrap_or(SystemTime::UNIX_EPOCH);
         // the service worker carries the shell's list (R15): its bytes, and so its tag, change with any file in the shell
         let sw = p == format!("/{SW_PATH}");
-        let (data, tag) = if sw {
+        let (data, tag) = if framed.is_some() {
+            let Some(out) = embed_page(&data) else { return not_found() };
+            let tag = format!("\"{}\"", content::sha_hex(&out, 12));
+            (Bytes::from(out), tag)
+        } else if sw {
             let out = self.sw_script(&data);
             let tag = format!("\"{}\"", content::sha_hex(&out, 12));
             (Bytes::from(out), tag)
@@ -543,6 +575,10 @@ impl Static {
             (data, tag)
         };
         let mut h = HeaderMap::new();
+        if framed.is_some() {
+            h.insert("content-security-policy", HeaderValue::from_str(&crate::cards::FRAME_CSP).unwrap());
+            h.insert("x-robots-tag", HeaderValue::from_static("noindex"));
+        }
         // a URL that names these bytes (`?v=<ETag>`) never changes what it answers
         let pinned = !sw && version_of(query).is_some_and(|v| v == tag.trim_matches('"'));
         h.insert(header::CACHE_CONTROL, HeaderValue::from_static(if pinned { CACHE_PINNED } else { "no-cache" }));
@@ -569,7 +605,9 @@ impl Static {
         }
         h.insert(header::CONTENT_TYPE, HeaderValue::from_static(ct.unwrap_or_else(|| content::sniff(&data))));
         let ae = headers.get(header::ACCEPT_ENCODING).and_then(|v| v.to_str().ok()).unwrap_or("");
-        match precompressed(&full, mtime, ae) {
+        // the embed page is not the file on disk: no sidecar is its, and its gzipped copy is kept beside the page's own
+        let (sidecar, gz_key) = if framed.is_some() { (Sidecar::None, full.with_extension("embed.html")) } else { (precompressed(&full, mtime, ae), full.clone()) };
+        match sidecar {
             Sidecar::Use(enc, sfull, smd, sdata) => {
                 // the whole encoded file, always: a byte range of compressed bytes is no use to a browser
                 h.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
@@ -590,7 +628,7 @@ impl Static {
                 h.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
                 if accepts(ae, "gzip") {
                     // the whole encoded file (as a sidecar is): its own ETag, the plain one's with -gz
-                    let gz = self.gzipped(&full, &tag, &data);
+                    let gz = self.gzipped(&gz_key, &tag, &data);
                     h.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
                     h.insert(header::ETAG, HeaderValue::from_str(&format!("{}-gz\"", tag.trim_end_matches('"'))).unwrap());
                     let mut rh = headers.clone();
@@ -726,6 +764,49 @@ mod tests {
             assert_eq!(r.status().as_u16(), 200, "{path}");
             assert_eq!(rt.block_on(axum::body::to_bytes(r.into_body(), 1 << 20)).unwrap(), want.as_bytes(), "{path}");
         }
+    }
+
+    /// A box's embed page is its own page, marked and without the app's lines, and only the exact address is one.
+    #[test]
+    fn a_box_embeds_at_one_address_and_only_there_with_the_framing_policy() {
+        let dir = tempfile::tempdir().unwrap();
+        let page = |b: &str| format!("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<link rel=\"manifest\" href=\"/m\">\n<meta name=\"mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-title\" content=\"X\">\n<link rel=\"apple-touch-icon\" href=\"/i\">\n<title>{b}</title>\n{}</head>\n", " ".repeat(GZIP_MIN));
+        for (f, text) in [("radio/index.html", page("radio")), ("boxes/acid/index.html", page("acid")), ("boxes/deep/index.html", "<html>no mark".into()), ("boxes/embed/index.html", page("docs"))] {
+            let at = dir.path().join(f);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        }
+        let st = Static::new(Some(dir.path().to_path_buf()), "https://beatscript.app", false);
+        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let get = |path: &str| {
+            let r = st.serve_full(&Method::GET, path, Some("seed=abc"), &HeaderMap::new(), None);
+            let (code, csp) = (r.status().as_u16(), r.headers().get("content-security-policy").map(|v| v.to_str().unwrap().to_string()));
+            (code, csp, String::from_utf8(rt.block_on(axum::body::to_bytes(r.into_body(), 1 << 20)).unwrap().to_vec()).unwrap())
+        };
+        for b in ["radio", "acid"] {
+            let (code, csp, html) = get(&format!("/boxes/{b}/embed"));
+            assert_eq!(code, 200, "{b}");
+            assert!(csp.unwrap().ends_with("frame-ancestors *"), "{b}");
+            assert!(html.contains("<html lang=\"en\" class=\"embed\">") && html.contains(&format!("<title>{b}</title>")), "{html}");
+            assert!(!html.contains("manifest") && !html.contains("web-app") && !html.contains("apple"), "{html}");
+        }
+        // a page without the mark's place is not served to be framed
+        assert_eq!(get("/boxes/deep/embed").0, 404);
+        for p in ["/boxes/acid/embed/", "/boxes/embed/embed", "/boxes/shell/embed", "/boxes/nope/embed", "/boxes/acid/embed/x", "/boxes//acid/embed", "/radio/embed"] {
+            let (code, csp, _) = get(p);
+            assert_eq!((code, csp), (404, None), "{p}");
+        }
+        for p in ["/boxes/acid/", "/boxes/radio/", "/radio", "/boxes/embed/"] {
+            let (code, csp, html) = get(p);
+            assert_eq!((code, csp), (200, None), "{p}");
+            assert!(!html.contains("class=\"embed\"") && html.contains("manifest"), "{p}");
+        }
+        // gzipped, each address keeps its own bytes
+        let mut gz = HeaderMap::new();
+        gz.insert(header::ACCEPT_ENCODING, HeaderValue::from_static("gzip"));
+        let tag = |p: &str| st.serve_full(&Method::GET, p, None, &gz, None).headers()[header::ETAG].to_str().unwrap().to_string();
+        assert_ne!(tag("/boxes/acid/"), tag("/boxes/acid/embed"));
+        assert_eq!(tag("/boxes/acid/embed"), tag("/boxes/acid/embed"));
     }
 
     /// Go's TestStaticPrecompressedWasm.

@@ -2111,7 +2111,7 @@ macro_rules! only {
 }
 
 mod embed; // after `only!`, which it uses
-pub(crate) use embed::PREFIX as EMBED_PREFIX;
+pub(crate) use embed::{FRAME_CSP, PREFIX as EMBED_PREFIX};
 
 async fn subtree(_: State<Arc<Cards>>, req: Request) -> Response<Body> {
     to_subtree(req).await

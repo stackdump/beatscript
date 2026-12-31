@@ -85,10 +85,10 @@
  <path class="dusk" d="M28 222C28 474 92 638 340 638C588 638 652 474 652 222A312 64 0 0 1 28 222Z"/>
  <g id="sockets"></g>
  <!-- knobs -->
- <g class="k" id="sun" role="slider" tabindex="0" aria-label="Sun: brightness" aria-valuemin="0" aria-valuemax="100"></g>
- <g class="k" id="tide" role="slider" tabindex="0" aria-label="Tide: pump and echo" aria-valuemin="0" aria-valuemax="100"></g>
- <g class="k" id="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="100" aria-valuemax="115"></g>
- <g class="k" id="pluck" role="slider" tabindex="0" aria-label="Pluck: how many marimba notes" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="sun" data-knob="sun" role="slider" tabindex="0" aria-label="Sun: brightness" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="tide" data-knob="tide" role="slider" tabindex="0" aria-label="Tide: pump and echo" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="pace" data-knob="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="100" aria-valuemax="115"></g>
+ <g class="k" id="pluck" data-knob="pluck" role="slider" tabindex="0" aria-label="Pluck: how many marimba notes" aria-valuemin="0" aria-valuemax="100"></g>
  <text x="136" y="500" font-size="27" text-anchor="middle">sun</text><text x="340" y="520" font-size="27" text-anchor="middle">tide</text>
  <text x="222" y="598" font-size="25" text-anchor="middle">pace</text><text x="458" y="598" font-size="25" text-anchor="middle">pluck</text>
  <text x="340" y="570" font-size="30" font-weight="800" text-anchor="middle" class="name">tropical</text>
@@ -139,6 +139,7 @@
 <p class="small">Code MIT, artwork CC0.</p>
 </dialog>
 <script src="/boxes/shell/shell.js"></script>
+<script src="/boxes/shell/embed.js"></script>
 <script src="/boxes/tropical/box.js"></script>
 </body>
 </html>

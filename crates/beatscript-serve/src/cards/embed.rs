@@ -20,8 +20,9 @@
 
 use super::*;
 
-/// The site's CSP with one change: any page may frame this one.
-static FRAME_CSP: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| crate::CSP.replace("frame-ancestors 'none'", "frame-ancestors *"));
+/// The site's CSP with one change: any page may frame this one. The music boxes' embed pages carry it too
+/// (`/boxes/<name>/embed`, site.rs `box_embed`); nothing else does.
+pub(crate) static FRAME_CSP: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| crate::CSP.replace("frame-ancestors 'none'", "frame-ancestors *"));
 
 /// Where the embed lives: the one path prefix `site_headers` lets other sites frame.
 pub(crate) const PREFIX: &str = "/embed/";

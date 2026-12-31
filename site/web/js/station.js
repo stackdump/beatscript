@@ -48,6 +48,12 @@ const LIVE_STALL_MS = 5000;
 /** The station tracks the playlist shows after the one playing (the answer's count is this + 1). */
 const AHEAD = 6;
 const $ = (id) => document.getElementById(id);
+/**
+ * The page is the radio's embed page, in another site's page (/boxes/radio/embed, site/BOXES.md "On another site"): the owl alone. It
+ * has no session, no queue, no account and no renders, sends no cookie, reads and keeps no preference of its own accord, and loads
+ * the engine at the first press.
+ */
+const EMBED = document.documentElement.classList.contains('embed');
 const LABEL = { genre: 'Genre', seed: 'Seed', step: 'Step', forms: 'Forms', tempo: 'Tempo', key: 'Key', length: 'Length' };
 const HELP = {
   genre: 'the generator\'s genre (retuned by a value only)',
@@ -61,7 +67,7 @@ const HELP = {
 
 class Radio {
   constructor() {
-    this.api = makeApi();
+    this.api = makeApi(EMBED ? { fetchFn: (url, init) => fetch(url, { ...init, credentials: 'omit' }) } : {});
     this.beatscript = null;
     this.ctx = null;
     this.engine = null;
@@ -79,7 +85,7 @@ class Radio {
     this.tracker = new RenderTracker();
     this.meta = new Map(); // cid -> {title, genre, bpm, seconds, key, text, report}
     this.texts = new Map(); // cid -> text (fetched queue items)
-    this.mode = readMode();
+    this.mode = EMBED ? 'live' : readMode();
     this.failed = new Set(); // keys of items that failed to resolve (passed over)
     this.selected = null; // the playlist row chosen (its key)
     this.edited = null; // {original, text, cid}: the peek's edit of what plays
@@ -153,11 +159,7 @@ class Radio {
     const q = new URLSearchParams(location.search);
     // the JS stand-in for the module is for development on this machine only, as the editor's
     this.mock = q.get('mock') === '1' && isLoopbackHost(location.hostname);
-    this.beatscriptP = loadBeatscript({ mock: this.mock }).then((b) => { this.beatscript = b; return b; }).catch((e) => {
-      this.beatscriptError = e;
-      console.warn('beatscript: the module did not load', e);
-      return null;
-    });
+    if (!EMBED) this.load();
     this.pos = {};
     this.presence.attach(window);
     this.presence.onMediaKey = (a) => {
@@ -183,6 +185,11 @@ class Radio {
     this.wire();
     this.render();
     this.syncControls();
+    if (EMBED) {
+      // a station that does not check is the default one, so that the box still plays
+      if (!await this.ask() && text !== DEFAULT_STATION) { this.state = initialState(); this.stationName(); await this.ask(); }
+      return;
+    }
     // the tab's session: the queue (MCP's and the playlist's) lives with it
     this.session = new SessionLink(this);
     this.session.start();
@@ -194,6 +201,16 @@ class Radio {
     await this.beatscriptP;
     const ok = await this.ask();
     if (ok && this.wantCid && this.state.cid !== this.wantCid) this.msg(`Careful: the link names ${shortCid(this.wantCid)}, but its text is the station ${shortCid(this.state.cid)}.`, 'err');
+  }
+
+  /** The engine's module, asked for once. */
+  load() {
+    this.beatscriptP = this.beatscriptP || loadBeatscript({ mock: this.mock }).then((b) => { this.beatscript = b; return b; }).catch((e) => {
+      this.beatscriptError = e;
+      console.warn('beatscript: the module did not load', e);
+      return null;
+    });
+    return this.beatscriptP;
   }
 
   whenSession(fn) {
@@ -309,6 +326,7 @@ class Radio {
   }
 
   updateUrl() {
+    if (EMBED) return; // the frame's address is its page's
     try { history.replaceState(null, '', this.href()); } catch { /* a sandboxed frame */ }
   }
 
@@ -492,7 +510,7 @@ class Radio {
 
   /** The module and the engine, once: the engine only after a click (the browser's autoplay rule). */
   async ready() {
-    await this.beatscriptP;
+    await this.load();
     if (!this.beatscript) throw new Error('the player did not load here: the station can be read but not played');
     if (!this.ctx) throw new Error('press play first');
     if (!this.analyser) {
@@ -655,6 +673,7 @@ class Radio {
       clearInterval(this.timer);
       this.timer = setInterval(() => this.tick(), TICK_MS);
       // "Still listening?": the queue's pause is lifted by this interaction, and the next item plays
+      if (EMBED && !this.state.now) await this.ask(); // it had no answer when the page opened
       const d = desc || this.resumeDesc();
       if (!d) { this.banner('Waiting for the station…'); return; }
       await this.handoff.start(d);

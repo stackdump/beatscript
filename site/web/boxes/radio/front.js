@@ -6,7 +6,7 @@ import { TEMPO_MIN, TEMPO_MAX } from '/js/station-model.js';
 const $ = (i) => document.getElementById(i);
 const NS = 'http://www.w3.org/2000/svg';
 const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
-const { Shell } = globalThis.BeatScriptBox;
+const { Shell, Embed } = globalThis.BeatScriptBox;
 const radio = window.__radio;
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 /** How long a dial rests before the station is retuned: a turn passes many genres and only the last one is meant. */
@@ -139,8 +139,15 @@ B.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') up(
 B.addEventListener('blur', cancel);
 $('box').addEventListener('contextmenu', (e) => e.preventDefault());
 
+// on another site there is no player under the owl, so what the player's banner says (loading, a station that does not play, "Still
+// listening?") is said on the box's own line
+if (Embed.on) {
+  const banner = $('p-banner');
+  new MutationObserver(() => Shell.say(banner.hidden ? '' : banner.firstChild.textContent, true)).observe(banner, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+}
+Embed.ready({ stop: () => { if (radio.isPlaying()) { radio.stopAll(); sync(); } }, station: () => ({ text: radio.state.text, n: radio.state.n }) });
 setInterval(sync, 200);
 sync();
 document.addEventListener('visibilitychange', sync);
 // installed from the shelf: its own small worker, for this address only (the same page at /radio has none)
-if (location.pathname.startsWith('/boxes/radio/') && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/boxes/radio/sw.js', { updateViaCache: 'none' }).catch(() => {});
+if (!Embed.on && location.pathname.startsWith('/boxes/radio/') && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/boxes/radio/sw.js', { updateViaCache: 'none' }).catch(() => {});

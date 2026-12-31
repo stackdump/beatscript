@@ -230,6 +230,7 @@ It answers any window that can post to it. The capability tools still act only a
 |---|---|---|---|---|---|
 | Claude artifact | player, radio, studio | yes: artifacts allow `'wasm-unsafe-eval'` | a page with the player, a station with `<beatscript-radio>`, or the whole studio with the viewer's capabilities | works | `site/test/player-csp.mjs`, `site/test/player-radio.mjs` (the `artifact` tool's station page, its SRI checked, no gap across a track change) and `site/test/studio-csp.mjs`: under an artifact's CSP in headless Chrome; `site/test/studio-tools.test.mjs`: the tools against fakes of the capabilities |
 | any web page (the element) | player, studio | yes | `<beatscript-track>` or `<beatscript-studio>`; `<beatscript-player>` from `embed.js` for a stored program | works | `player-csp.mjs` (beside the page and from a second origin, as from a CDN), `studio-csp.mjs`; `site/test/unit.mjs` runs `embed.js` |
+| any web page (a music box) | none: a box is not a program | the box's own; the radio's, in the frame | `<beatscript-box>` from `js/box.js`, or an iframe of `/boxes/<name>/embed` | works | `site/test/boxes-embed.mjs`: from another origin, under a strict policy, in headless Chrome; `embed_routes.rs` |
 | iframe | player | yes, in the frame | the site's player, `/embed/<CID>` | works | `crates/beatscript-serve/tests/embed_routes.rs`, `deploy/live-checks.sh` |
 | oEmbed (WordPress, Discourse, Notion, Ghost) | player, card | yes, in the frame | a pasted link becomes the iframe | works | `embed_routes.rs`, `deploy/live-checks.sh` |
 | link previews (X, Discord, Slack, iMessage, Mastodon) | card, player | X: yes, in its frame. The rest: no | X plays the player in the post; Discord, Slack and iMessage play `og:audio`; Mastodon shows the card and links the audio | works on X; degraded elsewhere | `embed_routes.rs`, `deploy/live-checks.sh` |
@@ -331,6 +332,57 @@ One script, then one element per program:
 The element draws the sandboxed iframe above inside its own shadow root, so it needs nothing else from your page. It is
 a plain script with no inline styles, so a page with a strict Content Security Policy needs only to allow
 `https://beatscript.app` in `script-src` and `frame-src`. There is no autoplay attribute.
+
+### Music boxes
+
+A [music box](/boxes/) is not a program: it is a small instrument that plays one genre without end, and the radio is one
+of them. One script, then one element for each box:
+
+```html
+<script type="module" src="https://beatscript.app/js/box.js"></script>
+
+<beatscript-box name="acid" seed="k3x9q" cutoff="70" resonance="55"></beatscript-box>
+<beatscript-box name="radio" station="<CID or program text>" n="3" size="large"></beatscript-box>
+```
+
+| attribute | |
+|---|---|
+| `name` | `acid`, `tropical`, `deep`, `dnb` or `radio`; anything else shows a link to the boxes |
+| `seed` | the song: the letters and digits after `#` in a box's address. None: a new song each time |
+| `size` | `small` (240 pixels wide), `medium` (360, the default), `large` (520), or a width from 200 to 800 |
+| `cutoff`, `resonance` | acid's knobs, 0 to 100 |
+| `sun`, `tide`, `pluck`, `pace` | tropical's: 0 to 100, and `pace` 100 to 115 beats a minute |
+| `depth`, `haze`, `swing`, `pace` | deep's: 0 to 100, and `pace` 118 to 124 |
+| `roll`, `growl`, `swing`, `pace` | dnb's: 0 to 100, and `pace` 172 to 176 |
+| `station`, `n` | the radio's station, as `<beatscript-radio>` takes it (its text, at most 2000 characters, or the CID of a stored one), and the position to start at |
+
+A value that is not one of these is left out, and a number outside its range goes to the nearest end. Changing an
+attribute loads the box again, so it stops until it is pressed. There is no autoplay attribute. What you write inside the
+element shows until the script runs, so a link there is a good fallback.
+
+The element is a sandboxed, lazy iframe of `/boxes/<name>/embed`, which you can also write yourself. Its query is the
+attributes above, except that `station` is `s`:
+
+```html
+<iframe src="https://beatscript.app/boxes/acid/embed?seed=k3x9q&amp;cutoff=70" width="360" height="414"
+        title="Acid music box, BeatScript" loading="lazy" frameborder="0"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+```
+
+- **Your page's policy**: `https://beatscript.app` in `script-src` and `frame-src`. Nothing inline is needed.
+- **One at a time**: starting a box stops the others that the element made on the page. Plain iframes do not know about
+  each other.
+- **The messages**, all there are. A box that starts posts `{type: "beatscript-box", event: "play"}` to the page around
+  it. `box.js` takes that only from `https://beatscript.app` and only from the frame of one of its own elements, and posts
+  `{type: "beatscript-box", command: "stop"}` to the others. A box takes `stop` only from the page around it, which may be
+  any page, so `stop` is the only thing it can be asked. Neither message says what plays.
+- **What the frame holds**: the box, its **?** panel and a link to the full box. It has no sign-in and nothing that
+  publishes or changes an account, so a page that hides it under something else gains a press on a music box. The radio's
+  frame sends no cookie, opens no session and starts no render. It loads the engine at the first press.
+- A page that is cross-origin isolated (`Cross-Origin-Embedder-Policy`) cannot show the frame.
+
+Every box and its code live: [Put a music box on your site](/boxes/embed/). On a box itself, press **?**, then "Put it on
+your site", for the tag, the iframe or a linked picture with its song and knobs as they are.
 
 ### oEmbed
 
@@ -445,7 +497,8 @@ page (docs/beatscript/radio.md, "A station on any page"), pinned by its own lock
 
 ## Not yet
 
-- An iframe of the studio: the site frames only `/embed/`.
+- An iframe of the studio: the site frames only `/embed/` and the music boxes' `/boxes/<name>/embed`.
+- A music box from the `embed` tool, or in an embed config: write the element or the iframe above.
 - Knobs and the mixer.
 - A station in the studio, or in an `embed` config: the studio says so and points at /radio; `<beatscript-radio>` (and the `artifact` tool's `station`) plays one. A CID alone in the studio or the player: neither fetches anything, so give the text too.
 - A set or playlist as one embed on the site (`/embed/set/<id>`). The player plays a set's first item.
