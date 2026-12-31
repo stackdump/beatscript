@@ -372,6 +372,7 @@ class Radio {
     d.prepare = async () => {
       const text = d.text || await self.textOf(d);
       d.text = text;
+      await self.calm();
       self.learn(d.cid, text);
       const m = self.meta.get(d.cid) || {};
       d.tempo = d.tempo || m.bpm;
@@ -393,6 +394,15 @@ class Radio {
       return { source: 'live', run, res, report, text };
     };
     return d;
+  }
+
+  /**
+   * Compiling holds the page up for a tenth of a second or so. What comes after an item that has just been started waits until that
+   * one sounds (the engine needs the page to start it); what the bridge is playing for does not wait.
+   */
+  async calm() {
+    const w = this.liveWatch;
+    while (w && w === this.liveWatch && !w.heard && !this.handoff.bridging) await new Promise((r) => setTimeout(r, TICK_MS));
   }
 
   /** A queue item's text: an example's by name, else the stored program's by CID (cached). */
