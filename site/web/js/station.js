@@ -23,6 +23,7 @@ import { describeError, diagLine, severityKind } from './errors.js';
 import { makeApi, RENDER_VERSION } from './api.js';
 import { prefGet, prefSet } from './prefs.js';
 import { autoMasterOn, autoMasterSwitch } from './auto-master.js';
+import { ListenerEqStage, eqIsFlat, listenerEq, listenerEqControls } from './listener-eq.js';
 import { loadBeatscript } from './wasm.js';
 import { ejectAll, expandButton } from './expansion-model.js';
 import { createEngine } from './engine.js';
@@ -497,11 +498,22 @@ class Radio {
       this.analyser.fftSize = 256;
       this.analyser.smoothingTimeConstant = 0.7;
       this.analyser.connect(this.ctx.destination);
+      // every sound of the station (the engine's, a render's, a segue's) meets here; the listener's EQ is on all of it
+      this.mix = this.ctx.createGain();
+      this.mix.connect(this.analyser);
+      if (!this.mock) {
+        this.eqStage = new ListenerEqStage({
+          context: this.ctx, source: this.mix, destination: this.analyser,
+          module: async () => WebAssembly.compile(await (await fetch(this.beatscript.wasmUrl)).arrayBuffer()),
+          onState: (s) => { if (s === 'unavailable' && this.eqControls) this.eqControls.unavailable(); },
+        });
+        this.eqStage.set(listenerEq());
+      }
     }
     if (!this.engine) {
       const engine = this.mock
         ? await (await import('./wasm-mock.js')).createMockEngine({ context: this.ctx })
-        : await createEngine({ context: this.ctx, wasmUrl: this.beatscript.wasmUrl, destination: this.analyser });
+        : await createEngine({ context: this.ctx, wasmUrl: this.beatscript.wasmUrl, destination: this.mix });
       await engine.ready;
       if (engine.autoMaster) engine.autoMaster(autoMasterOn());
       if (engine.on) {
@@ -520,7 +532,7 @@ class Radio {
       const a = new Audio();
       a.preload = 'auto';
       a.addEventListener('error', () => { if (this.playingFrom === 'render') this.plMsg('The render did not play here: going on live.', 'err'); });
-      try { this.ctx.createMediaElementSource(a).connect(this.analyser); } catch { /* no Web Audio route: it plays on its own */ }
+      try { this.ctx.createMediaElementSource(a).connect(this.mix); } catch { /* no Web Audio route: it plays on its own */ }
       this.audio = a;
     }
     return this.audio;
@@ -1081,6 +1093,20 @@ class Radio {
       this.handoff.next = null;
       this.handoff.refresh();
       this.render();
+    });
+    // the listener's EQ: a row of the player's own, behind its key; the key is lit while the EQ is on
+    const eqKey = $('p-eq');
+    const eqRow = $('listener-eq');
+    const lit = (v) => {
+      eqKey.classList.toggle('lit', !eqIsFlat(v));
+      eqKey.setAttribute('aria-label', eqIsFlat(v) ? 'EQ, flat' : 'EQ, on');
+    };
+    this.eqControls = listenerEqControls(eqRow, (v) => { lit(v); if (this.eqStage) this.eqStage.set(v); });
+    lit(listenerEq());
+    eqKey.addEventListener('click', () => {
+      eqRow.hidden = !eqRow.hidden;
+      eqKey.setAttribute('aria-expanded', String(!eqRow.hidden));
+      eqKey.classList.toggle('on', !eqRow.hidden);
     });
     // the playlist's details: each row's render and where it plays from, its form, the station's seed, step and forms, and
     // the add box (closed at first, every visit: a listener sees titles; the rest is a click away)

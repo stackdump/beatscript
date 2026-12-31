@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+### An EQ for the listener (2026-12-30)
+- **Low, Mid and High, and Reset**, beside the auto master: in the editor's sound settings, behind the `eq` key on `/radio`, and in the Android app.
+  Up to 9 dB either way, kept on the device. It is for the person listening: a program's text, its CID, its renders, downloads, stems and
+  `listen` are what they were.
+- It is the last thing before the speakers, with a true-peak limiter after it, so a boost does not clip and the auto master does not undo it.
+  With the knobs at 0 it is not there: the sound is the same to the bit. `docs/beatscript/listener-eq.md`.
+
 ### Every track is mastered (2026-12-30)
 - **A program that sets no master of its own is finished by the engine**, wherever it plays or renders: about -14 LUFS, the low end mono, true
   peaks held at -1 dBTP, by small bounded moves that leave a build and a breakdown their contrast. Texts, CIDs and MIDI do not change.

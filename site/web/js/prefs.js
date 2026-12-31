@@ -34,6 +34,8 @@ export const PREFS = Object.freeze({
   drawerWidth: ['beatscript.drawerWidth', 'btw.drawerWidth'],
   // the listener's auto master switch, 'on' or 'off' (auto-master.js): new with it, so its old key was never written
   autoMaster: ['beatscript.autoMaster', 'btw.autoMaster'],
+  // the listener's EQ, "low,mid,high" in dB (listener-eq.js): new with it, so its old key was never written
+  listenerEq: ['beatscript.listenerEq', 'btw.listenerEq'],
 });
 
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };

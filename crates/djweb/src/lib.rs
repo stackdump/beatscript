@@ -10,6 +10,7 @@
 //! - **the Wheel** ([`wheel`]): windwheel's tonewheel, the booth's instrument, as `WheelVoice` (in the AudioWorklet,
 //!   beside `Dj`) and `WheelWinder` (in the Worker, beside `DjComposer`): engine exports, defined in wheel.rs, which
 //!   never had a `btw` name (as the engine's own never did).
+//! - **the listener's EQ** ([`listener_eq`]): low, mid and high on what the page plays, in an AudioWorklet of its own.
 //!
 //! Native builds compile this crate too (the workspace tests do), but only the wasm32 target can *call* the
 //! exports: `cargo test -p djweb` checks what does not need a JS host.
@@ -35,6 +36,7 @@ pub(crate) fn init() {
     });
 }
 
+pub mod listener_eq;
 pub mod wheel;
 
 // ---- the language ----

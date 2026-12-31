@@ -78,6 +78,7 @@ export class RenderPlayer {
     this.onChange = onChange;
     this.renderFn = render;
     this.element = element;
+    this.routed = false; // through the page's Web Audio (route: the listener's EQ); Web Audio playback always is
     this.clockFrom = clockFrom;
     this.clock = null; // the program's (the engine's tempo map): given, or the render's
     this.plan = null; // renderPlan on that clock
@@ -148,6 +149,8 @@ export class RenderPlayer {
     const tr = this.pb.transport;
     tr.loop = this.loops;
     tr.volume = this.volume;
+    if (this.routed) await this.route(); // the EQ was on before it played
+    if (this.stopped) return;
     tr.onended = () => { this.endedFlag = true; this._emit(); };
     this.rendered = { seconds: r.seconds, frames: r.frames, bars: r.bars, ms: r.ms, via, playback: this.pb.playback, cached, notes: r.notes || [] };
     if (play) await this.play();
@@ -289,6 +292,15 @@ export class RenderPlayer {
 
   get loop() {
     return this.transport ? this.transport.loop : this.loops;
+  }
+
+  /** The listener's EQ is on: the sound goes through the page's Web Audio (its level node, where the EQ is). For good: the EQ
+   * back at flat leaves it there until the next play. */
+  route() {
+    this.routed = true;
+    const tr = this.transport;
+    if (tr && tr.route && this.ctx) return tr.route(this.ctx, this.dest);
+    return undefined;
   }
 
   setVolume(v) {
