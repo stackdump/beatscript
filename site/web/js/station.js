@@ -592,7 +592,7 @@ class Radio {
     const r = d.cid ? this.tracker.get(d.cid) : { state: 'none' };
     console.warn(`beatscript radio: ${d.title || d.key} has not started on the live engine after ${LIVE_STALL_MS} ms`);
     if (this.mode !== 'live' && r.state === 'ready' && r.url) {
-      this.say(`${d.title} did not start live: playing its render.`);
+      this.say('That was slow to start: playing the recording of it.');
       c.prepared = { source: 'render', url: r.url, report, text };
       this.soundPlay(c.prepared, d);
       return true;
@@ -601,7 +601,7 @@ class Radio {
       const run = this.beatscript.newRun();
       const res = run.eval(text);
       if (res && res.ok) {
-        this.say(`${d.title} did not start live: starting it again.`);
+        this.say('Slow to start. Trying again.');
         // stopped first, so the new run starts on an engine with nothing playing
         this.driver.stopSound();
         c.prepared = { source: 'live', run, res, report, text };
@@ -611,7 +611,7 @@ class Radio {
       }
       run.free();
     }
-    this.say(`${d.title} did not start live: going on to what is next.`);
+    this.say('That one did not start: going on to the next.');
     this.liveWatch = null;
     this.driver.stopSound();
     this.handoff.boundary();

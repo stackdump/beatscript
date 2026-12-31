@@ -249,6 +249,7 @@ async function genres(base) {
       await tap('#btn'); await page.waitFor(`${R}.playing&&${R}.mix&&${R}.handoff.current`, 30000); await sleep(1500);
       await page.eval(`(async()=>{const src="registerProcessor('meter',class extends AudioWorkletProcessor{constructor(){super();this.r=this.w=0;this.port.onmessage=()=>{this.port.postMessage(this.w/sampleRate);this.w=0}}process(i){for(let k=0;k<128;k++){let a=0;for(const c of i[0])a=Math.max(a,Math.abs(c[k]));this.r=a<1e-4?this.r+1:0;if(this.r>this.w)this.w=this.r}return true}})",c=${R}.ctx;await c.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));const n=new AudioWorkletNode(c,'meter',{numberOfOutputs:0});${R}.mix.connect(n);window.__hole=()=>new Promise((r)=>{n.port.onmessage=(e)=>r(e.data);n.port.postMessage(0)});
 const h=${R}.handoff,p=h.play.bind(h);window.__in=[];h.play=(d,x)=>{const s=${R}.driver&&${R}.driver.last;__in.push([d.genre,s&&s.marks?s.marks.bar%1:null]);return p(d,x)};return true})()`, true);
+      await page.waitFor(`${R}.liveWatch===null||${R}.liveWatch.heard`, 30000); await sleep(1500); // (it has begun to sound: before that is no hole)
       await page.eval('__hole()', true);
       const landed = async (g, said, how) => {
         await page.waitFor(`${R}.sign.genre===${JSON.stringify(g)}&&__in.length`, 15000).catch(() => {}); await sleep(1500);
