@@ -15,6 +15,11 @@
 - Stems get the same moves, so they still add up to the master; dry stems stay dry. `manifest.json` says which (`auto_master`).
 - Renders are `r9`: every cached render is made again when it is next asked for. `docs/beatscript/auto-master.md`.
 
+### Generator 8: balanced by genre (2026-12-30)
+- **`gen@8` is `gen@7`'s music, balanced**: no section is more than 6 LU from the next (a breakdown's chords and lead are louder, its filter further
+  open), acid's 303 is an octave lower and its hats and claps softer, trap's hats and clap are heard, and each track names its genre to the auto
+  master. It is the default of **generate**; `gen@1` to `gen@7` are what they were, to the byte.
+
 ### Acid on the radio (2026-12-30)
 - **The radio's genre picker offers acid, electro, deep house and italo disco**, and next genre goes to them. The page had its own list of the
   generator's genres, which stopped at the first 19; a test now holds it to the generator's. The landing's, the generator panel's and

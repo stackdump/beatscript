@@ -23,3 +23,9 @@ gen@7 house seed=sunrise bpm=124 key=am -> z4EBG9j53nq5HkEh4mQ4m6WuVLuHum9vVThGa
 gen@7 jazz seed=7 length=short -> z4EBG9j75PcYRq8wyqimgwg31CRyix1YgkNSYWStbLpC5sqFuzW
 gen@7 trance seed=3 length=long -> z4EBG9jDr67CqweNGjJAoqVazfpB3BYLa2pLyxt3fNX93jwkb56
 gen@7 acid seed=1 -> z4EBG9jE1RLKRg65bHiwx5sDkvphGuxMxiYAJusgrrUcUGff8QK
+gen@8 techno seed=42 -> z4EBG9jAzFnwm13hdf3zcTeLoTKhfue1k8MkiVZVpE2ikGuihoN
+gen@8 house seed=sunrise bpm=124 key=am -> z4EBG9jBXe7cZe61zLi4fckHvTBpP29o11FAv453DtBzAqZXbDb
+gen@8 jazz seed=7 length=short -> z4EBG9j2iFiKzbXfXqR4gLeuXfogot9QZun7cs8n9HuyhX4P9JL
+gen@8 trance seed=3 length=long -> z4EBG9jBBQFcDTpBo7UNrPoDS4WFLcnpTn7Pi6kxdhriXZvZ3jC
+gen@8 acid seed=1 -> z4EBG9jEHEKcDJxtN9aoMCYrQnthoNUE21Si6fou9RAt4AP73G9
+gen@8 trap seed=1 -> z4EBG9jFLBToUG3EV7TrKpq7ZU6D4SUoFRbCFuBE7MNNeKjLBMF

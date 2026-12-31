@@ -50,6 +50,10 @@ pub const VERSION_MIX: u32 = 6;
 /// chords out of the hook's register: seeded@6's mix, voiced.
 pub const VERSION_VOICED: u32 = 7;
 
+/// `seeded@8`: 7's music, balanced ([`Balance`]): sections within 6 LU of each other, acid, trap and reggae inside their tone
+/// targets, and the `master: auto GENRE` line.
+pub const VERSION_BALANCED: u32 = 8;
+
 // ---------- the seed ----------
 
 struct Rng(Mulberry32);
@@ -855,6 +859,8 @@ enum Role {
 ///
 /// seeded@5 has none of it ([`Mix::of`] with `staged` false changes nothing).
 struct Mix {
+    /// seeded@8: how the genre's parts and sections are balanced (None before it).
+    balance: Option<Balance>,
     staged: bool,
     /// seeded@7: each pitched part's velocities moved by its voice's measured loudness ([`Mix::voice_gain`]).
     voiced: bool,
@@ -868,10 +874,72 @@ struct Mix {
     sweep_resonance: Option<f64>,
 }
 
+/// seeded@8's balance, set against the targets in djrust's `fx::master_targets` (docs/beatscript/auto-master.md has the numbers
+/// before and after). What seeded@7 measured outside them, and what is done about it:
+///
+/// - every genre stepped more than 6 LU into its breakdown or its outro (dnb 10): a breakdown's chords and melody play harder
+///   under a more open filter, and an outro fades to a little over half instead of a third. Drum and bass, dubstep, garage and
+///   funk (their first bars have no kick on the beat), so their intros (and outros) stand higher too;
+/// - acid was thick at 250 Hz to 500 Hz, bright over 2 kHz and thin at 60 Hz to 250 Hz against the reference: its bass line an
+///   octave lower (in the octave every other genre's bass has), the drums over the kick and the chords softer;
+/// - dnb's drums stood over its pads: deck B up against deck A, the build's roll softer;
+/// - trap was dull over 2 kHz: the clap and hats up, the kit's low end down;
+/// - reggae's bass and chords crowded 250 Hz to 500 Hz: the drums up, the music down.
+#[derive(Clone, Copy)]
+struct Balance {
+    /// What the velocities of the hats, the backbeat, the build's roll and the chords are multiplied by.
+    hats: f64,
+    beat: f64,
+    roll: f64,
+    chords: f64,
+    /// And the chords' and melody's in a breakdown.
+    break_chords: f64,
+    break_lead: f64,
+    /// The genre starts with no kick: a higher intro and outro.
+    lifted: bool,
+    /// Octaves the bass moves.
+    bass: i64,
+    /// Deck trims in place of the family's.
+    trim: Option<(f64, f64)>,
+    /// Deck A's EQ (low, high), dB.
+    eq: Option<(i64, i64)>,
+}
+
+impl Balance {
+    fn of(genre: &str, family: Family) -> Balance {
+        let b = Balance { hats: 1.0, beat: 1.0, roll: 1.0, chords: 1.0, break_chords: 2.0, break_lead: 1.6, lifted: family == Family::Break || matches!(genre, "funk" | "garage"), bass: 0, trim: None, eq: None };
+        match genre {
+            "acid" => Balance { hats: 0.6, beat: 0.6, roll: 0.6, chords: 0.6, break_chords: 2.4, break_lead: 2.0, bass: -1, ..b },
+            "trap" => Balance { hats: 1.6, beat: 1.4, trim: Some((4.0, 0.5)), eq: Some((-3, 3)), ..b },
+            "reggae" => Balance { trim: Some((6.0, 0.5)), ..b },
+            "dnb" => Balance { roll: 0.85, break_chords: 3.0, break_lead: 2.0, trim: Some((2.0, 0.0)), ..b },
+            _ => b,
+        }
+    }
+
+    /// The factor on a role's velocities in a section.
+    fn vel(&self, role: Role, kind: Kind) -> f64 {
+        match role {
+            Role::Hats => self.hats,
+            Role::Beat => self.beat,
+            Role::Roll => self.roll,
+            Role::Pad | Role::Comp => match kind {
+                Kind::Break => self.break_chords,
+                Kind::Outro if self.lifted => self.chords * 2.0,
+                Kind::Outro => self.chords * 1.4,
+                Kind::Intro if self.lifted => self.chords * 1.6,
+                _ => self.chords,
+            },
+            Role::Lead if kind == Kind::Break => self.break_lead,
+            _ => 1.0,
+        }
+    }
+}
+
 impl Mix {
-    fn of(staged: bool, voiced: bool, genre: &str, family: Family) -> Mix {
+    fn of(staged: bool, voiced: bool, balanced: bool, genre: &str, family: Family) -> Mix {
         if !staged {
-            return Mix { staged, voiced: false, master: 1.0, drive: 0.0, trim: (0.0, 0.0), duck: None, sweep_resonance: None };
+            return Mix { balance: None, staged, voiced: false, master: 1.0, drive: 0.0, trim: (0.0, 0.0), duck: None, sweep_resonance: None };
         }
         let duck = match family {
             Family::Club | Family::Break => Some(9.0),
@@ -887,7 +955,9 @@ impl Mix {
             (_, Family::Break) => (2.5, -1.0),
             _ => (2.5, 0.5),
         };
-        Mix { staged, voiced, master: 1.0, drive: 0.4, trim, duck, sweep_resonance: Some(0.15) }
+        let balance = balanced.then(|| Balance::of(genre, family));
+        let trim = balance.and_then(|b| b.trim).unwrap_or(trim);
+        Mix { balance, staged, voiced, master: 1.0, drive: 0.4, trim, duck, sweep_resonance: Some(0.15) }
     }
 
     /// What each role's velocities are multiplied by: far enough to get past the engine's balance trim.
@@ -1440,6 +1510,15 @@ impl Part {
     fn vel(self, v: (i64, i64)) -> Part {
         self.p("vel", format!("{}..{}", v.0, v.1))
     }
+    /// Its velocities (`lo..hi`) times `k`, held to 1..127.
+    fn louder(&mut self, k: f64) {
+        for (_, v) in self.params.iter_mut().filter(|(p, _)| *p == "vel") {
+            if let Some((Ok(lo), Ok(hi))) = v.split_once("..").map(|(a, b)| (a.parse::<f64>(), b.parse::<f64>())) {
+                let f = |x: f64| ((x * k).round() as i64).clamp(1, 127);
+                *v = format!("{}..{}", f(lo), f(hi));
+            }
+        }
+    }
     fn text(&self) -> String {
         let mut ps = self.params.clone();
         ps.sort_by(|a, b| a.0.cmp(b.0));
@@ -1511,13 +1590,14 @@ pub fn generate(req: &GenRequest) -> Result<Generated, String> {
 }
 
 /// What `seeded@version` prints for `req`: 5, 6 (5's music with the mix stage, [`Mix`]) or 7 (6 with each part's level set
-/// from its voice's measured loudness and the chords kept out of the hook's register).
+/// from its voice's measured loudness and the chords kept out of the hook's register) or 8 (7 balanced, [`Balance`]).
 pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> {
-    if !(VERSION..=VERSION_VOICED).contains(&version) {
+    if !(VERSION..=VERSION_BALANCED).contains(&version) {
         return Err(format!("{GENERATOR}@{version} is not printed by this module"));
     }
     let staged = version >= VERSION_MIX;
     let voiced = version >= VERSION_VOICED;
+    let balanced = version >= VERSION_BALANCED;
     let t = BeatsTables::shared();
     let genre = if req.genre.trim().is_empty() { "techno".to_string() } else { req.genre.trim().to_lowercase() };
     let def = t.genres.get(&genre).filter(|d| !d.kick.is_empty()).ok_or_else(|| format!("unknown genre {genre:?}; one of: {}", genres().join(", ")))?;
@@ -1600,8 +1680,8 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
 
     // registers: the bass's tonic in F1..E2 (the 303 an octave up), the pad's in F3..E4, the hook's from C4..B4 up to the
     // ninth above
-    let mix = Mix::of(staged, voiced, &genre, st.family);
-    let bass_oct = mix.bass_oct(key.pc, st.bass_up);
+    let mix = Mix::of(staged, voiced, balanced, &genre, st.family);
+    let bass_oct = mix.bass_oct(key.pc, st.bass_up + mix.balance.map_or(0, |b| b.bass));
     let pad_oct = if key.pc >= 5 { 3 } else { 4 } + st.pad_up;
     // seeded@6: the hook an octave over the chords (the pad's tonic in F3..E4, the hook's from C5), so the melody and the
     // harmony stop sharing the mid band
@@ -1692,10 +1772,17 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
     if master_drive > 0.0 {
         ln(&mut b, &format!("master: drive {}", lvl(master_drive)));
     }
+    if balanced {
+        // (the genre is in the program, so the auto master works to its targets wherever it plays)
+        ln(&mut b, &format!("master: auto {genre}"));
+    }
     for (deck, db) in [("A", mix.trim.0), ("B", mix.trim.1)] {
         if db != 0.0 {
             ln(&mut b, &format!("deck {deck}: trim {}db", lvl(db)));
         }
+    }
+    if let Some((low, high)) = mix.balance.and_then(|b| b.eq) {
+        ln(&mut b, &format!("mix {{\n  A eq low {low}\n  A eq high {high}\n}}"));
     }
 
     // the parts, as each section uses them
@@ -1754,6 +1841,14 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
             Kind::Drop | Kind::Drop2 => ("off".to_string(), 0.18),
             Kind::Break => (format!("lp 5000 -> 1800 over {bars} bars"), 0.45),
             Kind::Outro => (format!("lp 8000 -> 500 over {bars} bars"), 0.35),
+        };
+        // seeded@8: the quiet sections' filters stay further open
+        let filter = match (kind, mix.balance) {
+            (Kind::Break, Some(_)) => format!("lp 6000 -> 3000 over {bars} bars"),
+            (Kind::Outro, Some(x)) if x.lifted => format!("lp 9000 -> 3500 over {bars} bars"),
+            (Kind::Outro, Some(_)) => format!("lp 8000 -> 1500 over {bars} bars"),
+            (Kind::Intro, Some(x)) if x.lifted => format!("lp 1000 -> 9000 over {bars} bars exp"),
+            _ => filter,
         };
         ln(&mut b, &format!("  master: filter {filter}"));
         if let (Some(r), true) = (mix.sweep_resonance, filter.starts_with("hp ")) {
@@ -1864,6 +1959,19 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
                 }
             }
         }
+        if let Some(x) = mix.balance {
+            for p in a.iter_mut().chain(m.iter_mut()) {
+                let role = match p.role {
+                    "hihat" => Role::Hats,
+                    "snare" if *kind == Kind::Build => Role::Roll,
+                    "harmony" => Role::Pad,
+                    "melody" => Role::Lead,
+                    r if r == st.beat_role => Role::Beat,
+                    _ => continue,
+                };
+                p.louder(x.vel(role, *kind));
+            }
+        }
         if !a.is_empty() {
             ln(&mut b, &format!("  deck A: {}", a.iter().map(Part::text).collect::<Vec<_>>().join(" | ")));
         }
@@ -1884,6 +1992,14 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
             Kind::Drop | Kind::Drop2 => ("1".to_string(), "0.9".to_string()),
             Kind::Break => ("0.7".to_string(), "0.9".to_string()),
             Kind::Outro => (format!("0.9 -> 0.3 over {bars} bars"), format!("0.85 -> 0.3 over {bars} bars")),
+        };
+        // seeded@8: no section more than about 6 LU from the one before it
+        let (la, lb) = match (kind, mix.balance) {
+            (Kind::Break, Some(_)) => (la, "1".to_string()),
+            (Kind::Outro, Some(x)) if x.lifted => (format!("1 -> 0.8 over {bars} bars"), format!("1 -> 0.8 over {bars} bars")),
+            (Kind::Outro, Some(_)) => (format!("0.9 -> 0.6 over {bars} bars"), format!("0.85 -> 0.6 over {bars} bars")),
+            (Kind::Intro, Some(x)) if x.lifted => ("1".to_string(), format!("0.9 -> 1 over {bars} bars")),
+            _ => (la, lb),
         };
         ln(&mut b, &format!("  deck A: level {la}"));
         ln(&mut b, &format!("  deck B: level {lb}"));

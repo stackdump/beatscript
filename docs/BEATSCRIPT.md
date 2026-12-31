@@ -105,8 +105,8 @@ of a BeatScript 2 program means what it meant before, and plays the same.
 - **The generators.** `gen@1` and `gen@2` print what they always printed, byte for byte (BeatScript 1, so their pins hold);
   `gen@3` is `gen@2`'s program written in BeatScript 2, its version line first; `gen@4` is `gen@3`'s with the acid genre's
   bass on the 303 (`inst=acid-bass`); `gen@5` writes each genre's conventions out, `gen@6` is `gen@5`'s music gain-staged and
-  mastered, and `gen@7`, the default, is `gen@6` with each voice at its role's level and the chords two octaves under the hook
-  (below, "Call the generator: `gen@v`").
+  mastered, `gen@7` is `gen@6` with each voice at its role's level and the chords two octaves under the hook, and `gen@8`, the
+  default, is `gen@7` balanced by genre (below, "Call the generator: `gen@v`").
 
 ## Two halves: structure and engine
 
@@ -1614,7 +1614,7 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   filter and reverb (so the pass after the wrap sounds as the first), main sections 16 bars and the others 8, and the arrange
   ending in `loop` (`#! length: loop` in the header; BeatScript 2, generator 3 and later). A call has no `length=loop`: the
   loop's sections are the standard song's, so its parts are named by the standard song's calls.
-- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@7`, `seeded@7` (a generated
+- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@8`, `seeded@8` (a generated
   program's `#! generator:` line). A bare `gen` is `gen@2`, and the canonical text writes the version, so it is in the CID (a
   `#! seeds:` line is a comment, and is not). Every version stays callable: a generator that would print another program for the
   same inputs is a new version, and the old one is kept as it was. `gen@3` is `gen@2`'s program in BeatScript 2 (its version
@@ -1637,7 +1637,7 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   the bass's root kept between E1 and D#2, out of the kick's sub (`gen@5` put it an octave lower in half the keys, at 22 Hz to
   31 Hz); the hook an octave over the chords; a build's high-pass sweep with its resonance held at 0.15 (its peak was the song's
   true peak); and `master: drive 0.4`. It lands near -14 LUFS (within a decibel either way), with its true peak under -1 dBTP,
-  no kick and bass sharing the sub band, and the chords no louder than the kick. `gen@7` (the default from 2026-12-13) is
+  no kick and bass sharing the sub band, and the chords no louder than the kick. `gen@7` (the default from 2026-12-13 to 2026-12-30) is
   `gen@6`'s program voiced: every voice the generator can pick was measured once, offline, in each role it can play (the same
   reference program, alone on its deck, at two velocities and two octaves), and the numbers are a static table in the
   generator's source (`voice_levels.rs`, written by `beatscript voice-levels --write`). Each chord, comp, hook and arp part's
@@ -1649,7 +1649,11 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   the chords come down otherwise, and in ambient). Nothing is
   rendered when a program is generated: the table is plain numbers, and `beatscript voice-levels --check` (a test) measures
   the voices again and fails, saying how to regenerate, when the engine's sound has moved from it. The bass, the drums and
-  everything else are as `gen@6` wrote them. The tests pin what a sample of calls resolves to.
+  everything else are as `gen@6` wrote them. `gen@8` (the default from 2026-12-30) is `gen@7`'s music (the same patterns,
+  chords, hook and voices) balanced against its genre's targets ("The auto master"): a breakdown's chords and lead louder and its
+  filter further open, so no section is more than 6 LU from the next; acid's 303 an octave lower and its hats, clap and chords
+  softer; trap's hats and clap louder with a small `mix { }` EQ; reggae's and dnb's decks trimmed. It names its genre
+  (`master: auto techno`). `beatscript balance` renders every genre at five seeds and holds it to the targets. The tests pin what a sample of calls resolves to.
 - **It fits the program**: unless the call says its own `bpm=` or `key=`, it is generated at the program's `tempo` and in its
   `key`, so two seeds crossed with `morph` or `xfer` never clash. `check` says so at the call, with the CID: `gen@2 techno seed=42
   section=drop part=bass -> z4EB... (seeded@2): generated in the program's key am and at its tempo 124`. The fitting is part of
