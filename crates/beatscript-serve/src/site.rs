@@ -362,7 +362,7 @@ fn version_of(query: Option<&str>) -> Option<&str> {
 }
 
 /// The music boxes (site/BOXES.md), each with an embed page.
-const BOXES: &[&str] = &["radio", "acid", "tropical", "deep", "dnb"];
+const BOXES: &[&str] = &["radio", "acid", "tropical", "deep", "dnb", "bossa"];
 
 /// `/boxes/<name>/embed`, exactly: the box alone, which any site may frame (js/box.js, `<beatscript-box>`). Its name, or None.
 fn box_embed(path: &str) -> Option<&'static str> {

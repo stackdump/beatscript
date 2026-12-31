@@ -178,13 +178,13 @@ fn the_elements_script_is_served_and_readable_from_any_origin() {
     assert_eq!(r.headers.get("access-control-allow-origin").map(String::as_str), Some("*"));
 }
 
-/// The music boxes (site/web, as it is deployed): the five embed pages may be framed and carry no app and no worker of their own;
+/// The music boxes (site/web, as it is deployed): the six embed pages may be framed and carry no app and no worker of their own;
 /// nothing else under /boxes/, and not the radio, may be.
 #[test]
 fn a_music_box_may_be_framed_at_its_embed_page_only() {
     let web = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/web");
     let s = start_with(&web);
-    for b in ["radio", "acid", "tropical", "deep", "dnb"] {
+    for b in ["radio", "acid", "tropical", "deep", "dnb", "bossa"] {
         let r = s.get("GET", &format!("/boxes/{b}/embed?seed=abc&n=3"));
         assert_eq!(r.status, 200, "{b}: {}", r.text());
         let csp = &r.headers["content-security-policy"];

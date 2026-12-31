@@ -347,13 +347,14 @@ of them. One script, then one element for each box:
 
 | attribute | |
 |---|---|
-| `name` | `acid`, `tropical`, `deep`, `dnb` or `radio`; anything else shows a link to the boxes |
+| `name` | `acid`, `tropical`, `deep`, `dnb`, `bossa` or `radio`; anything else shows a link to the boxes |
 | `seed` | the song: the letters and digits after `#` in a box's address. None: a new song each time |
 | `size` | `small` (240 pixels wide), `medium` (360, the default), `large` (520), or a width from 200 to 800 |
 | `cutoff`, `resonance` | acid's knobs, 0 to 100 |
 | `sun`, `tide`, `pluck`, `pace` | tropical's: 0 to 100, and `pace` 100 to 115 beats a minute |
 | `depth`, `haze`, `swing`, `pace` | deep's: 0 to 100, and `pace` 118 to 124 |
 | `roll`, `growl`, `swing`, `pace` | dnb's: 0 to 100, and `pace` 172 to 176 |
+| `breeze`, `warmth`, `spice`, `pace` | bossa's: 0 to 100, and `pace` 120 to 145 |
 | `station`, `n` | the radio's station, as `<beatscript-radio>` takes it (its text, at most 2000 characters, or the CID of a stored one), and the position to start at |
 
 A value that is not one of these is left out, and a number outside its range goes to the nearest end. Changing an

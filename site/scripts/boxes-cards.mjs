@@ -46,6 +46,10 @@ const CARDS = {
     css: 'body{display:block;padding:0;height:630px;overflow:hidden}.beams{display:none!important}#box#box{position:absolute;right:26px;top:30px;width:690px}#say{position:absolute;left:62px;top:138px;color:#fff;font-size:128px}#say b{color:#ff5cab;font-size:80px;letter-spacing:-.01em}#say small{color:#dcecf7;font-size:35px;margin-top:30px}',
     js: `document.getElementById('halo').style.opacity=.8;${live('ac,,,n,,,n,,,,on,,n,,n,')}${say('DNB<br><b>FOREVER</b><small>endless drum and bass,<br>made on your device</small>')}`,
   },
+  bossa: {
+    css: 'body{display:block;padding:0;height:630px;overflow:hidden}.walk{height:112px}#box#box{position:absolute;right:20px;top:18px;width:676px}#say{position:absolute;left:62px;top:122px;color:#f6ead2;font-size:132px}#say b{color:#f3a06d;font-size:80px;letter-spacing:-.01em}#say small{color:#f6ead2;font-size:35px;margin-top:30px}',
+    js: `${live('n,,n,,,n,,n,,,on,,n,,,n')}${say('BOSSA<br><b>FOREVER</b><small>endless bossa nova,<br>made on your device</small>')}`,
+  },
   radio: {
     css: 'body>*:not(#card){position:fixed!important;left:-9999px!important}#card{position:fixed;inset:0;color:#f6e6cf;background:radial-gradient(circle at 8% 14%,#fff9 0 2px,#0000 3px),radial-gradient(circle at 30% 10%,#fff7 0 1.5px,#0000 2.5px),radial-gradient(circle at 38% 78%,#fff6 0 1.5px,#0000 2.5px),radial-gradient(circle at 5% 84%,#fff7 0 2px,#0000 3px),radial-gradient(circle at 96% 60%,#fff7 0 2px,#0000 3px),radial-gradient(circle at 45% 34%,#fff5 0 1.5px,#0000 2.5px),linear-gradient(#141230,#2c2350 78%,#3b2a52)}#card #box{position:absolute;right:8px;top:62px;width:752px;max-width:none}#say{position:absolute;left:62px;top:156px;color:#ffd58a;font-size:124px}#say small{color:#f6e6cf;font-size:35px;margin-top:30px}',
     // a copy, which the page's own script does not keep up to date

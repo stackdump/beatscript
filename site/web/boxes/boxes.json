@@ -28,5 +28,11 @@
     "description": "A graphite bat with speakers for ears, magenta wings and two big knobs for eyes.",
     "url": "/boxes/dnb/",
     "colour": "#22242c"
+  },
+  {
+    "name": "Bossa",
+    "description": "A drowsy terracotta capybara at sunset, with two big knobs for eyes and a green bird on its head.",
+    "url": "/boxes/bossa/",
+    "colour": "#174a3b"
   }
 ]
