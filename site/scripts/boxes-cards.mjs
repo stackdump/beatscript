@@ -24,15 +24,14 @@ const live = (lit) => `document.body.classList.add('live','started');const lit=$
 const CARDS = {
   acid: {
     css: 'body{display:block;padding:0;margin:0;overflow:hidden}svg{display:block;width:1200px!important;height:630px;max-width:none!important;min-width:0!important;margin:0}svg text{font-family:"Noto Sans",system-ui,sans-serif;fill:#1b1a17;font-weight:800}.line{font-weight:700}',
-    js: `(()=>{const g=(i)=>document.getElementById(i).outerHTML.replace(/ (id|class)="(cut|res|k|b|f)"/g,'');
+    js: `(()=>{const g=(i)=>document.getElementById(i).outerHTML.replace(/ (id|class)="(cut|res|k|b|f|tongue|lick)"/g,'');
       const lit=[2,0,1,1,0,1,2,0,1,0,1,2,0,1,1,0],col=['#4a1510','#ff5a36','#ffe9c9'];
-      const leds=lit.map((c,i)=>'<circle cx="'+(292+i*50.67)+'" cy="506" r="14" fill="'+col[c]+'"/>').join('');
-      document.body.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><defs>'+document.querySelector('#box defs').innerHTML+'</defs><rect width="1200" height="630" fill="#d5d8d2"/>'
-      +'<path d="M90 90h1030a40 40 0 0 1 40 40v420a56 56 0 0 1-56 56H130a40 40 0 0 1-40-40z" fill="#a9ada5"/><rect x="40" y="44" width="1096" height="546" rx="62" fill="#d9a900"/><rect x="40" y="30" width="1096" height="546" rx="62" fill="#ffd60a"/>'
-      +'<g transform="translate(6 32) scale(1.4)">'+g('sw')+'</g><text x="84" y="246" font-size="112" letter-spacing="-3">acid</text><text x="84" y="350" font-size="112" letter-spacing="-3">forever</text><text class="line" x="88" y="406" font-size="32">endless acid house, made on your device</text>'
-      +'<g transform="translate(562 -20) scale(1.18)">'+g('cut')+g('res')+'</g><text x="729.6" y="332" text-anchor="middle" font-size="26">cutoff</text><text x="972.6" y="332" text-anchor="middle" font-size="26">resonance</text>'
-      +'<g transform="translate(-178 -92) scale(1.28)">'+g('btn')+'</g><rect x="252" y="470" width="840" height="72" rx="36" fill="#1b1a17"/>'+leds+'</svg>'})()`,
-    colours: 128,
+      const leds=lit.map((c,i)=>{const t=.02+i/15*.96,u=1-t;return '<circle cx="'+(u*u*72+2*u*t*245+t*t*418)+'" cy="'+(u*u*318+2*u*t*470+t*t*318)+'" r="9" fill="'+col[c]+'"/>'}).join('');
+      document.body.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#262118"/><stop offset="1" stop-color="#0e0c09"/></linearGradient><filter id="soft" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="26"/></filter></defs><rect width="1200" height="630" fill="url(#bg)"/>'
+      +'<rect x="60" y="58" width="1080" height="530" rx="80" fill="#ffc414" opacity=".5" filter="url(#soft)"/><rect x="52" y="50" width="1096" height="546" rx="62" fill="#d9a900"/><rect x="52" y="36" width="1096" height="546" rx="62" fill="#ffd60a"/>'
+      +'<g transform="translate(18 38) scale(1.4)">'+g('sw')+'</g><text x="92" y="288" font-size="132" letter-spacing="-4">acid</text><text x="92" y="410" font-size="132" letter-spacing="-4">forever</text><text class="line" x="98" y="478" font-size="32">endless acid house,</text><text class="line" x="98" y="518" font-size="32">made on your device</text>'
+      +'<g transform="translate(562 -38) scale(1.2)">'+g('cut')+g('res')+g('btn')+document.querySelector('#btn + path').outerHTML+leds+'</g></svg>'})()`,
+    colours: 256,
   },
   tropical: {
     css: 'body{display:block;padding:0;height:630px;min-height:0;overflow:hidden}#box#box{position:absolute;right:20px;top:14px;width:600px;min-width:0}#scene{--h:372!important;--sx:-76!important;--lx:-668!important;--ly:16!important;--rx:640!important;--ry:-10!important}#wire{stroke-width:5}#say{position:absolute;left:56px;top:92px;color:#fff3dc;font-size:100px;text-shadow:0 3px 0 #3a1540,0 0 26px #3a154088}#say small{font-size:34px;margin-top:22px}',

@@ -21,7 +21,7 @@ in the address after `#`.
 ## The parts
 
 - **`shell/`** is what all five share: `shell.js` and `shell.css` (the **?** button and its panel, the line that speaks up, the start button's
-  pulse and labels) and `worker.js` (what every service worker does). The colours are the box's own, as `--sh-*` variables. How a box keeps
+  pulse and labels; acid's button is a tongue with a wiggle of its own) and `worker.js` (what every service worker does). The colours are the box's own, as `--sh-*` variables. How a box keeps
   playing in the background is not shared: it stays in each box.
 - **A box** is `index.html`, `box.css`, `box.js`, `clock.js`, `sw.js`, `manifest.webmanifest`, its icons and `og.png`. `clock.js` is the same file
   four times: a browser matches a worker's script to a service worker by the script's own address, so a shared one would be missing with no network.

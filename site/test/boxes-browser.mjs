@@ -82,6 +82,8 @@ async function layout(page, name, box) {
   await page.resize(...box);
 }
 const pulse = (page) => page.eval("getComputedStyle(document.getElementById('btn')).animationName");
+/** Acid's start button is a tongue, which wiggles every three seconds instead: does it, in the next four? */
+const wiggles = (page) => page.eval("new Promise((ok)=>{const t=performance.now();(function f(){if(document.getElementById('lick').getAnimations().length)ok(true);else if(performance.now()-t>4000)ok(false);else requestAnimationFrame(f)})()})", true);
 // (the radio asks whether a track is rendered: beatscript-serve's answer for one that is not is a 404, which Chrome logs)
 const clean = (page, name) => { const e = page.errors().filter((l) => !/404.*\/api\/render\/\w+\/status/.test(l.text)); check(`${name}: no console or policy error`, !e.length, e.slice(0, 4)); };
 
@@ -92,9 +94,10 @@ async function aBox(base, b) {
     try {
       await sleep(500);
       if (kind === 'desk') await layout(page, name, size);
-      check(`${name}: the start button pulses before the first start`, (await pulse(page)) === 'sh-pulse', await pulse(page));
+      if (b === 'acid') check(`${name}: the tongue wiggles before the first start`, (await pulse(page)) === 'none' && await wiggles(page));
+      else check(`${name}: the start button pulses before the first start`, (await pulse(page)) === 'sh-pulse', await pulse(page));
       await page.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-      check(`${name}: not with reduced motion`, (await pulse(page)) === 'none');
+      check(`${name}: not with reduced motion`, (await pulse(page)) === 'none' && !(b === 'acid' && (await sleep(1200), await wiggles(page))));
       await page.cdp('Emulation.setEmulatedMedia', { features: [] });
       await sleep(300);
       await shot(page, `${b}-${kind}`);

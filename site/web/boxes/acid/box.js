@@ -56,7 +56,7 @@ function Rig(ctx){
    }}
 }
 /* ---------- the box ---------- */
-let ctx,bus,rig,song,bar,st=0,nextT=0,timer,live=false,held=false,q=[],bump=0,raf=0;
+let ctx,bus,rig,song,bar,st=0,nextT=0,timer,live=false,held=false,q=[],bump=0,glow=0,raf=0;
 const val={cut:.45,res:.65},cx={cut:142,res:348};
 const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
 const leds=[];for(let i=0;i<16;i++){const t=.02+i/15*.96,u=1-t;leds.push(el("circle",{class:"led",r:8.2,cx:u*u*72+2*u*t*245+t*t*418,cy:u*u*318+2*u*t*470+t*t*318},$("leds")))}
@@ -79,7 +79,10 @@ for(const id in cx){const g=$(id),x=cx[id];
 }
 /* what plays now, for the panel behind the "?" */
 function say(){Shell.state({live,held,seed:live?song.seed.toString(36):"",line:live?`${song.bpm} BPM`:"",kept:"Keeping this one. Hold again to let it wander."})}
-function load(seed){song=Song(seed>>>0);rig.song(song);st=0;bar=null;held=false;document.body.classList.remove("held");try{history.replaceState(null,"","#"+song.seed.toString(36))}catch(e){}say()}
+/* Until the first press, the tongue wiggles now and then. A timer, not an endless animation: the page rests in between. */
+const calm=matchMedia("(prefers-reduced-motion:reduce)");let invite=setInterval(()=>{if(!calm.matches&&!document.hidden)$("lick").animate([0,5,-5,3,-2,0].map(d=>({transform:`rotate(${d}deg)`,easing:"ease-in-out"})),1000)},3000);
+function flick(){if(!calm.matches)$("lick").animate([{transform:"none"},{transform:"translateY(26px) scaleX(.93)",offset:.35,easing:"ease-in-out"},{transform:"none"}],{duration:380,easing:"ease-out"})}
+function load(seed){clearInterval(invite);invite=0;flick();song=Song(seed>>>0);rig.song(song);st=0;bar=null;held=false;document.body.classList.remove("held");try{history.replaceState(null,"","#"+song.seed.toString(36))}catch(e){}say()}
 const fresh=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 /* Notes are booked on the audio clock, so a late tick never moves one. The ticks come from a worker: a hidden page's own timer
    drops to once a second and, after five minutes, once a minute. Hidden, notes are also booked further ahead. */
@@ -120,12 +123,12 @@ function power(on){
     nextT=Math.max(nextT,ctx.currentTime+.06);q=[];bus.gain.cancelScheduledValues(0);bus.gain.setValueAtTime(1,nextT-.005);
     if(clock)clock.postMessage(1);clearInterval(timer);timer=setInterval(pump,30);pump();if(!raf)raf=requestAnimationFrame(draw);Shell.sound(ctx,()=>live)}
   else{if(clock)clock.postMessage(0);clearInterval(timer);const t=ctx.currentTime;rig.off(t);bus.gain.cancelScheduledValues(0);bus.gain.setTargetAtTime(0,t,.02);idle.pause();
-    q=[];off=setTimeout(()=>{if(!live)ctx.suspend()},Math.max(0,nextT-t)*1000+1300);leds.forEach(l=>l.setAttribute("class","led"))}
+    q=[];off=setTimeout(()=>{if(!live)ctx.suspend()},Math.max(0,nextT-t)*1000+1300);leds.forEach(l=>l.setAttribute("class","led"));glow=0;$("glow").style.opacity=""}
   say()}
-const calm=matchMedia("(prefers-reduced-motion:reduce)");
 function draw(){raf=0;if(!live)return;const now=ctx.currentTime-(ctx.outputLatency||0);let c;while(q.length&&q[0].t<=now)c=q.shift();
   if(c){leds.forEach((l,i)=>{const n=c.pat[i];l.setAttribute("class","led"+(i===c.i?(n.on&&n.ac?" ac":" on"):n.on?" n":""))});if(c.k)bump=1}
-  bump*=.84;$("box").style.transform=calm.matches?"":`translateY(${(bump*5).toFixed(2)}px)`;raf=requestAnimationFrame(draw)}
+  bump*=.84;$("box").style.transform=calm.matches?"":`translateY(${(bump*5).toFixed(2)}px)`;
+  glow+=(bump-glow)*.3;$("glow").style.opacity=calm.matches?"":(.7+glow*.45).toFixed(3);raf=requestAnimationFrame(draw)}
 /* button: tap = new seed, hold = keep */
 const B=$("btn");let hT,did,bp=null;
 const down=()=>{B.classList.add("down");did=false;clearTimeout(hT);if(live)hT=setTimeout(()=>{did=true;held=!held;document.body.classList.toggle("held",held);say()},450)};
