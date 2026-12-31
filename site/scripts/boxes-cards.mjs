@@ -15,7 +15,7 @@ import { launch, sleep } from '../test/cdp.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const boxes = path.join(here, '../web/boxes');
-const PORT = 18951;
+const PORT = Number(process.env.PORT || 18951);
 const FONT = 'font-family:"Noto Sans",system-ui,sans-serif';
 const BASE = `*{transition:none!important;animation:none!important}#help,#note,#panel,#heard{display:none!important}#say{${FONT};font-weight:800;letter-spacing:-.03em;line-height:.98}#say small{display:block;font-weight:700;line-height:1.3;letter-spacing:0}`;
 const say = (html) => `const d=document.createElement('div');d.id='say';d.innerHTML=${JSON.stringify(html)};document.body.append(d);`;
