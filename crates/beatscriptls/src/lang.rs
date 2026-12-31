@@ -76,6 +76,8 @@ pub const PART_PARAMS: &[(&str, &str, &str)] = &[
     ("gain", "the part's level in dB on top of its velocities, -24..24: a pad louder than vel=127 makes it (gain=+6db)", "gain=+${1:6}db"),
     ("swing", "the part's own swing, 0..1 on the program's swing scale, on top of it: its off sixteenths sound swing/2 of a sixteenth late", "swing=${1:0.2}"),
     ("late", "a hand's timing: how many ms after its place each step sounds, -50..100, below 0 before it; a range lo..hi is drawn step by step from the part's seed", "late=${1:-5..10}"),
+    ("strum", "ms from each note of a chord to the next, -60..60: from the lowest up, below 0 from the highest down; a range lo..hi is drawn chord by chord", "strum=${1:3..9}"),
+    ("tilt", "how much louder the last note of a chord is than the first, percent, -90..100 (below 0 softer)", "tilt=${1:20}"),
 ];
 
 /// The evolve operators (`melody: rotate 1 transpose <0 5>`), with what their number is.

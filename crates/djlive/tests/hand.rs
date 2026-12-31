@@ -1,5 +1,6 @@
-//! `late=` on a part (docs/BEATSCRIPT.md, "Playing like a hand"): where each step really falls. It is written on the notes'
-//! bindings (`"nudge"`, ms) and on the net (`"ahead"`, ms) only when set, so a program without it compiles to exactly what it did.
+//! `late=`, `strum=` and `tilt=` on a part (docs/BEATSCRIPT.md, "Playing like a hand"): where each step really falls, how a
+//! chord is spread and how its last note compares with its first. They are written on the notes' bindings (`"nudge"`, ms) and on
+//! the net (`"ahead"`, ms) only when set, so a program without them compiles to exactly what it did.
 
 use std::collections::BTreeMap;
 
@@ -18,6 +19,10 @@ fn one_error(src: &str) -> String {
     let e: Vec<String> = c.diagnostics.iter().filter(|d| d.is_error()).map(|d| d.message.clone()).collect();
     assert_eq!(e.len(), 1, "{src:?}: {e:?}");
     e[0].clone()
+}
+
+fn warnings(src: &str) -> Vec<String> {
+    compiled(src).warnings.iter().map(|d| d.message.clone()).collect()
 }
 
 /// step -> (note, nudge, velocity), from the lowest note up.
@@ -55,11 +60,14 @@ fn they_read_and_print_as_written() {
     for t in [
         "deck A: hihat x x x x late=-5..10\n",
         "deck A: hihat x x x x late=8 vel=60..90\n",
+        "deck B: harmony chord(am7) ~ ~ ~ late=-20..-4 strum=-9..-3 tilt=-20\n",
+        "deck B: harmony chord(am7) ~ ~ ~ strum=3..9 tilt=16\n",
     ] {
         assert_eq!(compiled(t).text, t);
     }
     // they reserve nothing
     assert!(check("let late = [x ~ x ~]\ndeck A: hihat late\n").ok());
+    assert!(check("section strum 1 bars {\n  deck A: hihat x\n}\nsection tilt 1 bars {\n  deck A: hihat x\n}\narrange strum tilt\n").ok());
 }
 
 #[test]
@@ -96,11 +104,25 @@ fn the_middle_of_a_range_comes_up_more_than_its_ends() {
 }
 
 #[test]
-fn a_chord_moves_as_one() {
+fn a_chord_moves_as_one_and_strums_from_either_side() {
     let line = |x: &str| format!("deck B: harmony chord(am7) ~ ~ ~ chord(dm7) ~ ~ ~ {x}\n");
     let together = played(&line("late=-9..20"), Deck::B, "harmony");
     assert_eq!(together.len(), 2);
     assert!(together.values().all(|v| v.len() == 4 && v.iter().all(|n| n.1 == v[0].1)), "{together:?}");
+    let up = played(&line("strum=6"), Deck::B, "harmony");
+    assert!(up.values().all(|v| v.iter().map(|n| n.1).eq([0, 6, 12, 18])), "{up:?}");
+    let down = played(&line("strum=-6"), Deck::B, "harmony");
+    assert!(down.values().all(|v| v.iter().map(|n| n.1).eq([18, 12, 6, 0])), "{down:?}");
+    // a range is one gap a chord, not one a note
+    for v in played(&line("strum=3..9"), Deck::B, "harmony").values() {
+        let gap = v[1].1 - v[0].1;
+        assert!((3..=9).contains(&gap) && v.windows(2).all(|w| w[1].1 - w[0].1 == gap), "{v:?}");
+    }
+    // the last string struck is the louder one, whichever way the hand goes
+    let vels = |x: &str| played(&line(x), Deck::B, "harmony").values().next().unwrap().iter().map(|n| n.2).collect::<Vec<_>>();
+    assert_eq!(vels("vel=80 tilt=30"), [80, 88, 96, 104]);
+    assert_eq!(vels("vel=80 strum=-5 tilt=30"), [104, 96, 88, 80]);
+    assert_eq!(vels("vel=80 tilt=-30"), [80, 72, 64, 56]);
 }
 
 #[test]
@@ -123,4 +145,9 @@ fn the_errors_say_what_they_take() {
     assert!(one_error(&format!("{HATS} late=2.5\n")).contains("whole number"));
     assert!(one_error(&format!("{HATS} late=9..2\n")).contains("a range goes up"));
     assert!(one_error(&format!("{HATS} late=lazy\n")).contains("is a number"));
+    assert!(one_error(&format!("{HATS} strum=4\n")).contains("notes of a chord"));
+    assert!(one_error("deck B: harmony chord(am) ~ strum=70\n").contains("-60 to 60"));
+    assert!(one_error("deck B: harmony chord(am) ~ tilt=1..2\n").contains("not a range"));
+    assert!(warnings("deck B: bass c2 ~ e2 ~ strum=5\n").iter().any(|w| w.contains("never plays two at once")));
+    assert!(warnings("deck B: harmony chord(am) ~ strum=5\n").is_empty());
 }

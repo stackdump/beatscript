@@ -91,25 +91,34 @@ pub struct PartExpr {
     /// `swing=0.2`: how late the part's off sixteenths play, in hundredths of a sixteenth (the swing / 2, as the program's
     /// `swing` reads), carried on those notes' bindings (`"late"`), only when set and not 0.
     pub late: Option<u8>,
-    /// `late=-5..12`: how a hand plays the part ([`Hand`]).
+    /// `late=-5..12`, `strum=3..9`, `tilt=16`: how a hand plays the part ([`Hand`]).
     pub hand: Hand,
 }
 
-/// How a hand plays a part (docs/BEATSCRIPT.md, "Playing like a hand"): where each step really falls (`late=`). Milliseconds, whatever the tempo, and
+/// How a hand plays a part (docs/BEATSCRIPT.md, "Playing like a hand"): where each step really falls (`late=`), how a chord's
+/// notes are spread (`strum=`) and how the last of them compares with the first (`tilt=`). Milliseconds, whatever the tempo, and
 /// drawn from the part's seed, the bar and the step, so a program plays the same way every time. Nothing set is a part exactly on
 /// the grid, as it always was.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Hand {
     /// `late=LO..HI`: how many ms after its place each step sounds, below 0 before it. The notes of a step move together.
     pub late: Option<(i16, i16)>,
+    /// `strum=LO..HI`: the ms from each note of a chord to the next, from the lowest up; below 0 from the highest down.
+    pub strum: Option<(i16, i16)>,
+    /// `tilt=N`: how much louder (or, below 0, softer) the last note of a chord is than the first, percent.
+    pub tilt: Option<i8>,
     /// What the draws are made from: the part's `seed=`, else its deck and role (so no other change to the part moves them).
     pub seed: u32,
 }
 
-/// The hand's param of a part. Like the acid knobs and `gain=` it is no reserved word (`let late = ...` still names a value).
-pub const HAND_PARAMS: [&str; 1] = ["late"];
+/// The hand's params of a part. Like the acid knobs and `gain=` they are no reserved words (`let late = ...` still names a value).
+pub const HAND_PARAMS: [&str; 3] = ["late", "strum", "tilt"];
 /// The range of `late=`, ms from the note's place: a step may come early by no more than this.
 pub const LATE_MS: (f64, f64) = (-50.0, 100.0);
+/// The range of `strum=`, ms from string to string.
+pub const STRUM_MS: (f64, f64) = (-60.0, 60.0);
+/// The range of `tilt=`, percent.
+pub const TILT: (f64, f64) = (-90.0, 100.0);
 
 impl Hand {
     /// A draw from `lo` to `hi`, near the middle more often than at the ends, as hands are (the mean of two even draws).
@@ -122,9 +131,29 @@ impl Hand {
         i32::from(lo) + (at * f64::from(hi - lo)).round() as i32
     }
 
-    /// The ms the step `step` of `bar` sounds from its place.
-    fn play(&self, role: &str, bar: usize, step: u8) -> i32 {
-        self.late.map_or(0, |r| self.draw("late", role, bar, step, r))
+    /// The ms the note `h` of `bar` (whose hits are `hits`) sounds from its place, and its velocity.
+    fn play(&self, role: &str, bar: usize, hits: &[Hit], h: &Hit) -> (i32, u8) {
+        let mut ms = self.late.map_or(0, |r| self.draw("late", role, bar, h.step, r));
+        let mut vel = h.vel;
+        if self.strum.is_some() || self.tilt.is_some() {
+            // the note's place in its chord, from the lowest up
+            let chord = hits.iter().filter(|o| o.step == h.step && o.marks.offset == h.marks.offset);
+            let (mut n, mut k) = (0, 0);
+            for o in chord {
+                n += 1;
+                k += i32::from(o.note < h.note);
+            }
+            let gap = self.strum.map_or(0, |r| self.draw("strum", role, bar, h.step, r));
+            if gap < 0 {
+                k = n - 1 - k;
+            }
+            ms += gap.abs() * k;
+            if let (Some(t), true) = (self.tilt, n > 1) {
+                let by = 1.0 + f64::from(t) / 100.0 * f64::from(k) / f64::from(n - 1);
+                vel = (f64::from(vel) * by).round().clamp(1.0, 127.0) as u8;
+            }
+        }
+        (ms, vel)
     }
 
     /// How early the part's earliest step may sound, ms.
@@ -288,8 +317,8 @@ impl PartIr {
                     (at, sliding) = (step, false);
                 }
                 sliding |= h.slide;
-                let nudge = self.expr.hand.play(&self.role, (bar + phase) % n, h.step);
-                let mut note = vec![JsonValue::int(step as i64), JsonValue::int(i64::from(h.note)), JsonValue::int(i64::from(h.dur)), JsonValue::int(i64::from(h.vel))];
+                let (nudge, vel) = self.expr.hand.play(&self.role, (bar + phase) % n, hits, h);
+                let mut note = vec![JsonValue::int(step as i64), JsonValue::int(i64::from(h.note)), JsonValue::int(i64::from(h.dur)), JsonValue::int(i64::from(vel))];
                 // how the note is played, only what is set: a part with none of it keeps its envelope and its CID
                 let mut x = JsonObject::new();
                 if let (Some(ms), true) = (glide, slid) {
@@ -928,7 +957,7 @@ impl Compiled {
                                 return Err(format!("deck {} {role}: `vel` differs between sections", d.name()));
                             }
                             if f.expr.hand != p.expr.hand {
-                                return Err(format!("deck {} {role}: how it is played by hand (`late`) differs between sections", d.name()));
+                                return Err(format!("deck {} {role}: how it is played by hand (`late`, `strum`, `tilt`) differs between sections", d.name()));
                             }
                         }
                     }
@@ -2570,8 +2599,24 @@ impl<'a> Compiler<'a> {
                     }
                     None => bad = true,
                 },
+                "strum" | "tilt" if drum => {
+                    self.err(Diagnostic::error(pr.name.span, format!("`{name}` is for the notes of a chord, on a tonal part (bass, melody, harmony, arp)")).help("a drum part takes `late=`, and `vel=60..90` for hits that are not all alike"));
+                    bad = true;
+                }
                 "late" => match ranged(LATE_MS.0, LATE_MS.1, self) {
                     Some((a, b)) => expr.hand.late = Some((a as i16, b as i16)),
+                    None => bad = true,
+                },
+                "strum" => match ranged(STRUM_MS.0, STRUM_MS.1, self) {
+                    Some((a, b)) => expr.hand.strum = Some((a as i16, b as i16)),
+                    None => bad = true,
+                },
+                "tilt" => match ranged(TILT.0, TILT.1, self) {
+                    Some((a, b)) if a == b => expr.hand.tilt = Some(a as i8),
+                    Some(_) => {
+                        self.err(Diagnostic::error(pr.span, "`tilt` is one number, not a range").help("tilt=20"));
+                        bad = true;
+                    }
                     None => bad = true,
                 },
                 "swing" => match &pr.value {
@@ -2721,6 +2766,12 @@ impl<'a> Compiler<'a> {
         if expr.glide_ms.is_some() && !cycles.iter().flatten().any(|h| h.slide) {
             if let Some(pr) = part.params.iter().find(|p| p.name.text == "glide") {
                 self.diags.push(Diagnostic::warning(pr.span, "`glide=` bends a slide into the next note, and this part has no slide").help("mark the note to glide from with `^`: f1^ f2"));
+            }
+        }
+        // `strum=` and `tilt=` are of a chord's notes: a part that never plays two at once has nothing to spread
+        if (expr.hand.strum.is_some() || expr.hand.tilt.is_some()) && !cycles.iter().any(|c| c.windows(2).any(|w| w[0].step == w[1].step)) {
+            if let Some(pr) = part.params.iter().find(|p| matches!(p.name.text.as_str(), "strum" | "tilt")) {
+                self.diags.push(Diagnostic::warning(pr.span, format!("`{}=` is of the notes of a chord, and this part never plays two at once", pr.name.text)).help("harmony chord(am9) plays one: harmony chord(am9) strum=3..9"));
             }
         }
         // a slide runs on into the next step: the note is held through it

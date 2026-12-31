@@ -274,7 +274,7 @@ pname       = "vel" | "oct" | "len" | "inst" | "seed" | "kit" | "sound" | "route
             | "cutoff" | "res" | "env" | "accent" | "drive" | "tone"   (* the acid voice's knobs: cutoff= Hz 20 to 12000, the rest 0 to 100; not reserved words *)
             | "bright" | "structure" | "exciter" | "mix"      (* the resonator voice's knobs *)
             | "gain"                                          (* gain=+6db: dB on top of vel= *)
-            | "late"                                          (* a hand: ms off the grid *)
+            | "late" | "strum" | "tilt"                       (* a hand: ms off the grid, ms between a chord's notes, % louder at its end *)
             | "swing" ;                                       (* swing=0.2: the part's own, on the program's *)
 pvalue      = arith [ ".." arith ] | WORD | PARAM ;           (* a number, a range drawn per hit, a name; a $name in a body *)
 
@@ -649,6 +649,7 @@ hihat x*8?              a bare ? is ?0.5
 | `gain=+6db` | dB -24..24 | the part's level on top of `vel=`. |
 | `swing=0.2` | 0..1 | the part's own swing, on top of the program's. |
 | `late=-5..10` | ms -50..100 | a hand: each step sounds that long after its place (below 0, before it). |
+| `strum=3..9` `tilt=20` | ms -60..60, percent -90..100 | tonal: a chord's notes one after another, lowest first (below 0, highest first); the last that much louder than the first. |
 | `voice-lead` / `voice-lead=off` | on or off | a `harmony` (or `arp`) part: each chord voiced for the least motion from the one before; bare is on. |
 
 Every number of a param may be arithmetic (`vel=(60 + $i * 4)..100`, `oct=3 - 1`).
@@ -660,7 +661,7 @@ whose level is its velocity, takes it there and stops at 127. The mix's loudness
 a deck's only part is hard to hear; it moves the part against the others. Each section's line says its own; it is not a reserved
 word. (A clip's `gain=0.8` on a `row:` is a factor, not dB.)
 
-`late=` plays a part as a hand does ("Playing like a hand").
+`late=`, `strum=` and `tilt=` play a part as a hand does ("Playing like a hand").
 
 A **range** `a..b` is *any value from a to b*, only for a parameter of a part. A **ramp** `a -> b` is
 *moving from a to b*, only for a control change, with `over N bars` (or beats).
@@ -672,11 +673,13 @@ A **range** `a..b` is *any value from a to b*, only for a parameter of a part. A
 tempo 130
 key a
 deck A: hihat x x x x x x x x x x x x x x x x late=-2..8 vel=50..70
-deck B: harmony chord(a69) ~ ~ chord(a69) ~ ~ chord(bm9) ~ late=-3..7 | bass a1 ~ e1 ~ late=-1..7
+deck B: harmony chord(a69) ~ ~ chord(a69) ~ ~ chord(bm9) ~ late=-3..7 strum=3..9 tilt=16 | bass a1 ~ e1 ~ late=-1..7
 ```
 
 `late=` says how far from its place each step of the part sounds, in milliseconds: `late=8` lays the whole part back, and a
-range draws each step its own, near the middle more often than at the ends. Below 0 is early. The notes of a step share its
+range draws each step its own, near the middle more often than at the ends. Below 0 is early. `strum=` spreads the notes of a
+chord: that many milliseconds from each to the next, from the lowest up, and below 0 from the highest down (`strum=-9..-3`);
+`tilt=20` makes the last note struck 20 percent louder than the first, `tilt=-20` softer. The notes of a step share its
 `late=`, so a chord stays one chord.
 
 - The draws come from the part's `seed=` (else its deck and role), the bar and the step: the same text plays the same way every
@@ -687,7 +690,7 @@ range draws each step its own, near the middle more often than at the ends. Belo
 - The notes stay on their steps: `check`, `expand`, a pattern transform, `evolve` and the roles see the grid as written.
 - For a step to come early the rest must wait: a program whose earliest hand is `late=-8..5` holds every note of every deck back
   8 ms, in all of its sections. The bar lines, the control lines and the audio on the loop row do not move.
-- `late` is not a reserved word.
+- `strum=` and `tilt=` on a drum part are errors. None of the three is a reserved word.
 
 ### Settings
 
