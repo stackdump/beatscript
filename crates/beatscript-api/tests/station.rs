@@ -364,3 +364,24 @@ fn the_default_station_retunes_to_every_genre() {
         }
     }
 }
+
+/// The radio's genre picker offers `genres_json` (the page wasm's `beatscript_genres`): every genre in it tunes a station of its
+/// version, in the generator's order, and a version there is not has none.
+#[test]
+fn every_genre_the_picker_offers_is_a_station() {
+    use beatscript_api::generate::{genres_json, VERSIONS};
+    let list = |v: u32| -> Vec<String> {
+        let a = JsonValue::parse(&genres_json(v)).expect("JSON");
+        a.as_array().expect("an array").iter().map(|g| g.as_str().expect("a name").to_string()).collect()
+    };
+    for v in VERSIONS {
+        let genres = list(v);
+        assert!(genres.iter().any(|g| g == "techno"), "gen@{v}: {genres:?}");
+        for g in &genres {
+            let a = ask(&req(&format!("station {{\n  from gen@{v} techno seed=42\n}}\n"), &format!(", \"retune\": {{\"genre\": \"{g}\"}}")));
+            assert_eq!(s(&a, &["station", "genre"]), g, "gen@{v}");
+        }
+    }
+    assert!(list(GENERATOR_VERSION).len() >= 23);
+    assert!(list(0).is_empty() && list(GENERATOR_VERSION + 1).is_empty());
+}

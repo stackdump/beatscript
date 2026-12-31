@@ -665,6 +665,14 @@ pub struct Seeded;
 /// The versions `gen@N` can name, oldest first.
 pub const VERSIONS: [u32; 8] = [1, 2, 3, 4, 5, 6, 7, GENERATOR_VERSION];
 
+/// The genres `gen@version` can write, as a JSON array in the generator's order; `[]` for a version it does not have. (The
+/// page wasm's `beatscript_genres`, the radio's genre picker.)
+pub fn genres_json(version: u32) -> String {
+    use djlive::gen::Generator;
+    let list = if VERSIONS.contains(&version) { Seeded.genres(version) } else { Vec::new() };
+    JsonValue::Array(list.into_iter().map(JsonValue::str).collect()).js_stringified()
+}
+
 impl djlive::gen::Generator for Seeded {
     fn name(&self) -> &str {
         GENERATOR

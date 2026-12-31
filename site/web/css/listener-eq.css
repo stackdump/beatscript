@@ -1,4 +1,5 @@
-/* The listener's EQ (js/listener-eq.js), the same on the editor's sound settings and on the radio. */
+/* The listener's EQ (js/listener-eq.js), the same on the editor's sound settings and on the radio (whose look is in
+   boxes/radio/front.css). */
 .leq { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .leq[hidden] { display: none; }
 .leq-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
@@ -18,8 +19,3 @@
   .leq-reset, .leq-write { min-height: 44px; min-width: 64px; }
   .leq-row input[type="range"] { height: 44px; }
 }
-
-/* the radio: a row under the transport, behind its key; the key is lit while the EQ is on */
-.leq-panel { margin-top: 10px; padding: 8px 12px 10px; max-width: 460px; background: var(--lcd-bg); border-radius: 3px; box-shadow: inset 2px 2px 0 #000, inset -1px -1px 0 #2a3352; }
-.tbtn-eq.lit { color: var(--lcd-ink); }
-@media (max-width: 640px) { .leq-panel { max-width: none; } }

@@ -1,6 +1,6 @@
 // Unit tests for the radio player's pure models (no npm: node:test and node:assert).
 //   node --test site/test/player-unit.mjs
-// playlist-model.js: the rows, the render statuses and how often they are asked for, what plays from a render.
+// playlist-model.js: titles, the render statuses and how often they are asked for, what plays from a render.
 // handoff-model.js: the next item resolved while one plays, and never dead air (the bridge) when it is late or fails.
 
 import test from 'node:test';
@@ -44,17 +44,11 @@ test('playlist: fmtTime, nameOf, genreOf, tempoOf, keyOf read what the list show
   assert.equal(P.nameOf('tempo 120'), '');
 });
 
-test('playlist: a row plays from its render only when the render is ready (auto), waits for it (render), or never (live)', () => {
+test('playlist: a track plays from its render only when the render is ready, and never in an embed (live)', () => {
   const ready = { state: 'ready', url: '/r' };
   assert.equal(P.playSource('auto', ready), 'render');
-  assert.equal(P.playSource('auto', { state: 'rendering' }), 'live');
-  assert.equal(P.playSource('auto', { state: 'none' }), 'live');
-  assert.equal(P.playSource('render', { state: 'rendering' }), 'wait');
-  assert.equal(P.playSource('render', { state: 'none' }), 'wait');
-  assert.equal(P.playSource('render', { state: 'failed' }), 'live');
+  for (const state of ['rendering', 'none', 'failed']) assert.equal(P.playSource('auto', { state }), 'live');
   assert.equal(P.playSource('live', ready), 'live');
-  assert.equal(P.renderLabel({ state: 'rendering', seconds: 200, secondsRendered: 50 }), 'rendering 25%');
-  assert.equal(P.renderLabel({ state: 'ready' }), 'ready');
 });
 
 test('playlist: the status answer becomes a render; restricted is failed with why', () => {
@@ -148,38 +142,6 @@ test('render status: what this page asked for stays queued until the server says
   assert.equal(r.get(a).state, 'rendering');
 });
 
-test('playlist: rows are now playing, then the queue, then the station; each says its render and where it plays from', () => {
-  const r = new P.RenderTracker();
-  const [a, b, s1, s2] = ['a', 'b', 'c', 'd'].map(CID);
-  r.want([a, b, s1, s2]);
-  r.mark(a, { state: 'ready', url: '/ra' });
-  r.mark(b, { state: 'rendering' });
-  r.mark(s2, { state: 'failed' });
-  const meta = new Map([[a, { title: 'Alpha', genre: 'house', bpm: 124, seconds: 200 }]]);
-  const rows = P.playlistRows({
-    now: { key: 's:7', kind: 'track', n: 7, cid: CID('n'), title: 'radio #7', seconds: 240 },
-    queue: [{ id: 'q1', cid: a }, { id: 'q2', cid: b, title: 'Beta', minutes: 2 }],
-    station: [{ n: 8, cid: s1, form: 'fugue', name: 'techno · Solar Colimit' }, { n: 9, cid: s2, form: 'seeded' }],
-    stationInfo: { name: 'techno radio', genre: 'techno', tempo: 128 },
-    meta, renders: r, mode: 'auto', bridging: 'q:q1',
-  });
-  assert.deepEqual(rows.map((x) => x.key), ['s:7', 'q:q1', 'q:q2', 's:8', 's:9']);
-  assert.ok(rows[0].current);
-  assert.deepEqual([rows[1].title, rows[1].genre, rows[1].bpm, rows[1].seconds], ['Alpha', 'house', 124, 200]);
-  assert.equal(rows[1].source, 'render');
-  assert.ok(rows[1].bridging);
-  assert.equal(rows[2].seconds, 120);
-  assert.equal(rows[2].source, 'live');
-  assert.equal(rows[3].title, 'Techno · Solar Colimit', 'the genre and the generator\'s name, no form');
-  assert.equal(rows[3].form, 'fugue', 'the form, for the details');
-  assert.deepEqual([rows[3].genre, rows[3].bpm], ['techno', 128]);
-  assert.equal(rows[4].title, 'Techno · track 9', 'an answer without a name: the genre and the position');
-  assert.equal(rows[4].form, '', 'the generator\'s own arrangement says no form');
-  assert.equal(rows[4].render.state, 'failed');
-  assert.ok(rows[1].movable && rows[1].removable && !rows[3].movable);
-  assert.deepEqual(P.totalTime(rows), { seconds: 240 + 200 + 120, unknown: 2 });
-});
-
 test('playlist: a station track is titled by its genre and the generator\'s name for its seed, never by its form', () => {
   const info = { name: 'techno radio', genre: 'techno' };
   assert.equal(P.trackTitle(info, { n: 7, form: 'fugue', name: 'techno · Solar Colimit' }), 'Techno · Solar Colimit');
@@ -190,10 +152,7 @@ test('playlist: a station track is titled by its genre and the generator\'s name
   assert.equal(P.trackTitle({}, { n: 3 }), 'track 3');
   for (const form of ['passacaglia', 'canon', 'rondo', 'fugue', 'theme-and-variations', 'cross']) {
     assert.doesNotMatch(P.trackTitle(info, { n: 4, form, name: 'techno · Solar Colimit' }), new RegExp(form));
-    assert.equal(P.trackForm({ form }), form);
   }
-  assert.equal(P.trackForm({ form: 'seeded' }), '');
-  assert.equal(P.trackForm({}), '');
   assert.equal(P.segueTitle(info, { from: 7, to: 8, form: 'cross' }, { n: 8, name: 'techno · Iron Tide' }), 'Techno · segue into Iron Tide');
   assert.equal(P.segueTitle(info, { from: 7, to: 8 }), 'Techno · segue into track 8');
   assert.equal(P.trackName('techno', 'techno · Solar Colimit'), 'Solar Colimit');
@@ -207,7 +166,7 @@ test('radio: a program that does not play is explained by its error, never by a 
   const src = fs.readFileSync(path.join(here, '..', 'web', 'js', 'station.js'), 'utf8');
   assert.doesNotMatch(src, /severity\s*[!=]==?\s*'/, 'a severity compared by its spelling');
   const finds = src.match(/diagnostics\) \|\| \[\]\)\.find\([^\n]*/g) || [];
-  assert.ok(finds.length >= 2, 'the next item that does not play, and the peek\'s edit that does not apply');
+  assert.ok(finds.length >= 1, 'the next item that does not play');
   for (const f of finds) assert.match(f, /severityKind\(x\.severity\) === 'error'/, f);
   const E = await J('errors.js');
   const diags = [{ severity: 'info', message: 'a note' }, { severity: 'hint', message: 'a hint' }, { severity: 'warning', message: 'a warning' }, { severity: 'error', message: 'the error' }];
@@ -215,38 +174,19 @@ test('radio: a program that does not play is explained by its error, never by a 
   assert.equal(diags.find((x) => x.severity !== 'warning').message, 'a note', 'the old rule named the note');
 });
 
-test('playlist: a render is started for the next row only, only while someone listens, one at a time, never in live mode', () => {
+test('playlist: a render is started for the next row only, only while someone listens, one at a time', () => {
   const rows = [
-    { key: 'now', current: true, cid: CID('n'), render: { state: 'none' } },
     { key: 'q:q1', cid: CID('a'), render: { state: 'none' } },
     { key: 's:8', cid: CID('b'), render: { state: 'none' } },
   ];
   assert.equal(P.renderToStart(rows, { listening: false }), null);
-  assert.equal(P.renderToStart(rows, { listening: true, mode: 'live' }), null);
   assert.equal(P.renderToStart(rows, { listening: true }).key, 'q:q1');
-  rows[1].render = { state: 'ready' };
+  rows[0].render = { state: 'ready' };
   assert.equal(P.renderToStart(rows, { listening: true }), null, 'the next one is ready: nothing further ahead');
   assert.equal(P.renderToStart(rows, { listening: true, lookahead: 2 }).key, 's:8');
-  rows[2].render = { state: 'rendering', mine: true };
-  rows[1].render = { state: 'none' };
+  rows[1].render = { state: 'rendering', mine: true };
+  rows[0].render = { state: 'none' };
   assert.equal(P.renderToStart(rows, { listening: true }), null, 'one of ours is going');
-});
-
-test('playlist: move and remove as the server does them; add takes a CID, a /p/ link, a sealed link or an example', () => {
-  const items = [{ id: 'q1' }, { id: 'q2' }, { id: 'q3', cid: CID('c') }];
-  assert.deepEqual(P.moveItem(items, 'q3', 0).map((x) => x.id), ['q3', 'q1', 'q2']);
-  assert.deepEqual(P.moveItem(items, 'q1', 99).map((x) => x.id), ['q2', 'q3', 'q1']);
-  assert.deepEqual(P.moveItem(items, CID('c'), 1).map((x) => x.id), ['q1', 'q3', 'q2']);
-  assert.deepEqual(P.removeItem(items, 'q2').map((x) => x.id), ['q1', 'q3']);
-  assert.deepEqual(P.moveItem(items, 'nope', 0), items);
-  const c = CID('x');
-  assert.deepEqual(P.parseAdd(c), { cid: c });
-  assert.deepEqual(P.parseAdd(`https://beatscript.app/p/${c}`), { cid: c });
-  assert.deepEqual(P.parseAdd(`https://beatscript.app/p/${c}.beatscript`), { cid: c });
-  assert.deepEqual(P.parseAdd(`https://beatscript.app/#${c}.eJxLzs8tyM8rSc0rAQAUcwPh`), { cid: c, sealed: true, link: `https://beatscript.app/#${c}.eJxLzs8tyM8rSc0rAQAUcwPh` });
-  assert.deepEqual(P.parseAdd('first-beat'), { example: 'first-beat' });
-  assert.ok(P.parseAdd('').error);
-  assert.ok(P.parseAdd('not a thing!').error);
 });
 
 // ---- handoff-model: never dead air ------------------------------------------------------------------------------------------
@@ -313,6 +253,23 @@ test('handoff: a next item ready in time is a swap at the boundary, never a brid
   await r.h.start(r.desc(0));
   while (r.now() < 20000) await r.step();
   assert.deepEqual(r.log.map((x) => x[1]), ['A', 'B', 'C']);
+  assert.ok(r.longestGap(r.now()) <= r.buffer);
+});
+
+test('handoff: a swap leaves the track that plays for the bridge at once, and the chosen one comes in on a bar line; never silent', async () => {
+  const r = rig({ items: [{ name: 'A' }, { name: 'B' }, { name: 'C', at: 5100 }, { name: 'D', at: 9100 }] });
+  await r.h.start(r.desc(0));
+  while (r.now() < 3300) await r.step();
+  r.h.swap(r.desc(2));
+  assert.match(r.sink.sounding, /^bridge:/, 'at once');
+  // changed again before it came: the last one wins
+  while (r.now() < 4300) { await r.step(); assert.ok(r.sink.sounding); }
+  r.h.swap(r.desc(3));
+  while (r.now() < 14000) { await r.step(); assert.ok(r.sink.sounding, `silent at ${r.now()} ms`); }
+  const seq = r.log.map((x) => x[1]);
+  assert.deepEqual([seq[0], seq.at(-1)], ['A', 'D']);
+  assert.ok(!seq.includes('B') && !seq.includes('C'), seq.join());
+  assert.equal(seq.filter((x) => /^bridge/.test(x)).length, 1, 'one bridge, not one for each choice');
   assert.ok(r.longestGap(r.now()) <= r.buffer);
 });
 

@@ -58,7 +58,7 @@ printf '%s' "$HZ" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert 
 for p in /grammar /grammar.ebnf /.well-known/btw-site /.well-known/beatscript-site /docs/cheatsheet /authorship /authorship.md /phrasebook /phrasebook.txt /phrasebook.jsonld /docs/found-phrases /docs/found-phrases.md /docs/forms /docs/forms.md /themes /themes.txt /themes.jsonld /docs/embed /docs/embed.md /docs/sdk /docs/sdk.md /docs/stems-and-ace /docs/stems-and-ace.md /embed.js /js/embed-player.js /radio /js/station.js /js/station-model.js; do
   c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U$p); echo "$p $c"; test "$c" = 200
 done
-for p in /grammar.css /lineage.css /mcp.css /card/card.css /css/beatscript.css /docs/assets/docs.css /css/embed.css /css/station.css; do
+for p in /grammar.css /lineage.css /mcp.css /card/card.css /css/beatscript.css /docs/assets/docs.css /css/embed.css /boxes/radio/front.css; do
   c=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U$p); echo "$p $c"
   case "$c" in '200 text/css'*) ;; *) echo "$p: want 200 text/css"; exit 1;; esac
 done

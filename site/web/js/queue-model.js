@@ -1,5 +1,5 @@
 // The "up next" queue, page side (DESIGN.md "Up next"). The queue lives on the server with this tab's session and is
-// written over MCP, and on the radio page (/radio) by its playlist too (POST /api/session/<id>/queue); the editor shows it
+// written over MCP, and on the radio page (/radio) too (POST /api/session/<id>/queue); the editor shows it
 // read-only and, when the playing program is over, asks the server for the next item: POST /api/session/<id>/queue/next
 // {reason, presence, item?}.
 //

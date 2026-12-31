@@ -1159,7 +1159,7 @@ async fn queue_next(State(s): State<HS>, Path(id): Path<String>, req: Request) -
 }
 
 /// `POST /api/session/<id>/queue` `{action: add|remove|move|clear, items?: [{cid} | {example}], item?, to?}`: the page's
-/// own playlist edits (the radio page). The id is the capability, as for the page's other routes. An added item is a
+/// own queue edits (the radio page). The id is the capability, as for the page's other routes. An added item is a
 /// program that already exists here (a stored program's CID or an example's, gated as MCP's add gates it); nothing is
 /// composed, rendered or stored. Answers `{queue}`.
 async fn queue_write(State(s): State<HS>, Path(id): Path<String>, req: Request) -> Response<Body> {

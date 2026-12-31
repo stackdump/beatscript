@@ -6,7 +6,7 @@ does not end. Five play one genre each with an engine of their own; the sixth is
 | Address | What it is | Where |
 |---|---|---|
 | `/boxes/` | the shelf | `web/boxes/index.html`, `shelf.css`, `shelf.js`, from `boxes.json` |
-| `/boxes/radio/` | the radio: every genre, stations that never end | the page is `web/radio/index.html`; its box is `web/boxes/radio/` |
+| `/boxes/radio/` | the radio, the wise one: knows every genre | the page is `web/radio/index.html`; its box is `web/boxes/radio/` |
 | `/boxes/acid/` | acid house | `web/boxes/acid/` |
 | `/boxes/acid/beatscript/` | the acid box as one BeatScript program, on the editor's engine; not on the shelf | `web/boxes/acid/beatscript/` |
 | `/boxes/tropical/` | tropical house | `web/boxes/tropical/` |
@@ -42,8 +42,9 @@ nothing in between, and because an installed app has to stay inside its scope, `
 Its canonical address, card and manifest are the box's.
 
 The owl (`boxes/radio/front.js`) has no radio of its own: it turns the knobs and presses the buttons of the page's `Radio` (`js/station.js`). The
-beak starts it and then goes to the next track; held, it locks the genre. The left eye is the genre, the right eye the tempo, the moon the power.
-The player under it is as it was.
+beak starts it and then goes to the next track; held, it locks the genre. The sign on its chest opens every genre
+(the engine's own list, `beatscript_genres`), and the left eye turns through them. The right eye is the tempo, the moon the power, the right wing the
+listener's EQ. There is no player under it: the owl is the page. The other boxes stay simple, with one genre each.
 
 ## On another site
 
@@ -59,7 +60,7 @@ and what a page must allow are in `docs/beatscript/embed.md` ("Music boxes"); `/
 - **A knob's name** is its `data-knob`, the word written on the box, and its value is what it reads out (`aria-valuenow`). The first song keeps the
   address's pace and swing; the next one brings its own. The full box reads the same query.
 - **The radio in a frame is the owl alone** (`EMBED` in `js/station.js`): no session, queue, account or render, no cookie on any request, and the
-  engine loads at the first press. The player is in the page but not shown, so nothing in it can be reached.
+  engine loads at the first press.
 - A new box also needs its line in `BOXES` in `js/box.js` (its drawing's shape and its knobs) and in `site.rs`. A test compares them with the page.
 
 ## Apps and service workers

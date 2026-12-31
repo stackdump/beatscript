@@ -42,7 +42,7 @@ master: low +3db           a tone: the auto master stays on, and the lows are 3 
   a little under -14 LUFS, and one with its lows up ends over it.
 - **It is decided once, for the whole track.** A line in one section, a ramp, an lfo or `for 4 bars:` counts as the word it is; the
   auto master never comes or goes in the middle of a track.
-- **A listener can turn it off** without touching the program: the sound settings in the editor, the checkbox on the radio and
+- **A listener can turn it off** without touching the program: the sound settings in the editor (the radio follows them), the checkbox
   on an embed, `auto-master="off"` on the npm players, `?master=off` on a render's URL, `beatscript render --no-auto-master`.
 - The genre comes from the program's text only: `master: auto GENRE`. A track from generator 8 says it. Without one the tone
   stage is flat.

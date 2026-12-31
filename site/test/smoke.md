@@ -106,11 +106,10 @@ browser. Exit code 1 if any check fails or the page logs a console error.
    on `.ed-code` only, so the gutter kept the stylesheet's; across the 760 px breakpoint the two were 20 and 21 px and the
    gutter, with its run and playing markers, drifted a row low by line ~20.)
 16. **The radio** (`/radio`, station-model.js and station.js). The default station's answer (the module's `beatscript_station`
-   when it has one, else `POST /api/station`; the mock server's is wasm-mock.js `mockStation`): its text and CID on the page,
-   now playing track 0, up next track 1 and the segue between. Next moves to position 1 and the URL follows; tempo + is one
-   notch (128 to 130) and keeps position 1; a locked tempo's notches are off and Scan turns another knob, still at 1; the
-   page's link opens the same station at the same position, and a stored station opens by CID. A short, fast station plays:
-   track 0, its segue, then track 1, with N moved on by itself; Stop stops it.
+   when it has one, else `POST /api/station`; the mock server's is wasm-mock.js `mockStation`): the sign shows its genre. A step moves
+   to position 1 and the URL follows; a new tempo keeps position 1; the page's link opens the same station at the same position, and a
+   stored station opens by CID. A short, fast station plays: track 0 and its segue by themselves, then track 1 at a press of the beak, with N moved on; the moon stops
+   it. How the owl looks and is pressed, every way to change the genre and the EQ are boxes-browser.mjs's (`radio`, `genres`, `eq`).
 17. **A reference's expansion** (assist.js and expansion-model.js over the module's `beatscript/expand`; real module only). With the
    caret on `let bed = gen@2 techno seed=42 section=drop part=bass`, `⇒ show expansion` stands at the end of its line; Alt+E
    shows the expansion there as a note (`⇒ let bed_1 = …  … N more lines  [z…cid]`, the textarea's text untouched, a screen

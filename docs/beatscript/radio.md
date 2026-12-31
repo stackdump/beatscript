@@ -254,55 +254,48 @@ The answer has this shape (the numbers and CIDs here stand in for real ones):
 ## The `/radio` page
 
 The page has two addresses, with the same query on both: https://beatscript.app/radio, and https://beatscript.app/boxes/radio/, the radio on
-the shelf of [music boxes](https://beatscript.app/boxes/), which can be installed as an app. At the top is the box, an owl with the everyday
-controls: the beak starts it and then goes to the next track (held, it locks the genre), the left eye is the genre, the right eye the tempo,
-and the moon is the power. The player under it has all of them and the rest.
+the shelf of [music boxes](https://beatscript.app/boxes/), which can be installed as an app. It is an owl, and the owl is all of it:
 
-beatscript.app/radio is a player for a station. It plays track N, the segue after it, track N+1, and on, each from the
-station's answer for that position (the page's wasm `beatscript_station` gives the same answer as `POST /api/station`). Its knobs are
-the station's knobs: a turn is a retune, so the next track is the new station's at the same position, and a lock holds a knob
-still. Nothing a listener does is written into the station they were on: a tuned station is another text, which was there
-before they turned to it.
+| part of the owl | what it does |
+|---|---|
+| the beak | starts the radio, and then goes on to what is next; held, it keeps the genre (the left eye is locked), and held again it lets go |
+| the sign on its chest | shows the genre, the track, the tempo and the key; pressed, it opens **every genre** |
+| the left eye | the genre, as a dial |
+| the right eye | the tempo |
+| the moon | on and off |
+| the right wing | the listener's EQ ([its page](https://beatscript.app/docs/listener-eq)); the wing glows while it is not flat |
+| the feathers | follow the music |
+| the **?** button | help, a link that opens what plays in the editor, a link to the station to copy, and what is queued |
 
-**Genre first.** The player's first row is the genre: `GENRE techno ▾`, the station's genre, a lock beside it, and
-**next genre**. Picking a genre retunes at once (no Tune press), at the same position, and the change comes in over a bridge as
-any retune does. Next genre goes to a genre picked from the station's CID and N (`station-model.js` `nextGenre`, never
-`Math.random`), so the same station at the same position always goes to the same one. The genres are the seeded generator's,
-all of them (a test holds the page's list to the generator's), and one it gains goes last: next genre then changes only where
-it goes to the new genre. A pick keeps the station's tempo and key, when it says them. A locked genre cannot be picked or
-shuffled. The genre has no notch (its neighbourhoods are later work); the other knobs are what **scan nearby** and the tuner's
-− and + turn. On a phone this row comes before the playlist, so a listener picks a vibe and then wanders.
+It plays track N, the segue after it, track N+1, and on, each from the station's answer for that position (the page's wasm
+`beatscript_station` gives the same answer as `POST /api/station`). Turning an eye or picking a genre is a retune: the station's other
+knobs and the position N stay, so what comes next is the new station's track at the same position. Nothing a listener does is written into the
+station they were on: a tuned station is another text, which was there before they turned to it. The address bar always has the station and N.
 
-While it plays the page is a player: a transport (previous, play/pause, next, stop), a readout (the title, elapsed and total
-time, the section and bar, the tempo and key), a level meter and the decks' roles lit as they fire. Under it, a playlist: the
-tab's "up next" queue first (MCP's `queue` tool and the playlist itself write it: add by CID, share link or example name,
-remove, reorder; double-click or Enter plays a row), then the station's next tracks, N+1, N+2, ... A station track is titled
-by its genre and the name the generator gives its seed, `Techno · Solar Colimit` (the answer's `name`; `Techno · track 7`
-from an answer without one), and a segue by the track it leads into, `Techno · segue into Iron Tide`. The playlist's
-**details**, closed when the page opens, show the rest: each row's form (`· fugue`), the station's seed, step and forms, the
-box that adds to the queue, and two columns. One is the row's render status (none, queued, rendering, ready with the Opus
-link, failed). The other is whether it plays from the render or live in the tab
-("Play from": auto, the default, plays a row from its render when the render is ready; render waits for it; live never). The
-statuses are asked for sparingly (once when a row shows, again only while it renders, never more than two at once or 30 a
-minute, nothing while the tab is hidden), and the page starts one render only, the next row's, only while someone is listening.
+**Changing the genre.** The sign shows the choice at once. The bridge (below) takes over on the next bar line, and the new genre's track comes in
+on a bar line as soon as it is compiled, a second or two later. Pick again before it is there, and the last one wins. The genres are the
+seeded generator's own list for the version the station names (the wasm's `beatscript_genres`), so a genre the generator gains is on the
+page by itself. A pick keeps the station's tempo and key.
+
+**The other knobs** (seed, step, forms, key, length) are in the station's text: a link that says them plays them, and the editor and the MCP
+`station` tool turn them.
+
+**The queue.** What was queued plays first: by MCP's `queue` tool, by the editor's Up next, or by a link (`/radio?queue=<cid>,<cid>`). The **?**
+panel lists it and can clear it.
+
+A station track is titled by its genre and the name the generator gives its seed, `Techno · Solar Colimit` (the answer's `name`;
+`Techno · track 7` from an answer without one). A track plays from its Opus render when the server has one ready, else live in the tab. The
+page starts one render at a time, for what is next, and only while someone is listening.
 
 **Never dead air.** What is next is resolved while the current item plays: its text fetched and compiled into a run of its own,
 or its render found ready, so the change is a swap at the boundary. When it is not ready in time (a render pending or failed, a
 program that does not compile, a slow network, a queue that answers late), the page plays a bridge: a small CC0 loop at the
 outgoing track's tempo and key (`handoff-model.js` `BRIDGES`), hot-reloaded into the running program so it lands on the next bar
-line, looping until the next item is ready, which then comes in on a bar line. The row says "bridging". A next item that fails
+line, looping until the next item is ready, which then comes in on a bar line. A next item that fails
 is passed over for the one after it while the bridge plays on; after ten minutes of bridging with nothing ready the page stops
 and says why. The one intended stop is the queue's presence pause (nobody listening). A swap from one compiled run to the next
 starts the engine afresh, which costs the time it takes to install the new program's nets; a gapless swap needs the engine to
 land a new program at its own bar 0 on a bar line (as a scene does), which is not built yet.
-
-**Peek.** The `{ } code` key opens the playing program's text in a drawer, without stopping it. An edit applies on the next bar
-(a hot reload, as Cmd+Enter in the editor), the row says "edited" with the edit's CID, "back to station" puts the track back, and
-"keep my version" puts a link to the edit in the clipboard. **show expanded** swaps the short text for the program written out:
-every `gen@2`, `seed(...)` and `template(...)` replaced by the notes it makes, each under its `# from: <call> -> <cid>` line, by the
-language service's own eject (`beatscript.eject`, as the editor's Eject and the MCP `expand` tool), one reference at a time
-(`expansion-model.js` `ejectAll`). It stays on for the next track; **show short** brings the short text back. Apply and keep work on
-the written-out text as on the short one.
 
 ## A station on any page: `<beatscript-radio>`
 
@@ -317,7 +310,7 @@ The player package, `@stackdump/beatscript-player` from 0.4.0 (`site/player`), h
 - **No server.** A station's tracks are deterministic from its text, so the element computes them in the page with the
   engine's own station answer (the wasm's `beatscript_station`, the function behind `POST /api/station`). Nothing is fetched
   from beatscript.app; its links there are plain links. It stores nothing: no cookies, no localStorage.
-- **What it is**: the `/radio` page's player on the same models (`station-model.js` for the knobs, the answer and the play
+- **What it is**: a player for a station, on the `/radio` page's models (`station-model.js` for the knobs, the answer and the play
   order, `handoff-model.js` for what is next and its CC0 bridges, `playlist-model.js` and `queue-model.js` for the rows and the
   presence pause, `driver.js`): a transport, now playing, the section and bar, the tempo and key, a level meter, the playlist
   of the station's next tracks (and the segue after the one playing) with each row's status, and the peek drawer. It has no

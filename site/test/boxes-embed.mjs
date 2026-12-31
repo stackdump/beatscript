@@ -169,7 +169,9 @@ async function one(b) {
       } else {
         const asked = f.asked.filter((u) => /\/api\/(session|me|email|render|auth|programs)/.test(u.url) || (u.method !== 'GET' && !/\/api\/station$/.test(u.url)));
         check(`${name}: no session, account, render or write is asked for`, !asked.length && !f.cookies, asked);
-        check(`${name}: the player is there for the owl and shown to nobody`, await f.eval("!document.getElementById('deck').offsetParent&&!document.querySelector('.plist').offsetParent&&!document.querySelector('footer').offsetParent&&!!document.getElementById('box').getBoundingClientRect().width"));
+        await press(page, f, 0, '#sign', phone); await f.waitFor("document.getElementById('genres').open", 3000).catch(() => {});
+        const genres = await f.eval("(()=>{const d=document.getElementById('genres'),r=d.getBoundingClientRect(),n=d.querySelectorAll('button[value]').length,open=d.open;d.close();return{open,n,at:[r.left,r.top,r.right,r.bottom,innerWidth,innerHeight].map(Math.round)}})()");
+        check(`${name}: it is the owl, and the sign opens the genres inside the frame`, genres.open && genres.n >= 23 && genres.at[0] >= 0 && genres.at[1] >= 0 && genres.at[2] <= genres.at[4] && genres.at[3] <= genres.at[5], genres);
       }
       await press(page, f, 0, '#help', phone); await sleep(250);
       const pan = await f.eval("(()=>{const p=document.getElementById('panel'),r=p.getBoundingClientRect();return{open:p.open,fits:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,code:!!p.querySelector('#embed-code'),under:(()=>{const x=p.querySelector('button').getBoundingClientRect(),g=document.createRange();g.selectNodeContents(document.getElementById('now'));return[...g.getClientRects()].some((q)=>q.right>x.left&&q.left<x.right&&q.top<x.bottom&&q.bottom>x.top)})(),below:[...p.querySelectorAll('.below')].some((e)=>e.offsetParent)}})()");
@@ -368,12 +370,13 @@ async function copy(b) {
     await full.click('#btn'); await full.waitFor(b === 'radio' ? `${R}.playing` : 'live', 30000);
     if (b !== 'radio') await full.eval("turn.pace(.25)");
     await full.click('#help'); await sleep(200);
-    await full.click('.sh-embed summary'); await sleep(200);
+    const seen = (sel) => full.eval(`document.querySelector('${sel}').scrollIntoView({block:'center'})`);
+    await seen('.sh-embed summary'); await full.click('.sh-embed summary'); await sleep(200);
     got = {};
     for (const k of ['tag', 'iframe', 'picture']) { got[k] = await full.eval(`(()=>{const s=document.getElementById('embed-kind');s.value='${k}';s.dispatchEvent(new Event('change'));return document.getElementById('embed-code').value})()`); }
     got.knobs = b === 'radio' ? null : await full.eval("Object.fromEntries([...document.querySelectorAll('[data-knob]')].map((e)=>[e.dataset.knob,+e.getAttribute('aria-valuenow')]))");
     await full.cdp('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] }).catch(() => {});
-    await full.click('#embed-copy'); await sleep(200);
+    await seen('#embed-copy'); await full.click('#embed-copy'); await sleep(200);
     const said = await full.eval("document.getElementById('embed-said').textContent");
     check(`copy: ${b}: the button says what it did`, /^(Copied\.|Selected: copy it from here\.)$/.test(said), said);
     await shot(full, `${b}-copy`);

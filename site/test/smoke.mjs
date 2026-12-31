@@ -909,57 +909,23 @@ try {
     await shot(15, 'import-by-cid');
   }
 
-  // ---- 16. the radio: a station tuned, stepped, locked, scanned, linked and played (/radio) ------------------------------------------------------------
+  // ---- 16. the radio: a station opened, tuned, linked and played (/radio; how the owl looks and is pressed: boxes-browser.mjs) ------------------------------
   step = 16;
   if (want()) {
     const R = (expr) => page.eval(`(()=>{ const r = window.__radio; return ${expr}; })()`);
     const settled = () => page.waitFor('window.__radio && window.__radio.state.cid && !window.__radio.waiting && window.__radio.state.now && true', 15000);
-    const tap = async (sel) => { await page.eval(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block: "center"})`); await sleep(50); await page.click(sel); };
     const radio = (search = '') => `${T('radio')}?${withQ(search)}`;
     await fresh(radio());
     await settled();
-    check('/radio answers the default station: its text and CID on the page', (await R('r.state.cid')) === (await q('#r-cid')) && (await q('#r-text')) === (await R('r.state.text')) && /station \{/.test(await q('#r-text')));
-    check('the playlist shows the station ahead: track 0 first, then 1, 2, ... (seed-derived), with their render status', (await R('r.rows.length')) >= 3 && (await R('r.rows[0].key')) === 's:0' && (await R('r.rows[1].key')) === 's:1' && (await page.eval('document.querySelectorAll("#pl-rows li .c-r").length')) >= 3, JSON.stringify(await R('r.rows.map((x) => x.key)')));
-    check('the playlist header names the station\'s family (genre, seed, step, forms)', /seed .* step .*seeded/.test(await q('#pl-family')), await q('#pl-family'));
-    check('a station row is titled by its genre and a name, with no form in it', (await R('r.rows.filter((x) => x.kind === "station").every((x) => /^[A-Z][^·]* · \\S/.test(x.title) && !/passacaglia|rondo|fugue|canon|cross|#/.test(x.title))')) === true, JSON.stringify(await R('r.rows.map((x) => x.title)')));
-    check('the playlist\'s details start closed: no render or from column, no add box', (await page.eval('!document.getElementById("pl-more").open && getComputedStyle(document.querySelector("#pl-rows li .c-r")).display === "none" && !document.getElementById("pl-add-in").checkVisibility()')) === true);
-    await tap('#pl-more > summary');
-    await page.waitFor('document.querySelector(".plist").classList.contains("more")', 3000).catch(() => {});
-    check('details opens them', (await page.eval('document.getElementById("pl-more").open && getComputedStyle(document.querySelector("#pl-rows li .c-r")).display !== "none" && document.getElementById("pl-add-in").checkVisibility()')) === true);
-    await tap('#p-next');
+    check('/radio answers the default station, and the sign shows its genre', /station \{/.test(await R('r.state.text')) && (await q('#shown')) === 'Techno', await q('#shown'));
+    await page.eval('window.__radio.goto(1)');
     await page.waitFor('window.__radio.state.n === 1 && window.__radio.state.now && window.__radio.state.now.n === 1 && !window.__radio.waiting');
-    check('next moves to position 1, and the URL says so', /[?&]n=1(&|$)/.test(await page.eval('location.search')) && (await page.eval('document.getElementById("r-n").value')) === '1');
-    // the queue: added from the playlist by example name, moved, removed (POST /api/session/<id>/queue), shown first
-    await page.waitFor('window.__radio.session && window.__radio.session.id', 10000);
-    await page.eval('document.getElementById("pl-add-in").value = "first-beat"');
-    await tap('#pl-add button');
-    await page.waitFor('window.__radio.queue && window.__radio.queue.up_next.length === 1', 10000);
-    await page.eval('document.getElementById("pl-add-in").value = "trance-138"');
-    await tap('#pl-add button');
-    await page.waitFor('window.__radio.queue && window.__radio.queue.up_next.length === 2', 10000);
-    check('queued rows come before the station\'s, marked Q, in the order added', (await R('r.rows.filter((x) => x.kind === "queue").map((x) => x.item && x.item.example).join()')) === 'first-beat,trance-138' && (await R('r.rows[1].kind')) === 'queue', JSON.stringify(await R('r.rows.map((x) => x.key)')));
-    await page.eval('window.__radio.selected = window.__radio.rows.find((x) => x.kind === "queue" && x.item.example === "trance-138").key; window.__radio.renderList()');
-    await tap('#pl-up');
-    await page.waitFor('window.__radio.queue.up_next[0].example === "trance-138"', 10000);
-    check('a queued row moves up (the server\'s queue moved too)', (await (await fetch(T(`api/session/${await R('r.session.id')}/queue`))).json()).queue.up_next[0].example === 'trance-138');
-    await tap('#pl-rm');
-    await page.waitFor('window.__radio.queue.up_next.length === 1', 10000);
-    check('and is removed', (await R('r.queue.up_next[0].example')) === 'first-beat');
-    await tap('#pl-clear');
-    await page.waitFor('window.__radio.queue.up_next.length === 0', 10000);
+    check('a step moves to position 1, and the URL says so', /[?&]n=1(&|$)/.test(await page.eval('location.search')));
     const cid0 = await R('r.state.cid');
-    // the tuner and the program fold under the player
-    await page.eval('document.querySelectorAll("details.fold").forEach((d) => { d.open = true; })');
-    await tap('.knob[data-knob="tempo"] .nudge[data-dir="+1"]');
+    await page.eval('window.__radio.tune({ tempo: 130 }) && true');
     await page.waitFor(`window.__radio.state.cid !== ${JSON.stringify(cid0)} && !window.__radio.waiting`);
-    check('tempo + is one notch (128 -> 130): a new station, still at position 1', (await R('r.state.knobs.tempo')) === 130 && (await R('r.state.n')) === 1 && /^tempo 130$/m.test(await q('#r-text')), JSON.stringify(await R('r.state.knobs')));
-    await tap('.knob[data-knob="tempo"] .lock');
-    check('a locked knob\'s notches are off', (await page.eval('[...document.querySelectorAll(".knob[data-knob=tempo] .nudge")].every((b) => b.disabled)')) === true && (await R('r.state.locks.join()')) === 'tempo');
-    const cid1 = await R('r.state.cid');
-    await tap('#r-scan');
-    await page.waitFor(`window.__radio.state.cid !== ${JSON.stringify(cid1)} && !window.__radio.waiting`);
-    check('scan turns another knob a notch, keeps position 1, and leaves the locked tempo at 130', (await R('r.state.n')) === 1 && (await R('r.state.knobs.tempo')) === 130 && /Scanned/.test(await q('#r-msg')), await q('#r-msg'));
-    const link = await page.eval('document.getElementById("r-link").getAttribute("href")');
+    check('a new tempo is a new station, still at position 1', (await R('r.state.knobs.tempo')) === 130 && (await R('r.state.n')) === 1 && /^tempo 130$/m.test(await R('r.state.text')), JSON.stringify(await R('r.state.knobs')));
+    const link = await R('r.href()');
     const at = { cid: await R('r.state.cid'), n: await R('r.state.n') };
     await fresh(new URL(link, T('')).href);
     await settled();
@@ -971,22 +937,24 @@ try {
     await fresh(radio(`s=${canon.cid}&n=3`));
     await settled();
     check('a link by CID fetches the stored station: the same CID, at its position', (await R('r.state.cid')) === canon.cid && (await R('r.state.n')) === 3, `${await R('r.state.cid')} ${canon.cid}`);
-    // play: a short, fast station (8 bars at 300) plays track 0, the segue, then track 1, and N moves on by itself
+    // play: a short, fast station (40 bars at 300: 32 s) plays track 0, the segue, then track 1, and N moves on by itself
     const fast = '#! name: smoke radio\ntempo 300\nkey am\nstation {\n  from gen@2 techno seed=7 length=short\n  forms seeded cross\n}\n';
     await fresh(radio(`s=${encodeURIComponent(fast)}&n=0`));
     await settled();
-    await tap('#p-play');
+    await page.click('#btn');
     await page.waitFor('window.__radio.playing && window.__radio.item && window.__radio.item.kind === "track"', 15000);
-    check('play: track 0 sounds, and the transport and the readout say so', (await R('r.item && r.item.n')) === 0 && /^Techno · /.test(await q('#p-title')) && (await page.eval('document.getElementById("p-play").getAttribute("aria-pressed")')) === 'true', await q('#p-title'));
+    await sleep(400);
+    check('play: track 0 sounds, and the sign and the moon say so', (await R('r.item && r.item.n')) === 0 && /300 bpm/.test(await q('#shown2')) && (await page.eval('document.getElementById("sw").getAttribute("aria-checked")')) === 'true', await q('#shown2'));
     let segued = true;
-    try { await page.waitFor('window.__radio.item && window.__radio.item.kind === "segue"', 20000); } catch { segued = false; }
-    check('when track 0 ends, the segue plays', segued, await q('#p-title'));
+    try { await page.waitFor('window.__radio.item && window.__radio.item.kind === "segue"', 45000); } catch { segued = false; }
+    check('when track 0 ends, the segue plays', segued, await R('r.sign.title'));
+    await page.click('#btn'); // (a segue is 192 bars)
     let moved = true;
     try { await page.waitFor('window.__radio.state.n === 1 && window.__radio.item && window.__radio.item.kind === "track" && window.__radio.item.n === 1', 20000); } catch { moved = false; }
-    check('then track 1: N moved on by itself, and the URL followed', moved && /[?&]n=1(&|$)/.test(await page.eval('location.search')), JSON.stringify(await R('({ n: r.state.n, item: r.item && r.item.kind })')));
+    check('the beak goes on to track 1: N moved on, and the URL followed', moved && /[?&]n=1(&|$)/.test(await page.eval('location.search')), JSON.stringify(await R('({ n: r.state.n, item: r.item && r.item.kind })')));
     await shot(16, 'radio');
-    await tap('#p-play');
-    check('stop stops it', (await R('r.playing')) === false);
+    await page.click('#sw');
+    check('the moon stops it', (await R('r.playing')) === false);
   }
 
   // ---- 17. a reference's expansion: shown and hidden (Alt+E, the lens, every one's), hovered, opened whole, copied, ejected --------------------------

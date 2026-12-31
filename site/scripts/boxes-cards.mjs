@@ -15,7 +15,7 @@ import { launch, sleep } from '../test/cdp.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const boxes = path.join(here, '../web/boxes');
-const PORT = 18951;
+const PORT = Number(process.env.PORT || 18951);
 const FONT = 'font-family:"Noto Sans",system-ui,sans-serif';
 const BASE = `*{transition:none!important;animation:none!important}#help,#note,#panel,#heard{display:none!important}#say{${FONT};font-weight:800;letter-spacing:-.03em;line-height:.98}#say small{display:block;font-weight:700;line-height:1.3;letter-spacing:0}`;
 const say = (html) => `const d=document.createElement('div');d.id='say';d.innerHTML=${JSON.stringify(html)};document.body.append(d);`;
@@ -51,11 +51,11 @@ const CARDS = {
     js: `${live('n,,n,,,n,,n,,,on,,n,,,n')}${say('BOSSA<br><b>FOREVER</b><small>endless bossa nova,<br>made on your device</small>')}`,
   },
   radio: {
-    css: 'body>*:not(#card){position:fixed!important;left:-9999px!important}#card{position:fixed;inset:0;color:#f6e6cf;background:radial-gradient(circle at 8% 14%,#fff9 0 2px,#0000 3px),radial-gradient(circle at 30% 10%,#fff7 0 1.5px,#0000 2.5px),radial-gradient(circle at 38% 78%,#fff6 0 1.5px,#0000 2.5px),radial-gradient(circle at 5% 84%,#fff7 0 2px,#0000 3px),radial-gradient(circle at 96% 60%,#fff7 0 2px,#0000 3px),radial-gradient(circle at 45% 34%,#fff5 0 1.5px,#0000 2.5px),linear-gradient(#141230,#2c2350 78%,#3b2a52)}#card #box{position:absolute;right:8px;top:62px;width:752px;max-width:none}#say{position:absolute;left:62px;top:156px;color:#ffd58a;font-size:124px}#say small{color:#f6e6cf;font-size:35px;margin-top:30px}',
+    css: 'body>*:not(#card){position:fixed!important;left:-9999px!important}#card{position:fixed;inset:0;color:#f6e6cf;background:radial-gradient(circle at 8% 14%,#fff9 0 2px,#0000 3px),radial-gradient(circle at 30% 10%,#fff7 0 1.5px,#0000 2.5px),radial-gradient(circle at 38% 78%,#fff6 0 1.5px,#0000 2.5px),radial-gradient(circle at 5% 84%,#fff7 0 2px,#0000 3px),radial-gradient(circle at 96% 60%,#fff7 0 2px,#0000 3px),radial-gradient(circle at 45% 34%,#fff5 0 1.5px,#0000 2.5px),linear-gradient(#141230,#2c2350 78%,#3b2a52)}#card #box{position:absolute;right:8px;top:62px;width:752px;max-width:none}#say{position:absolute;left:62px;top:156px;color:#ffd58a;font-size:124px}#say small{color:#f6e6cf;font-size:44px;margin-top:30px}',
     // a copy, which the page's own script does not keep up to date
     js: `{const c=document.createElement('div');c.id='card';c.className='live';c.append(document.getElementById('box').cloneNode(true));document.body.append(c);const q=(k)=>c.querySelector(k);
       const lit='on,n,on,,n,on,n,,n,on,,n,on,n,,n'.split(',');c.querySelectorAll('.led').forEach((l,i)=>l.setAttribute('class','led '+lit[i]));
-      q('#shown').textContent='Deep House · Slow Lantern';q('#shown2').textContent='122 BPM · A minor';${say('radio<small>every genre, and stations<br>that never end, made<br>on your device</small>')}c.append(d)}`,
+      q('#shown').textContent='Deep house';q('#shown2').textContent='Slow Lantern · 122 bpm · am';${say('radio<small>the wise one:<br>knows every genre</small>')}c.append(d)}`,
   },
 };
 const SHELF = {

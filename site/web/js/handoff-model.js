@@ -154,6 +154,15 @@ export class Handoff {
     return true;
   }
 
+  /**
+   * Another item instead of what plays (the station was retuned): the bridge at once, so that the change is heard on the next
+   * bar line, and the item on the first bar line it is ready for.
+   */
+  swap(desc) {
+    if (!this.bridging) this.toBridge();
+    this.resolve(desc);
+  }
+
   play(desc, prepared) {
     // the next item plays: it is not next any more (and what it prepared is the sink's now)
     if (this.next && this.next.prepared === prepared) this.next = null;

@@ -2,7 +2,7 @@
 //
 //   node site/test/boxes-browser.mjs [part ...] [--base <url>] [--only desk|phone] [--shots <dir>]
 //
-// Parts, each a Chrome of its own (default: all): shelf, acid, tropical, deep, dnb, bossa, radio, links (old /radio links), offline.
+// Parts, each a Chrome of its own (default: all): shelf, acid, tropical, deep, dnb, bossa, radio, genres (every way to change it, with no silence), eq (the radio's wing), links (old /radio links), offline.
 // --base tests a server that is already up (beatscript-serve on localhost: a service worker needs a secure context); without it
 // the parts share a mock-server.mjs, and offline has one of its own, which it stops. CHROME as in cdp.mjs; on a machine with no
 // sound card BEATSCRIPT_CHROME_ARGS="--disable-audio-output". What a box sounds like is not tested, only that it does sound.
@@ -17,7 +17,7 @@ const BASE = opt('base');
 const SHOTS = opt('shots');
 const ONLY = opt('only');
 const MADE = ['acid', 'tropical', 'deep', 'dnb', 'bossa'];
-const PARTS = ['shelf', ...MADE, 'radio', 'links', 'offline'];
+const PARTS = ['shelf', ...MADE, 'radio', 'genres', 'eq', 'links', 'offline'];
 const named = process.argv.slice(2).filter((a) => PARTS.includes(a));
 const PHONE = [390, 844], DESK = [1280, 800];
 const KINDS = [['desk', DESK], ['phone', PHONE]].filter(([k]) => !ONLY || k === ONLY);
@@ -47,13 +47,13 @@ const arrow = async (page, key, vk) => page.key(key, { code: key, vk });
 const shot = async (page, name) => { if (SHOTS) await page.shot(path.join(SHOTS, `${name}.png`)); };
 
 /** The help panel: the same checks on every box, while it plays. */
-async function help(page, name, playing) {
+async function help(page, name, playing, says = '/Knobs/.test(t)&&/hold to keep/.test(t)') {
   const isOpen = () => page.eval("document.getElementById('panel').open");
   const focus = () => page.eval('document.activeElement && document.activeElement.id');
   check(`${name}: ? is a named button and the panel is shut`, await page.eval("(()=>{const h=document.getElementById('help');return h.tagName==='BUTTON'&&/^Help/.test(h.getAttribute('aria-label'))&&!document.getElementById('panel').open})()"));
   const n0 = await page.eval('__rec.length');
   await press(page, '#help'); await sleep(250);
-  check(`${name}: ? opens the panel, with its name, start, knobs and links`, await page.eval("(()=>{const p=document.getElementById('panel'),t=p.innerText;return p.open&&p.matches(':modal')&&/Start/.test(t)&&/Knobs/.test(t)&&/hold to keep/.test(t)&&!!p.querySelector('a[href=\"/boxes/\"]')&&document.getElementById(p.getAttribute('aria-labelledby')).innerText.length>0})()"));
+  check(`${name}: ? opens the panel, with its name, start, knobs and links`, await page.eval(`(()=>{const p=document.getElementById('panel'),t=p.innerText;return p.open&&p.matches(':modal')&&/Start/.test(t)&&${says}&&!!p.querySelector('a[href="/boxes/"]')&&document.getElementById(p.getAttribute('aria-labelledby')).innerText.length>0})()`));
   check(`${name}: the focus is in the panel`, await page.eval("document.getElementById('panel').contains(document.activeElement)"));
   check(`${name}: it says what plays`, /^Playing now/.test(await page.eval("document.getElementById('now').innerText")), await page.eval("document.getElementById('now').innerText"));
   await page.key('Escape'); await sleep(150);
@@ -179,8 +179,9 @@ async function radio(base) {
       await page.waitFor(READY, 20000); await sleep(400);
       if (kind === 'desk') await layout(page, name, size);
       check(`${name}: the start button pulses`, (await pulse(page)) === 'sh-pulse');
-      check(`${name}: the eyes are the station's genre and tempo`, await page.eval(`(()=>{const k=${R}.state.knobs,g=document.getElementById('eye-genre').getAttribute('aria-valuetext'),t=+document.getElementById('eye-tempo').getAttribute('aria-valuenow');return g===k.genre&&(!k.tempo||Math.abs(t-k.tempo)<=1)})()`));
-      check(`${name}: the player under it is all there`, await page.eval("['p-genre','p-genre-lock','p-next','p-prev','p-play','p-stop','p-mode','p-auto-master','p-eq','p-peek','pl-rows','pl-like','pl-scan','pl-add','r-tune','r-scan','r-copy'].filter((i)=>!document.getElementById(i)).join()") === '', await page.eval("[...document.querySelectorAll('main [id]')].map((e)=>e.id).join()"));
+      check(`${name}: the eyes are the station's genre and tempo`, await page.eval(`(()=>{const k=${R}.state.knobs,g=document.getElementById('eye-genre').getAttribute('aria-valuetext'),t=+document.getElementById('eye-tempo').getAttribute('aria-valuenow');return g.toLowerCase()===k.genre&&(!k.tempo||Math.abs(t-k.tempo)<=1)})()`));
+      check(`${name}: the owl is the whole page: no header, no player, nothing to scroll`, await page.eval("!document.querySelector('header,table,main select,.plist,#p-play')&&document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1"));
+      check(`${name}: in the middle`, await page.eval("(()=>{const r=document.getElementById('sign').getBoundingClientRect();return Math.abs(r.x+r.width/2-innerWidth/2)<2})()"));
       await shot(page, `radio-${kind}`);
       await press(page, '#btn');
       await page.waitFor(`${R}.playing&&${R}.analyser&&${R}.handoff.current`, 30000);
@@ -190,10 +191,9 @@ async function radio(base) {
       const was = await page.eval(`${R}.handoff.current.desc.key||${R}.handoff.current.desc.title`);
       await press(page, '#btn');
       await page.waitFor(`(${R}.handoff.current.desc.key||${R}.handoff.current.desc.title)!==${JSON.stringify(was)}`, 40000); await sleep(1500);
-      const h = await holes(page);
-      check(`${name}: the beak again is the next track, with no dead air (longest silence ${h.hole} s of ${h.secs} s)`, h.hole < 0.6, h);
+      check(`${name}: the beak again is the next track`, await page.eval(`${R}.playing`));
       await press(page, '#btn', 600); await sleep(300);
-      check(`${name}: held, the genre is locked, on the player's own lock too`, (await page.eval(`${R}.state.locks.includes('genre')`)) && (await page.eval("document.getElementById('eye-genre').getAttribute('aria-disabled')")) === 'true');
+      check(`${name}: held, the genre is locked, and the sign says so`, (await page.eval(`${R}.state.locks.includes('genre')`)) && (await page.eval("document.getElementById('eye-genre').getAttribute('aria-disabled')")) === 'true' && /staying/.test(await page.eval("document.getElementById('shown').textContent")));
       await press(page, '#btn', 600); await sleep(300);
       check(`${name}: held again, it is free`, !(await page.eval(`${R}.state.locks.includes('genre')`)));
       const g0 = await page.eval(`${R}.state.knobs.genre`);
@@ -204,7 +204,7 @@ async function radio(base) {
       await drag(page, '#eye-tempo', -20); await page.waitFor(`(${R}.state.knobs.tempo||0)!==${t0}`, 8000).catch(() => {});
       check(`${name}: the right eye picks a tempo`, (await page.eval(`${R}.state.knobs.tempo||0`)) !== t0, t0);
       check(`${name}: its address stays under /boxes/radio/`, /^\/boxes\/radio\/\?s=/.test(await page.eval('location.pathname+location.search')), await page.eval('location.href'));
-      await help(page, name, `${R}.playing`);
+      await help(page, name, `${R}.playing`, '/Genres/.test(t)&&/hold to stay/.test(t)&&/^http.*#z/.test(document.getElementById("open").href)');
       await press(page, '#help'); await sleep(300); await shot(page, `radio-${kind}-help`); await page.key('Escape'); await sleep(200);
       if (kind === 'desk') await hidden(page, name, base, `${R}.playing`);
       await press(page, '#sw'); await sleep(300);
@@ -214,18 +214,119 @@ async function radio(base) {
   }
 }
 
+/**
+ * The genre, by the picker (a click, a tap, the keyboard) and by the left eye: chosen at once on the sign, in on a bar line, and
+ * never silent. The meter is a worklet, which hears every sample however busy the page is; the policy is set aside to load it.
+ */
+async function genres(base) {
+  for (const [kind, size] of KINDS) {
+    const name = `genres ${kind}`, touch = kind === 'phone', page = await open('about:blank', size);
+    const tap = async (sel) => {
+      if (!touch) return press(page, sel);
+      const r = await page.rect(sel);
+      await page.cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: r.x + r.w / 2, y: r.y + r.h / 2 }] }); await page.cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const shut = () => page.eval("!document.getElementById('genres').open");
+    const sign = () => page.eval("document.getElementById('shown').textContent+'|'+document.getElementById('shown2').textContent");
+    try {
+      if (touch) await page.cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await page.cdp('Page.setBypassCSP', { enabled: true });
+      await page.goto(`${base}/boxes/radio/`); await page.waitFor(READY, 20000); await sleep(400);
+      await tap('#sign'); await sleep(250);
+      const all = await page.eval(`${R}.genres()`);
+      check(`${name}: the sign opens every genre the engine has (${all.length}), the current one lit and in focus`, all.length >= 23 && await page.eval(`(()=>{const b=[...document.querySelectorAll('#genre-list button')],on=b.filter((x)=>x.getAttribute('aria-pressed')==='true');return b.map((x)=>x.value).join()===${R}.genres().join()&&on.length===1&&on[0].value===${R}.sign.genre&&document.activeElement===on[0]})()`));
+      check(`${name}: big enough to press, and none cut off`, await page.eval("[...document.querySelectorAll('#genre-list button')].every((b)=>{const r=b.getBoundingClientRect();return r.height>=44&&r.width>=90&&b.scrollWidth<=b.clientWidth+1})"));
+      await shot(page, `radio-${kind}-genres`);
+      await page.key('Escape'); await sleep(150);
+      check(`${name}: Escape closes it`, await shut());
+      await tap('#sign'); await sleep(150); await tap('#genres-x'); await sleep(150);
+      check(`${name}: × closes it`, await shut());
+      await tap('#sign'); await sleep(150);
+      const box = await page.rect('#genres');
+      for (const type of ['mousePressed', 'mouseReleased']) await page.cdp('Input.dispatchMouseEvent', { type, x: size[0] / 2, y: box.y / 2, button: 'left', clickCount: 1 });
+      await sleep(150);
+      check(`${name}: a tap outside closes it`, await shut());
+      await tap('#btn'); await page.waitFor(`${R}.playing&&${R}.mix&&${R}.handoff.current`, 30000); await sleep(1500);
+      await page.eval(`(async()=>{const src="registerProcessor('meter',class extends AudioWorkletProcessor{constructor(){super();this.r=this.w=0;this.port.onmessage=()=>{this.port.postMessage(this.w/sampleRate);this.w=0}}process(i){for(let k=0;k<128;k++){let a=0;for(const c of i[0])a=Math.max(a,Math.abs(c[k]));this.r=a<1e-4?this.r+1:0;if(this.r>this.w)this.w=this.r}return true}})",c=${R}.ctx;await c.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));const n=new AudioWorkletNode(c,'meter',{numberOfOutputs:0});${R}.mix.connect(n);window.__hole=()=>new Promise((r)=>{n.port.onmessage=(e)=>r(e.data);n.port.postMessage(0)});
+const h=${R}.handoff,p=h.play.bind(h);window.__in=[];h.play=(d,x)=>{const s=${R}.driver&&${R}.driver.last;__in.push([d.genre,s&&s.marks?s.marks.bar%1:null]);return p(d,x)};return true})()`, true);
+      await page.waitFor(`${R}.liveWatch===null||${R}.liveWatch.heard`, 30000); await sleep(1500); // (it has begun to sound: before that is no hole)
+      await page.eval('__hole()', true);
+      const landed = async (g, said, how) => {
+        await page.waitFor(`${R}.sign.genre===${JSON.stringify(g)}&&__in.length`, 15000).catch(() => {}); await sleep(1500);
+        const [at] = (await page.eval('__in')).slice(-1), hole = await page.eval('__hole()', true);
+        check(`${name}: ${g} by ${how}: the sign says so at once, it comes in on a bar line, longest silence ${(hole * 1000).toFixed(1)} ms`, said && !!at && at[0] === g && (at[1] === null || at[1] < 0.05) && hole < 0.005, { said, at, hole });
+        await page.eval('__in.length=0');
+      };
+      const label = (g) => page.eval(`import('/js/station-model.js').then((m)=>m.genreLabel(${JSON.stringify(g)}))`, true);
+      for (const g of ['house', 'acid', 'ambient', 'dnb']) {
+        await tap('#sign'); await sleep(200); await page.eval(`document.querySelector('#genre-list button[value=${g}]').scrollIntoView({block:'nearest'})`); await sleep(80);
+        await tap(`#genre-list button[value=${g}]`); await sleep(80);
+        await landed(g, (await shut()) && (await sign()).startsWith(await label(g)), touch ? 'tap' : 'click');
+      }
+      await page.eval("document.getElementById('sign').focus()"); await page.key('Enter'); await sleep(200); await page.key('Tab'); await page.key('Enter'); await sleep(80);
+      const byKey = await page.eval(`(${R}.coming||${R}.sign).genre`);
+      await landed(byKey, byKey === all[all.indexOf('dnb') + 1] && await shut(), 'the keyboard');
+      for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp']) {
+        const to = all[all.indexOf(await page.eval(`${R}.sign.genre`)) + (key === 'ArrowUp' ? 1 : -1)];
+        await page.eval("document.getElementById('eye-genre').focus()"); await arrow(page, key, key === 'ArrowUp' ? 38 : 40); await sleep(60);
+        await landed(to, (await sign()) === `${await label(to)}|`, 'the left eye');
+      }
+      // three in a row: only the last one plays
+      for (const g of ['jazz', 'trance', 'funk']) { await tap('#sign'); await sleep(120); await page.eval(`document.querySelector('#genre-list button[value=${g}]').click()`); await sleep(150); }
+      await landed('funk', true, 'three quick choices');
+      const was = await page.eval(`${R}.handoff.current.desc.key`);
+      await tap('#btn'); await page.waitFor(`${R}.handoff.current.desc.key!==${JSON.stringify(was)}&&${R}.handoff.current.desc.kind!=='bridge'`, 30000).catch(() => {}); await sleep(1500);
+      const hole = await page.eval('__hole()', true);
+      check(`${name}: the beak goes on to what is next, longest silence ${(hole * 1000).toFixed(1)} ms`, hole < 0.005 && (await page.eval(`${R}.handoff.current.desc.key`)) !== was);
+      const e = page.errors(); check(`${name}: no console error`, !e.length, e.slice(0, 4));
+    } finally { await page.close(); }
+  }
+}
+
+/** The right wing: the listener's EQ, kept, and seen when it is not flat. */
+async function eq(base) {
+  for (const [kind, size] of KINDS) {
+    const name = `eq ${kind}`, page = await open(`${base}/boxes/radio/`, size);
+    const tuned = () => page.eval("document.body.classList.contains('tuned')+'|'+document.getElementById('wing').getAttribute('aria-label')");
+    const isOpen = () => page.eval("document.getElementById('eq').open");
+    try {
+      await page.waitFor(READY, 20000); await sleep(300);
+      check(`${name}: flat, the wing is dark`, (await tuned()) === 'false|EQ, flat', await tuned());
+      await press(page, '#wing'); await sleep(200);
+      check(`${name}: the wing opens it: low, mid, high and Flat, each named`, (await isOpen()) && await page.eval("(()=>{const i=[...document.querySelectorAll('#listener-eq input[type=range]')];return i.length===3&&i.every((x)=>x.labels.length||x.getAttribute('aria-label')||x.getAttribute('aria-labelledby'))&&document.querySelector('.leq-reset').textContent==='Flat'})()"));
+      await shot(page, `radio-${kind}-eq`);
+      await page.eval("document.querySelector('#listener-eq input').focus()"); for (let i = 0; i < 4; i++) await arrow(page, 'ArrowRight', 39);
+      await page.key('Escape'); await sleep(150);
+      check(`${name}: turned up and shut by Escape, the wing glows and says so`, !(await isOpen()) && (await tuned()) === 'true|EQ, on', await tuned());
+      await shot(page, `radio-${kind}-tuned`);
+      await page.goto(`${base}/radio`); await page.waitFor(READY, 20000); await sleep(300);
+      check(`${name}: it is kept`, (await tuned()) === 'true|EQ, on');
+      await press(page, '#btn'); await page.waitFor(`${R}.isPlaying()&&${R}.eqStage&&${R}.eqStage.connected`, 30000).catch(() => {});
+      check(`${name}: the music goes through it`, await page.eval(`!!(${R}.eqStage&&${R}.eqStage.connected&&!${R}.eqStage.failed)`));
+      await page.eval("document.getElementById('wing').focus()"); await page.key('Enter'); await sleep(200);
+      check(`${name}: Enter opens it too`, await isOpen());
+      await press(page, '.leq-reset'); await press(page, '#eq-x'); await sleep(150);
+      check(`${name}: Flat makes it dark again`, !(await isOpen()) && (await tuned()) === 'false|EQ, flat', await tuned());
+      clean(page, name);
+    } finally { await page.close(); }
+  }
+}
+
 /** Every form of radio link in use: at both addresses it opens the same station at the same position. */
 async function links(base) {
-  const page = await open(`${base}/radio`);
+  let page = await open(`${base}/radio`);
   try {
     await page.waitFor(READY, 20000);
     const text = '#! name: old link\nstation {\n  from gen@2 techno seed=42\n  next seed=+2\n}\n', s = encodeURIComponent(text);
-    const state = () => page.eval(`(()=>{const s=${R}.state;return JSON.stringify([s.text,s.n])})()`);
+    const answered = (ms) => page.waitFor(`${R}&&${R}.state.now&&!${R}.waiting`, ms);
+    const state = async () => { await answered(20000); await sleep(300); return now(); };
+    const now = () => page.eval(`(()=>{const s=${R}.state;return JSON.stringify([s.text,s.n])})()`);
     const plain = await state();
-    const go = async (u) => { await page.goto(`${base}${u}`); await page.waitFor(READY, 20000); return state(); };
+    // a browser of its own for each: the event streams of the pages before can hold all six of its connections to a plain http server
+    const go = async (u) => { await page.close(); page = await open(`${base}${u}`); await page.waitFor(READY, 20000); return state(); };
     check('links: /radio opens the default station, and its own address is as before', plain.length > 20 && !(await page.eval("location.pathname.startsWith('/boxes')")));
     check('links: /boxes/radio/ is the same', (await go('/boxes/radio/')) === plain);
-    const want = JSON.stringify([text, 7]);
+    const want = JSON.stringify([text.slice(text.indexOf('station')), 7]); // the station's answer leaves its header out
     for (const u of [`/radio?s=${s}&n=7`, `/radio/?s=${s}&n=7`, `/boxes/radio?s=${s}&n=7`, `/boxes/radio/?s=${s}&n=7`]) { const got = await go(u); check(`links: ${u.split('?')[0]}?s=…&n=7`, got === want, got); }
     await page.eval(`${R}.goto(8)`); await sleep(400);
     check('links: stepping keeps the box address', /^\/boxes\/radio\/\?s=.*&n=8$/.test(await page.eval('location.pathname+location.search')));
@@ -271,7 +372,7 @@ async function offline(base, server) {
   } finally { await page.close(); }
 }
 
-const RUN = { shelf, radio, links, ...Object.fromEntries(MADE.map((b) => [b, (base) => aBox(base, b)])) };
+const RUN = { shelf, radio, genres, eq, links, ...Object.fromEntries(MADE.map((b) => [b, (base) => aBox(base, b)])) };
 const PORT = 18900 + (process.pid % 40) * 2;
 let mock = null;
 const base = BASE || `http://127.0.0.1:${PORT}`;

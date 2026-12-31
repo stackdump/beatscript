@@ -1,7 +1,9 @@
-// The radio's box front: the owl. It holds no radio of its own: it turns the knobs and presses the buttons of the page's Radio
-// (js/station.js, window.__radio) and shows what that says. The moon is the power, the beak starts and then skips to the next
-// track (held: the genre stays), the left eye is the genre and the right eye the tempo.
-import { TEMPO_MIN, TEMPO_MAX } from '/js/station-model.js';
+// The radio's front: the owl. It holds no radio of its own: it turns the knobs and presses the buttons of the page's Radio
+// (js/station.js, window.__radio) and shows what that says. The moon is the power; the beak starts, and then plays the next track
+// (held: the genre stays); the left eye is the genre and the right eye the tempo; the sign on its chest opens every genre, and the
+// right wing the EQ.
+import { TEMPO_MIN, TEMPO_MAX, genreLabel } from '/js/station-model.js';
+import { eqIsFlat, listenerEq, listenerEqControls } from '/js/listener-eq.js';
 
 const $ = (i) => document.getElementById(i);
 const NS = 'http://www.w3.org/2000/svg';
@@ -46,7 +48,7 @@ function dial(id, x, y, { say, put }) {
     if (off()) return;
     const v = Math.min(d.steps - 1, Math.max(0, to));
     if (v === d.at) return;
-    d.at = v; d.turning = true; draw(); show(say(v).text, ''); settle(SETTLE_MS);
+    d.at = v; d.turning = true; draw(); large(say(v).text); settle(SETTLE_MS);
   };
   /** Where the station has it, unless a hand is on it. */
   d.set = (at, steps, stuck) => {
@@ -68,40 +70,130 @@ function dial(id, x, y, { say, put }) {
   return d;
 }
 
-const genres = () => (radio.pGenre ? [...radio.pGenre.options].map((o) => o.value) : []);
 const locked = (k) => radio.state.locks.includes(k);
-/** What a dial did not do is the radio's to say: its own line is in the tuner, which may be closed. */
-const refused = () => { const m = $('r-msg'); if (m.classList.contains('err')) Shell.say(m.textContent); };
+/** What was chosen last, though it may not sound yet, or what sounds. */
+const chosen = () => (radio.coming || radio.sign).genre;
 const genre = dial('eye-genre', 236, 204, {
-  say: (i) => { const g = genres()[i] || 'tuning in'; return { now: i, text: g, stuck: locked('genre') ? 'The genre is locked. Hold the beak to let it go.' : 'The station is still tuning in.' }; },
-  put: async (i) => { const g = genres()[i]; if (g && radio.state.knobs && g !== radio.state.knobs.genre) { await radio.pickGenre(g); refused(); } },
+  say: (i) => { const g = radio.genres()[i]; return { now: i, text: genreLabel(g) || 'Tuning in', stuck: locked('genre') ? 'It stays in this genre. Hold the beak to let it go, or press the sign.' : 'The station is still tuning in.' }; },
+  put: (i) => radio.pickGenre(radio.genres()[i]),
 });
 const TEMPOS = Math.floor((TEMPO_MAX - TEMPO_MIN) / 2) + 1;
 const tempo = dial('eye-tempo', 444, 204, {
-  say: (i) => { const b = TEMPO_MIN + 2 * i; return { now: b, text: `${b} beats a minute`, stuck: locked('tempo') ? 'The tempo is locked. Unlock it in the playlist below.' : 'The station is still tuning in.' }; },
-  put: async (i) => { const b = TEMPO_MIN + 2 * i, k = radio.state.knobs; if (k && Math.abs((k.tempo || 0) - b) > 1) { await radio.tune({ tempo: b }, 'Tempo'); refused(); } },
+  say: (i) => { const b = TEMPO_MIN + 2 * i; return { now: b, text: `${b} bpm`, stuck: 'The station is still tuning in.' }; },
+  put: (i) => { const b = TEMPO_MIN + 2 * i, k = radio.state.knobs; return k && Math.abs((k.tempo || 0) - b) > 1 ? radio.tune({ tempo: b }) : null; },
 });
 $('eye-tempo').setAttribute('aria-valuemin', String(TEMPO_MIN));
 $('eye-tempo').setAttribute('aria-valuemax', String(TEMPO_MAX));
 
-// ---- what it shows ------------------------------------------------------------------------------------------------------------
+// ---- the sign, and every genre behind it ------------------------------------------------------------------------------------
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-function show(a, b) { for (const [id, t, n] of [['shown', a, 25], ['shown2', b, 38]]) { const e = $(id), v = clip(t, n); if (e.textContent !== v) e.textContent = v; } }
+/** A line of the sign, made smaller when it is too long for it. */
+function put(id, text, size, room) {
+  const e = $(id), key = `${text}|${size}`;
+  if (e.dataset.key === key) return;
+  e.dataset.key = key; e.textContent = text; e.setAttribute('font-size', size);
+  const long = e.getComputedTextLength();
+  if (long > room) e.setAttribute('font-size', (size * room / long).toFixed(1));
+}
+/** While an eye turns, what it comes to is the whole sign. */
+function large(text) { document.body.classList.add('turning'); $('shown').setAttribute('y', '360'); put('shown', text, 40, 324); put('shown2', '', 18, 1); }
+function small(a, b) { document.body.classList.remove('turning'); $('shown').setAttribute('y', '343'); put('shown', a, 27, 262); put('shown2', b, 18, 326); }
+
+/** A shape of the drawing that is a button. */
+function press(id, fn) {
+  const g = $(id);
+  g.addEventListener('click', fn);
+  g.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) fn(); } });
+}
+const list = $('genre-list');
+const picker = Shell.sheet($('genres'), $('genres-x'));
+function fill() {
+  const all = radio.genres(), key = all.join();
+  if (list.dataset.key !== key) {
+    list.dataset.key = key;
+    list.replaceChildren(...all.map((g) => { const b = document.createElement('button'); b.type = 'button'; b.value = g; b.textContent = genreLabel(g); return b; }));
+  }
+  for (const b of list.children) b.setAttribute('aria-pressed', String(b.value === chosen()));
+}
+press('sign', () => {
+  fill(); picker.open();
+  const on = list.querySelector('[aria-pressed=true]');
+  if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: 'nearest' }); }
+});
+list.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  picker.close();
+  if (b.value === chosen()) return;
+  if (locked('genre')) radio.toggleLockOf('genre'); // a genre chosen by name is a change of mind
+  $('heard').textContent = `${genreLabel(b.value)} is next.`;
+  radio.pickGenre(b.value);
+});
+
+// ---- the right wing: the EQ ---------------------------------------------------------------------------------------------------
+const tuned = (v) => { const flat = eqIsFlat(v); document.body.classList.toggle('tuned', !flat); $('wing').setAttribute('aria-label', flat ? 'EQ, flat' : 'EQ, on'); };
+const eq = listenerEqControls($('listener-eq'), (v) => { tuned(v); if (radio.eqStage) radio.eqStage.set(v); });
+$('listener-eq').querySelector('.leq-reset').textContent = 'Flat';
+radio.onNoEq = () => eq.unavailable();
+tuned(listenerEq());
+press('wing', Shell.sheet($('eq'), $('eq-x')).open);
+
+// ---- the "?" panel: what plays, in the editor; a link; and what was queued ------------------------------------------------------
+$('copy').addEventListener('click', async (e) => {
+  const url = new URL(radio.href(), location.href).href, b = e.currentTarget;
+  try { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; } catch { b.textContent = 'Copy it from the address bar'; }
+  setTimeout(() => { b.textContent = 'Copy a link to this station'; }, 4000);
+});
+$('queue-clear').addEventListener('click', () => radio.clearQueue());
+let opened = '', waiting = '';
+function panel() {
+  const text = radio.sign.text, bs = radio.beatscript;
+  if (bs && text && text !== opened) {
+    opened = text;
+    let to = null;
+    try { to = bs.share(text); } catch { /* no link */ }
+    $('open').hidden = !(to && to.ok);
+    if (to && to.ok) $('open').href = to.url;
+  }
+  const q = radio.queued, key = q.join('\n');
+  if (key !== waiting) {
+    waiting = key;
+    $('queued').hidden = !q.length;
+    $('queue').replaceChildren(...q.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
+  }
+}
+$('help').addEventListener('click', panel);
+
+// ---- what it shows ------------------------------------------------------------------------------------------------------------
 let last = '', raf = 0;
 function sync() {
-  const k = radio.state.knobs, live = radio.playing, held = locked('genre'), list = genres();
+  const k = radio.state.knobs, live = radio.playing, held = locked('genre'), all = radio.genres(), s = radio.sign, coming = radio.coming;
   document.body.classList.toggle('live', live);
   document.body.classList.toggle('held', held);
   $('sw').setAttribute('aria-checked', String(live));
-  if (list.length) $('eye-genre').setAttribute('aria-valuemax', String(list.length - 1));
-  genre.set(Math.max(0, list.indexOf(k && k.genre)), Math.max(2, list.length), !k || held);
-  tempo.set(k && k.tempo ? Math.round((k.tempo - TEMPO_MIN) / 2) : 0, TEMPOS, !k || locked('tempo'));
-  const facts = [$('p-bpm').textContent, $('p-key').textContent].filter(Boolean).join(' · ');
-  const title = $('p-title').textContent.replace(/ · press play$/, '');
-  if (!genre.turning && !tempo.turning) show(title, live || !k ? facts : 'press the beak to start');
-  const c = radio.handoff.current, line = live ? `${(c && c.desc.title) || title}${facts ? `, ${facts}` : ''}` : '';
-  const sign = `${live}|${held}|${line}`;
-  if (sign !== last) { last = sign; Shell.state({ live, held, line, kept: `Staying with ${(k && k.genre) || 'this genre'}. Hold again to let it change.` }); }
+  $('eye-genre').setAttribute('aria-valuemax', String(all.length - 1));
+  genre.set(Math.max(0, all.indexOf(chosen())), all.length, !k || held);
+  const bpm = (coming || {}).tempo || s.tempo || (k && k.tempo);
+  tempo.set(bpm ? Math.min(TEMPOS - 1, Math.max(0, Math.round((bpm - TEMPO_MIN) / 2))) : 0, TEMPOS, !k);
+  const facts = [bpm && `${Math.round(bpm)} bpm`, s.key].filter(Boolean).join(' · ');
+  const name = genreLabel(chosen()) || clip(s.title, 26) || 'Radio';
+  if (!genre.turning && !tempo.turning) {
+    small(held ? `${name} · staying` : name,
+      !k ? 'tuning in…' : radio.starting ? 'waking up…' : coming && live ? 'coming in on the bar' : live ? [genreLabel(chosen()) && clip(s.name, 26), facts].filter(Boolean).join(' · ')
+        : radio.handoff.paused ? 'press the beak to go on' : 'press the beak to start');
+  }
+  $('sign').setAttribute('aria-label', `Choose a genre. ${name}${held ? ', staying' : ''}`);
+  const line = live && !coming ? `${s.title || name}${facts ? `, ${facts}` : ''}` : live ? `${name} is next` : '';
+  const now = `${live}|${held}|${line}`;
+  if (now !== last) {
+    last = now;
+    Shell.state({ live, held, line, kept: `It stays in ${name}. Hold the beak again to let go.` });
+    if ('mediaSession' in navigator && globalThis.MediaMetadata) {
+      navigator.mediaSession.playbackState = live ? 'playing' : 'none';
+      navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || name, artist: 'BeatScript radio', artwork: [{ src: '/boxes/radio/icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }) : null;
+    }
+  }
+  if ($('panel').open) panel();
   if (live && !raf && !document.hidden) raf = requestAnimationFrame(draw);
 }
 /** The chest lights and the eyes follow what sounds: the page's own analyser on the output. */
@@ -139,12 +231,10 @@ B.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') up(
 B.addEventListener('blur', cancel);
 $('box').addEventListener('contextmenu', (e) => e.preventDefault());
 
-// on another site there is no player under the owl, so what the player's banner says (loading, a station that does not play, "Still
-// listening?") is said on the box's own line
-if (Embed.on) {
-  const banner = $('p-banner');
-  new MutationObserver(() => Shell.say(banner.hidden ? '' : banner.firstChild.textContent, true)).observe(banner, { childList: true, attributes: true, attributeFilter: ['hidden'] });
-}
+// what the radio has to say (loading, a station that does not play, "Still listening?")
+radio.onSay = (text, stay) => Shell.say(text, stay);
+if (radio.notice) Shell.say(radio.notice.text, radio.notice.stay);
+radio.onChange = sync;
 Embed.ready({ stop: () => { if (radio.isPlaying() || radio.starting) { radio.stopAll(); sync(); } }, station: () => ({ text: radio.state.text, n: radio.state.n }) });
 setInterval(sync, 200);
 sync();

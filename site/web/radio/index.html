@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#16213e">
 <meta name="color-scheme" content="dark">
 <title>Radio · BeatScript</title>
-<meta name="description" content="BeatScript radio: endless stations that are always the same. A station is a BeatScript program, position N of a station is always the same track, and a knob turned a notch takes you to the station next door at the same position.">
+<meta name="description" content="The wise one: knows every genre. A walnut owl that plays endless radio, made on your device.">
 <link rel="canonical" href="https://beatscript.app/boxes/radio/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BeatScript">
 <meta property="og:title" content="BeatScript radio">
-<meta property="og:description" content="Endless, deterministic stations: position N of a station is always the same track. Tune a knob, lock the ones you like.">
+<meta property="og:description" content="The wise one: knows every genre. A walnut owl that plays endless radio, made on your device.">
 <meta property="og:url" content="https://beatscript.app/boxes/radio/">
 <meta property="og:image" content="https://beatscript.app/boxes/radio/og.png">
 <meta property="og:image:type" content="image/png">
@@ -27,25 +27,13 @@
 <meta name="apple-mobile-web-app-title" content="Radio">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="/css/legal.css">
-<link rel="stylesheet" href="/css/station.css">
-<link rel="stylesheet" href="/css/player.css">
 <link rel="stylesheet" href="/css/listener-eq.css">
 <link rel="stylesheet" href="/boxes/shell/shell.css">
 <link rel="stylesheet" href="/boxes/radio/front.css">
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="/" aria-label="BeatScript home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">BeatScript</span></a>
-  <span class="spacer"></span>
-  <nav aria-label="Site"><a href="/">Editor</a><a href="/boxes/">Boxes</a><a href="/radio" aria-current="page">Radio</a><a href="/docs/">Docs</a></nav>
-</header>
-
-<main class="radio">
+<main>
 <h1 class="sr">Radio</h1>
-
-<!-- the radio as a box (boxes/radio/front.js): the everyday controls, on the front of an owl. The player below has all of them. -->
-<section class="rbox" aria-label="Radio box">
 <svg id="box" viewBox="0 0 680 470" role="group" aria-label="Radio owl">
  <defs>
   <linearGradient id="walnut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5a34"/><stop offset=".5" stop-color="#6b4227"/><stop offset="1" stop-color="#432617"/></linearGradient>
@@ -57,8 +45,15 @@
  </defs>
  <ellipse cx="340" cy="458" rx="210" ry="10" fill="#0b0918" opacity=".55"/>
  <!-- the wings, the ears, the case -->
- <path d="M138 226C84 262 84 372 128 424C146 400 152 330 150 250Z" fill="#432617"/><path d="M542 226C596 262 596 372 552 424C534 400 528 330 530 250Z" fill="#38200f"/>
- <path d="M112 300q22 10 34 2M108 336q22 10 38 2M114 372q18 10 30 4" fill="none" stroke="#8a5a34" stroke-width="5" stroke-linecap="round"/><path d="M568 300q-22 10 -34 2M572 336q-22 10 -38 2M566 372q-18 10 -30 4" fill="none" stroke="#6b4227" stroke-width="5" stroke-linecap="round"/>
+ <path d="M138 222C68 256 70 376 128 430C146 400 152 330 150 250Z" fill="#432617"/>
+ <path d="M104 300q26 11 42 2M98 338q26 11 48 2M106 376q22 11 38 4" fill="none" stroke="#8a5a34" stroke-width="5" stroke-linecap="round"/>
+ <!-- the right wing: the EQ -->
+ <g id="wing" class="b" role="button" tabindex="0" aria-haspopup="dialog" aria-label="EQ, flat">
+  <path d="M530 214H650V440H530Z" fill="transparent"/>
+  <path class="f" id="feather" d="M542 222C612 256 610 376 552 430C534 400 528 330 530 250Z" fill="#38200f" stroke="#8a5a34" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M584 364q-20 10 -42 4M576 388q-16 8 -30 4" fill="none" stroke="#6b4227" stroke-width="5" stroke-linecap="round"/>
+  <text x="568" y="332" font-size="26" text-anchor="middle">eq</text>
+ </g>
  <path d="M150 170L128 22Q196 40 262 84Z" fill="#5a3620"/><path d="M530 170L552 22Q484 40 418 84Z" fill="#432617"/><path d="M160 130L148 50Q184 62 216 84Z" fill="#d8955a"/><path d="M520 130L532 50Q496 62 464 84Z" fill="#a86c3c"/>
  <path d="M140 420V226C140 122 226 66 340 66S540 122 540 226V420Q540 454 506 454H174Q140 454 140 420Z" fill="url(#walnut)"/>
  <path d="M150 420V228C150 134 234 78 330 76" fill="none" stroke="#c08a56" stroke-width="5" stroke-linecap="round" opacity=".8"/>
@@ -68,9 +63,13 @@
  <!-- the eyes: genre and tempo -->
  <g class="k" id="eye-genre" role="slider" tabindex="0" aria-label="Genre" aria-valuemin="0" aria-valuemax="1" aria-disabled="true"></g>
  <g class="k" id="eye-tempo" role="slider" tabindex="0" aria-label="Tempo" aria-valuemin="40" aria-valuemax="300" aria-disabled="true"></g>
- <!-- the window on the chest: what plays -->
- <rect x="166" y="312" width="348" height="68" rx="14" fill="#1c110b" stroke="#c98d4a" stroke-width="3"/>
- <text id="shown" class="shown" x="340" y="342" font-size="24" text-anchor="middle">Tuning in…</text><text id="shown2" class="shown small" x="340" y="368" font-size="18" text-anchor="middle"></text>
+ <!-- the sign on the chest: the genre and what plays; pressed, it opens the genres -->
+ <g id="sign" class="b" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Choose a genre">
+  <rect x="150" y="306" width="380" height="132" fill="transparent"/>
+  <rect class="f" x="166" y="312" width="348" height="68" rx="14" fill="#1c110b" stroke="#c98d4a" stroke-width="3"/>
+  <text id="shown" class="shown" x="340" y="343" font-size="27" text-anchor="middle">Radio</text><text id="shown2" class="shown small" x="340" y="368" font-size="18" text-anchor="middle">tuning in…</text>
+  <path id="more" d="M478 329l9 10l9 -10" fill="none" stroke="#ffd58a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+ </g>
  <g id="leds" aria-hidden="true"></g>
  <path d="M262 452v14M282 452v14M302 452v14M378 452v14M398 452v14M418 452v14" stroke="#e58a2c" stroke-width="9" stroke-linecap="round"/>
  <!-- the beak: play, then the next track; held, the genre stays -->
@@ -82,134 +81,52 @@
  <circle id="halo" cx="54" cy="96" r="72" fill="url(#light)" pointer-events="none"/>
  <g id="sw" class="b" role="switch" tabindex="0" aria-checked="false" aria-label="Power">
   <rect class="f" x="2" y="42" width="106" height="110" rx="24" fill="transparent"/>
-  <path d="M148 150C120 40 70 20 46 58" fill="none" stroke="#c98d4a" stroke-width="5" stroke-linecap="round"/>
+  <path id="wire" d="M148 150C120 40 70 20 46 58" fill="none" stroke="#c98d4a" stroke-width="5" stroke-linecap="round"/><path id="wire2" d="M84 134C92 72 76 28 46 58" fill="none" stroke="#c98d4a" stroke-width="5" stroke-linecap="round"/>
   <path id="moon" d="M34 60A40 40 0 1 1 18 118A32 32 0 0 0 34 60Z" stroke="#3a2417" stroke-width="3" stroke-linejoin="round"/>
  </g>
 </svg>
 <p id="note" class="sh-note" role="status"></p>
 <p id="heard" class="sr" role="status"></p>
+<noscript><p class="sh-note">The radio needs JavaScript: the music is made in your browser.</p></noscript>
 <button type="button" id="help" class="sh-help" aria-label="Help: how this box works" aria-haspopup="dialog">?</button>
+</main>
+<dialog id="genres" class="sh-panel" aria-labelledby="genres-name">
+<button type="button" id="genres-x" class="sh-x" aria-label="Close">×</button>
+<h2 id="genres-name">Genres</h2>
+<div id="genre-list" role="group" aria-labelledby="genres-name"></div>
+</dialog>
+<dialog id="eq" class="sh-panel" aria-labelledby="eq-name">
+<button type="button" id="eq-x" class="sh-x" aria-label="Close">×</button>
+<h2 id="eq-name">EQ</h2>
+<div id="listener-eq"></div>
+</dialog>
 <dialog id="panel" class="sh-panel" aria-labelledby="panel-name">
 <button type="button" id="panel-x" aria-label="Close">×</button>
 <h2 id="panel-name">Radio</h2>
 <p id="now" class="now">Not playing.</p>
+<p class="do"><a id="open" href="/" hidden>Open in BeatScript</a> <button type="button" id="copy">Copy a link to this station</button></p>
+<div id="queued" hidden>
+<h3>Up next</h3>
+<ol id="queue"></ol>
+<p class="do"><button type="button" id="queue-clear">Clear the queue</button></p>
+</div>
 <h3>Start</h3>
 <p>Press the beak. The music is made on your device, one track after another, and never stops by itself while you listen.</p>
 <p>The moon turns the box on and off.</p>
-<h3>Next track, and hold to keep</h3>
-<p>Press the beak again for the next track. Hold it to stay with the genre you hear, and hold it again to let it change.</p>
-<h3>Knobs</h3>
-<p>Drag up or down, or use the arrow keys.</p>
+<h3>Genres</h3>
+<p>Press the sign on its chest and pick one, or turn the left eye. The new genre comes in on a bar line.</p>
+<h3>Next track, and hold to stay</h3>
+<p>Press the beak again for the next track. Hold it to stay in this genre: the left eye is then locked. Hold it again to let go.</p>
+<h3>The rest of the owl</h3>
+<p>Drag an eye up or down, or use the arrow keys.</p>
 <dl>
 <dt>left eye</dt><dd>The genre.</dd>
 <dt>right eye</dt><dd>The tempo.</dd>
+<dt>right wing</dt><dd>The EQ, for your ears only. The wing glows while it is on.</dd>
 </dl>
-<h3 class="below">Below the owl</h3>
-<p class="below">The player, the EQ, the auto master, the code of what plays, the playlist and queue, and every knob of the station.</p>
-<nav class="links" aria-label="Elsewhere"><a href="/boxes/">All the boxes</a><a href="/">BeatScript</a><a href="/docs/radio">How the radio works</a></nav>
+<nav class="links" aria-label="Elsewhere"><a href="/boxes/">All the boxes</a><a href="/">BeatScript</a><a href="/docs/radio">How the radio works</a><a href="https://github.com/stackdump/beatscript">Source</a></nav>
+<p class="small">Code MIT, music CC0. <a href="/authorship">Authorship</a> <a href="/privacy">Privacy</a></p>
 </dialog>
-</section>
-
-<section class="deck" id="deck" aria-label="Player">
-  <div class="chrome-bar"><span class="chrome-title">BEATSCRIPT · RADIO</span><span class="chrome-led" id="p-led" aria-hidden="true"></span></div>
-  <div class="genre-bar" role="group" aria-label="Genre: pick one and it plays next, at the same position">
-    <label class="g-pick" for="p-genre" title="Pick a genre: the station changes to it at once, at the same position, with a bridge between"><span class="g-lbl">Genre</span><select id="p-genre" disabled></select></label>
-    <button type="button" class="pbtn g-lock lock" id="p-genre-lock" aria-pressed="false" aria-label="Lock genre" title="Lock genre: Scan and Next genre leave it alone"><span class="lock-ic" aria-hidden="true"></span></button>
-    <button type="button" class="pbtn g-next" id="p-genre-next" disabled aria-label="Next genre" title="Next genre"><span aria-hidden="true">⤮</span> next<span class="g-next-word">genre</span></button>
-  </div>
-  <div class="deck-body">
-    <div class="lcd" id="p-lcd">
-      <div class="lcd-row lcd-top">
-        <span class="lcd-state" id="p-state-ic" aria-hidden="true"></span>
-        <span class="lcd-time"><span id="p-elapsed">0:00</span><span class="lcd-of">/</span><span id="p-total">--:--</span></span>
-        <span class="lcd-flags"><span class="flag" id="p-flag-src">LIVE</span><span class="flag" id="p-flag-mode">AUTO</span></span>
-      </div>
-      <div class="lcd-title" id="p-title-box"><span id="p-title">Tuning in…</span></div>
-      <div class="lcd-row lcd-pos" id="p-pos"><span id="p-section">—</span><span id="p-bar"></span><span id="p-bpm"></span><span id="p-key"></span></div>
-    </div>
-    <div class="vis-box"><canvas class="vis" id="p-vis" width="160" height="56" aria-hidden="true"></canvas><div class="roles" id="p-roles" aria-hidden="true"></div></div>
-  </div>
-  <div class="seek" aria-hidden="true"><div class="seek-fill" id="p-seek"></div></div>
-  <div class="transport" role="group" aria-label="Transport">
-    <button type="button" class="tbtn" id="p-prev" aria-label="Previous track" title="Previous track"><span class="ic ic-prev" aria-hidden="true"></span></button>
-    <button type="button" class="tbtn tbtn-play" id="p-play" aria-label="Play" aria-pressed="false" title="Play / pause (space)"><span class="ic ic-play" aria-hidden="true"></span></button>
-    <button type="button" class="tbtn" id="p-next" aria-label="Next track" title="Next track"><span class="ic ic-next" aria-hidden="true"></span></button>
-    <button type="button" class="tbtn" id="p-stop" aria-label="Stop" title="Stop (Esc)"><span class="ic ic-stop" aria-hidden="true"></span></button>
-    <span class="t-spacer"></span>
-    <label class="t-mode" title="auto: a row plays from its render when the render is ready, else live in this tab. render: wait for the render (a bridge plays meanwhile). live: always this tab's engine.">Play from <select id="p-mode"><option value="auto">auto</option><option value="render">render</option><option value="live">live</option></select></label>
-    <label class="t-mode" title="Auto master: evens out each track's loudness, keeps its low end in the middle and holds its peaks. Turn it off to compare: a live track changes at once, a rendered one from the next track."><input type="checkbox" id="p-auto-master" checked> auto master</label>
-    <button type="button" class="tbtn tbtn-eq" id="p-eq" aria-expanded="false" aria-controls="listener-eq" aria-label="EQ, flat" title="EQ: low, mid and high, for your ears on this device">eq</button>
-    <button type="button" class="tbtn tbtn-wide" id="p-peek" aria-expanded="false" aria-controls="peek" title="Peek at the playing program; playback goes on"><span aria-hidden="true">{ }</span> code</button>
-  </div>
-  <div class="leq-panel" id="listener-eq" hidden></div>
-  <div class="banner" id="p-banner" role="status" aria-live="polite" hidden></div>
-</section>
-
-<section class="peek" id="peek" aria-label="The playing program" hidden>
-  <div class="chrome-bar"><span class="chrome-title">PEEK</span><span class="peek-what" id="peek-what"></span><button type="button" class="xbtn" id="peek-close" aria-label="Close the peek (playback goes on)">×</button></div>
-  <div class="peek-body">
-    <textarea id="peek-text" spellcheck="false" autocomplete="off" aria-label="The playing program's text: edit it and apply to hear the change on the next bar"></textarea>
-    <div class="peek-row">
-      <button type="button" class="pbtn" id="peek-expand" aria-pressed="false" disabled title="Show the program written out">show expanded</button>
-      <button type="button" class="pbtn primary" id="peek-apply" title="Apply on the next bar (Ctrl/Cmd+Enter)">apply</button>
-      <button type="button" class="pbtn" id="peek-revert" title="Back to the track as the station or the queue has it">back to station</button>
-      <button type="button" class="pbtn" id="peek-keep" title="Keep your version: a link to it, and it goes on playing">keep my version</button>
-      <a class="pbtn" id="peek-open" href="/" target="_blank" rel="noopener">open in editor</a>
-      <span class="peek-msg" id="peek-msg" role="status" aria-live="polite"></span>
-    </div>
-  </div>
-</section>
-
-<section class="plist" aria-label="Playlist">
-  <div class="chrome-bar"><span class="chrome-title">PLAYLIST</span><span class="family" id="pl-family" title="The station: its genre, seed, step and forms"></span></div>
-  <div class="plist-tools" role="group" aria-label="The station">
-    <button type="button" class="pbtn" id="pl-like" title="More like this: the station one seed along, every other knob as it is">more like this</button>
-    <button type="button" class="pbtn" id="pl-scan" title="Scan nearby: the station next door, a notch along a knob that is not locked (seed, step, forms, tempo, key or length; never the genre)">scan nearby</button>
-    <span class="locks" id="pl-locks" role="group" aria-label="Locks"></span>
-  </div>
-  <div class="plist-head" aria-hidden="true"><span class="c-n">#</span><span class="c-t">title</span><span class="c-g">genre</span><span class="c-b">bpm</span><span class="c-d">time</span><span class="c-r">render</span><span class="c-s">from</span></div>
-  <ol class="rows" id="pl-rows" role="listbox" aria-label="Playlist: up next, then the station" aria-describedby="pl-help" tabindex="0"></ol>
-  <p class="sr" id="pl-help">Arrow keys choose a row, Enter plays it, Delete removes a queued row, Alt with an arrow moves it.</p>
-  <div class="plist-foot">
-    <details class="pl-more" id="pl-more">
-      <summary class="pbtn" title="Show each row's render and where it plays from, the forms, and a box to add a track by CID, share link or example name">details</summary>
-      <form class="add" id="pl-add"><input type="text" id="pl-add-in" placeholder="add a CID, a share link or an example" autocomplete="off" spellcheck="false" aria-label="Add to the queue: a CID, a share link or an example name"><button type="submit" class="pbtn">+ add</button></form>
-    </details>
-    <span class="foot-btns"><button type="button" class="pbtn" id="pl-up" aria-label="Move the chosen row up">▲</button><button type="button" class="pbtn" id="pl-down" aria-label="Move the chosen row down">▼</button><button type="button" class="pbtn" id="pl-rm" aria-label="Remove the chosen row">− rem</button><button type="button" class="pbtn" id="pl-clear">clear queue</button></span>
-    <span class="pl-total" id="pl-total"></span>
-  </div>
-  <div class="msg" id="pl-msg" role="status" aria-live="polite"></div>
-</section>
-
-<details class="tuner fold">
-  <summary><span id="r-tune-h">Tune the station</span></summary>
-  <p class="note">The genre changes as soon as you pick one, here or at the top of the player. For the other knobs, set one and press Tune, or turn it a notch with − and +. A lock holds a knob where it is: Scan, Next genre and the notches leave it alone. Whatever you turn, the position stays.</p>
-  <div class="pos" role="group" aria-label="Position">
-    <label class="pos-n">Position <input type="number" id="r-n" min="0" step="1" value="0" inputmode="numeric"></label>
-    <label class="check"><input type="checkbox" id="r-segues" checked> <span>segues between tracks</span></label>
-  </div>
-  <div class="knobs" id="r-knobs"></div>
-  <div class="row">
-    <button type="button" class="tb primary" id="r-tune" disabled>Tune</button>
-    <button type="button" class="tb" id="r-scan" disabled title="A notch along a knob that is not locked, the same one every time for this station at this position">Scan</button>
-  </div>
-  <div class="msg" id="r-msg" role="status" aria-live="polite"></div>
-</details>
-
-<details class="program fold">
-  <summary><span id="r-prog-h">The station's program</span></summary>
-  <p class="meta">CID <code id="r-cid">not answered yet</code> · CC0-1.0</p>
-  <pre class="src" id="r-text" tabindex="0" aria-label="The station's program text, read-only"></pre>
-  <p class="row"><a id="r-link" href="/radio">A link to this station at this position</a> <button type="button" class="tb" id="r-copy">Copy link</button></p>
-  <p class="note">Endless stations that are always the same: a station is a BeatScript program, and position N of a station is always the same track. Turn a knob a notch to go to the station next door, at the same position; lock the knobs you want to keep.</p>
-</details>
-
-<noscript><p class="note">The radio needs JavaScript: the station is asked for and played in your browser.</p></noscript>
-</main>
-
-<footer class="site">
-  <a href="/">BeatScript</a> · <a href="/radio">Radio</a> · <a href="/privacy">Privacy</a> · <a href="/delete-account">Delete account</a> · <a href="/authorship">Authorship and rights</a> · <a href="https://github.com/stackdump/beatscript">Source</a> (code MIT · programs CC0) · <a href="mailto:myork@stackdump.com">Contact</a>
-</footer>
 <script src="/boxes/shell/shell.js"></script>
 <script src="/boxes/shell/embed.js"></script>
 <script type="module" src="/js/station.js"></script>

@@ -104,6 +104,14 @@ pub fn beatscript_station(request_json: &str) -> String {
     beatscript_api::station_json(request_json)
 }
 
+/// The genres `gen@version` can write, a JSON array in the generator's order (a new one goes last); `[]` for a version it does
+/// not have. The radio's genre picker offers these, so a genre the generator gains is there by itself.
+#[wasm_bindgen]
+pub fn beatscript_genres(version: u32) -> String {
+    init();
+    beatscript_api::generate::genres_json(version)
+}
+
 /// Tell the module a program by CID and canonical text (what `/api/programs/<cid>` answers, or a link carried): an `import`
 /// of that CID then checks, plays and shares as it does where the program is saved. The text is re-hashed; one that is not
 /// the program its CID names is refused (`{"ok":false,"error"}`).

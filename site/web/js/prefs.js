@@ -15,8 +15,6 @@ export const PREFS = Object.freeze({
   level: ['beatscript-level', 'btw-level'],
   betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
   source: ['beatscript-source', 'btw-source'],
-  // the radio player's "Play from" (auto, render, live): new with the player, so its old key was never written
-  radioMode: ['beatscript.radioMode', 'btw.radioMode'],
   // the editor's view, code or blocks (blocks.js): new with Blocks, so its old key was never written
   editorView: ['beatscript.editorView', 'btw.editorView'],
   // set once the first Blocks edit of a non-canonical text has said it reformats (blocks.js FORMAT_NOTE)
