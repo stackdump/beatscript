@@ -118,7 +118,7 @@ engine's own station answer (the wasm's `beatscript_station`, what `POST /api/st
 stores nothing (no cookies, no localStorage).
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/@stackdump/beatscript-player@0.4.0/beatscript-radio.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@stackdump/beatscript-player@0.5.0/beatscript-radio.js"></script>
 
 <beatscript-radio genre="house" locks="tempo key"></beatscript-radio>
 ```

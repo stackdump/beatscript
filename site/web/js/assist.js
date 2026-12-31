@@ -7,7 +7,7 @@
 //   Alt+Enter           the fixes and refactors at the caret (the 💡 beside a line that has some)
 //   Mod+Shift+O         the outline: type to filter, Enter to go
 //   F12                 go to the definition of the name at the caret
-//   Alt+E               show or hide the expansion of the reference at the caret (a `gen@2` call, a `seed(...)`, a stored
+//   Alt+E               show or hide the expansion of the reference at the caret (a `gen@N` call, a `seed(...)`, a stored
 //                       program's `<cid>.drop.bass`, a `template(...)`): a read-only note at the end of its line, its first
 //                       line, how many more and its CID. Hover the note for more of it; click it for the whole, copy, eject
 //                       and hide. While the caret is on a reference whose expansion is hidden, `⇒ show expansion` stands there.
@@ -28,7 +28,7 @@ import { cellXY } from './wrap-model.js';
 
 const URI = 'main';
 const VISIBLE = 10;
-const NO_REF = 'No reference here: a gen@2 call, a seed(...), a stored program\'s part or a template(...) has an expansion.';
+const NO_REF = 'No reference here: a generator call (gen@N), a seed(...), a stored program\'s part or a template(...) has an expansion.';
 const isEject = (a) => !!(a && a.data && a.data.refactor === 'eject');
 
 export class Assist {

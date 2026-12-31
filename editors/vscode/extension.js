@@ -1,7 +1,7 @@
 // The BeatScript extension: the grammar colours the text; everything else is `beatscript lsp` (crates/beatscriptls), the language server
 // the browser editor runs too (as wasm), so VS Code and the page say the same things.
 //
-// References (a `gen@2` call, a `seed(...)`, a stored program's `<cid>.drop.bass`, a template): the server puts two code lenses
+// References (a `gen@N` call, a `seed(...)`, a stored program's `<cid>.drop.bass`, a template): the server puts two code lenses
 // over each, `show expansion` and `eject`, and answers `beatscript/expand`. Which expansions are shown is this extension's state, not
 // the server's: a shown expansion is a decoration after the reference (its first line and how many more, the whole of it in the
 // decoration's hover), kept per document by the reference's call and place, so it survives edits that move it. `eject` is the

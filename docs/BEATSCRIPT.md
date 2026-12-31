@@ -132,9 +132,9 @@ A program has two halves: its **structure** is the track's own source, and its *
 | `section drop 16 bars { }`, `arrange`, `arrange { }` with `~` and `@` | `do <noun> <verb> ...` and its sugar (`freeze`, `vocoder`, the wheel): the control registry |
 | doc comments: the `#` lines above a `section`, `let`, `def` or `arrange` | `sing "words" on melody`, `duck`, `mix`: the voice and the mix |
 | `arrange from template(rondo, @hands_up)`: a template is BeatScript with slots | `load`, `queue`, `play`, `stop`, `sync`, `mute`: the decks' transport |
-| `section hook from <cid>.drop`, `<cid>.drop.bass`, `import`: another program's source, by its hash | `gen@2 techno seed=42 section=drop part=bass`: the seeded generator called with its own parameters, the result pinned by its CID ("Call the generator") |
+| `section hook from <cid>.drop`, `<cid>.drop.bass`, `import`: another program's source, by its hash | `gen@8 techno seed=42 section=drop part=bass`: the seeded generator called with its own parameters, the result pinned by its CID ("Call the generator") |
 | a form's roles, `template(rondo, @hands_up, episodes=template(passacaglia, ground=ode_to_joy))`: themes, notes, other programs' parts and sections, other forms, written in as text (a seed in a role stays an engine call) | *coming:* `macro riser over 8 bars on A`, the DJ macro catalogue by name (designed: docs/beatscript/ext-control.md) |
-| `use theme ode_to_joy as tune`, `use <cid>.drop as hook`, `use template(passacaglia).ground as ground`: a name for a source, on a line of its own, written out where the name is used ("Name a source: `use`") | `use gen@2 house seed=7 section=drop part=bass as walk`: a name for an engine call, still pinned and resolved as one |
+| `use theme ode_to_joy as tune`, `use <cid>.drop as hook`, `use template(passacaglia).ground as ground`: a name for a source, on a line of its own, written out where the name is used ("Name a source: `use`") | `use gen@8 house seed=7 section=drop part=bass as walk`: a name for an engine call, still pinned and resolved as one |
 | | `control: move echo_out on B`, `at bar 12: control: swap pairs with filter_exit`: the control deck, beside `deck A:`, `deck B:` and `master:`, holds only engine calls, sequenced by sections like any deck ("The control deck") |
 
 One program that uses both:
@@ -177,7 +177,7 @@ A program's CID is of its text as written: the recipe, with its references in it
   expanded_cid the result; the same recipe always gives the same expanded_cid, and a program with no references has
   expanded_cid equal to cid.
 - resolution is the manifest: each reference once, with the CID it is pinned to and the generator and version that made it
-  (seeded@2), and for a gen call the key and bpm it was generated in. A reference written out inside another one's expansion
+  (seeded@8), and for a gen call the key and bpm it was generated in. A reference written out inside another one's expansion
   (a template's) is listed with `nested: true`, and its own pin: a gen call a role wrote is resolved in the key and tempo of the
   written-out program. And a template's entry in resolution has parts: each role its reference binds, at any depth (a role of a
   form bound to a role is a part of that part), as {path, role, kind, call, cid, resolves, generator, parts}: path is where it
@@ -398,7 +398,7 @@ section     = "section" NAME INT "bars" "{" { line } "}"     (* 1 to 256 bars; a
 arrange     = "arrange" sexpr { sexpr }
             | "arrange" NAME ":" sexpr { sexpr } [ arr_end ]   (* with a NAME it is one of several arrangements *)
             | "arrange" "from" ( seed | template )            (* the whole of a generated track: arrange from seed(techno, 42), or of a phrase: arrange from template(deep-house, @tempest_such_stuff) *)
-            | "arrange" "from" gen ;                          (* the whole program a generator call prints: arrange from gen@2 techno seed=42 *)
+            | "arrange" "from" gen ;                          (* the whole program a generator call prints: arrange from gen@8 techno seed=42 *)
 arr_end     = "then" NAME | "loop" [ INT ] | "end" ;           (* only after a NAME: see "Several arrangements" *)
 start       = "start" NAME ;                                  (* the named arrangement that plays first; default the first written *)
 launch      = "launch" NAME "on" "pad" "(" INT ")" [ "next" ( "bar" | "phrase" [ "8" | "16" | "32" ] ) ] ;   (* a hit of the pad brings the scene, a section or an arrangement, in on that bar line: 8 bars by default *)
@@ -423,13 +423,13 @@ block_end   = "end" | "loop" | "loop" INT [ "then" { NAME } "end" ] ;   (* defau
 ref         = seed | gen | stored ;                           (* music from elsewhere, written out as BeatScript before the program is read *)
 seed        = SEED "(" NAME "," INT [ "," structure ] ")" [ "." role ] [ "[" INT [ ".." INT ] "]" ] ;   (* a track of the beats generator: genre, seed; a part, bars from 1; SEED is seed (seeds v1) or seed@2 (v2: with its genre's swing) *)
 stored      = CID [ "." NAME ] [ "." role ] ;                 (* a saved program's section or part, by its CID: <cid>.drop  <cid>.drop.bass; a bare <cid> is a program with no sections [host] *)
-gen         = GEN NAME "seed" "=" ( INT | NAME ) { gen_param } ;   (* gen@2 techno seed=42 section=drop part=bass: the seeded generator, called; GEN is gen@2 or a bare gen [host] *)
+gen         = GEN NAME "seed" "=" ( INT | NAME ) { gen_param } ;   (* gen@8 techno seed=42 section=drop part=bass: the seeded generator, called; GEN is gen@N, or a bare gen, which is gen@2 for ever [host] *)
 gen_param   = "bpm" "=" NUMBER | "key" "=" KEY | "length" "=" ( "short" | "standard" | "long" ) | "section" "=" NAME | "part" "=" role ;
 structure   = "standard" | "loop" | "minimal" | "extended" ;  (* the generator's song structures; standard is the default *)
 
 (* == Phrase templates == *)
 template    = "template" "(" NAME "," ( PHRASE | STRING | NAME ) { "," binding } ")" ;   (* a template's name and a phrase, a phrasebook id or words in quotes (NAME: one a `use phrase` line named): the phrase is the vocal line of a track; then a form's roles *)
-binding     = NAME [ "." role ] "=" ( source | [ "-" ] INT ) ;   (* a role of the form and what fills it: ground=gen@1 dubstep seed=54876 part=bass; one part of a seed role: a.bass=[d2 ~ a1 ~]; a form's number: delay=6 interval=-12 *)
+binding     = NAME [ "." role ] "=" ( source | [ "-" ] INT ) ;   (* a role of the form and what fills it: ground=gen@8 dubstep seed=54876 part=bass; one part of a seed role: a.bass=[d2 ~ a1 ~]; a form's number: delay=6 interval=-12 *)
 source      = gen | NAME | notes | form | stored | track ;    (* an engine call; a public-domain theme by id (ode_to_joy); notes; another template, or one section of it; a stored program's part or sections; a stored set's track *)
 notes       = "[" pattern "]" | "<" "[" pattern "]" { "[" pattern "]" } ">" ;   (* a bar, or bars one after another *)
 form        = "template" "(" NAME { "," binding } ")" [ "." NAME [ "." role ] ] ;   (* a form inside another takes no phrase: forms nest 3 deep; .both is one of its sections, .both.arp that section's part *)
@@ -496,7 +496,7 @@ sample      = "sample" NAME "from" STRING [ "license" license ] [ "else" NAME ]
             | "sample" NAME "from" "say" STRING { NAME "=" ( INT | NAME ) }    (* spoken: seed= voice= (ext-say.md) [host] *)
             | "sample" NAME "from" "ace" ( ace_mode ace_src [ STRING ] | STRING ) { NAME "=" ( STRING | INT | DECIMAL | INT ".." INT | NAME | ace_gate ) } [ "else" NAME ] ;   (* ext-ace.md [booth] *)
 ace_mode    = "remix" | "repaint" | "retake" | "rewrite" | "lego" | "complete" | "extract" ;
-ace_src     = NAME | "section" NAME | "deck" NAME | "program" CID | gen ;   (* a sample, a section or a deck of this program; a stored program by its CID; a seeded generator's track: remix gen@7 acid seed=42 [booth] *)
+ace_src     = NAME | "section" NAME | "deck" NAME | "program" CID | gen ;   (* a sample, a section or a deck of this program; a stored program by its CID; a seeded generator's track: remix gen@8 acid seed=42 [booth] *)
 ace_gate    = NAME "+" NAME ;                                 (* gate=key+tempo: a take plays only when its measured key and tempo match *)
 hits        = hit { hit } ;                                     (* a spoken sample's hits *)
 hit         = "x" | "~" | "[" hits "]" | "<" hits ">" ;
@@ -505,7 +505,7 @@ cue         = "cue" NAME "." NAME "at" ( pos | secs ) ;      (* cue tune.drop at
 use         = "use" "restricted"                                (* the program is private: it may use restricted assets *)
             | "use" use_source "as" NAME ;                        (* a name for a source, written out where it is used (docs/beatscript/ext-roles.md) *)
 use_source  = stored                                            (* <cid>.drop: a section; <cid>.drop.bass: a line; <cid>: a source for a role *)
-            | gen                                               (* gen@2 techno seed=42 section=drop, part=bass: a section or a line; with neither, a source for a role *)
+            | gen                                               (* gen@8 techno seed=42 section=drop, part=bass: a section or a line; with neither, a source for a role *)
             | "template" "(" NAME { "," binding } ")" [ "." NAME ]   (* template(passacaglia, ground=...): a form, for a role; .ground: a canned section of it *)
             | template "." NAME                                 (* template(deep-house, @tempest_such_stuff).night: a canned section, sung with that phrase *)
             | "theme" NAME                                      (* a theme of the public-domain library: a line, in the program's key *)
@@ -1605,17 +1605,17 @@ deck A: kick z4EBG9jF...                        a bare CID is a program with no 
 
 ### Call the generator: `gen@v`
 
-`gen@2 techno seed=42` is the program the seeded generator prints for those inputs: the generator of the MCP `generate` tool,
+`gen@8 techno seed=42` is the program the seeded generator prints for those inputs: the generator of the MCP `generate` tool,
 `POST /api/generate` and beatscript.app's ✦generate button (no model, no sign-in; the G key opens it; the site keeps the track only for an account
 with a confirmed email address). It is an engine call
 ("Two halves"): opaque until it is resolved, then pinned by the CID of the program it resolves to. Its params are the
 generator's own, so a call reads like a function's signature:
 
 ```text
-let bed = gen@2 techno seed=42 section=drop part=bass      the bass of its drop, a let a bar: bed_1 ... let bed = <bed_1 ...>
-deck B: arp gen@2 house seed=7 section=drop inst=pluck      a part of it, on this line's role; your params win
-section hook from gen@2 techno seed=42 section=drop         a section of it: its parts, never its control lines
-arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
+let bed = gen@8 techno seed=42 section=drop part=bass      the bass of its drop, a let a bar: bed_1 ... let bed = <bed_1 ...>
+deck B: arp gen@8 trance seed=7 section=drop inst=pluck     a part of it, on this line's role; your params win
+section hook from gen@8 techno seed=42 section=drop         a section of it: its parts, never its control lines
+arrange from gen@8 techno seed=42 bpm=128 key=am            the whole program
 ```
 
 - **Params**: the genre, then `seed=` (a whole number or a word; a call always says its seed), `bpm=` (40 to 300), `key=`,
@@ -1668,15 +1668,15 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   softer; trap's hats and clap louder with a small `mix { }` EQ; reggae's and dnb's decks trimmed. It names its genre
   (`master: auto techno`). `beatscript balance` renders every genre at five seeds and holds it to the targets. The tests pin what a sample of calls resolves to.
 - **It fits the program**: unless the call says its own `bpm=` or `key=`, it is generated at the program's `tempo` and in its
-  `key`, so two seeds crossed with `morph` or `xfer` never clash. `check` says so at the call, with the CID: `gen@2 techno seed=42
-  section=drop part=bass -> z4EB... (seeded@2): generated in the program's key am and at its tempo 124`. The fitting is part of
+  `key`, so two seeds crossed with `morph` or `xfer` never clash. `check` says so at the call, with the CID: `gen@8 techno seed=42
+  section=drop part=bass -> z4EB... (seeded@8): generated in the program's key am and at its tempo 124`. The fitting is part of
   the resolution: the same program text is the same call, the same generated program and the same CID.
 - **What it is written out as**: a part line and `section X from` borrow from the generated program as from a stored one
   ("Borrow from a stored program": its parts and their params, never its control lines). A `let` is the notes the part plays
   there, a let a bar (`bed_1`, `bed_2` ... and `let bed = <bed_1 bed_2>`), so `~ bed_* rot 2` mutates it as it would a local
   let. `arrange from` is the whole program, less the `tempo`, `key` and `swing` lines the program says itself.
 - **Swing**: a genre that swings in the generator's tables (jazz, blues, bossa, lofi, funk, garage, reggae, house ...) prints the
-  program-wide `swing`, the table's 0..100 as 0..1 (at most 0.6: `gen@2 jazz` says `swing 0.6`, `gen@2 house` `swing 0.2`); a
+  program-wide `swing`, the table's 0..100 as 0..1 (at most 0.6: `gen@8 jazz` says `swing 0.6`, `gen@8 house` `swing 0.2`); a
   straight genre (techno, trance) prints none. Every version does. `arrange from` keeps it; a part, a section and a `let` never
   bring it, as they never bring the tempo.
 - **Eject**: `beatscript expand`, the MCP `expand` and the editor write one reference out in place, under a `# from: <call> -> <cid>`
@@ -1750,9 +1750,9 @@ The MCP `genre_template` takes a `form` or a `theme`, and `list_examples` with `
 binds keeps the form's own material, so a reference with none is the text it always was:
 
 ```text
-arrange from template(passacaglia, @eccl3_season, ground=gen@1 dubstep seed=54876 part=bass, upper=ode_to_joy)
-arrange from template(cross, @psalm42_deep_calleth, a=gen@1 dubstep seed=54876, b=gen@1 house seed=7)
-arrange from template(rondo, @hands_up, refrain=gen@1 dubstep seed=54876, episodes=template(passacaglia, ground=[g1 ~ d2 ~]))
+arrange from template(passacaglia, @eccl3_season, ground=gen@8 dubstep seed=54876 part=bass, upper=ode_to_joy)
+arrange from template(cross, @psalm42_deep_calleth, a=gen@8 dubstep seed=54876, b=gen@8 house seed=7)
+arrange from template(rondo, @hands_up, refrain=gen@8 dubstep seed=54876, episodes=template(passacaglia, ground=[g1 ~ d2 ~]))
 ```
 
 | form | roles: what each is (default) |
@@ -1765,7 +1765,7 @@ arrange from template(rondo, @hands_up, refrain=gen@1 dubstep seed=54876, episod
 | `theme-and-variations` | `theme`: the one source each variation changes (Dvorak's Largo) |
 | `cross` | `a`, `b`: two sources, each a melody, bass and chords (a whole seed; a line is the melody); one part alone: `a.bass=`, `b.harmony=` |
 
-- **Sources**: a seed, `gen@1 dubstep seed=54876 [section=drop] [part=bass]` (the form fills in the role's part and the first
+- **Sources**: a seed, `gen@8 dubstep seed=54876 [section=drop] [part=bass]` (the form fills in the role's part and the first
   section that plays it, the drop first); a public-domain theme by id (`ode_to_joy`); notes, a bar each (`[d2 ~ a1 ~]`,
   `<[d2 ~] [g1 ~]>`); a stored program's part (`<cid>.drop.bass`), and where a role takes sections a section of it
   (`<cid>.drop`) or the whole of it (`<cid>`: its sections in its order); a stored set (`<cid>`: its tracks in order, each its
@@ -1778,7 +1778,7 @@ arrange from template(rondo, @hands_up, refrain=gen@1 dubstep seed=54876, episod
   and two beats behind, a fifth up (without them: a bar behind, an octave down); the quodlibet's roles. Each has a default that
   keeps every reference that does not say it written out as it was.
 - **Written out as structure**: a role is a let a bar the sections and the plan read by name (`ostinato`, `subject`, `tune`,
-  `dux`, `air`, `a_melody` ...: `~ subject_* rot 2`), or sections; a seed stays a `let NAME = gen@1 ...` line for the gen
+  `dux`, `air`, `a_melody` ...: `~ subject_* rot 2`), or sections; a seed stays a `let NAME = gen@8 ...` line for the gen
   stage, pinned. Every section keeps a doc comment; the header says what fills each role.
 - **Key**: a source plays in the key of the sections it fills (the program's, a seed fitted to it, a theme moved into it; an
   inner form's sections open with its own `key`, its seeds say it). The roles go in the form's order in the canonical text.
@@ -1801,7 +1801,7 @@ once:
 ```text
 use z4EBG9j9....drop as hook                             a stored program's section: arrange intro hook
 use z4EBG9j9....drop.bass as riff                        one of its parts, a line: deck A: bass riff inst=sub-bass
-use gen@2 house seed=7 section=drop part=bass as walk    a seed's part, a let a bar: ~ walk_* rot 2
+use gen@8 house seed=7 section=drop part=bass as walk    a seed's part, a let a bar: ~ walk_* rot 2
 use template(passacaglia).ground as ground               a canned section: a section of a template, written out
 use template(deep-house, @tempest_such_stuff).night as night    the same, sung with that phrase
 use genre@1 techno.drop as drop                          a genre template's section (genre_template's starter, frozen)
@@ -1812,13 +1812,13 @@ use template(passacaglia, ground=walk) as episode_form   a form, for a role: tem
 
 | source | the name is | written out (first, before templates, seeds and calls) |
 |---|---|---|
-| `<cid>.drop`, `gen@2 ... section=drop` | a section | `section NAME from <cid>.drop`, which the stored stage writes out ("Borrow from a stored program") |
-| `<cid>.drop.bass`, `<cid>.bass`, `gen@2 ... part=bass` | a line | `let NAME = <cid>.drop.bass` (its pattern), `let NAME = gen@2 ...` (a let a bar) |
+| `<cid>.drop`, `gen@8 ... section=drop` | a section | `section NAME from <cid>.drop`, which the stored stage writes out ("Borrow from a stored program") |
+| `<cid>.drop.bass`, `<cid>.bass`, `gen@8 ... part=bass` | a line | `let NAME = <cid>.drop.bass` (its pattern), `let NAME = gen@8 ...` (a let a bar) |
 | `template(passacaglia).ground`, `template(deep-house, @id).night` | a section | the template written out (with the form's own example phrase when it names none), then that section borrowed by its CID; a section whose parts read the form's own lets in a call (the canon's `chase`) is refused, and `list_examples` with `imports` lists the ones that can be borrowed |
 | `genre@1 techno.drop` | a section | the genre's starting program as `genre_template` writes it, frozen in genre templates v1, then that section borrowed by its CID |
 | `theme ode_to_joy` | a line | its bars as lets named for the name, `NAME_1` ... `NAME = <NAME_1 ...>`, moved into the program's `key` (to its relative key when the theme's mode is the other one), as a role moves one |
 | `phrase @tyger_burning_bright` | a phrase | nothing: `sing NAME on ROLE` and `template(T, NAME)` sing `@id` |
-| `<cid>`, `gen@2 ...` (no section or part), `template(passacaglia, ground=...)` | a source for a role | nothing: `ROLE=NAME` in a template reads the source |
+| `<cid>`, `gen@8 ...` (no section or part), `template(passacaglia, ground=...)` | a source for a role | nothing: `ROLE=NAME` in a template reads the source |
 
 - **In a role the name is its source.** `episodes=episode_form` is the form itself, nested as if written there; `subject=tune` is
   the theme, moved into the role's key by the role. A theme or a section whose name only roles read writes nothing at its line.
@@ -1906,7 +1906,7 @@ sample's `row: clip` lines with its `sample` line.
 **Generated samples, desktop booth only** (docs/beatscript/ext-ace.md): `sample NAME from ace [MODE SOURCE]
 ["PROMPT"] {param} [else NAME]` names a clip a music model (ACE-Step, in a worker on the desktop) makes ahead of playback: from a
 prompt (`make`), or `remix`, `repaint`, `retake`, `rewrite`, `lego`, `complete`, `extract` of a sample declared above, a `section`,
-a `deck`, a stored program (`program CID`, rendered headless by the booth) or a seeded generator's track (`gen@7 acid seed=42`,
+a `deck`, a stored program (`program CID`, rendered headless by the booth) or a seeded generator's track (`gen@8 acid seed=42`,
 generated and rendered by the booth). Params: `lyrics=` (`/` breaks a line), `key=`, `bars=`, `seed=`, `takes=`, `take=`,
 `strength=`, `range=`, `stem=`, `crop=A..B` (beats of the source), `steps=` (1 to 100), `shift=` (0 to 10),
 `voice=none|male|female|duet` (none is instrumental), `gate=key|tempo|key+tempo` (a take plays only when its measured key and
@@ -3042,7 +3042,7 @@ set {
   play matrix-130
   mix 16 bars with crossfade, tempo 140 -> 130
   play deep-house-60 until 20m
-  play gen@2 techno seed=42
+  play gen@8 techno seed=42
   mix 16 bars with crossfade
   next seed=+1
   mix 16 bars with echo_out
@@ -3061,8 +3061,8 @@ end
   another `next`) with its seed stepped by the station rule ("Radio: stations"): `+N` counts on, `~` draws the seed from a hash
   of the CID of the track before. A `mix` may sit between. `next` after a saved program (a name or CID) is an error: there is
   no seed to step. The canonical text keeps `next seed=~` as written (it is structural: in the text, so in the CID); `check`
-  reports the call each `next` resolved to and its CID (`set.tracks[i].call`, `.cid`), in a note at it: `next: gen@2 techno
-  seed=43 -> z4EB... (seeded@2)`.
+  reports the call each `next` resolved to and its CID (`set.tracks[i].call`, `.cid`), in a note at it: `next: gen@8 techno
+  seed=43 -> z4EB... (seeded@8)`.
 - **`mix N bars with TRANSITION [, tempo A -> B]`** sits between two tracks (a `play` or a `next`) and overlaps the last N
   bars of the outgoing track with the first N of the incoming one. Without a `mix` the next track starts where the last ends (a
   cut). `cut` is a mix of no bars (it takes no overlap: N is ignored and `check` says so).
@@ -3173,7 +3173,7 @@ the tracks take in turn. Listeners do not steer a station; they tune it and lock
 tempo 128
 key am
 station {
-  from gen@2 techno seed=42
+  from gen@8 techno seed=42
   next seed=~
   forms seeded passacaglia rondo fugue
 }
@@ -3197,7 +3197,7 @@ station {
 - A station holds the `station` block, `tempo`, `key` and comments, nothing else, as a set does. `#! stations: v1` is the version
   (the default; any other value is an error). The station's CID is of its canonical text; comments and `#!` lines are not in it.
 
-**Radio:** a station is an endless program, track N always the same: `station { }` holds `from gen@2 techno seed=42`
+**Radio:** a station is an endless program, track N always the same: `station { }` holds `from gen@8 techno seed=42`
 (track 0), `next seed=~` (the step) and `forms seeded rondo fugue` (in turn); MCP `station` and `POST /api/station`
 give track `n`, its segue and neighbours; MCP `artifact` with `station` makes a page: https://beatscript.app/docs/radio.md
 
