@@ -12,7 +12,9 @@
 //      on the picker (also while that track is on its way). A closed <select> fires change on every arrow key on Windows and
 //      Linux; where this Chrome's Down does not change it (macOS opens the list), the same events are sent from the page;
 //   6. the skip link says and goes to the player while the hero is on (the editor otherwise), and See the code with Blocks as
-//      the saved view puts the focus on the Blocks tab.
+//      the saved view puts the focus on the Blocks tab;
+//   7. a shared link, Play pressed before the module or the link's program is here: the link's program plays, not the starter;
+//      pressed twice, nothing plays.
 //
 //   node site/test/newcomer-slow-browser.mjs [--delay 1500] [--shots DIR]
 //
@@ -232,6 +234,40 @@ try {
   const sk2 = await skip();
   check('6. in the code view the skip link goes to the editor', sk2.text === 'Skip to the editor' && sk2.href === '#ed', JSON.stringify(sk2));
   await page.eval('localStorage.removeItem("beatscript.editorView"), localStorage.removeItem("beatscript.codeSeen"), true');
+
+  // ---- 7. a shared link, Play pressed before its program is here: it plays the link's program, never the starter ------------
+  const linked = await page.eval("window.__app.examples.find((e) => e.name === 'arrange-in-eight-lines').cid");
+  // the program's fetch is held for a second, so the presses land where a phone's do: before the module, and between it and the program
+  const { identifier } = await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: "(() => { const f = window.fetch; window.fetch = async (...a) => { if (/api\\/programs\\//.test(String(a[0] && a[0].url || a[0]))) await new Promise((r) => setTimeout(r, 1000)); return f(...a); }; })()" });
+  for (const [when, ready] of [['before the module is here', 'true'], ['with the module here and the program on its way', '!!window.__app.beatscript']]) {
+    await page.eval('window.__stale = true');
+    await page.goto('about:blank');
+    page.goto(`${base}/#${linked}`);
+    await until(`!window.__stale && !!window.__app && !!document.getElementById('btn-play') && document.getElementById('btn-play').getClientRects().length > 0 && ${ready}`, 30000);
+    const early = await page.eval("window.__app.editor.text.includes('a first program')");
+    await page.click('#btn-play');
+    await sleep(100);
+    const shows = await page.eval("document.getElementById('btn-play').getAttribute('aria-label')");
+    const plays = await soft(`window.__app.isPlaying() && !!window.__app.driver && !!window.__app.driver.evalCid`, DELAY + 30000);
+    const cid7 = await page.eval('window.__app.driver && window.__app.driver.evalCid');
+    check(`7. Play on a shared link ${when} shows Stop at once and plays the link's program`, early && shows === 'Stop' && plays && cid7 === linked, `starter still there ${early}, button ${shows}, played ${cid7}, link ${linked}`);
+    await page.eval('window.__app.stop(), true');
+  }
+  // pressed again while it is still on its way: the second press lets go, and the link's program does not start when it comes
+  await page.eval('window.__stale = true');
+  await page.goto('about:blank');
+  page.goto(`${base}/#${linked}`);
+  await until("!window.__stale && !!window.__app && !!document.getElementById('btn-play') && document.getElementById('btn-play').getClientRects().length > 0", 30000);
+  await page.click('#btn-play');
+  await sleep(100);
+  const early2 = await page.eval("window.__app.editor.text.includes('a first program')");
+  await page.click('#btn-play');
+  const opened = await soft(`window.__app.report && window.__app.report.cid === '${linked}'`, DELAY + 30000);
+  await sleep(1500);
+  const after = JSON.parse(await state());
+  check('7. a second press before it is here lets go: the link opens and stays silent', early2 && opened && !after.playing && !after.starting && after.hero !== 'Stop', `starter still there ${early2}, opened ${opened}, ${JSON.stringify(after)}`);
+
+  await page.cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier });
 
   const bad = page.errors().filter((e) => !/favicon/i.test(e.text));
   check('no console errors', !bad.length, bad.map((e) => e.text).join(' | ').slice(0, 400));

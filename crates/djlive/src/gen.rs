@@ -152,7 +152,7 @@ fn head(toks: &[Token], i: usize) -> Option<Option<u32>> {
     matches!(toks.get(i + 1).map(|t| &t.tok), Some(Tok::Word(_))).then_some(v)
 }
 
-const SHAPE: &str = "gen@2 GENRE seed=N [bpm=B] [key=K] [length=short|standard|long] [section=NAME] [part=ROLE]: gen@2 techno seed=42 section=drop part=bass";
+const SHAPE: &str = "gen@8 GENRE seed=N [bpm=B] [key=K] [length=short|standard|long] [section=NAME] [part=ROLE]: gen@8 techno seed=42 section=drop part=bass";
 
 /// A call in a token stream: tokens `start..end`.
 pub(crate) struct Run {
@@ -497,7 +497,7 @@ fn form_of(toks: &[Token], run: &Run) -> Result<Form, Diagnostic> {
             return Ok(Form::Part);
         }
     }
-    Err(Diagnostic::error(run.span, "a generator call goes where a pattern goes, or makes a section or the whole track").help("let bed = gen@2 techno seed=42 section=drop part=bass   deck B: bass gen@2 techno seed=42 section=drop   section hook from gen@2 techno seed=42 section=drop   arrange from gen@2 techno seed=42"))
+    Err(Diagnostic::error(run.span, "a generator call goes where a pattern goes, or makes a section or the whole track").help("let bed = gen@8 techno seed=42 section=drop part=bass   deck B: bass gen@8 techno seed=42 section=drop   section hook from gen@8 techno seed=42 section=drop   arrange from gen@8 techno seed=42"))
 }
 
 /// The sections a generated program plays, in order.

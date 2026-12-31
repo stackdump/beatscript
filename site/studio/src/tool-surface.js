@@ -274,7 +274,7 @@ export function createToolSurface({ beatscript, caps = {}, site = 'https://beats
         key: str("Key: am, c, f#m, d:dorian ...; default the genre's.", { maxLength: 16 }),
         length: { type: 'string', enum: ['short', 'standard', 'long', 'loop'], description: 'Song length (default standard), or loop: a program made to repeat seamlessly (no intro or outro, the arrange ending in loop).' },
         seed: { type: ['string', 'integer'], description: 'A number or a word (default 1). Same inputs, same program text and CID.' },
-        generator: { type: 'integer', enum: [1, 2], description: 'The version of the seeded generator: 1 (seeded@1, frozen) or 2 (seeded@2).' },
+        generator: { type: 'integer', minimum: 1, description: 'The version of the seeded generator, as gen@N names it. Leave it out for the latest; an old one prints what it always printed.' },
       }),
       run: (a) => {
         const g = beatscript.generate(pick(a, ['genre', 'bpm', 'key', 'length', 'seed', 'generator']));

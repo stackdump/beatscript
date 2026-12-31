@@ -42,7 +42,7 @@ use crate::template::PhraseRef;
 /// The kinds of source, each with how it is written and what it names: one more kind is one more arm of [`Source`].
 pub const KINDS: [(&str, &str, &str); 7] = [
     ("stored", "<cid>.drop  <cid>.drop.bass  <cid>", "a stored program's section (a section), part (a line) or whole (a source for a role)"),
-    ("gen", "gen@2 techno seed=42 section=drop [part=bass]", "a seed's section (a section), part (a line) or whole (a source for a role)"),
+    ("gen", "gen@8 techno seed=42 section=drop [part=bass]", "a seed's section (a section), part (a line) or whole (a source for a role)"),
     ("template", "template(passacaglia).ground  template(deep-house, @tempest_such_stuff).night", "a canned section: a section of a template, written out (a section)"),
     ("form", "template(passacaglia, ground=...)", "a form, its roles bound or not (a source for a role)"),
     ("theme", "theme ode_to_joy", "a theme of the public-domain library, moved into the program's key (a line)"),
@@ -53,7 +53,7 @@ pub const KINDS: [(&str, &str, &str); 7] = [
 /// A bare `genre` is this version, and the canonical text writes it.
 pub const GENRE_BARE: u32 = 1;
 
-const SHAPE: &str = "use SOURCE as NAME, a source being <cid>.drop (a section), <cid>.drop.bass (a line), gen@2 techno seed=42 section=drop [part=bass], template(passacaglia).ground (a canned section), template(passacaglia, ground=...) (a form, for a role), theme ode_to_joy, phrase @tempest_such_stuff or genre@1 techno.drop";
+const SHAPE: &str = "use SOURCE as NAME, a source being <cid>.drop (a section), <cid>.drop.bass (a line), gen@8 techno seed=42 section=drop [part=bass], template(passacaglia).ground (a canned section), template(passacaglia, ground=...) (a form, for a role), theme ode_to_joy, phrase @tempest_such_stuff or genre@1 techno.drop";
 
 // ---------------------------------------------------------------- the source
 
@@ -350,7 +350,7 @@ fn read_source(toks: &[Token], j: usize, end: usize) -> Result<(usize, Source), 
             }
         }
         Some(Tok::Word(w)) if w == "seed" || w.starts_with("seed(") => {
-            e(sp(j), "`seed(...)` is no source for `use`: write it where it is used, or name a seed of the generator".into(), "use gen@2 techno seed=42 section=drop as drop".into())
+            e(sp(j), "`seed(...)` is no source for `use`: write it where it is used, or name a seed of the generator".into(), "use gen@8 techno seed=42 section=drop as drop".into())
         }
         Some(Tok::LBrack | Tok::Lt) => e(sp(j), "notes need no `use`: a `let` names them".into(), "let riff = d2 ~ a1 ~".into()),
         Some(Tok::Word(w)) if w.starts_with('@') => e(sp(j), "a phrasebook line is named with `phrase`".into(), format!("use phrase {w} as NAME")),
