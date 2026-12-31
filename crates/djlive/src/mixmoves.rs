@@ -471,7 +471,7 @@ impl Parser<'_> {
     /// The number of an item, as arithmetic.
     fn mix_value(&mut self, what: &MixWhat) -> R<Expr> {
         let starts = match self.peek() {
-            Tok::Num { .. } | Tok::Minus | Tok::LParen | Tok::Dollar(_) => true,
+            Tok::Num { .. } | Tok::Knob { .. } | Tok::Minus | Tok::LParen | Tok::Dollar(_) => true,
             Tok::Word(w) => (w == "min" || w == "max") && self.peek_n(1) == &Tok::LParen,
             _ => false,
         };
@@ -535,7 +535,7 @@ fn first_input(e: &Expr) -> Option<(String, Span)> {
         }
         Expr::Neg(x, _) | Expr::Not(x, _) => first_input(x),
         Expr::Bin(_, a, b, _) | Expr::Cmp(_, a, b, _) | Expr::And(a, b, _) | Expr::Or(a, b, _) => first_input(a).or_else(|| first_input(b)),
-        Expr::Num(..) | Expr::Word(..) | Expr::Unbound(..) => None,
+        Expr::Num(..) | Expr::Knob(..) | Expr::Word(..) | Expr::Unbound(..) => None,
     }
 }
 

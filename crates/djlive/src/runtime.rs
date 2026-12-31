@@ -356,6 +356,8 @@ struct Item {
     /// What a line that follows its input (R1, [`crate::perform::Follow`]) sent last: it sends again only when the value it reads has
     /// moved, and says so in the words once, when it first sends.
     sent: Option<Effect>,
+    /// An edit moved a knob the line names (knobs.rs): it is the same line with another value, said again on this bar line.
+    again: Option<i64>,
 }
 
 impl Item {
@@ -573,6 +575,12 @@ pub struct Live {
     pad_down: BTreeMap<u32, bool>,
     /// The program that came to its end, while it has launches: a pad hit after the end starts its scene (a dead pad would be a stop).
     finished: Option<Compiled>,
+    /// The acid voice's knobs as a [`turn`](Self::turn) left them on the parts that sound, until a net lands with them written.
+    turned: BTreeMap<(Deck, String), djengine::pflow::AcidKnobs>,
+    /// The next lap of a program with a `next` (knobs.rs), read ahead of its bar line: the text it follows, and it.
+    lap: Option<(String, Box<Compiled>)>,
+    /// The bar line the last lap was staged for.
+    lapped: Option<i64>,
 }
 
 impl Default for Live {
@@ -583,7 +591,7 @@ impl Default for Live {
 
 impl Live {
     pub fn new() -> Live {
-        Live { running: None, pos: None, fires: Default::default(), cfires: Vec::new(), last_gen: None, gen_flash: None, ended: None, staged: None, errors: Vec::new(), error_text: None, line: 0, frac: 0.0, sub_pos: None, anchored: false, last: None, tempo_sent: BTreeMap::new(), tempo_failed: Vec::new(), tempo_before: BTreeMap::new(), tempo_set: Vec::new(), words: Vec::new(), perf: Default::default(), queued: None, pad_down: BTreeMap::new(), finished: None }
+        Live { running: None, pos: None, fires: Default::default(), cfires: Vec::new(), last_gen: None, gen_flash: None, ended: None, staged: None, errors: Vec::new(), error_text: None, line: 0, frac: 0.0, sub_pos: None, anchored: false, last: None, tempo_sent: BTreeMap::new(), tempo_failed: Vec::new(), tempo_before: BTreeMap::new(), tempo_set: Vec::new(), words: Vec::new(), perf: Default::default(), queued: None, pad_down: BTreeMap::new(), finished: None, turned: BTreeMap::new(), lap: None, lapped: None }
     }
 
     fn word(&mut self, w: impl Into<String>) {
@@ -660,6 +668,96 @@ impl Live {
     fn plan_for(&self, comp: &Compiled) -> Plan {
         let new = self.running.as_ref().and_then(|r| r.scene.as_deref()).and_then(|n| comp.launches.scene(n)).unwrap_or(comp);
         diff(self.running.as_ref().map(|r| &r.compiled), new)
+    }
+
+    /// The text a turn or a lap goes on from: what is staged, else what runs.
+    fn latest_text(&self) -> Option<&str> {
+        self.staged.as_ref().map(|s| &s.compiled).or(self.running.as_ref().map(|r| r.written())).map(|c| c.text.as_str())
+    }
+
+    /// Turn knobs the program declares: an edit of those numbers and nothing else. It is staged for the next bar line as any edit
+    /// is; what the engine can move while it sounds (the acid voice's knobs) it is told to move now, so the bar line then changes
+    /// nothing there. An error: nothing runs, there is no such knob, or the program does not take that value.
+    pub fn turn<H: LiveHost>(&mut self, host: &mut H, to: &[(&str, f64)], env: &Env) -> Result<Eval, String> {
+        let Some(base) = self.latest_text() else { return Err("nothing plays".into()) };
+        let text = crate::knobs::turn(base, to)?;
+        let ev = self.eval_with(&text, env);
+        if !ev.ok {
+            return Err(ev.diagnostics.iter().find(|d| d.is_error()).map_or_else(|| "it does not read".into(), |d| d.message.clone()));
+        }
+        // (turned back to what runs: nothing is staged, and what sounds is turned back too)
+        let (Some(run), latest) = (self.running.as_ref(), self.staged.as_ref().map(|s| &s.compiled)) else { return Ok(ev) };
+        let new = latest.unwrap_or(&run.compiled);
+        let rel = self.line - run.origin;
+        // (in the last bar of a lap the lap after it is what runs: what sounds is the end of the one before, whose parts it has)
+        let at = |c: &Compiled| if c.arranged { c.segments.iter().rposition(|s| i64::from(s.start) <= rel.max(0)).map(|i| c.segments[i].decks.clone()) } else { Some(c.decks.clone()) };
+        let (Some(was), Some(is)) = (at(&run.compiled), at(new)) else { return Ok(ev) };
+        let mut calls = Vec::new();
+        for (deck, ir) in &is {
+            for p in &ir.parts {
+                let Some(old) = was.get(deck).and_then(|w| w.parts.iter().find(|o| o.role == p.role)) else { continue };
+                let key = (*deck, p.role.clone());
+                let sounding = self.turned.get(&key).copied().unwrap_or(old.expr.acid);
+                if p.expr.acid == sounding || p.expr.acid.is_plain() {
+                    continue;
+                }
+                calls.push(p.acid_call(*deck, &p.role));
+                if p.twin.is_some() {
+                    calls.push(p.acid_call(*deck, &format!("{}{}", p.role, crate::compile::TWIN_SUFFIX)));
+                }
+                self.turned.insert(key, p.expr.acid);
+            }
+        }
+        for c in calls {
+            self.call(host, &c.noun, &c.params);
+        }
+        Ok(ev)
+    }
+
+    /// The text whose next lap a host should read ahead now ([`prepare_lap`](Self::prepare_lap)): the program ends within two bars
+    /// and what comes after it is not read yet. A host with an [`Env`] asks before each pass; for one that does not, the pass reads
+    /// it with none.
+    pub fn lap_due(&self) -> Option<String> {
+        let run = self.running.as_ref()?;
+        let text = self.latest_text()?;
+        let ends = self.lap_ends(run)?;
+        (self.lapped != Some(ends) && self.line >= ends - 2 && self.lap.as_ref().is_none_or(|(of, _)| of != text)).then(|| text.to_string())
+    }
+
+    /// The bar line the lap that plays ends on, for a program with a `next`.
+    fn lap_ends(&self, run: &Running) -> Option<i64> {
+        run.compiled.next.as_ref()?;
+        if !self.anchored || run.scene.is_some() {
+            return None;
+        }
+        run.compiled.song_bars().filter(|t| *t > 0).map(|t| run.origin + i64::from(t))
+    }
+
+    /// Read the lap after `text`, to be staged when the bar before it begins.
+    pub fn prepare_lap(&mut self, text: String, env: &Env) {
+        let next = crate::knobs::next_lap(&text).and_then(|t| check_with(&t, env).compiled);
+        match next {
+            Some(c) => self.lap = Some((text, Box::new(c))),
+            None => {
+                self.word("the next lap does not read: this one plays again");
+                self.lapped = self.running.as_ref().and_then(|r| self.lap_ends(r));
+            }
+        }
+    }
+
+    /// In the last bar of a lap: the next one takes the place of what runs, as an edit would, and the bar line starts it.
+    fn turn_the_lap(&mut self) {
+        let Some(ends) = self.running.as_ref().and_then(|r| self.lap_ends(r)) else { return };
+        if self.lapped == Some(ends) || self.line != ends - 1 || self.frac > APPLY_BY {
+            return;
+        }
+        if let Some(text) = self.lap_due() {
+            self.prepare_lap(text, &Env::none());
+        }
+        let Some((_, comp)) = self.lap.take() else { return };
+        self.lapped = Some(ends);
+        let plan = self.plan_for(&comp);
+        self.staged = Some(Staged { nets: comp.net_cids(), compiled: *comp, plan, scene: None });
     }
 
     /// Check without staging.
@@ -832,6 +930,8 @@ impl Live {
         let prev = self.sub_pos;
         self.sub_pos = now;
         self.fire_between(host, prev, now);
+        // ---- the next lap of a box, staged in the last bar of this one
+        self.turn_the_lap();
         // ---- what is staged, in the first part of a bar
         if self.staged.is_some() && (!self.anchored || self.frac <= APPLY_BY) {
             self.apply(host);
@@ -1037,6 +1137,7 @@ impl Live {
                     it.ramp = None;
                     it.lfo = None;
                     it.sent = None;
+                    it.again = None;
                     it.start_line = l;
                 }
                 run.pending.clear();
@@ -1102,6 +1203,8 @@ impl Live {
                 Timing::AtPos(_) | Timing::EveryPos { .. } => false,
             };
             // a track's line in a set runs only while the track does
+            // (a knob moved under a line that had fired: its new value, unless a later line has the target now)
+            let due = due || it.again.take_if(|b| l >= *b).is_some();
             let due = due && it.control.window.is_none_or(|(a, b)| rel >= i64::from(a) && rel < i64::from(b));
             if due {
                 self.fire(host, it, l, l as f64, off);
@@ -1492,6 +1595,16 @@ impl Live {
             match old.iter().position(|i| i.control.key == c.key) {
                 Some(p) => {
                     let mut it = old.remove(p);
+                    // a line that names a knob is the same line when the knob moves: what runs goes on to the new value, and a
+                    // value it set is set again (only in a program with knobs: in any other the same text is the same effect)
+                    if !new.knobs.is_empty() && it.control.effect != c.effect {
+                        match (&c.effect, it.lfo.as_mut(), it.ramp.as_mut()) {
+                            (Effect::Lfo(l), Some(lr), _) => lr.retune(l),
+                            (Effect::Ramp(r), _, Some(rr)) if !rr.done => rr.ramp = r.clone(),
+                            _ if it.fired && it.undo_at.is_none() => it.again = Some(land),
+                            _ => {}
+                        }
+                    }
                     let old_hold = it.control.hold;
                     it.control = c.clone();
                     // the key (the section's start and the line's text) did not change, but the section's length may have: what its end
@@ -1507,7 +1620,7 @@ impl Live {
                     }
                     items.push(it);
                 }
-                None => items.push(Item { control: c.clone(), start_line: land, fired: false, ramp: None, lfo: None, undo_at: None, snapshot: Vec::new(), clip: None, sent: None }),
+                None => items.push(Item { control: c.clone(), start_line: land, fired: false, ramp: None, lfo: None, undo_at: None, snapshot: Vec::new(), clip: None, sent: None, again: None }),
             }
         }
         for gone in old {
@@ -1523,7 +1636,19 @@ impl Live {
             }
             self.word(format!("stopped: {}", gone.control.key));
         }
+        // of the lines a knob moved, only the last to have set a target says it again
+        let slots: Vec<Vec<Slot>> = items.iter().map(|i| effect_slots(&i.control.effect)).collect();
+        let said = |i: &Item| match i.control.timing {
+            Timing::At(b) => i64::from(b),
+            _ => -1,
+        };
+        for i in 0..items.len() {
+            if items[i].again.is_some() && (0..items.len()).any(|j| j != i && items[j].fired && (said(&items[j]), j) > (said(&items[i]), i) && slots[j].iter().any(|s| slots[i].contains(s))) {
+                items[i].again = None;
+            }
+        }
         run.items = items;
+        self.turned.clear();
         let lines = st.plan.lines();
         self.word(if lines.is_empty() { format!("applied {}", short(&run.compiled.cid)) } else { format!("applied {}: {}", short(&run.compiled.cid), lines.join("; ")) });
         self.running = Some(run);
@@ -1763,7 +1888,7 @@ impl Live {
             .compiled
             .controls
             .iter()
-            .map(|c| Item { control: c.clone(), start_line: l, fired: false, ramp: None, lfo: None, undo_at: None, snapshot: Vec::new(), clip: None, sent: None })
+            .map(|c| Item { control: c.clone(), start_line: l, fired: false, ramp: None, lfo: None, undo_at: None, snapshot: Vec::new(), clip: None, sent: None, again: None })
             .collect();
         // a scene whose tempo moves takes the decks' tempo from its own curve (its bar 0 is here)
         self.tempo_sent.clear();

@@ -365,6 +365,7 @@ fn fold_level(e: &Expr) -> R<Expr> {
     let rat_err = |er: RatError, sp: Span| Diagnostic::error(sp, er.to_string());
     Ok(match e {
         Expr::Num(..) => e.clone(),
+        Expr::Knob(name, _, sp) => return Err(crate::knobs::refused(name, *sp, "a level")),
         Expr::Word(w, sp) => {
             if !LEVEL_WORDS.contains(&w.as_str()) {
                 let help = match level_word_near(w) {
@@ -544,7 +545,7 @@ pub fn level_text(v: f64) -> String {
 
 fn eval_level(e: &Expr, leaf: &dyn Fn(&str) -> f64) -> f64 {
     match e {
-        Expr::Num(r, _) => r.to_f64(),
+        Expr::Num(r, _) | Expr::Knob(_, r, _) => r.to_f64(),
         Expr::Word(w, _) => leaf(w),
         Expr::Neg(x, _) => -eval_level(x, leaf),
         Expr::Bin(op, a, b, _) => {

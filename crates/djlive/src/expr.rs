@@ -101,6 +101,8 @@ impl CmpKind {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expr {
     Num(Rat, Span),
+    /// A knob of the program: its number now, and the name the canonical text keeps (knobs.rs).
+    Knob(String, Rat, Span),
     /// A bare word: a deck, a key, a section name. Only `==` and `!=` take one.
     Word(String, Span),
     Neg(Box<Expr>, Span),
@@ -118,7 +120,7 @@ pub enum Expr {
 impl Expr {
     pub fn span(&self) -> Span {
         match self {
-            Expr::Num(_, s) | Expr::Word(_, s) | Expr::Neg(_, s) | Expr::Bin(_, _, _, s) | Expr::Cmp(_, _, _, s) | Expr::Not(_, s) | Expr::And(_, _, s) | Expr::Or(_, _, s) | Expr::Call(_, _, s) | Expr::Unbound(_, s) => *s,
+            Expr::Num(_, s) | Expr::Knob(_, _, s) | Expr::Word(_, s) | Expr::Neg(_, s) | Expr::Bin(_, _, _, s) | Expr::Cmp(_, _, _, s) | Expr::Not(_, s) | Expr::And(_, _, s) | Expr::Or(_, _, s) | Expr::Call(_, _, s) | Expr::Unbound(_, s) => *s,
         }
     }
 
@@ -137,6 +139,9 @@ impl Expr {
     /// prints that number where the arithmetic stood, so equal values are one spelling (L-08). `None` for a literal, a word,
     /// a comparison and anything with an input call (`knob(1)`) in it, whose value is not known until the program plays.
     pub fn folded(&self) -> Option<Rat> {
+        if self.mentions_knob() {
+            return None;
+        }
         match self {
             Expr::Bin(..) | Expr::Neg(..) => {}
             Expr::Call(n, ..) if n == "min" || n == "max" => {}
@@ -145,6 +150,17 @@ impl Expr {
         match eval(self, &NoHooks) {
             Ok(Val::Num(r)) => Some(r),
             _ => None,
+        }
+    }
+
+    /// Whether a knob of the program is in it: such an expression is kept as written, never folded.
+    pub fn mentions_knob(&self) -> bool {
+        match self {
+            Expr::Knob(..) => true,
+            Expr::Num(..) | Expr::Word(..) | Expr::Unbound(..) => false,
+            Expr::Neg(x, _) | Expr::Not(x, _) => x.mentions_knob(),
+            Expr::Bin(_, a, b, _) | Expr::Cmp(_, a, b, _) | Expr::And(a, b, _) | Expr::Or(a, b, _) => a.mentions_knob() || b.mentions_knob(),
+            Expr::Call(_, args, _) => args.iter().any(Expr::mentions_knob),
         }
     }
 
@@ -163,6 +179,7 @@ impl Expr {
                 None => (6, format!("{} / {}", v.numer(), v.denom())),
             },
             Expr::Word(w, _) => (8, w.clone()),
+            Expr::Knob(n, ..) => (8, n.clone()),
             Expr::Unbound(n, _) => (8, format!("${n}")),
             Expr::Neg(e, _) => (7, format!("-{}", e.print(7))),
             Expr::Bin(op, a, b, _) => {
@@ -237,7 +254,7 @@ type PR<T> = Result<T, Diagnostic>;
 
 /// Whether the tokens at the cursor can start an expression.
 pub fn starts_expr(t: &Tok) -> bool {
-    matches!(t, Tok::Num { .. } | Tok::Minus | Tok::LParen | Tok::Word(_) | Tok::Dollar(_))
+    matches!(t, Tok::Num { .. } | Tok::Knob { .. } | Tok::Minus | Tok::LParen | Tok::Word(_) | Tok::Dollar(_))
 }
 
 /// A full expression: comparisons and `and` / `or` / `not` included.
@@ -388,6 +405,13 @@ fn primary(c: &mut Cursor, d: usize) -> PR<Expr> {
                 None => Err(Diagnostic::error(s, "this number is too large or too precise for exact arithmetic").help("numbers are whole or rational, with at most six decimals")),
             }
         }
+        Tok::Knob { name, value } => {
+            c.bump();
+            match Rat::from_f64(value) {
+                Some(r) => Ok(Expr::Knob(name, r, s)),
+                None => Err(Diagnostic::error(s, format!("the knob `{name}` is too large or too precise for exact arithmetic")).help("numbers are whole or rational, with at most six decimals")),
+            }
+        }
         Tok::Dollar(n) => {
             c.bump();
             Ok(Expr::Unbound(n, s))
@@ -480,7 +504,7 @@ fn need_num(v: Val, span: Span, what: &str) -> PR<Rat> {
 
 pub fn eval(e: &Expr, hooks: &dyn Hooks) -> PR<Val> {
     match e {
-        Expr::Num(n, _) => Ok(Val::Num(*n)),
+        Expr::Num(n, _) | Expr::Knob(_, n, _) => Ok(Val::Num(*n)),
         Expr::Word(w, _) => Ok(Val::Word(w.clone())),
         Expr::Unbound(n, sp) => Err(Diagnostic::error(*sp, format!("`${n}` has no value here")).help("`$i` and `$n` are the index and count of the `repeat` they are in; `$name` is a parameter of the `def` it is in")),
         Expr::Neg(x, sp) => {
@@ -625,7 +649,7 @@ pub fn is_op(t: &Tok) -> bool {
 
 /// A token that may be part of arithmetic over plain numbers (a `let`'s value, a def's argument).
 pub fn numeric_token(t: &Tok) -> bool {
-    matches!(t, Tok::Num { .. } | Tok::Plus | Tok::Minus | Tok::Star | Tok::Slash | Tok::Percent | Tok::LParen | Tok::RParen | Tok::Comma) || matches!(t, Tok::Word(w) if w == "min" || w == "max")
+    matches!(t, Tok::Num { .. } | Tok::Knob { .. } | Tok::Plus | Tok::Minus | Tok::Star | Tok::Slash | Tok::Percent | Tok::LParen | Tok::RParen | Tok::Comma) || matches!(t, Tok::Word(w) if w == "min" || w == "max")
 }
 
 /// Whether `toks` (which are all [`numeric_token`]s) is an expression worth reading as one rather than a number
@@ -698,11 +722,16 @@ pub fn needs_parens_glued(arg: &[Token]) -> bool {
 /// like arithmetic and could not be one (`let n = 1 / 0`, `let n = (1 + 2`, a value too precise to be a decimal).
 pub fn fold_let(run: &[Token], scalars: &std::collections::BTreeMap<String, Token>) -> Result<Option<Token>, Diagnostic> {
     let mut mapped: Vec<Token> = Vec::with_capacity(run.len() + 1);
+    let mut knob = None;
     for (k, t) in run.iter().enumerate() {
         match &t.tok {
             // (`min(` and `max(` are the functions even when a let is named `min`: reserved by position)
             Tok::Word(w) if scalars.contains_key(w) && !(matches!(w.as_str(), "min" | "max") && run.get(k + 1).is_some_and(|n| n.tok == Tok::LParen)) => match scalars[w].tok {
                 Tok::Num { .. } => mapped.push(Token { tok: scalars[w].tok.clone(), span: t.span }),
+                Tok::Knob { .. } => {
+                    knob = Some((w, t.span));
+                    mapped.push(Token { tok: scalars[w].tok.clone(), span: t.span });
+                }
                 _ => return Ok(None),
             },
             tok if numeric_token(tok) => mapped.push(t.clone()),
@@ -711,6 +740,10 @@ pub fn fold_let(run: &[Token], scalars: &std::collections::BTreeMap<String, Toke
     }
     if !has_arithmetic(&mapped) {
         return Ok(None);
+    }
+    // (a `let` of arithmetic is its number, so the knob would be lost in it)
+    if let Some((w, span)) = knob {
+        return Err(Diagnostic::error(span, format!("a `let` keeps only the number: the knob `{w}` would be lost in it")).help(format!("write the arithmetic where it is used: `cutoff={w} * 2`")));
     }
     let (Some(first), Some(last)) = (mapped.first(), mapped.last()) else { return Ok(None) };
     let span = first.span.to(last.span);
@@ -737,7 +770,7 @@ impl Parser<'_> {
         let k = usize::from(self.peek() == &Tok::Minus);
         match self.peek_n(k) {
             Tok::Num { .. } => is_op(self.peek_n(k + 1)),
-            Tok::LParen | Tok::Dollar(_) => true,
+            Tok::LParen | Tok::Dollar(_) | Tok::Knob { .. } => true,
             Tok::Word(w) => (w == "min" || w == "max" || crate::perform::is_input_word(w)) && self.peek_n(k + 1) == &Tok::LParen,
             _ => false,
         }
@@ -753,7 +786,9 @@ impl Parser<'_> {
     /// Arithmetic or a lone literal, as the exact rational it is: where a length or a position is read (docs/beatscript/ext-timing.md).
     pub(crate) fn arith_rat(&mut self, what: &str) -> R<(Rat, Span)> {
         if self.starts_arith() {
+            let from = self.at;
             let (r, _, span) = self.arith_eval(what)?;
+            self.no_knob(from, what)?;
             return Ok((r, span));
         }
         let n = self.num_lit(what)?;
@@ -803,6 +838,7 @@ impl Parser<'_> {
         let span = self.toks[first].span.to(self.toks[last - 1].span);
         let r = eval_num(&e, &crate::perform::ParseHooks)?;
         self.at = last;
+        self.no_knob(first, "a number in parentheses here")?;
         Ok((r, span))
     }
 
@@ -828,7 +864,7 @@ pub fn num_of(r: Rat, e: &Expr, span: Span) -> Num {
     // any other is the number it comes to, as a literal of that value would print (`0.25 + 0.25` is `0.5`, `1/3` is `1 / 3`)
     let canon = if e.is_literal() {
         None
-    } else if crate::perform::mentions_input(e) {
+    } else if crate::perform::mentions_input(e) || e.mentions_knob() {
         Some(intern(&e.canonical()))
     } else {
         Some(intern(&Expr::Num(r, span).canonical()))

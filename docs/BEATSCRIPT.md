@@ -216,7 +216,7 @@ line end ends a statement (except before `|`).
 (* == Programs and lines == *)
 program     = { line } ;
 line        = [ statement ] NEWLINE ;                         (* a comment is "#" to the end of the line; it is not a token *)
-statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop
+statement   = setting | headed | let | def | repeat | section | arrange | arrange_block | start | launch | import | end | loop | knob | next
             | evolve | wire | assert | sample | cue | use | set | album | station ;
 
 (* == Settings == *)
@@ -358,12 +358,12 @@ arith       = sum ;                                           (* worked out once
 sum         = product { ( "+" | "-" ) product } ;
 product     = unary { ( "*" | "/" | "%" ) unary } ;           (* "/" is exact; "%" is Euclidean *)
 unary       = [ "-" ] primary ;
-primary     = NUMBER | PARAM | "(" arith ")" | ( "min" | "max" ) "(" arith { "," arith } ")" ;
+primary     = NUMBER | PARAM | KNOB | "(" arith ")" | ( "min" | "max" ) "(" arith { "," arith } ")" ;
 carith      = csum ;                                          (* arithmetic that may read inputs: only in a control *)
 csum        = cproduct { ( "+" | "-" ) cproduct } ;
 cproduct    = cunary { ( "*" | "/" | "%" ) cunary } ;
 cunary      = [ "-" ] cprimary ;
-cprimary    = NUMBER | PARAM | "(" carith ")" | ( "min" | "max" ) "(" carith { "," carith } ")" | input ;
+cprimary    = NUMBER | PARAM | KNOB | "(" carith ")" | ( "min" | "max" ) "(" carith { "," carith } ")" | input ;
 expr        = or ;                                            (* a guard: kept when it is true *)
 or          = and { "or" and } ;
 and         = not { "and" not } ;
@@ -408,6 +408,9 @@ sexpr       = NAME                                            (* a section, or a
             | "then" "(" sexpr { "," sexpr } ")" ;            (* one after another *)
 end         = "end" [ "at" "bar" INT | "after" NAME ] ;       (* a song ends after its last section by default *)
 loop        = "loop" ;                                        (* a song starts again at its end *)
+knob        = "knob" NAME "=" signed "in" signed ".." signed [ "exp" ] ;   (* a number of the program a host may turn: knob cutoff = 460 in 90..3400 exp *)
+signed      = [ "-" ] NUMBER ;
+next        = "next" NAME "=" ( "+" INT | "~" ) ;             (* after the last bar, the same program with that knob a step on, or drawn *)
 
 (* == Arrange mutations == *)
 arrange_block = "arrange" "{" { arr_gap } NAME { arr_gap | NAME } "}" [ block_end ]   (* at least one section; see "Arrange mutations" *)

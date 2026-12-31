@@ -196,7 +196,7 @@ impl Lower<'_> {
 /// program's arrangements as they were. The statements keep their spans, so the scene's compile points at the program's text.
 pub fn scene_program(program: &mut Program, launch: &Launch) {
     program.stmts.retain(|s| match s.kind {
-        StmtKind::Launch(_) | StmtKind::Arrange(_) | StmtKind::ArrangeExpr(_) | StmtKind::End(_) | StmtKind::Loop | StmtKind::Start(_) => false,
+        StmtKind::Launch(_) | StmtKind::Arrange(_) | StmtKind::ArrangeExpr(_) | StmtKind::End(_) | StmtKind::Loop | StmtKind::Next(_) | StmtKind::Start(_) => false,
         StmtKind::ArrangeNamed(_) => launch.kind == SceneKind::Arrangement,
         _ => true,
     });

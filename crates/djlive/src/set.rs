@@ -859,6 +859,8 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
         lineage: Vec::new(),
         evolves: Vec::new(),
         set: Some(report),
+        knobs: Vec::new(),
+        next: None,
         station: None,
         booth: false,
         plays: texts,
