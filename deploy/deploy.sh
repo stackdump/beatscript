@@ -3,8 +3,10 @@
 # every live check. It runs on an ops machine with ssh to the serving host; heavy builds run on a build host
 # (scripts/build-host.sh: BUILD_HOST, else this machine, else BUILD_HOSTS).
 #
-#   deploy/deploy.sh all          preflight, detect, build, host, ship, services, restart, check, record (the deploy)
+#   deploy/deploy.sh all          preflight, detect, balance, build, host, ship, services, restart, check, record (the deploy)
 #   deploy/deploy.sh preflight    refuse unless the tree is clean, HEAD is PIN and PIN is on origin/main
+#   deploy/deploy.sh balance      the generator's balance gate (scripts/balance-gate.sh) on the build host, when what a generated
+#                                 track's sound comes from moved since the last clean deploy: refuse to ship a track out of balance
 #   deploy/deploy.sh build        the wasm (site/web/wasm + gz/br sidecars), its vocals test, beatscript and beatscript-serve for
 #                                 x86_64 Linux (dist/), and site/web/docs (BEATSCRIPT.md, arrange.md, cheatsheet.md)
 #   deploy/deploy.sh host         APP_DIR on the host: a checkout of this repo, detached at PIN
@@ -401,6 +403,13 @@ detect() {
   esac
 }
 
+balance() {
+  say "balance"
+  local last
+  last=$(r "tail -n 1 \$HOME/$DEPLOY_LOG 2>/dev/null" </dev/null | awk '{print $2}') || last=
+  scripts/balance-gate.sh --since "$last" || fail "a generated track is outside its genre's targets (above): fix the generator as a new version, or the targets in djrust's fx/master_targets.rs"
+}
+
 build() {
   say "build"
   scripts/build-web-wasm.sh site/web/wasm
@@ -645,7 +654,7 @@ EOS
 }
 
 case "${1:-}" in
-preflight|build|host|ship|check|record|status) "$1" ;;
+preflight|balance|build|host|ship|check|record|status) "$1" ;;
 detect) detect >/dev/null ;;
 services)
   m=$(detect); [ "$m" != cutover ] || CUTOVER=1
@@ -666,7 +675,7 @@ all)
   STEP=detect; m=$(detect); [ "$m" != cutover ] || CUTOVER=1
   # the cutover's refusals before the build (fast), and again just before the first write (the host may have moved)
   [ "$CUTOVER" != 1 ] || precheck
-  build; host; ship
+  balance; build; host; ship
   if [ "$CUTOVER" = 1 ]; then
     precheck
     if services && restart && check; then

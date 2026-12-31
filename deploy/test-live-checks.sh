@@ -98,7 +98,7 @@ if [ "$rc" = 52 ] && grep -q '^host checkout ' "$s/out" && grep -q 'LIVE CHECK F
 # 5. deploy.sh all with detect, the steps before restart, restart and rollback stubbed (they need a build and ~/services):
 # the real `all` branch and the real check step
 stub=$src/deploy/deploy-stubbed.sh
-awk '/^case "\$\{1:-\}" in$/ { print "preflight() { say preflight; }; detect() { echo steady; }; build() { say build; }; host() { say host; }; ship() { say ship; }; services() { say services; }"; print "restart() { say restart; echo restarted; }; rollback() { say rollback; echo rolled-back-stub; }" } { print }' \
+awk '/^case "\$\{1:-\}" in$/ { print "preflight() { say preflight; }; detect() { echo steady; }; balance() { say balance; }; build() { say build; }; host() { say host; }; ship() { say ship; }; services() { say services; }"; print "restart() { say restart; echo restarted; }; rollback() { say rollback; echo rolled-back-stub; }" } { print }' \
   "$src/deploy/deploy.sh" > "$stub"; chmod +x "$stub"
 origin "404"; dp "$stub" all
 if [ "$rc" = 1 ] && grep -q '^deploy: step check failed (exit 1) for ' "$s/out" && grep -q '^rolled-back-stub$' "$s/out" &&

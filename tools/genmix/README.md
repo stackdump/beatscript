@@ -108,3 +108,24 @@ renders a part in place (the other lanes at level 0) and measures what the mix r
 direction; the PR for seeded@7 quotes both for the acid lead.
 
 The tables measured for seeded@6 and seeded@7 are in `docs/genmix/`.
+
+## Balance by genre (seeded@8)
+
+seeded@7's parts sit at their roles' levels, and its songs still missed the genre targets (djrust's `fx::master_targets`): acid
+had too little bass and too much above 2 kHz, trap was too dark, and in every genre two neighbouring sections were more than 6 LU
+apart. `Balance::of(genre, family)` in `generate_v5.rs` holds seeded@8's corrections, all of them plain numbers: gains on a role's
+velocities, a breakdown's chords and lead, the 303's octave, deck trims and a `mix { }` EQ.
+
+```
+scripts/balance-gate.sh                          # the gate: 23 genres, seeds 1 2 3 42 1234, whole songs; exit 1 when one is outside
+scripts/balance-gate.sh --generator 7            # an older version, to compare
+target/release/beatscript balance --genres acid --seeds 7,99 --write /tmp/songs
+```
+
+The mix is judged before the auto master, the loudness (-14 LUFS, 1 LU either way) and the true peak (-1 dBTP) after it.
+`deploy/deploy.sh all` runs it when the generator, the language, the voices or the engine moved since the last deploy. CI runs
+only the fast tests: rendering 115 songs is for a machine of one's own.
+
+**A new generator version** passes the gate before it becomes the default: copy the constants under a new version, never edit a
+shipped one (its programs are pinned), run the gate with `--generator N`, then also with seeds it was not tuned on. After it, measure
+the `made` rows of `fx::master_targets` again.

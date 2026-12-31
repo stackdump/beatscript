@@ -6030,9 +6030,6 @@ async function fakeEngine(o = {}) {
   return { engine, sent, say, report: (turn, a, b) => say({ type: 'grid', t: 0, frame: 0, turn, decks: { A: deck(a), B: deck(b) } }) };
 }
 
-test('engine: Play right after Stop is not shown the program that stopped, so both decks are started', async () => {
-  const { engine, sent, say, report } = await fakeEngine();
-  report(0, true, true);
 test('auto master: the engine takes the program\'s call and the listener\'s switch, and an engine made with it off says so first', async () => {
   const live = (sent) => sent.filter((m) => m.type === 'live').map((m) => [m.method, JSON.parse(m.params)]);
   const { engine, sent } = await fakeEngine();
@@ -6070,6 +6067,9 @@ test('auto master: one switch for the site, on by default, kept in the browser',
   }
 });
 
+test('engine: Play right after Stop is not shown the program that stopped, so both decks are started', async () => {
+  const { engine, sent, say, report } = await fakeEngine();
+  report(0, true, true);
   assert.equal(engine.grid().deck, 'A');
   // Stop, as the driver does it: what the runtime puts back, then both decks
   engine.apply([]);
