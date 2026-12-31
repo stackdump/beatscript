@@ -1,0 +1,30 @@
+/* The parts every box shares: the "?" button, its panel, the status line and the start button's pulse. The colours are the
+   box's own: --sh-face, --sh-ink and --sh-edge for the button, --sh-paper, --sh-text, --sh-link and --sh-line for the panel. */
+.sh-help{position:absolute;z-index:3;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:44px;height:44px;padding:0;border-radius:50%;
+ border:3px solid var(--sh-edge);background:var(--sh-face);color:var(--sh-ink);font:800 22px/1 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
+ cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.sh-help:hover{filter:brightness(1.12)}
+.sh-help:focus-visible,.sh-panel button:focus-visible,.sh-panel a:focus-visible{outline:4px solid var(--sh-focus,#8ff0ff);outline-offset:2px}
+.sh-panel{box-sizing:border-box;width:min(26rem,calc(100vw - 24px));max-height:calc(100vh - 24px);margin:auto;padding:20px 22px 18px;overflow:auto;overscroll-behavior:contain;
+ border:3px solid var(--sh-edge);border-radius:22px;background:var(--sh-paper);color:var(--sh-text);font:16px/1.45 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
+ text-align:left;-webkit-user-select:text;user-select:text}
+@supports(height:100dvh){.sh-panel{max-height:calc(100dvh - 24px)}}
+.sh-panel::backdrop{background:rgba(8,6,14,.55)}
+.sh-panel h2{margin:0 52px 4px 0;font-size:24px;line-height:1.2;letter-spacing:-.01em}
+.sh-panel h3{margin:16px 0 4px;font-size:16px}
+.sh-panel p{margin:0 0 6px;max-width:none;min-height:0;text-align:left}
+.sh-panel dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:4px 14px}
+.sh-panel dt{font-weight:800}.sh-panel dd{margin:0}
+.sh-panel .now{padding-bottom:12px;border-bottom:2px solid var(--sh-line);overflow-wrap:anywhere}
+.sh-panel .links{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:12px;border-top:2px solid var(--sh-line)}
+.sh-panel .links a{color:var(--sh-link);padding:12px 0 8px;text-underline-offset:3px}
+.sh-panel .small{font-size:13px;opacity:.85}
+#panel-x{position:absolute;top:12px;right:12px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--sh-line);color:inherit;font:700 24px/1 system-ui,sans-serif;cursor:pointer}
+.sh-note{position:relative;margin:0;min-height:1.5em;max-width:34em;text-align:center;text-wrap:balance}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* the start button breathes until the first start, so that a newcomer sees where to press */
+#btn{transform-box:fill-box;transform-origin:center}
+body:not(.started) #btn{animation:sh-pulse 2.2s ease-in-out infinite}
+body:not(.started) #btn.down{animation:none}
+@keyframes sh-pulse{0%,100%{transform:none}50%{transform:scale(1.09)}}
+@media(prefers-reduced-motion:reduce){body:not(.started) #btn{animation:none}}

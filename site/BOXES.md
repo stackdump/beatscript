@@ -1,0 +1,75 @@
+# The music boxes
+
+`https://beatscript.app/boxes/` is a shelf of five music boxes. Each is a small instrument with a face: one button, a few knobs, and music that
+does not end. Four play one genre each with an engine of their own; the fifth is the radio.
+
+| Address | What it is | Where |
+|---|---|---|
+| `/boxes/` | the shelf | `web/boxes/index.html`, `shelf.css`, `shelf.js`, from `boxes.json` |
+| `/boxes/radio/` | the radio: every genre, stations that never end | the page is `web/radio/index.html`; its box is `web/boxes/radio/` |
+| `/boxes/acid/` | acid house | `web/boxes/acid/` |
+| `/boxes/tropical/` | tropical house | `web/boxes/tropical/` |
+| `/boxes/deep/` | deep house | `web/boxes/deep/` |
+| `/boxes/dnb/` | drum and bass | `web/boxes/dnb/` |
+
+The address without the last slash answers 307 to the one with it, query kept (`mux_redirect`, `crates/beatscript-serve/src/main.rs`): the folder
+is the scope of the box's app and of its service worker, and the address without the slash is outside it.
+
+The code is MIT, the artwork (the drawings, icons and cards) CC0. The four boxes do not read or write BeatScript programs; each song is a seed,
+in the address after `#`.
+
+## The parts
+
+- **`shell/`** is what all five share: `shell.js` and `shell.css` (the **?** button and its panel, the line that speaks up, the start button's
+  pulse and labels) and `worker.js` (what every service worker does). The colours are the box's own, as `--sh-*` variables. How a box keeps
+  playing in the background is not shared: it stays in each box.
+- **A box** is `index.html`, `box.css`, `box.js`, `clock.js`, `sw.js`, `manifest.webmanifest`, its icons and `og.png`. `clock.js` is the same file
+  four times: a browser matches a worker's script to a service worker by the script's own address, so a shared one would be missing with no network.
+- **The policy** (`script-src 'self'`, `style-src 'self'`, `worker-src 'self'`) is the site's and is not loosened: no inline script or style. Styles
+  set from a script go through the CSSOM, which it allows.
+- Nothing here is in the editor's precache (`SHELL_DIRS` in `site.rs`), and the editor and the home page load none of it.
+
+## The radio is one page at two addresses
+
+`/radio` and `/boxes/radio/` answer the same bytes (`Static::serve_full`), with the same query. A redirect was the other way to do it. The same
+page was chosen because every link to `/radio` that is out there, from embeds, documents, the player package and people, keeps working with
+nothing in between, and because an installed app has to stay inside its scope, `/boxes/radio/`. The page keeps the address it was opened at.
+Its canonical address, card and manifest are the box's.
+
+The owl (`boxes/radio/front.js`) has no radio of its own: it turns the knobs and presses the buttons of the page's `Radio` (`js/station.js`). The
+beak starts it and then goes to the next track; held, it locks the genre. The left eye is the genre, the right eye the tempo, the moon the power.
+The player under it is as it was.
+
+## Apps and service workers
+
+Each has a manifest with its own `id`, `start_url` and `scope`, all the folder. The site's own app is `/`, whose scope holds these; the most
+specific scope wins, so a box's page belongs to the box's worker, and `/sw.js` passes on everything asked for by a page that is not the editor.
+A box's worker answers only for its page and the files it lists, network first, and touches only caches that start with `box-<name>-`. The four
+boxes and the shelf work with no network after one visit. The radio does not: its stations and code come from the site, so its worker keeps one
+page that says so.
+
+## Changing or adding a box
+
+1. Change the files. A new box also needs its line in `boxes.json` and the `<noscript>` list of the shelf, its card in `shelf`'s `FILES`, the site map
+   (`opendata.rs`) and the lists in the tests.
+2. `node site/scripts/boxes-cards.mjs [name]` draws the share cards from the pages, and the radio's icons from their SVG.
+3. `node site/scripts/boxes-stamp.mjs` writes each worker's version. A test fails when it was forgotten.
+4. `node --test site/test/boxes-unit.mjs`, and `node site/test/boxes-browser.mjs` (a real browser: starting, knobs, a change of song without
+   silence, another tab in front, no network, the old radio links).
+
+## Moving a box from its old address
+
+Prepared here, not switched on: `site/deploy/nginx/box-redirect.conf.tmpl` and `site/deploy/nginx/box-moved-sw.js`. For each old address:
+
+1. Put `box-moved-sw.js` at `/var/www/box-moved/sw.js`, and the filled-in template in place of the old vhost (keep a copy of the old one, and its web root).
+   `nginx -t`, then reload.
+2. Check: `/` answers 302 to the new address, `/sw.js` answers 200 with the script.
+3. After some weeks without trouble the 302 can become a 301. Keep the certificate and `/sw.js` for as long as the redirect stands.
+
+To go back, put the old vhost back and reload. Nothing else was changed; a phone that lost its saved copy makes a new one on its next visit.
+
+**What an installed copy does.** The old worker asks the network first and hands a redirect to the browser untouched, so an installed copy that is online
+goes to the new address at once. That is outside its own scope, so it opens with the browser's bar at the top. The visit also makes the browser look for a new
+`/sw.js`; it gets the one that deletes the saved copy and removes itself. With no network an installed copy that has not been online since the
+move still plays its saved copy. The icon on the home screen stays the old one: the person installs the new box and removes the old icon. A song's
+`#seed` goes along, because a browser keeps the fragment over a redirect.

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Deep forever</title>
+<meta name="description" content="A brass and navy anglerfish that plays endless deep house. The music is made on your device.">
+<link rel="canonical" href="https://beatscript.app/boxes/deep/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BeatScript">
+<meta property="og:url" content="https://beatscript.app/boxes/deep/">
+<meta property="og:title" content="Deep forever">
+<meta property="og:description" content="A brass and navy anglerfish that plays endless deep house. The music is made on your device.">
+<meta property="og:image" content="https://beatscript.app/boxes/deep/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A navy and plum music box shaped like an anglerfish: two brass portholes for eyes, a grin of glowing teeth and a small amber lamp on a stalk.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Deep forever">
+<meta name="twitter:description" content="A brass and navy anglerfish that plays endless deep house. The music is made on your device.">
+<meta name="twitter:image" content="https://beatscript.app/boxes/deep/og.png">
+<meta name="twitter:image:alt" content="A navy and plum music box shaped like an anglerfish: two brass portholes for eyes, a grin of glowing teeth and a small amber lamp on a stalk.">
+<meta name="theme-color" content="#1b4354">
+<link rel="manifest" href="/boxes/deep/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/boxes/deep/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/boxes/deep/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Deep">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="/boxes/deep/box.css">
+<link rel="stylesheet" href="/boxes/shell/shell.css">
+</head>
+<body>
+<div class="water" aria-hidden="true"></div>
+<svg id="box" viewBox="0 0 680 560" role="group" aria-label="Deep house machine">
+ <defs>
+  <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4357b8"/><stop offset=".5" stop-color="#2b3a86"/><stop offset="1" stop-color="#1a2458"/></linearGradient>
+  <linearGradient id="jaw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a3d80"/><stop offset="1" stop-color="#43204f"/></linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8dc98"/><stop offset=".45" stop-color="#d9a441"/><stop offset="1" stop-color="#8d5c1d"/></linearGradient>
+  <radialGradient id="glass" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#2c4a7c"/><stop offset=".55" stop-color="#101c44"/><stop offset="1" stop-color="#070c22"/></radialGradient>
+  <radialGradient id="light"><stop offset="0" stop-color="#ffc15a" stop-opacity=".85"/><stop offset=".4" stop-color="#ffb547" stop-opacity=".35"/><stop offset="1" stop-color="#ffb547" stop-opacity="0"/></radialGradient>
+ </defs>
+ <!-- side fins, ribbed like a diving plane -->
+ <g id="fin"><path d="M92 226C52 196 18 204 4 232C22 240 26 252 14 272C30 278 34 292 24 314C48 322 74 316 96 296Z" fill="#5d2c66"/><path d="M88 240C62 226 40 224 18 232M88 260C64 254 44 258 24 272M90 282C70 284 52 292 34 308" fill="none" stroke="#d9a441" stroke-width="4.500" stroke-linecap="round"/></g>
+ <use href="#fin" transform="matrix(-1 0 0 1 680 0)"/>
+ <!-- the head: a riveted hull -->
+ <path d="M340 104C520 104 612 178 612 312C612 432 510 492 340 492C170 492 68 432 68 312C68 178 160 104 340 104Z" fill="#121a42"/>
+ <path d="M340 90C520 90 612 166 612 300C612 420 510 478 340 478C170 478 68 420 68 300C68 166 160 90 340 90Z" fill="url(#hull)"/>
+ <path d="M340 97C512 97 604 170 604 300" fill="none" stroke="#8fa2f0" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+ <path d="M340 97C168 97 76 170 76 300" fill="none" stroke="#8fa2f0" stroke-opacity=".8" stroke-width="4" stroke-linecap="round"/>
+ <path d="M340 92V176" stroke="#1a2458" stroke-width="5"/><g id="rivets" fill="#d9a441"></g>
+ <!-- the dark of the mouth, the heavy jaw under it, the teeth standing up out of the jaw -->
+ <path d="M76 330Q340 420 604 330L598 392Q340 500 82 392Z" fill="#0a0d24"/>
+ <path d="M58 366C44 490 146 552 340 552C534 552 636 490 622 366Q340 500 58 366Z" fill="#26112f"/>
+ <path d="M58 352C44 476 146 538 340 538C534 538 636 476 622 352Q340 488 58 352Z" fill="url(#jaw)"/>
+ <g id="leds"></g>
+ <path d="M58 352Q340 488 622 352" fill="none" stroke="url(#brass)" stroke-width="11" stroke-linecap="round"/>
+ <!-- knobs -->
+ <g class="k" id="depth" role="slider" tabindex="0" aria-label="Depth: from murky to open" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="haze" role="slider" tabindex="0" aria-label="Haze: echo and reverb" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="118" aria-valuemax="124"></g>
+ <g class="k" id="swing" role="slider" tabindex="0" aria-label="Swing: from straight to loose" aria-valuemin="0" aria-valuemax="100"></g>
+ <text x="282" y="334" font-size="20" text-anchor="end">depth</text><text x="398" y="334" font-size="20">haze</text>
+ <text x="218" y="498" font-size="18">pace</text><text x="462" y="498" font-size="18" text-anchor="end">swing</text>
+ <text x="340" y="502" font-size="27" font-weight="800" text-anchor="middle" letter-spacing="2" class="name">deep</text>
+ <!-- the hatch between the eyes is the button -->
+ <g id="btn" class="b" role="button" tabindex="0" aria-label="Start the music" data-next="New song. Hold to stay on these eight bars.">
+  <circle cx="340" cy="236" r="56" fill="transparent"/><circle cx="340" cy="242" r="47" fill="#121a42"/>
+  <circle id="ring" class="f" cx="340" cy="236" r="44" fill="#121a42" stroke-width="7"/>
+  <g id="cap"><circle cx="340" cy="236" r="36" fill="url(#brass)"/><circle cx="340" cy="236" r="25" fill="#e8843c"/><path d="M322 230a20 20 0 0 1 22-13" fill="none" stroke="#fff2d0" stroke-opacity=".8" stroke-width="5.500" stroke-linecap="round"/></g>
+ </g>
+ <!-- power: the lure -->
+ <g id="sw" class="b" role="switch" tabindex="0" aria-checked="false" aria-label="Power">
+  <rect x="424" y="2" width="112" height="108" fill="transparent"/>
+  <circle id="halo" cx="482" cy="62" r="96" fill="url(#light)" pointer-events="none"/>
+  <path d="M340 100C334 34 404 -4 462 26" fill="none" stroke="#6d4413" stroke-width="13" stroke-linecap="round"/><path d="M340 98C334 32 404 -6 462 24" fill="none" stroke="url(#brass)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M318 104a22 15 0 0 1 44 0z" fill="url(#brass)"/>
+  <circle class="f" cx="482" cy="64" r="27" fill="#121a42"/><circle id="bulb" cx="482" cy="64" r="23"/><path id="glint" d="M469 60a14 14 0 0 1 12-10" fill="none" stroke="#fff8e0" stroke-width="5" stroke-linecap="round"/>
+  <path d="M458 42Q482 14 506 42Q482 32 458 42Z" fill="url(#brass)" stroke="#6d4413" stroke-width="2"/>
+ </g>
+</svg>
+<p id="note" class="sh-note" role="status"></p>
+<p id="heard" class="sr" role="status"></p>
+<noscript><p class="sh-note">This box needs JavaScript: the music is made in your browser.</p></noscript>
+<button type="button" id="help" class="sh-help" aria-label="Help: how this box works" aria-haspopup="dialog">?</button>
+<dialog id="panel" class="sh-panel" aria-labelledby="panel-name">
+<button type="button" id="panel-x" aria-label="Close">×</button>
+<h2 id="panel-name">Deep forever</h2>
+<p id="now" class="now">Not playing.</p>
+<h3>Start</h3>
+<p>Press the hatch, the round door between the eyes. The music is made on your device.</p>
+<p>The lure, the light above the head, turns the box on and off.</p>
+<h3>New song, and hold to keep</h3>
+<p>Press the hatch again for a new song. Hold it to stay on the eight bars you hear, and hold it again to drift on.</p>
+<h3>Knobs</h3>
+<p>Drag up or down, or use the arrow keys.</p>
+<dl>
+<dt>depth</dt><dd>From murky to open.</dd>
+<dt>haze</dt><dd>The echo and the reverb.</dd>
+<dt>pace</dt><dd>The tempo, 118 to 124 beats a minute.</dd>
+<dt>swing</dt><dd>From straight to loose.</dd>
+</dl>
+<nav class="links" aria-label="Elsewhere"><a href="/boxes/">All the boxes</a><a href="/">BeatScript</a><a href="https://github.com/stackdump/beatscript/tree/main/site/web/boxes">Source</a></nav>
+<p class="small">Code MIT, artwork CC0.</p>
+</dialog>
+<script src="/boxes/shell/shell.js"></script>
+<script src="/boxes/deep/box.js"></script>
+</body>
+</html>

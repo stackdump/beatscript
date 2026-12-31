@@ -4961,7 +4961,7 @@ test('fit: the bar\'s tools that do not fit go to the menu, share before generat
   const ids = ['btn-generate', 'btn-share'];
   assert.deepEqual(dropOrder(ids), ['btn-share', 'btn-generate'], 'generate stays longest');
   // the menu's own tools never leave it, so they have no priority; fmt is not in the bar (the code editor has it)
-  for (const id of ['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-mcp', 'btn-phone', 'btn-beta', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-fmt', 'btn-compose']) assert.equal(TOOL_PRIORITY[id], undefined, id);
+  for (const id of ['btn-open', 'btn-export', 'btn-marks', 'btn-user', 'btn-mcp', 'btn-phone', 'btn-beta', 'lnk-docs', 'lnk-grammar', 'lnk-boxes', 'lnk-radio', 'btn-fmt', 'btn-compose']) assert.equal(TOOL_PRIORITY[id], undefined, id);
   assert.ok(ids.every((id) => TOOL_PRIORITY[id] > 0));
   // of equals, the one further right leaves first
   assert.deepEqual(dropOrder(['a', 'b', 'c'], { a: 1, b: 1, c: 2 }), ['b', 'a', 'c']);
@@ -4986,7 +4986,7 @@ test('toolbar: the bar is the examples, generate, share and the menu; the menu h
   const ids = (s) => [...s.matchAll(/<(?:button|a)\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids(bar), ['btn-generate', 'btn-share']);
   assert.ok(top.indexOf('id="examples"') < top.indexOf('id="tools"'), 'the examples picker first');
-  assert.deepEqual(ids(menu), ['btn-fmt-m', 'btn-open', 'btn-export', 'btn-audio', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-radio', 'btn-mcp']);
+  assert.deepEqual(ids(menu), ['btn-fmt-m', 'btn-open', 'btn-export', 'btn-audio', 'btn-marks', 'btn-user', 'btn-phone', 'btn-beta', 'lnk-start', 'lnk-docs', 'lnk-grammar', 'lnk-boxes', 'lnk-radio', 'btn-mcp']);
   assert.match(menu, /^id="tools-more">\s*<div class="tm-group tm-bar" id="tools-moved"><\/div>/, 'the bar\'s tools that do not fit go to the menu\'s top');
   assert.doesNotMatch(html, /btn-compose|>compose</);
   // the docs: Start here and the cheat sheet (the id stays #lnk-docs: deploy/live-checks.sh greps it)

@@ -313,7 +313,9 @@ class Radio {
   }
 
   href() {
-    return `${shareUrl(this.state)}${this.mock ? '&mock=1' : ''}`;
+    const url = shareUrl(this.state);
+    // the same page is the radio's box (/boxes/radio/): an address there stays there, inside the installed app
+    return `${location.pathname.startsWith('/boxes/radio') ? url.replace(/^\/radio/, '/boxes/radio/') : url}${this.mock ? '&mock=1' : ''}`;
   }
 
   // ---- what plays next (handoff-model's provider) -------------------------------------------------------------------------

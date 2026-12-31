@@ -509,6 +509,10 @@ impl Static {
         if p == "/" || p == "/p" {
             p = "/index.html".into();
         }
+        // the radio is one page at two addresses: /radio, and its box on the shelf (site/BOXES.md)
+        if p == "/boxes/radio" {
+            p = "/radio".into();
+        }
         // (the speech model's files are never the static site's, however the path is written: main.rs `handle_speech` decides)
         if p.split('/').any(|s| s.starts_with('.')) || p == "/speech" || p.starts_with("/speech/") {
             return not_found();
@@ -695,6 +699,32 @@ mod tests {
     fn clean_is_go_path_clean() {
         for (a, b) in [("/", "/"), ("//a//b/", "/a/b"), ("/a/../../b", "/b"), ("/a/./b/.", "/a/b"), ("/..", "/"), ("/p/", "/p")] {
             assert_eq!(clean(a), b, "{a}");
+        }
+    }
+
+    /// The music boxes (site/BOXES.md): the address without the slash goes to the one with it, query kept, and the radio is one
+    /// page at two addresses while its box's own files stay in their folder.
+    #[test]
+    fn the_boxes_have_a_slash_and_the_radio_two_addresses() {
+        let to = |path: &str, q: Option<&str>| crate::mux_redirect(&Method::GET, path, q).map(|r| (r.status().as_u16(), r.headers()[header::LOCATION].to_str().unwrap().to_string()));
+        assert_eq!(to("/boxes", None), Some((307, "/boxes/".into())));
+        assert_eq!(to("/boxes/acid", None), Some((307, "/boxes/acid/".into())));
+        assert_eq!(to("/boxes/radio", Some("s=abc&n=7")), Some((307, "/boxes/radio/?s=abc&n=7".into())));
+        for p in ["/boxes/", "/boxes/acid/", "/boxes/boxes.json", "/boxes/sw.js", "/boxes/acid/box.js", "/radio", "/radio/"] {
+            assert_eq!(to(p, None), None, "{p}");
+        }
+        let dir = tempfile::tempdir().unwrap();
+        for (f, text) in [("radio/index.html", "the radio"), ("boxes/radio/sw.js", "its worker"), ("boxes/acid/index.html", "acid")] {
+            let at = dir.path().join(f);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        }
+        let st = Static::new(Some(dir.path().to_path_buf()), "https://beatscript.app", false);
+        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        for (path, want) in [("/radio", "the radio"), ("/radio/", "the radio"), ("/boxes/radio/", "the radio"), ("/boxes/radio/sw.js", "its worker"), ("/boxes/acid/", "acid")] {
+            let r = st.serve_full(&Method::GET, path, Some("n=7"), &HeaderMap::new(), None);
+            assert_eq!(r.status().as_u16(), 200, "{path}");
+            assert_eq!(rt.block_on(axum::body::to_bytes(r.into_body(), 1 << 20)).unwrap(), want.as_bytes(), "{path}");
         }
     }
 
