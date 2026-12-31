@@ -540,7 +540,7 @@ fn chord_arg(ctx: &mut Ctx, a: &Arg) -> Option<ChordArg> {
                     // a numeral that does not read says why, in numeral terms; any other word is not a chord
                     let d = crate::scale::roman_error(w, e).unwrap_or_else(|| {
                         Diagnostic::error(w.span, format!("`{}` is not a chord", w.text))
-                            .expected(&["a chord like am7, c, cmaj7, g7 or f#m7b5", "a Roman numeral like V7 or bVII (read in the key)"])
+                            .expected(&["a chord like am7, c, cmaj7, d13 or f#m7b5", "a Roman numeral like V7 or bVII (read in the key)"])
                             .found(format!("`{}`", w.text))
                     });
                     ctx.err(d);
@@ -556,6 +556,8 @@ fn chord_arg(ctx: &mut Ctx, a: &Arg) -> Option<ChordArg> {
 }
 
 pub const GENERATORS: [&str; 7] = ["e", "euclid", "markov", "arp", "chord", "against", "jam"];
+/// The calls whose words are chords.
+pub const CHORD_CALLS: [&str; 2] = ["arp", "chord"];
 /// The most rings an `against(...)` stacks, and the most hits a ring given as a count has.
 pub const AGAINST_RINGS: usize = 8;
 pub const AGAINST_HITS: i64 = 64;

@@ -134,7 +134,7 @@ else the program's, else C).
   into a `harmony $in` part. A progression a port takes as bare numerals is read by the part, as before.
 * A numeral that does not read is said in numeral terms, at its line and column (`arp(VIII, up, 8)`: "`VIII` is not a numeral: a scale has seven
   degrees"; `chord(Imaj)`: did you mean `Imaj7`; `chord(I/7)`: "`I` has no seventh to put in the bass"). Any other word: "`foo` is not a
-  chord", expected "a chord like am7, c, cmaj7, g7 or f#m7b5" or "a Roman numeral like V7 or bVII (read in the key)".
+  chord", expected "a chord like am7, c, cmaj7, d13 or f#m7b5" or "a Roman numeral like V7 or bVII (read in the key)".
 
 The generators print numerals: `generate` writes `let chords = <i VI III VII>` and `arp(VI, up, 8)` (and the pad `voice-lead=on`), and `genre_template`
 writes the chords, the bass (`i ~ ~ ~ i ...`), the arp (`i*4`) and the tune (`i/5 ... i/3 ... i`) as numerals, so one `key` line moves a

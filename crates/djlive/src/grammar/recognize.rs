@@ -42,7 +42,7 @@ pub const CLASSES: &[(&str, &str)] = &[
     ("NOTE", "a note: a letter a to g, a sharp `#` or flat `b`, an octave: `c3`, `f#2`, `bb4`, `a`"),
     ("PITCH", "a note with its octave: `c4`, `f#2`"),
     ("KEY", "a key: a tonic and `m`, or a tonic, `:` and a mode, written as one word: `am`, `c`, `f#m`, `d:dorian`"),
-    ("CHORD", "a chord symbol: a tonic and a quality, one word: `am7`, `cmaj7`, `g7`, `dsus4`, `f#m7b5`"),
+    ("CHORD", "a chord symbol: a tonic and a quality, one word: `am7`, `cmaj7`, `g7`, `dsus4`, `f#m7b5`, `c69`, `d13`, `cmaj9#11`"),
     ("ROMAN", "a Roman numeral of the key, one word: `i`, `VI`, `ii°`, `V7`, `bVII`, `#iv`"),
     ("SDEG", "a written degree inside deg( ): `b3`, `#4`"),
     ("UNIT", "a unit glued to the number before it: `db`, `ms`, `s`, `m`, `h`, `hz`"),

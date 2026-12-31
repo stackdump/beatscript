@@ -166,7 +166,7 @@ pub fn reserved(name: &str) -> Option<String> {
     if words.iter().any(|w| w.contains(&name)) || sugar_noun(name).is_some() {
         return Some(format!("`{name}` is a word of the language"));
     }
-    if crate::music::parse_note(name).is_some() || crate::music::Chord::parse(name).is_some() || crate::music::Key::parse(name).is_some() {
+    if crate::music::parse_note(name).is_some() || crate::music::Chord::plain(name).is_some() || crate::music::Key::parse(name).is_some() {
         return Some(format!("`{name}` reads as a note, chord or key"));
     }
     // (`jam` came later than the programs that had a let of that name: it is a generator only before a `(`)

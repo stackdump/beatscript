@@ -629,8 +629,23 @@ hihat x*8?              a bare ? is ?0.5
 | `arp(chord, mode, n)` | the chord's notes one at a time over `n` steps (default 8) in `up`, `down` or `updown`. Either takes `shift=n`: its notes `n` key degrees up (-21..21; `up n` writes it). |
 | `arp(chord, mode[, n], on=RING)` | a note a hit of the ring `RING` (`on=e(3,8)`): notes and rhythm come round at their own lengths. |
 | `against(p, q, ...)` | rings over one slot, a count of hits or a pattern each, played where they fall: `against(3, 4)`. |
-| `chord(chord)` / `chord(chord, octave)` | the chord's notes together. A chord is a symbol (`am7`) or a numeral (`V7`). |
+| `chord(chord)` / `chord(chord, octave)` | the chord's notes together. A chord is a symbol (`am7`, `c69`, `d13`, `cmaj9#11`) or a numeral (`V7`). |
 | `choose [a b c] weights 3 1 1 [seed=4]` | one option a bar, picked by a hash, by weight (not a call: it has its own words, "Seeded chance"). |
+
+**Chord names.** A symbol is a root and one of these, written as one word:
+
+| kind | after the root |
+|---|---|
+| major | nothing or `maj`, `6`, `69`, `add9`, `maj7`, `maj9`, `maj7#11`, `maj9#11` |
+| minor | `m` or `min`, `m6`, `m69`, `madd9`, `m7`, `m9`, `m11`, `mmaj7`, `mmaj9` |
+| dominant | `7`, `9`, `13`, `7b5`, `7#5`, `7b9`, `7#9`, `7#11`, `7b13`, `9#11`, `13#11` |
+| suspended | `sus2`, `sus4`, `7sus4`, `9sus4`, `13sus4` |
+| diminished, augmented, bare | `dim`, `dim7`, `m7b5`, `m9b5`, `aug`, `5` |
+
+So `f#m7b5`, `bb13` (which prints as `a#13`) and `cmaj9#11`. The notes go up from the root in the order the name says them; a 13 leaves
+its eleventh out. The `#` of a `#11` is read inside `( )`, `[ ]` or a let's `< >`; anywhere else `#` still starts a comment. The names
+with a 6 and a 9, a 13, an 11, `add9`, an altered tone or a `maj9` came later than the rest: a `let` or a section may still be
+called `a13`.
 
 ### Parameters
 

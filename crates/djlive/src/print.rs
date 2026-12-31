@@ -663,7 +663,7 @@ pub(crate) fn term(t: &Term) -> String {
     let a = match &t.atom {
         Atom::Hit => "x".to_string(),
         Atom::Rest => "~".to_string(),
-        Atom::Note(w) => crate::scale::canonical_word(&w.text),
+        Atom::Note(w) => pattern_word(&w.text),
         Atom::Degree(d) => d.to_string(),
         Atom::Group(seqs) => format!("[{}]", seqs.iter().map(seq).collect::<Vec<_>>().join(", ")),
         Atom::Alt(ts) => format!("<{}>", ts.iter().map(term).collect::<Vec<_>>().join(" ")),
@@ -681,15 +681,28 @@ pub(crate) fn term(t: &Term) -> String {
     }
 }
 
+thread_local! {
+    /// Inside a call that takes chords ([`crate::pattern::CHORD_CALLS`]): a word there is spelled as a chord is, the richer ones too.
+    static CHORDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn pattern_word(w: &str) -> String {
+    let spelled = crate::scale::canonical_word(w);
+    if CHORDS.get() && spelled == w { crate::music::canonical_chord_word(w) } else { spelled }
+}
+
 pub(crate) fn call(c: &Call) -> String {
     let name = if c.name.text == "euclid" { "e" } else { c.name.text.as_str() };
-    format!("{}({})", name, c.args.iter().map(arg).collect::<Vec<_>>().join(", "))
+    let outer = CHORDS.replace(crate::pattern::CHORD_CALLS.contains(&name));
+    let s = format!("{}({})", name, c.args.iter().map(arg).collect::<Vec<_>>().join(", "));
+    CHORDS.set(outer);
+    s
 }
 
 fn arg(a: &Arg) -> String {
     match a {
         Arg::Num(n) => numn(n),
-        Arg::Word(w) => crate::scale::canonical_word(&w.text),
+        Arg::Word(w) => pattern_word(&w.text),
         Arg::Named(n, v) => format!("{}={}", n.text, arg(v)),
         Arg::Pat(sq) => seq(sq),
         Arg::Call(c) => call(c),
