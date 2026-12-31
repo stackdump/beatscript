@@ -15,14 +15,14 @@ const web = path.join(here, '..', 'web');
 const boxes = path.join(web, 'boxes');
 const read = (f) => fs.readFileSync(path.join(boxes, f), 'utf8');
 const list = JSON.parse(read('boxes.json'));
-const MADE = ['acid', 'tropical', 'deep', 'dnb']; // the boxes with an engine of their own
+const MADE = ['acid', 'tropical', 'deep', 'dnb', 'bossa']; // the boxes with an engine of their own
 const ALL = ['radio', ...MADE];
 /** The page of a box: the radio's is the radio's own page, at both addresses. */
 const page = (b) => (b === 'radio' ? fs.readFileSync(path.join(web, 'radio/index.html'), 'utf8') : read(`${b}/index.html`));
 const pngSize = (f) => { const b = fs.readFileSync(path.join(boxes, f)); assert.equal(b.toString('latin1', 1, 4), 'PNG', f); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
 const files = (d = boxes) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(d, e.name)) : [path.join(d, e.name)]));
 
-test('the shelf: five boxes from one data file, the radio first, each with its page and its card', () => {
+test('the shelf: six boxes from one data file, the radio first, each with its page and its card', () => {
   assert.deepEqual(list.map((b) => b.url), ALL.map((b) => `/boxes/${b}/`));
   for (const b of list) {
     assert.ok(b.name && b.description && /^#[0-9a-f]{6}$/.test(b.colour), b.name);
@@ -71,7 +71,7 @@ test('every file a page names is there, and is the box’s own or the shell’s'
   for (const m of page('radio').matchAll(/<(?:script|link|img)\b[^>]*\b(?:src|href)="(\/[^"]*\.[a-z]+)"/g)) assert.ok(fs.existsSync(path.join(web, m[1])), m[1]);
 });
 
-test('the help panel is the same on all five: one button, its label, the start button’s, and the links', () => {
+test('the help panel is the same on all six: one button, its label, the start button’s, and the links', () => {
   for (const b of ALL) {
     const html = page(b);
     for (const s of ['id="help" class="sh-help" aria-label="Help: how this box works" aria-haspopup="dialog">?</button>', '<dialog id="panel" class="sh-panel" aria-labelledby="panel-name">', 'id="panel-x" aria-label="Close"', '<a href="/boxes/">All the boxes</a>', '<script src="/boxes/shell/shell.js"></script>', 'href="/boxes/shell/shell.css"', '<p id="note" class="sh-note" role="status">']) assert.equal(html.split(s).length, 2, `${b}: ${s}`);
@@ -88,7 +88,7 @@ test('the service workers: up to date, one scope each, and nothing outside it an
     const on = {};
     const deleted = [];
     const self = { location: new URL(`https://beatscript.app${at}sw.js`), addEventListener: (t, f) => { on[t] = f; }, skipWaiting() {}, clients: { claim: async () => {} } };
-    const caches = { keys: async () => ['beatscript-shell-abc', 'beatscript-public-data', 'box-acid-0', 'box-deep-0', 'box-dnb-0', 'box-radio-0', 'box-shelf-0', 'box-tropical-0'], delete: async (k) => { deleted.push(k); }, open: async () => ({ match: async () => undefined, put: async () => {} }) };
+    const caches = { keys: async () => ['beatscript-shell-abc', 'beatscript-public-data', 'box-acid-0', 'box-bossa-0', 'box-deep-0', 'box-dnb-0', 'box-radio-0', 'box-shelf-0', 'box-tropical-0'], delete: async (k) => { deleted.push(k); }, open: async () => ({ match: async () => undefined, put: async () => {} }) };
     const ctx = vm.createContext({ self, caches, URL, Promise, fetch: async () => { throw new Error('no network'); }, importScripts: () => {} });
     vm.runInContext(`${read(`${at.slice('/boxes/'.length)}sw.js`)}\n${read('shell/worker.js')}`, ctx);
     let done; on.activate({ waitUntil: (p) => { done = p; } }); await done;

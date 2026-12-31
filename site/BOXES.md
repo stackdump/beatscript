@@ -1,7 +1,7 @@
 # The music boxes
 
-`https://beatscript.app/boxes/` is a shelf of five music boxes. Each is a small instrument with a face: one button, a few knobs, and music that
-does not end. Four play one genre each with an engine of their own; the fifth is the radio.
+`https://beatscript.app/boxes/` is a shelf of six music boxes. Each is a small instrument with a face: one button, a few knobs, and music that
+does not end. Five play one genre each with an engine of their own; the sixth is the radio.
 
 | Address | What it is | Where |
 |---|---|---|
@@ -11,20 +11,22 @@ does not end. Four play one genre each with an engine of their own; the fifth is
 | `/boxes/tropical/` | tropical house | `web/boxes/tropical/` |
 | `/boxes/deep/` | deep house | `web/boxes/deep/` |
 | `/boxes/dnb/` | drum and bass | `web/boxes/dnb/` |
+| `/boxes/bossa/` | bossa nova | `web/boxes/bossa/` |
 
 The address without the last slash answers 307 to the one with it, query kept (`mux_redirect`, `crates/beatscript-serve/src/main.rs`): the folder
 is the scope of the box's app and of its service worker, and the address without the slash is outside it.
 
-The code is MIT, the artwork (the drawings, icons and cards) CC0. The four boxes do not read or write BeatScript programs; each song is a seed,
+The code is MIT, the artwork (the drawings, icons and cards) CC0. The five boxes do not read or write BeatScript programs; each song is a seed,
 in the address after `#`.
 
 ## The parts
 
-- **`shell/`** is what all five share: `shell.js` and `shell.css` (the **?** button and its panel, the line that speaks up, the start button's
+- **`shell/`** is what all six share: `shell.js` and `shell.css` (the **?** button and its panel, the line that speaks up, the start button's
   pulse and labels; acid's button is a tongue with a wiggle of its own) and `worker.js` (what every service worker does). The colours are the box's own, as `--sh-*` variables. How a box keeps
   playing in the background is not shared: it stays in each box.
 - **A box** is `index.html`, `box.css`, `box.js`, `clock.js`, `sw.js`, `manifest.webmanifest`, its icons and `og.png`. `clock.js` is the same file
-  four times: a browser matches a worker's script to a service worker by the script's own address, so a shared one would be missing with no network.
+  in each of the five: a browser matches a worker's script to a service worker by the script's own address, so a shared one would be missing with no network.
+  Bossa's `box.js` is the face and the clock only: its music is `score.js` (data and rules, no sound code) and its instruments are `sound.js`.
 - **The policy** (`script-src 'self'`, `style-src 'self'`, `worker-src 'self'`) is the site's and is not loosened: no inline script or style. Styles
   set from a script go through the CSSOM, which it allows.
 - Nothing here is in the editor's precache (`SHELL_DIRS` in `site.rs`), and the editor and the home page load none of it.
@@ -44,7 +46,7 @@ The player under it is as it was.
 
 Each has a manifest with its own `id`, `start_url` and `scope`, all the folder. The site's own app is `/`, whose scope holds these; the most
 specific scope wins, so a box's page belongs to the box's worker, and `/sw.js` passes on everything asked for by a page that is not the editor.
-A box's worker answers only for its page and the files it lists, network first, and touches only caches that start with `box-<name>-`. The four
+A box's worker answers only for its page and the files it lists, network first, and touches only caches that start with `box-<name>-`. The five
 boxes and the shelf work with no network after one visit. The radio does not: its stations and code come from the site, so its worker keeps one
 page that says so.
 

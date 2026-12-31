@@ -24,8 +24,8 @@
 - Renders are `r10`: every cached render is made again when it is next asked for.
 
 ### Music boxes (2026-12-31)
-- **`/boxes/` is a shelf of five music boxes**: the radio, and Acid, Tropical, Deep and DNB, each a small instrument that plays one genre
-  without end, made in the browser. Each can be installed as an app of its own; the four play with no network once opened.
+- **`/boxes/` is a shelf of six music boxes**: the radio, and Acid, Tropical, Deep, DNB and Bossa, each a small instrument that plays one genre
+  without end, made in the browser. Each can be installed as an app of its own; the five play with no network once opened.
 - **The radio is a box too**, at `/boxes/radio/`: an owl whose eyes are the genre and the tempo and whose beak starts it and goes to the next
   track, above the player it always had. `/radio` is the same page, and every link to it works as before.
 - A **?** on each box says how to start it and what its knobs do. `site/BOXES.md`.

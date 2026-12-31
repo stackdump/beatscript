@@ -2,7 +2,7 @@
 //
 //   node site/test/boxes-browser.mjs [part ...] [--base <url>] [--only desk|phone] [--shots <dir>]
 //
-// Parts, each a Chrome of its own (default: all): shelf, acid, tropical, deep, dnb, radio, links (old /radio links), offline.
+// Parts, each a Chrome of its own (default: all): shelf, acid, tropical, deep, dnb, bossa, radio, links (old /radio links), offline.
 // --base tests a server that is already up (beatscript-serve on localhost: a service worker needs a secure context); without it
 // the parts share a mock-server.mjs, and offline has one of its own, which it stops. CHROME as in cdp.mjs; on a machine with no
 // sound card BEATSCRIPT_CHROME_ARGS="--disable-audio-output". What a box sounds like is not tested, only that it does sound.
@@ -16,7 +16,7 @@ const opt = (k) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? nu
 const BASE = opt('base');
 const SHOTS = opt('shots');
 const ONLY = opt('only');
-const MADE = ['acid', 'tropical', 'deep', 'dnb'];
+const MADE = ['acid', 'tropical', 'deep', 'dnb', 'bossa'];
 const PARTS = ['shelf', ...MADE, 'radio', 'links', 'offline'];
 const named = process.argv.slice(2).filter((a) => PARTS.includes(a));
 const PHONE = [390, 844], DESK = [1280, 800];
@@ -156,9 +156,9 @@ async function shelf(base) {
   for (const [kind, size] of KINDS) {
     const name = `shelf ${kind}`, page = await open(`${base}/boxes`, size);
     try {
-      await page.waitFor("document.querySelectorAll('#shelf .has-pic').length===5"); await sleep(500);
+      await page.waitFor("document.querySelectorAll('#shelf .has-pic').length===6"); await sleep(500);
       check(`${name}: /boxes goes to /boxes/`, (await page.eval('location.pathname')) === '/boxes/');
-      check(`${name}: five boxes, in order, each a link with its picture`, (await page.eval("[...document.querySelectorAll('#shelf a')].map((a)=>a.getAttribute('href')).join()")) === '/boxes/radio/,/boxes/acid/,/boxes/tropical/,/boxes/deep/,/boxes/dnb/');
+      check(`${name}: six boxes, in order, each a link with its picture`, (await page.eval("[...document.querySelectorAll('#shelf a')].map((a)=>a.getAttribute('href')).join()")) === '/boxes/radio/,/boxes/acid/,/boxes/tropical/,/boxes/deep/,/boxes/dnb/,/boxes/bossa/');
       check(`${name}: nothing wider than the page`, await page.eval('document.documentElement.scrollWidth<=innerWidth+1'));
       await shot(page, name.replace(' ', '-'));
       const strays = page.asked.filter((u) => !u.startsWith(`${base}/boxes`));
@@ -255,11 +255,11 @@ async function offline(base, server) {
     const keys = await page.eval('caches.keys()', true);
     check('offline: one cache each', ['shelf', ...MADE, 'radio'].every((b) => keys.filter((k) => k.startsWith(`box-${b}-`)).length === 1), keys);
     const scopes = await page.eval('navigator.serviceWorker.getRegistrations().then((l)=>l.map((r)=>new URL(r.scope).pathname).sort())', true);
-    check('offline: one worker for each scope, and the site’s own', scopes.join() === ['/', '/boxes/', ...['acid', 'deep', 'dnb', 'radio', 'tropical'].map((b) => `/boxes/${b}/`)].join(), scopes);
+    check('offline: one worker for each scope, and the site’s own', scopes.join() === ['/', '/boxes/', ...['acid', 'bossa', 'deep', 'dnb', 'radio', 'tropical'].map((b) => `/boxes/${b}/`)].join(), scopes);
     if (!server) return;
     server.kill(); await sleep(300);
     await page.goto(`${base}/boxes/`); await sleep(800);
-    check('offline: the shelf stands, with its five pictures', (await page.eval("document.querySelectorAll('#shelf .has-pic').length")) === 5);
+    check('offline: the shelf stands, with its six pictures', (await page.eval("document.querySelectorAll('#shelf .has-pic').length")) === 6);
     for (const b of MADE) {
       await page.goto(`${base}/boxes/${b}/`); await sleep(500);
       await press(page, '#btn'); await sleep(200); await page.eval(record('bus', 'ctx')); await sleep(1800);

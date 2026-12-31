@@ -22,9 +22,9 @@
 #panel-x{position:absolute;top:12px;right:12px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--sh-line);color:inherit;font:700 24px/1 system-ui,sans-serif;cursor:pointer}
 .sh-note{position:relative;margin:0;min-height:1.5em;max-width:34em;text-align:center;text-wrap:balance}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-/* the start button breathes until the first start, so that a newcomer sees where to press */
+/* the start button breathes until the first start, so that a newcomer sees where to press; between breaths it rests, and so does the phone */
 #btn{transform-box:fill-box;transform-origin:center}
-body:not(.started) #btn{animation:sh-pulse 2.2s ease-in-out infinite}
+body:not(.started) #btn{animation:sh-pulse 4.5s ease-in-out infinite}
 body:not(.started) #btn.down{animation:none}
-@keyframes sh-pulse{0%,100%{transform:none}50%{transform:scale(1.09)}}
+@keyframes sh-pulse{0%,34%,100%{transform:none}17%{transform:scale(1.09)}}
 @media(prefers-reduced-motion:reduce){body:not(.started) #btn{animation:none}}
