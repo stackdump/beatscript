@@ -36,5 +36,6 @@ svg{width:min(100vw - var(--l) - var(--r),(var(--vh) - var(--t) - var(--b) - 90p
 body:not(.started) #box #btn{animation:none}
 #help:focus-visible{outline-color:#8ff0ff}
 #sw rect.t{transition:transform .12s}.live #sw rect.t{transform:translateX(26px)}
+@media(prefers-reduced-motion:reduce){#sw rect.t{transition:none}}
 text{font-family:inherit;fill:#1b1a17}
 code{font:600 1em ui-monospace,Menlo,monospace;user-select:text;-webkit-user-select:text}
