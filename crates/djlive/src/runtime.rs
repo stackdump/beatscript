@@ -14,6 +14,7 @@
 //! - a deck's new net starts where the old one was in its alternation.
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use djengine::json::{JsonObject, JsonValue};
 
@@ -404,10 +405,12 @@ struct Running {
     /// evaluated in (the bar `clock0` calls bar 1); when nothing played it is bar 0, the same bar. (The offline render starts the music
     /// on its bar 0.)
     first: i64,
-    /// The program's net CIDs, as `Compiled::net_cids` has them (kept: the status says them and hashing a net costs a millisecond).
-    nets: BTreeMap<String, String>,
-    /// The nets' keys, by section (one entry for a song with no timeline).
-    keys: Vec<BTreeMap<Deck, String>>,
+    /// The program's net CIDs, as `Compiled::net_cids` has them (kept: the status says them and hashing a net costs a millisecond; a
+    /// turned knob or a new lap has them worked out when somebody asks).
+    nets: OnceLock<BTreeMap<String, String>>,
+    /// The nets' keys, by section (one entry for a song with no timeline), each worked out when its section is first loaded (a key is a
+    /// hash of the whole net).
+    keys: Vec<Option<BTreeMap<Deck, String>>>,
     pending: Vec<PendingSound>,
     /// Decks the next stretch has no net for: they play out the bar they are on and stop on the bar line (deck, bar).
     stops: Vec<(Deck, i64)>,
@@ -486,20 +489,17 @@ fn lfo_until(e: &Effect) -> Option<Option<u32>> {
     }
 }
 
-fn keys_of(c: &Compiled) -> Vec<BTreeMap<Deck, String>> {
-    if c.arranged {
-        c.segments.iter().map(|s| s.decks.iter().map(|(d, ir)| (*d, ir.load_key())).collect()).collect()
-    } else {
-        vec![c.decks.iter().map(|(d, ir)| (*d, ir.load_key())).collect()]
-    }
+fn keys_of(c: &Compiled) -> Vec<Option<BTreeMap<Deck, String>>> {
+    vec![None; if c.arranged { c.segments.len() } else { 1 }]
 }
 
 struct Staged {
     compiled: Compiled,
-    plan: Plan,
+    /// What changes (None: a turned knob or a new lap, whose difference is worked out when somebody asks).
+    plan: Option<Plan>,
     /// The program's net CIDs (deck, section → CID), worked out once, when it was evaluated: hashing every net again on each look at the
-    /// status was R-07's cost.
-    nets: BTreeMap<String, String>,
+    /// status was R-07's cost. Empty until asked for when a knob or a lap made the program: nobody waits for them.
+    nets: OnceLock<BTreeMap<String, String>>,
     /// A scene to start in (a pad hit after the song ended): the program is the one as written, and it begins as the scene.
     scene: Option<String>,
 }
@@ -681,7 +681,7 @@ impl Live {
     pub fn turn<H: LiveHost>(&mut self, host: &mut H, to: &[(&str, f64)], env: &Env) -> Result<Eval, String> {
         let Some(base) = self.latest_text() else { return Err("nothing plays".into()) };
         let text = crate::knobs::turn(base, to)?;
-        let ev = self.eval_with(&text, env);
+        let ev = self.stage(&text, env, false);
         if !ev.ok {
             return Err(ev.diagnostics.iter().find(|d| d.is_error()).map_or_else(|| "it does not read".into(), |d| d.message.clone()));
         }
@@ -756,8 +756,7 @@ impl Live {
         }
         let Some((_, comp)) = self.lap.take() else { return };
         self.lapped = Some(ends);
-        let plan = self.plan_for(&comp);
-        self.staged = Some(Staged { nets: comp.net_cids(), compiled: *comp, plan, scene: None });
+        self.staged = Some(Staged { nets: OnceLock::new(), compiled: *comp, plan: None, scene: None });
     }
 
     /// Check without staging.
@@ -798,6 +797,11 @@ impl Live {
     }
 
     pub fn eval_with(&mut self, text: &str, env: &Env) -> Eval {
+        self.stage(text, env, true)
+    }
+
+    /// `cids`: the answer names the nets (hashing each is most of an evaluation's time, and a turned knob does not wait for it).
+    fn stage(&mut self, text: &str, env: &Env, cids: bool) -> Eval {
         let c = check_with(text, env);
         self.errors = c.diagnostics.clone();
         self.error_text = Some(text.to_string());
@@ -806,16 +810,16 @@ impl Live {
             self.word(format!("not applied: {n} error{}; the last good program plays on", if n == 1 { "" } else { "s" }));
             return Eval { ok: false, diagnostics: c.diagnostics, cid: None, canonical: None, nets: BTreeMap::new(), plan: None, lands: None, unchanged: false, lineage: Vec::new(), evolve: Vec::new(), mix: Vec::new(), length: None, set: None };
         };
-        let plan = self.plan_for(&comp);
+        let plan = cids.then(|| self.plan_for(&comp));
         let unchanged = self.running.as_ref().is_some_and(|r| r.compiled.cid == comp.cid);
         let lands = self.lands_now();
         let ev = Eval {
             ok: true,
             diagnostics: c.diagnostics,
             cid: Some(comp.cid.clone()),
-            nets: comp.net_cids(),
+            nets: if cids { comp.net_cids() } else { BTreeMap::new() },
             canonical: Some(comp.text.clone()),
-            plan: Some(plan.clone()),
+            plan: plan.clone(),
             lands,
             unchanged: unchanged && self.staged.is_none(),
             lineage: comp.lineage.clone(),
@@ -837,7 +841,7 @@ impl Live {
             Some(l) => format!("lands on bar {l}"),
             None => "starts at once".into(),
         }));
-        self.staged = Some(Staged { compiled: comp, plan, nets: ev.nets.clone(), scene: None });
+        self.staged = Some(Staged { compiled: comp, plan, nets: if cids { OnceLock::from(ev.nets.clone()) } else { OnceLock::new() }, scene: None });
         ev
     }
 
@@ -1521,7 +1525,7 @@ impl Live {
             items: Vec::new(),
             origin: land,
             first: land,
-            nets: BTreeMap::new(),
+            nets: OnceLock::new(),
             keys: Vec::new(),
             pending: Vec::new(),
             stops: Vec::new(),
@@ -1547,7 +1551,7 @@ impl Live {
         let (new, nets) = match want.as_deref().and_then(|n| written.launches.scene(n)) {
             Some(sc) => {
                 let sc = sc.clone();
-                let nets = sc.net_cids();
+                let nets = OnceLock::from(sc.net_cids());
                 run.base = Some(written);
                 run.scene = want.clone();
                 (sc, nets)
@@ -1649,7 +1653,7 @@ impl Live {
         }
         run.items = items;
         self.turned.clear();
-        let lines = st.plan.lines();
+        let lines = st.plan.map(|p| p.lines()).unwrap_or_default();
         self.word(if lines.is_empty() { format!("applied {}", short(&run.compiled.cid)) } else { format!("applied {}: {}", short(&run.compiled.cid), lines.join("; ")) });
         self.running = Some(run);
         if !clock {
@@ -1690,7 +1694,10 @@ impl Live {
         } else {
             (0, &run.compiled.decks, 0, false)
         };
-        let keys = run.keys.get(idx).cloned().unwrap_or_default();
+        if let Some(k) = run.keys.get_mut(idx).filter(|k| k.is_none()) {
+            *k = Some(decks.iter().map(|(d, ir)| (*d, ir.load_key())).collect());
+        }
+        let keys = run.keys.get(idx).cloned().flatten().unwrap_or_default();
         // the section's first bar: what it loads plays from its own start, even when it is the net that plays now (the section
         // again, by `loop` or a second mention in `arrange`: else that net runs on, and a pattern whose cycle does not divide the
         // section is heard mid-cycle where the section begins). Once for that bar line: this runs on every pass of the bar before.
@@ -1813,11 +1820,11 @@ impl Live {
             self.finished = Some(f);
             return;
         };
-        let (plan, nets) = (diff(None, sc), sc.net_cids());
+        let (plan, nets) = (diff(None, sc), OnceLock::from(sc.net_cids()));
         self.ended = None;
         self.perf.log_launch(self.line, scene);
         self.word(format!("{scene}: the song had ended, the scene starts"));
-        self.staged = Some(Staged { compiled: f, plan, nets, scene: Some(scene.to_string()) });
+        self.staged = Some(Staged { compiled: f, plan: Some(plan), nets, scene: Some(scene.to_string()) });
     }
 
     /// Decide the scene that lands on the bar line `target`, if one is queued for it (or the replay's log has it): its first nets are
@@ -1883,7 +1890,7 @@ impl Live {
         run.scene = Some(ln.scene.clone());
         run.origin = l;
         run.keys = keys_of(&run.compiled);
-        run.nets = run.compiled.net_cids();
+        run.nets = OnceLock::from(run.compiled.net_cids());
         run.items = run
             .compiled
             .controls
@@ -2100,7 +2107,7 @@ impl Live {
         if let Some(r) = &self.running {
             o.set("cid", JsonValue::str(r.compiled.cid.clone()));
             o.set("text", JsonValue::str(r.compiled.text.clone()));
-            o.set("nets", JsonValue::Object(JsonObject::from_pairs(r.nets.iter().map(|(k, v)| (k.clone(), JsonValue::str(v.clone()))).collect::<Vec<_>>())));
+            o.set("nets", JsonValue::Object(JsonObject::from_pairs(r.nets.get_or_init(|| r.compiled.net_cids()).iter().map(|(k, v)| (k.clone(), JsonValue::str(v.clone()))).collect::<Vec<_>>())));
             let controls = r
                 .items
                 .iter()
@@ -2134,7 +2141,7 @@ impl Live {
                 JsonValue::Object(JsonObject::from_pairs([
                     ("cid", JsonValue::str(s.compiled.cid.clone())),
                     ("lands", self.lands_now().map_or(JsonValue::Null, JsonValue::int)),
-                    ("changes", JsonValue::Array(s.plan.lines().into_iter().map(JsonValue::str).collect())),
+                    ("changes", JsonValue::Array(s.plan.clone().unwrap_or_else(|| self.plan_for(&s.compiled)).lines().into_iter().map(JsonValue::str).collect())),
                 ])),
             );
         }

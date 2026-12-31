@@ -233,20 +233,19 @@ impl Run {
 
     /// Turn knobs the program declares (`knob cutoff = 460 in 90..3400`): `{"cutoff": 900}`. It is an edit of those numbers, staged
     /// for the next bar as any edit is, and `commands` is what makes it heard at once, to be applied like a `service` pass's.
-    /// The answer is `eval`'s with `commands` added; an error (no such knob, nothing plays) is `ok: false` and `error`.
+    /// The answer is `{ok, cid, canonical, commands}`, the program as it is now; an error (no such knob, nothing plays) is `ok: false`
+    /// and `error`. (Not `eval`'s whole report: a hand on a knob asks for this many times a second.)
     pub fn turn(&mut self, to: &[(&str, f64)]) -> JsonValue {
         self.host.out.clear();
         let turned = self.live.turn(&mut self.host, to, &web_env().env());
         let commands = self.take_commands();
         match turned {
-            Ok(ev) => {
-                let text = ev.canonical.clone().unwrap_or_default();
-                let mut j = self.eval_answer(&ev, &text);
-                if let JsonValue::Object(o) = &mut j {
-                    o.set("commands", commands);
-                }
-                j
-            }
+            Ok(ev) => obj([
+                ("ok", true.into()),
+                ("cid", ev.cid.map_or(JsonValue::Null, Into::into)),
+                ("canonical", ev.canonical.map_or(JsonValue::Null, Into::into)),
+                ("commands", commands),
+            ]),
             Err(e) => obj([("ok", false.into()), ("error", e.into()), ("commands", commands)]),
         }
     }

@@ -1,5 +1,5 @@
-//! `jam(pool, density)` / `jam(pool, density, seed)` / `jam(pool, density, seed, bars)`: a line of sixteenths drawn from a
-//! few notes, that keeps changing the way a hand on a step sequencer changes it.
+//! `jam(pool, density)`, and after them a seed, `bars` and `from`: a line of sixteenths drawn from a few notes, that keeps
+//! changing the way a hand on a step sequencer changes it.
 //!
 //! * **The pool** is one bar of a pattern, read as a bag of notes: a note written twice is drawn twice as often
 //!   (`[1 1 1 3 4 5 7]`). Its first note is the line's home: the first step of every bar plays it, always.
@@ -9,6 +9,8 @@
 //! * **It mutates:** every [`MUTATE`] bars one to three of its steps are drawn again and the rest stay, and every
 //!   [`BLOCK`] bars it is a whole new line.
 //! * **The cycle** is `bars` bars (default [`BLOCK`], 1 to 64) and then comes round.
+//! * **The line has no end:** `from` is the bar of it the cycle starts at (default 0), so 64 bars from 64 go on where the first 64
+//!   stopped, and 4 bars from 20 are one phrase of it, kept.
 //!
 //! Every choice is an integer hash of (seed, line, step, redraw), so the same canonical text is the same notes and the same
 //! CID; the seed is the part's (its deck and text) when it is not written. `jam` is for tonal parts.
@@ -25,9 +27,11 @@ pub const BLOCK: i64 = 32;
 pub const MUTATE: i64 = 4;
 /// The most bars a `jam` may be written to take.
 pub const MAX_BARS: i64 = 64;
+/// The furthest bar a `jam` may start from.
+pub const MAX_FROM: i64 = 100_000_000;
 const STEPS: i64 = 16;
 
-const USAGE: &str = "jam([1 1 3 5 7], 0.7, 7) or jam([1 1 3 5 7], 0.7, 7, 64): the notes to draw from, the share of steps that play (0 to 1), a seed, the bars before it comes round (default 32)";
+const USAGE: &str = "jam([1 1 3 5 7], 0.7, 7) or jam([1 1 3 5 7], 0.7, 7, 64, 128): the notes to draw from, the share of steps that play (0 to 1), a seed, the bars before it comes round (default 32), the bar of the line it starts from (default 0)";
 
 /// The bars `jam(...)` comes round in on its own (its 4th argument, else [`BLOCK`]); a value out of range is said when the
 /// call is read.
@@ -54,7 +58,7 @@ fn unit(key: &[i64]) -> f64 {
     f64::from(hash32(key)) / (f64::from(u32::MAX) + 1.0)
 }
 
-/// The line in bar `bar` of the cycle, drawn from `n` notes.
+/// The line in its bar `bar`, drawn from `n` notes.
 fn line(seed: i64, density: f64, n: usize, bar: i64) -> Vec<Step> {
     let block = bar.div_euclid(BLOCK);
     let draw = |step: i64, redraw: i64| {
@@ -76,7 +80,7 @@ fn line(seed: i64, density: f64, n: usize, bar: i64) -> Vec<Step> {
 
 pub(crate) fn eval_jam(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
     let pos: Vec<&Arg> = c.args.iter().filter(|a| !matches!(a, Arg::Named(..))).collect();
-    if !pattern::arity(c, ctx, USAGE, 2, 4, pos.len()) {
+    if !pattern::arity(c, ctx, USAGE, 2, 5, pos.len()) {
         return Vec::new();
     }
     let Some(root) = ctx.hit_root else {
@@ -105,6 +109,13 @@ pub(crate) fn eval_jam(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
         },
         None => BLOCK,
     };
+    let from = match pos.get(4) {
+        Some(a) => match pattern::int_arg(ctx, a, "the bar it starts from", 0, MAX_FROM) {
+            Some(b) => b,
+            None => return Vec::new(),
+        },
+        None => 0,
+    };
     let mut pool = pattern::eval_seq(&pattern::pattern_arg(pos[0]), cycle, ctx);
     pool.sort_by(|a, b| a.at.total_cmp(&b.at));
     let notes: Vec<i32> = pool
@@ -120,7 +131,7 @@ pub(crate) fn eval_jam(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
         }
         return Vec::new();
     }
-    let steps = line(seed, density, notes.len(), cycle.rem_euclid(bars));
+    let steps = line(seed, density, notes.len(), from + cycle.rem_euclid(bars));
     let mut out = Vec::new();
     for (i, s) in steps.iter().enumerate().filter(|(_, s)| s.on) {
         out.push(Ev {

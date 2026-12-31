@@ -1342,12 +1342,14 @@ section drop 16 bars {
 }
 ```
 
-**`jam`**, in full: `jam(pool, density)`, `jam(pool, density, seed)` or `jam(pool, density, seed, bars)`. A line of sixteenths drawn
+**`jam`**, in full: `jam(pool, density)`, `jam(pool, density, seed)`, `jam(pool, density, seed, bars)` or `jam(pool, density, seed, bars, from)`. A line of sixteenths drawn
 from a few notes, that changes the way a hand on a step sequencer changes it. The **pool** is one bar of a pattern read as a bag
 of notes: one written twice is drawn twice as often (`[1 1 1 3 4 5 7]`), and its first note is the first step of every bar. Every
 other step plays with the chance `density` (0 to 1) and draws a note of the pool, one in five an octave up and about one in ten an
 octave down; three in ten are accented (`!`) and about one in four slides into the next step (`^`). Every 4 bars one to three
 steps are drawn again and the rest stay; every 32 bars it is a new line. It comes round after `bars` bars (1 to 64, default 32).
+`from` is the bar of the line the cycle starts at (0 when not written): the line has no end, so `64, 64` goes on where `64, 0` stopped
+and `4, 20` is one phrase of it, kept.
 Every choice is a hash of (seed, line, step, redraw); with no seed the part's is used. On a drum part it is an error. `jam` is a
 word of the language only before a `(`: a `let jam` is still a let.
 

@@ -565,6 +565,7 @@ fn classify(a: &Analysis, i: usize, reg: &dyn Registry) -> (Limit, String) {
             ("markov", 2) => Some("seed"),
             ("jam", 1) => Some("density"),
             ("jam", 2) => Some("seed"),
+            ("jam", 4) => Some("from"),
             ("maybe", 1) => Some("chance"),
             ("maybe" | "degrade" | "humanize" | "vary", 2) => Some("seed"),
             ("vary", 1) => Some("share"),

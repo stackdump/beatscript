@@ -54,6 +54,16 @@ fn a_new_line_after_thirty_two_bars_and_the_home_note_first() {
 }
 
 #[test]
+fn a_line_goes_on_from_any_bar_of_it() {
+    let whole = bars("bass jam([1 1 1 3 4 5 7], 0.74, 7, 64)");
+    assert_eq!(bars("bass jam([1 1 1 3 4 5 7], 0.74, 7, 32, 32)"), whole[32..]);
+    // one phrase of it, kept: its four bars are the same bar
+    let kept = bars("bass jam([1 1 1 3 4 5 7], 0.74, 7, 4, 20)");
+    assert!(kept.iter().all(|b| *b == whole[20]), "{kept:?}");
+    assert_ne!(bars("bass jam([1 1 1 3 4 5 7], 0.74, 7, 64, 64)"), whole, "the next 64 bars are others");
+}
+
+#[test]
 fn it_is_the_density_and_the_notes_it_was_given() {
     let mut hits = 0;
     let (mut accents, mut slides) = (0, 0);

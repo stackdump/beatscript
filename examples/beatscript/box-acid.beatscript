@@ -1,19 +1,22 @@
 #! beatscript 2
-# The acid box: two knobs, a song number, and no end.
+# The acid box: two knobs, a song number, and no end. keep: 0 wanders, N holds the line's Nth phrase of 4 bars.
 knob cutoff = 462 in 90..3420 exp
 knob res = 83 in 42..93
 knob song = 7 in 0..99999
 knob lap = 0 in 0..9999
+knob keep = 0 in 0..160000
 tempo 126 + song % 15
 key gm
 
 let hats = [[~ ~ open ~]*4, [x. x x x]*4]
 let roll = [~ [x. x. x. x.] [x. x. x x] [x x x! x!]]
 
-# the 303: a drawn line in one of four scales, on a saw two songs in three, else a square
+# the 303: an endless drawn line in one of four scales, on a saw two songs in three, else a square; or one phrase of it, kept
 def line(scale, notes) {
-  deck B: bass transpose(jam($notes, 0.74, song * 10000 + lap, 64), song % 9) oct=1 inst=acid-bass cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 != 2
-  deck B: bass transpose(jam($notes, 0.74, song * 10000 + lap, 64), song % 9) oct=1 inst=acid-square cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 == 2
+  deck B: bass transpose(jam($notes, 0.74, song, 64, lap * 64), song % 9) oct=1 inst=acid-bass cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 != 2 and keep == 0
+  deck B: bass transpose(jam($notes, 0.74, song, 64, lap * 64), song % 9) oct=1 inst=acid-square cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 == 2 and keep == 0
+  deck B: bass transpose(jam($notes, 0.74, song, 4, keep * 4 - 4), song % 9) oct=1 inst=acid-bass cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 != 2 and keep > 0
+  deck B: bass transpose(jam($notes, 0.74, song, 4, keep * 4 - 4), song % 9) oct=1 inst=acid-square cutoff=cutoff res=res env=30 accent=60 decay=120 glide=45 len=1 when song % 4 == $scale and song % 3 == 2 and keep > 0
 }
 
 # eight bars of drums: in the last the kick may drop out and a snare may roll; a loud eight opens on a crash

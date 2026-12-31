@@ -30,8 +30,8 @@
   line. Every lap is a program with a CID.
 - **The acid voice is turned while it sounds**: a knob on `cutoff=`, `res=`, `env=`, `accent=`, `drive=` or `tone=` is heard at once, not at the
   next bar line. `do acid deck=B sweep=lfo sine 16 bars depth=0.4` moves its whole filter by octaves.
-- **`jam(pool, density, seed, bars)`**: a drawn line of sixteenths with accents, slides and octaves, a few steps redrawn every 4 bars and all of it
-  every 32.
+- **`jam(pool, density, seed, bars, from)`**: a drawn line of sixteenths with accents, slides and octaves, a few steps redrawn every 4 bars and all of it
+  every 32. It has no end: `from` says where in it to start, so a lap goes on from the one before and a phrase can be kept.
 - **`open` and `crash`** in a hat part, and the kit **`drums-606`**: short and bright, the one kit with a crash of its own.
 - Additive: no existing program changes its text, its CID or its sound.
 
