@@ -948,9 +948,10 @@ try {
     let segued = true;
     try { await page.waitFor('window.__radio.item && window.__radio.item.kind === "segue"', 45000); } catch { segued = false; }
     check('when track 0 ends, the segue plays', segued, await R('r.sign.title'));
+    await page.click('#btn'); // (a segue is 192 bars)
     let moved = true;
-    try { await page.waitFor('window.__radio.state.n === 1 && window.__radio.item && window.__radio.item.kind === "track" && window.__radio.item.n === 1', 45000); } catch { moved = false; }
-    check('then track 1: N moved on by itself, and the URL followed', moved && /[?&]n=1(&|$)/.test(await page.eval('location.search')), JSON.stringify(await R('({ n: r.state.n, item: r.item && r.item.kind })')));
+    try { await page.waitFor('window.__radio.state.n === 1 && window.__radio.item && window.__radio.item.kind === "track" && window.__radio.item.n === 1', 20000); } catch { moved = false; }
+    check('the beak goes on to track 1: N moved on, and the URL followed', moved && /[?&]n=1(&|$)/.test(await page.eval('location.search')), JSON.stringify(await R('({ n: r.state.n, item: r.item && r.item.kind })')));
     await shot(16, 'radio');
     await page.click('#sw');
     check('the moon stops it', (await R('r.playing')) === false);

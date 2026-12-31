@@ -369,15 +369,17 @@ fn the_default_station_retunes_to_every_genre() {
 /// version, in the generator's order, and a version there is not has none.
 #[test]
 fn every_genre_the_picker_offers_is_a_station() {
-    use beatscript_api::generate::{genres_json, GENERATOR_VERSION, VERSIONS};
-    let list = |v: u32| -> Vec<String> { serde_json::from_str(&genres_json(v)).expect("a JSON array of names") };
+    use beatscript_api::generate::{genres_json, VERSIONS};
+    let list = |v: u32| -> Vec<String> {
+        let a = JsonValue::parse(&genres_json(v)).expect("JSON");
+        a.as_array().expect("an array").iter().map(|g| g.as_str().expect("a name").to_string()).collect()
+    };
     for v in VERSIONS {
         let genres = list(v);
         assert!(genres.iter().any(|g| g == "techno"), "gen@{v}: {genres:?}");
         for g in &genres {
-            let ask = serde_json::json!({"station": format!("station {{\n  from gen@{v} techno seed=42\n}}\n"), "retune": {"genre": g}});
-            let a: serde_json::Value = serde_json::from_str(&beatscript_api::station::station_json(&ask.to_string())).expect("an answer");
-            assert!(a["ok"] == true && a["station"]["genre"] == g.as_str(), "gen@{v} {g}: {a}");
+            let a = ask(&req(&format!("station {{\n  from gen@{v} techno seed=42\n}}\n"), &format!(", \"retune\": {{\"genre\": \"{g}\"}}")));
+            assert_eq!(s(&a, &["station", "genre"]), g, "gen@{v}");
         }
     }
     assert!(list(GENERATOR_VERSION).len() >= 23);

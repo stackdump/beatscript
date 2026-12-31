@@ -313,16 +313,16 @@ async function eq(base) {
 
 /** Every form of radio link in use: at both addresses it opens the same station at the same position. */
 async function links(base) {
-  const page = await open(`${base}/radio`);
+  let page = await open(`${base}/radio`);
   try {
     await page.waitFor(READY, 20000);
     const text = '#! name: old link\nstation {\n  from gen@2 techno seed=42\n  next seed=+2\n}\n', s = encodeURIComponent(text);
     const answered = (ms) => page.waitFor(`${R}&&${R}.state.now&&!${R}.waiting`, ms);
-    // (the event streams of the pages before can hold all six of the browser's connections to a plain http server: once more, then)
-    const state = async () => { await answered(5000).catch(async () => { await sleep(1000); await page.cdp('Page.reload'); await sleep(1000); await answered(20000); }); await sleep(300); return now(); };
+    const state = async () => { await answered(20000); await sleep(300); return now(); };
     const now = () => page.eval(`(()=>{const s=${R}.state;return JSON.stringify([s.text,s.n])})()`);
     const plain = await state();
-    const go = async (u) => { await page.goto(`${base}${u}`); await page.waitFor(READY, 20000); return state(); };
+    // a browser of its own for each: the event streams of the pages before can hold all six of its connections to a plain http server
+    const go = async (u) => { await page.close(); page = await open(`${base}${u}`); await page.waitFor(READY, 20000); return state(); };
     check('links: /radio opens the default station, and its own address is as before', plain.length > 20 && !(await page.eval("location.pathname.startsWith('/boxes')")));
     check('links: /boxes/radio/ is the same', (await go('/boxes/radio/')) === plain);
     const want = JSON.stringify([text.slice(text.indexOf('station')), 7]); // the station's answer leaves its header out

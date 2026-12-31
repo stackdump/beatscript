@@ -108,7 +108,7 @@ browser. Exit code 1 if any check fails or the page logs a console error.
 16. **The radio** (`/radio`, station-model.js and station.js). The default station's answer (the module's `beatscript_station`
    when it has one, else `POST /api/station`; the mock server's is wasm-mock.js `mockStation`): the sign shows its genre. A step moves
    to position 1 and the URL follows; a new tempo keeps position 1; the page's link opens the same station at the same position, and a
-   stored station opens by CID. A short, fast station plays: track 0, its segue, then track 1, with N moved on by itself; the moon stops
+   stored station opens by CID. A short, fast station plays: track 0 and its segue by themselves, then track 1 at a press of the beak, with N moved on; the moon stops
    it. How the owl looks and is pressed, every way to change the genre and the EQ are boxes-browser.mjs's (`radio`, `genres`, `eq`).
 17. **A reference's expansion** (assist.js and expansion-model.js over the module's `beatscript/expand`; real module only). With the
    caret on `let bed = gen@2 techno seed=42 section=drop part=bass`, `⇒ show expansion` stands at the end of its line; Alt+E
