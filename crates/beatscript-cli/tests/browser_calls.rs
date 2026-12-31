@@ -73,6 +73,8 @@ fn corpus() -> Vec<(String, JsonValue)> {
         ("mixer", r#"{"master_comp":0.5}"#),
         ("mixer", r#"{"master_tape":0.3}"#),
         ("mixer", r#"{"master_tone":-0.5,"master_noise":0.2}"#),
+        ("mixer", r#"{"master_auto":"techno","master_auto_restart":true}"#),
+        ("mixer", r#"{"master_auto":"off"}"#),
         ("mixer", r#"{"master_loudness":-14}"#),
         ("mixer", r#"{"master_loudness":"off","master_limit":"off"}"#),
         ("mixer", r#"{"master_limit":-1}"#),
@@ -288,6 +290,8 @@ fn the_master_bus_is_one_live_op_on_the_page_and_in_the_arrangement() {
         r#"{"master_tone":-0.5}"#,
         r#"{"master_tone":0.25}"#,
         r#"{"master_noise":0.2}"#,
+        r#"{"master_auto":"techno","master_auto_restart":true}"#,
+        r#"{"master_auto":"off"}"#,
         r#"{"master_tape":0.3,"master_tone":-0.2,"master_noise":0.25,"master_comp":0.5}"#,
     ] {
         let params = v(p);

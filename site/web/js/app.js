@@ -14,6 +14,7 @@ import { Follow } from './follow.js';
 import { Driver, EngineSource, VirtualSource, ManualClock } from './driver.js';
 import { StreamPlayer } from './stream-player.js';
 import { RenderPlayer, RenderSource, RenderCache } from './render-player.js';
+import { autoMasterOn, autoMasterSwitch } from './auto-master.js';
 import { headerModel, programName, arrangePlay, arrangeLabel } from './header-model.js';
 import { readProgramView, defineProgramView } from './program-ld.js';
 import { reportedMixer } from './mixer-model.js';
@@ -184,7 +185,7 @@ export class App {
   }
 
   dom() {
-    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-fmt-m', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-audio', 'btn-mark', 'user-lbl', 'drawer', 'drawer-grip', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
+    const ids = ['top', 'hdr', 'h-sec', 'h-sec-txt', 'h-bar', 'h-phrase', 'h-gen', 'h-state', 'h-prog-fill', 'btn-follow', 'banner', 'problems', 'pr-sum', 'pr-sum-txt', 'pr-first', 'pr-dot', 'pr-list', 'decks', 'transport', 'btn-play', 'btn-decks', 't-source', 'st-long', 'st-short', 't-prob', 't-prob-dot', 't-prob-n', 'src-auto', 'src-engine', 'src-stream', 'src-render', 'btn-sound', 't-set', 't-src-note', 't-detail', 'auto-master', 'rd-ctl', 'rd-pause', 'rd-seek', 'rd-loop', 't-status', 't-bpm', 't-time', 'level', 'meter', 'examples', 'h-name', 'toasts', 'btn-fmt', 'btn-fmt-m', 'btn-share', 'btn-open', 'btn-export', 'btn-generate', 'btn-mcp', 'btn-phone', 'btn-beta', 'btn-feedback', 'btn-user', 'btn-marks', 'btn-audio', 'btn-mark', 'user-lbl', 'drawer', 'drawer-grip', 'drawer-title', 'drawer-body', 'drawer-close', 't-hint', 'btn-menu', 'tools', 'tools-more'];
     this.el = {};
     for (const id of ids) this.el[id] = $(id);
     this.lights = [...this.el['h-phrase'].children];
@@ -270,6 +271,7 @@ export class App {
       const p = this.player;
       if (p && p.kind === 'render') p.setLoop(el['rd-loop'].checked);
     });
+    autoMasterSwitch(el['auto-master'], (on) => { if (this.engine && this.engine.autoMaster) this.engine.autoMaster(on); });
     el.level.value = prefGet('level', '0.8');
     el.level.addEventListener('input', () => {
       prefSet('level', el.level.value);
@@ -885,6 +887,7 @@ export class App {
         engine = await m.createEngine({ context: this.ctx, destination: this.master, wasmUrl: this.beatscript && this.beatscript.wasmUrl, perf: this.q.get('perf') === '1' });
       }
       await engine.ready;
+      if (engine.autoMaster) engine.autoMaster(autoMasterOn());
       if (engine.on) engine.on('error', (e) => { if (e && e.message) this.toast(`Engine: ${e.message}`, 'error'); });
       // a line the engine cannot play (a trick, a delay, a filter's resonance ...) is not a problem of the text, but it is not
       // heard either: say so beside the problems, so the strip does not read "no problems" over a program that plays without it
@@ -1245,7 +1248,7 @@ export class App {
     // page has it not yet, the sound starts now and the grid comes with the clock, made off this thread (clock-client.js):
     // never a check here, and never a tempo of the page's own in the meantime
     const clock = this.clockFor(text);
-    const player = new StreamPlayer({ context: this.ctx, destination: this.master, url: this.api.renderUrl(report.cid, 'wav', this.ctx && this.ctx.sampleRate), clock, onChange: () => this.updateTransport() });
+    const player = new StreamPlayer({ context: this.ctx, destination: this.master, url: this.api.renderUrl(report.cid, 'wav', this.ctx && this.ctx.sampleRate, autoMasterOn()), clock, onChange: () => this.updateTransport() });
     if (!clock) this.clockSoon(text).then((c) => { if (c) player.setClock(c); });
     this.pendingPlayer = player;
     this.updateTransport();
@@ -1289,7 +1292,7 @@ export class App {
    * audio file. The same CID plays its cached render; while a new one renders, what was playing goes on.
    */
   async playRender(text, report, live = () => true) {
-    if (this.player && this.player.kind === 'render' && this.player.cid === report.cid && this.isPlaying() && this.player.state !== 'error') {
+    if (this.player && this.player.kind === 'render' && this.player.cid === report.cid && this.player.autoMaster === autoMasterOn() && this.isPlaying() && this.player.state !== 'error') {
       if (this.player.paused) await this.player.resume();
       return; // the same program: its render plays on
     }
@@ -1298,7 +1301,7 @@ export class App {
     // the program's clock (the engine's tempo map): the render's grid, its seconds and a tap's are on it. The page's if it has
     // it, else the render's own: the Worker that renders checks the program, and the result carries its clock's data
     const v = Number(this.el.level.value);
-    const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, clock: this.clockFor(text), clockFrom: this.beatscript.clockFromData, cache: this.renderCache, volume: v * v, onChange: () => this.updateTransport() });
+    const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, clock: this.clockFor(text), clockFrom: this.beatscript.clockFromData, cache: this.renderCache, autoMaster: autoMasterOn(), volume: v * v, onChange: () => this.updateTransport() });
     if (this.pendingPlayer) this.pendingPlayer.stop();
     this.pendingPlayer = player;
     this.updateTransport();

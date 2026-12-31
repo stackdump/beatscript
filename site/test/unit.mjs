@@ -1124,15 +1124,16 @@ test('security: what becomes part of a URL path is checked first (CID, example n
   await api.exampleText('hand-dubstep-140-v4');
   await api.report('PqjBDf8367OflXp4zG-TKQ', {});
   assert.deepEqual(seen, [`GET /api/programs/${cid}`, `PUT /api/programs/${cid}`, `GET /api/render/${cid}/status`, `GET /api/lineage/${cid}`, 'GET /examples/hand-dubstep-140-v4.beatscript', 'POST /api/session/PqjBDf8367OflXp4zG-TKQ/report']);
-  assert.equal(api.renderUrl(cid), `/api/render/${cid}?format=wav&sr=44100&v=r8`);
-  assert.equal(api.renderUrl(cid, 'opus'), `/api/render/${cid}?format=opus&v=r8`);
-  assert.equal(api.renderUrl(cid, 'x&y=1', 7), `/api/render/${cid}?format=wav&sr=44100&v=r8`, 'format and rate are from a short list');
-  assert.equal(api.exportUrl(cid), `/api/render/${cid}?format=midi&v=r8.x1`);
-  assert.equal(api.exportUrl(cid, 'stems'), `/api/render/${cid}?format=stems&v=r8.x1`);
-  assert.equal(api.exportUrl(cid, 'stems-opus'), `/api/render/${cid}?format=stems-opus&v=r8.x1`);
-  assert.equal(api.exportUrl(cid, 'stems-dry'), `/api/render/${cid}?format=stems-dry&v=r8.x1`);
-  assert.equal(api.exportUrl(cid, 'stems-dry-opus'), `/api/render/${cid}?format=stems-dry-opus&v=r8.x1`);
-  assert.equal(api.exportUrl(cid, 'wav&x=1'), `/api/render/${cid}?format=midi&v=r8.x1`, 'an export format is from a short list');
+  assert.equal(api.renderUrl(cid), `/api/render/${cid}?format=wav&sr=44100&v=r9`);
+  assert.equal(api.renderUrl(cid, 'opus'), `/api/render/${cid}?format=opus&v=r9`);
+  assert.equal(api.renderUrl(cid, 'opus', 44100, false), `/api/render/${cid}?format=opus&v=r9&master=off`, 'the listener turned the auto master off: another file');
+  assert.equal(api.renderUrl(cid, 'x&y=1', 7), `/api/render/${cid}?format=wav&sr=44100&v=r9`, 'format and rate are from a short list');
+  assert.equal(api.exportUrl(cid), `/api/render/${cid}?format=midi&v=r9.x1`);
+  assert.equal(api.exportUrl(cid, 'stems'), `/api/render/${cid}?format=stems&v=r9.x1`);
+  assert.equal(api.exportUrl(cid, 'stems-opus'), `/api/render/${cid}?format=stems-opus&v=r9.x1`);
+  assert.equal(api.exportUrl(cid, 'stems-dry'), `/api/render/${cid}?format=stems-dry&v=r9.x1`);
+  assert.equal(api.exportUrl(cid, 'stems-dry-opus'), `/api/render/${cid}?format=stems-dry-opus&v=r9.x1`);
+  assert.equal(api.exportUrl(cid, 'wav&x=1'), `/api/render/${cid}?format=midi&v=r9.x1`, 'an export format is from a short list');
   assert.equal(api.eventsUrl('PqjBDf8367OflXp4zG-TKQ'), '/api/session/PqjBDf8367OflXp4zG-TKQ/events');
   seen.length = 0;
   const badCids = ['', '../../api/info', `${cid}/../..`, `${cid}?x=1`, `${cid}#`, `${cid}%2f..`, 'zshort', `z${'1'.repeat(200)}`, 'a'.repeat(50), `${cid}\n`, '/etc/passwd', null, undefined, 5, { toString: () => cid }];
@@ -3395,7 +3396,10 @@ test('transport: the source is behind a gear (auto, engine, stream, render), not
     const p = sm.parseStation(sm.DEFAULT_STATION);
     assert.equal(p.ok, true, JSON.stringify(p.errors));
     assert.deepEqual(p.knobs, { genre: 'techno', seed: '42', step: '~', forms: ['seeded', 'passacaglia', 'rondo', 'fugue'], tempo: 128, key: 'am', length: 'standard' });
-    assert.equal(p.generator, 'gen@2');
+    assert.equal(p.generator, sm.LATEST_GENERATOR, 'the radio opens on the latest generator');
+    assert.match(sm.DEFAULT_STATION, /\n  from gen@\d+ techno seed=42\n/, 'and says which version it is');
+    assert.equal(sm.parseStation(sm.stationText({ ...p.knobs, genre: 'house' })).generator, sm.LATEST_GENERATOR, 'so does any station the page writes');
+    assert.equal(sm.parseStation(sm.stationText(p.knobs, { generator: 'gen@2' })).generator, 'gen@2', 'a station that names a version keeps it');
     assert.deepEqual(p.header, ['#! name: techno radio', '#! license: CC0-1.0']);
     const bare = sm.parseStation('station {\n  from gen@2 house seed=sunrise length=long\n}\n');
     assert.deepEqual(bare.knobs, { genre: 'house', seed: 'sunrise', step: '+1', forms: ['seeded'], tempo: null, key: null, length: 'long' }, 'step +1, forms seeded; tempo and key are the from call\'s own');
@@ -3540,7 +3544,7 @@ test('transport: the source is behind a gear (auto, engine, stream, render), not
     assert.equal(state.next.form, 'seeded');
     assert.equal(state.next.parent, state.now.cid, 'a track names the one before it');
     assert.deepEqual([state.segue.from, state.segue.to, state.segue.form], [7, 8, 'cross']);
-    assert.match(state.segue.text, /arrange from template\(cross, @\w+, a=gen@2 techno seed=\d+, b=gen@2 techno seed=\d+\)/);
+    assert.match(state.segue.text, /arrange from template\(cross, @\w+, a=gen@(\d+) techno seed=\d+, b=gen@\1 techno seed=\d+\)/);
     assert.match(state.segue.phrase, /^@/);
     // an error answer leaves the station as it was, and says why at the line
     const bad = sm.applyAnswer(state, mockStation({ station: 'station {\n  from gen@2 techno seed=1 bpm=90\n}\n' }));
@@ -3903,7 +3907,7 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
   assert.deepEqual(JSON.parse(JSON.stringify(prefs.PREFS)), {
     follow: ['beatscript-follow', 'btw-follow'], level: ['beatscript-level', 'btw-level'],
     betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
-    source: ['beatscript-source', 'btw-source'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
+    source: ['beatscript-source', 'btw-source'], autoMaster: ['beatscript.autoMaster', 'btw.autoMaster'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
     editorView: ['beatscript.editorView', 'btw.editorView'],
     blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],
     blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'], blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],
@@ -6011,7 +6015,7 @@ test('deck clock: an edit that puts a recording where a net was: the net stops o
 });
 
 /** createEngine on a context of the test's own: what it posts to its worklet (batches opened), and the worklet's mouth. */
-async function fakeEngine() {
+async function fakeEngine(o = {}) {
   const { createEngine } = await J('engine.js');
   const sent = [];
   const port = { onmessage: null, postMessage(m) { for (const x of m.type === 'batch' ? m.msgs : [m]) sent.push(x); } };
@@ -6020,11 +6024,48 @@ async function fakeEngine() {
     createGain: () => ({ gain: { value: 1, setTargetAtTime() {} }, connect() {}, disconnect() {} }),
     createBeatscriptNode() { queueMicrotask(() => port.onmessage({ data: { type: 'ready', version: 'test' } })); return { port, connect() {}, disconnect() {} }; },
   };
-  const engine = await createEngine({ context, module: {}, composer: 'inline' });
+  const engine = await createEngine({ context, module: {}, composer: 'inline', ...o });
   const say = (data) => port.onmessage({ data });
   const deck = (playing) => ({ loaded: true, playing, beat: 1, bpm: 120, nets: 0 });
   return { engine, sent, say, report: (turn, a, b) => say({ type: 'grid', t: 0, frame: 0, turn, decks: { A: deck(a), B: deck(b) } }) };
 }
+
+test('auto master: the engine takes the program\'s call and the listener\'s switch, and an engine made with it off says so first', async () => {
+  const live = (sent) => sent.filter((m) => m.type === 'live').map((m) => [m.method, JSON.parse(m.params)]);
+  const { engine, sent } = await fakeEngine();
+  assert.deepEqual(live(sent), [], 'on is the default: nothing to say');
+  engine.autoMaster(false);
+  engine.autoMaster(true);
+  await Promise.resolve();
+  assert.deepEqual(live(sent), [['master_bus', { auto_bypass: true }], ['master_bus', { auto_bypass: false }]]);
+  engine.dispose();
+  const off = await fakeEngine({ autoMaster: false });
+  await Promise.resolve();
+  assert.deepEqual(live(off.sent), [['master_bus', { auto_bypass: true }]]);
+  off.engine.dispose();
+});
+
+test('auto master: one switch for the site, on by default, kept in the browser', async () => {
+  const { autoMasterOn, autoMasterSwitch } = await J('auto-master.js');
+  const mem = new Map();
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) } });
+  try {
+    const box = { checked: null, handlers: {}, addEventListener(t, f) { this.handlers[t] = f; } };
+    const heard = [];
+    autoMasterSwitch(box, (on) => heard.push(on));
+    assert.equal(box.checked, true);
+    box.checked = false;
+    box.handlers.change();
+    assert.equal(autoMasterOn(), false);
+    assert.equal(mem.get('beatscript.autoMaster'), 'off');
+    box.checked = true;
+    box.handlers.change();
+    assert.deepEqual([heard, autoMasterOn()], [[false, true], true]);
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage;
+  }
+});
 
 test('engine: Play right after Stop is not shown the program that stopped, so both decks are started', async () => {
   const { engine, sent, say, report } = await fakeEngine();

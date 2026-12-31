@@ -39,15 +39,18 @@ const PIN_NO_MOVE: &str = "dde140618e9add2696b64eaaae2e75504a9671be83bc9c8274f9d
 const PIN_NET_FILTER_EXIT: &str = "6b444362840b101cc0e8300f779af98c52b9662e7e9fa5fcb911786dba509117";
 const NET_FILTER_EXIT: &str = "tempo 120\ndeck A: hihat x*16 | bass c2 c2 c2 c2 | kick x ~ x ~\nat bar 2: move filter_exit on A over 2 bars\n";
 
+/// The pins are of the sound without the auto master, and are the numbers from before it: off is the sound as it was.
+const AUTO_OFF: &str = "\nmaster: auto off\n";
+
 #[test]
 fn pin_a_program_with_no_move_renders_as_it_did() {
-    let r = beatscript_render::render(&compile(&example("mix.beatscript")), SR, true).expect("render");
+    let r = beatscript_render::render(&compile(&(example("mix.beatscript") + AUTO_OFF)), SR, true).expect("render");
     assert_eq!(hash(&r.audio), PIN_NO_MOVE);
 }
 
 #[test]
 fn pin_a_filter_exit_the_net_plays_renders_as_it_did() {
-    let r = beatscript_render::render(&compile(NET_FILTER_EXIT), SR, true).expect("render");
+    let r = beatscript_render::render(&compile(&(NET_FILTER_EXIT.to_string() + AUTO_OFF)), SR, true).expect("render");
     assert_eq!(hash(&r.audio), PIN_NET_FILTER_EXIT);
     assert!(r.beside.is_empty(), "{:?}", r.beside);
 }

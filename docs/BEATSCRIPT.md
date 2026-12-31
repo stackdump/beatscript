@@ -105,8 +105,8 @@ of a BeatScript 2 program means what it meant before, and plays the same.
 - **The generators.** `gen@1` and `gen@2` print what they always printed, byte for byte (BeatScript 1, so their pins hold);
   `gen@3` is `gen@2`'s program written in BeatScript 2, its version line first; `gen@4` is `gen@3`'s with the acid genre's
   bass on the 303 (`inst=acid-bass`); `gen@5` writes each genre's conventions out, `gen@6` is `gen@5`'s music gain-staged and
-  mastered, and `gen@7`, the default, is `gen@6` with each voice at its role's level and the chords two octaves under the hook
-  (below, "Call the generator: `gen@v`").
+  mastered, `gen@7` is `gen@6` with each voice at its role's level and the chords two octaves under the hook, and `gen@8`, the
+  default, is `gen@7` balanced by genre (below, "Call the generator: `gen@v`").
 
 ## Two halves: structure and engine
 
@@ -320,9 +320,10 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "trim" change                                   (* dB: deck X: -6 .. +6, master: -12 .. +12 *)
             | "comp" ( change | "on" | "off" )                (* master: glue compressor, 0 .. 1 *)
             | "loudness" ( value | "off" )                    (* master: target LUFS, off by default *)
-            | "limit" ( value | "off" )                       (* master: ceiling dBTP, -1 by default *)
-            | ( "tape" | "noise" ) ( change | "off" )         (* master: colour, 0 .. 1: saturation, a hiss bed *)
-            | "tilt" ( change | "dark" | "bright" | "flat" )  (* master: colour, a tilt, -1 dark .. 1 bright *)
+            | "limit" ( value | "off" )                       (* master: dBTP, -1 by default *)
+            | ( "tape" | "noise" ) ( change | "off" )         (* master: 0 .. 1: saturation, hiss *)
+            | "tilt" ( change | "dark" | "bright" | "flat" )  (* master: -1 dark .. 1 bright *)
+            | "auto" [ "on" | "off" | WORD ]                  (* master; a genre *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
@@ -566,6 +567,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 | `trim` | — | yes (the strip's trim) | yes (the master bus's trim) | — |
 | `comp`, `loudness`, `limit` | — | — | yes (the master bus) | — |
 | `tape`, `tilt`, `noise` | — | — | yes (the master bus's colour) | — |
+| `auto` | — | — | yes (no time word: the whole program's) | — |
 | `tempo` | yes (a place, not a repeat) | — | — | yes (with a time word) |
 | `duck`, `mix` | yes (they name their decks) | — | — | yes |
 | `sing "words" on melody` | yes (the only deck that has the role) | yes | — | — |
@@ -710,6 +712,7 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `master: trim +2db` | `mixer {master_trim: 2}` (dB, -12 .. 12; put back at 0 after a `for`) |
 | `master: comp 0.5` / `comp on` / `comp off` | `mixer {master_comp: 0.5}` / `0.5` / `0` (put back at 0 after a `for`) |
 | `master: loudness -14lufs` / `loudness off` | `mixer {master_loudness: -14}` / `"off"` (put back off after a `for`) |
+| `master: auto techno` / `auto on` / `auto off` | `mixer {master_auto: "techno", master_auto_restart: true}` / `"on"` / `"off"`, once, before the program's first call. A program with no such line starts with the same call: `"on"`, or `"off"` when it sets its own master |
 | `master: limit -1dbtp` / `limit off` | `mixer {master_limit: -1}` / `"off"` (put back at -1 after a `for`) |
 | `master: tape 0.3` / `tilt dark` / `noise 0.2` | `mixer {master_tape: 0.3}` / `{master_tone: -0.5}` / `{master_noise: 0.2}`: the bus's colour (`tape off`, `noise off`; `tilt -1` to `1`, `dark` -0.5, `bright` 0.5, `flat` 0; each put back at 0 after a `for`) |
 | `crossfader 1` | `mixer {crossfader: 1}` |
@@ -770,6 +773,21 @@ Every one of them holds (`at bar 32 for 8 bars: master: comp 0.8`) and is put ba
 `listen` reports what the bus did (`master_bus`: the limiter's deepest reduction and how often it worked, the compressor's
 reduction, the loudness stage's gain) and warns when the limiter works hard. The browser, the offline render and the booth's
 render run the same engine code (djrust `fx::master_bus`).
+
+### The auto master
+
+A program that writes none of `trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise` on its master is finished by the
+engine, everywhere it plays or renders: about -14 LUFS, the low end mono, the peaks under -1 dBTP, by bounded moves that leave
+builds and breakdowns their contrast. Its text and its CID do not change; what is heard does.
+
+```text
+master: auto techno        name the genre (its targets); a generated track says it
+master: auto on            on, for a program that also writes master lines of its own (they replace what they name)
+master: auto off           off: the mix as written
+```
+
+`auto` belongs at the top of a program. It takes no time word, ramp or hold: it is the whole track's. A listener can turn it off
+too, without changing the program. How it works, its limits, and what it does to stems and radio: `docs/beatscript/auto-master.md`.
 
 ### Colour: a standing mix character
 
@@ -1596,7 +1614,7 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   filter and reverb (so the pass after the wrap sounds as the first), main sections 16 bars and the others 8, and the arrange
   ending in `loop` (`#! length: loop` in the header; BeatScript 2, generator 3 and later). A call has no `length=loop`: the
   loop's sections are the standard song's, so its parts are named by the standard song's calls.
-- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@7`, `seeded@7` (a generated
+- **The version is in the text**: `gen@1` is `seeded@1`, `gen@2` is `seeded@2`, and so on to `gen@8`, `seeded@8` (a generated
   program's `#! generator:` line). A bare `gen` is `gen@2`, and the canonical text writes the version, so it is in the CID (a
   `#! seeds:` line is a comment, and is not). Every version stays callable: a generator that would print another program for the
   same inputs is a new version, and the old one is kept as it was. `gen@3` is `gen@2`'s program in BeatScript 2 (its version
@@ -1619,7 +1637,7 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   the bass's root kept between E1 and D#2, out of the kick's sub (`gen@5` put it an octave lower in half the keys, at 22 Hz to
   31 Hz); the hook an octave over the chords; a build's high-pass sweep with its resonance held at 0.15 (its peak was the song's
   true peak); and `master: drive 0.4`. It lands near -14 LUFS (within a decibel either way), with its true peak under -1 dBTP,
-  no kick and bass sharing the sub band, and the chords no louder than the kick. `gen@7` (the default from 2026-12-13) is
+  no kick and bass sharing the sub band, and the chords no louder than the kick. `gen@7` (the default from 2026-12-13 to 2026-12-30) is
   `gen@6`'s program voiced: every voice the generator can pick was measured once, offline, in each role it can play (the same
   reference program, alone on its deck, at two velocities and two octaves), and the numbers are a static table in the
   generator's source (`voice_levels.rs`, written by `beatscript voice-levels --write`). Each chord, comp, hook and arp part's
@@ -1631,7 +1649,11 @@ arrange from gen@2 techno seed=42 bpm=128 key=am            the whole program
   the chords come down otherwise, and in ambient). Nothing is
   rendered when a program is generated: the table is plain numbers, and `beatscript voice-levels --check` (a test) measures
   the voices again and fails, saying how to regenerate, when the engine's sound has moved from it. The bass, the drums and
-  everything else are as `gen@6` wrote them. The tests pin what a sample of calls resolves to.
+  everything else are as `gen@6` wrote them. `gen@8` (the default from 2026-12-30) is `gen@7`'s music (the same patterns,
+  chords, hook and voices) balanced against its genre's targets ("The auto master"): a breakdown's chords and lead louder and its
+  filter further open, so no section is more than 6 LU from the next; acid's 303 an octave lower and its hats, clap and chords
+  softer; trap's hats and clap louder with a small `mix { }` EQ; reggae's and dnb's decks trimmed. It names its genre
+  (`master: auto techno`). `beatscript balance` renders every genre at five seeds and holds it to the targets. The tests pin what a sample of calls resolves to.
 - **It fits the program**: unless the call says its own `bpm=` or `key=`, it is generated at the program's `tempo` and in its
   `key`, so two seeds crossed with `morph` or `xfer` never clash. `check` says so at the call, with the CID: `gen@2 techno seed=42
   section=drop part=bass -> z4EB... (seeded@2): generated in the program's key am and at its tempo 124`. The fitting is part of

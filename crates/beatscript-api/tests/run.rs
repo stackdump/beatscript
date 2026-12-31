@@ -105,7 +105,8 @@ impl Sim {
         self.log
             .iter()
             .filter_map(|(b, c)| match c {
-                Cmd::Call { noun: n, params } if n == noun => Some((*b, JsonValue::parse(params).unwrap())),
+                // (the auto master every program starts with has its own tests: djlive auto_master.rs)
+                Cmd::Call { noun: n, params } if n == noun && !params.contains("master_auto_restart") => Some((*b, JsonValue::parse(params).unwrap())),
                 _ => None,
             })
             .collect()
@@ -340,6 +341,8 @@ fn stop_puts_back_what_a_line_still_holds_and_nothing_plays_on_from_the_queue() 
     assert_eq!(s.calls("moves").len(), 1);
     assert!(s.calls("mixer").is_empty());
     let cmds: Vec<Cmd> = JsonValue::parse(&s.run.stop_str()).unwrap().as_array().unwrap().iter().map(read).collect();
+    // (the auto master goes off with it: crates/djlive/tests/auto_master.rs)
+    let cmds: Vec<Cmd> = cmds.into_iter().filter(|c| !matches!(c, Cmd::Call { params, .. } if params.contains("master_auto"))).collect();
     assert_eq!(cmds.len(), 1, "{cmds:?}");
     match &cmds[0] {
         Cmd::Call { noun, params } => {

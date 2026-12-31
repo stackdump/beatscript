@@ -349,6 +349,15 @@ pub fn told_action(t: &mut Tree, word: &str, rest: &str) -> Option<Vec<Seg>> {
         _ => "",
     };
     let mut segs = vec![kw(word)];
+    if word == "auto" {
+        // the auto master: on, off, or the genre whose targets it aims at
+        let names: Vec<String> = ["on", "off"].into_iter().chain(djengine::fx::master_targets::GENRES.iter().map(|g| g.name)).map(str::to_string).collect();
+        if !names.iter().any(|n| n == rest) {
+            return None;
+        }
+        segs.push(child(t.field("told", rest, FieldKind::Choice { options: names })));
+        return Some(segs);
+    }
     if crate::catalogue::bare(set).contains(&rest) {
         segs.push(child(t.field("told", rest, FieldKind::Choice { options: crate::catalogue::words(set) })));
         return Some(segs);

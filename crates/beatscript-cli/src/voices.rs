@@ -66,7 +66,8 @@ pub fn probe_text(role: &str, voice: &str, vel: i64, oct: i64) -> String {
 
 /// The voice's loudness (LUFS) in `role` at `vel` and `oct`, or why it could not be measured.
 pub fn measure_at(role: &str, voice: &str, vel: i64, oct: i64) -> Result<f64, String> {
-    let text = probe_text(role, voice, vel, oct);
+    // (the voice as the mix has it: a finished master would level what is being measured)
+    let text = probe_text(role, voice, vel, oct) + "master: auto off\n";
     let j = listen(&text, &ListenOptions { budget_seconds: 0.0, max_bars: 8, ..ListenOptions::default() }).map_err(|e| format!("{role} {voice}: {e:?}"))?;
     j.get("master").and_then(|m| m.get("lufs")).and_then(|l| l.as_f64()).ok_or_else(|| format!("{role} {voice} at vel {vel} oct {oct}: no loudness ({})", j.canonical_js()))
 }

@@ -9,6 +9,7 @@
 //!
 //! The listen numbers (locality: a neighbour's tracks are measurably close) are crates/beatscript-cli/src/radio_listen.rs.
 
+use beatscript_api::generate::GENERATOR_VERSION;
 use djengine::json::JsonValue;
 use djlive::diag::Severity;
 
@@ -89,7 +90,11 @@ fn a_station_program_checks_and_compiles_to_its_track_0() {
 
 #[test]
 fn every_form_of_a_chapter_and_every_segue_checks_clean_in_a_dense_and_a_sparse_genre() {
+    let now = "tempo 128\nkey am\nstation {\n  from gen@2 techno seed=42\n  next seed=~\n  forms seeded passacaglia rondo fugue\n}\n".replace("gen@2", &format!("gen@{GENERATOR_VERSION}"));
+    let sparse = now.replace("techno", "jazz");
     for station in [
+        now.as_str(),
+        sparse.as_str(),
         "tempo 126\nkey dm\nstation {\n  from gen@2 house seed=7\n  forms seeded passacaglia canon rondo fugue theme-and-variations cross\n}\n",
         "station {\n  from gen@2 ambient seed=11\n  next seed=~\n  forms seeded passacaglia canon rondo fugue theme-and-variations cross\n}\n",
         "station {\n  from gen@2 trap seed=3\n  next seed=+5\n  forms cross fugue\n}\n",
@@ -107,6 +112,28 @@ fn every_form_of_a_chapter_and_every_segue_checks_clean_in_a_dense_and_a_sparse_
             assert!(complaints(&cs).is_empty(), "segue {n}\n{}\n{:#?}", sg.text, complaints(&cs));
         }
     }
+}
+
+/// The radio tunes to any genre on the latest generator, so every form and a segue must compile in every one (a rondo of an arp
+/// the generator does not write did not, in ten genres).
+#[test]
+fn every_form_checks_clean_in_every_genre_on_the_latest_generator() {
+    let genres = beatscript_api::generate::genres();
+    let broken: Vec<String> = std::thread::scope(|sc| {
+        let hands: Vec<_> = genres.chunks(genres.len().div_ceil(8)).map(|gs| sc.spawn(move || {
+            let mut bad = Vec::new();
+            for g in gs {
+                let st = djlive::station::read(&format!("station {{\n  from gen@{GENERATOR_VERSION} {g} seed=42\n  next seed=~\n  forms seeded passacaglia canon rondo fugue theme-and-variations cross\n}}\n"));
+                let st = st.unwrap().with_defaults().unwrap();
+                let mut texts: Vec<(String, String)> = st.tracks(0, 7).unwrap().into_iter().map(|t| (t.form, t.text)).collect();
+                texts.push(("segue".into(), st.segue(3).unwrap().text));
+                bad.extend(texts.iter().filter_map(|(f, t)| complaints(&check(t)).iter().find(|c| c.starts_with("Error")).map(|c| format!("{g} {f}: {c}"))));
+            }
+            bad
+        })).collect();
+        hands.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(genres.len() >= 23 && broken.is_empty(), "{broken:#?}");
 }
 
 #[test]
@@ -292,17 +319,47 @@ fn the_page_offers_every_genre_of_the_generator() {
     assert_eq!(page, beatscript_api::generate::genres(), "station-model.js SEEDED_GENRES is not beatscript_api::generate::genres()");
 }
 
+fn site_js(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/web/js").join(name)
+}
+
+/// The radio always starts on the latest generator (Matt, 2026-12-30): the page's version is [`GENERATOR_VERSION`], from the one
+/// file its default station, and every station it writes, takes it from. `BEATSCRIPT_BLESS=1` writes the file.
+#[test]
+fn the_radio_starts_on_the_latest_generator() {
+    let (path, line) = (site_js("generator-version.js"), format!("export const GENERATOR_VERSION = {GENERATOR_VERSION};"));
+    let have = std::fs::read_to_string(&path).unwrap();
+    if std::env::var_os("BEATSCRIPT_BLESS").is_some() {
+        let head = have.split_once("export const").expect("generator-version.js has its line").0;
+        std::fs::write(&path, format!("{head}{line}\n")).unwrap();
+    }
+    let have = std::fs::read_to_string(&path).unwrap();
+    assert!(have.lines().any(|l| l == line), "site/web/js/generator-version.js is behind the generator ({line}): regenerate it with `BEATSCRIPT_BLESS=1 cargo test -p beatscript-api --test station`");
+    // and nothing on the page's way to a station names a version of its own
+    let js = std::fs::read_to_string(site_js("station-model.js")).unwrap();
+    let default = js.split_once("export const DEFAULT_STATION = `").and_then(|(_, r)| r.split_once('`')).expect("station-model.js has DEFAULT_STATION").0;
+    assert!(default.contains("from ${LATEST_GENERATOR} techno seed=42"), "{default}");
+    let code: String = js.lines().filter(|l| !matches!(l.trim_start().get(..1), Some("/" | "*"))).collect();
+    let fixed = code.split("gen@").skip(1).find(|r| r.starts_with(|c: char| c.is_ascii_digit()));
+    assert!(fixed.is_none(), "station-model.js names a generator version: gen@{}", fixed.unwrap_or_default());
+}
+
+/// What the radio opens on: site/web/js/station-model.js DEFAULT_STATION, at the latest generator.
+fn radio_now() -> String {
+    RADIO.replace("gen@2", &format!("gen@{GENERATOR_VERSION}"))
+}
+
 /// The default station (what the radio opens on) retuned to each genre, as the picker does it, answers; acid's track and
 /// segue check too (a check is seconds, so not every genre's here).
 #[test]
 fn the_default_station_retunes_to_every_genre() {
     for g in beatscript_api::generate::genres() {
         let check = g == "acid";
-        let v = ask(&req(RADIO, &format!(", \"n\": 0, \"check\": {check}, \"retune\": {{\"genre\": \"{g}\"}}")));
+        let v = ask(&req(&radio_now(), &format!(", \"n\": 0, \"check\": {check}, \"retune\": {{\"genre\": \"{g}\"}}")));
         assert_eq!(v.get("station").and_then(|s| s.get("genre")).and_then(JsonValue::as_str), Some(g.as_str()));
         for k in ["tracks", "segues"] {
             let one = &v.get(k).and_then(JsonValue::as_array).unwrap()[0];
-            assert!(one.get("text").and_then(JsonValue::as_str).unwrap().contains(&format!("gen@2 {g} seed=42")), "{g} {k}");
+            assert!(one.get("text").and_then(JsonValue::as_str).unwrap().contains(&format!("gen@{GENERATOR_VERSION} {g} seed=42")), "{g} {k}");
             assert!(!check || one.get("check").and_then(|c| c.get("ok")).and_then(JsonValue::as_bool) == Some(true), "{g} {k}: {}", one.js_stringified());
         }
     }

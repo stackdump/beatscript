@@ -58,7 +58,7 @@ const GRID_FRESH_S = 0.5; // a worklet report older than this (on the audio cloc
 /** Whether an item is finished with (it will not install or land anything more). */
 const TERMINAL = new Set(['done', 'dropped', 'failed', 'superseded']);
 
-export async function createEngine({ context, destination, wasmUrl, module: compiled, composer = 'worker', installBudget, perf = false } = {}) {
+export async function createEngine({ context, destination, wasmUrl, module: compiled, composer = 'worker', installBudget, perf = false, autoMaster = true } = {}) {
     if (!context) throw new Error('createEngine: a context is needed');
     if (!context.audioWorklet) throw new Error('createEngine: this browser has no AudioWorklet');
     const base = new URL('../wasm/', import.meta.url);
@@ -696,6 +696,11 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
         /** Loads the composer is compiling now (an offline render waits on these between steps: test/parity). */
         get preparing() { return prepares.size; },
 
+        /** The listener's auto master switch: false holds the stage off, whatever a program says, until it is true again. */
+        autoMaster(on) {
+            if (!disposed) send({ type: 'live', method: 'master_bus', params: JSON.stringify({ auto_bypass: !on }) });
+        },
+
         setLevel(v) {
             const x = Math.max(0, Math.min(1, Number(v)));
             if (Number.isFinite(x)) gain.gain.setTargetAtTime(x, context.currentTime, 0.015);
@@ -736,6 +741,7 @@ export async function createEngine({ context, destination, wasmUrl, module: comp
     }
 
     await ready;
+    if (!autoMaster) engine.autoMaster(false);
     return engine;
 }
 

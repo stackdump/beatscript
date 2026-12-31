@@ -175,6 +175,7 @@ pub fn action_doc(w: &str) -> &'static str {
         "tape" => "the master bus's tape (`master:` only), 0 (off) to 1: a soft saturation that adds harmonics and rounds transients, no louder. `master: tape 0.3`, `master: tape off`",
         "tilt" => "the master bus's tilt (`master:` only): a tilt around 800 Hz, -1 dark to 1 bright, 0 flat; `dark` is -0.5, `bright` 0.5. `master: tilt dark`, `master: tilt -0.3 -> 0 over 16 bars`",
         "noise" => "the master bus's hiss bed (`master:` only), 0 (none) to 1: -84 + 48 x noise dBFS (-60 at 0.5), the same hiss on every player. `master: noise 0.25`",
+        "auto" => "the auto master (`master:` only): a fixed EQ for the genre, the low end in mono, a light compressor and a slow level rider toward -14 LUFS. On when a program sets no master of its own; `master: auto techno` names the genre it works to, `master: auto off` turns it off",
         "low" | "mid" | "high" => "an EQ band, in dB",
         "crossfader" => "the crossfader, -1 (A) to 1 (B)",
         "swap" => "`swap pairs`: the decks change places",

@@ -35,6 +35,10 @@ station {
 
 - **A station program holds the `station { }` block, `tempo`, `key` and comments, nothing else**, as a set holds its `set`
   block. A deck line, a `section`, an `arrange` or a `set` beside it is an error that says so.
+- **The radio always starts on the latest generator.** The station `/radio`, `<beatscript-radio>` and an embed open on is this one
+  with the newest `gen@V`, from one constant (`generate::GENERATOR_VERSION`; today `gen@8`). The version is written into the
+  station's text, so a station you keep or share plays the same tracks when a later generator comes; a station that says
+  `gen@2`, like the one above, stays on it.
 - **`from gen@V GENRE seed=N [length=short|standard|long]`** is the first track's generator call ("Call the generator" in
   docs/BEATSCRIPT.md), and a station needs one. `section=`, `part=`, `bpm=` and `key=` are refused at the param: a station's tempo and
   key are its own `tempo` and `key` lines.
@@ -94,6 +98,9 @@ track's own fresh seed s_N.
   `ground`).
 - **The sparse genres** (ambient, bossa, jazz, lofi) play no arp and no harmony on the bar's grid, so there the rondo's
   `episodes` say `part=melody` and both of the cross's bindings say `part=melody`.
+- **From generator 8 on, every genre's rondo says `part=melody`**: the generators since 5 write an arp only in some genres, and an
+  episode of a part its seed does not play does not compile. Stations of the earlier generators keep `part=arp`, so none of their
+  tracks moves; a gen@5 to gen@7 station in a genre with no arp still has a rondo that does not play.
 - **A chapter's first track binds the theme twice.** At N = c*R the fresh seed is the theme (s_N = t), so the rotation's first
   form, when it is not `seeded`, binds one seed to both roles.
 - **The theme and variations is the chapter's theme varied.** Its one role takes t, so its own seed s_N picks only its phrase.
@@ -327,7 +334,7 @@ it as it is.
 
 ## An example station: techno radio
 
-`examples/beatscript/techno-radio.beatscript` is the station at the top of this note: techno from the seeded generator v2, seed 42,
+`examples/beatscript/techno-radio.beatscript` is the station at the top of this note, kept on the generator it was made with: techno from the seeded generator v2, seed 42,
 `next seed=~`, the rotation `seeded passacaglia rondo fugue` (R = 4), at 128 in A minor. Its first tracks, form by position:
 
 | N | chapter, theme t | form | the track's `arrange from` line |

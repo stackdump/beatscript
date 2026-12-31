@@ -67,7 +67,7 @@ pub fn tool_def(p: &str, max_prog: usize, per_hour: usize) -> Value {
 JSON summary. Use it to find out why a part cannot be heard, or how the mix sits, before or after an edit.\n\n\
 Answers the loudness of each deck, part and section; silent (parts that have notes and are not heard, with the reason); the tempo \
 and key heard against the declared ones; the mix (bands, stereo width, true peak, clashes between parts) against a delivery target \
-(targets); and warnings, each with the BeatScript line that would fix it. With compare (the previous version's CID or text) it says \
+(targets) and its balance against the genre's (balance, before and after the auto master); and warnings, each with the BeatScript line that would fix it. With compare (the previous version's CID or text) it says \
 what changed, and which warnings were fixed or introduced.\n\n\
 Give exactly one of text, cid or example; section and bars narrow it. Read-only: nothing is stored, no sign-in. At most {per_hour} new \
 listens an hour per caller (a repeat is answered from the cache), programs of at most {max_prog} bytes, and {MAX_BARS} bars from the \
@@ -85,6 +85,7 @@ start. Every field: {p}/docs/mcp#listen. Polishing a mix with it: {p}/docs/polis
             ("section", sprop("Listen to this section only (its name in the program).", &[("maxLength", json!(64))])),
             ("bars", json!({"type": "integer", "minimum": 1, "maximum": MAX_BARS, "description": "At most this many bars of the window, from its start."})),
             ("targets", sprop("The delivery target the master is measured against: streaming (default: -14 LUFS, -1 dBTP), apple (-16, -1), broadcast (-23, -1), club (-8, -0.3), or LUFS/dBTP such as -12/-1.", &[("maxLength", json!(32))])),
+            ("genre", json!({"type": "string", "enum": djengine::fx::master_targets::GENRES.iter().map(|g| g.name).collect::<Vec<_>>(), "description": "The genre whose balance targets the mix is held to (default: the one the program names; with none, broad targets, and `balance.genre_from` says so). It judges only: it never changes the sound."})),
             ("compare", sprop("The previous version to compare with: a CID or the program's text. The answer gains `compare` (what changed, and the warnings fixed and introduced); the same section, bars and targets are used for both.", &[("maxLength", json!(max_prog))])),
         ],
         &[],
@@ -93,7 +94,7 @@ start. Every field: {p}/docs/mcp#listen. Polishing a mix with it: {p}/docs/polis
 
 impl Tools {
     pub(super) fn listen_tool(&self, c: &Caller, a: Args) -> R {
-        a.only(&["text", "cid", "example", "section", "bars", "targets", "compare"])?;
+        a.only(&["text", "cid", "example", "section", "bars", "targets", "genre", "compare"])?;
         let mut text = a.str("text", self.max_prog)?.unwrap_or_default();
         let cid = a.str("cid", 100)?.unwrap_or_default();
         let example = a.str("example", 64)?.unwrap_or_default();
@@ -107,6 +108,10 @@ impl Tools {
             Some(t) => crate::mix::Targets::parse(&t).map_err(bad)?,
             None => crate::mix::Targets::default(),
         };
+        let genre = match a.str("genre", 32)?.filter(|s| !s.trim().is_empty()) {
+            Some(g) => Some(djengine::fx::master_targets::genre(g.trim()).ok_or_else(|| bad(format!("argument \"genre\" has no balance targets: {}", q(&g))))?.name),
+            None => None,
+        };
         let compare = a.str("compare", self.max_prog)?.filter(|s| !s.trim().is_empty());
         if !cid.is_empty() {
             text = self.listen_text_of(&cid)?;
@@ -116,11 +121,11 @@ impl Tools {
             }
             text = self.example_text(&example).ok_or_else(|| Fail::new(404, "not_found", format!("no example is named {}; list_examples gives the names", q(&example))))?;
         }
-        let mut v = self.listen_one(c, &text, section.clone(), bars, &targets)?;
+        let mut v = self.listen_one(c, &text, section.clone(), bars, &targets, genre)?;
         if let Some(before) = compare {
             let before = before.trim();
             let prev_text = if is_cid(before) { self.listen_text_of(before)? } else { before.to_string() };
-            let prev = self.listen_one(c, &prev_text, section, bars, &targets).map_err(|mut e| {
+            let prev = self.listen_one(c, &prev_text, section, bars, &targets, genre).map_err(|mut e| {
                 e.err.message = format!("compare: {}", e.err.message);
                 e
             })?;
@@ -154,7 +159,7 @@ impl Tools {
     }
 
     /// One listen: checked, from the cache or rendered (and counted against the limits).
-    fn listen_one(&self, c: &Caller, text: &str, section: Option<String>, bars: Option<u32>, targets: &crate::mix::Targets) -> R {
+    fn listen_one(&self, c: &Caller, text: &str, section: Option<String>, bars: Option<u32>, targets: &crate::mix::Targets, genre: Option<&'static str>) -> R {
         let rep = self.check_program(c, text)?;
         if !Rep(&rep).ok() {
             return Err(needs_fixing(&rep, "it cannot be listened to"));
@@ -163,7 +168,10 @@ impl Tools {
             return Err(e);
         }
         let pcid = rep["cid"].as_str().unwrap_or("").to_string();
-        let key = format!("{pcid}|{}|{}|{}", section.as_deref().unwrap_or(""), bars.map_or(String::new(), |b| b.to_string()), targets.key());
+        let auto = djengine::fx::master_auto::AUTO_VERSION;
+        // (the genre a `#! genre:` header names is not in the CID, so what the answer was held to is part of the key)
+        let held = djlive::compile::check(text).compiled.and_then(|p| crate::listen::balance::genre_of(&p, text, genre).name).unwrap_or("");
+        let key = format!("{pcid}|{}|{}|{}|{held}|{auto}", section.as_deref().unwrap_or(""), bars.map_or(String::new(), |b| b.to_string()), targets.key());
         if let Some(v) = (!pcid.is_empty()).then(|| self.listen.cached(&key)).flatten() {
             let mut v = v;
             v["cached"] = json!(true);
@@ -184,7 +192,7 @@ impl Tools {
             }
         }
         let _done = Done(&l.running);
-        let opts = crate::listen::ListenOptions { section, bars, max_bars: MAX_BARS, budget_seconds: PART_BUDGET_SECONDS, sr: crate::listen::SR, targets: targets.clone() };
+        let opts = crate::listen::ListenOptions { section, bars, max_bars: MAX_BARS, budget_seconds: PART_BUDGET_SECONDS, sr: crate::listen::SR, targets: targets.clone(), genre: genre.map(str::to_string), parts: true };
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::listen::listen(text, &opts)));
         let v = match r {
             Ok(Ok(v)) => v,

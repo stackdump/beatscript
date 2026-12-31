@@ -359,7 +359,7 @@ fn loop_length_is_a_seamless_loop_for_every_genre() {
             let f = JsonValue::parse(&beatscript_api::fmt_json(&out.text)).unwrap();
             let canon = f.get("canonical").and_then(JsonValue::as_str).unwrap().to_string();
             assert_eq!(canon, format!("{}{}", djlive::version::CANONICAL_HEAD, out.body), "{g} {seed}: not canonical");
-            // ending=loop says the same; generator 5 is the default
+            // ending=loop says the same; the latest generator is the default
             assert_eq!(generate(&GenRequest { ending: "loop".into(), ..r.clone() }).unwrap().text, out.text);
             assert_eq!(generate_version(GENERATOR_VERSION, &r).unwrap().text, out.text);
         }
@@ -422,6 +422,31 @@ fn seeded_6_is_seeded_5_mixed() {
                     }
                 }
             }
+        }
+    }
+}
+
+/// seeded@8 is seeded@7 balanced (generate_v5.rs `Balance`): the same patterns, voices, sections and arrange, with other
+/// velocities, deck trims, levels, filter ramps and (acid) the bass an octave lower, and the genre said to the auto master.
+#[test]
+fn seeded_8_is_seeded_7_balanced() {
+    use beatscript_api::generate::generate_version;
+    let shape = |t: &str| -> String {
+        // (without its `mix { }` block: trap's EQ)
+        let t = t.split_once("\nmix {\n").map_or(t.to_string(), |(a, b)| format!("{a}\n{}", b.split_once("}\n").expect("the block ends").1));
+        t.lines()
+            .filter(|l| !l.starts_with("#! generator: ") && !l.starts_with("master: auto ") && !l.contains(": trim ") && !l.contains(": level ") && !l.contains("filter lp"))
+            .map(|l| l.split(' ').map(|w| if w.starts_with("vel=") { "vel=" } else if l.contains("inst=acid-bass") && w.starts_with("oct=") { "oct=" } else { w }).collect::<Vec<_>>().join(" "))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    for g in genres() {
+        for seed in ["1", "2", "3", "51859"] {
+            let r = req(&g, seed);
+            let (v7, v8) = (generate_version(7, &r).unwrap().text, generate_version(8, &r).unwrap().text);
+            assert!(!v7.contains("master: auto") && v8.contains("#! generator: seeded@8\n") && v8.contains(&format!("\nmaster: auto {g}\n")), "{g} {seed}:\n{v8}");
+            assert_eq!(check(&v8).get("ok").and_then(JsonValue::as_bool), Some(true), "{g} {seed}:\n{v8}");
+            assert_eq!(shape(&v7), shape(&v8), "{g} {seed}: seeded@8 is not seeded@7 balanced");
         }
     }
 }

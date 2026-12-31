@@ -13,7 +13,7 @@ const seg = (re, what) => (v) => {
 const cidSeg = seg(CID_RE, 'a CID');
 const nameSeg = seg(EXAMPLE_RE, 'an example name');
 // what the server's renderer is (beatscript-serve service::RENDER_VERSION, crates/beatscript-serve; it was Go internal/site/api RenderVersion): part of every render URL, so a renderer change is a new URL
-export const RENDER_VERSION = 'r8';
+export const RENDER_VERSION = 'r9';
 export const EXPORT_VERSION = 'x1';
 export const EXPORT_FORMATS = ['midi', 'stems', 'stems-opus', 'stems-dry', 'stems-dry-opus'];
 const sidSeg = seg(SESSION_RE, 'a session id');
@@ -67,9 +67,9 @@ export function makeApi({ base = '', fetchFn = (...a) => fetch(...a) } = {}) {
     putShare: rejecting((cid, body) => req('PUT', `/api/shares/${cidSeg(cid)}`, { json: body })),
     // a QR code (SVG data URL) for one of this site's own share links; no sign-in
     qr: rejecting((text) => req('POST', '/api/qr', { json: { text } })),
-    // v= is the server's api.RenderVersion: renders are cached immutable, so a renderer change must change the URL (bump both)
-    renderUrl: (cid, format = 'wav', sr = 44100) => `${base}/api/render/${cidSeg(cid)}?format=${format === 'opus' ? 'opus' : 'wav'}${format === 'opus' ? '' : `&sr=${Number(sr) === 48000 ? 48000 : 44100}`}&v=${RENDER_VERSION}`,
-    renderStatus: rejecting((cid) => req('GET', `/api/render/${cidSeg(cid)}/status`)),
+    // v= is the server's api.RenderVersion: renders are cached immutable, so a renderer change must change the URL (bump both). master false: without the auto master, a render of its own
+    renderUrl: (cid, format = 'wav', sr = 44100, master = true) => `${base}/api/render/${cidSeg(cid)}?format=${format === 'opus' ? 'opus' : 'wav'}${format === 'opus' ? '' : `&sr=${Number(sr) === 48000 ? 48000 : 44100}`}&v=${RENDER_VERSION}${master ? '' : '&master=off'}`,
+    renderStatus: rejecting((cid, master = true) => req('GET', `/api/render/${cidSeg(cid)}/status${master ? '' : '?master=off'}`)),
     // for a DAW (docs/EXPORT.md in this repo): midi, stems (a zip of WAVs), stems-opus, stems-dry, stems-dry-opus; a stems URL answers 202 while it is made
     exportUrl: (cid, format = 'midi') => `${base}/api/render/${cidSeg(cid)}?format=${EXPORT_FORMATS.includes(format) ? format : 'midi'}&v=${RENDER_VERSION}.${EXPORT_VERSION}`,
     // the seeded generator on the server (no sign-in, no model): the fallback when the wasm has no beatscript_generate

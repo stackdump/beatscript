@@ -27,7 +27,7 @@ fn r02_a_flat_programs_tempo_curve_is_the_same_live_and_in_the_render_and_its_ti
     let src = "tempo 100 -> 140 over 4 bars\ndeck A: kick x ~ x ~\ndeck B: bass c2\nat bar 2: master: level 0.5\nat bar 3 beat 2: master: level 0.25\nat bar 4: duck B under A.kick 6db\n";
     let live = runtime_controls(src, &Env::none(), 8, 0.25).expect("the program runs");
     // (the live beats from the first bar you hear, the clock's bar 1)
-    let live_at = |noun: &str| -> Vec<f64> { live.iter().filter(|c| c.noun == noun).map(|c| c.beat - 4.0).collect() };
+    let live_at = |noun: &str| -> Vec<f64> { live.iter().filter(|c| c.noun == noun && c.params.get("master_auto_restart").is_none()).map(|c| c.beat - 4.0).collect() };
     let render_at = |op: &str| -> Vec<f64> { render_events(src, op).iter().map(|e| e.0).collect() };
     // the timed lines: bar 2 is the clock's bar 2, the second bar you hear (music beat 4); the render has it a bar later, on its own bar 2
     assert_eq!(live_at("mixer"), vec![4.0, 10.0], "{live:?}");
@@ -55,7 +55,7 @@ fn r02_a_flat_programs_tempo_curve_is_the_same_live_and_in_the_render_and_its_ti
     // and a song with the same curve in a section counts the same: the song's lines are on the music bars of the render
     let song = src.replace("tempo 100 -> 140 over 4 bars\n", "").replace("deck A:", "section one 8 bars {\n  tempo 100 -> 140 over 4 bars\n  deck A:").replace("at bar 4: duck B under A.kick 6db\n", "at bar 4: duck B under A.kick 6db\n}\narrange one\n");
     let as_song = runtime_controls(&song, &Env::none(), 8, 0.25).expect("the song runs");
-    let song_at = |noun: &str| -> Vec<f64> { as_song.iter().filter(|c| c.noun == noun).map(|c| c.beat - 4.0).collect() };
+    let song_at = |noun: &str| -> Vec<f64> { as_song.iter().filter(|c| c.noun == noun && c.params.get("master_auto_restart").is_none()).map(|c| c.beat - 4.0).collect() };
     assert_eq!(song_at("mixer"), render_events(&song, "master").iter().map(|e| e.0).collect::<Vec<_>>());
     assert_eq!(song_at("trick"), render_events(&song, "trick").iter().map(|e| e.0).collect::<Vec<_>>());
     let song_tempos = |v: &[djhost::beatscript_render::ReplayedCall]| -> Vec<(f64, f64)> { v.iter().filter(|c| c.noun == "deck").filter_map(|c| c.params.get("bpm").and_then(JsonValue::as_f64).map(|b| (c.beat, b))).collect() };

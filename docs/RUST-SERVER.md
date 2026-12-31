@@ -73,7 +73,7 @@ branch, not merged · **missing** = still Go's (reaches Go through `-fallback`) 
 | docs (HTML) | `/docs/`, `/docs/cheatsheet`, `/docs/language`, `/docs/api`, `/docs/assets/docs.{css,js}` (docs/html.go, **feat/docs-html**, goldmark) | **done**: byte-identical on the three shipped documents (pulldown-cmark events written out as goldmark writes them) |
 | examples | `GET /api/examples`, `/examples/<name>.beatscript` (index.json order, checked at start) | **done**: 18/18 identical |
 | health | `GET /healthz` | **done** (prototype) |
-| render | `GET/HEAD /api/render/<cid>[.<packed>]?format=opus\|wav&sr=&v=`, r2 cache names, ETag with version, 429 busy / rate limits, singleflight, 10 min wall, LRU (server/render.go) | **done**: WAV byte-identical (streamed, cached, Range, HEAD) · **differs**: Opus is its own render version `r2rs` |
+| render | `GET/HEAD /api/render/<cid>[.<packed>]?format=opus\|wav&sr=&v=` (and `&master=off`: without the auto master), r2 cache names, ETag with version, 429 busy / rate limits, singleflight, 10 min wall, LRU (server/render.go) | **done**: WAV byte-identical (streamed, cached, Range, HEAD) · **differs**: Opus is its own render version `r2rs` |
 | render status | `GET /api/render/<cid>/status` (URLs carry `v=`) | **done** · **differs**: the Opus URL says `v=r2rs` |
 | render limits | `-render-concurrency`, `-render-ip-hour`, `-render-max-bars/-seconds`, `-render-cache-mb`, `.part` sweep | **done** (render-cutover branch, merged here); plus `-render-workers` EDF pool and `-render-admit-lag-ms` |
 | site identity | `/api/info`, `/.well-known/btw-site`, `/.well-known/assetlinks.json`, `site.json` | missing (stateless; P2) |

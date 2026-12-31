@@ -43,6 +43,8 @@ export class BeatscriptRadio extends HTMLElement {
   /** Resolves (true) once the station is answered, false when it could not be. */
   ready: Promise<boolean>;
   readonly playing: boolean;
+  /** The auto master, on unless `auto-master="off"`: set it while it plays to compare. */
+  autoMaster: boolean;
   /** The GainNode every engine's sound goes through (null before the first Play): a page can tap it. */
   readonly output: GainNode | null;
   readonly report: BeatscriptRadioReport;

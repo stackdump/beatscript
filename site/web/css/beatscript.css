@@ -315,6 +315,7 @@ a.tb { text-decoration: none; color: inherit; }
 .t-set[hidden] { display: none; }
 .t-set-h { color: var(--dim); font-size: 12px; letter-spacing: .04em; }
 .t-set .seg button { min-height: 30px; padding: 4px 12px; font-size: 13px; }
+.t-auto { color: var(--ink); font-size: 13px; min-height: 30px; display: inline-flex; align-items: center; gap: 6px; }
 .t-set-note { color: var(--dim); font-size: 12.5px; line-height: 1.45; }
 .t-detail { color: var(--ink); font: 12px/1.45 var(--mono); }
 .t-detail:empty { display: none; }

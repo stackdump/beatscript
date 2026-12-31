@@ -16,7 +16,7 @@
 #   site/bin/*       a tiny /healthz server: {"name", "ok", "version"} from its -version, on its -addr. A file
 #                    ~/.fake/fail-<version> makes that version die at start (`dead`) or misreport (`wrong-version`:
 #                    it answers <version>-not, which a substring match would take for <version>).
-# deploy.sh's preflight, build, host and ship are stubbed (they need a build host and a real checkout) and so is
+# deploy.sh's preflight, balance, build, host and ship are stubbed (they need a build host and a real checkout) and so is
 # check (it needs the public site): it fails with the code in ~/.fake/fail-check when that file exists.
 #
 #   1. the cutover: btw-rust out, beatscript in, the same port|url|dir, the CMD's flags carried over exactly
@@ -53,7 +53,7 @@ v() { echo "beatscript-serve-$(git -C "$src" rev-parse --short=7 "$1")"; }
 VA=$(v "$A") VB=$(v "$B") VC=$(v "$C") OLDV=btwserve-1111111
 stub=$src/deploy/deploy-stubbed.sh
 awk '/^case "\$\{1:-\}" in$/ {
-  print "preflight() { say preflight; }; build() { say build; }; host() { say host; }; ship() { say ship; }"
+  print "preflight() { say preflight; }; balance() { say balance; }; build() { say build; }; host() { say host; }; ship() { say ship; }"
   print "check() { say check \"(stub)\"; local f=$HOME/.fake/fail-check; [ ! -f \"$f\" ] || { echo \"stub check: failing with $(cat \"$f\")\"; return \"$(cat \"$f\")\"; }; }"
 } { print }' "$src/deploy/deploy.sh" > "$stub"; chmod +x "$stub"
 

@@ -365,7 +365,7 @@ impl Tools {
     pub(super) fn inline_opus(&self, c: &Caller, cid: &str) -> Result<Vec<u8>, String> {
         use crate::service::{Acquired, Fmt, Key};
         let (p, _) = self.app.renderable(cid).map_err(|e| e.message.clone())?;
-        let key = Key { cid: cid.to_string(), format: Fmt::Opus, sr: 44_100 };
+        let key = Key { cid: cid.to_string(), format: Fmt::Opus, sr: 44_100, plain: false };
         let read = |path: &std::path::Path| std::fs::read(path).map_err(|e| format!("the cached render could not be read: {e}"));
         if let (Some((path, _)), _) = self.app.rs.peek(&key) {
             return read(&path);

@@ -217,7 +217,7 @@
       "docs": [],
       "say": [["generate", "generator picks the version"], ["generate", "With part (a role) the answer gains that part and its let alone"], ["generate", "seeds (a list, or {count, start}, at most 16)"]],
       "calls": [
-        {"tool": "generate", "stores": true, "args": {"genre": "techno", "seed": 42, "part": "bass"}, "expect": [["/generator", "=", "seeded@7"], ["/part/gen", "=", "gen@7 techno seed=42 section=drop part=bass"], ["/text", "~", "#! beatscript 2\n"], ["/expanded_cid", "has"]]}
+        {"tool": "generate", "stores": true, "args": {"genre": "techno", "seed": 42, "part": "bass"}, "expect": [["/generator", "=", "seeded@8"], ["/part/gen", "=", "gen@8 techno seed=42 section=drop part=bass"], ["/text", "~", "#! beatscript 2\n"], ["/expanded_cid", "has"]]}
       ]
     },
     {
@@ -389,10 +389,10 @@
     },
     {
       "id": "polish-loop",
-      "docs": ["polish.md"],
-      "say": [["listen", "https://beatscript.app/docs/polish.md"], ["listen", "compare"], ["listen", "targets"], ["listen", "clashes"], ["listen", "true_peak_db"], ["listen", "warning_ids"]],
+      "docs": ["polish.md", "auto-master.md"],
+      "say": [["listen", "https://beatscript.app/docs/polish.md"], ["listen", "compare"], ["listen", "targets"], ["listen", "clashes"], ["listen", "true_peak_db"], ["listen", "warning_ids"], ["listen", "balance"], ["listen", "auto_master"], ["listen", "genre"]],
       "calls": [
-        {"tool": "listen", "args": {"text": "tempo 120\nkey am\nsection main 4 bars {\n  deck A: kick x ~ x ~ x ~ x ~\n  deck B: bass a1 ~ a1 ~ a1 ~ a1 ~ inst=sub-bass\n}\narrange main\n", "targets": "streaming"}, "expect": [["/version", "=", "listen/2"], ["/targets/name", "=", "streaming"], ["/targets/lufs", "=", -14], ["/master/true_peak_db", "has"], ["/master/bands/sub", "has"], ["/master/lra", "has"], ["/parts/0/bands", "has"], ["/clashes", "has"], ["/warning_ids", "has"]]},
+        {"tool": "listen", "args": {"text": "tempo 120\nkey am\nsection main 4 bars {\n  deck A: kick x ~ x ~ x ~ x ~\n  deck B: bass a1 ~ a1 ~ a1 ~ a1 ~ inst=sub-bass\n}\narrange main\n", "targets": "streaming"}, "expect": [["/version", "=", "listen/2"], ["/targets/name", "=", "streaming"], ["/targets/lufs", "=", -14], ["/master/true_peak_db", "has"], ["/master/bands/sub", "has"], ["/master/lra", "has"], ["/parts/0/bands", "has"], ["/clashes", "has"], ["/warning_ids", "has"], ["/auto_master/applied", "=", true], ["/balance/genre_from", "has"], ["/balance/before_auto_master/bands/sub", "has"], ["/balance/after_auto_master/bands/sub", "has"]]},
         {"tool": "listen", "args": {"text": "tempo 120\nkey am\nsection main 4 bars {\n  deck A: kick x ~ x ~ x ~ x ~\n  deck B: bass a1 ~ a1 ~ a1 ~ a1 ~ inst=sub-bass\n  deck B: level 0.5\n}\narrange main\n", "compare": "tempo 120\nkey am\nsection main 4 bars {\n  deck A: kick x ~ x ~ x ~ x ~\n  deck B: bass a1 ~ a1 ~ a1 ~ a1 ~ inst=sub-bass\n}\narrange main\n"}, "expect": [["/compare/summary", "~", "warning"], ["/compare/master/lufs", "has"], ["/compare/fixed", "has"], ["/compare/introduced", "has"]]}
       ]
     },

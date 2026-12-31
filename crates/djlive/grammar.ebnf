@@ -119,9 +119,10 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "trim" change                                   (* dB: deck X: -6 .. +6, master: -12 .. +12 *)
             | "comp" ( change | "on" | "off" )                (* master: glue compressor, 0 .. 1 *)
             | "loudness" ( value | "off" )                    (* master: target LUFS, off by default *)
-            | "limit" ( value | "off" )                       (* master: ceiling dBTP, -1 by default *)
-            | ( "tape" | "noise" ) ( change | "off" )         (* master: colour, 0 .. 1: saturation, a hiss bed *)
-            | "tilt" ( change | "dark" | "bright" | "flat" )  (* master: colour, a tilt, -1 dark .. 1 bright *)
+            | "limit" ( value | "off" )                       (* master: dBTP, -1 by default *)
+            | ( "tape" | "noise" ) ( change | "off" )         (* master: 0 .. 1: saturation, hiss *)
+            | "tilt" ( change | "dark" | "bright" | "flat" )  (* master: -1 dark .. 1 bright *)
+            | "auto" [ "on" | "off" | WORD ]                  (* master; a genre *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)

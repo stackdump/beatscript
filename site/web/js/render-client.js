@@ -65,20 +65,20 @@ const aborted = () => Object.assign(new Error('the render was stopped'), { name:
 /**
  * Render `text` once: {result, via} (via 'worker' | 'page'). result is render.js renderProgram's. Options: onProgress,
  * signal (an AbortSignal: a stop drops the render at once, the worker included), sampleRate, limits, worker (false:
- * render on the page's thread).
+ * render on the page's thread), autoMaster (false: the listener's switch, without the auto master).
  */
-export async function renderOnce(module, text, { onProgress = null, signal = null, sampleRate = RENDER_RATE, limits = RENDER_LIMITS, worker = true } = {}) {
+export async function renderOnce(module, text, { onProgress = null, signal = null, sampleRate = RENDER_RATE, limits = RENDER_LIMITS, worker = true, autoMaster = true } = {}) {
   if (signal && signal.aborted) throw aborted();
   const ws = worker ? await renderWorker() : false;
   if (ws) {
     const id = ws.next++;
     const p = new Promise((resolve, reject) => ws.jobs.set(id, { resolve, reject, onProgress }));
-    ws.worker.postMessage({ type: 'render', id, module, text, sampleRate, limits });
+    ws.worker.postMessage({ type: 'render', id, module, text, sampleRate, limits, autoMaster });
     if (signal) signal.addEventListener('abort', () => { if (ws.jobs.has(id)) dropWorker(ws); }, { once: true });
     return { result: await p, via: 'worker' };
   }
   const { renderProgram } = await import('./render.js');
-  return { result: await renderProgram({ module, text, sampleRate, limits, onProgress, signal }), via: 'page' };
+  return { result: await renderProgram({ module, text, sampleRate, limits, onProgress, signal, autoMaster }), via: 'page' };
 }
 
 // ---- the render's playback: an <audio> on a blob: WAV, or Web Audio on the same samples

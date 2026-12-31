@@ -3,6 +3,37 @@
 
 ## Unreleased
 
+### Every track is mastered (2026-12-30)
+- **A program that sets no master of its own is finished by the engine**, wherever it plays or renders: about -14 LUFS, the low end mono, true
+  peaks held at -1 dBTP, by small bounded moves that leave a build and a breakdown their contrast. Texts, CIDs and MIDI do not change.
+  **Existing tracks sound different**: quiet ones come up by as much as 6 dB, loud ones down.
+- **`master: auto off`** plays a program as written, `master: auto techno` names the genre whose targets it aims at, `master: auto on` keeps it on
+  for a program with master lines of its own. Any of `trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise` on the master is a master of
+  its own, and is left alone.
+- **A switch for the listener**, "Auto master" by the sound controls (the editor, `/radio`, an embed): on by default, remembered by the browser.
+  `<beatscript-track>` and `<beatscript-radio>` take `auto-master="off"`; `/api/render/<cid>?master=off` is the render without it.
+- Stems get the same moves, so they still add up to the master; dry stems stay dry. `manifest.json` says which (`auto_master`).
+- Renders are `r9`: every cached render is made again when it is next asked for. `docs/beatscript/auto-master.md`.
+
+### Generator 8: balanced by genre (2026-12-30)
+- **`gen@8` is `gen@7`'s music, balanced**: no section is more than 6 LU from the next (a breakdown's chords and lead are louder, its filter further
+  open), acid's 303 is an octave lower and its hats and claps softer, trap's hats and clap are heard, and each track names its genre to the auto
+  master. It is the default of **generate**; `gen@1` to `gen@7` are what they were, to the byte.
+
+### The radio always plays the latest generator (2026-12-30)
+- **`/radio`, `<beatscript-radio>` and an embed open on the newest generator**, now `gen@8`; they opened on `gen@2`, five versions behind. The
+  default station plays other tracks than it did. A new version is picked up from one constant, and a test fails when the radio lags.
+- The version is written into the station's text. A saved or shared station keeps its text, its CID and its tracks.
+- **A station's rondo plays in every genre again**: from generator 8 on its episodes are the melody. They asked for an arp, which the
+  generators since 5 do not write in ten genres (techno, house and acid among them), so that track did not compile.
+
+### `listen` holds a mix to its genre (2026-12-30)
+- **`listen` answers `balance`**: tone by band, stereo width, the jump from section to section and bass against kick, against the genre's targets,
+  before and after the auto master, and `auto_master`: whether it was applied and what it did. A warning names the line that fixes it. The
+  genre comes from the program or the new `genre` argument; with neither, broad targets are used and it says so. Nothing was renamed or removed.
+- **`beatscript balance`** renders every genre at five seeds and fails when one is outside; `scripts/balance-gate.sh` runs it on a build host, and
+  a deploy runs that when the generator or the sound changed.
+
 ### Acid on the radio (2026-12-30)
 - **The radio's genre picker offers acid, electro, deep house and italo disco**, and next genre goes to them. The page had its own list of the
   generator's genres, which stopped at the first 19; a test now holds it to the generator's. The landing's, the generator panel's and

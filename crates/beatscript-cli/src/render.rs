@@ -85,11 +85,13 @@ pub struct Options {
     pub chunk_ms: u32,
     pub max_bars: u32,
     pub from_bar: u32,
+    /// False: the listener's own switch (`--no-auto-master`): the auto master is held off, whatever the program says.
+    pub auto_master: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { file: None, sr: 44_100, format: Format::S16le, chunk_ms: 250, max_bars: 256, from_bar: 0 }
+        Options { file: None, sr: 44_100, format: Format::S16le, chunk_ms: 250, max_bars: 256, from_bar: 0, auto_master: true }
     }
 }
 
@@ -168,7 +170,8 @@ pub fn parse_args(args: &[String]) -> Result<Options, RenderError> {
                 o.max_bars = v;
             }
             "--from-bar" => o.from_bar = num("--from-bar", value("--from-bar")?)?,
-            other => return Err(usage(format!("unknown argument `{other}` (beatscript render [--file F] [--sr N] [--format s16le|f32le] [--chunk-ms N] [--max-bars N] [--from-bar N])"))),
+            "--no-auto-master" => o.auto_master = false,
+            other => return Err(usage(format!("unknown argument `{other}` (beatscript render [--file F] [--sr N] [--format s16le|f32le] [--chunk-ms N] [--max-bars N] [--from-bar N] [--no-auto-master])"))),
         }
     }
     Ok(o)
@@ -489,6 +492,8 @@ pub struct Controls {
     /// The spoken samples' timelines, heard and the vocoder's (speech.rs), made before the first block: the engine gets their
     /// input strips. None: the program has none, or this render does not play them.
     pub speech: Option<(Vec<f32>, Vec<f32>)>,
+    /// The listener's own switch: the auto master is held off ([`Options::auto_master`]).
+    pub auto_off: bool,
 }
 
 /// The calls a render plays as calls ([`Move::Call`]): the nouns the arrangement format has no op for, which the browser's
@@ -524,7 +529,7 @@ fn heard(ctl: &djlive::compile::Control, moves: &djhost::offline_moves::ProgramM
         let p = &x.params;
         let action = p.get("action").and_then(JsonValue::as_str);
         match x.noun.as_str() {
-            "mixer" => ["volume", "low", "mid", "high", "mute", "master", "crossfader", "gain", "filter", "master_trim", "master_comp", "master_loudness", "master_limit", "master_tape", "master_tone", "master_noise"].iter().any(|k| p.get(k).is_some()),
+            "mixer" => ["volume", "low", "mid", "high", "mute", "master", "crossfader", "gain", "filter", "master_trim", "master_comp", "master_loudness", "master_limit", "master_tape", "master_tone", "master_noise", "master_auto"].iter().any(|k| p.get(k).is_some()),
             "deck" => matches!(action, Some("play" | "stop" | "pause")),
             "trick" => djhost::desk_calls::trick_params(p).is_some(),
             "inserts" | "wheel" => true,
@@ -565,8 +570,10 @@ impl Controls {
         let frame_of = |beat: f64| -> i64 { clock.frame_of(beat) };
         let mut moves: Vec<(i64, u8, usize, Move)> = Vec::new();
         let browser = browser::Browser::new(sr);
+        // the auto master, set before the first frame and before the program's own lines, as the runtime does
+        moves.push((0, 0, 0, Move::Call(djhost::beatscript_render::auto_master_move(c))));
         if c.controls.is_empty() {
-            return Controls { moves, next: 0, unheard: Vec::new(), macro_lines: BTreeMap::new(), clock, macros: Vec::new(), deferred: Vec::new(), perform: None, browser, wheel: true, speech: None };
+            return Controls { moves, next: 0, unheard: Vec::new(), macro_lines: BTreeMap::new(), clock, macros: Vec::new(), deferred: Vec::new(), perform: None, browser, wheel: true, speech: None, auto_off: false };
         }
         // the mixer and the transport, `duck` and `mix`: the arrangement's events, as the desktop's render makes them
         let (arr, left_out) = djhost::beatscript_render::control_events(c, bpm, beats, true);
@@ -619,7 +626,7 @@ impl Controls {
             let text = ctl.span.text(&c.source).lines().next().unwrap_or("").trim().to_string();
             macro_lines.insert(ctl.key.clone(), (line, text));
         }
-        Controls { moves, next: 0, unheard, macro_lines, clock, macros: Vec::new(), deferred: Vec::new(), perform, browser, wheel: true, speech: None }
+        Controls { moves, next: 0, unheard, macro_lines, clock, macros: Vec::new(), deferred: Vec::new(), perform, browser, wheel: true, speech: None, auto_off: false }
     }
 
     /// The dry stems' timeline (export.rs): only the moves that start or stop a deck are kept, so every note the mix plays is
@@ -1018,6 +1025,7 @@ pub fn render_compiled(c: &Compiled, check_ms: f64, o: &Options, pcm: &mut dyn W
     let skip = frame_of(f64::from(o.from_bar) * 4.0).min(want);
     // the control lines: levels, mixer moves and ramps (the desktop's arrangement events), inserts and their ramps (the net)
     let mut ctls = Controls::new(c, plan.program_bars, sr);
+    ctls.auto_off = !o.auto_master;
     let mut notes = plan.notes.clone();
     // the spoken samples: every clip made (or read from the cache) and laid out now, before the first block (speech.rs)
     if !c.speech.is_empty() {
@@ -1115,6 +1123,9 @@ pub fn drive(c: &Compiled, plan: &Plan, sr: f64, want: i64, ctls: &mut Controls,
     let mut cond = arrangement_conductor(&arr, &opts);
     d.built();
     let _refused = stand_on_start(&mut cond, &arr, None, None);
+    if ctls.auto_off {
+        let _ = cond.engine_mut().apply_live_op("master_bus", &JsonValue::Object(JsonObject::from_pairs([("auto_bypass", JsonValue::Bool(true))])));
+    }
     // the spoken samples' strips, fed a fixed lead ahead of the engine from here on
     let mut speech = ctls.speech.take().map(|(dry, vox)| speech::Feeds::start(cond.engine_mut(), dry, vox, sr));
     // the first section's sounds, once its nets are in (the page's `sound` ops come after the loads they follow)

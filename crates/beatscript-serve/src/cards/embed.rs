@@ -122,7 +122,7 @@ pub(super) fn page(origin: &str, p: &Prog, look: Look) -> String {
     s.push_str(&format!("<button type=\"button\" class=\"bsp-play\" id=\"bsp-play\" aria-label=\"Play {name}\" disabled><span class=\"bsp-ic\" aria-hidden=\"true\"></span></button>\n"));
     s.push_str("<div class=\"bsp-body\">\n");
     s.push_str(&format!("<a class=\"bsp-name\" href=\"{page}\" target=\"_blank\" rel=\"noopener\">{name}</a>\n"));
-    s.push_str("<p class=\"bsp-pos\"><span class=\"bsp-sec\" id=\"bsp-sec\">not playing</span> <span class=\"bsp-bar\" id=\"bsp-bar\"></span> <span class=\"bsp-state\" id=\"bsp-state\" role=\"status\" aria-live=\"polite\"></span></p>\n");
+    s.push_str("<p class=\"bsp-pos\"><span class=\"bsp-sec\" id=\"bsp-sec\">not playing</span> <span class=\"bsp-bar\" id=\"bsp-bar\"></span> <span class=\"bsp-state\" id=\"bsp-state\" role=\"status\" aria-live=\"polite\"></span> <label class=\"bsp-auto\" title=\"Auto master: evens out a track's loudness, keeps its low end in the middle and holds its peaks, for every program that sets no master of its own\"><input type=\"checkbox\" id=\"bsp-auto\" checked> auto master</label></p>\n");
     let f = facts(&r);
     if !f.is_empty() {
         s.push_str(&format!("<p class=\"bsp-facts\">{}</p>\n", esc(&f)));

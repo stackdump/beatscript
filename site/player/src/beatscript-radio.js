@@ -165,6 +165,7 @@ export class BeatscriptRadio extends HTMLElement {
     this.module = null;
     // (not `slot`: an element's own `slot` property is a string attribute)
     this.live = null; // the engine that plays: {engine, src, driver, held, id}
+    this.engines = new Set(); // every engine that is up: the one that plays and the next one
     this.outgoing = []; // engines fading out after a swap
     this.timer = 0;
     this.starting = false;
@@ -582,8 +583,16 @@ export class BeatscriptRadio extends HTMLElement {
     if (!this.ctx || !this.mix) throw new Error('press play first');
   }
 
+  /** The auto master: on for every track, unless `auto-master="off"`. Set it while it plays to compare. */
+  get autoMaster() { return this.getAttribute('auto-master') !== 'off'; }
+  set autoMaster(on) {
+    if (on) this.removeAttribute('auto-master'); else this.setAttribute('auto-master', 'off');
+    for (const e of this.engines) e.autoMaster(!!on);
+  }
+
   async newSlot() {
-    const engine = await createEngine({ context: this.ctx, module: this.module, destination: this.mix });
+    const engine = await createEngine({ context: this.ctx, module: this.module, destination: this.mix, autoMaster: this.autoMaster });
+    this.engines.add(engine);
     const slot = { id: ++this.liveSeq, engine, src: new EngineSource(engine), driver: new Driver(this.beatscript), held: [], sounding: false };
     engine.on('error', (e) => { if (e && e.message) this.say(e.message); });
     // the worklet's own report keeps the runtime serviced while timers are throttled (a hidden tab)
@@ -594,6 +603,7 @@ export class BeatscriptRadio extends HTMLElement {
   dropSlot(slot) {
     if (!slot) return;
     try { slot.driver.stopSound(); } catch { /* stopped */ }
+    this.engines.delete(slot.engine);
     try { slot.engine.dispose(); } catch { /* gone */ }
   }
 

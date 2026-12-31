@@ -42,11 +42,11 @@ fn main() {
     let mut ev_out = io::sink();
     let mut ev = render::Events::new(&mut ev_out);
     let summary = if fmt == "wav" {
-        let o = render::Options { file: None, sr: 44_100, format: render::Format::S16le, chunk_ms: 250, max_bars: 2400, from_bar: 0 };
+        let o = render::Options { file: None, sr: 44_100, format: render::Format::S16le, chunk_ms: 250, max_bars: 2400, from_bar: 0, auto_master: true };
         let mut out = Vec::new();
         render::render_to(&text, &o, &mut out, &mut ev, t0).expect("render")
     } else {
-        let o = render::Options { file: None, sr: 48_000, format: render::Format::F32le, chunk_ms: 250, max_bars: 2400, from_bar: 0 };
+        let o = render::Options { file: None, sr: 48_000, format: render::Format::F32le, chunk_ms: 250, max_bars: 2400, from_bar: 0, auto_master: true };
         let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<f32>>(8);
         let enc = std::thread::spawn(move || {
             let mut out = Vec::new();

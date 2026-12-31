@@ -162,6 +162,7 @@ for t in ("deck A", "deck B", "master"):
     group(f"control/{t}/resonator knobs", L(R0), [(v, L(R0, f"{t}: resonator {v}"), "same" if v == "string" else "differs") for v in ("string", "bell", "bar", "membrane", "decay 0.1", "decay 0.95", "bright 0.05", "bright 0.95", "a4 0.6")] + [("off at 2", L(R0, f"at bar 2: {t}: resonator off")), ("ramp", L(f"{t}: resonator c3 0 -> 0.9 over 4 bars"))])
 for a, vals in {"comp": ["0.5", "1", "on"], "loudness": ["-20lufs", "-8lufs", "off"], "limit": ["-6dbtp", "-1dbtp", "off"], "tape": ["0.3", "1", "off"], "tilt": ["-1", "1", "dark", "bright", "flat"], "noise": ["0.3", "1", "off"], "trim": ["-12db", "+12db"]}.items():
     group(f"control/master/{a}", L(), [(v, L(f"master: {a} {v}"), "same" if v in ("off", "flat", "-1dbtp") and not (a == "limit" and v == "off") else "differs") for v in vals])
+group("control/master/auto", L(), [("on is the default", L("master: auto on"), "same"), ("off", L("master: auto off")), ("its own master", L("master: comp 0.5"))])
 group("control/master/limit hot", L("master: trim +12db"), [("off", L("master: trim +12db", "master: limit off")), ("-6dbtp", L("master: trim +12db", "master: limit -6dbtp"))])
 group("control/crossfader", L(), [(v, L(f"crossfader {v}"), "same" if v == "0.5" else "differs") for v in ("0", "0.25", "0.5", "1")] + [("control: 0", L("control: crossfader 0")), ("ramp", L("crossfader 0 -> 1 over 4 bars"))])
 

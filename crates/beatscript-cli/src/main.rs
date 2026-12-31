@@ -5,7 +5,9 @@
 mod export;
 mod files;
 mod flip;
+mod gate;
 mod listen;
+mod measure;
 mod mix;
 mod phrases;
 #[cfg(test)]
@@ -28,6 +30,8 @@ usage: beatscript <command> [options]
                                          with --same-as, a `same_as` field: is the other program (a file, or a share link that
                                          carries its text) the same song, by its nets; with --expand, each entry of refs carries
                                          its expansion (the BeatScript the reference is written out as)
+  measure      FILE.wav...               the numbers `listen` gives a master, for any recording: loudness, true peak, bands,
+                                         stereo image (JSON, a line a file)
   phrases      FILE.wav [--name N] [--bpm B --downbeat S] [--phrase BARS]  a recording's phrases (from its loudness on its
                                          beat grid: a quiet start, 8-bar phrases, dips, the most repeated one as the hook) as
                                          `cue N.PLACE at bar K` lines to paste into a program (docs/beatscript/audio.md)
@@ -58,7 +62,7 @@ usage: beatscript <command> [options]
                                          (`beatscript flip --help`; docs/beatscript/flip.md)
   instruments                            the voices, family words, kits and palettes, as JSON
   cheatsheet                             the compact grammar generated from docs/BEATSCRIPT.md (markdown)
-  render       [--sr N] [--format s16le|f32le] [--chunk-ms N] [--max-bars N] [--from-bar N] [--file F | -]
+  render       [--sr N] [--format s16le|f32le] [--chunk-ms N] [--max-bars N] [--from-bar N] [--no-auto-master] [--file F | -]
                                          stream raw PCM to stdout while rendering (events as JSON lines on stderr)
   export       --format midi|stems [--dry] [--sr N] [--max-bars N] [--license L] [--credit C]... [--file F | -]
                                          for a DAW: the Standard MIDI File, or a zip of stems (a WAV per part and
@@ -66,9 +70,13 @@ usage: beatscript <command> [options]
                                          part before its deck and the master, the moves it leaves out in manifest.json
   lsp                                    the language server (LSP over stdio): diagnostics, quick-fixes, outline, navigation,
                                          rename, completion, hover, signature help, inlay hints, refactors (crates/beatscriptls)
-  listen       [--section NAME] [--bars N] [--max-bars N] [--budget SECONDS] [--sr N] [--file F | -]
+  listen       [--section NAME] [--bars N] [--max-bars N] [--budget SECONDS] [--sr N] [--genre G] [--no-parts] [--file F | -]
                                          render offline and summarise it as JSON: loudness per deck, part and section,
-                                         silent parts and why, detected tempo and key, clipping (listen.rs)
+                                         silent parts and why, detected tempo and key, clipping, and the balance against the
+                                         genre's targets before and after the auto master (listen.rs, balance.rs)
+  balance      [--generator N] [--genres a,b] [--seeds 1,2] [--jobs N] [--write DIR] [--json]   the generator's balance gate:
+                                         every genre at fixed seeds, listened to whole and held to its targets (gate.rs); exit 1
+                                         when one is outside. About a minute on 12 cores: tools/genmix/README.md
   voice-levels [--write PATH | --check] [--tolerance DB]   each voice the seeded generator picks, measured in each of its
                                          roles on a fixed reference program (voices.rs): JSON lines, the static table seeded@7
                                          reads written (crates/beatscript-api/src/voice_levels.rs), or checked (exit 1: drifted)
@@ -256,6 +264,7 @@ fn run(args: &[String]) -> Result<(), String> {
             out(&beatscript_api::same_as_json(&other_program(a)?, &other_program(b)?))
         }
         "phrases" => out(&phrases::run(rest)?),
+        "measure" => out(&measure::run(rest)?),
         "flip" => out(&flip::run(rest)?),
         "instruments" => out(&beatscript_api::instruments_json()),
         "cheatsheet" => out(&beatscript_api::cheatsheet()),
@@ -374,6 +383,9 @@ fn main() {
     }
     if args.first().map(String::as_str) == Some("listen") {
         std::process::exit(listen::main(args[1..].to_vec()));
+    }
+    if args.first().map(String::as_str) == Some("balance") {
+        std::process::exit(gate::main(args[1..].to_vec()));
     }
     if args.first().map(String::as_str) == Some("voice-levels") {
         std::process::exit(voices::main(args[1..].to_vec()));

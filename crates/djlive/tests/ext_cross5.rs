@@ -169,6 +169,10 @@ impl LiveHost for Fake {
     }
 
     fn call(&mut self, noun: &str, params: &JsonValue) -> Result<JsonValue, String> {
+        // (the auto master every program starts with has its own test, auto_master.rs)
+        if params.get("master_auto_restart").is_some() {
+            return Ok(JsonValue::Null);
+        }
         if noun == "mixer" {
             let o = params.as_object().cloned().unwrap_or_default();
             if o.iter().next().is_none() {

@@ -390,6 +390,8 @@ struct PendingSound {
 
 struct Running {
     compiled: Compiled,
+    /// The auto master's call, for the bar line the program (or its edit) lands on.
+    auto: Option<(i64, Call)>,
     /// What each deck was given: the net CID and its sounds (`DeckIr::load_key`).
     loaded: BTreeMap<Deck, String>,
     items: Vec<Item>,
@@ -745,6 +747,11 @@ impl Live {
     /// filter): the decks play on, the control lines and ramps end.
     pub fn stop_with<H: LiveHost>(&mut self, host: &mut H) {
         if let Some(run) = self.running.take() {
+            // the auto master is the program's: what the engine plays after it (a set, somebody's own tracks) has none
+            if run.auto.is_none() && run.compiled.auto_master().word() != "off" {
+                let c = Call::new("mixer", [("master_auto", JsonValue::str("off")), ("master_auto_restart", JsonValue::Bool(true))]);
+                self.call(host, &c.noun, &c.params);
+            }
             for it in &run.items {
                 if it.undo_at.is_some() {
                     for c in it.undo_calls() {
@@ -995,6 +1002,12 @@ impl Live {
         // a scene a pad brought in begins on its bar line, as a lap of the song would (launch.rs)
         if run.landing.as_ref().is_some_and(|ln| l >= ln.at) {
             self.enter_scene(host, &mut run, l);
+        }
+        // before the program's own lines
+        if run.auto.as_ref().is_some_and(|(at, _)| l >= *at) {
+            if let Some((_, c)) = run.auto.take() {
+                self.call(host, &c.noun, &c.params);
+            }
         }
         let mut off = run.clock0();
         let mut rel = l - off;
@@ -1397,7 +1410,9 @@ impl Live {
             self.line = 0;
         }
         let land = if clock { self.line + 1 } else { self.line };
+        let was = self.running.as_ref().map(|r| r.compiled.auto_master());
         let mut run = self.running.take().unwrap_or(Running {
+            auto: None,
             compiled: st.compiled.clone(),
             loaded: BTreeMap::new(),
             items: Vec::new(),
@@ -1461,6 +1476,15 @@ impl Live {
         self.perf.program_applied(&new.cid, fresh);
         self.perf_words();
         self.sync_nets(host, &mut run, land);
+        // ---- the auto master (compile.rs `auto_master`): a program that starts is a new track; an edit changes only what it is set to
+        let auto = new.auto_master();
+        if was.as_ref().map(|w| w.word()) != Some(auto.word()) {
+            let mut call = new.auto_master_call();
+            if let (Some(_), JsonValue::Object(o)) = (&was, &mut call.params) {
+                o.remove("master_auto_restart");
+            }
+            run.auto = Some((land, call));
+        }
         // ---- the control lines: what runs keeps its state
         let mut items = Vec::new();
         let mut old = std::mem::take(&mut run.items);
