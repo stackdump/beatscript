@@ -30,6 +30,8 @@ if [ "$BH" = local ]; then
   cargo build --release --locked -q -p beatscript-cli
   exec "${CARGO_TARGET_DIR:-target}/release/beatscript" balance "$@"
 fi
+# (printf with no arguments would print one empty one)
+args=; [ $# = 0 ] || args=$(printf '%q ' "$@")
 bh_sh "mkdir -p '$dir'"
 $BH_RSYNC -az --delete --exclude /target --exclude '/target-*' --exclude /.git --exclude /dist --exclude node_modules "$root/" "$(bh_path "$dir/")"
-bh_sh "$BH_ENV cd '$dir' && cargo build --release --locked -q -p beatscript-cli && target/release/beatscript balance $(printf '%q ' "$@")"
+bh_sh "$BH_ENV cd '$dir' && cargo build --release --locked -q -p beatscript-cli && target/release/beatscript balance $args"
