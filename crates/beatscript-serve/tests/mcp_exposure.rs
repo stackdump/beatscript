@@ -399,7 +399,7 @@ fn rows() -> Vec<Row> {
         Row { feature: "generate's part: one role's let, as a gen@N let writes it (6676)", covers: &[], tool: "generate", desc: &["With part (a role) the answer gains that part and its let alone"], doc: &[], inputs: &["part", "section"], call: generate_part, pending: None },
         Row { feature: "generate's structured parts: {role, let, text, voice or kit, gen} (6676)", covers: &[], tool: "generate", desc: &["{role, section, sections, voice or kit, text, let, gen}"], doc: &[], inputs: &[], call: generate_parts, pending: None },
         Row { feature: "generate's seeds: a compact summary a seed, at most 16 (6676)", covers: &[], tool: "generate", desc: &["seeds (a list, or {count, start}, at most 16) answers a compact summary a seed"], doc: &[], inputs: &["seeds"], call: generate_seeds, pending: None },
-        Row { feature: "expand of a gen program (6668)", covers: &[], tool: "expand", desc: &["A gen@N call (gen@2 techno seed=42 section=drop part=bass"], doc: &[], inputs: &["text"], call: expand_gen, pending: None },
+        Row { feature: "expand of a gen program (6668)", covers: &[], tool: "expand", desc: &["A gen@N call (", " techno seed=42 section=drop part=bass"], doc: &[], inputs: &["text"], call: expand_gen, pending: None },
         Row {
             feature: "radio: a station's track at N and its segue, retune keeping N, locks and neighbours (6681-6684, 6700)",
             covers: &["station"],

@@ -7,7 +7,7 @@
 // dice and Generate & play; the seed, BPM, key, ending, structure, CID and "Insert as reference" are under Advanced (closed).
 // A typed seed makes Generate & play write the program that checks clean with the pinned CID for (genre, seed), and one line
 // says what plays; +1 steps to the next seed's program while it plays; the next press rolls a new seed, as the dice does;
-// "Insert as reference" puts the gen@2 call at the caret; the panel's genre follows a track the landing generates. Against
+// "Insert as reference" puts the gen@N call at the caret; the panel's genre follows a track the landing generates. Against
 // the mock server (mock-server.mjs) with the real wasm.
 // Skips (exit 0) when the wasm is not built or Chrome is not installed (CHROME=/usr/bin/google-chrome on Linux).
 // Screenshots go to site/test/shots/gen-*.png. Exit code 1 if any check failed or the page logged a console error.
@@ -18,6 +18,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CHROME, launch, sleep } from './cdp.mjs';
+import { LATEST_GENERATOR } from '../web/js/station-model.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const web = path.join(here, '..', 'web');
@@ -34,6 +35,8 @@ const PINS = { 'techno 42': null, 'techno 43': null };
 const m = await import(pathToFileURL(path.join(web, 'wasm', 'beatscript.js')).href);
 m.initSync({ module: fs.readFileSync(path.join(web, 'wasm', 'beatscript_bg.wasm')) });
 const gen = (genre, seed) => JSON.parse(m.beatscript_generate(JSON.stringify({ genre, seed, length: 'standard' })));
+// generator 2's, pinned: an old version prints what it always printed (the panel's own programs, PINS, are the latest's)
+const gen2 = (genre, seed) => (JSON.parse(m.beatscript_expand(`arrange from gen@2 ${genre} seed=${seed}\n`, true)).text || '').match(/-> (z\w+)/)?.[1];
 const EXPECT = {
   'techno 42': 'z4EBG9jBATRr9XWGL7beKXF7dm5Je1rPzaSymt6pvg12kd1nqHf',
   'techno 43': 'z4EBG9j8eoPMaSiPo6vfKXkWLj84e6GjWvZUDr5DHvsSXKkt2kh',
@@ -43,8 +46,8 @@ for (const k of Object.keys(PINS)) { const [g, s] = k.split(' '); PINS[k] = gen(
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? '  ok  ' : ' FAIL '} ${name}${!ok && detail ? `\n         ${detail}` : ''}`); if (!ok) failed++; };
 
-check('the module prints the pinned CID for techno seed 42', PINS['techno 42'] === EXPECT['techno 42'], `${PINS['techno 42']} != ${EXPECT['techno 42']}`);
-check('and for techno seed 43', PINS['techno 43'] === EXPECT['techno 43'], `${PINS['techno 43']} != ${EXPECT['techno 43']}`);
+check('the module prints the pinned CID for gen@2 techno seed 42', gen2('techno', 42) === EXPECT['techno 42'], `${gen2('techno', 42)} != ${EXPECT['techno 42']}`);
+check('and for gen@2 techno seed 43', gen2('techno', 43) === EXPECT['techno 43'], `${gen2('techno', 43)} != ${EXPECT['techno 43']}`);
 
 let serverProc = null;
 let base = arg('server', null);
@@ -166,9 +169,9 @@ try {
   await page.click('#gen-insert');
   await sleep(400);
   const tail = await page.eval('__app.editor.text.trimEnd().split("\\n").pop()');
-  check('insert as reference puts the gen@2 call at the caret', tail === 'let bed = gen@2 techno seed=42 section=drop part=bass', tail);
+  check('insert as reference puts the gen@N call at the caret', tail === `let bed = ${LATEST_GENERATOR} techno seed=42 section=drop part=bass`, tail);
   const ins = await page.eval('(()=>{const r=__app.beatscript.check(__app.editor.text); return {ok: r.ok, refs: (r.refs||[]).map(x=>x.call)}})()');
-  check('and the program with it checks clean, the call one of its references', ins.ok === true && ins.refs.includes('gen@2 techno seed=42 section=drop part=bass'), JSON.stringify(ins));
+  check('and the program with it checks clean, the call one of its references', ins.ok === true && ins.refs.includes(`${LATEST_GENERATOR} techno seed=42 section=drop part=bass`), JSON.stringify(ins));
   await shot('reference');
 
   // the keyboard: Esc closes, G opens

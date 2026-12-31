@@ -1,6 +1,6 @@
 //! Completion in a `gen@2` call (djlive::gen): after its head the installed generator's genres, then its names (`seed=` first),
 //! then a name's values, `section=` the sections of the program the call prints; a part line's own params after the call; and
-//! `gen@2` offered where a call goes (`arrange from`, `section NAME from`, `let NAME =`).
+//! the latest version (never `gen@2`, which a bare `gen` means) offered where a call goes (`arrange from`, `section NAME from`, `let NAME =`).
 
 use beatscriptls::complete::{candidates, EnvNames};
 use beatscriptls::Analysis;
@@ -58,6 +58,7 @@ fn evolves_gen_is_not_a_call() {
 
 #[test]
 fn a_section_from_and_a_let_offer_a_gen_call() {
-    assert_eq!(labels("section hook from |\n")[0], "gen@2");
-    assert!(labels("let bed = |\n").contains(&"gen@2".to_string()));
+    let latest = format!("gen@{}", beatscript_api::generate::GENERATOR_VERSION);
+    assert_eq!(labels("section hook from |\n")[0], latest);
+    assert!(labels("let bed = |\n").contains(&latest));
 }

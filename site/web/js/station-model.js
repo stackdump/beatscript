@@ -185,7 +185,7 @@ function codeOf(raw) {
   return raw;
 }
 
-/** A generator call's words (`gen@2 techno seed=42 length=long`) -> {generator, genre, seed, length} or {error}. */
+/** A generator call's words (`gen@8 techno seed=42 length=long`) -> {generator, genre, seed, length} or {error}. */
 export function parseGenCall(words) {
   const [g, genre, ...args] = words;
   if (!g || !/^gen@\d+$/.test(g)) return { error: `a station's \`from\` is a generator call, \`${LATEST_GENERATOR} GENRE seed=N\`: found \`${g || 'nothing'}\`` };
@@ -308,7 +308,7 @@ export function stationText(knobs, { generator = LATEST_GENERATOR, header = [] }
   return `${lines.join('\n')}\n`;
 }
 
-/** `gen@2 techno seed=42` (with ` length=L` unless it is standard, and any extra words). */
+/** `gen@8 techno seed=42` (with ` length=L` unless it is standard, and any extra words). */
 export function genCall(generator, genre, seed, length, extra = '') {
   return `${generator} ${genre} seed=${seed}${length && length !== 'standard' ? ` length=${length}` : ''}${extra ? ` ${extra}` : ''}`;
 }

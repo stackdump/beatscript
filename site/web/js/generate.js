@@ -5,7 +5,7 @@
 //
 // Advanced (a closed <details>) has the rest: the seed with -1/+1 (and [ ], or Up/Down in the seed box), which step to the
 // neighbouring seed while it plays, like turning a knob; BPM and key (empty: the genre's); the ending; the structure; the CID;
-// and "Insert as reference", which puts the `gen@2 ...` call for one section's part at the caret instead.
+// and "Insert as reference", which puts the `gen@N ...` call for one section's part at the caret instead.
 //
 // The genre follows the program playing (the landing's genre picker, a generated track's `#! genre:`), so the panel and the
 // landing (landing.js) are in step, and both generate through generateAndPlay below.
@@ -86,7 +86,7 @@ export function generateBody(panels) {
   const section = h('select', { id: 'gen-section', 'aria-label': 'Section' });
   const part = h('select', { id: 'gen-part', 'aria-label': 'Part' });
   const call = h('code', { id: 'gen-call' });
-  const insert = h('button', { type: 'button', class: 'tb', id: 'gen-insert', title: 'Put this gen@2 call at the editor\'s caret' }, 'Insert as reference');
+  const insert = h('button', { type: 'button', class: 'tb', id: 'gen-insert', title: 'Put this generator call at the editor\'s caret' }, 'Insert as reference');
 
   let preview = null; // the generated answer for the current inputs (not yet in the editor)
   // a Generate & play (or the dice) on its way, until its track plays: the two say so (aria-disabled, never `disabled`, which

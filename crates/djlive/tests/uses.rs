@@ -149,7 +149,8 @@ fn refusals_say_what_would_work() {
     assert!(first("use theme ode_to_jo as tnx\ndeck B: melody tnx\n").1.contains("did you mean `ode_to_joy`?"));
     assert!(first("use phrase tyger as tnx\n").1.starts_with("a phrase is `@` and its id"));
     assert!(first("use [d2 ~ a1 ~] as riff\n").1.contains("let riff = d2 ~ a1 ~"));
-    assert!(first("use seed(techno, 42) as s\n").1.contains("use gen@2 techno seed=42 section=drop as drop"));
+    let hint = first("use seed(techno, 42) as s\n").1; // (the version it names: beatscript-api's default_generator holds it to the latest)
+    assert!(hint.contains("use gen@") && hint.contains(" techno seed=42 section=drop as drop"), "{hint}");
     assert!(first("use genre@7 techno.drop as dr\narrange dr\n").1.starts_with("this BeatScript has genre@1, not `genre@7`"));
     assert!(first("use theme ode_to_joy\n").1.contains("use theme ode_to_joy as NAME"));
     // a name bound twice, or bound already

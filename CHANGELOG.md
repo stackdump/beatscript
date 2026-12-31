@@ -3,6 +3,15 @@
 
 ## Unreleased
 
+### What a new listener meets is on the latest generator (2026-12-31)
+- **"Insert as reference" writes the version the Generate panel previewed** (`gen@8` today). It wrote `gen@2`, another track, in which the
+  section it named might not exist. The language service's completions, the hints in error messages and every call to copy out of the docs,
+  the cheat sheet and `llms.txt` name the latest version too, and the studio tools' `generate` takes any version, the latest by default.
+- **Play pressed while a shared link is still opening plays that link's program.** It played the first-program starter under the link's name,
+  or nothing at all before the language module was there.
+- A test (`default_generator`) fails when a default or an example to copy lags the generator; the old versions kept on purpose are listed in
+  it, each with its reason. No stored program, station or CID changes, and a bare `gen` is still `gen@2`.
+
 ### "Write to code" for the listener's EQ (2026-12-31)
 - **A key under the EQ sliders in the editor** writes them into the program as `master: low`, `mid` and `high`, as one edit that keeps every
   other byte, and sets the sliders to flat. A band that is set already is moved by the slider's dB; past 9 dB it is held there, and the page
