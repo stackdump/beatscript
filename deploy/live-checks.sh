@@ -86,6 +86,7 @@ if curl -s -o /dev/null -m 20 -w '%{http_code}' $U/boxes/ | grep -q 200; then
       curl -s -D - -o /dev/null -m 20 $U/boxes/$b/ | grep -i '^content-security-policy:' | grep -q "frame-ancestors 'none'" || { echo "/boxes/$b/ may be framed"; exit 1; }
     done
     curl -s -D - -o /dev/null -m 20 -H 'Origin: https://example.com' $U/js/box.js | grep -iq '^access-control-allow-origin: \*' || { echo '/js/box.js: another site cannot load it'; exit 1; }
+    curl -s -D - -o /dev/null -m 20 -H 'Origin: https://example.com' $U/boxes/boxes.json | grep -iq '^access-control-allow-origin: \*' || { echo '/boxes/boxes.json: a box on another site cannot read the list'; exit 1; }
     echo '/boxes/<name>/embed: seven that may be framed, the boxes may not; /js/box.js from another origin'
   fi
 fi

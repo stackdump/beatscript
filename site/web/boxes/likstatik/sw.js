@@ -1,5 +1,5 @@
 // Likstatik forever's service worker, for /boxes/likstatik/ and nothing else. What it does is in ../shell/worker.js; V is written by site/scripts/boxes-stamp.mjs.
 const NAME = "likstatik";
-const V = "f05d2c9b";
-const FILES = ["./", "box.css", "box.js", "tv.js", "words.js", "score.js", "voice.js", "sound.js", "clock.js", "lines.txt", "lexicon.txt", "../shell/shell.css", "../shell/shell.js", "../shell/embed.js", "manifest.webmanifest", "apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
+const V = "6e9f85e6";
+const FILES = ["./", "box.css", "box.js", "tv.js", "words.js", "score.js", "voice.js", "sound.js", "clock.js", "lines.txt", "lexicon.txt", "../shell/shell.css", "../shell/shell.js", "../shell/embed.js", "../boxes.json", "manifest.webmanifest", "apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 importScripts("../shell/worker.js");

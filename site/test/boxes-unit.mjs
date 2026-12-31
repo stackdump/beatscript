@@ -82,6 +82,17 @@ test('the help panel is the same on all seven: one button, its label, the start 
   }
 });
 
+test('the menu: made by the shell alone, never in a frame, its list and faces saved or sent where they are needed', () => {
+  const shell = read('shell/shell.js');
+  assert.match(shell, /if \(!document\.documentElement\.classList\.contains\("embed"\)\) menu\(\);/);
+  for (const b of ALL) {
+    assert.doesNotMatch(page(b), /id="(menu|boxes)"/, `${b}: the shell makes the menu`);
+    assert.ok(read(`${b}/sw.js`).includes('"../boxes.json"'), `${b}: the list is there with no network`);
+    assert.match(page(b), new RegExp(`<link rel="canonical" href="https://beatscript.app/boxes/${b}/">`), `${b}: how the menu knows this box`);
+  }
+  for (const b of list) assert.equal(pngSize(`${b.url.slice('/boxes/'.length)}icons/icon-192.png`), '192x192', b.name);
+});
+
 test('the service workers: up to date, one scope each, and nothing outside it answered', async () => {
   execFileSync('node', [path.join(here, '../scripts/boxes-stamp.mjs'), '--check'], { stdio: 'pipe' });
   for (const b of ['', ...ALL]) {

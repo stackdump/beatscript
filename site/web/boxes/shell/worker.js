@@ -4,10 +4,11 @@
 // (site/scripts/boxes-stamp.mjs writes it), so a deploy that changes one is a new worker with a new cache. It answers for its own
 // page and its own FILES and nothing else: BeatScript's worker (/sw.js, scope /) and its caches, and the other boxes', are not its
 // business. A box that needs the network (the radio) says OFFLINE too: the one page to show when its own cannot be had; then its
-// page is never saved. Its caches start with "box-<name>-" and it deletes no others.
+// page is never saved. The menu on every box shows the other boxes' faces: with no network, a box that was visited has its own saved. Its caches start with "box-<name>-" and it deletes no others.
 const PREFIX = `box-${NAME}-`;
 const CACHE = PREFIX + V;
 const HOME = new URL("./", self.location).pathname;
+const FACE = /^\/boxes\/[a-z]+\/icons\/icon-192\.png$/;
 const SAVED = FILES.map((f) => new URL(f, self.location).pathname);
 
 // Only a plain 200 from this site may be saved: never a redirect (a hotel network's sign-in page) or an error.
@@ -36,6 +37,10 @@ self.addEventListener("fetch", (e) => {
   const q = e.request, u = new URL(q.url);
   if (q.mode === "navigate" && u.pathname === HOME && typeof OFFLINE === "string") {
     e.respondWith(fetch(q).catch(async (err) => { const r = await (await caches.open(CACHE)).match(new URL(OFFLINE, self.location).pathname); if (r) return r; throw err; }));
+    return;
+  }
+  if (q.method === "GET" && u.origin === self.location.origin && FACE.test(u.pathname) && !SAVED.includes(u.pathname)) {
+    e.respondWith(fetch(q).catch(async (err) => { const r = await caches.match(u.pathname); if (r) return r; throw err; }));
     return;
   }
   if (q.method !== "GET" || u.origin !== self.location.origin || !SAVED.includes(u.pathname)) return;

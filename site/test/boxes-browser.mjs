@@ -7,6 +7,7 @@
 // the parts share a mock-server.mjs, and offline has one of its own, which it stops. CHROME as in cdp.mjs; on a machine with no
 // sound card BEATSCRIPT_CHROME_ARGS="--disable-audio-output". What a box sounds like is not tested, only that it does sound.
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, sleep } from './cdp.mjs';
@@ -19,9 +20,10 @@ const ONLY = opt('only');
 const MADE = ['acid', 'tropical', 'deep', 'dnb', 'bossa', 'likstatik'];
 const PARTS = ['shelf', ...MADE, 'radio', 'genres', 'eq', 'links', 'offline'];
 const named = process.argv.slice(2).filter((a) => PARTS.includes(a));
+const LIST = JSON.parse(fs.readFileSync(path.join(here, '../web/boxes/boxes.json'), 'utf8'));
 const PHONE = [390, 844], DESK = [1280, 800];
 const KINDS = [['desk', DESK], ['phone', PHONE]].filter(([k]) => !ONLY || k === ONLY);
-const SIZES = [[320, 568], [360, 640], [375, 667], PHONE, [412, 915], [844, 390], [768, 1024], [1024, 768], DESK, [1920, 1080]];
+const SIZES = [[320, 568], [568, 320], [667, 375], [360, 640], [375, 667], PHONE, [412, 915], [844, 390], [768, 1024], [1024, 768], DESK, [1920, 1080]];
 
 let bad = 0;
 const check = (name, ok, got) => { if (!ok) bad++; console.log(`${ok ? '  ok  ' : '  FAIL'} ${name}${ok || got === undefined ? '' : `: ${JSON.stringify(got)}`}`); };
@@ -70,15 +72,42 @@ async function help(page, name, playing, says = '/Knobs/.test(t)&&/hold (to keep
   check(`${name}: a tap outside closes it`, !(await isOpen()));
   check(`${name}: the music went on through all of it`, (await page.eval(playing)) && (await page.eval('__rec.length')) > n0 + 20);
 }
-/** ? never lies on a control, at any size; and the pulse is there until the first start only. */
+/** The menu, opposite the ?: every box of the list, this one marked, while the music goes on. */
+async function menu(page, name, playing) {
+  const isOpen = () => page.eval("document.getElementById('boxes').open");
+  const focus = () => page.eval('document.activeElement && document.activeElement.id');
+  const n0 = await page.eval('__rec.length');
+  check(`${name}: the menu is a named button, as large as the ? and level with it`, await page.eval("(()=>{const m=document.getElementById('menu'),a=m.getBoundingClientRect(),b=document.getElementById('help').getBoundingClientRect();const i=m.querySelector('svg').getBoundingClientRect();return m.getAttribute('aria-label')==='Other boxes'&&i.width<a.width&&Math.abs(i.left+i.right-a.left-a.right)<2&&Math.abs(i.top+i.bottom-a.top-a.bottom)<2&&a.width===b.width&&a.height===b.height&&a.top===b.top&&Math.abs(a.left-(document.documentElement.clientWidth-b.right))<1&&!document.getElementById('boxes').open})()"));
+  await press(page, '#menu'); await page.waitFor(`document.querySelectorAll('#boxes-list a').length===${LIST.length}`, 5000).catch(() => {}); await sleep(400);
+  const got = await page.eval("(()=>{const d=document.getElementById('boxes'),l=[...d.querySelectorAll('#boxes-list a')];return{modal:d.matches(':modal'),names:l.map((a)=>a.querySelector('b').textContent),to:l.map((a)=>new URL(a.href).pathname),here:l.filter((a)=>a.getAttribute('aria-current')).map((a)=>new URL(a.href).pathname),faces:l.filter((a)=>{const i=a.querySelector('img');return i&&i.naturalWidth}).length,small:l.filter((a)=>{const r=a.getBoundingClientRect();return r.width<44||r.height<44}).length,links:[...d.querySelectorAll('.links a')].map((a)=>new URL(a.href).pathname),wide:d.scrollWidth>d.clientWidth}})()");
+  check(`${name}: it has every box of the shelf with its face, and the shelf and BeatScript`, got.modal && got.names.join() === LIST.map((b) => b.name).join() && got.to.join() === LIST.map((b) => b.url).join() && got.faces === LIST.length && !got.small && !got.wide && got.links.join() === '/boxes/,/', got);
+  check(`${name}: this box is the one marked`, got.here.join() === `/boxes/${name.split(' ')[0]}/`, got.here);
+  await shot(page, `${name.replace(' ', '-')}-menu`);
+  await press(page, '#boxes-list a[aria-current]'); await sleep(150);
+  check(`${name}: a press on this box closes it, and the box plays on`, !(await isOpen()) && (await page.eval(playing)));
+  await page.eval("document.getElementById('menu').focus()"); await page.key('Enter'); await sleep(150);
+  check(`${name}: Enter opens the menu`, await isOpen());
+  await page.key('Escape'); await sleep(150);
+  check(`${name}: Escape closes it and gives the focus back`, !(await isOpen()) && (await focus()) === 'menu', await focus());
+  await press(page, '#menu'); await sleep(150); await press(page, '#boxes-x'); await sleep(150);
+  check(`${name}: × closes it too`, !(await isOpen()) && (await focus()) === 'menu');
+  await press(page, '#menu'); await sleep(150);
+  const r = await page.rect('#boxes'), out = r.y > 8 ? { x: r.x + r.w / 2, y: r.y / 2 } : { x: r.x / 2, y: r.y + r.h / 2 };
+  for (const type of ['mousePressed', 'mouseReleased']) await page.cdp('Input.dispatchMouseEvent', { type, ...out, button: 'left', clickCount: 1 });
+  await sleep(150);
+  check(`${name}: and a tap outside`, !(await isOpen()));
+  check(`${name}: only one panel is open at a time`, await page.eval("(()=>{const g=(i)=>document.getElementById(i);g('menu').click();const a=g('boxes').open;g('help').click();const b=!g('boxes').open&&g('panel').open;g('menu').click();const c=g('boxes').open&&!g('panel').open;g('boxes-x').click();return a&&b&&c&&!document.querySelector('dialog[open]')})()"));
+  check(`${name}: the music went on behind the menu`, (await page.eval(playing)) && (await page.eval('__rec.length')) > n0 + 20);
+}
+/** ? and the menu never lie on a control, at any size; and the pulse is there until the first start only. */
 async function layout(page, name, box) {
   const over = [];
   for (const [w, h] of SIZES) {
     await page.resize(w, h); await sleep(60);
-    const o = await page.eval(`(()=>{const a=document.getElementById('help').getBoundingClientRect(),hit=[];if(a.right>innerWidth||a.left<0||a.width<44||a.height<44)hit.push('off the page or small');for(const e of document.querySelectorAll('#box [role=slider],#box [role=button],#box [role=switch]')){const b=e.getBoundingClientRect();if(b.left<a.right&&b.right>a.left&&b.top<a.bottom&&b.bottom>a.top)hit.push(e.id)}if(document.documentElement.scrollWidth>innerWidth+1)hit.push('scrolls sideways');return hit})()`);
+    const o = await page.eval(`(()=>{const hit=[];for(const i of ['help','menu']){const a=document.getElementById(i).getBoundingClientRect();if(a.right>innerWidth||a.left<0||a.width<44||a.height<44)hit.push(i+' is off the page or small');for(const e of document.querySelectorAll('#box [role=slider],#box [role=button],#box [role=switch]')){const b=e.getBoundingClientRect();if(b.left<a.right&&b.right>a.left&&b.top<a.bottom&&b.bottom>a.top)hit.push(i+' on '+e.id)}}if(document.documentElement.scrollWidth>innerWidth+1)hit.push('scrolls sideways');return hit})()`);
     if (o.length) over.push([`${w}x${h}`, o]);
   }
-  check(`${name}: ? covers no control at ${SIZES.length} sizes`, !over.length, over);
+  check(`${name}: ? and the menu cover no control at ${SIZES.length} sizes`, !over.length, over);
   await page.resize(...box);
 }
 const pulse = (page) => page.eval("getComputedStyle(document.getElementById('btn')).animationName");
@@ -136,13 +165,15 @@ async function aBox(base, b) {
         check(`${name}: the umbrella twirls at the drop, not before it`, await page.eval("(()=>{let i=0;while(song.bar(i).sec!=='drop')i++;const c=(n)=>{parasol.rest();mood(song.bar(n));return parasol.on};const ok=!c(0)&&c(i);parasol.rest();return ok})()"));
       }
       await help(page, name, 'live');
-      await press(page, '#help'); await sleep(300); await shot(page, `${b}-${kind}-help`); await page.key('Escape');
+      await press(page, '#help'); await sleep(300); await shot(page, `${b}-${kind}-help`); await page.key('Escape'); await sleep(150);
+      await menu(page, name, 'live');
       if (kind === 'desk') await hidden(page, name, base, 'live');
       await press(page, '#sw'); await sleep(200);
       check(`${name}: the switch turns it off`, !(await page.eval('live')));
       const own = [`${base}/boxes/${b}/`, `${base}/boxes/shell/`, 'blob:', 'data:'];
-      const strays = page.asked.filter((u) => !own.some((o) => u.startsWith(o)));
-      check(`${name}: it asks for its own files and the shell's only`, !strays.length, strays);
+      const menus = [`${base}/boxes/boxes.json`, ...LIST.map((x) => `${base}${x.url}icons/icon-192.png`)];
+      const strays = page.asked.filter((u) => !own.some((o) => u.startsWith(o)) && !menus.includes(u));
+      check(`${name}: it asks for its own files, the shell's and the menu's only`, !strays.length, strays);
       clean(page, name);
     } finally { await page.close(); }
   }
@@ -213,6 +244,7 @@ async function radio(base) {
       check(`${name}: its address stays under /boxes/radio/`, /^\/boxes\/radio\/\?s=/.test(await page.eval('location.pathname+location.search')), await page.eval('location.href'));
       await help(page, name, `${R}.playing`, '/Genres/.test(t)&&/hold to stay/.test(t)&&/^http.*#z/.test(document.getElementById("open").href)');
       await press(page, '#help'); await sleep(300); await shot(page, `radio-${kind}-help`); await page.key('Escape'); await sleep(200);
+      await menu(page, name, `${R}.playing`);
       if (kind === 'desk') await hidden(page, name, base, `${R}.playing`);
       await press(page, '#sw'); await sleep(300);
       check(`${name}: the moon turns it off`, !(await page.eval(`${R}.playing`)));
@@ -373,6 +405,14 @@ async function offline(base, server) {
       await press(page, '#btn'); await sleep(200); await page.eval(record('bus', 'ctx')); await sleep(1800);
       const h = await holes(page);
       check(`offline: ${b} plays`, h.peak > 0.01 && (await page.eval('live')), h);
+      if (b !== 'acid') continue;
+      await page.cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      await press(page, '#menu'); await sleep(800);
+      const m = await page.eval("(()=>{const l=[...document.querySelectorAll('#boxes-list a')];return{all:l.length,need:l.filter((a)=>/Needs the network/.test(a.innerText)&&a.getAttribute('aria-disabled')==='true').map((a)=>new URL(a.href).pathname),faces:l.filter((a)=>{const i=a.querySelector('img');return i&&i.naturalWidth}).length,says:document.getElementById('boxes-msg').textContent}})()");
+      check('offline: the menu has every box and its face, and says which one needs the network', m.all === LIST.length && m.need.join() === '/boxes/radio/' && m.faces === LIST.length && /no network/.test(m.says), m);
+      await shot(page, 'offline-menu');
+      await press(page, '#boxes-list a[aria-disabled]'); await sleep(400);
+      check('offline: a press on that one does not leave the music', (await page.eval('location.pathname')) === '/boxes/acid/' && (await page.eval('live')));
     }
     await page.goto(`${base}/boxes/radio/?n=3`); await sleep(500);
     check('offline: the radio says there is no connection', /No connection/.test(await page.eval('document.body.innerText')));

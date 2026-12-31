@@ -469,7 +469,7 @@ async function route(req, res) {
     data = Buffer.from(data.toString('utf8').replace(/^<(link rel="(manifest|apple-touch-icon)"|meta name="(apple-)?mobile-web-app-).*\n/gm, '').replace('<html lang="en">', '<html lang="en" class="embed">'));
     if (CSP) { res.setHeader('Content-Security-Policy', CSP.replace("frame-ancestors 'none'", 'frame-ancestors *')); res.removeHeader('X-Frame-Options'); }
   }
-  if (p === '/js/box.js' && req.headers.origin) res.setHeader('Access-Control-Allow-Origin', '*');
+  if ((p === '/js/box.js' || p === '/boxes/boxes.json') && req.headers.origin) res.setHeader('Access-Control-Allow-Origin', '*');
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: `"${crypto.createHash('md5').update(data).digest('hex')}"` });
   res.end(data);
   return undefined;
