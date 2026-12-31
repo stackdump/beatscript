@@ -776,12 +776,15 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
                     continue;
                 }
                 let (oi, ii) = (a.at(ob).and_then(|(s, _)| s.decks.get(&d)), b.at(ib).and_then(|(s, _)| s.decks.get(&d)));
-                decks.insert(d, crate::compile::DeckIr { deck: d, period: 1, parts, tempo: Some(tempo), swing: ii.and_then(|x| x.swing).or(oi.and_then(|x| x.swing)), key: ii.and_then(|x| x.key).or(oi.and_then(|x| x.key)) });
+                decks.insert(d, crate::compile::DeckIr { deck: d, period: 1, parts, tempo: Some(tempo), swing: ii.and_then(|x| x.swing).or(oi.and_then(|x| x.swing)), key: ii.and_then(|x| x.key).or(oi.and_then(|x| x.key)), ahead: 0 });
             }
             segments.push(Segment { name: format!("mix {}→{}", j + 1, j + 2), start: bases[j + 1] + k, bars: 1, decks, gen: None, header: Some(mspan), lines: vec![mspan], chain: k > 0 });
         }
     }
     segments.sort_by_key(|s| s.start);
+    // (the tracks play as one: all of them are held back as the earliest hand among them needs)
+    let ahead = tls.iter().map(|t| t.comp.held_back()).max().unwrap_or(0);
+    crate::compile::hold_back(&mut segments, ahead);
     // the set's tempo through its bars, in the program's own tempo machinery (F3, tempo.rs: what `length`, the plan and the
     // runtime's curve follower read): each track's tempo, curve and all, where it plays alone, and each mix's ramp over its bars
     let mut events: Vec<TempoEvent> = Vec::new();

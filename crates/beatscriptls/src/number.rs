@@ -88,6 +88,7 @@ pub const LIMITS: &[Limit] = &[
     lim("drive", "acid drive", 0.0, 100.0, 1.0, "", true),
     lim("tone", "acid tone", 0.0, 100.0, 1.0, "", true),
     lim("gain", "part gain (dB)", -24.0, 24.0, 1.0, "db", true),
+    lim("late", "how late a step sounds (ms)", -50.0, 100.0, 1.0, "ms", true),
     lim("master-eq", "master EQ (dB)", -9.0, 9.0, 0.5, "db", false),
     lim("swing", "part swing", 0.0, 1.0, 0.01, "", false),
     lim("ratchet", "ratchet (strikes in the step)", 2.0, 8.0, 1.0, "", true),
@@ -517,6 +518,7 @@ fn classify(a: &Analysis, i: usize, reg: &dyn Registry) -> (Limit, String) {
                 "drive" => named("drive"),
                 "tone" => named("tone"),
                 "gain" => named("gain"),
+                "late" => named("late"),
                 "swing" => named("swing"),
                 "seed" => named("seed"),
                 "bars" => named("bars"),
@@ -699,7 +701,7 @@ pub fn number_at(a: &Analysis, at: usize, reg: &dyn Registry) -> Option<NumberAt
             {
                 return None;
             }
-            if djlive::parse::ROLES.contains(&w.as_str()) || djlive::parse::PARAMS.contains(&w.as_str()) || djlive::compile::ACID_PARAMS.contains(&w.as_str()) || djlive::compile::RES_PARAMS.contains(&w.as_str()) {
+            if djlive::parse::ROLES.contains(&w.as_str()) || djlive::parse::PARAMS.contains(&w.as_str()) || djlive::compile::ACID_PARAMS.contains(&w.as_str()) || djlive::compile::RES_PARAMS.contains(&w.as_str()) || djlive::compile::HAND_PARAMS.contains(&w.as_str()) {
                 return None;
             }
             // canonical notes are lower case; `A` and `B` are decks
