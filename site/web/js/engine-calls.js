@@ -12,6 +12,7 @@
  *             {crossfader}  {master}                                        the mixer
  *             {master_trim | master_comp | master_loudness | master_limit}  the master bus (live op `master_bus`)
  *             {master_tape | master_tone | master_noise}                    its colour stages (the same live op)
+ *             {master_auto, master_auto_restart}                            the auto master (the same live op; what a program starts with)
  *   deck      {action: play | stop | pause, deck}                             the deck's transport
  *             {action: file, deck, asset: sha256:...} {action: seek, deck, seconds}   a recording from this device
  *                                             (js/local-audio.js) on the deck, and the place in it a play starts from: engine.js
@@ -157,7 +158,7 @@ export function mapCall(noun, params) {
         }
         // the master bus (`master: trim +2db`, `comp`, `loudness`, `limit`): the engine's `master_bus` live op (djrust `host::deck::master_bus`)
         const bus = {};
-        for (const [k, op] of [['master_trim', 'trim'], ['master_comp', 'comp'], ['master_loudness', 'loudness'], ['master_limit', 'limit'], ['master_tape', 'tape'], ['master_tone', 'tone'], ['master_noise', 'noise']]) if (p[k] !== undefined) bus[op] = p[k];
+        for (const [k, op] of [['master_trim', 'trim'], ['master_comp', 'comp'], ['master_loudness', 'loudness'], ['master_limit', 'limit'], ['master_tape', 'tape'], ['master_tone', 'tone'], ['master_noise', 'noise'], ['master_auto', 'auto'], ['master_auto_restart', 'auto_restart']]) if (p[k] !== undefined) bus[op] = p[k];
         if (Object.keys(bus).length) ops.push(live('master_bus', bus));
         const strip = { volume: 'volume', gain: 'gain', filter: 'filter', low: 'eqLow', mid: 'eqMid', high: 'eqHigh' };
         if (DECKS.includes(deck)) {

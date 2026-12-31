@@ -2128,7 +2128,7 @@ impl<'a> Parser<'a> {
             }
             // (after a target, `drive`, `jump` and `loop` are a deck's actions, whose amount may open with `(`: `deck B: jump (1 + 1) beats`;
             // a call takes no target, so they are never one there)
-            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop" | "comp" | "loudness" | "limit" | "shift" | "tape" | "tilt" | "noise") && target.is_some()) {
+            if self.peek_n(1) == &Tok::LParen && !ACTION_WORDS.contains(&w.as_str()) && !(matches!(w.as_str(), "drive" | "trim" | "jump" | "loop" | "comp" | "loudness" | "limit" | "shift" | "tape" | "tilt" | "noise" | "auto") && target.is_some()) {
                 let name = self.word("a def's name")?;
                 self.bump();
                 let mut args: Vec<Vec<Token>> = Vec::new();
@@ -2266,9 +2266,10 @@ impl<'a> Parser<'a> {
                 let ex = if w == "load" { "deck B: load techno:42".to_string() } else { format!("deck A: {w}") };
                 Err(Diagnostic::error(at, format!("`{w}` is a deck's: the control deck holds the engine calls that take no deck")).help(format!("{ex}   (a pair of decks: control: load pair dnb:2602)")))
             }
-            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "resonator" | "level" | "trim" | "low" | "mid" | "high" | "comp" | "loudness" | "limit" | "tape" | "tilt" | "noise" => {
+            "filter" | "delay" | "reverb" | "crush" | "drive" | "resonance" | "resonator" | "level" | "trim" | "low" | "mid" | "high" | "comp" | "loudness" | "limit" | "tape" | "tilt" | "noise" | "auto" => {
                 let ex = match w.as_str() {
                     "resonator" => "deck A: resonator bell   then   deck A: resonator c3 0.4",
+                    "auto" => "master: auto techno",
                     "tape" => "master: tape 0.3",
                     "tilt" => "master: tilt dark",
                     "noise" => "master: noise 0.2",
@@ -3064,6 +3065,16 @@ impl<'a> Parser<'a> {
                     return Ok(Action::Change { name, mode: Some(mode), from: None, to: None, over: None });
                 }
                 self.finish_change(name, None)
+            }
+            // the auto master (docs/BEATSCRIPT.md, "The auto master"): `master: auto`, `master: auto techno`, `master: auto off`
+            // (the compiler says it is the master's, and which genres it has)
+            "auto" => {
+                let name = self.word("a name")?;
+                let mode = match self.peek() {
+                    Tok::Word(w) if w != "for" => self.word("`on`, `off` or a genre")?,
+                    _ => Word { text: "on".into(), span: name.span },
+                };
+                Ok(Action::Change { name, mode: Some(mode), from: None, to: None, over: None })
             }
             // the master bus's colour (docs/BEATSCRIPT.md, "Colour"): `master: tape 0.3`, `master: noise 0.2`, either `off`;
             // `master: tilt -0.4`, `master: tilt dark` / `bright` / `flat` (the compiler says they are the master's)

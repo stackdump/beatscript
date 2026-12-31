@@ -47,7 +47,7 @@ use crate::live_store::{LiveStore, Object};
 
 /// The renderer a clip is made by, and its version: what [`RenderClip::renderer`] says. A change that moves a sample of a
 /// render is a new version.
-pub const RENDERER: &str = "render@1";
+pub const RENDERER: &str = "render@2";
 
 /// What a clip's words start with: `render:<cid>`.
 pub const SPEC_PREFIX: &str = "render:";
@@ -581,7 +581,7 @@ mod tests {
         let clip = render_clip(Program::Text(TINY), &cid, None, SR).unwrap();
         assert_eq!((clip.from_bar, clip.to_bar, clip.bars), (1, 4, 4));
         assert_eq!(clip.source, format!("render:{cid}"));
-        assert_eq!(clip.renderer, "render@1");
+        assert_eq!(clip.renderer, RENDERER);
         assert_eq!(clip.bpm, 127.0);
         let want = 4.0 * 4.0 * 60.0 / 127.0 * SR;
         assert!((clip.frames() as f64 - want).abs() <= 1.0, "{} frames, {want} wanted", clip.frames());

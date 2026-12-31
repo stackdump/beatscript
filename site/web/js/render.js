@@ -152,7 +152,7 @@ function enginePlan(text, report, limits) {
   }
 }
 
-async function render({ module, text, sampleRate = 44100, limits = RENDER_LIMITS, onProgress = null, signal = null, yieldMs = PROGRESS_MS } = {}) {
+async function render({ module, text, sampleRate = 44100, limits = RENDER_LIMITS, onProgress = null, signal = null, yieldMs = PROGRESS_MS, autoMaster = true } = {}) {
   if (!module) throw new Error('render: a compiled WebAssembly.Module is needed');
   const t0 = now();
   glue.initSync({ module });
@@ -175,7 +175,7 @@ async function render({ module, text, sampleRate = 44100, limits = RENDER_LIMITS
   let rt = null;
   try {
     const context = offlineContext(sampleRate, clock, made);
-    engine = await createEngine({ context, module, composer: 'main' });
+    engine = await createEngine({ context, module, composer: 'main', autoMaster });
     const errors = [];
     engine.on('error', (e) => errors.push(e.message));
     const proc = made.processor;

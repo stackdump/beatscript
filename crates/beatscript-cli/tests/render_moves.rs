@@ -30,7 +30,8 @@ struct Out {
 }
 
 fn render(text: &str) -> Out {
-    let o = Options { sr: SR, format: Format::S16le, ..Options::default() };
+    // (the auto master off: these are about the moves, and the pins about how a program renders as it is written)
+    let o = Options { sr: SR, format: Format::S16le, auto_master: false, ..Options::default() };
     let mut pcm: Vec<u8> = Vec::new();
     let mut err: Vec<u8> = Vec::new();
     {
@@ -296,7 +297,7 @@ fn as_listen1(v: &JsonValue) -> JsonValue {
     let JsonValue::Object(o) = v else { return v.clone() };
     let mut o = o.clone();
     o.set("version", JsonValue::str("listen/1"));
-    for k in ["clashes", "targets", "warning_ids", "master_bus"] {
+    for k in ["clashes", "targets", "warning_ids", "master_bus", "auto_master", "balance"] {
         o.remove(k);
     }
     if let Some(m) = o.get("master").map(strip) {
@@ -318,7 +319,15 @@ fn as_listen1(v: &JsonValue) -> JsonValue {
 
 #[test]
 fn pin_listen_of_a_program_with_no_move() {
-    let v = as_listen1(&listen_of(&example("render-controls.beatscript")));
+    // (the auto master off, so the pin is the one from before it: every other number is what it was)
+    let text = example("render-controls.beatscript");
+    let mut v = as_listen1(&listen_of(&format!("{text}master: auto off\n")));
+    let as_written = listen_of(&text);
+    if let JsonValue::Object(o) = &mut v {
+        for k in ["cid", "expanded_cid"] {
+            o.set(k, as_written.get(k).cloned().expect("listen names the program"));
+        }
+    }
     assert_eq!(hex(v.canonical_js().as_bytes()), PIN_LISTEN_NO_MOVE, "{}", v.canonical_js());
 }
 

@@ -3,6 +3,18 @@
 
 ## Unreleased
 
+### Every track is mastered (2026-12-30)
+- **A program that sets no master of its own is finished by the engine**, wherever it plays or renders: about -14 LUFS, the low end mono, true
+  peaks held at -1 dBTP, by small bounded moves that leave a build and a breakdown their contrast. Texts, CIDs and MIDI do not change.
+  **Existing tracks sound different**: quiet ones come up by as much as 6 dB, loud ones down.
+- **`master: auto off`** plays a program as written, `master: auto techno` names the genre whose targets it aims at, `master: auto on` keeps it on
+  for a program with master lines of its own. Any of `trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise` on the master is a master of
+  its own, and is left alone.
+- **A switch for the listener**, "Auto master" by the sound controls (the editor, `/radio`, an embed): on by default, remembered by the browser.
+  `<beatscript-track>` and `<beatscript-radio>` take `auto-master="off"`; `/api/render/<cid>?master=off` is the render without it.
+- Stems get the same moves, so they still add up to the master; dry stems stay dry. `manifest.json` says which (`auto_master`).
+- Renders are `r9`: every cached render is made again when it is next asked for. `docs/beatscript/auto-master.md`.
+
 ### Acid on the radio (2026-12-30)
 - **The radio's genre picker offers acid, electro, deep house and italo disco**, and next genre goes to them. The page had its own list of the
   generator's genres, which stopped at the first 19; a test now holds it to the generator's. The landing's, the generator panel's and

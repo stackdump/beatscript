@@ -6,6 +6,8 @@
 use std::collections::BTreeMap;
 
 use djengine::cid;
+use djengine::fx::master_auto::AutoProfile;
+use djengine::fx::master_targets::GENRES;
 use djengine::json::{JsonObject, JsonValue};
 
 use crate::ast::*;
@@ -443,7 +445,7 @@ pub struct Call {
 }
 
 impl Call {
-    fn new<const N: usize>(noun: &str, pairs: [(&str, JsonValue); N]) -> Call {
+    pub(crate) fn new<const N: usize>(noun: &str, pairs: [(&str, JsonValue); N]) -> Call {
         Call { noun: noun.to_string(), params: JsonValue::Object(JsonObject::from_pairs(pairs)) }
     }
 
@@ -3420,6 +3422,27 @@ impl<'a> Compiler<'a> {
                 return Some(Effect::Calls(vec![Call::new("mixer", [(master_key(n), JsonValue::Number(value))])]));
             }
         }
+        // the auto master: a switch, or the genre it works to
+        if n == "auto" {
+            if !matches!(target, Some(Target::Master)) {
+                self.err(
+                    Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, format!("`auto` is the auto master: `{}`", master_example(n)))
+                        .help("it is on when a program sets no master of its own; `master: auto off` turns it off"),
+                );
+                return None;
+            }
+            let m = mode?;
+            if m.text != "off" && AutoProfile::named(&m.text).is_none() {
+                let genres: Vec<&str> = GENRES.iter().map(|g| g.name).collect();
+                let near = crate::parse::nearest(&m.text, genres.iter().copied().chain(["on", "off"]));
+                self.err(Diagnostic::error(m.span, format!("`auto {}`: `on`, `off` or a genre", m.text)).help(match near {
+                    Some(g) => format!("did you mean `master: auto {g}`?"),
+                    None => format!("the genres: {}", genres.join(", ")),
+                }));
+                return None;
+            }
+            return Some(Effect::Calls(vec![Call::new("mixer", [(master_key(n), JsonValue::str(m.text.as_str()))])]));
+        }
         // the master bus's stages: only the master has them; `on` / `off` are a value of their own
         if matches!(n, "comp" | "loudness" | "limit") {
             if !matches!(target, Some(Target::Master)) {
@@ -3780,6 +3803,84 @@ pub const MASTER_COMP_ON: f64 = 0.5;
 /// (the acid voice's `tone=` is another knob); the `mixer` key stays `master_tone`, djrust's bus op `tone`.
 pub const MASTER_TILT_DARK: f64 = -0.5;
 
+/// Who masters a program ([`Compiled::auto_master`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AutoMaster {
+    /// The auto master, working to this word: `on` (the broad targets) or a genre. `written`: the program has the line;
+    /// else it sets no master of its own, and this is the default.
+    On { word: String, written: bool },
+    /// `master: auto off`.
+    Off,
+    /// The program sets the master bus itself (`trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise`), so its master is
+    /// left as written.
+    Own,
+}
+
+impl AutoMaster {
+    /// The word the engine's `auto` key takes.
+    pub fn word(&self) -> &str {
+        match self {
+            AutoMaster::On { word, .. } => word,
+            _ => "off",
+        }
+    }
+}
+
+impl Compiled {
+    /// Who masters the program: **the one place it is decided**, for every player and renderer. Its own `master: auto` line
+    /// (outside any section), else its own master bus lines, else the auto master. `master: level`, `filter`, `reverb`, `drive`
+    /// and the like are the performance, not a master.
+    pub fn auto_master(&self) -> AutoMaster {
+        fn mixer<'a>(e: &'a Effect, f: &mut dyn FnMut(&'a str)) {
+            let mut call = |c: &'a Call| {
+                if c.noun == "mixer" {
+                    c.params.as_object().into_iter().flat_map(|o| o.keys()).for_each(|k| f(k));
+                }
+            };
+            match e {
+                Effect::Calls(cs) => cs.iter().for_each(call),
+                Effect::Ramp(r) => {
+                    r.prelude.iter().for_each(&mut call);
+                    if r.noun == "mixer" {
+                        f(&r.field);
+                    }
+                }
+                Effect::Lfo(l) => {
+                    l.prelude.iter().for_each(&mut call);
+                    if l.noun == "mixer" {
+                        f(&l.field);
+                    }
+                }
+                Effect::Duck(_) | Effect::Mix(_) | Effect::Performed(_) => {}
+            }
+        }
+        let mut own = false;
+        for ctl in &self.controls {
+            if let (Effect::Calls(cs), Timing::Now, None) = (&ctl.effect, &ctl.timing, ctl.hold) {
+                if let Some(w) = cs.iter().find_map(|c| c.params.get("master_auto")).and_then(JsonValue::as_str) {
+                    return if w == "off" { AutoMaster::Off } else { AutoMaster::On { word: w.into(), written: true } };
+                }
+            }
+            let effect = match &ctl.effect {
+                Effect::Performed(p) => p.at_half(),
+                _ => None,
+            };
+            mixer(effect.as_ref().unwrap_or(&ctl.effect), &mut |k| own |= k.starts_with("master_") && k != "master_auto");
+        }
+        if own {
+            AutoMaster::Own
+        } else {
+            AutoMaster::On { word: "on".into(), written: false }
+        }
+    }
+
+    /// The call every player makes as the program starts, before its own lines: the bus's auto master as [`Compiled::auto_master`]
+    /// says, its level rider starting over (a new track).
+    pub fn auto_master_call(&self) -> Call {
+        Call::new("mixer", [("master_auto", JsonValue::str(self.auto_master().word())), ("master_auto_restart", JsonValue::Bool(true))])
+    }
+}
+
 /// The `mixer` param a master bus line sets.
 fn master_key(n: &str) -> &'static str {
     match n {
@@ -3789,6 +3890,7 @@ fn master_key(n: &str) -> &'static str {
         "tape" => "master_tape",
         "tilt" => "master_tone",
         "noise" => "master_noise",
+        "auto" => "master_auto",
         _ => "master_limit",
     }
 }
@@ -3800,6 +3902,7 @@ fn master_example(n: &str) -> &'static str {
         "tape" => "master: tape 0.3",
         "tilt" => "master: tilt dark",
         "noise" => "master: noise 0.2",
+        "auto" => "master: auto techno",
         "loudness" => "master: loudness -14lufs",
         _ => "master: limit -1dbtp",
     }

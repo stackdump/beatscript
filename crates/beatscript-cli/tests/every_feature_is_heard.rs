@@ -312,7 +312,7 @@ fn groups() -> Vec<Group> {
         add(bed(&[&r], 2), ["bell", "bar", "membrane", "decay 0.1", "bright 0.05", "a4 0.6"].map(|k| (format!("control resonator ({t}, {k})"), bed(&[&r, &format!("{t}: resonator {k}")], 2))).to_vec());
     }
     add(bed(&[], 4), [
-        ("control loudness", "master: loudness -20lufs"), ("control crossfader", "crossfader 0"), ("control shift", "deck A: shift 2"), ("control duck", "duck B under A.kick 12db"), ("control mix", "mix { A level 0.3 }"), ("control mix (eq)", "mix { A eq low -12 }"),
+        ("control loudness", "master: loudness -20lufs"), ("control auto", "master: auto off"), ("control crossfader", "crossfader 0"), ("control shift", "deck A: shift 2"), ("control duck", "duck B under A.kick 12db"), ("control mix", "mix { A level 0.3 }"), ("control mix (eq)", "mix { A eq low -12 }"),
         ("control mute", "at bar 2: deck A: mute"), ("control stop", "at bar 2: deck A: stop"), ("control mute (a part)", "at bar 2: deck A: mute kick"), ("control solo", "at bar 2: deck A: solo drums"), ("control loop", "at bar 2: deck A: loop 1 beats"),
         ("control jump", "at bar 2: deck A: jump -2 beats"), ("control load", "at bar 2: deck B: load techno:42"), ("control sync", "at bar 2: deck B: sync"), ("control swap", "at bar 2: swap pairs"), ("control queue", "at bar 2: queue next"),
         ("statement do (fx)", "do fx set param=drive value=0.9"), ("statement do (mixer)", "do mixer deck=A volume=0.2"), ("statement do (inserts)", "do inserts set target=Master param=reverb.mix value=1"), ("statement do (vocoder)", "vocoder set carrier=B modulator=A on=true mix=1"),

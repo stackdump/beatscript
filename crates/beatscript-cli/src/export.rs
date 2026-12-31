@@ -124,6 +124,8 @@ pub struct SumCheck {
 #[allow(dead_code)] // `played` and the rest are read by the tests and beatscript-serve
 pub struct Exported {
     pub cid: String,
+    /// The auto master was on in the master (docs/beatscript/auto-master.md).
+    pub auto_master: bool,
     pub name: String,
     pub bpm: f64,
     pub key: Option<String>,
@@ -562,6 +564,7 @@ impl Job {
         let master_fx: Vec<String> = c.controls.iter().filter_map(|ctl| c.source.get(ctl.span.start..ctl.span.end)).map(|t| t.trim().to_string()).filter(|t| t.starts_with("master") || t.contains(": master")).collect();
         Exported {
             cid: c.cid.clone(),
+            auto_master: matches!(c.auto_master(), djlive::compile::AutoMaster::On { .. }),
             name: song_name(c, rights),
             bpm: self.plan.bpm,
             key: c.key.map(|k| k.text()),
@@ -895,6 +898,18 @@ pub fn manifest(e: &Exported) -> String {
         ])),
     };
     let lines = |scope: &str| JsonValue::Array(e.dry.iter().flatten().filter(|a| a.scope == scope).map(automation_json).collect());
+    let auto = JsonValue::Object(JsonObject::from_pairs(vec![
+        ("applied_to_master", JsonValue::Bool(e.auto_master)),
+        ("applied_to_stems", JsonValue::Bool(e.auto_master && e.dry.is_none())),
+        ("version", JsonValue::str(djengine::fx::master_auto::AUTO_VERSION)),
+        ("how", JsonValue::str(if !e.auto_master {
+            "off: the program sets its own master, or says `master: auto off`"
+        } else if e.dry.is_some() {
+            "in master.wav only: a dry stem is before the master"
+        } else {
+            "every stem goes through it with the gains it gave the mix, so the stems still add up to the master"
+        })),
+    ]));
     let mut o = JsonObject::from_pairs(vec![
         ("generator", JsonValue::str("BeatScript")),
         ("cid", JsonValue::str(e.cid.clone())),
@@ -915,6 +930,7 @@ pub fn manifest(e: &Exported) -> String {
         ("decks", JsonValue::Array(e.decks.iter().cloned().map(JsonValue::str).collect())),
         ("parts", JsonValue::Array(parts)),
         ("files", JsonValue::Array(files)),
+        ("auto_master", auto),
         ("stems", stems),
         ("notes", JsonValue::Array(e.notes.iter().cloned().map(JsonValue::str).collect())),
     ]);

@@ -81,7 +81,10 @@ applied per stem**, as they are to the mix. The manifest lists the program's mas
 glue compressor, loudness stage and the true-peak limiter that is on at -1 dBTP by default: docs/BEATSCRIPT.md "The
 master bus") is nonlinear too, and is replayed the same way: the master pass records its gains before and in its
 limiter, and every wet stem, a deck's, a part's and the Wheel's, replays them, so the stems add up to the limited
-master. A dry stem is before the master bus.
+master. A dry stem is before the master bus. **The auto master** (docs/beatscript/auto-master.md) is the bus's first stage and is
+replayed with it: its tone and its mono low end change each stem as they change the mix, and its gains are the mix's. The manifest's
+`auto_master` says whether it was on (`applied_to_master`), whether the stems have it (`applied_to_stems`, false for dry ones) and
+its `version`.
 
 **The Wheel** (a program's `wheel` lines) is no deck's: the render adds it to the master after the decks, as the page
 does. It is in `master.wav` and in a stem of its own, `wheel.wav` (every deck's lanes at level 0, the Wheel through the

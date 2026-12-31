@@ -111,6 +111,13 @@ fn build_flat(c: &Compiled, own_lines: bool, flat_bars: u32) -> (JsonValue, f64,
     let curve = crate::beatscript_tempo::Curve::of(c, &sets, beats);
     let mut decks: BTreeMap<String, DeckSource> = BTreeMap::new();
     let mut events: Vec<ArrangeEvent> = Vec::new();
+    // the auto master, on the first beat before anything else, as every player starts a program with it (off needs no op: a
+    // render's bus starts plain). [`render_with`] and `beatscript render` set it themselves, so it is marked as theirs
+    if own_lines && matches!(c.auto_master(), djlive::compile::AutoMaster::On { .. }) {
+        if let Some(op) = master_bus_op(&c.auto_master_call().params) {
+            events.push(ArrangeEvent { at: 0.0, bpm, op, via: PAGE_VIA.into(), text: AUTO_MASTER_TEXT.into() });
+        }
+    }
     let mut playing: Vec<String> = Vec::new();
     let mut prev: Vec<Deck> = Vec::new();
     for (k, (start, _bars, nets)) in sets.iter().enumerate() {
@@ -244,7 +251,7 @@ fn call_ops(noun: &str, p: &JsonValue) -> Vec<ArrangeOp> {
 /// `host::deck::master_bus`), as the page's engine-calls.js `mapCall` sends them.
 pub fn master_bus_op(p: &JsonValue) -> Option<ArrangeOp> {
     let mut o = JsonObject::new();
-    for (key, op) in [("master_trim", "trim"), ("master_comp", "comp"), ("master_loudness", "loudness"), ("master_limit", "limit"), ("master_tape", "tape"), ("master_tone", "tone"), ("master_noise", "noise")] {
+    for (key, op) in [("master_trim", "trim"), ("master_comp", "comp"), ("master_loudness", "loudness"), ("master_limit", "limit"), ("master_tape", "tape"), ("master_tone", "tone"), ("master_noise", "noise"), ("master_auto", "auto"), ("master_auto_restart", "auto_restart")] {
         if let Some(v) = p.get(key) {
             o.set(op, v.clone());
         }
@@ -273,6 +280,9 @@ fn knob_of_op(op: &ArrangeOp) -> Option<((String, String), f64)> {
 /// The `via` of the events [`arrangement`] carries for the program's insert and FX-unit lines ([`page_ops`]). [`render_with`]
 /// leaves them out: it plays those lines from the control net.
 pub const PAGE_VIA: &str = "btw.page";
+
+/// The words of the event an arrangement starts the auto master with.
+pub const AUTO_MASTER_TEXT: &str = "auto master";
 
 /// The nouns [`page_ops`] reads.
 fn page_noun(noun: &str) -> bool {
@@ -879,6 +889,11 @@ pub struct TimedCall {
     pub call: Call,
 }
 
+/// The call a program starts with, before its own lines: the auto master ([`Compiled::auto_master_call`]).
+pub fn auto_master_move(c: &Compiled) -> TimedCall {
+    TimedCall { beat: 0.0, phase: 0, control: usize::MAX, key: "auto master".into(), call: c.auto_master_call() }
+}
+
 /// Every registry call the program's control lines make that `keep` takes, in the order the runtime makes them, on the beats
 /// [`control_events`] puts its own on: a line's calls on each beat it fires (a ramp's or an lfo's setup first), its put-back
 /// where a `for` hold ends, and a ramp's or an lfo's value sampled on the same grid and thinned by the same rule (the runtime's
@@ -1268,6 +1283,13 @@ pub fn render_with(c: &Compiled, arr: &Arrangement, beats: f64, until: f64, samp
     let opts = ArrangeRenderOptions { sample_rate, ..Default::default() };
     let mut cond = arrangement_conductor(arr, &opts);
     let mut refused = stand_on_start(&mut cond, arr, None, None);
+    // the auto master, before the first frame and the program's own lines, as the runtime sets it
+    if controls {
+        let auto = JsonValue::Object(djengine::json::JsonObject::from_pairs([("auto", JsonValue::str(c.auto_master().word())), ("auto_restart", JsonValue::Bool(true))]));
+        if let Err(e) = cond.engine_mut().apply_live_op("master_bus", &auto) {
+            refused.push((0.0, e));
+        }
+    }
     if let Some(w) = watch.as_mut() {
         // the first section's nets installed now, so what the watch does to them is there before the first frame
         cond.pump();

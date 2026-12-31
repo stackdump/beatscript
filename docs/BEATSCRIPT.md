@@ -320,9 +320,10 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | "trim" change                                   (* dB: deck X: -6 .. +6, master: -12 .. +12 *)
             | "comp" ( change | "on" | "off" )                (* master: glue compressor, 0 .. 1 *)
             | "loudness" ( value | "off" )                    (* master: target LUFS, off by default *)
-            | "limit" ( value | "off" )                       (* master: ceiling dBTP, -1 by default *)
-            | ( "tape" | "noise" ) ( change | "off" )         (* master: colour, 0 .. 1: saturation, a hiss bed *)
-            | "tilt" ( change | "dark" | "bright" | "flat" )  (* master: colour, a tilt, -1 dark .. 1 bright *)
+            | "limit" ( value | "off" )                       (* master: dBTP, -1 by default *)
+            | ( "tape" | "noise" ) ( change | "off" )         (* master: 0 .. 1: saturation, hiss *)
+            | "tilt" ( change | "dark" | "bright" | "flat" )  (* master: -1 dark .. 1 bright *)
+            | "auto" [ "on" | "off" | WORD ]                  (* master; a genre *)
             | "load" SPEC                                     (* deck X: *)
             | "play" | "stop" | "sync" | "mute" | "unmute"
             | ( "mute" | "unmute" | "solo" ) ( STEM | role )     (* deck X: a stem (solo mutes the other three), or one part by its role [booth] *)
@@ -566,6 +567,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 | `trim` | — | yes (the strip's trim) | yes (the master bus's trim) | — |
 | `comp`, `loudness`, `limit` | — | — | yes (the master bus) | — |
 | `tape`, `tilt`, `noise` | — | — | yes (the master bus's colour) | — |
+| `auto` | — | — | yes (no time word: the whole program's) | — |
 | `tempo` | yes (a place, not a repeat) | — | — | yes (with a time word) |
 | `duck`, `mix` | yes (they name their decks) | — | — | yes |
 | `sing "words" on melody` | yes (the only deck that has the role) | yes | — | — |
@@ -710,6 +712,7 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `master: trim +2db` | `mixer {master_trim: 2}` (dB, -12 .. 12; put back at 0 after a `for`) |
 | `master: comp 0.5` / `comp on` / `comp off` | `mixer {master_comp: 0.5}` / `0.5` / `0` (put back at 0 after a `for`) |
 | `master: loudness -14lufs` / `loudness off` | `mixer {master_loudness: -14}` / `"off"` (put back off after a `for`) |
+| `master: auto techno` / `auto on` / `auto off` | `mixer {master_auto: "techno", master_auto_restart: true}` / `"on"` / `"off"`, once, before the program's first call. A program with no such line starts with the same call: `"on"`, or `"off"` when it sets its own master |
 | `master: limit -1dbtp` / `limit off` | `mixer {master_limit: -1}` / `"off"` (put back at -1 after a `for`) |
 | `master: tape 0.3` / `tilt dark` / `noise 0.2` | `mixer {master_tape: 0.3}` / `{master_tone: -0.5}` / `{master_noise: 0.2}`: the bus's colour (`tape off`, `noise off`; `tilt -1` to `1`, `dark` -0.5, `bright` 0.5, `flat` 0; each put back at 0 after a `for`) |
 | `crossfader 1` | `mixer {crossfader: 1}` |
@@ -770,6 +773,21 @@ Every one of them holds (`at bar 32 for 8 bars: master: comp 0.8`) and is put ba
 `listen` reports what the bus did (`master_bus`: the limiter's deepest reduction and how often it worked, the compressor's
 reduction, the loudness stage's gain) and warns when the limiter works hard. The browser, the offline render and the booth's
 render run the same engine code (djrust `fx::master_bus`).
+
+### The auto master
+
+A program that writes none of `trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise` on its master is finished by the
+engine, everywhere it plays or renders: about -14 LUFS, the low end mono, the peaks under -1 dBTP, by bounded moves that leave
+builds and breakdowns their contrast. Its text and its CID do not change; what is heard does.
+
+```text
+master: auto techno        name the genre (its targets); a generated track says it
+master: auto on            on, for a program that also writes master lines of its own (they replace what they name)
+master: auto off           off: the mix as written
+```
+
+`auto` belongs at the top of a program. It takes no time word, ramp or hold: it is the whole track's. A listener can turn it off
+too, without changing the program. How it works, its limits, and what it does to stems and radio: `docs/beatscript/auto-master.md`.
 
 ### Colour: a standing mix character
 

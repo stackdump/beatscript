@@ -22,6 +22,7 @@ import { h, shortCid, isLoopbackHost } from './util.js';
 import { describeError, diagLine, severityKind } from './errors.js';
 import { makeApi, RENDER_VERSION } from './api.js';
 import { prefGet, prefSet } from './prefs.js';
+import { autoMasterOn, autoMasterSwitch } from './auto-master.js';
 import { loadBeatscript } from './wasm.js';
 import { ejectAll, expandButton } from './expansion-model.js';
 import { createEngine } from './engine.js';
@@ -502,6 +503,7 @@ class Radio {
         ? await (await import('./wasm-mock.js')).createMockEngine({ context: this.ctx })
         : await createEngine({ context: this.ctx, wasmUrl: this.beatscript.wasmUrl, destination: this.analyser });
       await engine.ready;
+      if (engine.autoMaster) engine.autoMaster(autoMasterOn());
       if (engine.on) {
         engine.on('error', (e) => { if (e && e.message) this.plMsg(e.message, 'err'); });
         // the worklet's own report keeps the runtime serviced while timers are throttled (a hidden tab)
@@ -747,9 +749,10 @@ class Radio {
       const r = rows.find((x) => x.cid && !(x.seconds > 0) && (this.meta.get(x.cid) || {}).text && !(this.meta.get(x.cid) || {}).report);
       if (r) { this.lastMetaAt = now; this.reportOf(r.cid, this.meta.get(r.cid).text); this.renderList(); }
     }
-    this.tracker.want(rows.map((r) => r.cid).filter(Boolean));
-    for (const cid of this.tracker.due(now, { hidden: document.visibilityState === 'hidden' })) {
-      this.api.renderStatus(cid).then((answer) => this.tracker.settle(cid, Date.now(), { answer }), (error) => this.tracker.settle(cid, Date.now(), { error })).finally(() => this.renderList());
+    const tracker = this.tracker; // (an answer that comes after the auto master switch turned is the old setting's)
+    tracker.want(rows.map((r) => r.cid).filter(Boolean));
+    for (const cid of tracker.due(now, { hidden: document.visibilityState === 'hidden' })) {
+      this.api.renderStatus(cid, autoMasterOn()).then((answer) => tracker.settle(cid, Date.now(), { answer }), (error) => tracker.settle(cid, Date.now(), { error })).finally(() => this.renderList());
     }
     if (this.isPlaying()) {
       const r = renderToStart(rows, { mode: this.mode, listening: this.listening() });
@@ -783,12 +786,14 @@ class Radio {
     this.rendering.add(cid);
     this.tracker.mark(cid, { state: 'queued', mine: true });
     this.renderList();
-    let url = this.api.renderUrl(cid, 'opus');
+    const master = autoMasterOn();
+    const tracker = this.tracker; // (the switch turned while it renders: this render is the old setting's)
+    let url = this.api.renderUrl(cid, 'opus', 44100, master);
     try {
       if (text && this.beatscript) {
         const sh = this.beatscript.share(text);
         const packed = sh && sh.ok && typeof sh.url === 'string' ? (sh.url.split('#')[1] || '').split('~')[0].split('.').slice(1).join('.') : '';
-        if (packed && sh.cid === cid) url = `/api/render/${cid}.${packed}?format=opus&v=${RENDER_VERSION}`;
+        if (packed && sh.cid === cid) url = `/api/render/${cid}.${packed}?format=opus&v=${RENDER_VERSION}${master ? '' : '&master=off'}`;
       }
       const res = await fetch(url);
       if (!res.ok) throw Object.assign(new Error(`render: HTTP ${res.status}`), { status: res.status });
@@ -796,7 +801,7 @@ class Radio {
       this.renderList();
       const reader = res.body.getReader();
       for (;;) { const { done } = await reader.read(); if (done) break; }
-      this.tracker.mark(cid, { state: 'ready', mine: false, url: this.api.renderUrl(cid, 'opus') });
+      tracker.mark(cid, { state: 'ready', mine: false, url: this.api.renderUrl(cid, 'opus', 44100, master) });
     } catch (e) {
       // a 429 (busy) is not a failure: it stays queued and is asked again later
       if (e && e.status === 429) this.tracker.mark(cid, { state: 'none', mine: false });
@@ -1065,6 +1070,14 @@ class Radio {
       this.mode = PLAYBACK_MODES.includes(mode.value) ? mode.value : 'auto';
       prefSet('radioMode', this.mode);
       // what is next is resolved again in the new mode
+      this.handoff.next = null;
+      this.handoff.refresh();
+      this.render();
+    });
+    autoMasterSwitch($('p-auto-master'), (on) => {
+      if (this.engine && this.engine.autoMaster) this.engine.autoMaster(on);
+      // the renders of the other setting are other files: asked again, and what is next is resolved again
+      this.tracker = new RenderTracker();
       this.handoff.next = null;
       this.handoff.refresh();
       this.render();

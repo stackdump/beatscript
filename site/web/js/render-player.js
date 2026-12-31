@@ -63,7 +63,7 @@ export class RenderPlayer {
    * the page never checks the program on its own thread to play it; cache: a RenderCache; volume: 0..1 for the <audio> element
    * (which does not go through the page's level node); render: renderOnce (injected for tests).
    */
-  constructor({ context, destination, module, text, report, clock = null, clockFrom = null, cache = null, volume = 1, onChange = () => {}, render = renderOnce, element = true }) {
+  constructor({ context, destination, module, text, report, clock = null, clockFrom = null, cache = null, volume = 1, onChange = () => {}, render = renderOnce, element = true, autoMaster = true }) {
     this.kind = 'render';
     this.ctx = context;
     this.dest = destination || (context && context.destination);
@@ -72,6 +72,8 @@ export class RenderPlayer {
     this.report = report;
     this.cid = report && report.cid;
     this.cache = cache;
+    this.autoMaster = autoMaster; // the listener's switch: a render without the auto master is another render
+    this.cacheKey = this.cid && !autoMaster ? `${this.cid} plain` : this.cid;
     this.volume = volume;
     this.onChange = onChange;
     this.renderFn = render;
@@ -104,13 +106,14 @@ export class RenderPlayer {
    * (the page stops what was playing first, then calls play(), so two never sound at once).
    */
   async start({ play = true } = {}) {
-    let r = this.cache && this.cid ? this.cache.get(this.cid) : null;
+    let r = this.cache && this.cid ? this.cache.get(this.cacheKey) : null;
     const cached = !!r;
     let via = 'cache';
     if (!r) {
       this._emit();
       try {
         const out = await this.renderFn(this.module, this.text, {
+          autoMaster: this.autoMaster,
           signal: this._abort ? this._abort.signal : null,
           onProgress: (p) => { this.progress = { fraction: p.fraction, bars: p.bars, totalBars: p.totalBars }; this.onChange('progress'); },
         });
@@ -123,7 +126,7 @@ export class RenderPlayer {
         throw e;
       }
       if (this.stopped) return;
-      if (this.cache && this.cid) this.cache.put(this.cid, r);
+      if (this.cache && this.cid) this.cache.put(this.cacheKey, r);
     }
     if (!this.clock) {
       // the render's clock: the engine's, from the data of the one the Worker checked the program for

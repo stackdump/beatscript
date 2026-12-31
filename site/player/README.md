@@ -34,6 +34,7 @@ scripts only can use `beatscript-track.umd.js` (it imports the module from besid
 | `theme` | `dark` (the default) or `light` |
 | `site` | where the plain links point (default `https://beatscript.app`) |
 | `stored` | the site has the program stored: its CID links to `/p/<CID>` |
+| `auto-master` | `off`: play without the auto master, which a program that sets no master of its own gets by default (<https://beatscript.app/docs/auto-master>). Also the `autoMaster` property, which can be set while it plays |
 | `highlight` | show the program under the card, coloured as the editor colours it, with a Copy button |
 | `config` | the embed config as JSON (`https://beatscript.app/embed-config.schema.json`, also a child `<script type="application/json" class="beatscript-config">`): one config for the player, `<beatscript-studio>` and the site's `embed` tool. Its theme, compact, site, cid, audio (`live` or `render`), features (`highlight`) and source text become the attributes above, which win over it; what the player cannot do of it (an editor, a station) is in `report.notes` |
 
@@ -132,6 +133,7 @@ With no `station` it plays the techno radio. The station can be its text (an att
 | `genre` `seed` `step` `forms` `tempo` `key` `length` | the station's knobs: each one given retunes the station before it plays (`forms` is a space-separated rotation; `step` is `+N` or `~`) |
 | `locks` | knobs held fixed, space or comma separated: "scan" and "more like this" leave them alone |
 | `n` | the position to start at (default 0) |
+| `auto-master` | `off`: play the tracks without the auto master (default on). Also the `autoMaster` property |
 | `segues` | `off`: no segue between tracks (default on, as /radio plays them) |
 | `autoplay` | start without a click when the browser lets it (default off: a Claude artifact needs a click, and the element then says so) |
 | `compact` | the transport and the title only |

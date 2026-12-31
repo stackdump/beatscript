@@ -53,6 +53,10 @@ impl LiveHost for Fake {
     }
 
     fn call(&mut self, noun: &str, params: &JsonValue) -> Result<JsonValue, String> {
+        // (the auto master every program starts with has its own test, auto_master.rs)
+        if params.get("master_auto_restart").is_some() {
+            return Ok(JsonValue::Null);
+        }
         self.calls.push((self.beat, noun.into(), params.canonical_js()));
         // the loop row's clip of a sung line: `vocal to_row` answers its id
         if noun == "vocal" && params.get("action").and_then(JsonValue::as_str) == Some("to_row") {

@@ -77,6 +77,8 @@ body.bsp {
 }
 .bsp-name:hover { text-decoration: underline; }
 .bsp-pos { font-variant-numeric: tabular-nums; }
+.bsp-auto { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.bsp-auto input { margin: 0; accent-color: var(--accent); }
 .bsp-sec { color: var(--ink); }
 .bsp-bar, .bsp-state, .bsp-facts, .bsp-rights, .bsp-doc { color: var(--dim); }
 .bsp-state:empty, .bsp-bar:empty, .bsp-doc:empty { display: none; }

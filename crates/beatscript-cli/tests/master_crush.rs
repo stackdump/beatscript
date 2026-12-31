@@ -17,8 +17,9 @@ const SR: u32 = 48_000;
 const TOLERANCE: f64 = 0.1;
 
 /// The two decks of site/test/parity/repros, 8 bars, and one control line after them (07-master-crush is `master: crush 0.6`).
+/// The auto master is off: the booth's numbers are from before it, and it would level the crush's loudness.
 fn repro(line: &str) -> String {
-    format!("tempo 128\ndeck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~\ndeck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass | harmony <chord(am) chord(f) chord(c) chord(g)> inst=warm-pad\nend at bar 8\n{line}\n")
+    format!("tempo 128\nmaster: auto off\ndeck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~\ndeck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass | harmony <chord(am) chord(f) chord(c) chord(g)> inst=warm-pad\nend at bar 8\n{line}\n")
 }
 
 fn lufs(text: &str) -> f64 {

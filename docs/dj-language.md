@@ -76,7 +76,7 @@ arrange build drop
 6. **Every engine computation that changes the music is pinned by version.** Detection of outside audio: `beatgrid@1`
    (the DSP grid), `beatgrid@2` (the Beat This neural grid, its model pinned by SHA-256), `key@1` (the ensemble key
    profile), `loud@1` (loudness, EBU R128, for auto-gain), `stems@1` (the HT-Demucs split). Playback: `stretch@1` (the time
-   stretch, key lock on, when a source plays away from its own tempo) and `render@1` (the offline renderer's output, the
+   stretch, key lock on, when a source plays away from its own tempo) and `render@2` (the offline renderer's output, the
    same samples on every host, held by the cross-host render tests; a render never includes the booth's live-only units).
    A version is a frozen algorithm plus pinned model bytes, never edited: a better detector is `@2`. A bare spelling means
    the version current on the day its construct ships, for good (the `macro` rule: the default is not printed). Results
@@ -122,7 +122,7 @@ phrasebook line, the genre templates).
 
 **Built tonight (engine, no syntax).** The engine renders a public CC0 program by CID into a clip: stereo PCM with an
 exact grid from the program's tempo map (bar 1 at frame 0), sliced by bars from 1 inclusive (`[17..24]`, the slice
-`seed(techno, 42).bass[17..24]` already uses), its audio SHA-256 recorded, made by `render@1`. It refuses a program that is
+`seed(techno, 42).bass[17..24]` already uses), its audio SHA-256 recorded, made by `render@2`. It refuses a program that is
 not CC0 and public, or that uses restricted assets. It also renders the program's four DJ stems exactly (below). The
 registry's `deck load` documents `spec=render:<cid>` and `render:<cid>[a..b]` (`djhost::clip_source`); the booth's handler
 that loads one on a sample deck is still to be wired.

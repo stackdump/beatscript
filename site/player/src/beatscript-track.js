@@ -242,6 +242,13 @@ export class BeatscriptTrack extends HTMLElement {
     this.progress = null;
   }
 
+  /** The auto master: on for a program that sets no master of its own, unless `auto-master="off"`. Set it while it plays to compare. */
+  get autoMaster() { return this.getAttribute('auto-master') !== 'off'; }
+  set autoMaster(on) {
+    if (on) this.removeAttribute('auto-master'); else this.setAttribute('auto-master', 'off');
+    if (this.engine) this.engine.autoMaster(!!on);
+  }
+
   /** 'live' (the default) or 'render'. */
   get mode() {
     return this.getAttribute('mode') === 'render' ? 'render' : 'live';
@@ -432,7 +439,7 @@ export class BeatscriptTrack extends HTMLElement {
       // one starts clean, from bar 1
       if (!this.engine) {
         this.installed = new Set();
-        this.engine = await createEngine({ context: this.ctx, module, destination: this.out });
+        this.engine = await createEngine({ context: this.ctx, module, destination: this.out, autoMaster: this.autoMaster });
         this.engine.on('error', (e) => this.say(e.message));
         this.engine.on('grid', () => this.tick());
         this.engine.on('installed', (e) => this.installed.add(e.deck));
@@ -504,7 +511,7 @@ export class BeatscriptTrack extends HTMLElement {
     let r;
     let via;
     try {
-      ({ result: r, via } = await renderOnce(module, this.text, { onProgress, signal: this.abort.signal }));
+      ({ result: r, via } = await renderOnce(module, this.text, { onProgress, signal: this.abort.signal, autoMaster: this.autoMaster }));
     } catch (e) {
       if (e && e.name === 'AbortError') { this.say('render stopped'); return; }
       throw e;

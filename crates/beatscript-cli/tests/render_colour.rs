@@ -69,7 +69,8 @@ fn highs(x: &[f64], hz: f64) -> Vec<f64> {
         .collect()
 }
 
-const BODY: &str = "#! beatscript 2\ntempo 120\ndeck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~\ndeck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass | harmony <chord(am) chord(f)> inst=warm-pad\n";
+// (the auto master off: a program with a colour line has a master of its own, so its plain twin must not get the engine's)
+const BODY: &str = "#! beatscript 2\ntempo 120\nmaster: auto off\ndeck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~\ndeck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass | harmony <chord(am) chord(f)> inst=warm-pad\n";
 
 fn with(lines: &str) -> String {
     format!("{BODY}{lines}end at bar 4\n")

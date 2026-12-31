@@ -422,7 +422,7 @@ pub fn undo_of(c: &Call) -> Option<Call> {
     // the master bus is put back at its resting values (`for 8 bars: master: comp 0.8`): trim 0 dB, comp off, loudness off and
     // the limiter at its default ceiling, -1 dBTP
     if c.noun == "mixer" {
-        let back: [(&str, JsonValue); 7] = [
+        let back: [(&str, JsonValue); 8] = [
             ("master_trim", JsonValue::Number(0.0)),
             ("master_tape", JsonValue::Number(0.0)),
             ("master_tone", JsonValue::Number(0.0)),
@@ -430,6 +430,8 @@ pub fn undo_of(c: &Call) -> Option<Call> {
             ("master_comp", JsonValue::Number(0.0)),
             ("master_loudness", JsonValue::str("off")),
             ("master_limit", JsonValue::Number(-1.0)),
+            // (the auto master stepping in for a stretch goes out again; one switched off comes back)
+            ("master_auto", JsonValue::str(if o.get("master_auto").and_then(JsonValue::as_str) == Some("off") { "on" } else { "off" })),
         ];
         if let Some((k, v)) = back.into_iter().find(|(k, _)| o.get(k).is_some()) {
             let mut n = o.clone();

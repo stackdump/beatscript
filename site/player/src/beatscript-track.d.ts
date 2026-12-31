@@ -59,13 +59,15 @@ export interface BeatscriptTrackReport {
  * the whole pass offline, then it plays from memory with a seek bar, pause and loop), `cid` (the CID the text must
  * have), `compact`, `theme` ("dark" | "light"), `site` (where the plain links point), `stored` (the CID links to the
  * site's /p/<CID>; otherwise both links are the self-sealing share link), `highlight` (the source under the card,
- * coloured, with a Copy button).
+ * coloured, with a Copy button), `auto-master` ("off": without the auto master).
  * Fires `play` (detail `{ cid }`), `stop`, and in render mode `pause` and `rendered` (detail: frames, seconds, bars,
  * ms, via, playback).
  */
 export class BeatscriptTrack extends HTMLElement {
   readonly playing: boolean;
   readonly mode: 'live' | 'render';
+  /** The auto master, on unless `auto-master="off"`: set it while it plays (live mode) to compare. */
+  autoMaster: boolean;
   /** Play from a click: browsers start audio only from a user gesture. In render mode the first one renders. */
   start(): Promise<void>;
   /** Silent at once. Live: the next Play starts clean from bar 1. Render: the playback goes back to 0. */

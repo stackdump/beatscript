@@ -32,6 +32,8 @@ export const PREFS = Object.freeze({
   storeNoted: ['beatscript.storeNoted', 'btw.storeNoted'],
   // the side panel's width in px, once it was dragged (drawer-size.js): new with its handle, so its old key was never written
   drawerWidth: ['beatscript.drawerWidth', 'btw.drawerWidth'],
+  // the listener's auto master switch, 'on' or 'off' (auto-master.js): new with it, so its old key was never written
+  autoMaster: ['beatscript.autoMaster', 'btw.autoMaster'],
 });
 
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };

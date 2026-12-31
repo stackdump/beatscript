@@ -108,7 +108,8 @@ fn drive_zero_is_the_program_without_it_to_the_bit() {
 
 #[test]
 fn a_driven_render_is_the_same_samples_every_time_and_is_pinned() {
-    let src = kick_song("  deck A: drive 0.6\n  master: drive 0.1 -> 0.8 over 2 bars\n");
+    // `auto off`: the pin is of the drive, and the same number as before the auto master, so off is the sound as it was
+    let src = kick_song("  deck A: drive 0.6\n  master: drive 0.1 -> 0.8 over 2 bars\n").replacen("tempo 140\n", "tempo 140\nmaster: auto off\n", 1);
     let (a, b) = (rendered(&src), rendered(&src));
     assert!(a == b, "two renders of one text differ");
     // the hash of the samples (f32 bits, left then right): the engine is libm-only, so it is the same on every target. A change

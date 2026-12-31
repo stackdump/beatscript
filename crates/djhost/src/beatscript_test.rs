@@ -259,7 +259,10 @@ pub fn run(c: &Compiled, o: &Options) -> Report {
     if !pending.is_empty() && upto > 0 {
         let (json, _, left) = crate::beatscript_render::arrangement_report(c);
         not_in_render = left;
-        if let Some((arr, _)) = Arrangement::from_json(&json) {
+        if let Some((mut arr, _)) = Arrangement::from_json(&json) {
+            // the mix as it is written: a program's `level` assertions compare its decks and its master, and keep the verdicts
+            // they had before there was an auto master
+            arr.events.retain(|e| e.text != crate::beatscript_render::AUTO_MASTER_TEXT);
             let beats = f64::from(upto) * 4.0;
             let r = render_arrangement(&arr, ArrangeRenderOptions { sample_rate: o.sample_rate, beats: Some(beats), stems: true, ..Default::default() });
             rendered = Some(Rendered {

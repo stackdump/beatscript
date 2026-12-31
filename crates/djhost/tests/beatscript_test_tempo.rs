@@ -120,8 +120,10 @@ fn what_is_measured_is_the_sound_between_the_maps_seconds() {
     let src = format!("{MIXED}assert level B > 0 in verse\nassert level B > 0 in chorus\nassert level A > 0 in chorus\nassert level master > 0\n");
     let (c, r) = (compile(&src), test(&src));
     let (j, beats) = arrangement(&c);
-    let (arr, bad) = Arrangement::from_json(&j).expect("an arrangement");
+    let (mut arr, bad) = Arrangement::from_json(&j).expect("an arrangement");
     assert_eq!(bad, 0);
+    // (a report measures the mix as it is written: without the auto master)
+    arr.events.retain(|e| e.text != djhost::beatscript_render::AUTO_MASTER_TEXT);
     let rr = render_arrangement(&arr, ArrangeRenderOptions { sample_rate: SR, beats: Some(beats), stems: true, ..Default::default() });
     let stem = |n: &str| rr.stems.iter().find(|(k, _)| k == n).map(|(_, a)| a.clone()).unwrap_or_else(|| panic!("no stem {n}"));
     let (a, b) = (stem("A"), stem("B"));
@@ -142,7 +144,8 @@ fn a_window_that_ignored_the_curve_would_hear_the_next_section() {
     let src = "tempo 100 -> 140 over 6 bars\nsection verse 4 bars {\n  deck A: bass c2 len=16\n}\nsection chorus 4 bars {\n  deck B: bass c2 len=16\n}\narrange verse chorus\nassert level B > 0 in verse\nassert level A > 0 in verse\nassert level B > 0 in chorus\n";
     let (c, r) = (compile(src), test(src));
     let (j, beats) = arrangement(&c);
-    let (arr, _) = Arrangement::from_json(&j).expect("an arrangement");
+    let (mut arr, _) = Arrangement::from_json(&j).expect("an arrangement");
+    arr.events.retain(|e| e.text != djhost::beatscript_render::AUTO_MASTER_TEXT);
     let rr = render_arrangement(&arr, ArrangeRenderOptions { sample_rate: SR, beats: Some(beats), stems: true, ..Default::default() });
     let stem = |n: &str| rr.stems.iter().find(|(k, _)| k == n).map(|(_, a)| a.clone()).unwrap();
     let (a, b) = (stem("A"), stem("B"));

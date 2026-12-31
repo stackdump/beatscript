@@ -18,6 +18,14 @@ render them in `beatscript` ("Not fixed", 1-3), which changes the reference. Whi
 here. Two differences were the render's own bug or a shared one, not the engine's: `end after SECTION` (fixed in `beatscript`)
 and a silent outro in `assert.beatscript` (both sides).
 
+## The auto master (2026-12-30, render version r9)
+
+A program that sets no master of its own starts, on both sides, with the same call (`djlive::compile::Compiled::auto_master_call`):
+the engine's own stage (`djrust::fx::master_auto`), so the page, the page's own render and the stream are mastered by the same
+code with the same settings. The runtime makes the call on the page and on a phone; `beatscript render` makes it before the first
+frame. What is added after the master bus is not mastered on either side: the Wheel's voice and a page's spoken samples.
+`docs/beatscript/auto-master.md` has the list of paths.
+
 ## Now (2026-11-24, render version r3): the stream plays what the engine plays
 
 The 2026-11-19 report below took the stream as the reference and asked whether to move the engine toward it. Since then

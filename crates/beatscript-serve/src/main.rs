@@ -546,7 +546,12 @@ fn parse_params(raw: &str, q: &HashMap<String, String>) -> Result<Key, ApiError>
             _ => return Err(ApiError::new(400, "bad_request", "sr must be 44100 or 48000")),
         },
     };
-    Ok(Key { cid: cid.to_string(), format, sr })
+    let plain = match q.get("master").map(String::as_str) {
+        None | Some("" | "auto") => false,
+        Some("off") => true,
+        Some(_) => return Err(ApiError::new(400, "bad_request", "master must be auto or off (off: without the auto master)")),
+    };
+    Ok(Key { cid: cid.to_string(), format, sr, plain })
 }
 
 fn secs(f: f64) -> String {
@@ -721,7 +726,7 @@ fn serve_complete(mut h: HeaderMap, req: &Request, key: &Key, path: PathBuf, sec
     }
     h.insert("x-btw-cache", HeaderValue::from_static("hit"));
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable"));
-    let etag = format!("\"{}-{}-{}-{}\"", key.cid, key.sr, key.format.version(), key.format.name());
+    let etag = format!("\"{}-{}-{}-{}\"", key.cid, key.sr, key.version(), key.format.name());
     h.insert(header::ETAG, HeaderValue::from_str(&etag).unwrap());
     let head = req.method() == Method::HEAD;
     let map = if size > 0 && !head { unsafe { memmap2::Mmap::map(&f) }.ok().map(Bytes::from_owner) } else { None };
@@ -733,6 +738,7 @@ async fn handle_status(State(app): State<AppState>, Path(cid): Path<String>, Que
         return ApiError::new(404, "not_found", "no such program").response();
     }
     let sr: u32 = q.get("sr").and_then(|v| v.parse().ok()).filter(|v| *v == 44_100 || *v == 48_000).unwrap_or(44_100);
+    let plain = q.get("master").is_some_and(|m| m == "off");
     let app2 = app.clone();
     let cid2 = cid.clone();
     let found = tokio::task::spawn_blocking(move || app2.store.get(&cid2).map(|p| app2.report(&p))).await.ok().flatten();
@@ -741,7 +747,7 @@ async fn handle_status(State(app): State<AppState>, Path(cid): Path<String>, Que
     };
     let mut formats = serde_json::Map::new();
     for f in [Fmt::Opus, Fmt::Wav] {
-        let key = Key { cid: cid.clone(), format: f, sr };
+        let key = Key { cid: cid.clone(), format: f, sr, plain };
         let mut st = serde_json::Map::new();
         st.insert("state".into(), json!("none"));
         let (hit, job) = app.rs.peek(&key);
@@ -766,7 +772,7 @@ async fn handle_status(State(app): State<AppState>, Path(cid): Path<String>, Que
                 }
             }
         }
-        st.insert("url".into(), json!(format!("/api/render/{cid}?format={}&sr={sr}&v={}", f.name(), f.version())));
+        st.insert("url".into(), json!(format!("/api/render/{cid}?format={}&sr={sr}&v={}{}", f.name(), f.version(), if plain { "&master=off" } else { "" })));
         st.insert("available".into(), json!(true));
         formats.insert(f.name().into(), Value::Object(st));
     }

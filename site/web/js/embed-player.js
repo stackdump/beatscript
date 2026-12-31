@@ -7,6 +7,7 @@ import { readProgramView } from './program-ld.js';
 import { loadBeatscript } from './wasm.js';
 import { createEngine } from './engine.js';
 import { Resolver } from './closure.js';
+import { autoMasterOn, autoMasterSwitch } from './auto-master.js';
 import { positionModel, sectionDoc } from './embed-model.js';
 
 const TICK_MS = 25;
@@ -43,6 +44,7 @@ class EmbedPlayer {
     this.docs = Array.isArray(this.program.doc.section) ? this.program.doc.section : [];
     if (!window.AudioContext || !('audioWorklet' in AudioContext.prototype)) return this.say('this browser cannot play it here: open it in BeatScript');
     this.btn.disabled = false;
+    autoMasterSwitch($('bsp-auto'), (on) => { if (this.engine) this.engine.autoMaster(on); });
     this.btn.addEventListener('click', () => this.toggle());
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.playing) this.stop();
@@ -87,7 +89,7 @@ class EmbedPlayer {
     this.resolver.want(this.program.text);
     await this.resolver.settled();
     if (!this.engine) {
-      this.engine = await createEngine({ context: this.ctx });
+      this.engine = await createEngine({ context: this.ctx, autoMaster: autoMasterOn() });
       this.engine.on('error', (e) => this.say(e.message));
       // the worklet's own report keeps the runtime serviced while timers are throttled (a hidden tab)
       this.engine.on('grid', () => this.tick());

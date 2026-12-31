@@ -58,7 +58,7 @@ usage: beatscript <command> [options]
                                          (`beatscript flip --help`; docs/beatscript/flip.md)
   instruments                            the voices, family words, kits and palettes, as JSON
   cheatsheet                             the compact grammar generated from docs/BEATSCRIPT.md (markdown)
-  render       [--sr N] [--format s16le|f32le] [--chunk-ms N] [--max-bars N] [--from-bar N] [--file F | -]
+  render       [--sr N] [--format s16le|f32le] [--chunk-ms N] [--max-bars N] [--from-bar N] [--no-auto-master] [--file F | -]
                                          stream raw PCM to stdout while rendering (events as JSON lines on stderr)
   export       --format midi|stems [--dry] [--sr N] [--max-bars N] [--license L] [--credit C]... [--file F | -]
                                          for a DAW: the Standard MIDI File, or a zip of stems (a WAV per part and

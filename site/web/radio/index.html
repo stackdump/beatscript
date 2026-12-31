@@ -55,6 +55,7 @@
     <button type="button" class="tbtn" id="p-stop" aria-label="Stop" title="Stop (Esc)"><span class="ic ic-stop" aria-hidden="true"></span></button>
     <span class="t-spacer"></span>
     <label class="t-mode" title="auto: a row plays from its render when the render is ready, else live in this tab. render: wait for the render (a bridge plays meanwhile). live: always this tab's engine.">Play from <select id="p-mode"><option value="auto">auto</option><option value="render">render</option><option value="live">live</option></select></label>
+    <label class="t-mode" title="Auto master: evens out each track's loudness, keeps its low end in the middle and holds its peaks. Turn it off to compare: a live track changes at once, a rendered one from the next track."><input type="checkbox" id="p-auto-master" checked> auto master</label>
     <button type="button" class="tbtn tbtn-wide" id="p-peek" aria-expanded="false" aria-controls="peek" title="Peek at the playing program; playback goes on"><span aria-hidden="true">{ }</span> code</button>
   </div>
   <div class="banner" id="p-banner" role="status" aria-live="polite" hidden></div>
