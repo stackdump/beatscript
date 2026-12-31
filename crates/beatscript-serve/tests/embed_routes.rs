@@ -209,6 +209,9 @@ fn a_music_box_may_be_framed_at_its_embed_page_only() {
     let r = s.get_with("GET", "/js/box.js", "Origin: https://blog.example\r\n");
     assert_eq!(r.headers.get("access-control-allow-origin").map(String::as_str), Some("*"));
     assert!(r.headers["content-type"].contains("javascript"), "{:?}", r.headers);
+    // the menu of a box on a site of its own reads the shelf's list
+    let r = s.get_with("GET", "/boxes/boxes.json", "Origin: https://blog.example\r\n");
+    assert_eq!(r.headers.get("access-control-allow-origin").map(String::as_str), Some("*"));
 }
 
 fn enc(s: &str) -> String {

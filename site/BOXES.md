@@ -29,6 +29,11 @@ in the address after `#`.
 - **`shell/`** is what all seven share: `shell.js` and `shell.css` (the **?** button and its panel, the line that speaks up, the start button's
   pulse and labels; acid's button is a tongue with a wiggle of its own) and `worker.js` (what every service worker does). The colours are the box's own, as `--sh-*` variables. How a box keeps
   playing in the background is not shared: it stays in each box.
+- **The menu**, the button opposite the **?**, is made by `shell.js`, so a page has no markup for it. It shows every box in `boxes.json` with its
+  `icons/icon-192.png`, asked for when the menu is opened, and marks the box whose address is the page's canonical one. It is not made in an
+  embed. With no network it says which boxes need one: those whose page is not saved. Keep the top corners, 68 by 68 px, free of controls.
+  A box on a site of its own copies `shell.js`, `shell.css` and `boxes.json` and says so on the script's tag: `data-list` is the list's full address
+  (`https://beatscript.app/boxes/boxes.json`, which any site may read), `data-box` its own `url` in the list, `data-saved` its copy of the list.
 - **A box** is `index.html`, `box.css`, `box.js`, `clock.js`, `sw.js`, `manifest.webmanifest`, its icons and `og.png`. `clock.js` is the same file
   in each of the six: a browser matches a worker's script to a service worker by the script's own address, so a shared one would be missing with no network.
   Bossa's `box.js` is the face and the clock only: its music is `score.js` (data and rules, no sound code) and its instruments are `sound.js`.

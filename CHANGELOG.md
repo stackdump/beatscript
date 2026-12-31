@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+### Every music box leads to the others (2026-12-31)
+- **A menu button at the top left of every box**, opposite the **?**, opens a panel with all the boxes, this one marked, and links to the shelf and
+  to BeatScript. The music goes on while it is open. With no network it says which boxes need one. Embedded boxes do not have it.
+- `/boxes/boxes.json` may be read from any site, so a box on a site of its own can show the same list.
+
 ### The Likstatik box (2026-12-31)
 - **`/boxes/likstatik/`**: an old TV with its tongue out that plays episodes of twenty-odd minutes, one seed each: a cold open, a title, acts of acid,
   halftime, electro, breaks, dub and more, a tag and end credits, then the next episode by itself. The opening acid line keeps coming back changed.

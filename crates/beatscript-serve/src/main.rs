@@ -848,7 +848,7 @@ fn public_read(path: &str) -> bool {
         path,
         "/healthz" | "/api/info" | "/api/examples" | "/api/instruments" | "/llms.txt" | "/llms-full.txt" | "/sitemap.xml" | "/feed.json" | "/feed.atom" | "/robots.txt" | "/schema" | "/schema.jsonld" | "/schema.md" | "/grammar" | "/grammar.ebnf"
             | "/authorship" | "/authorship.md" | "/phrasebook" | "/phrasebook.txt" | "/phrasebook.jsonld" | "/context" | "/context.jsonld" | "/context/v1.jsonld" | "/context/beatscript-v1.jsonld" | "/.well-known/btw-site" | "/.well-known/beatscript-site"
-            | "/embed.js" | "/js/box.js" | "/oembed"
+            | "/embed.js" | "/js/box.js" | "/boxes/boxes.json" | "/oembed"
     ) || ["/examples/", "/docs/", "/card/", "/api/programs/", "/api/render/", "/p/", "/c/", "/dumps/", "/phrasebook/"].iter().any(|p| path.starts_with(p))
 }
 
