@@ -3,6 +3,26 @@
 
 ## Unreleased
 
+### "Write to code" for the listener's EQ (2026-12-31)
+- **A key under the EQ sliders in the editor** writes them into the program as `master: low`, `mid` and `high`, as one edit that keeps every
+  other byte, and sets the sliders to flat. A band that is set already is moved by the slider's dB; past 9 dB it is held there, and the page
+  says so. One undo takes back the text and the sliders. `docs/beatscript/listener-eq.md`.
+
+### `master: low`, `mid` and `high` (2026-12-31)
+- **An EQ for the whole mix, in dB**: `master: low +3db`, `master: mid -2db`, `master: high 1.5db`, -9 to +9 each. The bands are the listener's EQ's,
+  so a value written in a program is the slider at that value. They ramp, take an lfo and hold a plain value (`at bar 8 for 4 bars: master: low -9db`), and a
+  section's own line sets them from its first bar.
+- They come after the auto master, the compressor and the loudness stage, so none of them turns a written tone back, and before the limiter, so
+  +9 on all three stays under the ceiling. They leave the auto master on. At 0, or not written, no sample changes; no CID moves.
+
+### A tone leaves the auto master on (2026-12-31)
+- **`master: tilt` no longer turns the auto master off.** It says how a track should sound, not how loud it is or how its peaks are held, so a
+  program whose only master lines are tone is finished like any other, and its tone is heard as written, on top. `trim`, `comp`, `loudness`,
+  `limit`, `tape` and `noise` are still a master of the program's own; `master: auto on` and `auto off` still decide.
+- **A track with a tilt and no other master line sounds different**: its level moves toward -14 LUFS, by up to 6 dB, and its low end is mono.
+  Texts and CIDs do not change. `master: tilt dark` with `master: auto off` is what it was.
+- Renders are `r10`: every cached render is made again when it is next asked for.
+
 ### An EQ for the listener (2026-12-30)
 - **Low, Mid and High, and Reset**, beside the auto master: in the editor's sound settings, behind the `eq` key on `/radio`, and in the Android app.
   Up to 9 dB either way, kept on the device. It is for the person listening: a program's text, its CID, its renders, downloads, stems and

@@ -475,7 +475,7 @@ struct BusWatch {
     loud_max: Option<f64>,
     settings: Option<djengine::fx::master_bus::MasterBusSettings>,
     /// The mix's colour heard in the window: each knob's least and greatest value (`reverb` is the decks' strip reverb, the
-    /// wettest deck's; `tape`, `tilt`, `noise` the bus's colour stages), kept only for a knob that was ever off its rest.
+    /// wettest deck's; `tape`, `tilt`, `noise` the bus's colour stages; `low`, `mid`, `high` its EQ, dB), kept only for a knob that was ever off its rest.
     colour: BTreeMap<&'static str, (f64, f64)>,
     /// The auto master's gain, least and most, and its glue's deepest reduction.
     auto_gain: Option<(f64, f64)>,
@@ -508,7 +508,7 @@ impl BusWatch {
         }
         self.settings = Some(e.master_bus);
         let reverb = e.decks.iter().map(|d| d.reverb_wet).fold(0.0f64, f64::max);
-        for (k, v) in [("reverb", reverb), ("tape", e.master_bus.tape), ("tilt", e.master_bus.tone), ("noise", e.master_bus.noise)] {
+        for (k, v) in [("reverb", reverb), ("tape", e.master_bus.tape), ("tilt", e.master_bus.tone), ("noise", e.master_bus.noise), ("low", e.master_bus.eq_db[0]), ("mid", e.master_bus.eq_db[1]), ("high", e.master_bus.eq_db[2])] {
             if v != 0.0 || self.colour.contains_key(k) {
                 let r = self.colour.entry(k).or_insert((v, v));
                 r.0 = r.0.min(v);
@@ -538,7 +538,7 @@ impl BusWatch {
         if let (Some(a), Some(b)) = (self.loud_min, self.loud_max) {
             o.set("loudness_gain_db", JsonValue::Array(vec![r1(Some(a)), r1(Some(b))]));
         }
-        // the standing character heard: what `master: reverb`, `tape`, `tilt` and `noise` were across the window
+        // the standing character heard: what `master: reverb`, `tape`, `tilt`, `noise`, `low`, `mid` and `high` were across the window
         if !self.colour.is_empty() {
             let r2 = |x: f64| JsonValue::Number((x * 100.0).round() / 100.0);
             let c = JsonObject::from_pairs(self.colour.iter().map(|(k, (a, b))| (*k, JsonValue::Array(vec![r2(*a), r2(*b)]))));

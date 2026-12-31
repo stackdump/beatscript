@@ -3748,9 +3748,31 @@ impl<'a> Compiler<'a> {
                 };
                 Some(("mixer".to_string(), JsonValue::Object(JsonObject::from_pairs([("deck", d.name().into())])), "gain", a, b, vec![]))
             }
+            // `master: low +3db`: the master bus's EQ (djrust `fx::master_eq`), the listener's EQ's bands, in dB. The bus glides to
+            // each value it is sent, so a ramp or an lfo moves without a step
+            "low" | "mid" | "high" if matches!(target, Some(Target::Master)) => {
+                let db = |c: &mut Self, v: &Num| -> Option<f64> {
+                    if crate::perform::is_live(v) {
+                        c.err(Diagnostic::error(v.span, format!("the master's `{n}` is a number of dB, written in the program")).found(v.span.text(c.src).to_string()).help(master_example(n)));
+                        return None;
+                    }
+                    if !(-MASTER_EQ_DB..=MASTER_EQ_DB).contains(&v.value) {
+                        let near = if v.value < 0.0 { -MASTER_EQ_DB } else { MASTER_EQ_DB };
+                        c.err(Diagnostic::error(v.span, format!("the master's `{n}` is -{MASTER_EQ_DB} dB to +{MASTER_EQ_DB} dB")).found(v.span.text(c.src).to_string()).help(format!("the nearest is {near}db")));
+                        return None;
+                    }
+                    Some(v.value)
+                };
+                let a = db(self, from?)?;
+                let b = match to {
+                    Some(t) => Some(db(self, t)?),
+                    None => None,
+                };
+                Some(("mixer".to_string(), JsonValue::Object(JsonObject::new()), master_key(n), a, b, vec![]))
+            }
             "low" | "mid" | "high" => {
                 let Some(Target::Deck(d)) = target else {
-                    self.err(Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, format!("`{n}` is a deck strip's EQ: `deck A: {n} 0.5`")));
+                    self.err(Diagnostic::error(if tspan.is_some() { on_target } else { name.span }, format!("`{n}` is a deck's or the master's EQ: `deck A: {n} 0.5`, `{}`", master_example(n))));
                     return None;
                 };
                 let a = unit(self, from?, n)?;
@@ -3803,6 +3825,11 @@ pub const MASTER_COMP_ON: f64 = 0.5;
 /// (the acid voice's `tone=` is another knob); the `mixer` key stays `master_tone`, djrust's bus op `tone`.
 pub const MASTER_TILT_DARK: f64 = -0.5;
 
+/// The `mixer` params of the master's tone, which leave the auto master on ([`Compiled::auto_master`]).
+pub const MASTER_TONE_KEYS: [&str; 4] = ["master_tone", "master_low", "master_mid", "master_high"];
+/// The range of `master: low`, `mid` and `high`, dB either way: the listener's EQ's (djrust `fx::listener_eq::MAX_DB`).
+pub const MASTER_EQ_DB: f64 = djengine::fx::listener_eq::MAX_DB;
+
 /// Who masters a program ([`Compiled::auto_master`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AutoMaster {
@@ -3811,8 +3838,8 @@ pub enum AutoMaster {
     On { word: String, written: bool },
     /// `master: auto off`.
     Off,
-    /// The program sets the master bus itself (`trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise`), so its master is
-    /// left as written.
+    /// The program sets the master bus itself (`trim`, `comp`, `loudness`, `limit`, `tape` or `noise`), so its master is left as
+    /// written. Tone alone (`tilt`, `low`, `mid`, `high`) is not one.
     Own,
 }
 
@@ -3829,7 +3856,8 @@ impl AutoMaster {
 impl Compiled {
     /// Who masters the program: **the one place it is decided**, for every player and renderer. Its own `master: auto` line
     /// (outside any section), else its own master bus lines, else the auto master. `master: level`, `filter`, `reverb`, `drive`
-    /// and the like are the performance, not a master.
+    /// and the like are the performance, not a master; a line of tone ([`MASTER_TONE_KEYS`]) is a taste, not one either: the auto
+    /// master stays, and the tone is heard on top of it (the bus has it after everything the auto master measures).
     pub fn auto_master(&self) -> AutoMaster {
         fn mixer<'a>(e: &'a Effect, f: &mut dyn FnMut(&'a str)) {
             let mut call = |c: &'a Call| {
@@ -3865,7 +3893,7 @@ impl Compiled {
                 Effect::Performed(p) => p.at_half(),
                 _ => None,
             };
-            mixer(effect.as_ref().unwrap_or(&ctl.effect), &mut |k| own |= k.starts_with("master_") && k != "master_auto");
+            mixer(effect.as_ref().unwrap_or(&ctl.effect), &mut |k| own |= k.starts_with("master_") && k != "master_auto" && !MASTER_TONE_KEYS.contains(&k));
         }
         if own {
             AutoMaster::Own
@@ -3890,6 +3918,9 @@ fn master_key(n: &str) -> &'static str {
         "tape" => "master_tape",
         "tilt" => "master_tone",
         "noise" => "master_noise",
+        "low" => "master_low",
+        "mid" => "master_mid",
+        "high" => "master_high",
         "auto" => "master_auto",
         _ => "master_limit",
     }
@@ -3902,6 +3933,9 @@ fn master_example(n: &str) -> &'static str {
         "tape" => "master: tape 0.3",
         "tilt" => "master: tilt dark",
         "noise" => "master: noise 0.2",
+        "low" => "master: low +3db",
+        "mid" => "master: mid -2db",
+        "high" => "master: high +1.5db",
         "auto" => "master: auto techno",
         "loudness" => "master: loudness -14lufs",
         _ => "master: limit -1dbtp",

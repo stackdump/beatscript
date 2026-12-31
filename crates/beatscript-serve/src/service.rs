@@ -53,16 +53,17 @@ pub enum Fmt {
 /// params of CHANGELOG "Nothing a program writes is ignored without a word". `r5` (2026-12-22): a `do trick` line is played (CHANGELOG "The booth's desk calls").
 /// `r6` (2026-12-24): a deck that comes in mid-song no longer holds the other one back a bar. `r7` (2026-12-26): `master: crush` is the
 /// Master's insert crush. `r8` (2026-12-27): `808-bass` and `subdrop` are voices of their own, and a tempo-anchor lets go at the program's tempo. `r9` (2026-12-30): the auto master `am1`, on every program that sets no master of its own
-/// (a new `AUTO_VERSION` in the engine is a new version here: `auto_master_tests` holds the two together). Files of an older version are no longer cache names: never served, counted or evicted.
-pub const RENDER_VERSION: &str = "r9";
+/// (a new `AUTO_VERSION` in the engine is a new version here: `auto_master_tests` holds the two together).
+/// `r10` (2026-12-31): a program whose only master line is a tone (`master: tilt`) has the auto master too. Files of an older version are no longer cache names: never served, counted or evicted.
+pub const RENDER_VERSION: &str = "r10";
 
 /// beatscript-serve's Opus is not the Go server's: the same PCM through another encoder (libopus 1.3.1 in-process at 48 kHz,
 /// where Go pipes 44.1 kHz through ffmpeg's resampler and the system libopus). Different bytes are a different render,
 /// so they get their own version and never share a file name or an ETag with Go's `r2` Opus. The name is chosen so the
 /// Go server's start-up sweep (`(?:r\d+\.)?`) neither counts nor deletes these files. WAV was byte-identical to Go's
 /// (the contract test checked it) and shared `r2`; both moved on together (`r3`, `r3rs`, then `r4`, `r4rs`, then `r5`, `r5rs`, then
-/// `r6`, `r6rs`, then `r7`, `r7rs`, then `r8`, `r8rs`, then `r9`, `r9rs`).
-pub const OPUS_VERSION: &str = "r9rs";
+/// `r6`, `r6rs`, then `r7`, `r7rs`, then `r8`, `r8rs`, then `r9`, `r9rs`, then `r10`, `r10rs`).
+pub const OPUS_VERSION: &str = "r10rs";
 
 /// What a render without the auto master adds to its version (its file name and its ETag).
 const PLAIN: &str = "-plain";
@@ -785,6 +786,6 @@ mod auto_master_tests {
             assert!(is_cache_name(&a) && is_cache_name(&b), "{a} {b}");
         }
         assert!(!is_cache_name(&format!("{CID}.44100.r8.wav")) && !is_cache_name(&format!("{CID}.44100.r8-plain.wav")));
-        assert!(!is_cache_name(&format!("{CID}.44100.r9-plain-plain.wav")));
+        assert!(!is_cache_name(&format!("{CID}.44100.r10-plain-plain.wav")));
     }
 }

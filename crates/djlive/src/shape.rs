@@ -279,6 +279,18 @@ impl Parser<'_> {
     /// The rest of a control line's change after its name (and a filter's `lp` / `hp`): a plain value, a ramp with
     /// its shape, or an lfo.
     pub(crate) fn finish_change(&mut self, name: Word, mode: Option<Word>) -> R<Action> {
+        let unit = match name.text.as_str() {
+            "filter" if mode.is_some() => Some("hz"),
+            "trim" => Some("db"),
+            "loudness" => Some("lufs"),
+            "limit" => Some("dbtp"),
+            _ => None,
+        };
+        self.finish_change_in(name, mode, unit)
+    }
+
+    /// [`Parser::finish_change`], its values in `unit` (which may be glued to them).
+    pub(crate) fn finish_change_in(&mut self, name: Word, mode: Option<Word>, unit: Option<&str>) -> R<Action> {
         if self.word_is("lfo") {
             let spec = self.lfo_spec(false)?;
             return Ok(Action::Shaped { name, mode, motion: Motion::Lfo(spec) });
@@ -288,13 +300,6 @@ impl Parser<'_> {
                 return Err(self.expected(&["a value", "`lfo`"], &format!("expected a value, found `{w}`")).help("did you mean `lfo`? master: filter lp lfo sine 2 bars center=3k depth=1k"));
             }
         }
-        let unit = match name.text.as_str() {
-            "filter" if mode.is_some() => Some("hz"),
-            "trim" => Some("db"),
-            "loudness" => Some("lufs"),
-            "limit" => Some("dbtp"),
-            _ => None,
-        };
         let (from, to, over) = self.change(unit)?;
         let Some((shape, shape_span)) = self.shape_opt()? else {
             return Ok(Action::Change { name, mode, from: Some(from), to, over });
@@ -657,8 +662,9 @@ impl LfoRun {
 
 /// The range a control line's value may take, as `Compiler::change` checks it: a low-pass cutoff in Hz, a high-pass
 /// one, or 0..1.
-fn range_of(name: &str, mode: Option<&str>) -> (f64, f64) {
+fn range_of(name: &str, mode: Option<&str>, target: Option<Target>) -> (f64, f64) {
     match (name, mode) {
+        ("low" | "mid" | "high", _) if target == Some(Target::Master) => (-crate::compile::MASTER_EQ_DB, crate::compile::MASTER_EQ_DB),
         ("filter", Some("hp")) => (20.0, 8000.0),
         ("filter", _) => (60.0, 20000.0),
         _ => (0.0, 1.0),
@@ -683,7 +689,7 @@ impl Compiler<'_> {
             Motion::Lfo(l) => {
                 // the lfo swings between center - depth and center + depth: the two ends of a ramp, which `change`
                 // knows how to check and to turn into the call's own unit (a filter's knob, as a ramp's ends are)
-                let (min, max) = range_of(&name.text, mode.map(|m| m.text.as_str()));
+                let (min, max) = range_of(&name.text, mode.map(|m| m.text.as_str()), target);
                 let (c, d) = (l.center_value(), l.depth_value());
                 let (mut lo, mut hi) = (c - d, c + d);
                 // (a performed centre or depth is checked by what it can be: perform.rs says so, and the swing is held when it plays)
@@ -704,7 +710,8 @@ impl Compiler<'_> {
                 }
                 // a depth left out is 1 in the target's own unit: a whole swing of a 0..1 knob, but a hertz either side of a cutoff,
                 // which nobody hears (L-17): said, with the one thing to write
-                if l.depth.is_none() && max - min > 1.0 && !performed {
+                // (a decibel either side, the master's EQ, is heard)
+                if l.depth.is_none() && max - min > 2.0 * crate::compile::MASTER_EQ_DB && !performed {
                     let what = match (name.text.as_str(), mode.map(|m| m.text.as_str())) {
                         ("filter", Some(m)) => format!("a {} cutoff in hertz", if m == "hp" { "high-pass" } else { "low-pass" }),
                         (n, _) => format!("`{n}`"),

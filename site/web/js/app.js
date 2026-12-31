@@ -15,7 +15,7 @@ import { Driver, EngineSource, VirtualSource, ManualClock } from './driver.js';
 import { StreamPlayer } from './stream-player.js';
 import { RenderPlayer, RenderSource, RenderCache } from './render-player.js';
 import { autoMasterOn, autoMasterSwitch } from './auto-master.js';
-import { ListenerEqStage, eqIsFlat, listenerEq, listenerEqControls } from './listener-eq.js';
+import { EqWrites, ListenerEqStage, clampDb, eqBandsSet, eqIsFlat, eqText, listenerEq, listenerEqControls } from './listener-eq.js';
 import { headerModel, programName, arrangePlay, arrangeLabel } from './header-model.js';
 import { readProgramView, defineProgramView } from './program-ld.js';
 import { reportedMixer } from './mixer-model.js';
@@ -273,7 +273,8 @@ export class App {
       if (p && p.kind === 'render') p.setLoop(el['rd-loop'].checked);
     });
     autoMasterSwitch(el['auto-master'], (on) => { if (this.engine && this.engine.autoMaster) this.engine.autoMaster(on); });
-    this.eqControls = listenerEqControls(el['listener-eq'], () => this.applyEq());
+    this.eqControls = listenerEqControls(el['listener-eq'], () => this.applyEq(), { onWrite: (v) => this.writeEq(v) });
+    this.eqWrites = new EqWrites();
     el.level.value = prefGet('level', '0.8');
     el.level.addEventListener('input', () => {
       prefSet('level', el.level.value);
@@ -409,6 +410,7 @@ export class App {
         onKeep: (text) => { if (text === this.reportText) this.updateTransport(); },
       });
       this.driver = new Driver(this.beatscript);
+      this.driver.onCommands = (cmds, kind) => { if (kind === 'engine' && this.eqWrites.landed(eqBandsSet(cmds))) this.applyEq(); };
       this.editor.setHighlighter((t) => this.beatscript.highlight(t));
       // completion, hover, fixes, the outline (assist.js): off in record mode, and where the module has no language service
       if (!this.record) {
@@ -683,6 +685,7 @@ export class App {
   onInput(_text, opts) {
     // the address bar named the program that was opened or shared; once the text is edited it names a different one
     if (!(opts && opts.programmatic) && location.hash.length > 1) history.replaceState(null, '', location.pathname + location.search);
+    this.eqEdited(_text);
     this.checkSoon();
     if (this.assist) this.assist.onInput(!!(opts && opts.programmatic));
     this.updateName();
@@ -712,6 +715,7 @@ export class App {
     r = collapse(r);
     this.report = r;
     this.reportText = text;
+    if (this.eqControls) this.eqControls.writable(!this.beatscript.writeEq ? 'Reload the page to write the EQ to the code.' : r.ok ? '' : 'The program has errors: fix them to write the EQ to the code.');
     this.editor.setDiagnostics(r.diagnostics || []);
     this.renderProblems();
     if (this.assist) this.assist.onChecked();
@@ -875,10 +879,52 @@ export class App {
   /** The listener's EQ as it is kept, on what sounds now. A render on an <audio> element is sent through the page's Web Audio for it. */
   applyEq() {
     if (!this.eqStage) return;
-    const v = listenerEq();
+    const v = this.eqNow();
     this.eqStage.set(v);
     if (eqIsFlat(v)) return;
     for (const p of [this.player, this.pendingPlayer]) if (p && p.kind === 'render') p.route();
+  }
+
+  /** The page's EQ: the sliders, and what of a written setting what plays now has not got yet (or still has: EqWrites). */
+  eqNow() {
+    const add = this.eqWrites.offset();
+    return listenerEq().map((v, i) => clampDb(v + add[i]));
+  }
+
+  /**
+   * "Write to code": the sliders' dB into the program as `master: low / mid / high`, as one edit (one undo takes it back), and the
+   * sliders to flat. The live engine, playing the text as it was, takes the new one at once; a render or a stream has it at the
+   * next Play. Until what plays has it, the page's EQ goes on adding it, so the press itself is not heard.
+   */
+  writeEq(db) {
+    const before = this.editor.text;
+    const r = this.beatscript && this.beatscript.writeEq ? this.beatscript.writeEq(before, db) : { ok: false, error: 'Reload the page to write the EQ to the code.' };
+    if (!r.ok) {
+      this.toast(r.error, 'warn');
+      return;
+    }
+    const playing = this.isPlaying();
+    const live = playing && this.driver.kind === 'engine' && this.driver.evalText === before;
+    // (no `edited` of its own: the write is recorded after the text has changed)
+    const key = document.activeElement;
+    this.editor.applyEdit(r.from16, r.to16, r.insert);
+    // the edit is typed into the text, which takes the focus: back to the key, so a phone's keyboard stays down and a Tab goes on from it
+    if (key && key !== this.editor.ta && key !== document.body) key.focus({ preventScroll: true });
+    this.eqWrites.wrote(before, this.editor.text, db, playing);
+    this.eqControls.set([0, 0, 0]);
+    const report = this.runCheckNow();
+    if (live) this.scrubEvaluate(this.editor.text, report);
+    const more = [];
+    for (const l of r.limited) more.push(`${l.band} would be ${eqText(l.wanted)}: limited to ${eqText(l.written)}.`);
+    if (r.left) more.push(`${r.left === 1 ? 'One value is' : `${r.left} values are`} set inside a def, a repeat or an import, and stayed as written.`);
+    if (r.held.length) more.push(`A held line (for N bars) sets ${r.held.join(' and ')}: when it ends the band goes to 0 dB.`);
+    this.toast(`EQ written to the code, and the sliders are flat. Undo takes both back.${playing && !live ? ' Press Play to hear the new program.' : ''}${more.length ? ` ${more.join(' ')}` : ''}`, r.limited.length || r.left ? 'warn' : 'ok');
+  }
+
+  /** The text changed: when that undid (or redid) a "Write to code", the sliders take the setting back (or give it up). */
+  eqEdited(text) {
+    const move = this.eqWrites.edited(text);
+    if (!eqIsFlat(move)) this.eqControls.set(this.eqControls.get().map((v, i) => v + move[i]));
   }
 
   applyLevel() {
@@ -1318,7 +1364,7 @@ export class App {
     // it, else the render's own: the Worker that renders checks the program, and the result carries its clock's data
     const v = Number(this.el.level.value);
     const player = new RenderPlayer({ context: this.ctx, destination: this.master, module, text, report, clock: this.clockFor(text), clockFrom: this.beatscript.clockFromData, cache: this.renderCache, autoMaster: autoMasterOn(), volume: v * v, onChange: () => this.updateTransport() });
-    if (this.eqStage && !eqIsFlat(listenerEq())) player.route();
+    if (this.eqStage && !eqIsFlat(this.eqNow())) player.route();
     if (this.pendingPlayer) this.pendingPlayer.stop();
     this.pendingPlayer = player;
     this.updateTransport();
@@ -1426,6 +1472,8 @@ export class App {
     this.evalReport = report;
     this.cid = report.cid;
     this.noteDraft(text, report);
+    this.eqWrites.evaluated(text, this.driver.run !== this._lastRun || this.driver.kind !== 'engine');
+    this.applyEq();
     if (this.driver.run !== this._lastRun) {
       this._lastRun = this.driver.run;
       // a queued item's minutes are counted on the program's clock: now if the page has it, else when it comes

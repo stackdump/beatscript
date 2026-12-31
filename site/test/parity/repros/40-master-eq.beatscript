@@ -1,0 +1,9 @@
+#! beatscript 2
+# the master bus's EQ: the lows up, the mids down, the highs swept
+tempo 128
+deck A: kick x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ | hihat ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~ | clap ~ ~ ~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~
+deck B: bass a1 ~ a1 ~ c2 ~ a1 ~ e1 ~ a1 ~ g1 ~ a1 ~ inst=sub-bass | harmony <chord(am) chord(f) chord(c) chord(g)> inst=warm-pad
+master: low 6db
+master: mid -4db
+at bar 4: master: high 0db -> 9db over 4 bars
+end at bar 8

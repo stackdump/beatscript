@@ -316,7 +316,7 @@ action      = "filter" ( "lp" | "hp" ) change                 (* hertz: 20 .. 20
             | ( "delay" | "reverb" | "crush" | "drive" | "resonance" ) change   (* 0 .. 1: how much *)
             | "resonator" ( "string" | "bell" | "bar" | "membrane" | "off" )
             | "resonator" ( PITCH | "decay" | "bright" ) change  (* resonator c3 0.4 *)
-            | ( "level" | "low" | "mid" | "high" ) change     (* deck X: / master: level *)
+            | ( "level" | "low" | "mid" | "high" ) change     (* 0 .. 1; master: low, mid, high in dB, -9 .. +9 *)
             | "trim" change                                   (* dB: deck X: -6 .. +6, master: -12 .. +12 *)
             | "comp" ( change | "on" | "off" )                (* master: glue compressor, 0 .. 1 *)
             | "loudness" ( value | "off" )                    (* master: target LUFS, off by default *)
@@ -563,7 +563,7 @@ examples of the feature sections below are lines of the programs in `examples/be
 | `mute STEM`, `unmute STEM`, `solo STEM`, `loop`, `jump` (the DJ tier) | — | yes | — | — |
 | `filter`, `delay`, `reverb`, `crush`, `resonance` | — | yes (that deck's insert) | yes (the Master's) | — |
 | `drive` | — | yes (that deck's drive) | yes (both decks' drive) | — |
-| `level`, `low`, `mid`, `high` | — | yes (the strip) | `level` only (the master level) | — |
+| `level`, `low`, `mid`, `high` | — | yes (the strip, 0 to 1) | yes (the master level, 0 to 1; the master bus's EQ, in dB) | — |
 | `trim` | — | yes (the strip's trim) | yes (the master bus's trim) | — |
 | `comp`, `loudness`, `limit` | — | — | yes (the master bus) | — |
 | `tape`, `tilt`, `noise` | — | — | yes (the master bus's colour) | — |
@@ -709,12 +709,13 @@ calls `djctl app` and the `djapp_*` MCP tools make, so a line can be checked wit
 | `master: level 0.8` | `mixer {master: 0.8}` |
 | `deck A: level 0.7` / `low 0` / `mid` / `high` | `mixer {deck: A, volume: 0.7}` / `{deck: A, low: 0}` ... |
 | `deck A: trim -3db` | `mixer {deck: A, gain: 0.250855}` (the strip's trim knob: 0.5 is unity and the engine's gain is `2^((knob - 0.5) * 2)`, so the knob is `0.5 + dB / 40 * log2(10)`; put back at 0.5 after a `for`) |
-| `master: trim +2db` | `mixer {master_trim: 2}` (dB, -12 .. 12; put back at 0 after a `for`) |
-| `master: comp 0.5` / `comp on` / `comp off` | `mixer {master_comp: 0.5}` / `0.5` / `0` (put back at 0 after a `for`) |
+| `master: trim 2db` | `mixer {master_trim: 2}` (dB, -12 .. 12; put back at 0 after a `for`) |
+| `master: comp 0.5` / `comp off` | `mixer {master_comp: 0.5}` / `0` (`comp on` is 0.5; put back at 0 after a `for`) |
 | `master: loudness -14lufs` / `loudness off` | `mixer {master_loudness: -14}` / `"off"` (put back off after a `for`) |
-| `master: auto techno` / `auto on` / `auto off` | `mixer {master_auto: "techno", master_auto_restart: true}` / `"on"` / `"off"`, once, before the program's first call. A program with no such line starts with the same call: `"on"`, or `"off"` when it sets its own master |
+| `master: auto techno` / `auto off` | `mixer {master_auto: "techno", master_auto_restart: true}` / `"off"` (`auto on`: `"on"`), once, before the program's first call. A program with no such line starts with the same call: `"on"`, or `"off"` when it sets its own master |
 | `master: limit -1dbtp` / `limit off` | `mixer {master_limit: -1}` / `"off"` (put back at -1 after a `for`) |
 | `master: tape 0.3` / `tilt dark` / `noise 0.2` | `mixer {master_tape: 0.3}` / `{master_tone: -0.5}` / `{master_noise: 0.2}`: the bus's colour (`tape off`, `noise off`; `tilt -1` to `1`, `dark` -0.5, `bright` 0.5, `flat` 0; each put back at 0 after a `for`) |
+| `master: low 3` / `mid` / `high` | `mixer {master_low: 3}` / `{master_mid: 3}` / `{master_high: 3}`: the bus's EQ (dB, -9 .. 9; each put back at 0 after a `for`) |
 | `crossfader 1` | `mixer {crossfader: 1}` |
 | `duck B under A.kick 6db` | `trick {action: on, deck: B, kind: pump, source: A, amount: 0.499, div: 16}` (put back with `trick {action: off, ...}`) |
 | `mix { A level 0.7, A eq low -3 }` | `mixer {deck: A, volume: 0.7}`, `mixer {deck: A, low: 0.4375}`; in a section the mixer is read first with `mixer {}` and put back when the section ends |
@@ -750,6 +751,9 @@ master: trim +2db          a clean gain, -12 dB to +12 dB (`db` after the number
 master: comp 0.5           a glue compressor, 0 (off) to 1; `comp on` is 0.5, `comp off` is 0
 master: loudness -14lufs   a slow gain that rides the mix to a target, -30 to -6 LUFS, or `off`
 master: limit -1dbtp       a true-peak limiter at a ceiling, -12 to 0 dBTP, or `off`
+master: low +3db           the mix's lows, mids and highs, -9 dB to +9 dB each, 0 flat
+master: mid -2db
+master: high 1.5db
 ```
 
 **Defaults: the limiter is on at -1 dBTP for every program, everywhere it plays; the loudness stage is off unless a line
@@ -768,6 +772,14 @@ the same CID); what changed is that its true peak no longer passes -1 dBTP on an
   has. It delays the master by 1.75 ms while it is on. `limit off` is for a program that wants its peaks as they are (a master
   for another mastering stage). Set, not ramped.
 
+- **`low`, `mid`, `high`** are an EQ for the whole mix: a shelf under 250 Hz, a wide bell at 1 kHz, a shelf over 4 kHz. They are
+  the listener's own EQ sliders (`docs/beatscript/listener-eq.md`), written down: the same filters, the same range, so `+3db` here is
+  the slider at +3. They are in dB on the master; on a deck the same words are the strip's knobs, 0 to 1, flat at 0.5. They come after
+  the compressor and the loudness stage, so neither hears them and turns them back, and before the limiter, so a boost stays under
+  the ceiling (with `limit off` there is none). They ramp (`master: low 0db -> 6db over 8 bars`), take an lfo
+  (`master: high lfo sine 4 bars center=0 depth=3`), hold a plain value
+  (`for 4 bars: master: low -9db`; a ramp or an lfo does not hold), and at 0 change no sample. They leave the auto master on, as `tilt` does.
+
 Every one of them holds (`at bar 32 for 8 bars: master: comp 0.8`) and is put back at its resting value when the hold ends.
 `comp`, `loudness` and `limit` are words only on a `master:` line: a section, a `let` or a `def` may still be called so.
 `listen` reports what the bus did (`master_bus`: the limiter's deepest reduction and how often it worked, the compressor's
@@ -776,9 +788,10 @@ render run the same engine code (djrust `fx::master_bus`).
 
 ### The auto master
 
-A program that writes none of `trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise` on its master is finished by the
+A program that writes none of `trim`, `comp`, `loudness`, `limit`, `tape` or `noise` on its master is finished by the
 engine, everywhere it plays or renders: about -14 LUFS, the low end mono, the peaks under -1 dBTP, by bounded moves that leave
-builds and breakdowns their contrast. Its text and its CID do not change; what is heard does.
+builds and breakdowns their contrast. Its text and its CID do not change; what is heard does. `tilt`, `low`, `mid` and
+`high` are tone, not a master: they leave the auto master on and are heard on top of it, as written.
 
 ```text
 master: auto techno        name the genre (its targets); a generated track says it
@@ -817,7 +830,7 @@ master: noise 0.2      a hiss bed: -84 + 48 x noise dBFS (0 none, -60 at 0.5)
   section sets it from that section's first bar, every time the section plays, and stays until another line sets it. So a
   program whose sections each say their own (`section verse { master: reverb 0.1 }`, `section drop { master: reverb 0.4 }`)
   has a drier verse and a wetter drop wherever the arrangement puts them.
-- `listen` reports the character it heard: `master_bus.colour`, the least and greatest `reverb`, `tape`, `tilt` and `noise`
+- `listen` reports the character it heard: `master_bus.colour`, the least and greatest `reverb`, `tape`, `tilt`, `noise`, `low`, `mid` and `high`
   in the window, beside the settings the program left. The browser, the offline render and the booth's render run the same
   engine code (djrust `fx::bus_color`), sent as the same `master_bus` live op.
 - **Not here:** a stereo width (chorus or detune) would smear the kick and the bass too on the sum, and wants a voice's own
@@ -848,7 +861,7 @@ is legal and fires once before bar 1.
 
 `for N bars` puts back what the line did where the verb has an off: a filter, a delay, a reverb, a crush
 (`inserts ... on: false`), a drive (turned to 0), `mute` (`mute: false`), `freeze on` / `trick on` / `moves arm` (the verb's pair),
-`play` (`stop`), a `duck` (`trick off`) and a `mix` (the mixer's own values). A line with no off (a level, an EQ, a
+`play` (`stop`), a `duck` (`trick off`) and a `mix` (the mixer's own values). A line with no off (a level, a deck's EQ, a
 ramp of a plain value) says so as an error: ramp it back with a second line. `every 16 bars for 4 bars:` puts it back
 each time.
 

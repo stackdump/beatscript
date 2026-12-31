@@ -29,6 +29,7 @@ pub mod voice_levels;
 /// The Wheel as the page plays it (the `wheel` feature: djweb and `beatscript render`).
 #[cfg(feature = "wheel")]
 pub mod wheel;
+pub mod write_eq;
 
 pub use cheatsheet::cheatsheet;
 pub use generate::{generate, generate_json, GenRequest, Generated};
@@ -39,3 +40,4 @@ pub use share::{open_json, share_json, DEFAULT_ORIGIN};
 pub use snapshot::{web_env, WebEnv};
 pub use station::{station_answer, station_json, StationAsk};
 pub use utf16::{add_utf16_spans, Utf16Index};
+pub use write_eq::write_eq_json;

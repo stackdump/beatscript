@@ -246,12 +246,12 @@ fn call_ops(noun: &str, p: &JsonValue) -> Vec<ArrangeOp> {
 }
 
 /// The `mixer` call's master bus params (`master_trim`, `master_comp`, `master_loudness`, `master_limit`, and the colour,
-/// `master_tape`, `master_tone`, `master_noise`: `master: trim +2db`,
+/// `master_tape`, `master_tone`, `master_noise`, and the EQ, `master_low`, `master_mid`, `master_high`: `master: trim +2db`,
 /// `master: comp 0.5`, `master: loudness -14lufs`, `master: limit -1dbtp`) as the engine's `master_bus` live op (djrust
 /// `host::deck::master_bus`), as the page's engine-calls.js `mapCall` sends them.
 pub fn master_bus_op(p: &JsonValue) -> Option<ArrangeOp> {
     let mut o = JsonObject::new();
-    for (key, op) in [("master_trim", "trim"), ("master_comp", "comp"), ("master_loudness", "loudness"), ("master_limit", "limit"), ("master_tape", "tape"), ("master_tone", "tone"), ("master_noise", "noise"), ("master_auto", "auto"), ("master_auto_restart", "auto_restart")] {
+    for (key, op) in [("master_trim", "trim"), ("master_comp", "comp"), ("master_loudness", "loudness"), ("master_limit", "limit"), ("master_tape", "tape"), ("master_tone", "tone"), ("master_noise", "noise"), ("master_low", "low"), ("master_mid", "mid"), ("master_high", "high"), ("master_auto", "auto"), ("master_auto_restart", "auto_restart")] {
         if let Some(v) = p.get(key) {
             o.set(op, v.clone());
         }

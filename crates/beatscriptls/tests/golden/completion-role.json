@@ -13,7 +13,10 @@
     "label": "high",
     "kind": 14,
     "detail": "control",
-    "documentation": {"kind":"markdown","value":"an EQ band, in dB"},
+    "documentation": {
+      "kind": "markdown",
+      "value": "an EQ band: on a deck its strip's knob, 0 (cut) to 1, flat at 0.5 (`deck A: low 0.3`); on `master:` the whole mix's, in dB, -9 to +9 (`master: low +3db`, `master: high -2db -> 0db over 8 bars`)"
+    },
     "sortText": "02high",
     "filterText": "high",
     "insertTextFormat": 1,

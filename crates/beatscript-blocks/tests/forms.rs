@@ -201,7 +201,7 @@ fn param_counted_repeats_and_bare_registry_lines_are_pieces() {
 #[test]
 fn the_newer_words_are_pieces_and_a_param_is_not_a_step() {
     let env = beatscript_blocks::env::env();
-    let src = "#! beatscript 2\ntempo 120\nkey am\nsection a 8 bars {\n  deck A: trim -3db\n  deck A: resonator bell\n  deck A: resonator decay 0.55\n  deck A: resonator a2 0.1 -> 0.45 over 8 bars\n  master: comp on\n  master: trim 1.5db\n  master: tape 0 -> 0.3 over 8 bars\n  master: noise 0.1\n  master: tilt dark\n  master: loudness -14\n  master: limit off\n  deck B: bass 1 ~ 3 ~ tone=20 swing=0.2 gain=+6db\n}\narrange a\n";
+    let src = "#! beatscript 2\ntempo 120\nkey am\nsection a 8 bars {\n  deck A: trim -3db\n  deck A: resonator bell\n  deck A: resonator decay 0.55\n  deck A: resonator a2 0.1 -> 0.45 over 8 bars\n  master: comp on\n  master: trim 1.5db\n  master: tape 0 -> 0.3 over 8 bars\n  master: noise 0.1\n  master: tilt dark\n  master: low 3db\n  master: mid -1.5db\n  master: high 0db -> 6db over 8 bars\n  master: loudness -14\n  master: limit off\n  deck B: bass 1 ~ 3 ~ tone=20 swing=0.2 gain=+6db\n}\narrange a\n";
     let mut w = Workspace::from_text(src).unwrap_or_else(|d| panic!("{d}"));
     assert_eq!(w.to_text(), djlive::format::format(src, &env).unwrap());
     assert_eq!(w.cid(), beatscript_blocks::env::cid_of(src).unwrap());

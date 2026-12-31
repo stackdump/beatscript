@@ -833,6 +833,10 @@ impl Performed {
 
 /// The range a control's value is held to, the field it is sent as and how it is shaped: `(field, xform, lo, hi)`.
 fn change_shape(name: &str, mode: Option<&str>, target: Option<Target>) -> Option<(&'static str, Xform, f64, f64)> {
+    // (the master bus's settings are numbers written in the program: its EQ too)
+    if matches!(name, "low" | "mid" | "high") && target == Some(Target::Master) {
+        return None;
+    }
     Some(match (name, mode) {
         ("filter", Some("lp")) => ("value", Xform::Sweep { hp: false }, 60.0, 20000.0),
         ("filter", Some("hp")) => ("value", Xform::Sweep { hp: true }, 20.0, 8000.0),

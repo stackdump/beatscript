@@ -153,7 +153,7 @@ VALS = {
 for t in ("deck A", "deck B", "master"):
     for a, vals in VALS.items():
         if t == "master" and a in ("low", "mid", "high"):
-            continue
+            vals = ["-9db", "9db"]
         group(f"control/{t}/{a}", L(), [(v, L(f"{t}: {a} {v}"), "same" if (a, v) == ("drive", "0") else "differs") for v in vals])
     group(f"control/{t}/filter off", L(f"{t}: filter lp 300"), [("then off", L(f"{t}: filter lp 300", f"at bar 2: {t}: filter off")), ("then open", L(f"{t}: filter lp 300", f"at bar 2: {t}: filter open"))])
     group(f"control/{t}/resonance+filter", L(f"{t}: filter lp 800"), [(v, L(f"{t}: filter lp 800", f"{t}: resonance {v}")) for v in ("0.3", "0.9")])
@@ -170,11 +170,13 @@ group("control/crossfader", L(), [(v, L(f"crossfader {v}"), "same" if v == "0.5"
 MOVES = {"filter lp": ("300", "8k"), "filter hp": ("30", "4k"), "delay": ("0", "0.8"), "reverb": ("0", "0.8"), "crush": ("0", "0.9"), "drive": ("0", "0.8"), "resonance": ("0", "0.9"), "level": ("0.1", "1"), "low": ("0", "1"), "mid": ("0", "1"), "high": ("0", "1"), "trim": ("-6db", "+6db"), "comp": ("0", "1"), "tape": ("0", "1"), "tilt": ("-1", "1"), "noise": ("0", "1")}
 for t in ("deck A", "master"):
     for a, (x, y) in MOVES.items():
-        if (t == "master" and a in ("low", "mid", "high")) or (t != "master" and a in ("comp", "tape", "tilt", "noise")):
+        if t != "master" and a in ("comp", "tape", "tilt", "noise"):
             continue
+        db = t == "master" and a in ("low", "mid", "high")  # (a deck's bands are knobs, the master's are dB)
+        x, y = ("-9db", "9db") if db else (x, y)
         pre = [f"{t}: filter lp 900"] if a == "resonance" else []
         ls = [("ramp", f"{t}: {a} {x} -> {y} over 4 bars"), ("ramp down", f"{t}: {a} {y} -> {x} over 4 bars"), ("exp", f"{t}: {a} {x} -> {y} over 4 bars exp"), ("log", f"{t}: {a} {x} -> {y} over 4 bars log"), ("s-curve", f"{t}: {a} {x} -> {y} over 4 bars s-curve"), ("step 4", f"{t}: {a} {x} -> {y} over 4 bars step 4")]
-        c, d = {"filter lp": ("2k", "1500"), "filter hp": ("1k", "900"), "trim": ("0", "6"), "tilt": ("0", "0.9")}.get(a, ("0.5", "0.4"))
+        c, d = {"filter lp": ("2k", "1500"), "filter hp": ("1k", "900"), "trim": ("0", "6"), "tilt": ("0", "0.9")}.get(a, ("0", "8") if db else ("0.5", "0.4"))
         ls += [(f"lfo {w}", f"{t}: {a} lfo {w} 1 bar center={c} depth={d}") for w in ("sine", "tri", "square", "saw")]
         ls += [("lfo phase", f"{t}: {a} lfo sine 1 bar center={c} depth={d} phase=0.5"), ("lfo over", f"{t}: {a} lfo sine 1 bar center={c} depth={d} over 2 bars"), ("lfo 2 bars", f"{t}: {a} lfo sine 2 bars center={c} depth={d}")]
         group(f"move/{t}/{a}", L(*pre), [(n, L(*pre, l)) for n, l in ls])
@@ -186,7 +188,7 @@ group("time", prog(BED, 20), [(n, prog(BED + [l], 20)) for n, l in [
     ("every 4 from 2 for 1", f"every 4 bars from 2 for 1 bars: {F}"), ("every 2 beats for 1 beats", f"every 2 beats for 1 beats: {F}"), ("on phrase for 2", f"on phrase for 2 bars: {F}"), ("on next bar", f"on next bar: {F}"), ("on next phrase", f"on next phrase: {F}"), ("on next phrase 16", f"on next phrase 16: {F}"), ("for 4", f"for 4 bars: {F}")]])
 AB = lambda l: f"{HEAD}tempo 120\nkey am\n{l}\nsection sa 4 bars {{\n  {BED[0]}\n  {BED[1]}\n}}\nsection sb 4 bars {{\n  {BED[0]}\n  {BED[1]}\n}}\narrange sa sb\nend after sb\n"
 group("time/sections", AB("# none"), [("after sa", AB(f"after sa: {F}")), ("before sb 2 bars", AB(f"before sb 2 bars: {F}")), ("before sb 2 beats", AB(f"before sb 2 beats: {F}")), ("top level", AB(F)), ("before sb for 1", AB(f"before sb 2 bars for 1 bars: {F}"))])
-for n, l in [("filter", "master: filter lp 300"), ("reverb", "master: reverb 0.6"), ("delay", "deck A: delay 0.6"), ("crush", "master: crush 0.6"), ("crush deck", "deck A: crush 0.6"), ("drive", "deck A: drive 0.6"), ("mute", "deck A: mute"), ("resonance", "master: resonance 0.8"), ("trim", "deck A: trim -6db"), ("mtrim", "master: trim -12db"), ("comp", "master: comp 1"), ("tape", "master: tape 1"), ("tilt", "master: tilt dark"), ("noise", "master: noise 1"), ("limit", "master: limit -12dbtp"), ("loudness", "master: loudness -30lufs"), ("resonator", "deck A: resonator c3 0.6"), ("mute kick", "deck A: mute kick"), ("solo kick", "deck A: solo kick"), ("mute drums", "deck A: mute drums"), ("solo bass", "deck B: solo bass"), ("stop", "deck A: stop"), ("loop", "deck A: loop 1 beats"), ("duck", "duck B under A.kick 12db"), ("mix", "mix { A level 0.2 }")]:
+for n, l in [("filter", "master: filter lp 300"), ("reverb", "master: reverb 0.6"), ("delay", "deck A: delay 0.6"), ("crush", "master: crush 0.6"), ("crush deck", "deck A: crush 0.6"), ("drive", "deck A: drive 0.6"), ("mute", "deck A: mute"), ("resonance", "master: resonance 0.8"), ("trim", "deck A: trim -6db"), ("mtrim", "master: trim -12db"), ("comp", "master: comp 1"), ("tape", "master: tape 1"), ("tilt", "master: tilt dark"), ("noise", "master: noise 1"), ("mlow", "master: low 9db"), ("limit", "master: limit -12dbtp"), ("loudness", "master: loudness -30lufs"), ("resonator", "deck A: resonator c3 0.6"), ("mute kick", "deck A: mute kick"), ("solo kick", "deck A: solo kick"), ("mute drums", "deck A: mute drums"), ("solo bass", "deck B: solo bass"), ("stop", "deck A: stop"), ("loop", "deck A: loop 1 beats"), ("duck", "duck B under A.kick 12db"), ("mix", "mix { A level 0.2 }")]:
     group(f"hold/{n}", prog(BED, 8), [("held to end", prog(BED + [f"at bar 2: {l}"], 8)), ("for 2", prog(BED + [f"at bar 2 for 2 bars: {l}"], 8))])
 
 # --- 10. macros and moves

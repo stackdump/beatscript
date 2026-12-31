@@ -30,11 +30,18 @@ master as well as after it, so a weak mix is not hidden.
 master: auto techno        name the genre
 master: auto off           no auto master: the mix as written
 master: comp 0.5           a master of your own: the auto master stays out
+master: low +3db           a tone: the auto master stays on, and the lows are 3 dB up
 ```
 
-- **A program with its own master keeps it.** Any of `master: trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise`
+- **A program with its own master keeps it.** Any of `master: trim`, `comp`, `loudness`, `limit`, `tape` or `noise`
   counts as one. `master: level`, `filter`, `reverb`, `delay`, `crush` and `drive` are effects and do not. To have both, write
   `master: auto on` as well: your `comp` and `loudness` then replace its glue and level, and the rest stays.
+- **Tone is not a master.** `master: tilt`, `low`, `mid` and `high` say how the track should sound, not how loud it is or how its peaks are held, so the auto
+  master stays on. The tone is added to what the auto master does, after everything in it that listens: it is heard as it is
+  written, and the auto master does not turn it back. The level it works to is the mix's before the tone, so a dark track ends
+  a little under -14 LUFS, and one with its lows up ends over it.
+- **It is decided once, for the whole track.** A line in one section, a ramp, an lfo or `for 4 bars:` counts as the word it is; the
+  auto master never comes or goes in the middle of a track.
 - **A listener can turn it off** without touching the program: the sound settings in the editor, the checkbox on the radio and
   on an embed, `auto-master="off"` on the npm players, `?master=off` on a render's URL, `beatscript render --no-auto-master`.
 - The genre comes from the program's text only: `master: auto GENRE`. A track from generator 8 says it. Without one the tone
