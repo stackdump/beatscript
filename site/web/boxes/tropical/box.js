@@ -194,14 +194,30 @@ const leds=Array.from({length:16},(_,i)=>{const t=.022+i/15*.956,u=1-t,x=680*t,y
   const F=$("fibre"),st=(d,s,w,o)=>el("path",{d,fill:"none",stroke:s,"stroke-width":w,"stroke-opacity":o,"stroke-linecap":"round"},F);st(a,"#3a1a16",3,.5);st(b,"#a7683c",2.500,.45);st(c,"#e6a663",2.500,.55);
   for(let i=0;i<170;i++){const t=.04+r()*.9,u=1-t,m=r()<.5,x=u*u*u*28+3*u*u*t*28+3*u*t*t*92+t*t*t*340,y=u*u*u*222+3*u*u*t*474+3*u*t*t*638+t*t*t*638,q=(4+r()*7)*(1-t*.3);f+=`M${(m?x:680-x).toFixed(0)} ${y.toFixed(0)}l${((m?-1:1)*q*(1-t)).toFixed(1)} ${(q*(.4+t*.4)).toFixed(1)}`}$("fuzz").setAttribute("d",f);
   let d="";for(let i=0;i<22;i++){const a=(-88+i*8.4)*Math.PI/180;d+=`M${(340+Math.sin(a)*130-4).toFixed(0)} ${(631+Math.cos(a)*17-5).toFixed(0)}l8 9`}$("rope").setAttribute("d",d)}
-/* ice: a lit top, two sides */
-for(const[x,y,k,a]of[[196,220,1,-14],[262,238,.92,10],[392,212,.8,8]]){const g=el("g",{transform:`translate(${x} ${y}) rotate(${a}) scale(${k})`},$("ice"));
+/* ice: three big cubes, each a lit top and two sides */
+for(const[x,y,k,a]of[[184,218,1.5,-14],[296,227,1.38,10],[398,208,1.2,8]]){const g=el("g",{transform:`translate(${x} ${y}) rotate(${a}) scale(${k})`},$("ice"));
   el("path",{d:"M-32 -10L2 -26L34 -10L30 14L0 26L-28 14Z",fill:"#bff3ee","fill-opacity":.85,stroke:"#fff","stroke-opacity":.7,"stroke-width":3,"stroke-linejoin":"round"},g);el("path",{d:"M-32 -10L2 -26L34 -10L0 6Z",fill:"#fff","fill-opacity":.9},g);el("path",{d:"M0 6L34 -10L30 14L0 26Z",fill:"#55bcc0","fill-opacity":.6},g)}
-{const g=$("strawg"),p="M318 236L268 106Q262 92 248 92L212 96";el("path",{d:p,fill:"none",stroke:"#7c2f3f","stroke-width":21,"stroke-linejoin":"round"},g);el("path",{d:p,fill:"none",stroke:"#fff4e2","stroke-width":16,"stroke-linejoin":"round"},g);el("path",{d:p,fill:"none",stroke:"#ff6a5e","stroke-width":16,"stroke-dasharray":"12 13"},g);el("path",{d:"M312 236L262 106Q257 97 248 97",fill:"none",stroke:"#fff","stroke-opacity":.55,"stroke-width":3.500},g);el("ellipse",{cx:319,cy:237,rx:17,ry:5,fill:"none",stroke:"#fff","stroke-opacity":.7,"stroke-width":3},g)}
-/* the umbrella from the side: eight paper panels, scalloped, with ribs */
-{const g=$("canopy"),X=[-98,-78,-46,-8,34,68,90,98],C=["#ff6b6b","#fff1d6","#22b5a6","#fff1d6"],Y=x=>70-14*Math.sqrt(1-x*x/9801)*-1;el("path",{d:"M-98 70Q0 44 98 70Q0 100 -98 70Z",fill:"#7a2743"},g);
-  for(let i=0;i<7;i++){const a=X[i],b=X[i+1],m=(a+b)/2;el("path",{d:`M0 0Q${a*.72} ${10+Math.abs(a)*.08} ${a} ${Y(a)}Q${m} ${Y(m)-11} ${b} ${Y(b)}Q${b*.72} ${10+Math.abs(b)*.08} 0 0Z`,fill:C[i%4],stroke:"#7a2743","stroke-width":2,"stroke-linejoin":"round"},g)}
-  el("path",{d:"M0 0Q30 12 68 80Q92 78 98 70Q76 18 0 0Z",fill:"#3b0f3a","fill-opacity":.22},g);el("path",{d:"M-12 5Q-58 16 -82 52",fill:"none",stroke:"#fff","stroke-opacity":.6,"stroke-width":5,"stroke-linecap":"round"},g)}
+/* the paper umbrella: a shallow pleated cone seen from slightly above. at(u,s) is a point on it: u in pleats along the rim that shows,
+   from the right (0) round the front to the left (16), s from the point (0) to the rim (1). */
+const parasol=(()=>{const N=16,RX=142,RY=46,H=74,A=-Math.asin(RY/H),D=(Math.PI-2*A)/N,INK="#5b1f3d",g=$("canopy"),TURN=9,MS=2200;
+  const xy=(u,s)=>[RX*s*Math.cos(A+u*D),-H*(1-s)+RY*s*Math.sin(A+u*D)],at=(u,s)=>xy(u,s).map(v=>v.toFixed(1)).join(" ");
+  /* the scallops along s, there or back */
+  const rim=(s,back)=>{let d="";for(let i=0;i<N;i++){const u=back?N-i:i;d+=`Q${at(back?u-.5:u+.5,s*(s>.97?.965:.99))} ${at(back?u-1:u+1,s)}`}return d};
+  const cone=`M0 ${-H}L${at(0,1)}${rim(1)}Z`,wood=[["#5b1f3d",5.4],["#e0a95f",2.6]].map(([c,w])=>el("path",{stroke:c,"stroke-width":w,"stroke-linecap":"round"},g));
+  el("path",{d:cone,fill:"#ff6f73"},g);for(const[a,b,c]of[[0,.24,"#ffd15c"],[.24,.31,"#fff1d6"],[.8,.87,"#fff1d6"],[.87,1,"#1fb0a2"]])el("path",{d:`M${at(0,a)}${rim(a)}L${at(N,b)}${rim(b,1)}Z`,fill:c},g);
+  el("path",{d:cone},el("clipPath",{id:"cone"},g));const print=el("g",{"clip-path":"url(#cone)"},g),blossoms=Array.from({length:6},()=>{const b=el("g",{},print);el("path",{d:Array.from({length:5},(_,j)=>{const a=j*72*Math.PI/180,p=(x,y)=>`${(x*Math.cos(a)-y*Math.sin(a)).toFixed(1)} ${(x*Math.sin(a)+y*Math.cos(a)).toFixed(1)}`;return`M${p(0,-.4)}A5.6 7.6 ${j*72} 1 1 ${p(.1,-.4)}Z`}).join(""),fill:"#fff1d6"},b);el("circle",{r:4.2,fill:"#ffd15c"},b);return b});
+  const folds=el("path",{fill:"url(#folds)"},g),ribs=el("path",{stroke:"#7a2a3c","stroke-width":1.5,"stroke-opacity":.6},g);
+  el("path",{d:cone,fill:"url(#paper)"},g);el("path",{d:cone,stroke:INK,"stroke-width":3.6,"stroke-linejoin":"round"},g);
+  el("path",{d:`M-3.4 ${2-H}L-2.6 ${-H-19}L0 ${-H-29}L2.6 ${-H-19}L3.4 ${2-H}Z`,fill:"#e0a95f",stroke:INK,"stroke-width":2.6,"stroke-linejoin":"round"},g);
+  el("path",{d:`M-11 ${7-H}Q0 ${13-H} 11 ${7-H}L6 ${-H-6}Q0 ${-H-3} -6 ${-H-6}Z`,fill:"#fff1d6",stroke:INK,"stroke-width":2.8,"stroke-linejoin":"round"},g);
+  /* what goes round the stick, k pleats on from rest: ribs, their wooden tips, the shaded side of each pleat, the blossoms. Behind is not drawn. */
+  const pose=k=>{let r="",t="",f="";const o=k-Math.floor(k);
+    for(let i=-1;i<=N;i++){const u=i+o;if(u>=0&&u<=N){r+=`M${at(u,.06)}L${at(u,1)}`;t+=`M${at(u,.95)}L${at(u,1.045)}`}const a=Math.max(0,u),b=Math.min(N,u+1);if(b-a>.02)f+=`M0 ${-H}L${at(a,1)}L${at((a+b)/2,.968)}Z`}
+    ribs.setAttribute("d",r);for(const w of wood)w.setAttribute("d",t);folds.setAttribute("d",f);
+    blossoms.forEach((b,i)=>{const u=(2.5+3*i+k)%18,q=Math.sin(A+u*D),v=Math.max(0,Math.min(1,u-.3,14.3-u)),[x,y]=xy(u,.57);b.setAttribute("opacity",v.toFixed(2));b.setAttribute("transform",`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(1.15*(.55+.45*Math.abs(q))).toFixed(3)} ${(1.15*(.62+.3*Math.max(0,q))).toFixed(3)})`)})};
+  let t0=0;pose(0);
+  /* twirl: nine pleats on, fast and then easing to rest, where it looks as it did. frame: called for every picture while the box plays. */
+  return{pose,twirl(){t0=performance.now()},rest(){if(t0){t0=0;pose(0)}},frame(){if(!t0)return;const x=(performance.now()-t0)/MS;if(x>=1)this.rest();else pose(TURN*(1-(1-x)**3))},get on(){return!!t0}}})();
 for(let i=0;i<5;i++){const c=el("g",{transform:`rotate(${i*72+36})`},$("petals"));el("path",{d:"M0 -10C-34 -24 -36 -58 -14 -66C-8 -61 -4 -68 2 -66C8 -68 10 -61 16 -65C36 -56 32 -24 0 -10Z",fill:i&1?"#ff5f86":"#ff7a99",stroke:"#8f1740","stroke-width":2.500},c);el("path",{d:"M0 -38V-56M-9 -38L-15 -54M9 -38L15 -54",stroke:"#c92558","stroke-width":2.500,"stroke-linecap":"round"},c)}
 /* condensation */
 for(const[x,y,s]of[[52,318,.9],[247,298,.75],[430,306,.85],[442,322,.5],[618,318,1],[612,424,.8],[170,570,.8],[300,606,.9],[388,612,.7],[556,540,.9]]){const g=el("g",{transform:`translate(${x} ${y}) scale(${s})`},$("drops"));el("path",{d:"M0 -11C6 -3 8 2 7 6C5 12 -5 12 -7 6C-8 2 -6 -3 0 -11Z",fill:"#1d0a12","fill-opacity":.35,transform:"translate(2 3)"},g);el("path",{d:"M0 -11C6 -3 8 2 7 6C5 12 -5 12 -7 6C-8 2 -6 -3 0 -11Z",fill:"#ffd9a8","fill-opacity":.4,stroke:"#ffe9cf","stroke-opacity":.75,"stroke-width":1.500},g);el("circle",{cx:-2.500,cy:3,r:2.4,fill:"#fff"},g)}
@@ -236,12 +252,11 @@ for(const id in KN){const g=$(id),[x,y,big]=KN[id],[rind,dark,pith,flesh,pale,n]
     if(d){e.preventDefault();set(val[id]+d)}else if(e.key==="Home"||e.key==="End"){e.preventDefault();set(e.key==="End"?1:0)}}}
 /* sun warms and brightens the sky; tide brings up the glitter on the sea (and the ripple in the cup, in draw) */
 function tint(){$("hot").style.opacity=(.12+.8*val.sun).toFixed(3);$("glow").style.opacity=(.35+.65*val.sun).toFixed(3);$("glit").style.opacity=(.25+.75*val.tide).toFixed(3)}
-/* the sun follows the record: down through the build, a flare at the drop, up again in the break. The umbrella is open for the drop. */
+/* the sun follows the record: down through the build, a flare at the drop, up again in the break. The umbrella twirls at the drop. */
 let mooded="";
 function mood(b){const k=(b.pos+1)/b.len,down=b.sec==="build"?k:b.sec==="drop"?.7:b.sec==="break"?.7*(1-k):0,m=down.toFixed(2);
   if(m!==mooded){mooded=m;$("disc").style.transform=`translateY(calc(${m}*52*var(--s)))`}
-  document.body.classList.toggle("drop",b.sec==="drop");
-  if(b.sec==="drop"&&b.pos===0){const g=$("glow");g.classList.remove("flare");void g.offsetWidth;g.classList.add("flare")}}
+  if(b.sec==="drop"&&b.pos===0){const g=$("glow");g.classList.remove("flare");void g.offsetWidth;g.classList.add("flare");if(!calm.matches)parasol.twirl()}}
 /* where the box is, for the scene behind it */
 function place(){const r=$("box").getBoundingClientRect(),s=$("scene").style;s.setProperty("--x",r.left+scrollX+"px");s.setProperty("--y",r.top+scrollY+"px");s.setProperty("--s",r.width/680+"px")}
 const NOTE="C C# D Eb E F F# G Ab A Bb B".split(" ");
@@ -290,13 +305,13 @@ function power(on){
     nextT=Math.max(nextT,ctx.currentTime+.06);q=[];bus.gain.cancelScheduledValues(0);bus.gain.setValueAtTime(1,nextT-.005);
     if(clock)clock.postMessage(1);clearInterval(timer);timer=setInterval(pump,30);pump();if(!raf)raf=requestAnimationFrame(draw);Shell.sound(ctx,()=>live)}
   else{if(clock)clock.postMessage(0);clearInterval(timer);const t=ctx.currentTime;bus.gain.cancelScheduledValues(0);bus.gain.setTargetAtTime(0,t,.05);idle.pause();
-    q=[];off=setTimeout(()=>{if(!live)ctx.suspend()},Math.max(0,nextT-t)*1000+1300);leds.forEach((l,i)=>{l.setAttribute("class","led");shown[i]=""});for(const m of moves)m.cancel();seen=null;document.body.classList.remove("drop")}
+    q=[];off=setTimeout(()=>{if(!live)ctx.suspend()},Math.max(0,nextT-t)*1000+1300);leds.forEach((l,i)=>{l.setAttribute("class","led");shown[i]=""});for(const m of moves)m.cancel();seen=null;parasol.rest()}
   say()}
 const calm=matchMedia("(prefers-reduced-motion:reduce)"),shown=Array(16).fill("");let seen=null,moves=[];
 function draw(){raf=0;if(!live)return;const now=ctx.currentTime-(ctx.outputLatency||0);let c;while(q.length&&q[0].t<=now)c=q.shift();
   if(c){for(let i=0;i<16;i++){const k=i===c.i?(c.bar.kick&&i%4===0?" ac":" on"):c.bar.ev[i].some(e=>e[4]&&e[4]<=val.pluck||e[0]==="flute")?" n":"";if(k!==shown[i])leds[i].setAttribute("class","led"+(shown[i]=k))}
     if(c.bar!==seen)mood(seen=c.bar);if(c.bar.kick&&c.i%4===0&&!calm.matches)kick(now-c.t)}
-  raf=requestAnimationFrame(draw)}
+  parasol.frame();raf=requestAnimationFrame(draw)}
 /* The drink ripples and the lantern swells with each kick. Started once a beat and then left to the compositor: nothing to do per frame. */
 function kick(late){if(!$("halo").animate)return;for(const m of moves)m.cancel();const a=.3+.7*val.tide,go=(id,k,d)=>{const m=$(id).animate(k,{duration:d,easing:"cubic-bezier(.1,.6,.4,1)"});m.currentTime=Math.max(0,late*1000);return m};
   moves=[go("ripple",[{transform:"scale(.3)",opacity:0},{transform:"scale(.5)",opacity:a,offset:.14},{transform:"scale(1.02)",opacity:0}],1000),go("halo",[{opacity:1},{opacity:.6}],560)]}

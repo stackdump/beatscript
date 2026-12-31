@@ -57,9 +57,8 @@ body{color:#ffe9c9;font:16px/1.45 ui-rounded,"SF Pro Rounded","Arial Rounded MT 
 #flame{fill:#6b5a55;transition:fill .5s}.live #flame{fill:#ffd873}#pane{fill:#2c2140;transition:fill .5s}.live #pane{fill:#d9793a}
 #halo{opacity:0;will-change:opacity}.live #halo{opacity:.6}#core{opacity:0;transition:opacity .5s}.live #core{opacity:1}
 .dusk{opacity:.34;transition:opacity .9s;fill:#1a0d38;pointer-events:none}.live .dusk{opacity:0}
-#canopy{transition:transform .6s cubic-bezier(.3,1.4,.5,1);transform:scale(.2,1.16)}.drop #canopy{transform:none}
 #ripple{opacity:0;transform-box:view-box;transform-origin:330px 230px;will-change:transform,opacity}
-@media(prefers-reduced-motion:reduce){#cap,#ring,#canopy,#flame,#pane,#core,.dusk,.night,#disc,#hot,#glit{transition:none}.palm,#glit,.flare{animation:none}}
+@media(prefers-reduced-motion:reduce){#cap,#ring,#flame,#pane,#core,.dusk,.night,#disc,#hot,#glit{transition:none}.palm,#glit,.flare{animation:none}}
 text{pointer-events:none;font-family:inherit;fill:#fff0d2;font-weight:700;paint-order:stroke;stroke:#2b1118;stroke-width:6;stroke-linejoin:round}
 text.name{fill:#ffc56e}
 code{font:600 1em ui-monospace,Menlo,monospace;user-select:text;-webkit-user-select:text}

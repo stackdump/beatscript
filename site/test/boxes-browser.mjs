@@ -126,7 +126,7 @@ async function aBox(base, b) {
         check(`${name}: ${id} turns by drag and by key`, v1 !== v0 && v2 !== v1, [v0, v1, v2]);
       }
       if (b === 'tropical') {
-        check(`${name}: the umbrella is open at the drop and shut before it`, await page.eval("(()=>{let i=0;while(song.bar(i).sec!=='drop')i++;const c=(n)=>{mood(song.bar(n));return document.body.classList.contains('drop')};return !c(0)&&c(i)})()"));
+        check(`${name}: the umbrella twirls at the drop, not before it`, await page.eval("(()=>{let i=0;while(song.bar(i).sec!=='drop')i++;const c=(n)=>{parasol.rest();mood(song.bar(n));return parasol.on};const ok=!c(0)&&c(i);parasol.rest();return ok})()"));
       }
       await help(page, name, 'live');
       await press(page, '#help'); await sleep(300); await shot(page, `${b}-${kind}-help`); await page.key('Escape');
