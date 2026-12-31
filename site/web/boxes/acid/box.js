@@ -60,12 +60,13 @@ let ctx,bus,rig,song,bar,st=0,nextT=0,timer,live=false,held=false,q=[],bump=0,gl
 const val={cut:.45,res:.65},cx={cut:142,res:348};
 const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
 const leds=[];for(let i=0;i<16;i++){const t=.02+i/15*.96,u=1-t;leds.push(el("circle",{class:"led",r:8.2,cx:u*u*72+2*u*t*245+t*t*418,cy:u*u*318+2*u*t*470+t*t*318},$("leds")))}
+const turn={};
 for(const id in cx){const g=$(id),x=cx[id];
   el("circle",{cx:x,cy:180,r:88,fill:"transparent"},g);
   for(let i=0;i<=10;i++){const a=(-135+27*i)*Math.PI/180;el("line",{x1:x+Math.sin(a)*78,y1:180-Math.cos(a)*78,x2:x+Math.sin(a)*86,y2:180-Math.cos(a)*86,stroke:"#1b1a17","stroke-width":3.5,"stroke-linecap":"round"},g)}
   el("circle",{class:"f",cx:x,cy:180,r:66,fill:"#1b1a17"},g);
   const p=el("g",{},g);el("circle",{cx:x,cy:180,r:52,fill:"#2e2c27"},p);el("circle",{cx:x,cy:146,r:13,fill:"#fff"},p);
-  const set=v=>{val[id]=v=Math.min(1,Math.max(0,v));p.setAttribute("transform",`rotate(${-135+270*v} ${x} 180)`);g.setAttribute("aria-valuenow",Math.round(v*100));rig&&rig.set(val.cut,val.res)};
+  const set=turn[id]=v=>{val[id]=v=Math.min(1,Math.max(0,v));p.setAttribute("transform",`rotate(${-135+270*v} ${x} 180)`);g.setAttribute("aria-valuenow",Math.round(v*100));rig&&rig.set(val.cut,val.res)};
   let y0,v0,x0,pid=null; /* pid: the one finger that holds this knob; another finger can hold the other knob */
   g.onpointerdown=e=>{if(pid!==null||e.button)return;pid=e.pointerId;try{g.setPointerCapture(pid)}catch(_){}y0=e.clientY;x0=e.clientX;v0=val[id]};
   g.onpointermove=e=>{if(e.pointerId===pid)set(v0+(y0-e.clientY+e.clientX-x0)/220)};
@@ -141,4 +142,5 @@ for(const t of["touchmove","touchend"])B.addEventListener(t,e=>{if(e.cancelable)
 $("box").oncontextmenu=e=>e.preventDefault();
 B.onkeydown=e=>{if((e.key===" "||e.key==="Enter")){e.preventDefault();if(!e.repeat)down()}};B.onkeyup=e=>{if(e.key===" "||e.key==="Enter")up()};B.onblur=cancel;
 $("sw").onclick=()=>power(!live);$("sw").onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();power(!live)}};
-if("serviceWorker"in navigator&&isSecureContext)navigator.serviceWorker.register("/boxes/acid/sw.js",{updateViaCache:"none"}).catch(()=>{});
+Embed.ready({knobs:turn,stop:()=>power(false)});
+if(!Embed.on&&"serviceWorker"in navigator&&isSecureContext)navigator.serviceWorker.register("/boxes/acid/sw.js",{updateViaCache:"none"}).catch(()=>{});

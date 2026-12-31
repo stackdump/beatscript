@@ -77,6 +77,17 @@ if curl -s -o /dev/null -m 20 -w '%{http_code}' $U/boxes/ | grep -q 200; then
     curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U/boxes/${b}og.png | grep -q '^200 image/png' || { echo "/boxes/$b: no share card"; exit 1; }
   done
   echo '/boxes/: the shelf, six boxes, /radio the same page as /boxes/radio/'
+  # <beatscript-box>: the embed pages may be framed, the boxes themselves may not, and another site can load the tag
+  if curl -s -o /dev/null -m 20 -w '%{http_code}' $U/js/box.js | grep -q 200; then
+    for b in radio acid tropical deep dnb bossa; do
+      BH=$(curl -s -D - -o /dev/null -m 20 $U/boxes/$b/embed)
+      printf '%s' "$BH" | grep -i '^content-security-policy:' | grep -q 'frame-ancestors \*' || { echo "/boxes/$b/embed: may not be framed"; exit 1; }
+      if printf '%s' "$BH" | grep -qi '^x-frame-options:'; then echo "/boxes/$b/embed sends X-Frame-Options"; exit 1; fi
+      curl -s -D - -o /dev/null -m 20 $U/boxes/$b/ | grep -i '^content-security-policy:' | grep -q "frame-ancestors 'none'" || { echo "/boxes/$b/ may be framed"; exit 1; }
+    done
+    curl -s -D - -o /dev/null -m 20 -H 'Origin: https://example.com' $U/js/box.js | grep -iq '^access-control-allow-origin: \*' || { echo '/js/box.js: another site cannot load it'; exit 1; }
+    echo '/boxes/<name>/embed: six that may be framed, the boxes may not; /js/box.js from another origin'
+  fi
 fi
 # --- wave 1 / authorship (from wave2-deploy-beatscript.sh) ---
 A=$(curl -s -m 20 $U/authorship)

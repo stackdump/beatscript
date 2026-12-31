@@ -38,6 +38,9 @@
 - **The radio is a box too**, at `/boxes/radio/`: an owl whose eyes are the genre and the tempo and whose beak starts it and goes to the next
   track, above the player it always had. `/radio` is the same page, and every link to it works as before.
 - A **?** on each box says how to start it and what its knobs do. `site/BOXES.md`.
+- **`<beatscript-box>` puts a box on any page**: `js/box.js` and one element, with its song, knobs, size or station as attributes. It frames
+  `/boxes/<name>/embed`, the box alone, which any site may frame; every other page still refuses. **?** on a box has the code to copy, and
+  `/boxes/embed/` shows them all.
 
 ### An EQ for the listener (2026-12-30)
 - **Low, Mid and High, and Reset**, beside the auto master: in the editor's sound settings, behind the `eq` key on `/radio`, and in the Android app.

@@ -49,10 +49,10 @@
   <path d="M152 480V356Q152 262 246 262H434Q528 262 528 356V480Z" fill="#dc8159"/>
   <path d="M340 344V372M268 374Q300 404 340 372Q380 404 412 374" fill="none" stroke="#1b1714" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M288 418h.1M312 430h.1M368 430h.1M392 418h.1" stroke="#a54a2c" stroke-width="8" stroke-linecap="round"/>
-  <g class="k" id="breeze" role="slider" tabindex="0" aria-label="Breeze: from a few notes to a busy band" aria-valuemin="0" aria-valuemax="100"></g>
-  <g class="k" id="warmth" role="slider" tabindex="0" aria-label="Warmth: from a bright tone to a dark, round one" aria-valuemin="0" aria-valuemax="100"></g>
-  <g class="k" id="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="120" aria-valuemax="145"></g>
-  <g class="k" id="spice" role="slider" tabindex="0" aria-label="Spice: from plain chords to adventurous ones" aria-valuemin="0" aria-valuemax="100"></g>
+  <g class="k" id="breeze" data-knob="breeze" role="slider" tabindex="0" aria-label="Breeze: from a few notes to a busy band" aria-valuemin="0" aria-valuemax="100"></g>
+  <g class="k" id="warmth" data-knob="warmth" role="slider" tabindex="0" aria-label="Warmth: from a bright tone to a dark, round one" aria-valuemin="0" aria-valuemax="100"></g>
+  <g class="k" id="pace" data-knob="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="120" aria-valuemax="145"></g>
+  <g class="k" id="spice" data-knob="spice" role="slider" tabindex="0" aria-label="Spice: from plain chords to adventurous ones" aria-valuemin="0" aria-valuemax="100"></g>
   <!-- heavy lids -->
   <g clip-path="url(#eyeL)" pointer-events="none"><path class="lid" d="M130 130H296V155Q216 155 130 183Z" fill="#a54a2c"/><path class="lid" d="M130 182Q216 154 296 154" fill="none" stroke="#1b1714" stroke-width="7"/></g>
   <g clip-path="url(#eyeR)" pointer-events="none"><path class="lid" d="M550 130H384V155Q464 155 550 183Z" fill="#a54a2c"/><path class="lid" d="M550 182Q464 154 384 154" fill="none" stroke="#1b1714" stroke-width="7"/></g>
@@ -106,6 +106,7 @@
 <p class="small">Code MIT, artwork CC0.</p>
 </dialog>
 <script src="/boxes/shell/shell.js"></script>
+<script src="/boxes/shell/embed.js"></script>
 <script src="/boxes/bossa/score.js"></script>
 <script src="/boxes/bossa/sound.js"></script>
 <script src="/boxes/bossa/box.js"></script>

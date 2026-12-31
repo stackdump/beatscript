@@ -1,5 +1,5 @@
 /* DNB forever: the look of the box. The parts every box shares are in ../shell/shell.css. */
-html{--sh-face:#22242c;--sh-ink:#ff5cab;--sh-edge:#ff5cab;--sh-paper:#1b1d24;--sh-text:#eaf6ff;--sh-link:#ff8cc4;--sh-line:#3a3e4c;--sh-focus:#7fe3ff}
+html{--sh-ratio:1.214;--sh-face:#22242c;--sh-ink:#ff5cab;--sh-edge:#ff5cab;--sh-paper:#1b1d24;--sh-text:#eaf6ff;--sh-link:#ff8cc4;--sh-line:#3a3e4c;--sh-focus:#7fe3ff}
 *{box-sizing:border-box}
 html,body{margin:0;overscroll-behavior:none}
 html{--t:max(16px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom));--l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right));

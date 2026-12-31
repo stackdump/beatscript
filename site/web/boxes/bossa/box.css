@@ -1,5 +1,5 @@
 /* Bossa forever: the look of the box. The parts every box shares are in ../shell/shell.css. */
-html{--sh-face:#12392f;--sh-ink:#f6ead2;--sh-edge:#f6ead2;--sh-paper:#f6ead2;--sh-text:#1b1714;--sh-link:#a03f22;--sh-line:#dcc9a4;--sh-focus:#e07a3f}
+html{--sh-ratio:1.133;--sh-face:#12392f;--sh-ink:#f6ead2;--sh-edge:#f6ead2;--sh-paper:#f6ead2;--sh-text:#1b1714;--sh-link:#a03f22;--sh-line:#dcc9a4;--sh-focus:#e07a3f}
 *{box-sizing:border-box}
 html,body{margin:0;overscroll-behavior:none}
 html{--t:max(14px,env(safe-area-inset-top));--b:max(14px,env(safe-area-inset-bottom));--l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right));

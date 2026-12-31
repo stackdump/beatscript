@@ -101,4 +101,5 @@ $("sw").onclick=()=>power(!live);$("sw").onkeydown=e=>{if(e.key===" "||e.key==="
 for(const id in KN)turn[id](val[id]);
 /* finding every shape a hand can make takes a moment, so it is done in small slices while nobody waits for it */
 {const todo=Object.keys(Score.CHORDS).flatMap(n=>Array.from({length:12},(_,r)=>[r,n]));(function some(){const t=performance.now();while(todo.length&&performance.now()-t<5)Score.gripsFor(...todo.pop());if(todo.length)setTimeout(some,15)})()}
-if("serviceWorker"in navigator&&isSecureContext)navigator.serviceWorker.register("/boxes/bossa/sw.js",{updateViaCache:"none"}).catch(()=>{});
+Embed.ready({knobs:turn,stop:()=>power(false)});
+if(!Embed.on&&"serviceWorker"in navigator&&isSecureContext)navigator.serviceWorker.register("/boxes/bossa/sw.js",{updateViaCache:"none"}).catch(()=>{});

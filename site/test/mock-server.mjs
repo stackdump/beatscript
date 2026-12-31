@@ -457,12 +457,19 @@ async function route(req, res) {
   // static
   // as beatscript-serve: the shelf and its boxes go to the slash, and the radio's box is the radio's page
   if (/^\/boxes(\/[a-z]+)?$/.test(p)) { res.writeHead(307, { Location: `${p}/${url.search}` }); return res.end(); }
-  let file = path.join(WEB, p === '/' ? 'index.html' : p === '/boxes/radio/' ? 'radio' : p);
+  // a box's embed page is its own page, marked, and the one page another site may frame (site.rs embed_page)
+  const framed = (/^\/boxes\/(radio|acid|tropical|deep|dnb|bossa)\/embed$/.exec(p) || [])[1];
+  let file = path.join(WEB, p === '/' ? 'index.html' : p === '/boxes/radio/' || framed === 'radio' ? 'radio' : framed ? `boxes/${framed}` : p);
   if (!file.startsWith(WEB)) return err(res, 403, 'forbidden', 'no');
   if (p.startsWith('/examples/')) file = path.join(EXAMPLES, p.slice('/examples/'.length));
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   if (!fs.existsSync(file)) return err(res, 404, 'not_found', `no ${p}`);
-  const data = fs.readFileSync(file);
+  let data = fs.readFileSync(file);
+  if (framed) {
+    data = Buffer.from(data.toString('utf8').replace(/^<(link rel="(manifest|apple-touch-icon)"|meta name="(apple-)?mobile-web-app-).*\n/gm, '').replace('<html lang="en">', '<html lang="en" class="embed">'));
+    if (CSP) { res.setHeader('Content-Security-Policy', CSP.replace("frame-ancestors 'none'", 'frame-ancestors *')); res.removeHeader('X-Frame-Options'); }
+  }
+  if (p === '/js/box.js' && req.headers.origin) res.setHeader('Access-Control-Allow-Origin', '*');
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: `"${crypto.createHash('md5').update(data).digest('hex')}"` });
   res.end(data);
   return undefined;

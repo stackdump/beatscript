@@ -59,10 +59,10 @@
  <g id="leds"></g>
  <path d="M58 352Q340 488 622 352" fill="none" stroke="url(#brass)" stroke-width="11" stroke-linecap="round"/>
  <!-- knobs -->
- <g class="k" id="depth" role="slider" tabindex="0" aria-label="Depth: from murky to open" aria-valuemin="0" aria-valuemax="100"></g>
- <g class="k" id="haze" role="slider" tabindex="0" aria-label="Haze: echo and reverb" aria-valuemin="0" aria-valuemax="100"></g>
- <g class="k" id="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="118" aria-valuemax="124"></g>
- <g class="k" id="swing" role="slider" tabindex="0" aria-label="Swing: from straight to loose" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="depth" data-knob="depth" role="slider" tabindex="0" aria-label="Depth: from murky to open" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="haze" data-knob="haze" role="slider" tabindex="0" aria-label="Haze: echo and reverb" aria-valuemin="0" aria-valuemax="100"></g>
+ <g class="k" id="pace" data-knob="pace" role="slider" tabindex="0" aria-label="Pace: tempo" aria-valuemin="118" aria-valuemax="124"></g>
+ <g class="k" id="swing" data-knob="swing" role="slider" tabindex="0" aria-label="Swing: from straight to loose" aria-valuemin="0" aria-valuemax="100"></g>
  <text x="282" y="334" font-size="20" text-anchor="end">depth</text><text x="398" y="334" font-size="20">haze</text>
  <text x="218" y="498" font-size="18">pace</text><text x="462" y="498" font-size="18" text-anchor="end">swing</text>
  <text x="340" y="502" font-size="27" font-weight="800" text-anchor="middle" letter-spacing="2" class="name">deep</text>
@@ -107,6 +107,7 @@
 <p class="small">Code MIT, artwork CC0.</p>
 </dialog>
 <script src="/boxes/shell/shell.js"></script>
+<script src="/boxes/shell/embed.js"></script>
 <script src="/boxes/deep/box.js"></script>
 </body>
 </html>

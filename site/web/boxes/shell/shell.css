@@ -28,3 +28,28 @@ body:not(.started) #btn{animation:sh-pulse 4.5s ease-in-out infinite}
 body:not(.started) #btn.down{animation:none}
 @keyframes sh-pulse{0%,34%,100%{transform:none}17%{transform:scale(1.09)}}
 @media(prefers-reduced-motion:reduce){body:not(.started) #btn{animation:none}}
+/* "Put it on your site", in the panel (embed.js) */
+.sh-embed{margin-top:14px;border-top:2px solid var(--sh-line);padding-top:4px}
+.sh-embed summary{padding:10px 0;color:inherit;font-size:16px;font-weight:800;cursor:pointer}
+.sh-embed textarea{box-sizing:border-box;display:block;width:100%;margin:0 0 8px;padding:8px;resize:vertical;border:2px solid var(--sh-line);border-radius:8px;background:#0008;color:#fff;font:13px/1.4 ui-monospace,Menlo,monospace}
+.sh-embed select,.sh-embed button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--sh-line);color:inherit;font:700 15px/1 system-ui,sans-serif}
+.sh-embed button{cursor:pointer}
+.sh-embed option{color:#111;background:#fff}
+.sh-embed a{color:var(--sh-link)}
+.sh-embed summary:focus-visible,.sh-embed select:focus-visible,.sh-embed textarea:focus-visible{outline:4px solid var(--sh-focus,#8ff0ff);outline-offset:2px}
+
+/* On another site (class="embed" on the root, from the server: site/BOXES.md): the box alone, as large as the frame lets it be, with a
+   line for the link to the full box. --sh-ratio is the drawing's width over its height. A swipe beside the controls scrolls the page
+   the frame is in. */
+html.embed,html.embed body{height:100%;min-height:0;overflow:hidden;overscroll-behavior:auto}
+html.embed body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;margin:0;padding:8px 8px 36px}
+html.embed #box{flex:none;width:min(100vw - 16px,(100vh - 44px)*var(--sh-ratio));min-width:0;max-width:none;margin:auto}
+html.embed .sh-help{top:4px;right:4px;width:clamp(30px,11vw,44px);height:clamp(30px,11vw,44px);border-width:2px;font-size:clamp(16px,5vw,22px)}
+html.embed .sh-panel{width:calc(100vw - 12px);max-width:26rem;max-height:calc(100vh - 12px);padding:14px 16px;border-width:2px;border-radius:14px;font-size:15px}
+html.embed .sh-panel .now{padding-right:52px} /* beside the close button */
+html.embed .sh-note{position:fixed;z-index:2;left:8px;right:8px;bottom:34px;max-width:none;min-height:0;margin:0;font-size:14px}
+html.embed .sh-note:not(:empty){padding:6px 10px;border-radius:10px;background:var(--sh-paper);color:var(--sh-text)}
+.sh-full{position:fixed;z-index:1;bottom:2px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:14px;background:var(--sh-paper);color:var(--sh-link);font:600 12px/1.4 system-ui,sans-serif;white-space:nowrap;text-underline-offset:3px}
+.sh-full:focus-visible{outline:3px solid var(--sh-focus,#8ff0ff);outline-offset:-1px}
+/* the radio's page is the owl alone: its player, and everything else that is not the box, is neither shown nor reachable */
+html.embed .top,html.embed .site,html.embed .radio>:not(.rbox),html.embed .below{display:none}

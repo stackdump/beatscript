@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { BOXES, boxSize, boxSrc } from '../web/js/box.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const web = path.join(here, '..', 'web');
@@ -98,6 +99,7 @@ test('the service workers: up to date, one scope each, and nothing outside it an
     assert.ok(answers(home, 'navigate'), `${at} its page`);
     for (const u of ['/', '/js/station.js', '/wasm/beatscript_bg.wasm', '/api/info', '/api/session/x/events', '/radio', '/sw.js', ...ALL.filter((x) => x !== b).map((x) => `/boxes/${x}/`)]) assert.ok(!answers(`https://beatscript.app${u}`, u.endsWith('/') ? 'navigate' : 'cors'), `${at} answers for ${u}`);
     assert.ok(!answers(home, 'cors', 'POST'));
+    if (b) assert.ok(!answers(`${home}embed`, 'navigate') && !answers(`${home}embed?seed=abc`, 'navigate'), `${at} its embed page is the network's: a saved copy of the box would refuse the frame`);
     assert.ok(!answers('https://elsewhere.example/', 'cors'));
   }
 });
@@ -109,4 +111,45 @@ test('only what may be public: no recorded sound, no address of a machine or a p
     if (rel.endsWith('.png')) { assert.doesNotMatch(fs.readFileSync(f).toString('latin1'), /(tEXt|iTXt|zTXt|eXIf)/, `${rel}: carries metadata`); continue; }
     assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /vocal|\bbtw\b|\/home\/|\b10\.\d+\.\d+\.|192\.168\.|localhost|@[a-z]+\.(com|io|org)/i, rel);
   }
+});
+
+test('<beatscript-box>: its list of boxes is the pages\u2019 and the server\u2019s', () => {
+  assert.deepEqual(Object.keys(BOXES).sort(), [...ALL].sort());
+  const rs = fs.readFileSync(path.join(here, '../../crates/beatscript-serve/src/site.rs'), 'utf8');
+  assert.deepEqual([.../const BOXES: &\[&str\] = &\[(.*)\];/.exec(rs)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]).sort(), [...ALL].sort());
+  for (const b of ALL) {
+    const html = page(b), css = b === 'radio' ? read('radio/front.css') : read(`${b}/box.css`);
+    const [, , w, h] = /<svg id="box" viewBox="([^"]+)"/.exec(html)[1].split(' ').map(Number);
+    assert.deepEqual(BOXES[b].shape, [w, h], b);
+    assert.ok(Math.abs(Number(/--sh-ratio:([\d.]+)/.exec(css)[1]) - w / h) < 0.002, `${b}: --sh-ratio`);
+    const knobs = [...html.matchAll(/data-knob="(\w+)" role="slider"[^>]*aria-valuemin="(\d+)" aria-valuemax="(\d+)"/g)].map((m) => [m[1], [Number(m[2]), Number(m[3])]]);
+    assert.deepEqual(Object.fromEntries(knobs), BOXES[b].knobs, b);
+    assert.equal((html.match(/<html lang="en">/g) || []).length, 1, `${b}: the server's mark goes here`);
+    assert.ok(html.indexOf('shell/shell.js') < html.indexOf('shell/embed.js'), b);
+  }
+  for (const b of MADE) assert.match(read(`${b}/box.js`), /Embed\.ready\(\{knobs:turn,stop:\(\)=>power\(false\)\}\);\nif\(!Embed\.on&&"serviceWorker"/, b);
+});
+
+test('<beatscript-box>: the frame\u2019s address, and values that make no sense', () => {
+  const at = (a) => boxSrc(a, 'https://beatscript.app');
+  assert.equal(at({ name: 'acid' }), 'https://beatscript.app/boxes/acid/embed');
+  assert.equal(at({ name: ' Acid ', seed: 'K3X9Q', cutoff: '70', resonance: '0' }), 'https://beatscript.app/boxes/acid/embed?seed=k3x9q&cutoff=70&resonance=0');
+  assert.equal(at({ name: 'deep', pace: '200', swing: '12.5', haze: '-1', depth: 'x' }), 'https://beatscript.app/boxes/deep/embed?pace=124&swing=12.5');
+  for (const seed of ['', '0', 'zzzzzzz', '12345678', 'a b', '../x', '"><script>', 'a&cutoff=1']) assert.equal(at({ name: 'acid', seed }), 'https://beatscript.app/boxes/acid/embed', seed);
+  assert.equal(at({ name: 'acid', sun: '10', station: 'x', n: '3' }), 'https://beatscript.app/boxes/acid/embed', 'another box\u2019s attributes');
+  assert.equal(at({ name: 'radio', station: 'tempo 124\nstation {\n}\n', n: '3', seed: 'abc' }), 'https://beatscript.app/boxes/radio/embed?s=tempo%20124%0Astation%20%7B%0A%7D%0A&n=3');
+  assert.equal(at({ name: 'radio', station: 'x'.repeat(2001), n: '-1' }), 'https://beatscript.app/boxes/radio/embed');
+  for (const name of [undefined, null, '', 'nope', 'constructor', '__proto__', '../radio', 'shell']) assert.equal(at({ name }), null, String(name));
+  assert.deepEqual(['small', 'medium', 'large', null, '', 'huge', '300', '300px', '1', '9999', '-5'].map((s) => boxSize('acid', s)[0]), [240, 360, 520, 360, 360, 360, 300, 300, 200, 800, 360]);
+  assert.deepEqual(boxSize('acid', 'medium'), [360, 414]);
+});
+
+test('how to embed: a live tag for each box, each with its code, and nothing inline', () => {
+  const html = read('embed/index.html');
+  const live = [...html.replace(/<pre[\s\S]*?<\/pre>/g, '').matchAll(/<beatscript-box ([^>]*)>/g)].map((m) => m[1]);
+  assert.deepEqual(live.map((a) => /name="(\w+)"/.exec(a)[1]).sort(), [...ALL].sort());
+  for (const a of live) assert.ok(html.includes(`&lt;beatscript-box ${a}&gt;`), `the code of ${a}`);
+  assert.doesNotMatch(html, /<style\b|\sstyle="|\son[a-z]+="|<script(?![^>]*\bsrc="\/)/);
+  const md = fs.readFileSync(path.join(here, '../../docs/beatscript/embed.md'), 'utf8');
+  for (const b of ALL) for (const k of Object.keys(BOXES[b].knobs)) assert.ok(html.includes(`<code>${k}</code>`) && md.includes(`\`${k}\``), k);
 });
