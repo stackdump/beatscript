@@ -24,7 +24,8 @@ A program that sets no master of its own starts, on both sides, with the same ca
 the engine's own stage (`djrust::fx::master_auto`), so the page, the page's own render and the stream are mastered by the same
 code with the same settings. The runtime makes the call on the page and on a phone; `beatscript render` makes it before the first
 frame. What is added after the master bus is not mastered on either side: the Wheel's voice and a page's spoken samples.
-`docs/beatscript/auto-master.md` has the list of paths.
+`docs/beatscript/auto-master.md` has the list of paths. Since r10 (2026-12-31) a program whose only master line is a tone
+(`master: tilt`) has it too, decided in the same one place.
 
 ## The listener's EQ (2026-12-30)
 

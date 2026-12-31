@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+### A tone leaves the auto master on (2026-12-31)
+- **`master: tilt` no longer turns the auto master off.** It says how a track should sound, not how loud it is or how its peaks are held, so a
+  program whose only master lines are tone is finished like any other, and its tone is heard as written, on top. `trim`, `comp`, `loudness`,
+  `limit`, `tape` and `noise` are still a master of the program's own; `master: auto on` and `auto off` still decide.
+- **A track with a tilt and no other master line sounds different**: its level moves toward -14 LUFS, by up to 6 dB, and its low end is mono.
+  Texts and CIDs do not change. `master: tilt dark` with `master: auto off` is what it was.
+- Renders are `r10`: every cached render is made again when it is next asked for.
+
 ### An EQ for the listener (2026-12-30)
 - **Low, Mid and High, and Reset**, beside the auto master: in the editor's sound settings, behind the `eq` key on `/radio`, and in the Android app.
   Up to 9 dB either way, kept on the device. It is for the person listening: a program's text, its CID, its renders, downloads, stems and

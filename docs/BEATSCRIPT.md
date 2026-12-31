@@ -776,9 +776,10 @@ render run the same engine code (djrust `fx::master_bus`).
 
 ### The auto master
 
-A program that writes none of `trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise` on its master is finished by the
+A program that writes none of `trim`, `comp`, `loudness`, `limit`, `tape` or `noise` on its master is finished by the
 engine, everywhere it plays or renders: about -14 LUFS, the low end mono, the peaks under -1 dBTP, by bounded moves that leave
-builds and breakdowns their contrast. Its text and its CID do not change; what is heard does.
+builds and breakdowns their contrast. Its text and its CID do not change; what is heard does. `tilt` is a tone, not a master: it
+leaves the auto master on and is heard on top of it, as written.
 
 ```text
 master: auto techno        name the genre (its targets); a generated track says it

@@ -8,6 +8,9 @@ use djlive::runtime::{Grid, Live, LiveHost};
 const HEAD: &str = "#! beatscript 2\ntempo 120\nkey am\n";
 const BODY: &str = "deck A: kick x ~ x ~ | hihat x*8\ndeck B: bass a1 ~ a1 ~\n";
 
+/// Lines that set nothing but the master's tone.
+const TONES: [&str; 5] = ["master: tilt dark", "master: tilt 0.3", "master: tilt flat", "master: tilt -0.5 -> 0 over 4 bars", "master: tilt lfo sine 2 bars center=0 depth=0.4"];
+
 fn compiled(lines: &str) -> Compiled {
     let text = format!("{HEAD}{lines}{BODY}");
     let c = check(&text);
@@ -34,12 +37,48 @@ fn a_program_with_its_own_master_keeps_it() {
         "master: loudness -12lufs\n",
         "master: limit -2dbtp\n",
         "master: tape 0.2\n",
-        "master: tilt dark\n",
         "master: noise 0.1\n",
         "at bar 4: master: comp 0.4\n",
         "master: trim -6 -> 0 over 4 bars\n",
     ] {
         assert_eq!(compiled(lines).auto_master(), AutoMaster::Own, "{lines}");
+    }
+}
+
+/// Tone is a taste, not a master: set, moved, swung, held or in a section, it leaves the auto master on, for the whole track (so
+/// nothing switches as a move starts or ends).
+#[test]
+fn a_line_of_tone_leaves_it_on() {
+    for l in TONES {
+        // (a ramp and an lfo cannot be held: they have no off)
+        let held = if l.contains("->") || l.contains("lfo") { String::new() } else { format!("at bar 4 for 2 bars: {l}\n") };
+        for lines in [format!("{l}\n"), format!("at bar 4: {l}\n"), held, format!("{l}\nmaster: level 0.8\n")] {
+            assert_eq!(compiled(&lines).auto_master(), on("on", false), "{lines}");
+        }
+        let song = check(&format!("{HEAD}section one 4 bars {{\n  deck A: kick x ~ x ~\n  {l}\n}}\narrange one\n")).compiled.unwrap();
+        assert_eq!(song.auto_master(), on("on", false), "{l} in a section");
+    }
+}
+
+/// Every master word, alone and beside each other one: a `master: auto` line decides; else any word that sets a level or a colour of
+/// saturation or hiss is a master of the program's own; else (tone, or nothing) the auto master is on.
+#[test]
+fn the_decision_table() {
+    let own = ["trim -2db", "trim -6db -> 0db over 4 bars", "comp 0.4", "loudness -12lufs", "limit -2dbtp", "limit off", "tape 0.2", "tape off", "noise 0.1", "noise lfo sine 2 bars center=0.2 depth=0.1"].map(|w| format!("master: {w}"));
+    let switch = [("master: auto off", AutoMaster::Off), ("master: auto on", on("on", true)), ("master: auto techno", on("techno", true))];
+    for o in &own {
+        assert_eq!(compiled(&format!("{o}\n")).auto_master(), AutoMaster::Own, "{o}");
+    }
+    let plain = own.iter().map(|l| (l.as_str(), true)).chain(TONES.iter().map(|l| (*l, false))).collect::<Vec<_>>();
+    for (a, x) in &plain {
+        for (b, y) in &plain {
+            let want = if *x || *y { AutoMaster::Own } else { on("on", false) };
+            assert_eq!(compiled(&format!("{a}\n{b}\n")).auto_master(), want, "{a} + {b}");
+        }
+        for (s, want) in &switch {
+            assert_eq!(&compiled(&format!("{a}\n{s}\n")).auto_master(), want, "{a} + {s}");
+            assert_eq!(&compiled(&format!("{s}\n{a}\n")).auto_master(), want, "{s} + {a}");
+        }
     }
 }
 
@@ -56,6 +95,17 @@ fn the_line_is_checked() {
     let bad = |l: &str| check(&format!("{HEAD}{l}{BODY}")).diagnostics.into_iter().filter(|d| d.is_error()).map(|d| format!("{} {}", d.message, d.help.unwrap_or_default())).collect::<Vec<_>>().join("; ");
     assert!(bad("master: auto tecno\n").contains("techno"), "{}", bad("master: auto tecno\n"));
     assert!(bad("deck A: auto off\n").contains("master"), "{}", bad("deck A: auto off\n"));
+}
+
+/// While a tone moves and as it ends, a player hears nothing about the auto master.
+#[test]
+fn a_tone_that_moves_never_switches_it() {
+    let (mut live, mut h) = (Live::new(), Fake::default());
+    assert!(live.eval(&format!("{HEAD}master: tilt -0.5 -> 0.5 over 2 bars\nat bar 3 for 1 bar: master: tilt dark\n{BODY}")).ok);
+    run(&mut live, &mut h, 24.0);
+    let auto: Vec<_> = h.calls.iter().filter(|c| c.1.contains("master_auto")).map(|c| c.1.as_str()).collect();
+    assert_eq!(auto, [r#"{"master_auto":"on","master_auto_restart":true}"#]);
+    assert!(h.calls.iter().filter(|c| c.1.contains("master_tone")).count() > 4);
 }
 
 /// The sound changes; what a program is does not.

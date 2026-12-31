@@ -3803,6 +3803,9 @@ pub const MASTER_COMP_ON: f64 = 0.5;
 /// (the acid voice's `tone=` is another knob); the `mixer` key stays `master_tone`, djrust's bus op `tone`.
 pub const MASTER_TILT_DARK: f64 = -0.5;
 
+/// The `mixer` params of the master's tone, which leave the auto master on ([`Compiled::auto_master`]).
+pub const MASTER_TONE_KEYS: [&str; 1] = ["master_tone"];
+
 /// Who masters a program ([`Compiled::auto_master`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AutoMaster {
@@ -3811,8 +3814,8 @@ pub enum AutoMaster {
     On { word: String, written: bool },
     /// `master: auto off`.
     Off,
-    /// The program sets the master bus itself (`trim`, `comp`, `loudness`, `limit`, `tape`, `tilt` or `noise`), so its master is
-    /// left as written.
+    /// The program sets the master bus itself (`trim`, `comp`, `loudness`, `limit`, `tape` or `noise`), so its master is left as
+    /// written. Tone alone (`tilt`) is not one.
     Own,
 }
 
@@ -3829,7 +3832,8 @@ impl AutoMaster {
 impl Compiled {
     /// Who masters the program: **the one place it is decided**, for every player and renderer. Its own `master: auto` line
     /// (outside any section), else its own master bus lines, else the auto master. `master: level`, `filter`, `reverb`, `drive`
-    /// and the like are the performance, not a master.
+    /// and the like are the performance, not a master; a line of tone ([`MASTER_TONE_KEYS`]) is a taste, not one either: the auto
+    /// master stays, and the tone is heard on top of it (the bus has it after everything the auto master measures).
     pub fn auto_master(&self) -> AutoMaster {
         fn mixer<'a>(e: &'a Effect, f: &mut dyn FnMut(&'a str)) {
             let mut call = |c: &'a Call| {
@@ -3865,7 +3869,7 @@ impl Compiled {
                 Effect::Performed(p) => p.at_half(),
                 _ => None,
             };
-            mixer(effect.as_ref().unwrap_or(&ctl.effect), &mut |k| own |= k.starts_with("master_") && k != "master_auto");
+            mixer(effect.as_ref().unwrap_or(&ctl.effect), &mut |k| own |= k.starts_with("master_") && k != "master_auto" && !MASTER_TONE_KEYS.contains(&k));
         }
         if own {
             AutoMaster::Own
