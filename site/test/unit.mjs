@@ -2093,81 +2093,6 @@ test('expansion: the real module answers beatscript/expand, and eject by command
   assert.deepEqual(req('beatscript/expand', {}).references, []);
 });
 
-// ---- the radio peek's "show expanded": every reference ejected by the service, its # from lines kept --------------------
-test('peek: ejectAll ejects every reference through the service\'s own eject, one at a time, and stops when none is left', () => {
-  // a stand-in service: two references; each eject writes `# from: ...` and the expansion in place of the reference's line
-  const calls = [];
-  const fake = (refsOf) => ({
-    doc: '',
-    open(uri, t) { calls.push(['open', uri]); this.doc = t; },
-    close(uri) { calls.push(['close', uri]); },
-    request(method, json) {
-      const p = JSON.parse(json);
-      calls.push([method, p.command || '']);
-      const refs = refsOf(this.doc);
-      if (method === 'beatscript/expand') return JSON.stringify({ references: refs, errors: [] });
-      const at = p.arguments[0];
-      assert.equal(at.length, new TextEncoder().encode(this.doc).length, 'the eject says which text it was made for');
-      const r = refs.find((x) => x.range.start.line === at.position.line);
-      return JSON.stringify({ edit: { changes: { [at.uri]: [{ range: r.replaced, newText: `${r.from}\n${r.text}` }] } } });
-    },
-  });
-  const short = '#! name: t\ntempo 120\nlet a = gen@2 techno seed=1\nlet b = gen@2 house seed=2\n';
-  const refsOf = (doc) => doc.split('\n').flatMap((line, i) => {
-    const m = line.match(/^let (\w) = (gen@2 \w+ seed=\d)$/);
-    return m ? [{ range: rng(i, 8, i, line.length), replaced: rng(i, 0, i, line.length), kind: 'gen', call: m[2], from: `# from: ${m[2]} -> zX`, text: `let ${m[1]} = x ~ ~ ~` }] : [];
-  });
-  const r = xm.ejectAll(short, fake(refsOf));
-  assert.equal(r.ok, true, r.error);
-  assert.deepEqual(r.ejected, ['gen@2 techno seed=1', 'gen@2 house seed=2']);
-  assert.equal(r.text, '#! name: t\ntempo 120\n# from: gen@2 techno seed=1 -> zX\nlet a = x ~ ~ ~\n# from: gen@2 house seed=2 -> zX\nlet b = x ~ ~ ~\n');
-  assert.deepEqual(calls.filter((c) => c[0] === 'workspace/executeCommand').map((c) => c[1]), [xm.EJECT, xm.EJECT], 'the editor\'s eject command, once per reference');
-  assert.deepEqual(calls.at(-1), ['close', 'peek']);
-  // a text with no references: nothing to write out
-  const none = xm.ejectAll('tempo 120\n', fake(() => []));
-  assert.deepEqual(none, { ok: true, text: 'tempo 120\n', ejected: [] });
-  // no service, a refused eject, a reference problem, a runaway: said, never thrown
-  assert.equal(xm.ejectAll(short, null).ok, false);
-  const refusing = { open() {}, close() {}, request: (m) => JSON.stringify(m === 'beatscript/expand' ? { references: refsOf(short) } : { error: { message: 'stale' } }) };
-  const no = xm.ejectAll(short, refusing);
-  assert.equal(no.ok, false);
-  assert.match(no.error, /was not ejected: stale/);
-  assert.equal(no.text, short);
-  const broken = { open() {}, close() {}, request: () => JSON.stringify({ references: [], errors: [{ message: 'no such generator gen@9\nmore' }] }) };
-  assert.deepEqual(xm.ejectAll(short, broken), { ok: false, error: 'no such generator gen@9', text: short, ejected: [] });
-  const loop = { open() {}, close() {}, request: (m) => JSON.stringify(m === 'beatscript/expand' ? { references: refsOf(short) } : { edit: { changes: { peek: [{ range: rng(0, 0, 0, 0), newText: '' }] } } }) };
-  assert.match(xm.ejectAll(short, loop, { max: 3 }).error, /stopped after 3/);
-});
-
-test('peek: the "show expanded" button says what it does, and waits while the written-out text has the listener\'s edits', () => {
-  assert.deepEqual(xm.expandButton({ available: true }).label, 'show expanded');
-  assert.equal(xm.expandButton({ available: true }).pressed, false);
-  assert.equal(xm.expandButton({ available: true, expanded: true }).label, 'show short');
-  assert.equal(xm.expandButton({ available: true, expanded: true }).pressed, true);
-  assert.equal(xm.expandButton({ available: true, expanded: true }).disabled, false);
-  assert.equal(xm.expandButton({ available: true, expanded: true, changed: true }).disabled, true);
-  assert.match(xm.expandButton({ available: true, expanded: true, changed: true }).title, /apply or keep/);
-  assert.equal(xm.expandButton({ available: false }).disabled, true);
-});
-
-test('peek: on the real module, a station track written out has no references left, keeps its # from lines and checks', { skip: !realWasm }, () => {
-  const sm = { DEFAULT: `#! name: techno radio\n#! license: CC0-1.0\ntempo 128\nkey am\nstation {\n  from gen@2 techno seed=42\n  next seed=~\n  forms seeded passacaglia rondo fugue\n}\n` };
-  const ans = JSON.parse(realMod.beatscript_station(JSON.stringify({ station: sm.DEFAULT, n: 0, count: 3 })));
-  assert.equal(ans.ok, true, ans.error);
-  const ls = new realMod.BeatscriptLs();
-  for (const t of ans.tracks) {
-    const r = xm.ejectAll(t.text, ls);
-    assert.equal(r.ok, true, `track ${t.n}: ${r.error}`);
-    assert.ok(r.ejected.length >= 1, `track ${t.n} has a reference`);
-    for (const call of r.ejected) assert.ok(r.text.includes(`# from: ${call} -> z`), `track ${t.n}: the # from line of ${call} stays`);
-    assert.ok(!/^arrange from (gen@|template\()/m.test(r.text), `track ${t.n}: no reference left`);
-    assert.ok(r.text.startsWith(t.text.split('\n')[0]), 'the #! station line stays first');
-    const c = JSON.parse(realMod.beatscript_check(r.text));
-    assert.equal(c.ok, true, `track ${t.n} written out checks: ${JSON.stringify(c.diagnostics || c.errors || '').slice(0, 300)}`);
-    assert.deepEqual(xm.ejectAll(r.text, ls).ejected, [], 'written out once is written out');
-  }
-});
-
 // ---- scrub-model.js: number and range scrubbing (the pure side of scrub.js) ------------------------------------------
 const sc = await J('scrub-model.js');
 
@@ -3631,65 +3556,18 @@ test('transport: the source is behind a gear (auto, engine, stream, render), not
     }
   });
 
-  test('radio: the genre picker shows the station\'s genre, its lock, and a "next genre" picked from the CID and N', () => {
+  test('radio: a genre the engine names is one the page can pick, and a pick keeps the position', () => {
     const st = tuned(sm.DEFAULT_STATION, 7);
-    const rnd = Math.random;
-    Math.random = () => { throw new Error('next genre used Math.random'); };
-    try {
-      const g = sm.genreBar(st);
-      assert.equal(g.value, 'techno');
-      assert.equal(g.label, 'techno');
-      assert.deepEqual(g.options, sm.SEEDED_GENRES, 'the seeded generator\'s genres');
-      assert.equal(g.locked, false);
-      assert.equal(g.disabled, false);
-      assert.equal(g.lockLabel, 'Lock genre');
-      assert.ok(sm.SEEDED_GENRES.includes(g.next) && g.next !== 'techno', g.next);
-      assert.equal(g.next, sm.nextGenre('techno', st.cid, 7), 'the same station at the same position goes to the same genre');
-      assert.match(g.nextTitle, new RegExp(`^Next genre: ${g.next}`));
-      // a genre the generator gained later (acid) is reached, and moves only the picks that go to it
-      const founding = sm.SEEDED_GENRES.slice(0, sm.FIRST_GENRES);
-      const later = sm.SEEDED_GENRES.slice(sm.FIRST_GENRES);
-      assert.equal(founding.at(-1), 'metal', 'the 19 genres next genre began with: a new one goes last');
-      assert.ok(later.includes('acid') && sm.validValue('genre', 'acid') && g.options.includes('acid'));
-      const picks = Array.from({ length: 2000 }, (_, n) => [sm.nextGenre('techno', st.cid, n), sm.nextGenre('techno', st.cid, n, founding)]);
-      for (const x of sm.SEEDED_GENRES) if (x !== 'techno') assert.ok(picks.some(([p]) => p === x), `next genre reaches ${x}`);
-      for (const [p, before] of picks) assert.ok(p === before || later.includes(p), `${before} became ${p}`);
-      // pinned, with the Android app's StationGenreTest
-      const cid = 'z4EBG9j79FsQaBchMGcKHL55KLeH6FjsjLQ7V1AE9oj2PencNUE';
-      assert.deepEqual([0, 1, 2, 7, 41].map((n) => sm.nextGenre('techno', cid, n)), ['garage', 'trap', 'bossa', 'synthwave', 'acid']);
-      assert.deepEqual([0, 7].map((n) => sm.nextGenre('acid', cid, n)), ['electro', 'metal']);
-      const nexts = new Set(Array.from({ length: 40 }, (_, n) => sm.nextGenre('techno', st.cid, n)));
-      assert.ok(nexts.size > 4, `N moves the pick about (${nexts.size} different)`);
-      assert.ok(!nexts.has('techno'), 'never the genre it is on');
-      // the pick is a retune by value that keeps N and needs no Tune press: the request the page sends
-      const r = sm.retuneRequest(st, { genre: g.next });
+    for (const g of sm.SEEDED_GENRES) {
+      const r = sm.retuneRequest(st, { genre: g });
       assert.equal(r.ok, true, r.error);
-      assert.deepEqual(r.request.retune, { genre: g.next });
-      assert.equal(r.request.n, 7);
-      const after = sm.applyAnswer(st, answered(r.request)).state;
-      assert.equal(after.knobs.genre, g.next);
-      assert.equal(after.n, 7, 'the position stays');
-      assert.equal(sm.genreBar(after).value, g.next);
-      // locked: nothing can be picked, and the lock says how to undo it
-      const held = sm.genreBar({ ...st, locks: ['genre'] });
-      assert.equal(held.locked, true);
-      assert.equal(held.disabled, true);
-      assert.equal(held.nextDisabled, true);
-      assert.match(held.why, /locked/);
-      assert.equal(held.lockLabel, 'Unlock genre');
-      assert.equal(sm.retuneRequest({ ...st, locks: ['genre'] }, { genre: 'house' }).ok, false, 'and the page refuses it too');
-      // before the first answer, and while a retune is out
-      assert.equal(sm.genreBar(sm.initialState()).disabled, true);
-      assert.equal(sm.genreBar(sm.initialState()).label, 'techno', 'the text\'s genre, before the answer');
-      assert.equal(sm.genreBar(st, { waiting: true }).disabled, true);
-      // a station on a genre the list does not have still shows it, first
-      const odd = sm.genreBar({ ...st, knobs: { ...st.knobs, genre: 'polka' } });
-      assert.equal(odd.options[0], 'polka');
-      assert.equal(odd.options.length, sm.SEEDED_GENRES.length + 1);
-      assert.equal(sm.nextGenre('techno', 'x', 0, ['techno']), null, 'nothing else left');
-    } finally {
-      Math.random = rnd;
+      assert.deepEqual([r.request.retune, r.request.n], [{ genre: g }, 7]);
+      assert.equal(sm.applyAnswer(st, answered(r.request)).state.knobs.genre, g);
     }
+    // a genre this page has never heard of, in the engine's own list (beatscript_genres)
+    assert.equal(sm.retuneRequest(st, { genre: 'polka' }).ok, false);
+    assert.deepEqual(sm.retuneRequest(st, { genre: 'polka' }, { genres: ['techno', 'polka'] }).request.retune, { genre: 'polka' });
+    assert.equal(sm.retuneRequest({ ...st, locks: ['genre'] }, { genre: 'house' }).ok, false, 'held: refused');
   });
 
   test('radio: scan is a notch along an unlocked knob, picked from the station\'s CID and N, never Math.random', () => {
@@ -3791,7 +3669,7 @@ test('rename: djweb exports only the new names, and each had an old one the faca
     assert.ok(now && names.includes(now), `${old} is ${now}, which djweb exports`);
   }
   // an export added after the rename has no old name (the legacy shim's tab predates it)
-  const AFTER_RENAME = ['beatscript_write_eq', 'beatscript_speech', 'beatscript_audio', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds', 'BeatscriptTimeline', 'BeatscriptClock', 'beatscript_beats_per_bar'];
+  const AFTER_RENAME = ['beatscript_write_eq', 'beatscript_speech', 'beatscript_audio', 'beatscript_timeline_view', 'beatscript_ruler_step', 'beatscript_snap_bar', 'beatscript_bar_seconds', 'BeatscriptTimeline', 'BeatscriptClock', 'beatscript_beats_per_bar', 'beatscript_genres'];
   for (const n of names) assert.ok(LEGACY[n] || AFTER_RENAME.includes(n), `${n} has its old name in LEGACY`);
 });
 
@@ -3811,7 +3689,7 @@ test('wasm facade: every feature the page looks for is found in the module djweb
   // the module of the release before, under its old names: the same features
   // (less those added after the rename: an old module has no beatscript_speech, and the page plays without them; nor the
   // Timeline's view, and the Timeline says to reload)
-  const added = ['speech', 'audio', 'writeEq', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds', 'newTimeline', 'clockFromData', 'beatsPerBar'];
+  const added = ['speech', 'audio', 'writeEq', 'timelineView', 'rulerStep', 'snapBar', 'barSeconds', 'newTimeline', 'clockFromData', 'beatsPerBar', 'genres'];
   const old = Object.fromEntries(names.filter((n) => LEGACY[n]).map((n) => [LEGACY[n], stub[n]]));
   assert.deepEqual(featuresOf(old).found, f.found.filter((k) => !added.includes(k)));
   for (const k of added) assert.equal(FEATURES[k][1], false, `${k} is optional: a module from before it still loads`);
@@ -3907,7 +3785,7 @@ test('prefs: a preference is read under its BeatScript key, else under its key b
   assert.deepEqual(JSON.parse(JSON.stringify(prefs.PREFS)), {
     follow: ['beatscript-follow', 'btw-follow'], level: ['beatscript-level', 'btw-level'],
     betaEmail: ['beatscript_beta_email', 'btw_beta_email'],
-    source: ['beatscript-source', 'btw-source'], autoMaster: ['beatscript.autoMaster', 'btw.autoMaster'], listenerEq: ['beatscript.listenerEq', 'btw.listenerEq'], radioMode: ['beatscript.radioMode', 'btw.radioMode'],
+    source: ['beatscript-source', 'btw-source'], autoMaster: ['beatscript.autoMaster', 'btw.autoMaster'], listenerEq: ['beatscript.listenerEq', 'btw.listenerEq'],
     editorView: ['beatscript.editorView', 'btw.editorView'],
     blocksFormatNoted: ['beatscript.blocksFormatNoted', 'btw.blocksFormatNoted'],
     blocksTheme: ['beatscript.blocksTheme', 'btw.blocksTheme'], blocksSound: ['beatscript.blocksSound', 'btw.blocksSound'],

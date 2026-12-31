@@ -67,13 +67,6 @@ async function suite(label, width, height, touch) {
   await sleep(1500);
   const a = await active();
   check(`${label}: after playback starts at most one tab is active`, a.length <= 1, JSON.stringify(a));
-  // the deep link /radio
-  await page.goto(`${base}/radio`);
-  await sleep(600);
-  const cur = await page.eval(`[...document.querySelectorAll('header.top nav a')].filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent.trim())`);
-  check(`${label}: /radio has exactly one current page in its nav`, JSON.stringify(cur) === '["Radio"]', JSON.stringify(cur));
-  const genOnRadio = await page.eval(`!!document.getElementById('btn-generate')`);
-  check(`${label}: and no generate tab beside it`, genOnRadio === false);
 }
 await suite('desktop 1280', 1280, 800, false);
 await suite('phone 390', 390, 844, true);

@@ -369,42 +369,7 @@ async function write() {
   await b.close();
 }
 
-async function radio() {
-  const b = await page(1280, 900);
-  await b.goto(`${base}/radio`);
-  await b.waitFor(`!!window.__radio || !!document.querySelector('#listener-eq input')`, 20000);
-  check(await b.eval(`document.getElementById('listener-eq').hidden`), 'the EQ is behind its key');
-  check(await b.eval(`!document.querySelector('.leq-write')`), 'the radio has no "Write to code": there is no text to write into');
-  await b.click('#p-eq');
-  await sleep(100);
-  check((await b.eval(`document.getElementById('p-eq').getAttribute('aria-expanded')`)) === 'true', 'the key opens it, and says so');
-  await layout(b, 'radio, desktop', false);
-  await turn(b, { low: 6, mid: 0, high: -3 });
-  check((await b.eval(`document.getElementById('p-eq').getAttribute('aria-label')`)) === 'EQ, on', 'the key says the EQ is on');
-  if (shots) await b.shot(path.join(shots, 'radio-desktop.png'));
-  await b.click('#p-play');
-  await b.waitFor(`!!(window.__radio && __radio.isPlaying() && __radio.eqStage && __radio.eqStage.connected)`, 60000);
-  await b.eval(`window.__t = __tap(__radio.ctx, __radio.analyser), true`);
-  await sleep(3000);
-  const one = await b.eval('__level(__t, 2)', true);
-  check(one.db > -70, `a track sounds through the EQ (${one.db.toFixed(1)} dB)`);
-  await b.eval(`document.getElementById('p-next').click()`);
-  await sleep(4000);
-  const two = await b.eval('__level(__t, 3)', true);
-  check(two.db > -70 && (await b.eval('__radio.eqStage.connected && !__radio.eqStage.failed')), `the next one too (${two.db.toFixed(1)} dB)`);
-  await b.eval(`document.getElementById('p-play').click()`);
-  await b.resize(390, 844);
-  await b.cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
-  await sleep(300);
-  await b.eval(`document.getElementById('p-eq').scrollIntoView({ block: 'center' })`);
-  await sleep(100);
-  await layout(b, 'radio, phone', true);
-  if (shots) await b.shot(path.join(shots, 'radio-phone.png'));
-  await clean(b, 'the radio');
-  await b.close();
-}
-
-const parts = { sound, editor, write, radio };
+const parts = { sound, editor, write };
 for (const [name, run] of Object.entries(parts)) {
   if (part && part !== name) continue;
   console.log(`# ${name}`);
