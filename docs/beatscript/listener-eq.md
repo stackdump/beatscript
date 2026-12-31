@@ -21,7 +21,8 @@ app on this phone.
 | Mid | a wide bell at 1 kHz |
 | High | a shelf over 4 kHz |
 
-They are the same three bands as a deck's own `low`, `mid` and `high` in a program.
+They are the same three bands as a deck's own `low`, `mid` and `high` in a program, and the same filters, in the same dB, as
+`master: low +3db`, `mid` and `high` write for the whole mix ([the master bus](https://beatscript.app/docs/BEATSCRIPT.md)).
 
 The order is: the program and its master, then the [auto master](https://beatscript.app/docs/beatscript/auto-master.md), then these
 knobs, then a limiter that holds true peaks at -1 dBTP. So a boost cannot clip, and the auto master, which comes first, does not hear

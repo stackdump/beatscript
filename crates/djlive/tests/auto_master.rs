@@ -9,7 +9,14 @@ const HEAD: &str = "#! beatscript 2\ntempo 120\nkey am\n";
 const BODY: &str = "deck A: kick x ~ x ~ | hihat x*8\ndeck B: bass a1 ~ a1 ~\n";
 
 /// Lines that set nothing but the master's tone.
-const TONES: [&str; 5] = ["master: tilt dark", "master: tilt 0.3", "master: tilt flat", "master: tilt -0.5 -> 0 over 4 bars", "master: tilt lfo sine 2 bars center=0 depth=0.4"];
+const TONES: [&str; 11] = [
+    "master: low +3db",
+    "master: mid -2db",
+    "master: high 9db",
+    "master: low 0db",
+    "master: high 0db -> 6db over 4 bars",
+    "master: mid lfo sine 2 bars center=0 depth=3",
+    "master: tilt dark", "master: tilt 0.3", "master: tilt flat", "master: tilt -0.5 -> 0 over 4 bars", "master: tilt lfo sine 2 bars center=0 depth=0.4"];
 
 fn compiled(lines: &str) -> Compiled {
     let text = format!("{HEAD}{lines}{BODY}");

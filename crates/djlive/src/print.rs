@@ -522,7 +522,7 @@ pub fn line(l: &Line) -> String {
     }
     match &l.body {
         Body::Parts(ps) => s.push_str(&ps.iter().map(part).collect::<Vec<_>>().join(" | ")),
-        Body::Action(a) => s.push_str(&action(a)),
+        Body::Action(a) => s.push_str(&action_on(a, l.target.map(|(t, _)| t))),
         Body::Do(d) => s.push_str(&do_call(d)),
         Body::Sing(c) => s.push_str(&crate::sing::print_call(c)),
         Body::Audio(a) => s.push_str(&crate::audio::print_play(a)),
@@ -694,6 +694,11 @@ fn arg(a: &Arg) -> String {
 }
 
 pub fn action(a: &Action) -> String {
+    action_on(a, None)
+}
+
+/// An action as the canonical text has it on `on`'s line: an EQ band is a knob on a deck and dB on the master.
+fn action_on(a: &Action, on: Option<Target>) -> String {
     match a {
         Action::SwapPairs { with } => match with {
             Some(w) => format!("swap pairs with {}", w.text),
@@ -757,6 +762,7 @@ pub fn action(a: &Action) -> String {
                 "trim" => "db",
                 "loudness" => "lufs",
                 "limit" => "dbtp",
+                "low" | "mid" | "high" if on == Some(Target::Master) => "db",
                 _ => "",
             };
             if let Some(f) = from {

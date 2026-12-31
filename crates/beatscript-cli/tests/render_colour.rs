@@ -148,3 +148,40 @@ fn listen_reports_the_colour_it_heard() {
     let bus = v.get("master_bus").unwrap();
     assert_eq!(bus.get("tilt").and_then(JsonValue::as_f64), Some(-0.6));
 }
+
+/// The master's EQ in a render is the engine's three filters on the mix as it was, which are the listener's: the render with the
+/// lines is the render without them, put through the stage. With the auto master on too, which does not hear it.
+#[test]
+fn the_masters_eq_is_its_filters_on_the_finished_mix() {
+    use djengine::fx::master_eq::MasterEq;
+    for auto in ["off", "on"] {
+        let text = |l: &str| with(&format!("master: limit off\n{l}")).replace("auto off", &format!("auto {auto}"));
+        let flat = render(&text(""));
+        assert!(flat == render(&text("master: low 0db\nmaster: mid 0db\nmaster: high 0db\n")), "flat changes no sample");
+        let dry = left(&flat);
+        let mut want: Vec<f32> = dry.iter().map(|v| *v as f32).collect();
+        let mut eq = MasterEq::new(f64::from(SR));
+        eq.set([-6.0, 3.0, -4.0]);
+        eq.process(&mut want, &mut dry.iter().map(|v| *v as f32).collect::<Vec<f32>>());
+        let got = left(&render(&text("master: low -6db\nmaster: mid 3db\nmaster: high -4db\n")));
+        // (from a fifth of a second in: the program's first lines land with nothing to glide from, the filter here glides)
+        let from = SR as usize / 5;
+        let off: Vec<f64> = got[from..].iter().zip(&want[from..]).map(|(a, b)| a - f64::from(*b)).collect();
+        assert!(db(rms(&off)) < db(rms(&got)) - 55.0, "auto {auto}: {:.1} dB off a mix at {:.1}", db(rms(&off)), db(rms(&got)));
+        assert!(db(rms(&got.iter().zip(&dry).map(|(a, b)| a - b).collect::<Vec<_>>())) > db(rms(&got)) - 20.0, "it is heard");
+    }
+}
+
+/// Everything up, on a loud mix, with the auto master and without: under the ceiling.
+#[test]
+fn every_band_at_nine_stays_under_the_ceiling() {
+    let up = "master: low 9db\nmaster: mid 9db\nmaster: high 9db\n";
+    for (auto, own, ceiling) in [("on", "", -1.0), ("off", "", -1.0), ("off", "master: trim 12db\n", -1.0), ("on", "master: limit -3dbtp\n", -3.0)] {
+        let lo = listen::ListenOptions { budget_seconds: 0.0, ..listen::ListenOptions::default() };
+        let v = listen::listen(&with(&format!("{up}{own}")).replace("auto off", &format!("auto {auto}")), &lo).unwrap_or_else(|e| panic!("{}", e.message));
+        let tp = v.get("master").and_then(|m| m.get("true_peak_db")).and_then(JsonValue::as_f64).unwrap();
+        assert!(tp <= ceiling, "auto {auto}, {own:?}: {tp} dBTP");
+        let c = v.get("master_bus").and_then(|b| b.get("colour")).unwrap();
+        assert_eq!(c.get("low").map(JsonValue::canonical_js).as_deref(), Some("[9,9]"));
+    }
+}

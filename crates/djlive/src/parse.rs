@@ -2184,7 +2184,7 @@ impl<'a> Parser<'a> {
                 return Ok(Line { when, hold, target, control: None, body: Body::Invoke(Invocation { name, args, span }), guard: None });
             }
         }
-        let action = self.action()?;
+        let action = self.action_on(target.map(|(t, _)| t))?;
         Ok(Line { when, hold, target, control: None, body: Body::Action(action), guard: None })
     }
 
@@ -2274,7 +2274,7 @@ impl<'a> Parser<'a> {
                     "tilt" => "master: tilt dark",
                     "noise" => "master: noise 0.2",
                     "filter" => "master: filter lp 400   or   deck A: filter hp 400",
-                    "low" | "mid" | "high" => "deck A: low 0.5",
+                    "low" | "mid" | "high" => "deck A: low 0.5   or   master: low +3db",
                     "trim" => "deck A: trim -3db   or   master: trim +2db",
                     "comp" => "master: comp 0.5",
                     "loudness" => "master: loudness -14lufs",
@@ -2905,6 +2905,11 @@ impl<'a> Parser<'a> {
     // ---- control
 
     pub(crate) fn action(&mut self) -> R<Action> {
+        self.action_on(None)
+    }
+
+    /// What a line does, after its target: `low`, `mid` and `high` are a knob on a deck and dB on the master.
+    fn action_on(&mut self, target: Option<Target>) -> R<Action> {
         let Tok::Word(w) = self.peek().clone() else {
             return Err(self.expected(&ACTION_WORDS.map(|a| a), &format!("expected what to do, found {}", self.found())));
         };
@@ -3036,6 +3041,10 @@ impl<'a> Parser<'a> {
                 } else {
                     Ok(Action::Change { name, mode: Some(mode), from: None, to: None, over: None })
                 }
+            }
+            "low" | "mid" | "high" if target == Some(Target::Master) => {
+                let name = self.word("a name")?;
+                self.finish_change_in(name, None, Some("db"))
             }
             "delay" | "reverb" | "crush" | "resonance" | "drive" | "level" | "trim" | "low" | "mid" | "high" | "crossfader" => {
                 let name = self.word("a name")?;

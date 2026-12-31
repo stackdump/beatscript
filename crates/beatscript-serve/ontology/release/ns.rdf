@@ -1211,7 +1211,7 @@
 	</skos:Concept>
 	<skos:Concept rdf:about="https://beatscript.app/ontology/concept/grammar-action">
 		<rdf:type rdf:resource="https://beatscript.app/ontology/ns#GrammarProduction"/>
-		<skos:definition xml:lang="en">The action production of BeatScript&apos;s grammar (hertz: 20 .. 20k; 0 .. 1: how much; resonator c3 0.4; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: dBTP, -1 by default; master: 0 .. 1: saturation, hiss; master: -1 dark .. 1 bright; master; a genre; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]; deck X: its parts N sixteenths later, across bar lines; no time word).</skos:definition>
+		<skos:definition xml:lang="en">The action production of BeatScript&apos;s grammar (hertz: 20 .. 20k; 0 .. 1: how much; resonator c3 0.4; 0 .. 1; master: low, mid, high in dB, -9 .. +9; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: dBTP, -1 by default; master: 0 .. 1: saturation, hiss; master: -1 dark .. 1 bright; master; a genre; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]; deck X: its parts N sixteenths later, across bar lines; no time word).</skos:definition>
 		<skos:prefLabel xml:lang="en">action</skos:prefLabel>
 		<ns:ebnf>&quot;filter&quot; ( &quot;lp&quot; | &quot;hp&quot; ) change | &quot;filter&quot; ( &quot;off&quot; | &quot;open&quot; ) | ( &quot;delay&quot; | &quot;reverb&quot; | &quot;crush&quot; | &quot;drive&quot; | &quot;resonance&quot; ) change | &quot;resonator&quot; ( &quot;string&quot; | &quot;bell&quot; | &quot;bar&quot; | &quot;membrane&quot; | &quot;off&quot; ) | &quot;resonator&quot; ( PITCH | &quot;decay&quot; | &quot;bright&quot; ) change | ( &quot;level&quot; | &quot;low&quot; | &quot;mid&quot; | &quot;high&quot; ) change | &quot;trim&quot; change | &quot;comp&quot; ( change | &quot;on&quot; | &quot;off&quot; ) | &quot;loudness&quot; ( value | &quot;off&quot; ) | &quot;limit&quot; ( value | &quot;off&quot; ) | ( &quot;tape&quot; | &quot;noise&quot; ) ( change | &quot;off&quot; ) | &quot;tilt&quot; ( change | &quot;dark&quot; | &quot;bright&quot; | &quot;flat&quot; ) | &quot;auto&quot; [ &quot;on&quot; | &quot;off&quot; | WORD ] | &quot;load&quot; SPEC | &quot;play&quot; | &quot;stop&quot; | &quot;sync&quot; | &quot;mute&quot; | &quot;unmute&quot; | ( &quot;mute&quot; | &quot;unmute&quot; | &quot;solo&quot; ) ( STEM | role ) | &quot;loop&quot; ( arith &quot;beats&quot; | &quot;off&quot; ) | &quot;jump&quot; ( arith ( &quot;beats&quot; | &quot;bars&quot; ) | NAME &quot;.&quot; NAME ) | &quot;shift&quot; arith</ns:ebnf>
 		<ns:grammarSection xml:lang="en">Control: what the mix does</ns:grammarSection>
@@ -7087,8 +7087,11 @@
 		<ns:controlParameter>master_auto</ns:controlParameter>
 		<ns:controlParameter>master_auto_restart</ns:controlParameter>
 		<ns:controlParameter>master_comp</ns:controlParameter>
+		<ns:controlParameter>master_high</ns:controlParameter>
 		<ns:controlParameter>master_limit</ns:controlParameter>
 		<ns:controlParameter>master_loudness</ns:controlParameter>
+		<ns:controlParameter>master_low</ns:controlParameter>
+		<ns:controlParameter>master_mid</ns:controlParameter>
 		<ns:controlParameter>master_noise</ns:controlParameter>
 		<ns:controlParameter>master_tape</ns:controlParameter>
 		<ns:controlParameter>master_tone</ns:controlParameter>

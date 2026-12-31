@@ -27,6 +27,12 @@ frame. What is added after the master bus is not mastered on either side: the Wh
 `docs/beatscript/auto-master.md` has the list of paths. Since r10 (2026-12-31) a program whose only master line is a tone
 (`master: tilt`) has it too, decided in the same one place.
 
+## The master's EQ (2026-12-31)
+
+`master: low +3db`, `mid` and `high` are a stage of the master bus (djrust `fx::master_eq`), so the live engine, the browser's render,
+the server's render, the CLI and the booth's engine run the same code on the same params (`mixer {master_low, master_mid, master_high}`).
+`site/test/parity/repros/40-master-eq.beatscript` holds one of each: a value, a ramp, an lfo and a hold.
+
 ## The listener's EQ (2026-12-30)
 
 Not a difference between the two sides: it is after both. `site/web/js/listener-eq.js` sits at the page's output and

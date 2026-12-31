@@ -291,9 +291,11 @@ fn groups() -> Vec<Group> {
             ("comp", "1", "0", "1", "0.5", "0.4"), ("tape", "1", "0", "1", "0.5", "0.4"), ("tilt", "-1", "-1", "1", "0", "0.9"), ("noise", "1", "0", "1", "0.5", "0.4"),
         ] {
             let (eq, bus) = (matches!(a, "low" | "mid" | "high"), matches!(a, "comp" | "tape" | "tilt" | "noise"));
-            if (t == "master" && eq) || (t != "master" && bus) {
+            if t != "master" && bus {
                 continue;
             }
+            // (a deck's bands are knobs, the master's are dB)
+            let (set, from, to, centre, depth) = if t == "master" && eq { ("9db", "-9db", "9db", "0", "8") } else { (set, from, to, centre, depth) };
             v.push((a.to_string(), format!("{t}: {a} {set}"), from, to, centre, depth));
         }
         let mut variants = Vec::new();

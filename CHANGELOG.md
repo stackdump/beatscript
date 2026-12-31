@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+### `master: low`, `mid` and `high` (2026-12-31)
+- **An EQ for the whole mix, in dB**: `master: low +3db`, `master: mid -2db`, `master: high 1.5db`, -9 to +9 each. The bands are the listener's EQ's,
+  so a value written in a program is the slider at that value. They ramp, take an lfo and hold a plain value (`at bar 8 for 4 bars: master: low -9db`), and a
+  section's own line sets them from its first bar.
+- They come after the auto master, the compressor and the loudness stage, so none of them turns a written tone back, and before the limiter, so
+  +9 on all three stays under the ceiling. They leave the auto master on. At 0, or not written, no sample changes; no CID moves.
+
 ### A tone leaves the auto master on (2026-12-31)
 - **`master: tilt` no longer turns the auto master off.** It says how a track should sound, not how loud it is or how its peaks are held, so a
   program whose only master lines are tone is finished like any other, and its tone is heard as written, on top. `trim`, `comp`, `loudness`,

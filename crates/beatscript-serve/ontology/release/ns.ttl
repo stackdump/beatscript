@@ -917,7 +917,7 @@
 	ns:usesToken <https://beatscript.app/ontology/concept/token-cid> , <https://beatscript.app/ontology/concept/token-name> ;
 	ns:writtenAs "ace_src" .
 <https://beatscript.app/ontology/concept/grammar-action> a skos:Concept , ns:GrammarProduction ;
-	skos:definition "The action production of BeatScript's grammar (hertz: 20 .. 20k; 0 .. 1: how much; resonator c3 0.4; deck X: / master: level; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: dBTP, -1 by default; master: 0 .. 1: saturation, hiss; master: -1 dark .. 1 bright; master; a genre; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]; deck X: its parts N sixteenths later, across bar lines; no time word)."@en ;
+	skos:definition "The action production of BeatScript's grammar (hertz: 20 .. 20k; 0 .. 1: how much; resonator c3 0.4; 0 .. 1; master: low, mid, high in dB, -9 .. +9; dB: deck X: -6 .. +6, master: -12 .. +12; master: glue compressor, 0 .. 1; master: target LUFS, off by default; master: dBTP, -1 by default; master: 0 .. 1: saturation, hiss; master: -1 dark .. 1 bright; master; a genre; deck X:; deck X: a stem (solo mutes the other three), or one part by its role [booth]; deck X: a slip loop, `for` lets go [booth]; deck X: a beat jump, back when negative; or to a cue point [booth]; deck X: its parts N sixteenths later, across bar lines; no time word)."@en ;
 	skos:prefLabel "action"@en ;
 	ns:ebnf "\"filter\" ( \"lp\" | \"hp\" ) change | \"filter\" ( \"off\" | \"open\" ) | ( \"delay\" | \"reverb\" | \"crush\" | \"drive\" | \"resonance\" ) change | \"resonator\" ( \"string\" | \"bell\" | \"bar\" | \"membrane\" | \"off\" ) | \"resonator\" ( PITCH | \"decay\" | \"bright\" ) change | ( \"level\" | \"low\" | \"mid\" | \"high\" ) change | \"trim\" change | \"comp\" ( change | \"on\" | \"off\" ) | \"loudness\" ( value | \"off\" ) | \"limit\" ( value | \"off\" ) | ( \"tape\" | \"noise\" ) ( change | \"off\" ) | \"tilt\" ( change | \"dark\" | \"bright\" | \"flat\" ) | \"auto\" [ \"on\" | \"off\" | WORD ] | \"load\" SPEC | \"play\" | \"stop\" | \"sync\" | \"mute\" | \"unmute\" | ( \"mute\" | \"unmute\" | \"solo\" ) ( STEM | role ) | \"loop\" ( arith \"beats\" | \"off\" ) | \"jump\" ( arith ( \"beats\" | \"bars\" ) | NAME \".\" NAME ) | \"shift\" arith" ;
 	ns:grammarSection "Control: what the mix does"@en ;
@@ -4437,7 +4437,7 @@
 <https://beatscript.app/ontology/concept/noun-mixer> a skos:Concept , ns:ControlNoun ;
 	skos:definition "The control noun mixer: do mixer <verb>."@en ;
 	skos:prefLabel "mixer"@en ;
-	ns:controlParameter "aux" , "crossfader" , "deck" , "filter" , "gain" , "headphone_level" , "headphone_mix" , "high" , "low" , "master" , "master_auto" , "master_auto_restart" , "master_comp" , "master_limit" , "master_loudness" , "master_noise" , "master_tape" , "master_tone" , "master_trim" , "mid" , "mute" , "pfl" , "volume" ;
+	ns:controlParameter "aux" , "crossfader" , "deck" , "filter" , "gain" , "headphone_level" , "headphone_mix" , "high" , "low" , "master" , "master_auto" , "master_auto_restart" , "master_comp" , "master_high" , "master_limit" , "master_loudness" , "master_low" , "master_mid" , "master_noise" , "master_tape" , "master_tone" , "master_trim" , "mid" , "mute" , "pfl" , "volume" ;
 	ns:status "stable" ;
 	ns:writtenAs "do mixer" .
 <https://beatscript.app/ontology/concept/noun-moves> a skos:Concept , ns:ControlNoun ;

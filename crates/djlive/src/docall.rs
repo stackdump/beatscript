@@ -419,14 +419,17 @@ pub fn undo_of(c: &Call) -> Option<Call> {
         n.set("gain", JsonValue::Number(0.5));
         return Some(Call { noun: c.noun.clone(), params: JsonValue::Object(n) });
     }
-    // the master bus is put back at its resting values (`for 8 bars: master: comp 0.8`): trim 0 dB, comp off, loudness off and
+    // the master bus is put back at its resting values (`for 8 bars: master: comp 0.8`): trim and the EQ 0 dB, comp off, loudness off and
     // the limiter at its default ceiling, -1 dBTP
     if c.noun == "mixer" {
-        let back: [(&str, JsonValue); 8] = [
+        let back: [(&str, JsonValue); 11] = [
             ("master_trim", JsonValue::Number(0.0)),
             ("master_tape", JsonValue::Number(0.0)),
             ("master_tone", JsonValue::Number(0.0)),
             ("master_noise", JsonValue::Number(0.0)),
+            ("master_low", JsonValue::Number(0.0)),
+            ("master_mid", JsonValue::Number(0.0)),
+            ("master_high", JsonValue::Number(0.0)),
             ("master_comp", JsonValue::Number(0.0)),
             ("master_loudness", JsonValue::str("off")),
             ("master_limit", JsonValue::Number(-1.0)),

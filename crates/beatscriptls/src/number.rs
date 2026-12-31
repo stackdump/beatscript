@@ -88,6 +88,7 @@ pub const LIMITS: &[Limit] = &[
     lim("drive", "acid drive", 0.0, 100.0, 1.0, "", true),
     lim("tone", "acid tone", 0.0, 100.0, 1.0, "", true),
     lim("gain", "part gain (dB)", -24.0, 24.0, 1.0, "db", true),
+    lim("master-eq", "master EQ (dB)", -9.0, 9.0, 0.5, "db", false),
     lim("swing", "part swing", 0.0, 1.0, 0.01, "", false),
     lim("ratchet", "ratchet (strikes in the step)", 2.0, 8.0, 1.0, "", true),
     lim("seed", "seed", 0.0, 4_294_967_295.0, 1.0, "", true),
@@ -403,6 +404,17 @@ fn classify(a: &Analysis, i: usize, reg: &dyn Registry) -> (Limit, String) {
             if let Some(k) = (la..j - 1).rev().find(|k| is_num(&toks[*k].tok)) {
                 return classify(a, k, reg);
             }
+        }
+    }
+    // `master: low +3db`, a ramp's near end and an lfo's `center=` too: the whole mix's EQ is in dB, glued to it or not
+    let body = body_start(toks, la, i);
+    if matches!(word(toks.get(body)), Some("low" | "mid" | "high")) && body >= 2 && word(toks.get(body - 2)) == Some("master") && word(next).is_none() {
+        let sign = usize::from(j > body && matches!(toks[j - 1].tok, Tok::Minus | Tok::Plus));
+        match (j - sign == body + 1, prev(1).map(|t| &t.tok), word(prev(2))) {
+            (true, ..) => return named("master-eq"),
+            (_, Some(Tok::Eq), Some("center")) => return named("master-eq"),
+            (_, Some(Tok::Eq), Some("depth")) => return (Limit { min: Some(0.0), ..*limit("master-eq").expect("a row of LIMITS") }, "lfo depth (master EQ)".to_string()),
+            _ => {}
         }
     }
     // the unit glued after it says what it is

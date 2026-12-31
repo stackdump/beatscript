@@ -483,8 +483,8 @@ fn identical_control_lines_are_numbered() {
 fn targets_that_do_not_take_an_action_are_refused_with_the_reason() {
     let (_, _, m) = one_error("deck A: swap pairs\n");
     assert!(m.contains("takes no target"), "{m}");
-    let (_, _, m) = one_error("master: low 0.5\n");
-    assert!(m.contains("deck strip's EQ"), "{m}");
+    let (_, _, m) = one_error("low 0.5\n");
+    assert!(m.contains("a deck's or the master's EQ"), "{m}");
     let (_, _, m) = one_error("play\n");
     assert!(m.contains("needs a deck"), "{m}");
     let (_, _, m) = one_error("filter lp 2k\n");
