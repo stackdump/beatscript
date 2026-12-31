@@ -60,8 +60,13 @@ fn a_push_takes_the_next_chord_early_and_the_last_one_the_first() {
 #[test]
 fn a_number_is_a_tone_of_the_chord_and_low_is_the_lowest_root() {
     same("deck B: bass comp(<am9 dm7b5>, deg(1 3 5 5,))\n", "deck B: bass <[a2 c3 e3 e2] [d2 f2 g#2 g#1]>\n");
-    same("deck B: bass comp(<c d a>, [1 5], low=e1)\n", "deck B: bass <[c2 g2] [d2 a2] [a1 e2]>\n");
+    same("deck B: bass comp(<c d a>, [1 5], low=e1)\n", "deck B: bass <[c2 g1] [d2 a1] [a1 e1]>\n");
     same("deck B: melody comp(<c9sus4 cmaj9>, [3 7 9])\n", "deck B: melody <[f4 a#4 d5] [e4 b4 d5]>\n");
+    // and the lowest note: a tone goes under its root when there is room
+    same("deck B: bass comp(<a c g>, [1 5], low=e2)\n", "deck B: bass <[a2 e2] [c3 g2] [g2 d3]>\n");
+    // a chord that comes in on a hit is heard by its root, an anticipation too
+    same("deck B: bass comp([c g], [1 5 5 1], land=root)\n", "deck B: bass [c2 g2 g2 g2]\n");
+    same("deck B: bass comp([c g], [1 ~ ~ 5 5 ~ ~ 5], push=2, land=root)\n", "deck B: bass [c2 ~ ~ g2 g2 ~ ~ c2]\n");
     // an arp steps up the chord, a hit a note
     same("deck B: arp comp(am7, [x x ~ x x x])\n", "deck B: arp [a4 c5 ~ e5 g5 a4]\n");
 }
@@ -107,6 +112,8 @@ fn a_tune_is_fitted_to_its_chords() {
     // a long c over cmaj7 rubs with its b: it goes to the b; a short one passes
     same("deck B: melody fit([c5 ~ ~ ~], cmaj7)\n", "deck B: melody [b4 ~ ~ ~]\n");
     same("deck B: melody fit([c5 d5 ~ ~ ~ ~ ~ ~], cmaj7)\n", "deck B: melody [c5 d5 ~ ~ ~ ~ ~ ~]\n");
+    // unless it is outside the chord's scale
+    same("deck B: melody fit([e5 d5 ~ ~ ~ ~ ~ ~], cm7)\n", "deck B: melody [d#5 d5 ~ ~ ~ ~ ~ ~]\n");
     // it answers to every chord it sounds over
     assert_eq!(steps("deck B: melody fit([g4 ~], <c7>)\n"), [(0, vec![67])]);
     let both = i32::from(steps("deck B: melody fit([e4 ~], [c7 f7])\n")[0].1[0]);
@@ -115,6 +122,23 @@ fn a_tune_is_fitted_to_its_chords() {
     let c = check("deck B: melody fit([c5! ~ e5^ ~], <cmaj7 fmaj7>)\n").compiled.unwrap();
     let bar = &c.decks[&Deck::B].parts[0].cycles[0];
     assert!(bar[0].vel > bar[1].vel && bar[1].slide);
+}
+
+#[test]
+fn a_row_is_as_rich_as_a_number_says() {
+    for (n, row) in [("0", "c6 dm7 g7 e7 am6"), ("0.3", "cmaj7 dm9 g9 e7b9 am7"), ("0.5", "cmaj9 dm9 g13 e7b9 am9"), ("1", "cmaj9#11 dm11 g13 e7b13 ammaj9")] {
+        same(&format!("deck B: harmony comp(rich(<c dm7 g7 e7b9 am>, {n}), [x x])\n"), &format!("deck B: harmony comp(<{row}>, [x x])\n"));
+    }
+    // a chord with no ladder stays, a moved row stays moved
+    same("deck B: harmony comp(transpose(rich(<cdim7 f>, 1), 2), x)\n", "deck B: harmony comp(<ddim7 gmaj9#11>, x)\n");
+    for (src, want) in [("deck B: bass rich(<c f>, 0.5)\n", "a row of chords, and here"), ("deck B: harmony comp(rich(c, 2), x)\n", "0 to 1")] {
+        assert!(said(src).iter().any(|m| m.contains(want)), "{src}: {:?}", said(src));
+    }
+    // every step of every ladder is a chord there is
+    for (q, steps) in djlive::comp::LADDERS {
+        assert!(Chord::parse(&format!("c{q}")).is_some());
+        assert!(steps[0].0 == 0.0 && steps.windows(2).all(|w| w[0].0 < w[1].0) && steps.iter().all(|s| Chord::parse(&format!("c{}", s.1)).is_some()), "{q}");
+    }
 }
 
 #[test]

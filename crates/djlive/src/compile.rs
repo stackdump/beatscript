@@ -2213,7 +2213,7 @@ impl<'a> Compiler<'a> {
                     match out.last_mut().filter(|_| r.part.right) {
                         Some(owner) => {
                             // a sampled voice plays on the sampler, which sits in the middle: both copies are heard there
-                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:") && !crate::seed::KITS.contains(&k) && k != pattern::CRASH_KIT) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
+                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:") && !crate::seed::KITS.contains(&k) && k != pattern::CRASH_KIT && k != pattern::BRUSH_KIT) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
                             if sampled {
                                 let what = owner.kit.as_deref().map(|k| format!("kit={k}")).or_else(|| owner.sound.as_deref().map(|s| format!("sound={s}"))).unwrap_or_default();
                                 self.diags.push(
@@ -2264,14 +2264,14 @@ impl<'a> Compiler<'a> {
                 }
             }
         }
-        // `crash` is a crash only on the kit that has one
+        // `crash` is a crash only on the kit that has one, and so are `rim` and `shaker`
         let kit = named.last().map(|(_, _, k)| *k);
-        if kit != Some(pattern::CRASH_KIT) {
+        for (word, own, else_plays) in pattern::KIT_WORDS.into_iter().filter(|(_, own, _)| kit != Some(*own)) {
             let drum = |r: &&RawPart| matches!(r.part.role.text.as_str(), "kick" | "snare" | "hihat" | "clap");
-            if let Some(at) = parts.iter().filter(drum).find_map(|r| pattern::finds_word(&r.part.pattern, "crash")) {
+            if let Some(at) = parts.iter().filter(drum).find_map(|r| pattern::finds_word(&r.part.pattern, word)) {
                 self.diags.push(
-                    Diagnostic::warning(at, format!("{} has no crash of its own: `crash` plays its open hat", kit.map_or_else(|| "the deck's own kit".to_string(), |k| format!("`{k}`"))))
-                        .help(format!("`kit={}` has one", pattern::CRASH_KIT)),
+                    Diagnostic::warning(at, format!("{} has no {word} of its own: `{word}` plays its {else_plays}", kit.map_or_else(|| "the deck's own kit".to_string(), |k| format!("`{k}`"))))
+                        .help(format!("`kit={own}` has one")),
                 );
             }
         }

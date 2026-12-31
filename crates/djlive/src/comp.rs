@@ -6,10 +6,13 @@
 //!   next note of it), and a number plays that tone of it, 1 the root, 3 its third, 5 its fifth, 9 its ninth (`deg(5,)` an octave down).
 //!   * `push=N`: a hit up to N sixteenths before a change plays the new chord already, an anticipation.
 //!   * `voices=N`: `x` plays N notes of the chord: its root goes first (a bass has it), then its fifth, then the middle ones; and with
-//!     `voice-lead` they stay near the middle of the part's octave with no two a semitone apart, as a hand on a neck does.
-//!   * `low=e1`: every root is the first one from there up (without it, from the C of the part's octave).
+//!     `voice-lead` they stay round the C at the top of the part's octave with no two a semitone apart, as a hand on a neck does.
+//!   * `low=e1`: the lowest note. Every root, and every tone a number asks for, is the first one from there up (without it a root is the
+//!     first from the C of the part's octave, and the tones go up from it).
+//!   * `land=root`: a hit that a chord comes in on plays its root, whatever number it is.
 //! * `fit(tune, changes)`: the tune, each note that lasts moved to the nearest one its chord can hold ([`holds`]) and the short ones
-//!   left as written, so one tune goes over many changes.
+//!   left as written, so one tune goes over many changes. A short one moves only where it is no note of the chord's scale ([`passes`]).
+//! * `rich(changes, n)`: the row with every chord as plain or as rich as `n` says, 0 to 1 ([`LADDERS`]): `cmaj7` is `cmaj9` from 0.4.
 //! * `pick(n, a, b, ...)`: the pattern numbered `n`, from 0; under 0 the first, past the end the last. With a `knob` for `n` it is how a
 //!   knob turns one pattern, or one chord of a row, into another.
 //!
@@ -30,6 +33,7 @@ pub const LASTS: f64 = 3.0;
 
 const COMP: &str = "comp(<am9 ~ d13 ~>, [x ~ ~ x ~ x ~ ~]) or comp(changes, rhythm, push=1, voices=3): a row of chords, a rhythm";
 const FIT: &str = "fit(tune, <am9 ~ d13 ~>): a tune, the chords it goes over";
+const RICH: &str = "rich(<cmaj7 am7 dm7 g7>, 0.5): a row of chords, how rich from 0 to 1";
 const PICK: &str = "pick(breeze * 3, [x ~ ~ ~], [x ~ x ~], [x x x x]): a number from 0, and the patterns it chooses from";
 
 /// What a pattern's words are while it is read.
@@ -239,14 +243,29 @@ pub(crate) fn eval_comp(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
     if !pattern::arity(c, ctx, COMP, 2, 2, pos.len()) || no_pitch(c, ctx) {
         return Vec::new();
     }
-    let Some(set) = named(c, &["push", "voices", "low"], COMP, ctx) else { return Vec::new() };
-    let (mut push, mut voices, mut low) = (0, None, music::midi(0, ctx.octave));
+    let Some(set) = named(c, &["push", "voices", "low", "land"], COMP, ctx) else { return Vec::new() };
+    let (mut push, mut voices, mut low, mut floor, mut land) = (0, None, music::midi(0, ctx.octave), false, false);
     for (name, v) in set {
         let ok = match name {
             "push" => pattern::int_arg(ctx, v, "push= (sixteenths)", 0, MAX_PUSH).map(|n| push = n),
             "voices" => pattern::int_arg(ctx, v, "voices= (notes of the chord)", 1, MAX_VOICES).map(|n| voices = Some(n as usize)),
+            "land" => match v {
+                Arg::Word(w) if w.text == "root" => {
+                    land = true;
+                    Some(())
+                }
+                _ => {
+                    ctx.err(Diagnostic::error(v.span(), "land= is `root`").expected(&["root"]).found(v.span().text(ctx.src).to_string()).help("comp(changes, [1 ~ 5 ~], land=root): the root wherever a chord comes in"));
+                    None
+                }
+            },
             _ => match v {
-                Arg::Word(w) => music::parse_note(&w.text).and_then(|(pc, oct)| oct.map(|o| low = music::midi(pc, o))),
+                Arg::Word(w) => music::parse_note(&w.text).and_then(|(pc, oct)| {
+                    oct.map(|o| {
+                        low = music::midi(pc, o);
+                        floor = true;
+                    })
+                }),
                 _ => None,
             }
             .or_else(|| {
@@ -279,7 +298,11 @@ pub(crate) fn eval_comp(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
             if n == 0 {
                 continue;
             }
-            out.push(Ev { sound: Sound::Note(root + s.chord.tone(n as u32) + by), ..h });
+            // (a chord comes in on a hit when it starts there, or when the hit is an anticipation of it)
+            let n = if land && *since >= cycle as f64 + h.at - 1e-9 { 1 } else { n };
+            let tone = root + s.chord.tone(n as u32);
+            let tone = if floor { low + (tone - low).rem_euclid(12) + 12 * semis.div_euclid(12) } else { tone };
+            out.push(Ev { sound: Sound::Note(tone + by), ..h });
             continue;
         }
         if ctx.scale.role == RoleKind::Single {
@@ -334,6 +357,78 @@ pub fn holds(chord: &Chord, k: i32) -> bool {
         }
 }
 
+/// May a short note on the chord be the pitch `k` semitones over its root? What it holds, and the rest of the scale its kind is played with.
+pub fn passes(chord: &Chord, k: i32) -> bool {
+    let k = k.rem_euclid(12);
+    let has = |t: i32| chord.intervals.iter().any(|i| i.rem_euclid(12) == t);
+    let scale: &[i32] = if has(1) || has(8) {
+        &[0, 1, 4, 7, 8, 10]
+    } else if has(3) && has(6) && !has(10) {
+        &[0, 2, 3, 5, 6, 8, 9, 11]
+    } else if has(3) && has(6) {
+        &[0, 3, 5, 6, 8, 10]
+    } else if has(3) && (has(11) || has(9)) {
+        &[0, 2, 3, 5, 7, 9, 11]
+    } else if has(3) {
+        &[0, 2, 3, 5, 7, 9, 10]
+    } else if has(5) && !has(4) {
+        &[0, 2, 5, 7, 9, 10]
+    } else if has(10) {
+        &[0, 2, 4, 7, 9, 10]
+    } else {
+        &[0, 2, 4, 7, 9, 11]
+    };
+    scale.contains(&k) || has(k)
+}
+
+/// Where a chord goes as `rich` turns it up: the quality it is written with, and what it is from each amount on. A quality that is not
+/// here stays what it is.
+pub const LADDERS: [(&str, &[(f64, &str)]); 9] = [
+    ("", &[(0.0, "6"), (0.22, "maj7"), (0.5, "maj9"), (0.84, "maj9#11")]),
+    ("6", &[(0.0, "6"), (0.5, "69")]),
+    ("maj7", &[(0.0, "maj7"), (0.4, "maj9"), (0.84, "maj9#11")]),
+    ("m", &[(0.0, "m6"), (0.22, "m7"), (0.5, "m9"), (0.84, "mmaj9")]),
+    ("m6", &[(0.0, "m6"), (0.5, "m69")]),
+    ("m7", &[(0.0, "m7"), (0.3, "m9"), (0.74, "m11")]),
+    ("7", &[(0.0, "7"), (0.24, "9"), (0.46, "13")]),
+    ("7b9", &[(0.0, "7"), (0.3, "7b9"), (0.64, "7b13")]),
+    ("7sus4", &[(0.0, "7sus4"), (0.3, "9sus4")]),
+];
+
+/// `rich(changes, n)`, read where a row of chords is.
+pub(crate) fn eval_rich(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
+    let pos = positional(c);
+    if !pattern::arity(c, ctx, RICH, 2, 2, pos.len()) || named(c, &[], RICH, ctx).is_none() {
+        return Vec::new();
+    }
+    if !matches!(ctx.reading, Reading::Chords(_)) {
+        ctx.err(Diagnostic::error(c.name.span, "rich() is a row of chords, and here a step or a note goes").help("comp(rich(<cmaj7 g7>, 0.5), [x ~ ~ x]) or fit(tune, rich(<cmaj7 g7>, 0.5))"));
+        return Vec::new();
+    }
+    let Some(amount) = pattern::num_arg(ctx, pos[1], "how rich, 0 to 1") else { return Vec::new() };
+    if !(0.0..=1.0).contains(&amount) {
+        ctx.err(Diagnostic::error(pos[1].span(), "how rich is 0 to 1").found(pos[1].span().text(ctx.src).to_string()).help(RICH));
+        return Vec::new();
+    }
+    let mut evs = pattern::eval_seq(&pattern::pattern_arg(pos[0]), cycle, ctx);
+    let of = |q: &str| Chord::parse(&format!("c{q}")).map(|c| c.intervals).unwrap_or_default();
+    let Reading::Chords(row) = &mut ctx.reading else { return evs };
+    for e in &mut evs {
+        let Sound::Note(v) = e.sound else { continue };
+        let (i, semis) = decode(v);
+        let Some(s) = row.get(i) else { continue };
+        let Some((_, steps)) = LADDERS.iter().find(|(q, _)| of(q) == s.chord.intervals) else { continue };
+        let Some((_, to)) = steps.iter().rev().find(|(from, _)| amount >= *from) else { continue };
+        let richer = Sounding { chord: Chord { root: s.chord.root, intervals: of(to) }, bass: s.bass };
+        let j = row.iter().position(|x| *x == richer).unwrap_or_else(|| {
+            row.push(richer);
+            row.len() - 1
+        });
+        e.sound = Sound::Note(code(j) + semis);
+    }
+    evs
+}
+
 pub(crate) fn eval_fit(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
     let pos = positional(c);
     if !pattern::arity(c, ctx, FIT, 2, 2, pos.len()) || no_pitch(c, ctx) || named(c, &[], FIT, ctx).is_none() {
@@ -357,7 +452,22 @@ pub(crate) fn eval_fit(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
     for (e, end) in evs.iter_mut().zip(ends) {
         let want = note(e);
         let mut got = want;
-        if (end - e.at) * 16.0 >= LASTS - 1e-6 {
+        let cost = |p: i32| {
+            let turn = was.map_or(0, |(w, g)| {
+                let (a, b) = ((want - w).signum(), (p - g).signum());
+                if a == b { 0 } else if a == 0 || b == 0 { 16 } else { 50 }
+            });
+            12 * (p - want).abs() + turn + i32::from(p > want)
+        };
+        let near = |ok: &dyn Fn(i32) -> bool| (want - 4..=want + 4).filter(|p| ok(*p)).min_by_key(|p| cost(*p));
+        if (end - e.at) * 16.0 < LASTS - 1e-6 {
+            if let Some((_, s, by)) = at_time(&row, cycle as f64 + e.at) {
+                let in_scale = |p: i32| passes(&s.chord, p - i32::from(s.chord.root) - by);
+                if !in_scale(want) {
+                    got = near(&in_scale).unwrap_or(want);
+                }
+            }
+        } else {
             // (a note is a bar long at most: what sounds after that is another matter)
             let (a, b) = (cycle as f64 + e.at, cycle as f64 + end.min(e.at + 1.0));
             // the chords it sounds over, each with how long
@@ -368,14 +478,6 @@ pub(crate) fn eval_fit(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
                 .filter(|x| x.2 > 1e-6)
                 .collect();
             let fits = |p: i32, x: &(&Sounding, i32, f64)| holds(&x.0.chord, p - i32::from(x.0.chord.root) - x.1);
-            let cost = |p: i32| {
-                let turn = was.map_or(0, |(w, g)| {
-                    let (a, b) = ((want - w).signum(), (p - g).signum());
-                    if a == b { 0 } else if a == 0 || b == 0 { 16 } else { 50 }
-                });
-                12 * (p - want).abs() + turn + i32::from(p > want)
-            };
-            let near = |ok: &dyn Fn(i32) -> bool| (want - 4..=want + 4).filter(|p| ok(*p)).min_by_key(|p| cost(*p));
             let longest = over.iter().max_by(|a, b| a.2.total_cmp(&b.2));
             got = near(&|p| over.iter().all(|x| fits(p, x))).or_else(|| longest.and_then(|l| near(&|p| fits(p, l)))).unwrap_or(want);
         }

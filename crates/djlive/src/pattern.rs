@@ -237,7 +237,7 @@ fn call_period(c: &Call) -> Option<u64> {
         // a new bar every bar for `bars` bars (vary.rs), with the line's own cycle
         "vary" => lcm(pats()?, crate::vary::cycle_bars(c)),
         "jam" => lcm(pats()?, crate::jam::cycle_bars(c)),
-        "comp" | "fit" => pats(),
+        "comp" | "fit" | "rich" => pats(),
         "pick" => crate::comp::picked(c).map_or(Some(1), ring_period),
         // (the answer to a pattern comes round when the call and the reply both have)
         name if crate::answer::ANSWERS.contains(&name) => pats(),
@@ -379,7 +379,7 @@ fn eval_atom(t: &Term, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
         Atom::Note(w) if !matches!(ctx.reading, crate::comp::Reading::Steps) => crate::comp::chord_word(w, ctx).unwrap_or_default(),
         Atom::Note(w) => match music::parse_note(&w.text) {
             Some((pc, oct)) => vec![Ev { at: 0.0, sound: Sound::Note(music::midi(pc, oct.unwrap_or(ctx.octave))), vel: None, accent: false, slide: false, marks: Marks::default(), sid: NO_SPAN }],
-            // `hihat ~ open ~ crash`: the other two sounds of a hat, by name (their notes, 49 and 57, were always there)
+            // `hihat ~ open ~ crash`, `snare rim ~`: the other sounds of a kit, by name (their notes were always there)
             None if ctx.hit_root.is_none() && hat_word(&w.text).is_some() => {
                 vec![Ev { at: 0.0, sound: Sound::Note(hat_word(&w.text).unwrap_or(42)), vel: None, accent: false, slide: false, marks: Marks::default(), sid: NO_SPAN }]
             }
@@ -573,22 +573,24 @@ fn chord_arg(ctx: &mut Ctx, a: &Arg) -> Option<ChordArg> {
     }
 }
 
-pub const GENERATORS: [&str; 10] = ["e", "euclid", "markov", "arp", "chord", "against", "jam", "comp", "fit", "pick"];
+pub const GENERATORS: [&str; 11] = ["e", "euclid", "markov", "arp", "chord", "against", "jam", "comp", "fit", "rich", "pick"];
 /// The generators that came later than the programs that may have a `let` or a section of that name: calls only before a `(`.
-pub const LATE_GENERATORS: [&str; 4] = ["jam", "comp", "fit", "pick"];
+pub const LATE_GENERATORS: [&str; 5] = ["jam", "comp", "fit", "rich", "pick"];
 /// The calls whose words are chords.
-pub const CHORD_CALLS: [&str; 4] = ["arp", "chord", "comp", "fit"];
+pub const CHORD_CALLS: [&str; 5] = ["arp", "chord", "comp", "fit", "rich"];
 /// The most rings an `against(...)` stacks, and the most hits a ring given as a count has.
 pub const AGAINST_RINGS: usize = 8;
 pub const AGAINST_HITS: i64 = 64;
 /// Calls that take a pattern and give another.
 pub const TRANSFORMS: [&str; 11] = ["transpose", "octave", "reverse", "rotate", "every", "degrade", "slow", "fast", "humanize", "maybe", "vary"];
 
-/// The note a drum part's `open` (an open hat) and `crash` play.
+/// The note a drum part's `open` (an open hat), `crash`, `rim` (a stick on the rim) and `shaker` play.
 pub fn hat_word(w: &str) -> Option<i32> {
     match w {
         "open" => Some(49),
         "crash" => Some(CRASH_NOTE),
+        "rim" => Some(37),
+        "shaker" => Some(44),
         _ => None,
     }
 }
@@ -597,6 +599,10 @@ pub fn hat_word(w: &str) -> Option<i32> {
 pub const CRASH_NOTE: i32 = 57;
 /// The kit with a crash of its own.
 pub const CRASH_KIT: &str = "drums-606";
+/// The kit with a stick on the rim and a shaker.
+pub const BRUSH_KIT: &str = "drums-brushes";
+/// The drum words one kit alone has a sound for: the word, that kit, and what it is on every other.
+pub const KIT_WORDS: [(&str, &str, &str); 3] = [("crash", CRASH_KIT, "open hat"), ("rim", BRUSH_KIT, "snare"), ("shaker", BRUSH_KIT, "closed hat")];
 
 /// Where the pattern says the word `w` as a step, if it does.
 pub(crate) fn finds_word(p: &Seq, w: &str) -> Option<Span> {
@@ -988,6 +994,7 @@ fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
         "jam" => crate::jam::eval_jam(c, cycle, ctx),
         "comp" => crate::comp::eval_comp(c, cycle, ctx),
         "fit" => crate::comp::eval_fit(c, cycle, ctx),
+        "rich" => crate::comp::eval_rich(c, cycle, ctx),
         "pick" => crate::comp::eval_pick(c, cycle, ctx),
         "markov" => {
             // markov(density) | markov(key, density) | markov(key, density, seed)
@@ -1096,7 +1103,7 @@ fn eval_call(c: &Call, cycle: i64, ctx: &mut Ctx) -> Vec<Ev> {
         }
         other => {
             let mut d = Diagnostic::error(c.name.span, format!("`{other}` is not a generator"))
-                .expected(&["e(k, n)", "against(3, 4)", "markov(key, density)", "jam([1 1 3 5], density)", "arp(chord, mode, n)", "chord(chord)", "comp(changes, rhythm)", "fit(tune, changes)", "pick(n, p, q)", "transpose(p, n)", "reverse(p)", "rotate(p, n)", "every(n, p)", "degrade(p, a)", "slow(p, n)", "fast(p, n)", "octave(p, n)", "humanize(p, seed)", "vary(p, depth, seed)", "rests(p, q)"])
+                .expected(&["e(k, n)", "against(3, 4)", "markov(key, density)", "jam([1 1 3 5], density)", "arp(chord, mode, n)", "chord(chord)", "comp(changes, rhythm)", "fit(tune, changes)", "rich(changes, n)", "pick(n, p, q)", "transpose(p, n)", "reverse(p)", "rotate(p, n)", "every(n, p)", "degrade(p, a)", "slow(p, n)", "fast(p, n)", "octave(p, n)", "humanize(p, seed)", "vary(p, depth, seed)", "rests(p, q)"])
                 .found(format!("`{other}`"));
             if let Some(n) = crate::parse::nearest(other, GENERATORS.iter().chain(TRANSFORMS.iter()).chain(crate::sugar::CALLS.iter()).chain(crate::answer::ANSWERS.iter()).copied()) {
                 d = d.help(format!("did you mean `{n}`?"));

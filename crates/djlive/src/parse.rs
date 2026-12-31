@@ -169,7 +169,7 @@ pub fn reserved(name: &str) -> Option<String> {
     if crate::music::parse_note(name).is_some() || crate::music::Chord::plain(name).is_some() || crate::music::Key::parse(name).is_some() {
         return Some(format!("`{name}` reads as a note, chord or key"));
     }
-    // (`jam`, `comp`, `fit` and `pick` came later than the programs that had a let of that name: generators only before a `(`)
+    // (`jam`, `comp`, `fit`, `rich` and `pick` came later than the programs that had a let of that name: generators only before a `(`)
     if (crate::pattern::GENERATORS.contains(&name) && !crate::pattern::LATE_GENERATORS.contains(&name)) || crate::pattern::TRANSFORMS.contains(&name) {
         return Some(format!("`{name}` is a generator or transform"));
     }

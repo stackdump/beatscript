@@ -631,8 +631,9 @@ hihat x*8?              a bare ? is ?0.5
 | `arp(chord, mode[, n], on=RING)` | a note a hit of the ring `RING` (`on=e(3,8)`): notes and rhythm come round at their own lengths. |
 | `against(p, q, ...)` | rings over one slot, a count of hits or a pattern each, played where they fall: `against(3, 4)`. |
 | `chord(chord)` / `chord(chord, octave)` | the chord's notes together. A chord is a symbol (`am7`, `c69`, `d13`, `cmaj9#11`) or a numeral (`V7`). |
-| `comp(changes, rhythm)` with `push=1` `voices=3` `low=e1` | one rhythm over a row of chords ("Chords under a rhythm"). |
+| `comp(changes, rhythm)` with `push=1` `voices=3` `low=e1` `land=root` | one rhythm over a row of chords ("Chords under a rhythm"). |
 | `fit(tune, changes)` | the tune with each lasting note moved to one its chord can hold. |
+| `rich(changes, n)` | a row of chords, each as plain or as rich as `n` says (0 to 1). |
 | `pick(n, p, q, ...)` | the pattern, or the chord, numbered `n` from 0. |
 | `choose [a b c] weights 3 1 1 [seed=4]` | one option a bar, picked by a hash, by weight (not a call: it has its own words, "Seeded chance"). |
 
@@ -705,13 +706,19 @@ deck B: harmony comp(changes, hand, push=2, voices=3) voice-lead late=-3..7 stru
   already. At the end of the row that is the first chord again.
 - **`voices=N`** (1 to 6): how many notes an `x` plays. The root goes first (the bass has it), then a plain fifth, then the notes under
   the top one, so what is left says what the chord is: `c69` in three is e, a and d. With `voice-lead` they move as little as they
-  can, stay near the middle of the part's octave and keep off semitone rubs, as a hand on a guitar neck does.
-- **`low=e1`**: each root is the first one from that note up. Without it, from the C of the part's octave.
+  can, stay round the C at the top of the part's octave (c4 on a `harmony` part) and keep off semitone rubs, as a hand on a guitar neck does.
+- **`low=e1`**: the lowest note. Each root, and each tone a number asks for, is the first one from there up, as on a bass whose lowest string
+  is that note. Without it a root is the first from the C of the part's octave, and its tones go up from it.
+- **`land=root`**: a hit that a chord comes in on plays its root, whatever number it is, so `[1 5]` under two chords a bar plays two roots.
 
 `fit(tune, changes)` is a tune written once over any changes: a note that lasts three sixteenths or more goes to the nearest note the
 chord under it can hold (its tones and the ninth, eleventh, fifth and thirteenth its kind takes, never a semitone over one of its
-tones), keeping the way the tune moves; a shorter one passes as written. It is `melody fit(tune, changes)`, and `transpose(fit(...), 5)`
+tones), keeping the way the tune moves; a shorter one moves only where it is outside the chord's scale. It is `melody fit(tune, changes)`, and `transpose(fit(...), 5)`
 moves both.
+
+`rich(changes, n)` is the row with its chords plainer (0) or richer (1): `c` goes from `c6` by `cmaj7` and `cmaj9` to `cmaj9#11`, `dm7` to
+`dm9` and `dm11`, `g7` to `g9` and `g13`, `e7b9` from `e7` to `e7b13`; `c6`, `cmaj7`, `am`, `am6` and `g7sus4` have a ladder of their own, and
+any other chord stays as it is. The root and the job of each chord stay, so what is written over the row still fits.
 
 `pick(n, p, q, ...)` plays the pattern numbered `n`: `pick(0, p, q)` is `p`, a fraction is rounded down, under 0 is the first and past the
 end the last. With a `knob` it is how a turn changes what is played, and in a row of chords which chord it is:
@@ -719,11 +726,10 @@ end the last. With a `knob` it is how a turn changes what is played, and in a ro
 ```text
 knob breeze = 0.5 in 0..1
 knob spice = 0.4 in 0..1
-let home = pick(spice * 3, c6, cmaj7, cmaj9)
-deck B: harmony comp(<home [d7 g7]>, pick(breeze * 3, [x ~ ~ ~], [x ~ x ~], [x x ~ x])) voice-lead
+deck B: harmony comp(rich(<c [dm7 g7]>, spice), pick(breeze * 3, [x ~ ~ ~], [x ~ x ~], [x x ~ x])) voice-lead
 ```
 
-All three are words of the language only before a `(`: a `let comp` or a section `fit` is still one.
+The four are words of the language only before a `(`: a `let comp` or a section `fit` is still one.
 
 ### Playing like a hand
 
@@ -1515,7 +1521,9 @@ next lap=+1                            # after the last bar: the same program wi
 - **The filter over many bars**: `do acid deck=B sweep=lfo sine 16 bars depth=0.45` moves the acid voice's filter by octaves on top of
   every note's cutoff (-4 to 4, with a ramp or an lfo), until another line sets it.
 - **`open`** in a hi-hat's steps is the open hat and **`crash`** a crash cymbal, on any drum part (`hihat [~ ~ open ~]*4`). Only
-  `kit=drums-606` has a crash of its own: another kit plays its open hat there, and `check` says so.
+  `kit=drums-606` has a crash of its own: another kit plays its open hat there, and `check` says so. **`rim`** (a stick laid across
+  the drum) and **`shaker`** are the same kind of word for `kit=drums-brushes`, a small acoustic kit; another kit plays its snare
+  and its closed hat there.
 
 A program with knobs and a `next` is a **box**: endless, seeded, with its controls in its text. The long note, with a whole one:
 `docs/beatscript/ext-box.md`. Example: `examples/beatscript/box-acid.beatscript`.
@@ -2552,6 +2560,9 @@ deck A: resonator a2 0.2 -> 0.6 over 8 bars
   string. Its knobs are part params, 0 to 100: `bright=`, `structure=`, `mix=`, and `exciter=noise|impulse`; `decay=` is its ring
   (ms to -60 dB). With no `decay=`, `len=` scales the instrument's own ring (`len=2`, the default, is all of it, `len=1` half,
   `len=8` four times). `gain=`, `glide=` with `^`, and `pitch-drop=` do what they do on any tonal voice. Every strike is the same samples for the same note and velocity.
+- **Two instruments** are made of the same bodies: `inst=nylon-string`, a classical guitar (`bright=0` the flesh of the thumb, `bright=100`
+  a nail; `structure=` where on the string), and `inst=upright-bass`, a plucked double bass. They are held, not struck and left: a note
+  sounds for its `len=`, then the finger lifts, and the next note on the string stops it. Each note of a chord has a string of its own.
 - **The insert** rings a deck's (or the master's) audio through a tuned body: a drum stem, a loop or a vocal sings at a pitch.
   `resonator BODY` picks the body, `resonator NOTE AMOUNT` tunes it (c1 to c7) and sets how much (0 to 1, a ramp or an lfo),
   `resonator decay X` and `resonator bright X` turn its ring, and `resonator off` lets it ring out.

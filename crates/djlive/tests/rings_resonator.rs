@@ -171,7 +171,7 @@ fn the_resonator_knobs_are_checked() {
 
 #[test]
 fn the_resonator_voices_are_instruments() {
-    for v in ["resonator", "resonator-string", "resonator-bell", "resonator-bar", "resonator-membrane"] {
+    for v in ["resonator", "resonator-string", "resonator-bell", "resonator-bar", "resonator-membrane", "nylon-string", "upright-bass"] {
         assert!(djlive::compile::is_resonator(v), "{v}");
         assert!(check(&format!("deck A: melody c3 inst={v}\n")).ok(), "{v}");
     }
