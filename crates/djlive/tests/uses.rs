@@ -274,9 +274,9 @@ fn every_listed_canned_section_checks_and_the_others_are_refused() {
         ("deep-house", "@tempest_such_stuff", &["night", "spot"][..]),
         ("quodlibet", "@psalm42_deep_calleth", &["canon", "ode", "voices"][..]),
         ("passacaglia", "@eccl3_season", &["ground", "variation", "sung"][..]),
-        ("canon", "@mgm_pease_porridge_hot", &["lead"][..]),
+        ("canon", "@mgm_pease_porridge_hot", &["lead", "chase", "round", "sung"][..]),
         ("rondo", "@shanty_drunken_sailor", &["refrain", "episode", "sung"][..]),
-        ("fugue", "@tyger_burning_bright", &["subject"][..]),
+        ("fugue", "@tyger_burning_bright", &["subject", "answer", "counter", "sung"][..]),
         ("theme-and-variations", "@dickinson_chariot_death", &["theme", "variation", "sung"][..]),
         ("cross", "@psalm42_deep_calleth", &["a_leads", "b_leads", "both", "sung"][..]),
     ];

@@ -226,7 +226,7 @@ a section's is `<cid>.S`), and a `use` whose name only roles and phrases read wr
 | the wrong kind for the place | a section where a part plays a line (name one part of it), a line where `arrange` places a section (play it in a section), a phrase in a role, a source for a role anywhere but after a role's `=`, a name `sing` takes that no `use phrase` line gave |
 | a `use` in a block | a `use` goes at the top of the program |
 | a template with a phrase and no section | it makes a whole track: name one of its sections |
-| a canned section whose parts read the form's own lets in a call (the canon's `chase`, `round` and `sung`, the fugue's `answer`, `counter` and `sung`, the quodlibet's `fate`) | it cannot be borrowed alone, with the form's sections that can, or write the whole form out (`arrange from template(...)`) |
+| a canned section whose parts read the form's own lets in a call (the quodlibet's `fate`) | it cannot be borrowed alone, with the form's sections that can, or write the whole form out (`arrange from template(...)`) |
 | a name that is one of another line's bars (`tune_1` beside `use theme ... as tune`), or whose bars another name is | bound already, at the second line |
 
 A name never used is a warning (its definition is not written).
