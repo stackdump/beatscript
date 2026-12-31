@@ -123,7 +123,7 @@ stores nothing (no cookies, no localStorage).
 <beatscript-radio genre="house" locks="tempo key"></beatscript-radio>
 ```
 
-With no `station` it plays the techno radio. The station can be its text (an attribute, or a child
+With no `station` it plays the techno radio, on the latest generator the package has. The station can be its text (an attribute, or a child
 `<script type="text/beatscript">`), or its CID with the text in the child script (the text must be that station).
 
 | attribute | |

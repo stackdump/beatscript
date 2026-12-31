@@ -13,6 +13,7 @@
 //
 // Pure: no DOM, no clock, no network. A CID is whatever `cidOf(text)` the caller passes (the module's check, or the mock's).
 
+import { GENERATOR_VERSION } from './generator-version.js';
 import { CID_RE, MAX_LOAD_TEXT, cleanName } from './util.js';
 
 export const VERSION = 'stations/1';
@@ -47,15 +48,24 @@ export const MAX_N = 0xffffffff;
 export const PHRASES = 46;
 /** The genres that play no arp or harmony on the bar's grid: their rondo and cross bindings say part=melody. */
 export const SPARSE_GENRES = ['ambient', 'bossa', 'jazz', 'lofi'];
+/** From this generator on a rondo's episodes are the melody in every genre (djlive station.rs MELODY_EPISODES). */
+export const MELODY_EPISODES = 8;
 /** How many tracks the page asks for at once: now playing and up next. */
 export const WINDOW = 2;
 
+/**
+ * The generator every station the radio starts is made with: the latest, `gen@8` (generator-version.js). It is written into the
+ * station's text, so the station stays the same one when a later version comes; a station that says its own version keeps it.
+ */
+export const LATEST_GENERATOR = `gen@${GENERATOR_VERSION}`;
+
+/** The station the radio opens on (/radio, <beatscript-radio>, an embed): what plays when nothing else was asked for. */
 export const DEFAULT_STATION = `#! name: techno radio
 #! license: CC0-1.0
 tempo 128
 key am
 station {
-  from gen@2 techno seed=42
+  from ${LATEST_GENERATOR} techno seed=42
   next seed=~
   forms seeded passacaglia rondo fugue
 }
@@ -178,7 +188,7 @@ function codeOf(raw) {
 /** A generator call's words (`gen@2 techno seed=42 length=long`) -> {generator, genre, seed, length} or {error}. */
 export function parseGenCall(words) {
   const [g, genre, ...args] = words;
-  if (!g || !/^gen@\d+$/.test(g)) return { error: `a station's \`from\` is a generator call, \`gen@2 GENRE seed=N\`: found \`${g || 'nothing'}\`` };
+  if (!g || !/^gen@\d+$/.test(g)) return { error: `a station's \`from\` is a generator call, \`${LATEST_GENERATOR} GENRE seed=N\`: found \`${g || 'nothing'}\`` };
   if (!genre || !GENRE_RE.test(genre)) return { error: `\`${g}\` wants a genre (\`${g} techno seed=42\`)` };
   const out = { generator: g, genre, seed: null, length: null };
   for (const a of args) {
@@ -278,14 +288,14 @@ export function parseStation(text) {
   });
   if (block === 1) err(blockLine, 1, 'the `station {` block is never closed: add a `}`');
   if (!block) err(1, 1, 'a station program has a `station { }` block');
-  else if (!from && block === 2 && !errors.length) err(blockLine, 1, 'a station needs a `from` line: `from gen@2 techno seed=42`');
+  else if (!from && block === 2 && !errors.length) err(blockLine, 1, `a station needs a \`from\` line: \`from ${LATEST_GENERATOR} techno seed=42\``);
   if (errors.length) return { ok: false, errors, header };
   const knobs = { genre: from.genre, seed: from.seed, step: step || '+1', forms: forms || ['seeded'], tempo, key, length: from.length || 'standard' };
   return { ok: true, errors, header, generator: from.generator, knobs, said: { tempo: tempo != null, key: key != null, length: from.length != null } };
 }
 
 /** The canonical station program for `knobs` (tempo/key written only when not null), after the `#!` header lines. */
-export function stationText(knobs, { generator = 'gen@2', header = [] } = {}) {
+export function stationText(knobs, { generator = LATEST_GENERATOR, header = [] } = {}) {
   const k = knobs;
   const lines = [...header];
   if (k.tempo != null) lines.push(`tempo ${k.tempo}`);
@@ -424,7 +434,7 @@ export function formCall(form, { generator, genre, length }, t, s, phrase) {
     case 'seeded': return g(s);
     case 'passacaglia': return `template(passacaglia, ${phrase}, ground=${g(t)}, upper=${g(s)})`;
     case 'canon': return `template(canon, ${phrase}, subject=${g(s)}, ground=${g(t)})`;
-    case 'rondo': return `template(rondo, ${phrase}, refrain=${g(t)}, episodes=${g(s, sparse(genre) ? 'part=melody' : 'part=arp')})`;
+    case 'rondo': return `template(rondo, ${phrase}, refrain=${g(t)}, episodes=${g(s, sparse(genre) || Number(/\d+/.exec(generator)?.[0]) >= MELODY_EPISODES ? 'part=melody' : 'part=arp')})`;
     case 'fugue': return `template(fugue, ${phrase}, subject=${g(t)}, counter=${g(s)})`;
     case 'theme-and-variations': return `template(theme-and-variations, ${phrase}, theme=${g(t)})`;
     case 'cross': return `template(cross, ${phrase}, a=${g(t, melody)}, b=${g(s, melody)})`;

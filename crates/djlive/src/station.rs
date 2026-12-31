@@ -43,6 +43,10 @@ pub const FORMS: [&str; 7] = ["seeded", "passacaglia", "canon", "rondo", "fugue"
 /// The genres whose seeds play no harmony and no arp on the bar's grid: a cross binds their melodies, a rondo's episodes
 /// are their melody.
 pub const SPARSE: [&str; 4] = ["ambient", "bossa", "jazz", "lofi"];
+/// From this generator on, a rondo's episodes are the melody in every genre: the generators since 5 write an arp only in some
+/// genres, and an episode of a part its seed does not play is an error. Stations of the earlier ones keep `part=arp`, so none
+/// of their tracks moves.
+pub const MELODY_EPISODES: u32 = 8;
 /// The knobs of a station, in the order the answer gives them.
 pub const KNOBS: [&str; 7] = ["genre", "seed", "step", "forms", "tempo", "key", "length"];
 /// How far a `seed=~` walk is worked out (each step is a CID).
@@ -338,7 +342,7 @@ impl Station {
             "seeded" => return (fresh, form, None, s, t),
             "passacaglia" => format!("ground={theme}, upper={fresh}"),
             "canon" => format!("subject={fresh}, ground={theme}"),
-            "rondo" => format!("refrain={theme}, episodes={fresh} part={}", if self.sparse() { "melody" } else { "arp" }),
+            "rondo" => format!("refrain={theme}, episodes={fresh} part={}", if self.sparse() || self.version >= MELODY_EPISODES { "melody" } else { "arp" }),
             "fugue" => format!("subject={theme}, counter={fresh}"),
             "theme-and-variations" => format!("theme={theme}"),
             _ => format!("a={theme}{melody}, b={fresh}{melody}"),

@@ -20,6 +20,13 @@
   open), acid's 303 is an octave lower and its hats and claps softer, trap's hats and clap are heard, and each track names its genre to the auto
   master. It is the default of **generate**; `gen@1` to `gen@7` are what they were, to the byte.
 
+### The radio always plays the latest generator (2026-12-30)
+- **`/radio`, `<beatscript-radio>` and an embed open on the newest generator**, now `gen@8`; they opened on `gen@2`, five versions behind. The
+  default station plays other tracks than it did. A new version is picked up from one constant, and a test fails when the radio lags.
+- The version is written into the station's text. A saved or shared station keeps its text, its CID and its tracks.
+- **A station's rondo plays in every genre again**: from generator 8 on its episodes are the melody. They asked for an arp, which the
+  generators since 5 do not write in ten genres (techno, house and acid among them), so that track did not compile.
+
 ### Acid on the radio (2026-12-30)
 - **The radio's genre picker offers acid, electro, deep house and italo disco**, and next genre goes to them. The page had its own list of the
   generator's genres, which stopped at the first 19; a test now holds it to the generator's. The landing's, the generator panel's and

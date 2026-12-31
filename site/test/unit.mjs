@@ -3396,7 +3396,10 @@ test('transport: the source is behind a gear (auto, engine, stream, render), not
     const p = sm.parseStation(sm.DEFAULT_STATION);
     assert.equal(p.ok, true, JSON.stringify(p.errors));
     assert.deepEqual(p.knobs, { genre: 'techno', seed: '42', step: '~', forms: ['seeded', 'passacaglia', 'rondo', 'fugue'], tempo: 128, key: 'am', length: 'standard' });
-    assert.equal(p.generator, 'gen@2');
+    assert.equal(p.generator, sm.LATEST_GENERATOR, 'the radio opens on the latest generator');
+    assert.match(sm.DEFAULT_STATION, /\n  from gen@\d+ techno seed=42\n/, 'and says which version it is');
+    assert.equal(sm.parseStation(sm.stationText({ ...p.knobs, genre: 'house' })).generator, sm.LATEST_GENERATOR, 'so does any station the page writes');
+    assert.equal(sm.parseStation(sm.stationText(p.knobs, { generator: 'gen@2' })).generator, 'gen@2', 'a station that names a version keeps it');
     assert.deepEqual(p.header, ['#! name: techno radio', '#! license: CC0-1.0']);
     const bare = sm.parseStation('station {\n  from gen@2 house seed=sunrise length=long\n}\n');
     assert.deepEqual(bare.knobs, { genre: 'house', seed: 'sunrise', step: '+1', forms: ['seeded'], tempo: null, key: null, length: 'long' }, 'step +1, forms seeded; tempo and key are the from call\'s own');
@@ -3541,7 +3544,7 @@ test('transport: the source is behind a gear (auto, engine, stream, render), not
     assert.equal(state.next.form, 'seeded');
     assert.equal(state.next.parent, state.now.cid, 'a track names the one before it');
     assert.deepEqual([state.segue.from, state.segue.to, state.segue.form], [7, 8, 'cross']);
-    assert.match(state.segue.text, /arrange from template\(cross, @\w+, a=gen@2 techno seed=\d+, b=gen@2 techno seed=\d+\)/);
+    assert.match(state.segue.text, /arrange from template\(cross, @\w+, a=gen@(\d+) techno seed=\d+, b=gen@\1 techno seed=\d+\)/);
     assert.match(state.segue.phrase, /^@/);
     // an error answer leaves the station as it was, and says why at the line
     const bad = sm.applyAnswer(state, mockStation({ station: 'station {\n  from gen@2 techno seed=1 bpm=90\n}\n' }));
