@@ -1,5 +1,5 @@
 // The acid box: a face for one BeatScript program (acid.beatscript, beside this file). Everything heard is that program, and
-// everything the hand does is an edit of a number in it: the two dials are `knob cutoff` and `knob res`, a tap of the red button is
+// everything the hand does is an edit of a number in it: the two dials are `knob cutoff` and `knob res`, a tap of the tongue is
 // `knob song`, a hold is `knob keep`, and the laps count `knob lap` by themselves (`next lap=+1`). There is no other state, so "Open
 // this in BeatScript" is the text as it is now, in a link that carries it.
 //
@@ -95,7 +95,7 @@ function say() {
   document.body.classList.toggle('held', knob('keep') > 0);
   link();
   const m = $('msg');
-  if (!live) { m.textContent = 'Press the red button.'; return; }
+  if (!live) { m.textContent = 'Press the tongue.'; return; }
   m.textContent = '';
   m.append(knob('keep') > 0 ? 'Keeping this one. Hold again to let it wander.' : 'Press for a new one. Hold to keep this one.', document.createElement('br'));
   const c = document.createElement('code');
@@ -126,6 +126,7 @@ async function power(on) {
       const r = JSON.parse(run.eval(text));
       if (!r.ok) throw new Error('the program does not read');
       live = true;
+      flick();
       timer = setInterval(tick, 25);
       tick();
       idle(true);
@@ -140,6 +141,7 @@ async function power(on) {
       idle(false);
       setTimeout(() => { if (!live) ctx.suspend(); }, 900);
       for (const l of leds) l.setAttribute('class', 'led');
+      glow = 0; $('glow').style.opacity = '';
     }
     document.body.classList.toggle('live', live);
     $('sw').setAttribute('aria-checked', live);
@@ -150,7 +152,7 @@ async function power(on) {
 }
 
 /** The song that comes after this one: the same lap of the form, on the next bar line, with no gap. */
-const another = () => { turn({ song: fresh(), keep: 0 }); say(); };
+const another = () => { flick(); turn({ song: fresh(), keep: 0 }); say(); };
 /** Keep the four bars that play, or let the line go on. */
 function keep() {
   const bar = status && status.song_bar ? status.song_bar - 1 : 0;
@@ -159,6 +161,12 @@ function keep() {
 }
 
 // ---- the face
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+// until the first press ever the tongue wiggles now and then
+let invite = setInterval(() => { if (!calm.matches && !document.hidden) $('lick').animate([0, 5, -5, 3, -2, 0].map((d) => ({ transform: `rotate(${d}deg)`, easing: 'ease-in-out' })), 1000); }, 3000);
+function used() { if (!invite) return; clearInterval(invite); invite = 0; try { localStorage.setItem('acid-used', 1); } catch { /* a private window */ } }
+try { if (localStorage.getItem('acid-used')) used(); } catch { /* a private window */ }
+function flick() { used(); if (!calm.matches) $('lick').animate([{ transform: 'none' }, { transform: 'translateY(26px) scaleX(.93)', offset: 0.35, easing: 'ease-in-out' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); }
 const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
 const leds = [];
 for (let i = 0; i < 16; i++) {
@@ -191,8 +199,7 @@ for (const [id, d] of Object.entries(dials)) {
     if (by) { e.preventDefault(); set(val + by); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); set(e.key === 'End' ? 1 : 0); }
   };
 }
-const calm = matchMedia('(prefers-reduced-motion:reduce)');
-let bump = 0, lastStep = -1;
+let bump = 0, glow = 0, lastStep = -1;
 function draw() {
   raf = 0;
   if (!live) return;
@@ -211,9 +218,11 @@ function draw() {
   }
   bump *= 0.84;
   $('box').style.transform = calm.matches ? '' : `translateY(${(bump * 5).toFixed(2)}px)`;
+  glow += (bump - glow) * 0.3;
+  $('glow').style.opacity = calm.matches ? '' : (0.7 + glow * 0.45).toFixed(3);
   raf = requestAnimationFrame(draw);
 }
-// the red button: a tap is another song, a hold keeps the phrase
+// the tongue: a tap is another song, a hold keeps the phrase
 const B = $('btn');
 let holdTimer = 0, did = false, bp = null;
 const down = () => { B.classList.add('down'); did = false; clearTimeout(holdTimer); if (live) holdTimer = setTimeout(() => { did = true; keep(); }, 450); };

@@ -120,7 +120,7 @@ its own; another plays its open hat there and `check` warns. A `let open` or `le
 
 ## The face
 
-`examples/boxes/acid/` is a page for this program: two dials, a red button and sixteen lights, on the editor's own engine. It holds no
+`examples/boxes/acid/` is a page for this program: two dials, a tongue to press and sixteen lights, on the editor's own engine. It holds no
 state but the program's text. The dials edit `cutoff` and `res`, a tap edits `song`, a hold edits `keep`, and "Open this in BeatScript"
 is a link that carries the text. `node examples/boxes/acid/build.mjs WASM_DIR OUT_DIR` writes it as a folder that plays with no internet
 once it has been opened.
