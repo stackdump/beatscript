@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+### The owl is the whole radio (2026-12-31)
+- **`/radio` and `/boxes/radio/` show the owl and nothing else.** The player that was under it, with its playlist, tuner and code drawer, is
+  gone. Every old link works, with the station, the position and the queue it names.
+- **Changing the genre is two taps.** The sign on the owl's chest opens every genre as a button. The choice shows at once and comes in on a
+  bar line, over the bridge, with no silence; the left eye still turns through them. The list is the engine's own (`beatscript_genres`), so a
+  genre the generator gains appears by itself.
+- **The EQ is on the owl's right wing**, which glows while it is not flat. It is the same EQ, with the same saved setting.
+- **The ? panel** has "Open in BeatScript" for what plays, a link to the station to copy, and what is queued. Adding to the queue and moving
+  or removing single items is MCP's `queue` tool's; the seed, step, forms, key and length are in the station's text.
+- The radio's cards say "the wise one: knows every genre".
+
 ### Two small fixes to the music boxes (2026-12-31)
 - **Tropical's card reads at phone size**: its words stand lower, so the small line is on the dark water and not on the sunset.
 - Acid's power switch no longer slides for people who ask for reduced motion.

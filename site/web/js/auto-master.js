@@ -1,5 +1,5 @@
 // The listener's switch for the auto master (docs/beatscript/auto-master.md): one setting for the site (the editor's sound
-// settings, the radio, an embed), on by default, kept in this browser. The program does not change: a live engine plays on
+// settings, which the radio follows; an embed has its own), on by default, kept in this browser. The program does not change: a live engine plays on
 // without the stage at once (engine.js `autoMaster`), and a render made without it is a render of its own (api.js `renderUrl`).
 
 import { prefGet, prefSet } from './prefs.js';

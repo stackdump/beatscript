@@ -3705,6 +3705,13 @@ test('real wasm: the built module has every feature the page looks for', { skip:
   for (const old of OLD_EXPORTS) assert.equal(realMod[old], undefined, `the module itself has no ${old} (the shim has)`);
 });
 
+test('real wasm: the genres the engine names are the ones the page falls back to, each with a name to show', { skip: !realWasm }, async () => {
+  const sm = await J('station-model.js');
+  const g = makeFacade(realMod).genres(8);
+  assert.deepEqual(g, sm.SEEDED_GENRES);
+  for (const x of g) assert.match(sm.genreLabel(x), /^[A-Z]/);
+});
+
 test('the build host must test the real module: BEATSCRIPT_REQUIRE_WASM=1 and no site/web/wasm/beatscript.js is a failure, not a skip', () => {
   if (process.env.BEATSCRIPT_REQUIRE_WASM === '1') assert.ok(realWasm, 'BEATSCRIPT_REQUIRE_WASM=1 but site/web/wasm/beatscript.js is not built: scripts/build-web-wasm.sh site/web/wasm');
   // a build from before the rename (btw.js + btw_bg.wasm, no beatscript.js) is a stale directory, not a reason to fall back to the mock

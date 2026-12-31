@@ -323,7 +323,7 @@ Changes the "up next" queue on one browser tab at https://beatscript.app (the sa
 action is one of: add (items: up to 20 per call, 50 in the queue), remove (item: an item id from `queue_list`, or a CID), move (item and to: reorder; to is the index in `up_next`, 0 plays next), clear, skip (play the next item now, or with item that item). Each answers the queue as it then is, as `queue_list` does. Reading it is
 `queue_list`: until 2026-12-26 that was an action list here, which now answers an error naming the tool.
 
-The radio page (https://beatscript.app/radio) shows its queue as a playlist with each row's render status, and the person there can add, remove, reorder and play rows too.
+The radio page (https://beatscript.app/radio) plays its queue before the station goes on, and lists it in its ? panel, where the person can clear it.
 
 Items must already be programs: `{cid}` of a stored program (render and share store theirs for an account with a confirmed email address) or an example's CID, `{example}` by name from `list_examples`, or `{url}` a share link (verified exactly as load verifies it; a CID-only link must name a stored program). Optional per item: bars (1-1024) or minutes (0.1-120) to play, title.
 

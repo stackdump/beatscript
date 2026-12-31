@@ -7,7 +7,7 @@ speaker, or the highs up for a car.
 the knobs anywhere.
 
 - **In the editor** they are in the sound settings (the gear), under the auto master. The player a new visitor sees has the same gear.
-- **On the radio** they are behind the `eq` key, which is lit while the EQ is on.
+- **On the radio** they are behind the owl's right wing, marked `eq`, which glows while the EQ is on.
 - **In the Android app** they are in the menu, under Sound.
 
 Each goes 9 dB up or down. Reset puts all three at 0. The setting is kept on the device: one for the site in this browser, one for the
