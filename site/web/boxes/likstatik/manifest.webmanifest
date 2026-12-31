@@ -1,0 +1,18 @@
+{
+  "id": "/boxes/likstatik/",
+  "name": "Likstatik forever",
+  "short_name": "Likstatik",
+  "description": "An old TV with a face that plays endless mixes, made on your device.",
+  "lang": "en",
+  "start_url": "/boxes/likstatik/",
+  "scope": "/boxes/likstatik/",
+  "display": "standalone",
+  "background_color": "#120e16",
+  "theme_color": "#120e16",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    { "src": "/boxes/likstatik/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/boxes/likstatik/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/boxes/likstatik/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

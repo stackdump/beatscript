@@ -50,6 +50,11 @@ const CARDS = {
     css: 'body{display:block;padding:0;height:630px;overflow:hidden}.walk{height:112px}#box#box{position:absolute;right:20px;top:18px;width:676px}#say{position:absolute;left:62px;top:122px;color:#f6ead2;font-size:132px}#say b{color:#f3a06d;font-size:80px;letter-spacing:-.01em}#say small{color:#f6ead2;font-size:35px;margin-top:30px}',
     js: `${live('n,,n,,,n,,n,,,on,,n,,,n')}${say('BOSSA<br><b>FOREVER</b><small>endless bossa nova,<br>made on your device</small>')}`,
   },
+  likstatik: {
+    css: 'body{display:block;padding:0;height:630px;overflow:hidden}#box#box{position:absolute;right:16px;top:8px;width:604px;max-width:none}#say{position:absolute;left:58px;top:148px;color:#ece7dc;font-size:104px}#say b{color:#ff4b3e}#say small{color:#ece7dc;font-size:35px;margin-top:30px}',
+    // the page stops drawing: the picture is one still frame of the bars
+    js: `cancelAnimationFrame(raf);draw=()=>{};document.querySelectorAll('.tip').forEach((t)=>t.classList.add('on'));TV.cells.forEach((c,i)=>blocks[i].setAttribute('fill',TV.cell(c,8,'bars',.8)||'none'));document.getElementById('ch').textContent='CH 03';${live('n,,n,n,,,n,n,on,,n,n,n,,n,')}${say('likstatik<br><b>forever</b><small>endless acid television,<br>made on your device</small>')}`,
+  },
   radio: {
     css: 'body>*:not(#card){position:fixed!important;left:-9999px!important}#card{position:fixed;inset:0;color:#f6e6cf;background:radial-gradient(circle at 8% 14%,#fff9 0 2px,#0000 3px),radial-gradient(circle at 30% 10%,#fff7 0 1.5px,#0000 2.5px),radial-gradient(circle at 38% 78%,#fff6 0 1.5px,#0000 2.5px),radial-gradient(circle at 5% 84%,#fff7 0 2px,#0000 3px),radial-gradient(circle at 96% 60%,#fff7 0 2px,#0000 3px),radial-gradient(circle at 45% 34%,#fff5 0 1.5px,#0000 2.5px),linear-gradient(#141230,#2c2350 78%,#3b2a52)}#card #box{position:absolute;right:8px;top:62px;width:752px;max-width:none}#say{position:absolute;left:62px;top:156px;color:#ffd58a;font-size:124px}#say small{color:#f6e6cf;font-size:44px;margin-top:30px}',
     // a copy, which the page's own script does not keep up to date
@@ -59,7 +64,7 @@ const CARDS = {
   },
 };
 const SHELF = {
-  css: 'body{padding:0;height:630px;overflow:hidden}footer{display:none}header{padding:18px 0 0}h1{font-family:"Noto Sans",system-ui,sans-serif;font-size:70px;font-weight:800;letter-spacing:-.025em;margin:0}header p{font-family:"Noto Sans",system-ui,sans-serif;font-size:26px;font-weight:600}main{position:absolute;left:0;right:0;bottom:0}#shelf#shelf#shelf{--cols:3;--max:318px;--gap:34px;margin:0;padding:0 20px}#shelf li{padding:20px 0 46px}',
+  css: 'body{padding:0;height:630px;overflow:hidden}footer{display:none}header{padding:18px 0 0}h1{font-family:"Noto Sans",system-ui,sans-serif;font-size:70px;font-weight:800;letter-spacing:-.025em;margin:0}header p{font-family:"Noto Sans",system-ui,sans-serif;font-size:26px;font-weight:600}main{position:absolute;left:0;right:0;bottom:0}#shelf#shelf#shelf{--cols:4;--max:262px;--gap:26px;margin:0;padding:0 20px}#shelf li{padding:20px 0 46px}',
   colours: 256,
 };
 

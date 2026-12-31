@@ -3,7 +3,7 @@
 //   node site/test/boxes-embed.mjs [part ...] [--base <url>] [--only desk|phone] [--shots <dir>]
 //
 // Parts, each a Chrome of its own (default: all, one after another; they share nothing, so they can also be run side by side):
-// acid, tropical, deep, dnb, bossa, radio (the box in a frame), many and turns (several on a page), keys (no mouse, less motion), attrs (attributes
+// acid, tropical, deep, dnb, bossa, likstatik, radio (the box in a frame), many and turns (several on a page), keys (no mouse, less motion), attrs (attributes
 // changed), nonsense (values that are none), sizes, blocked (site data blocked), refuse (what may not be framed), copy-made and copy-radio
 // (the code in a box's panel, put on a page), docs (/boxes/embed/), cost.
 //
@@ -19,7 +19,7 @@ import { launch, sleep } from './cdp.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const opt = (k) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? null : process.argv[i + 1]; };
 const SHOTS = opt('shots'), ONLY = opt('only');
-const MADE = ['acid', 'tropical', 'deep', 'dnb', 'bossa'];
+const MADE = ['acid', 'tropical', 'deep', 'dnb', 'bossa', 'likstatik'];
 const KINDS = [['desk', [1280, 800]], ['phone', [390, 844]]].filter(([k]) => !ONLY || k === ONLY);
 
 let bad = 0;
@@ -128,7 +128,7 @@ function clean(page, name) {
 }
 
 // ---- one box ------------------------------------------------------------------------------------------------------------------------
-const GIVEN = { acid: { cutoff: 71, resonance: 22 }, tropical: { sun: 80, tide: 10, pace: 104, pluck: 33 }, deep: { depth: 20, haze: 77, pace: 123, swing: 15 }, dnb: { roll: 90, growl: 12, pace: 173, swing: 66 }, bossa: { breeze: 85, warmth: 30, pace: 141, spice: 64 } };
+const GIVEN = { acid: { cutoff: 71, resonance: 22 }, tropical: { sun: 80, tide: 10, pace: 104, pluck: 33 }, deep: { depth: 20, haze: 77, pace: 123, swing: 15 }, dnb: { roll: 90, growl: 12, pace: 173, swing: 66 }, bossa: { breeze: 85, warmth: 30, pace: 141, spice: 64 }, likstatik: { lick: 80, static: 15 } };
 const STATION = '#! name: far away\ntempo 124\nkey dm\nstation {\n  from gen@2 house seed=7\n  next seed=+1\n}\n';
 const esc = (s) => s.replace(/"/g, '&quot;').replace(/\n/g, '&#10;');
 const tag = (b, more = '') => `<beatscript-box name="${b}" ${b === 'radio' ? `station="${esc(STATION)}" n="4"` : `seed="k3x9q" ${Object.entries(GIVEN[b]).map(([k, v]) => `${k}="${v}"`).join(' ')}`} ${more}></beatscript-box>`;
@@ -158,7 +158,7 @@ async function one(b) {
       const p = await peak(f, b);
       check(`${name}: a ${phone ? 'tap' : 'press'} in the frame starts it, and it sounds (peak ${p.toFixed(3)})`, p > 0.01, p);
       if (b !== 'radio') {
-        check(`${name}: the song is the tag's, and the knobs stay`, (await f.eval('song.seed.toString(36)')) === 'k3x9q' && JSON.stringify(await knobs(f)) === JSON.stringify(GIVEN[b]), await knobs(f));
+        check(`${name}: the song is the tag's, and the knobs stay`, (await f.eval(`${b === 'likstatik' ? 'ep' : 'song'}.seed.toString(36)`)) === 'k3x9q' && JSON.stringify(await knobs(f)) === JSON.stringify(GIVEN[b]), await knobs(f));
         await page.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', ...await at(page, f, 0, '[data-knob]'), deltaX: 0, deltaY: 60 }); await sleep(150);
         check(`${name}: a wheel over a knob does not turn it`, JSON.stringify(await knobs(f)) === JSON.stringify(GIVEN[b]), await knobs(f));
         await f.eval("document.querySelector('[data-knob]').focus()"); await page.cdp('Page.bringToFront');
@@ -390,7 +390,7 @@ async function copy(b) {
       const [f] = await page.frames();
       if (b === 'radio') { await f.waitFor(`${R}.state.now`); check(`copy: ${b}: its ${k} is the same station and position`, (await f.eval(`${R}.state.text`)).includes('gen@2 house seed=7') && (await f.eval(`${R}.state.n`)) >= 4, await f.eval(`${R}.state.n`)); continue; }
       await press(page, f, 0, '#btn'); await f.waitFor('live');
-      check(`copy: ${b}: its ${k} is the same song and knobs`, (await f.eval('song.seed.toString(36)')) === 'k3x9q' && JSON.stringify(await knobs(f)) === JSON.stringify(got.knobs), [await knobs(f), got.knobs]);
+      check(`copy: ${b}: its ${k} is the same song and knobs`, (await f.eval(`${b === 'likstatik' ? 'ep' : 'song'}.seed.toString(36)`)) === 'k3x9q' && JSON.stringify(await knobs(f)) === JSON.stringify(got.knobs), [await knobs(f), got.knobs]);
     } finally { await page.close(); }
   }
   {
@@ -405,7 +405,7 @@ async function docs() {
     try {
       await page.resize(...size); await page.goto(`${BASE}/boxes/embed/`); await sleep(800);
       const r = await page.eval("({n:[...document.querySelectorAll('beatscript-box')].filter((e)=>e.shadowRoot&&e.shadowRoot.querySelector('iframe')).length,wide:document.documentElement.scrollWidth>innerWidth})");
-      check(`docs ${kind}: six live boxes, nothing wider than the page`, r.n === 6 && !r.wide, r);
+      check(`docs ${kind}: seven live boxes, nothing wider than the page`, r.n === 7 && !r.wide, r);
       await shot(page, `docs-${kind}`);
       const e = page.errors();
       check(`docs ${kind}: no console or policy error`, !e.length, e.slice(0, 3));
@@ -442,7 +442,7 @@ async function cost() {
   }
 }
 
-const PARTS = { acid: () => one('acid'), tropical: () => one('tropical'), deep: () => one('deep'), dnb: () => one('dnb'), bossa: () => one('bossa'), radio: () => one('radio'), many, turns, keys, attrs, nonsense, sizes, blocked, refuse, 'copy-made': () => copy('dnb'), 'copy-radio': () => copy('radio'), docs, cost };
+const PARTS = { acid: () => one('acid'), tropical: () => one('tropical'), deep: () => one('deep'), dnb: () => one('dnb'), bossa: () => one('bossa'), likstatik: () => one('likstatik'), radio: () => one('radio'), many, turns, keys, attrs, nonsense, sizes, blocked, refuse, 'copy-made': () => copy('dnb'), 'copy-radio': () => copy('radio'), docs, cost };
 const named = process.argv.slice(2).filter((a) => PARTS[a]);
 const unknown = process.argv.slice(2).find((a, i, l) => !PARTS[a] && !a.startsWith('--') && !(l[i - 1] || '').startsWith('--'));
 if (unknown) { console.error(`no part ${unknown}: ${Object.keys(PARTS).join(', ')}`); process.exit(2); }

@@ -2,7 +2,7 @@
 //
 //   node site/test/boxes-browser.mjs [part ...] [--base <url>] [--only desk|phone] [--shots <dir>]
 //
-// Parts, each a Chrome of its own (default: all): shelf, acid, tropical, deep, dnb, bossa, radio, genres (every way to change it, with no silence), eq (the radio's wing), links (old /radio links), offline.
+// Parts, each a Chrome of its own (default: all): shelf, acid, tropical, deep, dnb, bossa, likstatik, radio, genres (every way to change it, with no silence), eq (the radio's wing), links (old /radio links), offline.
 // --base tests a server that is already up (beatscript-serve on localhost: a service worker needs a secure context); without it
 // the parts share a mock-server.mjs, and offline has one of its own, which it stops. CHROME as in cdp.mjs; on a machine with no
 // sound card BEATSCRIPT_CHROME_ARGS="--disable-audio-output". What a box sounds like is not tested, only that it does sound.
@@ -16,7 +16,7 @@ const opt = (k) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? nu
 const BASE = opt('base');
 const SHOTS = opt('shots');
 const ONLY = opt('only');
-const MADE = ['acid', 'tropical', 'deep', 'dnb', 'bossa'];
+const MADE = ['acid', 'tropical', 'deep', 'dnb', 'bossa', 'likstatik'];
 const PARTS = ['shelf', ...MADE, 'radio', 'genres', 'eq', 'links', 'offline'];
 const named = process.argv.slice(2).filter((a) => PARTS.includes(a));
 const PHONE = [390, 844], DESK = [1280, 800];
@@ -47,7 +47,7 @@ const arrow = async (page, key, vk) => page.key(key, { code: key, vk });
 const shot = async (page, name) => { if (SHOTS) await page.shot(path.join(SHOTS, `${name}.png`)); };
 
 /** The help panel: the same checks on every box, while it plays. */
-async function help(page, name, playing, says = '/Knobs/.test(t)&&/hold to keep/.test(t)') {
+async function help(page, name, playing, says = '/Knobs/.test(t)&&/hold (to keep|for a new)/.test(t)') {
   const isOpen = () => page.eval("document.getElementById('panel').open");
   const focus = () => page.eval('document.activeElement && document.activeElement.id');
   check(`${name}: ? is a named button and the panel is shut`, await page.eval("(()=>{const h=document.getElementById('help');return h.tagName==='BUTTON'&&/^Help/.test(h.getAttribute('aria-label'))&&!document.getElementById('panel').open})()"));
@@ -105,15 +105,22 @@ async function aBox(base, b) {
       check(`${name}: the button starts it`, await page.eval("live&&ctx.state==='running'&&document.getElementById('sw').getAttribute('aria-checked')==='true'"));
       check(`${name}: and stops pulsing, with its next label`, (await pulse(page)) === 'none' && /^New /.test(await page.eval("document.getElementById('btn').getAttribute('aria-label')")));
       await page.eval(record('bus', 'ctx')); await sleep(2500);
-      const seed = await page.eval('song.seed');
+      const tv = b === 'likstatik', now = tv ? 'ep.seed+":"+B.seg.i' : 'song.seed'; // the TV's button goes to the next part of its episode
+      const seed = await page.eval(now);
       await press(page, '#btn'); await sleep(2500);
-      check(`${name}: a press while it plays is a new song`, (await page.eval('song.seed')) !== seed);
+      check(`${name}: a press while it plays is a new ${tv ? 'part' : 'song'}`, (await page.eval(now)) !== seed);
       const h = await holes(page);
       check(`${name}: it sounds, and the change of song is not silent (longest silence ${h.hole} s of ${h.secs} s)`, h.peak > 0.02 && h.hole < 0.6 && h.secs > 4, h);
-      await press(page, '#btn', 600);
-      check(`${name}: held, it stays, and says so`, (await page.eval('held')) && (await page.eval("document.getElementById('note').textContent")).length > 10);
-      await press(page, '#btn', 600);
-      check(`${name}: held again, it goes on`, !(await page.eval('held')));
+      if (tv) {
+        const e = await page.eval('ep.seed');
+        await press(page, '#btn', 800);
+        check(`${name}: held, it is a new episode, and says so`, (await page.eval('ep.seed')) !== e && /^Episode/.test(await page.eval("document.getElementById('note').textContent")) && (await page.eval('live')));
+      } else {
+        await press(page, '#btn', 600);
+        check(`${name}: held, it stays, and says so`, (await page.eval('held')) && (await page.eval("document.getElementById('note').textContent")).length > 10);
+        await press(page, '#btn', 600);
+        check(`${name}: held again, it goes on`, !(await page.eval('held')));
+      }
       const moved = await page.eval("[...document.querySelectorAll('.k')].map((k)=>k.id)");
       for (const id of moved) {
         const v0 = await page.eval(`+document.getElementById('${id}').getAttribute('aria-valuenow')`);
@@ -156,9 +163,9 @@ async function shelf(base) {
   for (const [kind, size] of KINDS) {
     const name = `shelf ${kind}`, page = await open(`${base}/boxes`, size);
     try {
-      await page.waitFor("document.querySelectorAll('#shelf .has-pic').length===6"); await sleep(500);
+      await page.waitFor("document.querySelectorAll('#shelf .has-pic').length===7"); await sleep(500);
       check(`${name}: /boxes goes to /boxes/`, (await page.eval('location.pathname')) === '/boxes/');
-      check(`${name}: six boxes, in order, each a link with its picture`, (await page.eval("[...document.querySelectorAll('#shelf a')].map((a)=>a.getAttribute('href')).join()")) === '/boxes/radio/,/boxes/acid/,/boxes/tropical/,/boxes/deep/,/boxes/dnb/,/boxes/bossa/');
+      check(`${name}: seven boxes, in order, each a link with its picture`, (await page.eval("[...document.querySelectorAll('#shelf a')].map((a)=>a.getAttribute('href')).join()")) === '/boxes/radio/,/boxes/acid/,/boxes/tropical/,/boxes/deep/,/boxes/dnb/,/boxes/bossa/,/boxes/likstatik/');
       check(`${name}: nothing wider than the page`, await page.eval('document.documentElement.scrollWidth<=innerWidth+1'));
       await shot(page, name.replace(' ', '-'));
       const strays = page.asked.filter((u) => !u.startsWith(`${base}/boxes`));
@@ -356,11 +363,11 @@ async function offline(base, server) {
     const keys = await page.eval('caches.keys()', true);
     check('offline: one cache each', ['shelf', ...MADE, 'radio'].every((b) => keys.filter((k) => k.startsWith(`box-${b}-`)).length === 1), keys);
     const scopes = await page.eval('navigator.serviceWorker.getRegistrations().then((l)=>l.map((r)=>new URL(r.scope).pathname).sort())', true);
-    check('offline: one worker for each scope, and the site’s own', scopes.join() === ['/', '/boxes/', ...['acid', 'bossa', 'deep', 'dnb', 'radio', 'tropical'].map((b) => `/boxes/${b}/`)].join(), scopes);
+    check('offline: one worker for each scope, and the site’s own', scopes.join() === ['/', '/boxes/', ...['acid', 'bossa', 'deep', 'dnb', 'likstatik', 'radio', 'tropical'].map((b) => `/boxes/${b}/`)].join(), scopes);
     if (!server) return;
     server.kill(); await sleep(300);
     await page.goto(`${base}/boxes/`); await sleep(800);
-    check('offline: the shelf stands, with its six pictures', (await page.eval("document.querySelectorAll('#shelf .has-pic').length")) === 6);
+    check('offline: the shelf stands, with its seven pictures', (await page.eval("document.querySelectorAll('#shelf .has-pic').length")) === 7);
     for (const b of MADE) {
       await page.goto(`${base}/boxes/${b}/`); await sleep(500);
       await press(page, '#btn'); await sleep(200); await page.eval(record('bus', 'ctx')); await sleep(1800);

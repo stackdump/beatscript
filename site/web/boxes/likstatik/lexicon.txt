@@ -1,0 +1,221 @@
+# How words sound, in BeatScript's phoneme set (https://beatscript.app/docs/): vowels aa ae uh aw eh er ii ee uu oo ay ie oy ow oh,
+# consonants p b t d k g f v s z sh zh th dh h m n ng l r w y ch j. "!" after a vowel: that syllable is stressed.
+# Written by hand for this box.
+a uh
+act ae! k t
+again uh g eh! n
+all aw! l
+alone uh l oh! n
+am ae m
+an ae n
+and ae n d
+antenna ae n t eh! n uh
+antennas ae n t eh! n uh z
+are aa r
+asleep uh s l ee! p
+at ae t
+awake uh w ay! k
+back b ae! k
+basement b ay! s m uh n t
+bass b ay! s
+battery b ae! t er ee
+borrowed b aa! r oh d
+breathe b r ee! dh
+built b ii! l t
+but b uh t
+by b ie
+can k ae n
+caution k aw! sh uh n
+change ch ay! n j
+channel ch ae! n uh l
+circuit s er! k uh t
+city s ii! t ee
+clock k l aa! k
+closer k l oh! s er
+cold k oh! l d
+coming k uh! m ii ng
+cooking k uu! k ii ng
+crooked k r uu! k uh d
+dial d ie! uh l
+did d ii d
+do d oo
+dog d aw! g
+doing d oo! ii ng
+doors d aw! r z
+down d ow! n
+dream d r ee! m
+ear ee! r
+eight ay! t
+electric ii l eh! k t r ii k
+elevator eh! l uh v ay t er
+enjoy eh n j oy!
+episode eh! p uh s oh d
+every eh! v r ee
+everybody eh! v r ee b aa d ee
+eye ie!
+feed f ee! d
+fish f ii! sh
+five f ie! v
+floor f l aw! r
+for f aw r
+found f ow! n d
+four f aw! r
+gets g eh! t s
+glass g l ae! s
+go g oh!
+good g uu! d
+grey g r ay!
+hand h ae! n d
+handle h ae! n d uh l
+hands h ae! n d z
+has h ae z
+he h ee
+hear h ee! r
+heart h aa! r t
+hello h eh l oh!
+here h ee! r
+high h ie!
+hold h oh! l d
+hour ow! er
+hum h uh! m
+humans h y oo! m uh n z
+i ie
+idea ie d ee! uh
+in ii n
+is ii z
+it ii t
+its ii t s
+itself ii t s eh! l f
+keep k ee! p
+kick k ii! k
+know n oh!
+knows n oh! z
+late l ay! t
+later l ay! t er
+learned l er! n d
+left l eh! f t
+let l eh! t
+lick l ii! k
+likstatik l ii! k s t ae! t ii k
+line l ie! n
+listening l ii! s uh n ii ng
+long l aw! ng
+looking l uu! k ii ng
+louder l ow! d er
+low l oh!
+machine m uh sh ee! n
+made m ay! d
+magnetic m ae g n eh! t ii k
+maps m ae! p s
+me m ee
+meanwhile m ee! n w ie l
+midnight m ii! d n ie t
+moon m oo! n
+more m aw! r
+mouth m ow! th
+move m oo! v
+moving m oo! v ii ng
+my m ie
+neighbor n ay! b er
+never n eh! v er
+new n oo!
+news n oo! z
+next n eh! k s t
+night n ie! t
+nine n ie! n
+no n oh!
+nobody n oh! b aa d ee
+normal n aw! r m uh l
+not n aa! t
+nothing n uh! th ii ng
+now n ow!
+number n uh! m b er
+of uh v
+off aw! f
+oh oh!
+on aa! n
+one w uh! n
+only oh! n l ee
+out ow! t
+own oh! n
+patient p ay! sh uh n t
+picture p ii! k ch er
+played p l ay! d
+please p l ee! z
+press p r eh! s
+pressed p r eh! s t
+put p uu! t
+real r ee! l
+remote r ii m oh! t
+repeat r ii p ee! t
+return r ii t er! n
+robots r oh! b aa t s
+room r oo! m
+running r uh! n ii ng
+same s ay! m
+sampled s ae! m p uh l d
+screen s k r ee! n
+second s eh! k uh n d
+seven s eh! v uh n
+shelf sh eh! l f
+shift sh ii! f t
+signal s ii! g n uh l
+silent s ie! l uh n t
+sing s ii! ng
+sit s ii! t
+six s ii! k s
+sleep s l ee! p
+slow s l oh!
+slower s l oh! er
+snow s n oh!
+speaker s p ee! k er
+sports s p aw! r t s
+square s k w eh! r
+stand s t ae! n d
+standby s t ae! n d b ie
+started s t aa! r t uh d
+static s t ae! t ii k
+still s t ii! l
+stop s t aa! p
+stunts s t uh! n t s
+switch s w ii! ch
+television t eh! l uh v ii zh uh n
+test t eh! s t
+testing t eh! s t ii ng
+than dh ae n
+that dh ae t
+the dh uh
+this dh ii s
+three th r ee!
+time t ie! m
+to t uh
+tone t oh! n
+transmitter t r ae n z m ii! t er
+try t r ie!
+tuesday t oo! z d ay
+turn t er! n
+two t oo!
+up uh! p
+upside uh! p s ie d
+voltage v oh! l t uh j
+volume v aa! l y oo m
+wait w ay! t
+waited w ay! t uh d
+warning w aw! r n ii ng
+was w uh z
+watching w aa! ch ii ng
+weather w eh! dh er
+well w eh! l
+were w er
+while w ie l
+who h oo!
+will w ii l
+window w ii! n d oh
+wire w ie! er
+with w ii th
+worse w er! s
+written r ii! t uh n
+wrong r aw! ng
+you y oo
+your y aw r
+zero z ee! r oh
