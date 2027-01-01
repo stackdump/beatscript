@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [render, render-more, api, serve, language]
+        part: [render, render-more, api, serve, serve-routes, language]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

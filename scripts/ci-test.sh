@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ci-test.sh: the Rust tests, in parts that CI runs side by side (.github/workflows/ci.yml, job `test`).
 #
-#   scripts/ci-test.sh PART [ARGS...]   one part: render, render-more, api, serve, language (ARGS go to cargo test: --no-run)
+#   scripts/ci-test.sh PART [ARGS...]   one part: render, render-more, api, serve, serve-routes, language (ARGS go to cargo test: --no-run)
 #   scripts/ci-test.sh all              every part, one after another: the same tests as CI
 #   scripts/ci-test.sh --list           each part's cargo arguments
 #
@@ -15,6 +15,9 @@ OUTSIDE="djhost beatscript-speech"
 # djhost            the booth's host: its tests want audio and MIDI devices. CI checks that it builds with its optional features.
 # beatscript-speech the speech runtime, off in every default build: its test needs the model (scripts/fetch-phonon.sh)
 
+# `api` names the `wheel` feature: beatscript-cli and -serve turn it on, so in one build of everything beatscript-api was tested with
+# it, and alone it would not be (three tests are only there with it).
+
 RENDER="every_feature_is_heard export render_moves"
 
 members() { sed -n 's/^  "crates\/\(.*\)",$/\1/p' Cargo.toml; }
@@ -27,8 +30,9 @@ args() {
         t=$(basename "$f" .rs)
         case " $RENDER " in *" $t "*) ;; *) printf -- ' --test %s' "$t" ;; esac
       done; echo ;;
-    api) echo "-p beatscript-api -p beatscript-round" ;;
-    serve) echo "-p beatscript-serve" ;;
+    api) echo "-p beatscript-api -p beatscript-round --features beatscript-api/wheel" ;;
+    serve) echo "-p beatscript-serve --lib --bins --examples" ;;
+    serve-routes) echo "-p beatscript-serve --test *" ;;
     language)
       for m in $(members); do
         case " beatscript-cli beatscript-api beatscript-round beatscript-serve $OUTSIDE " in *" $m "*) ;; *) printf -- '-p %s ' "$m" ;; esac
@@ -36,13 +40,14 @@ args() {
     *) echo "ci-test: no part $1" >&2; return 2 ;;
   esac
 }
-PARTS="render render-more api serve language"
+PARTS="render render-more api serve serve-routes language"
 
 part() {
   local p=$1 a
   shift
-  a=$(args "$p")
+  a=$(args "$p") || return 2
   echo "ci-test: $p: cargo test --locked $a $*"
+  set -f # `--test *` is for cargo
   # shellcheck disable=SC2086
   cargo test --locked $a "$@"
 }
