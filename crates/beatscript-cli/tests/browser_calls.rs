@@ -246,6 +246,7 @@ fn the_render_reads_every_call_as_the_page_does() {
     let calls = corpus();
     assert!(calls.len() > 80, "the corpus: {}", calls.len());
     let Some(js) = node_map(&calls) else {
+        assert!(std::env::var_os("CI").is_none(), "no node on this runner: engine-calls.js would pass without being compared");
         eprintln!("SKIP: no node (NODE=, or on PATH): engine-calls.js not compared");
         return;
     };

@@ -660,7 +660,7 @@ fn the_flac_stream_decodes_with_another_decoder() {
 /// `HEOS_FLAC_DUMP=path cargo test -p djhost --test heos_mock -- --ignored` writes the stream
 /// for `flac -t` / ffprobe.
 #[test]
-#[ignore]
+#[ignore = "writes a FLAC file for an outside decoder to check: HEOS_FLAC_DUMP=<path>"]
 fn dump_flac() {
     if let Ok(p) = std::env::var("HEOS_FLAC_DUMP") {
         std::fs::write(p, flac_bytes(48_000).0).unwrap();

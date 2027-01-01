@@ -1341,7 +1341,7 @@ mod sweep {
     }
 
     #[test]
-    #[ignore]
+    #[ignore = "prints measurements to read, asserts nothing"]
     fn sweep() {
         println!("\n== Drop by itself (interval s): 6 s each, onsets and level");
         for id in ["drop-chimes", "marble-run", "spring-bass"] {

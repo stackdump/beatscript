@@ -97,7 +97,9 @@ fn the_file_has_no_address_and_no_token_and_nothing_a_plain_hash_would_give() {
     let l = a.ask(A, "ip", ADA).unwrap().unwrap();
     let check = |s: &str| {
         let low = s.to_lowercase();
-        for no in ["ada", "tester", "example.org", &hex::encode(Sha256::digest(ADA)), &hex::encode(Sha256::digest(ADA.to_lowercase())), &l.token().to_lowercase(), K1, M] {
+        // each needle is too long, or has a character ('.', '@') that hex and base64url do not, to turn up by chance in the
+        // file's random nonces, MACs and digests: a bare "ada" did, in the hex of a token's digest (CI run 52902419810)
+        for no in ["ada.", "tester", "@mail", "example.org", &hex::encode(Sha256::digest(ADA)), &hex::encode(Sha256::digest(ADA.to_lowercase())), &l.token().to_lowercase(), K1, M] {
             assert!(!low.contains(no), "{no} is in {s}");
         }
     };
