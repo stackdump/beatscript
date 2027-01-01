@@ -138,6 +138,9 @@ fn beyond(v: f64, lo: f64, hi: f64) -> f64 {
     }
 }
 
+/// A target this far under the mix says the band is empty in that genre: too little there is no miss ([`misses`]).
+const EMPTY_BAND_DB: f64 = -25.0;
+
 /// What is outside `t`, in the order to fix it: bass and kick, tone (the worst band first), sections (the largest step first),
 /// width.
 pub fn misses(m: &Measures, t: &Targets) -> Vec<Miss> {
@@ -155,6 +158,10 @@ pub fn misses(m: &Measures, t: &Targets) -> Vec<Miss> {
     let mut tone: Vec<(usize, f64, f64)> = m.bands.iter().enumerate().filter_map(|(b, v)| v.map(tenth).map(|v| (b, v, t.outside(b, v)))).collect();
     tone.sort_by(|a, b| b.2.abs().total_cmp(&a.2.abs()));
     for (b, v, by) in tone {
+        // a band the genre has nothing in (ambient's sub, 28 dB under the mix): less of it is not heard
+        if by < 0.0 && t.bands[b] <= EMPTY_BAND_DB {
+            continue;
+        }
         add(format!("tone:{}", BANDS[b].0), v, by);
     }
     let mut st = steps(&m.sections);
@@ -372,6 +379,16 @@ mod tests {
         let got = misses(&m, &t);
         assert_eq!(got.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["bass_to_kick", "tone:high", "tone:mid", "step:drop>break", "width:sub"]);
         assert!((got[1].by + 3.0).abs() < 1e-9 && (got[2].by - 2.0).abs() < 1e-9 && (got[3].by + 2.0).abs() < 1e-9, "{got:?}");
+    }
+
+    #[test]
+    fn less_of_an_empty_band_is_no_miss() {
+        let t = targets::targets(Some("ambient"));
+        let mut m = at_target(&t);
+        m.bands[0] = Some(-60.0);
+        assert!(misses(&m, &t).is_empty(), "ambient has no sub to miss");
+        m.bands[0] = Some(-5.0);
+        assert_eq!(misses(&m, &t)[0].id, "tone:sub", "too much of it is one");
     }
 
     #[test]
