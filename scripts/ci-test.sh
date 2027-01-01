@@ -50,8 +50,8 @@ part() {
   set -f # `--test *` is for cargo
   # shellcheck disable=SC2086
   cargo test --locked $a "$@"
-  # (--lib --bins leaves the doc tests out, and cargo takes --doc only alone)
-  [ "$p" != serve ] || cargo test --locked -p beatscript-serve --doc "$@"
+  # (--lib --bins leaves the doc tests out, and cargo takes --doc only alone and never with --no-run)
+  case "$p $*" in serve*--no-run*) ;; serve\ *|serve) cargo test --locked -p beatscript-serve --doc "$@" ;; esac
 }
 
 case "${1:-}" in
