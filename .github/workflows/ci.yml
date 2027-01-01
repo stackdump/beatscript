@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [render, render-more, api, serve, serve-routes, language]
+        part: [render, render-more, api, serve, serve-routes, host, language]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -79,7 +79,7 @@ jobs:
         if: matrix.part == 'render-more'
         run: cargo test --locked -p beatscript-cli --bin beatscript -- --ignored seeded_5_warns | tee /dev/stderr | grep -q ' 1 passed'
       - name: djhost builds with its optional features
-        if: matrix.part == 'language'
+        if: matrix.part == 'host'
         run: cargo check --locked -p djhost --features windwheel,wallet
 
   wasm:

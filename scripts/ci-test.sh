@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ci-test.sh: the Rust tests, in parts that CI runs side by side (.github/workflows/ci.yml, job `test`).
 #
-#   scripts/ci-test.sh PART [ARGS...]   one part: render, render-more, api, serve, serve-routes, language (ARGS go to cargo test: --no-run)
+#   scripts/ci-test.sh PART [ARGS...]   one part: render, render-more, api, serve, serve-routes, host, language (ARGS go to cargo test: --no-run)
 #   scripts/ci-test.sh all              every part, one after another: the same tests as CI
 #   scripts/ci-test.sh --list           each part's cargo arguments
 #
@@ -11,8 +11,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # crates whose tests CI does not run, and why
-OUTSIDE="djhost beatscript-speech"
-# djhost            the booth's host: its tests want audio and MIDI devices. CI checks that it builds with its optional features.
+OUTSIDE="beatscript-speech"
 # beatscript-speech the speech runtime, off in every default build: its test needs the model (scripts/fetch-phonon.sh)
 
 # `api` names the `wheel` feature: beatscript-cli and -serve turn it on, so in one build of everything beatscript-api was tested with
@@ -33,14 +32,15 @@ args() {
     api) echo "-p beatscript-api -p beatscript-round --features beatscript-api/wheel" ;;
     serve) echo "-p beatscript-serve --lib --bins --examples" ;;
     serve-routes) echo "-p beatscript-serve --test *" ;;
+    host) echo "-p djhost" ;;
     language)
       for m in $(members); do
-        case " beatscript-cli beatscript-api beatscript-round beatscript-serve $OUTSIDE " in *" $m "*) ;; *) printf -- '-p %s ' "$m" ;; esac
+        case " beatscript-cli beatscript-api beatscript-round beatscript-serve djhost $OUTSIDE " in *" $m "*) ;; *) printf -- '-p %s ' "$m" ;; esac
       done; echo ;;
     *) echo "ci-test: no part $1" >&2; return 2 ;;
   esac
 }
-PARTS="render render-more api serve serve-routes language"
+PARTS="render render-more api serve serve-routes host language"
 
 part() {
   local p=$1 a
