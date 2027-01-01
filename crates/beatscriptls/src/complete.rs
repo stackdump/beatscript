@@ -416,7 +416,7 @@ fn macro_items(rest: &[djlive::lex::Token], version: u32) -> Vec<Item> {
     v
 }
 
-/// The seeded generator's call, as an item, on the latest generator (`gen@8`; a bare `gen` means `gen@2` for ever, and is not offered): `what` says which piece of its program the place takes, `tail` the names
+/// The seeded generator's call, as an item, on the latest generator (`gen@9`; a bare `gen` means `gen@2` for ever, and is not offered): `what` says which piece of its program the place takes, `tail` the names
 /// the snippet goes on with.
 fn gen_item(rank: u8, what: &str, example: &str, tail: &str) -> Item {
     let head = format!("gen@{}", beatscript_api::generate::GENERATOR_VERSION);

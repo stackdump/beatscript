@@ -182,7 +182,7 @@ pub const TEMPLATES: [Template; 8] = [
     },
     Template {
         name: "cross",
-        summary: "a cross at 120 in D: two sources (two seeds, in any genres: `a=gen@8 dubstep seed=54876, b=gen@8 house seed=7`) take turns and overlap, and morph toward each other and back in cycles; the phrase sung over the crossing",
+        summary: "a cross at 120 in D: two sources (two seeds, in any genres: `a=gen@9 dubstep seed=54876, b=gen@9 house seed=7`) take turns and overlap, and morph toward each other and back in cycles; the phrase sung over the crossing",
         example: "arrange from template(cross, @psalm42_deep_calleth)",
         examples: &["cross-two-seeds"],
         form: Some(Form {
@@ -300,7 +300,7 @@ pub(crate) fn runs(toks: &[Token]) -> Vec<Run> {
     out
 }
 
-const SHAPE: &str = "template(deep-house, @tempest_such_stuff) or template(deep-house, \"words in quotes\"); a form's roles after the phrase: template(passacaglia, @eccl3_season, ground=gen@8 dubstep seed=54876 part=bass)";
+const SHAPE: &str = "template(deep-house, @tempest_such_stuff) or template(deep-house, \"words in quotes\"); a form's roles after the phrase: template(passacaglia, @eccl3_season, ground=gen@9 dubstep seed=54876 part=bass)";
 
 /// Read one reference from `toks[i]` (the word `template`): where it ends, and the reference or what is wrong with it.
 pub(crate) fn read_ref(toks: &[Token], i: usize) -> (usize, Result<TemplateRef, Diagnostic>) {

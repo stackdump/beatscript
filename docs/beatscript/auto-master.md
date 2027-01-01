@@ -83,3 +83,20 @@ The seeded generator, 23 genres, whole songs, measured with `listen`:
 What was outside on generator 7: acid's tone (too much between 250 Hz and 500 Hz and above 2 kHz, too little bass) and trap's
 (too dark), reggae's lower middle in one song, and in every genre a step of more than 6 LU between two sections. The auto master
 does not change those. Generator 8 does, in the mix.
+
+### Generator 9: room over the loudness
+
+Loudness, tone and true peak do not say whether a track is squashed. Generators 6 to 8 put `master: drive 0.4` on both decks, a
+distortion, and every genre's full sections lost their peaks: the auto master then set a flat track to the same -14 LUFS as an open
+one. Generator 9 has no drive. Each genre's drops, choruses and verses, five seeds, true peak less loudness:
+
+| | generator 8 | generator 9 |
+|---|---|---|
+| techno | 8.3 dB | 11.5 dB |
+| dnb | 7.4 dB | 12.3 dB |
+| acid | 7.1 dB | 11.0 dB |
+| funk | 8.0 dB | 12.1 dB |
+| middle of the 23 genres | 8.7 dB | 12.0 dB |
+| the acid, deep and dnb boxes, for comparison | 12.4 to 12.6 dB | |
+
+`beatscript balance` now fails a song whose full section has less than 10 dB.

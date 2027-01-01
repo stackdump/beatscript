@@ -137,7 +137,10 @@ fn generate_s_call_is_its_program_and_a_part_s_call_writes_its_let() {
     let g6 = beatscript_api::generate::generate_version(6, &req).unwrap();
     let cid6 = s(&report(&g6.text, false), "cid").to_string();
     assert_eq!(beatscript_api::generate::gen_call(6, &req, &g6, &cid6).as_deref(), Some("gen@6 techno seed=9 bpm=128 key=f#m length=short"));
-    let g8 = beatscript_api::generate::generate(&req).unwrap();
+    let g9 = beatscript_api::generate::generate(&req).unwrap();
+    let cid9 = s(&report(&g9.text, false), "cid").to_string();
+    assert_eq!(beatscript_api::generate::gen_call(9, &req, &g9, &cid9).as_deref(), Some("gen@9 techno seed=9 bpm=128 key=f#m length=short"));
+    let g8 = beatscript_api::generate::generate_version(8, &req).unwrap();
     let cid8 = s(&report(&g8.text, false), "cid").to_string();
     assert_eq!(beatscript_api::generate::gen_call(8, &req, &g8, &cid8).as_deref(), Some("gen@8 techno seed=9 bpm=128 key=f#m length=short"));
     let g7 = beatscript_api::generate::generate_version(7, &req).unwrap();

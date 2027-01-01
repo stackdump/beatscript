@@ -767,7 +767,7 @@ fn from_parsed(parsed: &Parsed, src: &str, diags: &mut Vec<Diagnostic>) -> Optio
         }
     }
     let Some((w, from_span)) = from else {
-        diags.push(Diagnostic::error(span, "a station says where it starts: `from gen@8 techno seed=42`").help("station {\n  from gen@8 techno seed=42\n}"));
+        diags.push(Diagnostic::error(span, "a station says where it starts: `from gen@9 techno seed=42`").help("station {\n  from gen@9 techno seed=42\n}"));
         return None;
     };
     let call: GenCall = match crate::gen::runs(&lex(&w.text).tokens).into_iter().next().map(|r| r.r) {
@@ -778,7 +778,7 @@ fn from_parsed(parsed: &Parsed, src: &str, diags: &mut Vec<Diagnostic>) -> Optio
             return None;
         }
         None => {
-            diags.push(Diagnostic::error(w.span, format!("a station starts from a generator call, not `{}`", w.text)).help("from gen@8 techno seed=42"));
+            diags.push(Diagnostic::error(w.span, format!("a station starts from a generator call, not `{}`", w.text)).help("from gen@9 techno seed=42"));
             return None;
         }
     };
@@ -789,7 +789,7 @@ fn from_parsed(parsed: &Parsed, src: &str, diags: &mut Vec<Diagnostic>) -> Optio
     }
     for (said, what) in [(call.bpm.is_some(), "bpm="), (call.key.is_some(), "key=")] {
         if said {
-            diags.push(Diagnostic::error(w.span, format!("a station's tempo and key are its `tempo` and `key` lines, not the call's `{what}`")).help("tempo 128\nkey am\nstation {\n  from gen@8 techno seed=42\n}"));
+            diags.push(Diagnostic::error(w.span, format!("a station's tempo and key are its `tempo` and `key` lines, not the call's `{what}`")).help("tempo 128\nkey am\nstation {\n  from gen@9 techno seed=42\n}"));
         }
     }
     let host = crate::gen::host_of(&lex(src).tokens);

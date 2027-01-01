@@ -27,7 +27,7 @@ rule, below).
 tempo 128
 key am
 station {
-  from gen@8 techno seed=42
+  from gen@9 techno seed=42
   next seed=~
   forms seeded passacaglia rondo fugue
 }
@@ -36,7 +36,7 @@ station {
 - **A station program holds the `station { }` block, `tempo`, `key` and comments, nothing else**, as a set holds its `set`
   block. A deck line, a `section`, an `arrange` or a `set` beside it is an error that says so.
 - **The radio always starts on the latest generator.** The station the owl, `<beatscript-radio>` and an embed open on is this one,
-  its `gen@V` from one constant (`generate::GENERATOR_VERSION`; today `gen@8`). The version is written into the
+  its `gen@V` from one constant (`generate::GENERATOR_VERSION`; today `gen@9`). The version is written into the
   station's text, so a station you keep or share plays the same tracks when a later generator comes; a station that says
   `gen@2`, like the example at the end of this page, stays on it.
 - **`from gen@V GENRE seed=N [length=short|standard|long]`** is the first track's generator call ("Call the generator" in
@@ -115,7 +115,7 @@ track's own fresh seed s_N.
 #! from: next(<the CID of track 6>) seed=~
 tempo 128
 key am
-arrange from template(fugue, @<phrase>, subject=gen@8 techno seed=<s_4>, counter=gen@8 techno seed=<s_7>)
+arrange from template(fugue, @<phrase>, subject=gen@9 techno seed=<s_4>, counter=gen@9 techno seed=<s_7>)
 ```
 
 - `#! station: <cid> track N` is on every track and `#! from: next(<cid of track N-1>)`, with the station's step, on every
@@ -130,7 +130,7 @@ Between track N and track N+1 is a **segue**: the existing `cross` form, the two
 ```text
 tempo 128
 key am
-arrange from template(cross, @<phrase>, a=gen@8 techno seed=<s_N>, b=gen@8 techno seed=<s_N+1>)
+arrange from template(cross, @<phrase>, a=gen@9 techno seed=<s_N>, b=gen@9 techno seed=<s_N+1>)
 ```
 
 - Its phrase is line (s_N + s_{N+1}) mod 46 of the station's list (the sum taken whole: it does not wrap at 2^32). In the sparse genres both bindings say `part=melody`.
@@ -182,7 +182,7 @@ The step of a station is also a track of a set (docs/BEATSCRIPT.md "Sets"):
 
 ```text
 set {
-  play gen@8 techno seed=42
+  play gen@9 techno seed=42
   mix 16 bars with crossfade
   next seed=+1
   mix 16 bars with echo_out
@@ -190,14 +190,14 @@ set {
 }
 ```
 
-- **`play`** takes a generator call as a track (`play gen@8 techno seed=42`), besides a saved program's name or CID.
+- **`play`** takes a generator call as a track (`play gen@9 techno seed=42`), besides a saved program's name or CID.
 - **`next seed=+N` or `next seed=~`** is a track: the track before it (a `play` of a generator call, or another `next`) with
   its seed stepped by the station's rule (`+N` counts on, `~` draws the seed from the CID of the track before). A `mix` may sit
   between. `next` takes an `until` as `play` does.
 - `next` after a saved program (a name or a CID) is an error: there is no seed to step.
 - The canonical text keeps `next seed=~` as written: it is structural, in the text and so in the set's CID. `check` reports the
   call each `next` resolved to and its CID (`set.tracks[i].call`, `.cid`), in a note at it:
-  `next: gen@8 techno seed=43 -> z4EB... (seeded@8)`.
+  `next: gen@9 techno seed=43 -> z4EB... (seeded@9)`.
 
 ## The answer: MCP `station` and `POST /api/station`
 
@@ -206,7 +206,7 @@ One function, `beatscript-api::station::station_json`, answers the MCP `station`
 
 ```text
 curl -s https://beatscript.app/api/station -H 'Content-Type: application/json' \
-  -d '{"station": "tempo 128\nkey am\nstation {\n  from gen@8 techno seed=42\n  next seed=~\n  forms seeded passacaglia rondo fugue\n}\n", "n": 7, "segue": true, "check": true}'
+  -d '{"station": "tempo 128\nkey am\nstation {\n  from gen@9 techno seed=42\n  next seed=~\n  forms seeded passacaglia rondo fugue\n}\n", "n": 7, "segue": true, "check": true}'
 ```
 
 | field | what it asks |
@@ -224,7 +224,7 @@ The answer has this shape (the numbers and CIDs here stand in for real ones):
 
 ```json
 {"ok": true, "version": "stations/1",
- "station": {"text": "...", "cid": "z...", "genre": "techno", "generator": "gen@8", "seed": 42, "step": "~",
+ "station": {"text": "...", "cid": "z...", "genre": "techno", "generator": "gen@9", "seed": 42, "step": "~",
              "forms": ["seeded", "passacaglia", "rondo", "fugue"], "tempo": 128, "key": "am", "length": "standard",
              "start_cid": "z..."},
  "n": 7,
@@ -243,7 +243,7 @@ The answer has this shape (the numbers and CIDs here stand in for real ones):
 - **`tracks`**, one for each position from `n`: `n`, `seed` (s_N), `theme` (the chapter's t), `form`, `phrase`, the track's
   `text` and `cid`, `parent` (the CID of track n-1, absent at 0), `station` (the CID of the station it is of), `name` (the
   name the seeded generator gives its seed in the station's genre, the `name` `generate` answers for
-  `gen@8 <genre> seed=<seed>`) and, with `check`, its `check`.
+  `gen@9 <genre> seed=<seed>`) and, with `check`, its `check`.
 - **`segues`**, with `segue`: the segue after each track, `from`, `to`, `text`, `cid` and, with `check`, its `check`.
 - **`neighbours`**, with `neighbours`: one notch along each unlocked knob, each with its `knob`, `value`, `text`, `cid` and its
   `track` at `n` (with its `name`).
@@ -304,7 +304,7 @@ The player package, `@stackdump/beatscript-player` from 0.4.0 (`site/player`), h
 
 ```html
 <script type="module" src="https://cdn.jsdelivr.net/npm/@stackdump/beatscript-player@0.5.0/beatscript-radio.js"></script>
-<beatscript-radio station="tempo 128&#10;key am&#10;station {&#10;  from gen@8 techno seed=42&#10;  next seed=~&#10;}&#10;"></beatscript-radio>
+<beatscript-radio station="tempo 128&#10;key am&#10;station {&#10;  from gen@9 techno seed=42&#10;  next seed=~&#10;}&#10;"></beatscript-radio>
 ```
 
 - **No server.** A station's tracks are deterministic from its text, so the element computes them in the page with the

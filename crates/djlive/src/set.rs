@@ -402,13 +402,13 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
                 let what = if crate::gen::is_call_word(&p.what.text) { TrackWhat::Gen(p.what.text.clone()) } else { TrackWhat::Stored };
                 // (a set plays whole tracks: a piece of a generated program is borrowed in a track of its own)
                 if matches!(what, TrackWhat::Gen(_)) && (p.what.text.contains(" section=") || p.what.text.contains(" part=")) {
-                    diags.push(Diagnostic::error(p.what.span, "a set plays a whole track: `section=` and `part=` pick a piece of one").help("play gen@8 techno seed=42"));
+                    diags.push(Diagnostic::error(p.what.span, "a set plays a whole track: `section=` and `part=` pick a piece of one").help("play gen@9 techno seed=42"));
                 }
                 plays.push(TrackItem { span: p.span, until: &p.until, what });
             }
             SetItem::Next(n) => {
                 if plays.is_empty() {
-                    diags.push(Diagnostic::error(n.span, "`next` steps the seed of the track before it: `play` a generator call first").help("set {\n  play gen@8 techno seed=42\n  next seed=+1\n}"));
+                    diags.push(Diagnostic::error(n.span, "`next` steps the seed of the track before it: `play` a generator call first").help("set {\n  play gen@9 techno seed=42\n  next seed=+1\n}"));
                     continue;
                 }
                 mixes.push(pending_mix.take());
@@ -467,7 +467,7 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
                         }
                     },
                     None => {
-                        diags.push(Diagnostic::error(p.span, "`next` steps the seed of a generator call: the track before it is a saved program, which has none").help("play gen@8 techno seed=42   next seed=+1"));
+                        diags.push(Diagnostic::error(p.span, "`next` steps the seed of a generator call: the track before it is a saved program, which has none").help("play gen@9 techno seed=42   next seed=+1"));
                         return None;
                     }
                 },

@@ -53,6 +53,8 @@ pub const VERSION_VOICED: u32 = 7;
 /// `seeded@8`: 7's music, balanced ([`Balance`]): sections within 6 LU of each other, acid, trap and reggae inside their tone
 /// targets, and the `master: auto GENRE` line.
 pub const VERSION_BALANCED: u32 = 8;
+/// `seeded@9`: 8's music without the distortion on its decks, each part at its own level ([`Clean`]).
+pub const VERSION_CLEAN: u32 = 9;
 
 // ---------- the seed ----------
 
@@ -861,6 +863,8 @@ enum Role {
 struct Mix {
     /// seeded@8: how the genre's parts and sections are balanced (None before it).
     balance: Option<Balance>,
+    /// seeded@9: the levels without the distortion (None before it).
+    clean: Option<Clean>,
     staged: bool,
     /// seeded@7: each pitched part's velocities moved by its voice's measured loudness ([`Mix::voice_gain`]).
     voiced: bool,
@@ -936,10 +940,90 @@ impl Balance {
     }
 }
 
+/// seeded@9's levels: seeded@8 without `master: drive`. That line is the DJ's distortion, a wave shaper on each whole deck
+/// (djrust `tone_distortion`: at 0.4 it lifts what is quiet by 13.6 dB and holds full scale to -9 dB), so it flattened the
+/// kick and the snare and pulled the hats, the clap and the chords up around them. A drop kept 7 to 9 dB between its loudness
+/// and its peaks, where the boxes' authored songs keep 12 to 14, and sounded too loud and cut off at any volume. In dnb and funk
+/// the hats came out as the loudest part.
+///
+/// Without it the parts are at the levels their velocities say, and seeded@8's were written for the distortion, so each genre
+/// has its own here. They were fitted with the stems of three seeds (`tools/genmix/README.md`, "The levels (seeded@9)"): the
+/// kick and the bass in front, then the snare or the clap, the hook and the chords, and the hats.
+#[derive(Clone, Copy)]
+struct Clean {
+    /// What each role's velocities are multiplied by, on top of seeded@8's. (A snare that is at full velocity already is brought
+    /// up by the kick coming down: the engine holds the deck's loudness.)
+    kick: f64,
+    beat: f64,
+    hats: f64,
+    bass: f64,
+    chords: f64,
+    lead: f64,
+    arp: f64,
+    /// The chords' and the hook's, again, in an intro and a breakdown.
+    quiet: f64,
+    /// What a build's deck levels are multiplied by: dnb's and dubstep's were louder than the drop they lead to.
+    build: f64,
+    /// Octaves the bass moves: dnb's line sat on the kick's 60 to 250 Hz, with nothing under 60.
+    octave: i64,
+    /// Deck A's and deck B's trims, dB, in place of seeded@8's.
+    trim: (f64, f64),
+    /// Deck A's EQ (low, high), dB, in place of seeded@8's.
+    eq: Option<(i64, i64)>,
+}
+
+impl Clean {
+    #[rustfmt::skip]
+    fn of(genre: &str) -> Clean {
+        let c = Clean { kick: 1.0, beat: 1.0, hats: 1.0, bass: 1.0, chords: 2.0, lead: 2.0, arp: 2.0, quiet: 1.0, build: 1.0, octave: 0, trim: (2.5, 0.5), eq: None };
+        match genre {
+            "acid" => Clean { kick: 0.65, beat: 0.95, hats: 0.6, bass: 1.0, chords: 0.69, lead: 1.76, trim: (1.5, 1.5), quiet: 0.97, ..c },
+            "ambient" => Clean { kick: 1.0, beat: 1.0, hats: 0.85, bass: 0.7, chords: 3.4, lead: 3.4, arp: 3.4, trim: (4.0, 4.0), ..c },
+            "blues" => Clean { kick: 1.0, beat: 0.7, hats: 2.2, bass: 1.0, chords: 2.25, lead: 2.3, trim: (2.5, 0.5), quiet: 0.6, ..c },
+            "bossa" => Clean { kick: 1.0, beat: 1.35, hats: 2.05, bass: 1.0, chords: 1.95, lead: 2.1, trim: (2.5, 0.5), quiet: 0.6, ..c },
+            "country" => Clean { kick: 0.9, beat: 1.35, hats: 1.45, bass: 1.0, chords: 1.3, lead: 2.15, trim: (2.0, 1.0), quiet: 0.6, ..c },
+            "deephouse" => Clean { kick: 0.7, beat: 1.35, hats: 0.7, bass: 1.0, chords: 1.9, lead: 1.9, trim: (2.5, 0.5), quiet: 0.6, ..c },
+            "dnb" => Clean { kick: 0.65, beat: 1.35, hats: 0.75, bass: 0.6, chords: 0.96, lead: 2.31, trim: (2.0, -1.0), build: 0.6, octave: -1, ..c },
+            "dubstep" => Clean { kick: 1.0, beat: 0.85, hats: 1.55, bass: 1.0, chords: 1.1, lead: 2.0, trim: (2.0, -0.5), build: 0.75, ..c },
+            "edm" => Clean { kick: 0.65, beat: 1.35, hats: 0.75, bass: 1.0, chords: 1.85, lead: 1.85, arp: 0.95, trim: (1.5, 1.5), quiet: 0.6, ..c },
+            "electro" => Clean { kick: 1.0, beat: 1.2, hats: 3.1, bass: 1.0, chords: 1.2, lead: 1.5, arp: 1.1, trim: (1.0, 2.0), quiet: 0.6, ..c },
+            "funk" => Clean { kick: 1.0, beat: 1.15, hats: 0.35, bass: 1.0, chords: 2.1, lead: 1.9, trim: (2.5, -1.0), eq: Some((1, 0)), ..c },
+            "garage" => Clean { kick: 0.65, beat: 1.35, hats: 0.9, bass: 1.0, chords: 1.6, lead: 2.55, trim: (1.5, 0.0), ..c },
+            "house" => Clean { kick: 0.65, beat: 1.35, hats: 0.7, bass: 1.0, chords: 1.55, lead: 2.4, trim: (2.0, 1.0), quiet: 0.6, ..c },
+            "italo" => Clean { kick: 0.7, beat: 1.35, hats: 0.65, bass: 1.0, chords: 1.15, lead: 1.55, arp: 1.45, trim: (2.0, 1.0), quiet: 0.6, ..c },
+            "jazz" => Clean { kick: 0.65, beat: 1.35, hats: 1.8, bass: 1.0, chords: 1.55, lead: 1.9, trim: (2.5, 0.5), quiet: 0.6, ..c },
+            "lofi" => Clean { kick: 1.0, beat: 0.9, hats: 3.35, bass: 1.0, chords: 1.95, lead: 4.3, trim: (2.5, 0.5), ..c },
+            "metal" => Clean { kick: 0.65, beat: 1.35, hats: 1.8, bass: 1.0, chords: 1.55, lead: 3.15, trim: (1.0, -0.5), quiet: 0.6, ..c },
+            "reggae" => Clean { kick: 0.65, beat: 1.35, hats: 1.0, bass: 1.0, chords: 1.55, lead: 4.27, trim: (5.5, 1.0), ..c },
+            "speedcore" => Clean { kick: 0.65, beat: 1.35, hats: 0.85, bass: 1.0, chords: 1.1, lead: 1.7, trim: (2.0, 1.0), ..c },
+            "synthwave" => Clean { kick: 0.65, beat: 1.35, hats: 1.8, bass: 1.0, chords: 1.45, lead: 2.15, arp: 1.1, trim: (1.0, 2.0), quiet: 0.6, ..c },
+            "techno" => Clean { kick: 0.65, beat: 1.35, hats: 0.75, bass: 1.0, chords: 1.9, lead: 4.65, trim: (2.5, 0.5), quiet: 0.6, ..c },
+            "trance" => Clean { kick: 0.65, beat: 1.35, hats: 0.75, bass: 1.0, chords: 1.65, lead: 2.16, arp: 1.95, trim: (2.0, 1.5), quiet: 0.7, ..c },
+            "trap" => Clean { kick: 0.5, beat: 1.35, hats: 1.0, bass: 1.0, chords: 1.65, lead: 2.76, trim: (3.5, 0.0), eq: Some((-5, 5)), ..c },
+            _ => c,
+        }
+    }
+
+    /// The factor on a role's velocities in a section.
+    fn vel(&self, role: Role, kind: Kind) -> f64 {
+        let quiet = if matches!(kind, Kind::Intro | Kind::Break) { self.quiet } else { 1.0 };
+        match role {
+            Role::Kick => self.kick,
+            Role::Beat => self.beat,
+            Role::Hats => self.hats,
+            Role::Roll => 1.0,
+            Role::Bass => self.bass,
+            Role::Pad | Role::Comp => self.chords * quiet,
+            Role::Lead => self.lead * quiet,
+            Role::Arp => self.arp,
+        }
+    }
+}
+
 impl Mix {
-    fn of(staged: bool, voiced: bool, balanced: bool, genre: &str, family: Family) -> Mix {
+    fn of(staged: bool, voiced: bool, balanced: bool, clean: bool, genre: &str, family: Family) -> Mix {
         if !staged {
-            return Mix { balance: None, staged, voiced: false, master: 1.0, drive: 0.0, trim: (0.0, 0.0), duck: None, sweep_resonance: None };
+            return Mix { balance: None, clean: None, staged, voiced: false, master: 1.0, drive: 0.0, trim: (0.0, 0.0), duck: None, sweep_resonance: None };
         }
         let duck = match family {
             Family::Club | Family::Break => Some(9.0),
@@ -957,7 +1041,9 @@ impl Mix {
         };
         let balance = balanced.then(|| Balance::of(genre, family));
         let trim = balance.and_then(|b| b.trim).unwrap_or(trim);
-        Mix { balance, staged, voiced, master: 1.0, drive: 0.4, trim, duck, sweep_resonance: Some(0.15) }
+        let clean = clean.then(|| Clean::of(genre));
+        let trim = clean.map_or(trim, |c| c.trim);
+        Mix { balance, clean, staged, voiced, master: 1.0, drive: if clean.is_some() { 0.0 } else { 0.4 }, trim, duck, sweep_resonance: Some(0.15) }
     }
 
     /// What each role's velocities are multiplied by: far enough to get past the engine's balance trim.
@@ -1590,14 +1676,15 @@ pub fn generate(req: &GenRequest) -> Result<Generated, String> {
 }
 
 /// What `seeded@version` prints for `req`: 5, 6 (5's music with the mix stage, [`Mix`]) or 7 (6 with each part's level set
-/// from its voice's measured loudness and the chords kept out of the hook's register) or 8 (7 balanced, [`Balance`]).
+/// from its voice's measured loudness and the chords kept out of the hook's register) or 8 (7 balanced, [`Balance`]) or 9 (8 without the distortion, [`Clean`]).
 pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> {
-    if !(VERSION..=VERSION_BALANCED).contains(&version) {
+    if !(VERSION..=VERSION_CLEAN).contains(&version) {
         return Err(format!("{GENERATOR}@{version} is not printed by this module"));
     }
     let staged = version >= VERSION_MIX;
     let voiced = version >= VERSION_VOICED;
     let balanced = version >= VERSION_BALANCED;
+    let clean = version >= VERSION_CLEAN;
     let t = BeatsTables::shared();
     let genre = if req.genre.trim().is_empty() { "techno".to_string() } else { req.genre.trim().to_lowercase() };
     let def = t.genres.get(&genre).filter(|d| !d.kick.is_empty()).ok_or_else(|| format!("unknown genre {genre:?}; one of: {}", genres().join(", ")))?;
@@ -1680,8 +1767,8 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
 
     // registers: the bass's tonic in F1..E2 (the 303 an octave up), the pad's in F3..E4, the hook's from C4..B4 up to the
     // ninth above
-    let mix = Mix::of(staged, voiced, balanced, &genre, st.family);
-    let bass_oct = mix.bass_oct(key.pc, st.bass_up + mix.balance.map_or(0, |b| b.bass));
+    let mix = Mix::of(staged, voiced, balanced, clean, &genre, st.family);
+    let bass_oct = mix.bass_oct(key.pc, st.bass_up + mix.balance.map_or(0, |b| b.bass) + mix.clean.map_or(0, |c| c.octave));
     let pad_oct = if key.pc >= 5 { 3 } else { 4 } + st.pad_up;
     // seeded@6: the hook an octave over the chords (the pad's tonic in F3..E4, the hook's from C5), so the melody and the
     // harmony stop sharing the mid band
@@ -1781,7 +1868,7 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
             ln(&mut b, &format!("deck {deck}: trim {}db", lvl(db)));
         }
     }
-    if let Some((low, high)) = mix.balance.and_then(|b| b.eq) {
+    if let Some((low, high)) = mix.clean.and_then(|c| c.eq).or(mix.balance.and_then(|b| b.eq)) {
         ln(&mut b, &format!("mix {{\n  A eq low {low}\n  A eq high {high}\n}}"));
     }
 
@@ -1972,6 +2059,21 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
                 p.louder(x.vel(role, *kind));
             }
         }
+        if let Some(x) = mix.clean {
+            for p in a.iter_mut().chain(m.iter_mut()) {
+                let role = match p.role {
+                    "kick" => Role::Kick,
+                    "hihat" => Role::Hats,
+                    "snare" if *kind == Kind::Build => Role::Roll,
+                    "bass" => Role::Bass,
+                    "harmony" => Role::Pad,
+                    "melody" => Role::Lead,
+                    "arp" => Role::Arp,
+                    _ => Role::Beat,
+                };
+                p.louder(x.vel(role, *kind));
+            }
+        }
         if !a.is_empty() {
             ln(&mut b, &format!("  deck A: {}", a.iter().map(Part::text).collect::<Vec<_>>().join(" | ")));
         }
@@ -1999,6 +2101,11 @@ pub fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> 
             (Kind::Outro, Some(x)) if x.lifted => (format!("1 -> 0.8 over {bars} bars"), format!("1 -> 0.8 over {bars} bars")),
             (Kind::Outro, Some(_)) => (format!("0.9 -> 0.6 over {bars} bars"), format!("0.85 -> 0.6 over {bars} bars")),
             (Kind::Intro, Some(x)) if x.lifted => ("1".to_string(), format!("0.9 -> 1 over {bars} bars")),
+            _ => (la, lb),
+        };
+        // seeded@9: no build louder than the drop it leads to
+        let (la, lb) = match (kind, mix.clean) {
+            (Kind::Build, Some(x)) if x.build < 1.0 => (format!("{} -> {} over {bars} bars", lvl(x.build * 0.8), lvl(x.build)), lvl(x.build * 0.85)),
             _ => (la, lb),
         };
         ln(&mut b, &format!("  deck A: level {la}"));

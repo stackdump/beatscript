@@ -41,10 +41,12 @@ use crate::snapshot::web_env;
 /// 8: 7's music, balanced against the targets in djrust's `fx::master_targets` (the table `listen` warns with): no section more
 /// than 6 LU from the one before it, acid, trap and reggae inside their tone, and the genre in the program as
 /// `master: auto GENRE`, so the auto master works to it. 5 to 7 print what they always printed.
+/// 9: 8's music without the distortion 6 to 8 put on both decks (`master: drive 0.4`), which flattened the drums' peaks, and each
+/// part at its own level without it ([`crate::generate_v5`]'s `Clean`). 5 to 8 print what they always printed.
 pub const GENERATOR: &str = "seeded";
 /// The latest version: what `generate` prints, and what a new radio station names. **The one place it is said** (the site's copy
 /// is site/web/js/generator-version.js, which tests/station.rs writes and holds to it). A new version passes `beatscript balance` first (tools/genmix).
-pub const GENERATOR_VERSION: u32 = 8;
+pub const GENERATOR_VERSION: u32 = 9;
 
 /// The first version whose acid genre's bass is the acid voice, by its own name.
 pub const ACID_BASS_FROM: u32 = 4;
@@ -658,12 +660,12 @@ fn generate_as(req: &GenRequest, version: u32) -> Result<Generated, String> {
 /// `seeded@N` prints. Every version it ever printed stays callable: 1 is [`crate::generate_v1`], frozen, 2 is the program 3
 /// prints without its version line (BeatScript 1, as it always printed), 3 is the program 4 prints with the acid genre's bass on
 /// `sub-bass`, 4 is the program 3 prints with the acid bass on the 303, 5 is [`crate::generate_v5`], 6 is 5 with the mix stage, and
-/// 7 is 6 with each part's level set from its voice's loudness and the chords out of the hook's register, and 8 is [`generate`]
-/// (7 balanced).
+/// 7 is 6 with each part's level set from its voice's loudness and the chords out of the hook's register, 8 is 7 balanced, and 9 is
+/// [`generate`] (8 without the distortion).
 pub struct Seeded;
 
 /// The versions `gen@N` can name, oldest first.
-pub const VERSIONS: [u32; 8] = [1, 2, 3, 4, 5, 6, 7, GENERATOR_VERSION];
+pub const VERSIONS: [u32; 9] = [1, 2, 3, 4, 5, 6, 7, 8, GENERATOR_VERSION];
 
 /// The genres `gen@version` can write, as a JSON array in the generator's order; `[]` for a version it does not have. (The
 /// page wasm's `beatscript_genres`, the radio's genre picker.)
@@ -709,7 +711,7 @@ pub fn install() {
     djlive::gen::install(&SEEDED);
 }
 
-/// The program of `version` for a request: [`generate`] (the current one, 8), 5 to 7, 2 to 4, or the frozen [`crate::generate_v1`].
+/// The program of `version` for a request: [`generate`] (the current one, 9), 5 to 8, 2 to 4, or the frozen [`crate::generate_v1`].
 pub fn generate_version(version: u32, req: &GenRequest) -> Result<Generated, String> {
     match version {
         1 if req.ending.trim() == "loop" => Err("ending=loop needs generator 3 or later (BeatScript 2)".to_string()),

@@ -2,8 +2,8 @@
 //! (or `--generator N`), listens to each song whole, and fails when one is outside its genre's targets (djrust's
 //! `fx::master_targets`, the table `listen` warns with). A new generator version passes it before it is the default.
 //!
-//! The mix is judged **before** the auto master, so a weak mix cannot hide behind it; the loudness and the true peak are judged
-//! after it, as heard. It renders 115 songs, so it runs on a machine of one's own (`beatscript balance`, about a minute on 12 cores),
+//! The mix is judged **before** the auto master, so a weak mix cannot hide behind it; the loudness, the true peak
+//! and the room between the two in a full section ([`PEAK_ROOM`]) are judged after it, as heard. It renders 115 songs, so it runs on a machine of one's own (`beatscript balance`, about a minute on 12 cores),
 //! and `deploy/deploy.sh` runs it when the generator, the engine or the targets have moved. CI has the fast tests only.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -19,6 +19,12 @@ use crate::listen::{listen, ListenOptions};
 pub const SEEDS: [&str; 5] = ["1", "2", "3", "42", "1234"];
 /// How far the finished track may be from the targets' loudness, LU.
 pub const LUFS_WITHIN: f64 = 1.0;
+/// The least room between a full section's loudness and its true peak, dB. The boxes' authored songs have 12 to 14;
+/// generator 8 had 7 to 9 in most genres (a distortion on each deck) and was heard as too loud and cut off, at the same
+/// -14 LUFS and with no sample over the ceiling, so neither of those checks sees it.
+pub const PEAK_ROOM: f64 = 10.0;
+/// The sections that are not full: a breakdown's held chords have no peaks to keep.
+const THIN: [&str; 4] = ["intro", "buildup", "breakdown", "outro"];
 
 /// One song judged.
 #[derive(Clone, Debug)]
@@ -46,6 +52,14 @@ pub fn judge(report: &JsonValue) -> Vec<String> {
     }
     if let Some(p) = n("master/true_peak_db").filter(|p| *p > t.true_peak + 0.05) {
         out.push(format!("true_peak {p}"));
+    }
+    for s in at(report, "sections").and_then(JsonValue::as_array).into_iter().flatten() {
+        let name = s.get("name").and_then(JsonValue::as_str).unwrap_or_default();
+        let (Some(tp), Some(l)) = (at(s, "true_peak_db").and_then(JsonValue::as_f64), at(s, "lufs").and_then(JsonValue::as_f64)) else { continue };
+        let squashed = format!("squashed:{name}");
+        if !THIN.contains(&name) && tp - l < PEAK_ROOM && !out.contains(&squashed) {
+            out.push(squashed);
+        }
     }
     out
 }
@@ -166,6 +180,12 @@ mod tests {
         assert!(judge(&report("", -14.4, -1.2)).is_empty());
         assert_eq!(judge(&report(r#""tone:mid""#, -14.0, -1.0)), ["tone:mid"], "the mix is judged before the master");
         assert_eq!(judge(&report("", -16.0, -0.4)), ["loudness -16", "true_peak -0.4"]);
+        let room = |name: &str, tp: f64| {
+            let r = format!(r#"{{"master":{{"lufs":-14,"true_peak_db":-1}},"sections":[{{"name":"{name}","lufs":-13,"true_peak_db":{tp}}}],"balance":{{"before_auto_master":{{"outside":[]}}}}}}"#);
+            judge(&JsonValue::parse(&r).unwrap())
+        };
+        assert_eq!(room("drop", -5.0), ["squashed:drop"], "8 dB between the loudness and the peaks");
+        assert!(room("drop", -2.0).is_empty() && room("breakdown", -7.0).is_empty());
         assert_eq!(judge(&JsonValue::parse(r#"{"master":{"lufs":-14}}"#).unwrap()), ["unmeasured"], "no answer is not a pass");
     }
 

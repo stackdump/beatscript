@@ -28,7 +28,7 @@ pub const REFS_DOC: &str = "refs lists each reference of the program (a gen@N ca
 /// What `expanded_cid` is.
 pub const EXPANDED_CID_DOC: &str = "expanded_cid is the CID of the program with every reference written out as plain BeatScript: cid addresses the recipe, expanded_cid the result; the same recipe always gives the same expanded_cid, and a program with no references has expanded_cid equal to cid";
 /// What `resolution` is.
-pub const RESOLUTION_DOC: &str = "resolution is the manifest: each reference once, with the CID it is pinned to and the generator and version that made it (seeded@8), and for a gen call the key and bpm it was generated in";
+pub const RESOLUTION_DOC: &str = "resolution is the manifest: each reference once, with the CID it is pinned to and the generator and version that made it (seeded@9), and for a gen call the key and bpm it was generated in";
 /// What a template's `parts` are (roadmap 6680 item 2).
 pub const PARTS_DOC: &str = "a template's entry in resolution has parts: each role its reference binds, at any depth (a role of a form bound to a role is a part of that part), as {path, role, kind, call, cid, resolves, generator, parts}: path is where it stands (episodes/ground), kind what it was bound to (gen, stored, theme, notes or template), call the source as bound, cid the CID of what it is written out as (a program of its own: the key and tempo it plays in and the lines its binding wrote, every reference in them written out), resolves the CID its source is pinned to; the same recipe always gives the same parts and part CIDs";
 

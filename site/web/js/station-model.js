@@ -53,7 +53,7 @@ export const MELODY_EPISODES = 8;
 export const WINDOW = 2;
 
 /**
- * The generator every station the radio starts is made with: the latest, `gen@8` (generator-version.js). It is written into the
+ * The generator every station the radio starts is made with: the latest, `gen@9` (generator-version.js). It is written into the
  * station's text, so the station stays the same one when a later version comes; a station that says its own version keeps it.
  */
 export const LATEST_GENERATOR = `gen@${GENERATOR_VERSION}`;

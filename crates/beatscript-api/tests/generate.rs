@@ -451,6 +451,30 @@ fn seeded_8_is_seeded_7_balanced() {
     }
 }
 
+/// seeded@9 is seeded@8 without `master: drive` (generate_v5.rs `Clean`): the same patterns, voices, sections and arrange, with
+/// other velocities, deck trims, kit EQ and build levels, and dnb's bass an octave lower. Nothing in it distorts a whole deck.
+#[test]
+fn seeded_9_is_seeded_8_without_the_distortion() {
+    use beatscript_api::generate::generate_version;
+    let shape = |t: &str, dnb: bool| -> String {
+        let t = t.split_once("\nmix {\n").map_or(t.to_string(), |(a, b)| format!("{a}\n{}", b.split_once("}\n").expect("the block ends").1));
+        t.lines()
+            .filter(|l| !l.starts_with("#! generator: ") && !l.starts_with("master: drive ") && !l.contains(": trim ") && !l.contains(": level "))
+            .map(|l| l.split(" | ").map(|p| p.split(' ').map(|w| if w.starts_with("vel=") { "vel=" } else if dnb && p.contains("bass ") && w.starts_with("oct=") { "oct=" } else { w }).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join(" | "))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    for g in genres() {
+        for seed in ["1", "2", "3", "51859"] {
+            let r = req(&g, seed);
+            let (v8, v9) = (generate_version(8, &r).unwrap().text, generate_version(9, &r).unwrap().text);
+            assert!(v8.contains("\nmaster: drive 0.4\n") && !v9.contains(": drive ") && v9.contains("#! generator: seeded@9\n") && v9.contains(&format!("\nmaster: auto {g}\n")), "{g} {seed}:\n{v9}");
+            assert_eq!(check(&v9).get("ok").and_then(JsonValue::as_bool), Some(true), "{g} {seed}:\n{v9}");
+            assert_eq!(shape(&v8, g == "dnb"), shape(&v9, g == "dnb"), "{g} {seed}: seeded@9 is not seeded@8 at other levels");
+        }
+    }
+}
+
 /// seeded@7 is seeded@6 voiced (generate_v5.rs `Mix::voice_gain`, `Mix::cast`, `separate`): line for line the same text, its
 /// pitched parts differing only in their velocities (from the voice table), a voice that cannot reach its role's level swapped
 /// for the role's first one that can, and the chords' or the hook's octave, so the chords sit at least two octaves under the
