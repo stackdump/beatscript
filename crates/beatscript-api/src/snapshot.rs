@@ -10,7 +10,7 @@
 use std::sync::OnceLock;
 
 use djengine::json::JsonValue;
-use djlive::env::{ActionSpec, Catalog, Env, NounSpec, ParamSpec, Registry};
+use djlive::env::{ActionSpec, Catalog, Env, NounSpec, Outside, ParamSpec, Registry};
 
 /// The committed snapshot.
 pub const SNAPSHOT_JSON: &str = include_str!("../data/snapshot.json");
@@ -25,6 +25,7 @@ struct Noun {
     spec: NounSpec,
     aliases: Vec<String>,
     local: bool,
+    outside: Vec<Outside>,
 }
 
 /// The control-language registry as `djhost::beatscript_env::RegistryView` answers it, from the snapshot.
@@ -33,6 +34,10 @@ pub struct SnapRegistry {
 }
 
 impl Registry for SnapRegistry {
+    fn outside(&self, noun: &str) -> Vec<Outside> {
+        self.nouns.iter().find(|n| n.spec.name == noun).map(|n| n.outside.clone()).unwrap_or_default()
+    }
+
     fn noun(&self, name: &str) -> Option<NounSpec> {
         // the same lookup as the real table: the first noun (in table order) with that name or alias
         self.nouns.iter().find(|n| n.spec.name == name || n.aliases.iter().any(|a| a == name)).map(|n| n.spec.clone())
@@ -293,6 +298,11 @@ pub fn parse(text: &str) -> Result<WebEnv, String> {
             },
             aliases: strings(n.get("aliases")),
             local: n.get("local").and_then(JsonValue::as_bool).unwrap_or(false),
+            outside: n
+                .get("outside")
+                .and_then(JsonValue::as_array)
+                .map(|a| a.iter().map(|m| Outside { param: m.get("param").and_then(JsonValue::as_str).unwrap_or("").to_string(), verbs: strings(m.get("verbs")), when: strings(m.get("when")) }).collect())
+                .unwrap_or_default(),
         })
         .collect();
     Ok(WebEnv {

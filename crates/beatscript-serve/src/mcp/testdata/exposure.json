@@ -30,6 +30,15 @@
   },
   "features": [
     {
+      "id": "outside-material", "docs": [],
+      "say": [["check", "names material from outside itself"]],
+      "calls": [
+        {"tool": "check", "args": {"text": "tempo 120\ndeck A: kick x ~ x ~\ndo track load id=\"abc\" deck=B\n"},
+         "expect": [["/ok", "=", true], ["/restricted", "=", true], ["/uses_assets", "=", false], ["/diagnostics", "~", "use restricted"]]},
+        {"tool": "check", "args": {"text": "tempo 120\ndeck A: kick x ~ x ~\n"}, "expect": [["/ok", "=", true], ["/restricted", "=", false]]}
+      ]
+    },
+    {
       "id": "artifact", "docs": [],
       "say": [["artifact", "The html is complete as returned"], ["artifact", "@stackdump/beatscript-player@0.3.0"], ["artifact", "Subresource Integrity"], ["artifact", "/p/<CID>"], ["artifact", "data: URI"], ["artifact", "audio"], ["artifact", "self-sealing share link"], ["artifact", "store"]],
       "calls": [

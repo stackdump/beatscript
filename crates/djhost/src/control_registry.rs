@@ -26,6 +26,7 @@
 
 use djengine::json::{JsonObject, JsonValue};
 
+pub mod material;
 mod nouns;
 
 /// What an action does to the booth, for a caller deciding whether to ask first.

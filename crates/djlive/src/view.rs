@@ -260,12 +260,12 @@ fn lane_label(target: &str, role: Option<&str>, inst: Option<&str>, route: Optio
 }
 
 /// Is the sound of a sample private? Its declaration says `restricted-private` (a local file with no `license` is); a name the
-/// program declares no asset for (it came from an import, a generated clip) is private when the program is restricted. A
+/// program declares no asset for (it came from an import, a generated clip) is private when the program has private sounds. A
 /// spoken sample is no asset: never private.
 fn private_sample(name: &str, c: &Compiled) -> bool {
     match c.rights.assets.iter().find(|a| a.param.is_none() && a.name == name) {
         Some(a) => a.rights == AssetRights::RestrictedPrivate,
-        None => !c.speech.iter().any(|s| s.name == name) && c.rights.restricted(),
+        None => !c.speech.iter().any(|s| s.name == name) && c.rights.private_sounds(),
     }
 }
 

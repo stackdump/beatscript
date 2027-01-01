@@ -372,6 +372,10 @@ pub fn check_report_with(text: &str, expand: bool) -> JsonValue {
         ("restricted", JsonValue::Bool(restricted)),
         ("seconds", opt_num(seconds)),
     ];
+    // restricted, and only for material its lines name or a program it draws on: it still goes to the owner's own devices
+    if restricted && !c.rights.private_sounds() {
+        fields.push(("outside", JsonValue::Bool(true)));
+    }
     if let Some(f) = flow {
         fields.push(("flow", f));
     }

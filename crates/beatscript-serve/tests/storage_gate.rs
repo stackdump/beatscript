@@ -46,6 +46,16 @@ const DO_ASSET: &str = "tempo 120\ndeck A: kick x ~ x ~\ndo deck file deck=A ass
 /// The same file as a loop on the row, with `use restricted`.
 const DO_LOOP_ASSET: &str = "use restricted\ntempo 120\ndeck A: kick x ~ x ~\ndo loops library_load asset=\"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\"\n";
 
+/// Programs that check, and name material from outside themselves (a file, an address, an item of a library): one that says it is
+/// restricted and ones that do not (djlive assets.rs).
+const OUTSIDE: &[&str] = &[
+    "tempo 120\ndeck A: kick x ~ x ~\ndo deck file deck=A path=\"a.wav\"\n",
+    "tempo 121\ndeck A: kick x ~ x ~\ndo track load \"abc\" deck=A\n",
+    "tempo 122\ndeck A: kick x ~ x ~\nat bar 2: queue add abc\n",
+    "tempo 123\ndeck A: kick x ~ x ~\ndef cue(f) {\n  do lane load lane=1 path=$f\n}\ncue(\"a.wav\")\n",
+    "use restricted\ntempo 124\ndeck A: kick x ~ x ~\ndo net stream url=\"https://example.com/a\"\n",
+];
+
 /// The CID of a text that checks; a text that does not (DO_ASSET) has none, and is sent under this one: the refusal comes
 /// before the CID is compared.
 const UNCHECKED_CID: &str = "z111111111111111111111111111111";
@@ -311,6 +321,40 @@ fn write_paths_refuse_what_is_not_cc() {
     for tool in ["render", "record"] {
         let (err, v) = s.mcp(TOKEN_A, tool, json!({"text": PRIVATE}));
         assert!(err, "{tool}: {v}");
+    }
+    // a program that names outside material: refused by every way to store, share, render or publish one, and to send one in the clear
+    for t in OUTSIDE {
+        let (cid, packed) = (cid_of(t), pack(t));
+        let r = s.call("PUT", &format!("/api/programs/{cid}"), &[Server::bearer(TOKEN_A), text_plain.clone()], t.as_bytes());
+        assert_eq!((r.status, r.json()["error"]["code"].as_str()), (422, Some("restricted")), "{t}{}", r.body);
+        assert_eq!(share(t, json!({})).status, 422, "{t}");
+        for path in [format!("/api/render/{cid}.{packed}?format=wav"), format!("/api/render/{cid}.{packed}?format=midi")] {
+            assert_eq!(s.call("GET", &path, &[Server::bearer(TOKEN_A)], b"").status, 422, "{path}");
+        }
+        for (tool, more) in [
+            ("share", json!({})),
+            ("render", json!({})),
+            ("record", json!({})),
+            ("artifact", json!({})),
+            ("artifact", json!({"store": true})),
+            ("embed", json!({})),
+            ("embed", json!({"store": true})),
+            ("listen", json!({})),
+        ] {
+            let mut args = json!({"text": t});
+            args.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            let (err, v) = s.mcp(TOKEN_A, tool, args);
+            assert!(err, "{tool} {more}: {t}{v}");
+            assert!(v.to_string().contains("restricted"), "{tool} {more}: {t}{v}");
+        }
+        // eval stores nothing and goes to the person's own tab: only what says it is restricted is refused (no tab here: no_session)
+        let (err, v) = s.mcp(TOKEN_A, "eval", json!({"text": t}));
+        assert!(err, "eval: {t}{v}");
+        assert_eq!(v.to_string().contains("no_session"), !t.starts_with("use restricted"), "eval: {t}{v}");
+        // check says it, and the person's own device still gets it: push_private asks for no public program
+        let (err, v) = s.mcp(TOKEN_A, "check", json!({"text": t}));
+        assert!(!err && v["ok"] == true && v["restricted"] == true, "{v}");
+        assert!(!programs.join(format!("{cid}.json")).exists(), "{t}");
     }
     // MCP queue: an item must be an example or an admitted program (no session here: the gate answers first)
     std::fs::write(programs.join("zARR.json"), "{}").unwrap();

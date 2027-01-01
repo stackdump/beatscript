@@ -1509,8 +1509,11 @@ impl Tools {
         if !r.ok() {
             return Err(needs_fixing(&rep, "nothing was sent to the browser"));
         }
-        if let Some(e) = private(&rep, "it cannot be played in the browser") {
-            return Err(e);
+        // (the person's own tab or device, and nothing is stored: material the lines only name goes along, and plays where it is)
+        if rep["outside"] != true || r.uses_assets() {
+            if let Some(e) = private(&rep, "it cannot be played in the browser") {
+                return Err(e);
+            }
         }
         // (checked as it was sent, so an error is at the line and column the sender wrote; it arrives formatted)
         // a set names its members, so that to a booth it goes as `set` (site/PAIRING.md "The booth")
@@ -2364,7 +2367,7 @@ fn queue_gate(text: &str, meta: &Value) -> Result<(), Fail> {
 fn private(rep: &Value, what: &str) -> Option<Fail> {
     let r = Rep(rep);
     if r.restricted() {
-        return Some(Fail::new(422, "restricted", format!("the program says `use restricted` or uses a restricted asset, so {what}: private programs never leave the machine they were written on.")));
+        return Some(Fail::new(422, "restricted", format!("the program says `use restricted`, uses a restricted asset or names other material from outside itself, so {what}: private programs never leave the machine they were written on.")));
     }
     if r.uses_assets() {
         return Some(Fail::new(422, "restricted", format!("the program uses `sample` or `loop` assets, which this site has no files for, so {what}. The voices the instruments tool lists play here.")));

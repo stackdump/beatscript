@@ -44,8 +44,8 @@ own code and programs need not use these licences. `docs/LICENSING.md` explains 
 CID and how a fork credits what it came from.
 
 One rule holds on beatscript.app: content that is not Creative Commons never reaches
-the site. A program that uses samples (`decode`, below) or says `use restricted` plays on your own device, but it is not
-stored, shared or embedded. A default build of every shipped target leaves the booth-only parts out, and
+the site. A program that uses samples (`decode`, below), names other outside material or says
+`use restricted` plays on your own device, but it is not stored, shared or embedded. A default build of every shipped target leaves the booth-only parts out, and
 `scripts/check-public-build.sh` checks that.
 
 ## The engine crates, for native builders

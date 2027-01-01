@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+### A program that names outside material is restricted (2026-12-31)
+- **One rule, applied to the program as it is written out**: a control line that names material from outside the program (a file, a folder, an
+  address, an item of the machine's library) makes the program restricted, as a content address and a `sample` already did. `check` says so at
+  the line and column, with what to write: `use restricted`. A program is also as restricted as the programs it imports, borrows from or plays in a set.
+- beatscript.app does not store, share, render, record or embed a restricted program. It still plays on your own machine and goes to your own devices.
+- Text, CIDs and sound are as they were. A content address without `use restricted` is still an error; the other lines are a warning.
+- The list is in the control registry, and a test fails for any new text parameter that the list does not place.
+
 ### Likstatik in the top bar, and the radio is the Owl (2026-12-31)
 - **A small television with its tongue out is in every top bar**: the editor, the home page, the docs, the ontology and the account pages. It opens
   Likstatik's music box, `/boxes/likstatik/`. Beside it, **music boxes** goes to the shelf; on a narrow editor bar that is the menu's first row.

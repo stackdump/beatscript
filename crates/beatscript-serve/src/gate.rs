@@ -8,7 +8,9 @@
 //! - its licence is a Creative Commons id ([`cc_license`]: CC0-1.0, the default, or CC-BY…-x.y);
 //! - its visibility is public, and its text does not say otherwise (`#! visibility:`);
 //! - it names no sample or loop asset (a `sample` / `loop` line, or a `do` param the registry marks asset-bearing: `do deck
-//!   file asset=`, `do loops library_load asset=`) and does not `use restricted`;
+//!   file asset=`, `do loops library_load asset=`), no other material from outside the program (a file, an address, an item of a
+//!   machine's library: djlive assets.rs has the rule, the control registry the list), draws on no program that does, and does not
+//!   `use restricted`;
 //! - it may be distributed (Matt's licence policy of Dec 9, `lineage::licence`): its effective licence state, the worst of its
 //!   ancestors' (cc0 < licensed < nfd = unknown), is cc0 or licensed, and it does not say `#! distribution: none`. [`admit`]
 //!   refuses what the text alone settles (the line, an audio parent recorded nfd or unknown, or with no `license=`);
@@ -187,7 +189,7 @@ pub fn admit(text: &str, license: &str, visibility: &str) -> Result<Admitted, Re
     // both from the text even when the program does not check (a `do deck file asset=` line with no `use restricted` is an
     // error and an asset), so the refusal says what the server will never keep, not only that the text has errors
     if rep["restricted"] == true || rep["uses_assets"] == true {
-        return Err(Refusal::new(422, "restricted", "programs that use restricted sounds or sample/loop assets are not stored on this site"));
+        return Err(Refusal::new(422, "restricted", "programs that use restricted sounds, sample/loop assets or other material from outside the program are not stored on this site"));
     }
     if rep["ok"] != true {
         // a program that draws on one this site does not keep says which: store that one first (what a program needs comes before it)
@@ -507,9 +509,14 @@ mod tests {
         // in a def's body too: the line is read from the tokens, before the def is called
         let def = format!("tempo 120\ndef cue(d) {{\n  do deck file deck=$d asset=\"{h}\"\n}}\ncue(A)\ndeck A: kick x ~ x ~\n");
         assert_eq!(admit(&def, "", "").unwrap_err().code, "restricted");
-        // a `path` is not asset-bearing in the registry; the same line with it is no asset (it is refused or not on its own merits)
-        let rep: Value = serde_json::from_str(&beatscript_api::check_json("tempo 120\ndeck A: kick x ~ x ~\ndo deck file deck=A path=\"a.wav\"\n")).unwrap();
-        assert_eq!(rep["uses_assets"], false, "{rep}");
+        // and a line that names a file, an address or a library item any other way (the registry's list), with no address at all
+        for line in ["do deck file deck=A path=\"a.wav\"", "do track load \"abc\" deck=A", "do net stream url=\"https://example.com/a\"", "queue add abc", "do browse load index=1 to=A"] {
+            let text = format!("tempo 120\ndeck A: kick x ~ x ~\n{line}\n");
+            for t in [text.clone(), format!("use restricted\n{text}")] {
+                let r = admit(&t, "", "").unwrap_err();
+                assert_eq!((r.status, r.code), (422, "restricted"), "{t}: {}", r.message);
+            }
+        }
     }
 
     fn read(dir: &Path, cid: &str) -> Value {

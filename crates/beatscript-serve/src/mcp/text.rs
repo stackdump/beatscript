@@ -53,7 +53,7 @@ pub const SHARE_DESC: &str = r####"Make the share links of a program. url in the
 
 Called from an account with a confirmed email address, it also stores the program on %[1]s, public and under a Creative Commons licence (CC0-1.0 unless license says otherwise), with its name, credits and forked_from, and answers short_url, social_url (a page with a preview card), embed_url and fetch_url. What is stored stays readable by anyone with the link; the first share's rights stay. Called without signing in, nothing is stored and those are null. Signed in with no confirmed address, the answer is a confirm_email error whose details carry url.
 
-The program must pass check. One that uses samples, says `use restricted` or is marked private is refused. The text is formatted on the way in, with the same CID; header lines and comments travel in the link. A program with references is also stored written out (expanded_url). Links, licences and embedding: %[1]s/docs/mcp#share. Rights in plain language: %[1]s/authorship."####;
+The program must pass check. One that uses samples, names other outside material, says `use restricted` or is marked private is refused. The text is formatted on the way in, with the same CID; header lines and comments travel in the link. A program with references is also stored written out (expanded_url). Links, licences and embedding: %[1]s/docs/mcp#share. Rights in plain language: %[1]s/authorship."####;
 
 pub const OPEN_DESC: &str = r####"Read the program in a BeatScript share link: its text, its canonical text, its CID, its rights when the site stores it, and whether the CID matches the text. Takes a link that carries its program (%[1]s/#<CID>.<packed> or /c/<CID>.<packed>), a short link (/p/<CID>, /c/<CID>) or a bare CID; the last two are looked up among the stored programs and the examples.
 
@@ -61,7 +61,7 @@ A text whose CID does not match is refused with cid_mismatch, and an unknown CID
 
 pub const RENDER_DESC: &str = r####"Render a program to audio, as a URL that streams while it renders. Give exactly one of text, cid (a stored program) or example (a name from list_examples).
 
-A text is stored on the site first, public and CC0-1.0, which needs a signed-in account with a confirmed email address (else auth_required or confirm_email). A stored cid and an example need no sign-in and store nothing. A program that uses samples or says `use restricted` is refused. Answers {cid, stream_url, status_url, seconds, format}. format is opus (the default) or wav to listen to; midi, stems, stems-opus, stems-dry or stems-dry-opus for a DAW (a stems URL answers 202 until the zip is ready).
+A text is stored on the site first, public and CC0-1.0, which needs a signed-in account with a confirmed email address (else auth_required or confirm_email). A stored cid and an example need no sign-in and store nothing. A program that uses samples, names other outside material or says `use restricted` is refused. Answers {cid, stream_url, status_url, seconds, format}. format is opus (the default) or wav to listen to; midi, stems, stems-opus, stems-dry or stems-dry-opus for a DAW (a stems URL answers 202 until the zip is ready).
 
 The program must pass check. One with no end is cut at the server's bar limit. About %[1]d programs an hour per client, and busy or rate_limited answers say how long to wait (retry_after). The formats and what the render plays: https://beatscript.app/docs/mcp#render."####;
 

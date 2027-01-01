@@ -814,10 +814,19 @@ pub fn check(parsed: &Parsed, src: &str, env: &Env, rights: RightsReport, diags:
             uses.push(a);
         }
     }
-    let rights = assets::report(uses, declared_private);
-    if rights.private_required && !rights.declared_private {
-        let a = rights.assets.iter().find(|a| a.rights == assets::AssetRights::RestrictedPrivate).expect("a restricted asset set the tier");
-        diags.push(Diagnostic::error(a.span, format!("this track uses {}, which is restricted: the set must declare `use restricted` and stays private", a.label())).help("add `use restricted` after the set"));
+    let mut rights = assets::report(uses, declared_private);
+    if !rights.declared_private {
+        if let Some(a) = rights.assets.iter().find(|a| a.rights == assets::AssetRights::RestrictedPrivate && !a.outside) {
+            diags.push(Diagnostic::error(a.span, format!("this track uses {}, which is restricted: the set must declare `use restricted` and stays private", a.label())).help("add `use restricted` after the set"));
+        }
+    }
+    // (a track may be restricted with no asset of its own to say so: it declares it, or its lines name outside material)
+    let stated = rights.assets.iter().any(|a| !a.outside && a.rights == assets::AssetRights::RestrictedPrivate);
+    for (i, _) in tls.iter().enumerate().filter(|(_, tl)| tl.comp.rights.restricted()) {
+        let mut said = Vec::new();
+        rights.private_required = stated;
+        assets::restricted_source(&mut rights, &resolved[i].cid, plays[i].span, &mut said);
+        diags.extend(said);
     }
     if diags.iter().any(Diagnostic::is_error) {
         return None;

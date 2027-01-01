@@ -706,7 +706,7 @@ async fn device_push(State(s): State<HS>, Path(id): Path<String>, req: Request) 
                 if !flag("ok") {
                     return Err(ApiError::new(422, "bad_request", "the program has errors; nothing was sent to the phone"));
                 }
-                if flag("restricted") || flag("uses_assets") {
+                if flag("uses_assets") || flag("restricted") && !flag("outside") {
                     return Err(ApiError::new(422, "restricted", "a private or asset-using program is not sent to a phone"));
                 }
                 ev.cid = rep.get("cid").and_then(|v| v.as_str()).unwrap_or("").to_string();
