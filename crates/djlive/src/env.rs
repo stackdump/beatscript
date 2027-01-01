@@ -57,10 +57,26 @@ impl NounSpec {
     }
 }
 
+/// One way a noun's calls name material from outside the program: a file, a folder, an address, or an item of the machine's library
+/// (the registry's own list: djhost `control_registry::material`). A program with such a line is restricted (assets.rs).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Outside {
+    /// The param that names it. Empty: the verb does by itself.
+    pub param: String,
+    /// The verbs it does so for. Empty: every verb.
+    pub verbs: Vec<String>,
+    /// What the value starts with when it names material. Empty: whatever it is.
+    pub when: Vec<String>,
+}
+
 /// The control-language registry.
 pub trait Registry {
     /// The noun a name or alias means.
     fn noun(&self, name: &str) -> Option<NounSpec>;
+    /// What the calls of a noun (by its own name) name that is not in the program, beside the params marked [`ParamSpec::asset`].
+    fn outside(&self, _noun: &str) -> Vec<Outside> {
+        Vec::new()
+    }
     /// Every noun's name, for "did you mean".
     fn noun_names(&self) -> Vec<String>;
     /// Whether this host's engine plays a call: Err says what it does not do (`check` warns at the line, so a program
@@ -185,9 +201,14 @@ impl<'a> Env<'a> {
 pub struct StaticRegistry {
     pub nouns: BTreeMap<String, NounSpec>,
     pub aliases: BTreeMap<String, String>,
+    pub outside: BTreeMap<String, Vec<Outside>>,
 }
 
 impl Registry for StaticRegistry {
+    fn outside(&self, noun: &str) -> Vec<Outside> {
+        self.outside.get(noun).cloned().unwrap_or_default()
+    }
+
     fn noun(&self, name: &str) -> Option<NounSpec> {
         let n = self.aliases.get(name).map_or(name, String::as_str);
         self.nouns.get(n).cloned()

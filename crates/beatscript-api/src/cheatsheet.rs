@@ -73,7 +73,7 @@ From docs/BEATSCRIPT.md. Pattern lines are nets on decks A and B, every other li
 
 const TAIL: &str = "## On beatscript.app
 
-- `import` and `<cid>` need the program (a link carries it). `sample` checks (a local file needs `use restricted`) but is never stored or rendered.
+- `import` and `<cid>` need the program (a link carries it). `sample` and lines naming a file, URL or library item check but are never stored/rendered.
 - `loop`, the booth's lines (`move`, `swap pairs`, `load`, `sync`, `queue`, `crossfader`, `play`, `stop`, `mute`) and the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal`) check. The browser engine plays `wheel`, `macro` and `move` (all but a seed-stepping `phrase_sync`); it does not play `duck`, `delay`, a deck's `crush` (`render` and `listen` do), `swap pairs`, `load`, `sync`, `queue` or the other sugar nouns: the page lists each as \"not played here\". The grammar above omits them and the DJ tier (`solo drums`, `loop 4 beats`, `jump -8 beats`, `cue`: `needs: booth`).
 - `inst=`, `kit=`: names from `/api/instruments`.
 - ✦generate (key G): seeded, no model; `[` `]` step the seed.

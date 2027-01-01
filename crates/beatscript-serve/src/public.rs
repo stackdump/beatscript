@@ -404,6 +404,9 @@ pub fn shape_check(v: &Value) -> Value {
             m.insert(k.into(), x.clone());
         }
     }
+    if b_of(v, "outside") {
+        m.insert("outside".into(), json!(true));
+    }
     m.insert("uses_assets".into(), json!(b_of(v, "uses_assets")));
     m.insert("restricted".into(), json!(b_of(v, "restricted")));
     m.insert("seconds".into(), fptr(v, "seconds"));
@@ -1007,7 +1010,7 @@ async fn put_program(State(st): St, req: Request) -> Response<Body> {
     // what the server never keeps is refused as that first, as gate::admit does: check flags an asset or a private program
     // from the text even when the program does not check (a `do deck file asset=` line with no `use restricted`)
     if rep["restricted"] == true || rep["uses_assets"] == true {
-        return ApiError::new(422, "restricted", "programs that use restricted sounds or sample/loop assets are not stored on this site").response();
+        return ApiError::new(422, "restricted", "programs that use restricted sounds, sample/loop assets or other material from outside the program are not stored on this site").response();
     }
     if rep["ok"] != true {
         let first = rep["diagnostics"]

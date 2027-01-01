@@ -683,6 +683,7 @@ pub fn rights(clips: &[AceClip], rep: &mut crate::assets::RightsReport, diags: &
     let Some(first) = clips.first() else { return };
     rep.tier = crate::assets::Tier::Private;
     rep.private_required = true;
+    rep.outside_only = false;
     if rep.license.is_none() || rep.license < Some(crate::assets::AssetRights::RestrictedPrivate) {
         rep.license = Some(crate::assets::AssetRights::RestrictedPrivate);
     }

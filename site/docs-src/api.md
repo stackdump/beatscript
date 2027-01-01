@@ -6,7 +6,7 @@ index for models: [llms.txt](https://beatscript.app/llms.txt)). This page docume
 sign-in, the seeded generator, streaming renders, driving a browser tab, and the MCP server.
 
 Conventions. Bodies are JSON unless noted; programs are plain UTF-8 text. A program is at most **16384 bytes**. Every program the
-service stores or shares is **CC0-1.0** (public domain); programs that use `sample` / `loop` assets or `use restricted` are private
+service stores or shares is **CC0-1.0** (public domain); programs that use `sample` / `loop` assets, other outside material or `use restricted` are private
 and are refused by every route that stores, shares or renders. A program's **CID** (`z4EBG9j...`) is the hash of its *canonical text*
 (the parse printed again: spacing, comments, number and note spellings do not change it), so the same program is always the same CID.
 A program starts with its version line, `#! beatscript 2`, which its canonical text keeps first; a text with no version line (or
@@ -122,12 +122,13 @@ curl -s https://beatscript.app/api/check -H 'content-type: application/json' \
 
 beatscript.app only stores Creative Commons programs. Users can do whatever they want on their own devices.
 
-- **Stored:** a program that checks, is public, names no `sample` or `loop` and does not `use restricted`, under a Creative Commons
+- **Stored:** a program that checks, is public, names no `sample`, `loop` or other material from outside itself (a file, an address, a
+  library item), draws on no restricted program and does not `use restricted`, under a Creative Commons
   licence: `CC0-1.0` (the default) or a CC BY family id such as `CC-BY-4.0`, `CC-BY-SA-4.0`, `CC-BY-NC-4.0`. Every write path (`PUT
   /api/programs`, `PUT /api/shares` from the page or a phone, a render from a `<cid>.<packed>` link, MCP `share`, `render` and `record`,
   playlist items and queue items) goes through the same check, and anything else is refused with `422 not_creative_commons`
   ("beatscript.app only stores Creative Commons programs; keep this one local") or `422 restricted`.
-- **Never stored:** private programs (`#! visibility:` anything but public), programs with samples or `use restricted`, and anything
+- **Never stored:** private programs (`#! visibility:` anything but public), programs with samples, other outside material or `use restricted`, and anything
   under another licence (all rights reserved, MIT, a cover's rights). They stay on your devices. The self-sealing link still works:
   the program is in the link, not on the server.
 - **Private pushes** (MCP `push_private`): a private program goes to one of your own paired phones, end-to-end encrypted for that

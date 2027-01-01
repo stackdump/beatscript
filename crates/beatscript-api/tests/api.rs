@@ -668,9 +668,9 @@ fn a_do_param_marked_asset_bearing_sets_uses_assets() {
     let env = beatscript_api::snapshot::web_env();
     let marked: Vec<String> = ["deck", "loops", "lane"].iter().flat_map(|n| djlive::env::Registry::noun(&env.registry, n).unwrap().params.into_iter().filter(|p| p.asset).map(move |p| format!("{n} {}", p.name))).collect();
     assert_eq!(marked, ["deck asset", "loops asset", "lane asset"]);
-    // `path` is not asset-bearing
-    assert_eq!(flags("tempo 120\ndeck A: kick x ~ x ~\ndo deck file deck=A path=\"a.wav\"\n").1, false);
-    assert_eq!(flags("tempo 120\ndeck A: kick x ~ x ~\ndo lane load lane=1 path=\"a.wav\"\n").1, false);
+    // a `path` is no content address, so no asset; it names a file all the same, so the program is restricted (tests/outside_material.rs)
+    assert_eq!(flags("tempo 120\ndeck A: kick x ~ x ~\ndo deck file deck=A path=\"a.wav\"\n"), (true, false, true));
+    assert_eq!(flags("tempo 120\ndeck A: kick x ~ x ~\ndo lane load lane=1 path=\"a.wav\"\n"), (true, false, true));
 }
 
 // ---------- highlight ----------

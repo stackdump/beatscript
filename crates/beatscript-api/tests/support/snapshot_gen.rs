@@ -61,6 +61,25 @@ fn noun_json(n: &control_registry::Noun) -> JsonValue {
         .collect();
     o.set("actions", JsonValue::Array(actions));
     o.set("params", JsonValue::Array(spec.params.iter().map(param_json).collect()));
+    // what its calls name that is not in the program (djhost control_registry::material)
+    let outside: Vec<JsonValue> = RegistryView
+        .outside(n.name)
+        .iter()
+        .map(|m| {
+            let mut mo = JsonObject::new();
+            mo.set("param", JsonValue::str(m.param.clone()));
+            if !m.verbs.is_empty() {
+                mo.set("verbs", strs(&m.verbs));
+            }
+            if !m.when.is_empty() {
+                mo.set("when", strs(&m.when));
+            }
+            JsonValue::Object(mo)
+        })
+        .collect();
+    if !outside.is_empty() {
+        o.set("outside", JsonValue::Array(outside));
+    }
     JsonValue::Object(o)
 }
 

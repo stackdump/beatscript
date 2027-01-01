@@ -486,7 +486,7 @@ impl App {
             return Err(ApiError::new(422, "bad_request", format!("the program has {} error(s)", chk["errors"])));
         }
         if chk["restricted"] == true || chk["uses_assets"] == true {
-            return Err(ApiError::new(422, "restricted", "programs that use restricted sounds or sample/loop assets are not stored on this site"));
+            return Err(ApiError::new(422, "restricted", "programs that use restricted sounds, sample/loop assets or other material from outside the program are not stored on this site"));
         }
         if chk["cid"].as_str() != Some(cid) || djlive::compile::program_cid(canonical) != cid {
             return Err(ApiError::new(422, "cid_mismatch", format!("that text is program {}, not {cid}", chk["cid"].as_str().unwrap_or("?"))));

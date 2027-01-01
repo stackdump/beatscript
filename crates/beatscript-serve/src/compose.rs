@@ -243,7 +243,7 @@ pub fn put(app: &crate::App, eng: &Engine, by: &Publisher, owner: &str, text: &s
         return Err(Fail { err: ApiError::new(422, "bad_request", format!("the program has {} error(s): {first}", r.errors())), details: Some(json!({"check": rep})) });
     }
     if r.restricted() || r.uses_assets() {
-        return Err(fail(422, "restricted", "programs that use restricted sounds or sample/loop assets are not stored on this site"));
+        return Err(fail(422, "restricted", "programs that use restricted sounds, sample/loop assets or other material from outside the program are not stored on this site"));
     }
     let cid = r.cid().to_string();
     let canonical = r.canonical().to_string();

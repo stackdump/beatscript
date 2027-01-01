@@ -58,6 +58,9 @@ MCP tool list and the glance table below, so none of them can drift from what dj
   bytes) carries `"asset": true` beside its `type` in the noun's schema: today `deck file asset=` and `loops library_load
   asset=`. BeatScript's `check` reads the flag from the registry (it keeps no list of its own): a `do` line that sets one
   makes the program private and marks its report `uses_assets` (docs/BEATSCRIPT.md, "Restricted sounds").
+- **Params that name other outside material** (a file, a folder, an address, a library item) are listed in
+  `djhost/src/control_registry/material.rs`, and a program that sets one is restricted. Every param that takes free text must be in
+  that file, as outside material or not: a test fails for a new one that is in neither list.
 - **Old callers keep working.** Every method and verb of before is unchanged; `djctl app <noun>
   <verb> k=v …` and `djctl app <noun>.<verb>` are only shorter ways to write `action=`.
 

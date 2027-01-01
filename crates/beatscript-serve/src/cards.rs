@@ -1945,7 +1945,7 @@ impl Cards {
             return Err(PutErr::Api(errf(422, "bad_request", msg), Some(json!({"check": go_check_report(&rep)}))));
         }
         if rep["restricted"] == true || rep["uses_assets"] == true {
-            return api(422, "restricted", "programs that use restricted sounds or sample/loop assets are not stored on this site".into());
+            return api(422, "restricted", "programs that use restricted sounds, sample/loop assets or other material from outside the program are not stored on this site".into());
         }
         let cid = rep["cid"].as_str().unwrap_or("").to_string();
         let canonical = rep["canonical"].as_str().unwrap_or("").to_string();

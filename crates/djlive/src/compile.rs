@@ -1182,6 +1182,13 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
                     c.plays.push((cid, text));
                 }
             }
+            // and what they say of themselves: a program is as restricted as what it draws on
+            let mut said = Vec::new();
+            let plays = std::mem::take(&mut c.plays);
+            crate::assets::draws_on(&mut c.rights, &plays, src, env, &mut said);
+            c.plays = plays;
+            c.warnings.extend(said.iter().cloned());
+            chk.diagnostics.extend(said);
         }
         return chk;
     }
@@ -1228,7 +1235,7 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         crate::launch::enter_scene(&l.scene)
     });
     let lowered = expand::lower(&parsed, src, &mut diags);
-    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new(), cues: BTreeMap::new(), booth: false, clip_assets: rights.assets.iter().filter(|a| a.param.is_none()).map(|a| (a.name.clone(), a.src.clone())).collect(), clip_spans: BTreeMap::new(), speech: BTreeMap::new(), ace: BTreeMap::new(), section_chords: None };
+    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new(), cues: BTreeMap::new(), booth: false, clip_assets: rights.assets.iter().filter(|a| a.param.is_none()).map(|a| (a.name.clone(), a.src.clone())).collect(), clip_spans: BTreeMap::new(), outside: Vec::new(), speech: BTreeMap::new(), ace: BTreeMap::new(), section_chords: None };
     c.settings(&parsed.program);
     let speech = c.spoken_samples(&parsed.program);
     let ace = c.ace_samples(&parsed.program);
@@ -1246,6 +1253,8 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
     let flat_chain = c.chain(&lowered, &mut segments, key);
     let tempo_map = std::mem::take(&mut c.tempo_map);
     capability_warnings(&c, &mut diags);
+    // what the lines name once the program is written out (assets.rs)
+    crate::assets::outside_lines(&mut rights, std::mem::take(&mut c.outside), &mut diags);
     diags.extend(std::mem::take(&mut c.diags));
     settle(&mut diags, &lowered, src);
     if let Some(first) = lowered.launches.first().filter(|_| !diags.iter().any(Diagnostic::is_error)) {
@@ -1257,6 +1266,7 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
     if diags.iter().any(Diagnostic::is_error) {
         return Check { compiled: None, diagnostics: diags };
     }
+    crate::assets::draws_on(&mut rights, &parse::closure_of(&parsed.imports), src, env, &mut diags);
     let text = print::canonical(&as_written);
     let decls = crate::knobs::knobs(&parsed);
     if let Some(d) = (!decls.is_empty()).then(|| crate::knobs::lost(src, &text, &decls)).flatten() {
@@ -1349,6 +1359,11 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
             let line = crate::diag::line_col(src, l.span.start).0;
             match sub.compiled {
                 Some(v) => {
+                    // (a line only the scene has)
+                    let mut said = Vec::new();
+                    crate::assets::outside_lines(&mut compiled.rights, v.rights.assets.iter().filter(|a| a.param.is_some()).cloned().collect(), &mut said);
+                    diags.extend(said.iter().cloned());
+                    compiled.warnings.extend(said);
                     compiled.launches.scenes.insert(l.scene.clone(), Box::new(v));
                     // what the scene leaves out: a line that counts from a section it has not got is said where it is
                     for d in sub.diagnostics.iter().filter(|d| d.message.contains("is not in the scene")) {
@@ -1460,6 +1475,8 @@ pub(crate) struct Compiler<'a> {
     /// Where each `row: clip NAME` plays, `name -> (first bar, bar it ends on or None: no end, line)`: two lines that overlap on one
     /// name are one clip slot twice, an error (X2).
     pub(crate) clip_spans: BTreeMap<String, Vec<(f64, Option<f64>, Span)>>,
+    /// What the control lines name that is not in the program (assets.rs).
+    pub(crate) outside: Vec<crate::assets::AssetUse>,
     /// The program's spoken samples by name (`sample NAME from say "..."`, say.rs): `row: clip NAME` plays one of these too.
     pub(crate) speech: BTreeMap<String, crate::say::Spoken>,
     /// The program's generated samples by name (`sample NAME from ace ...`, ace.rs): `row: clip NAME` plays these too.
@@ -2666,6 +2683,7 @@ impl<'a> Compiler<'a> {
             _ => return,
         };
         let Some(mut effect) = effect else { return };
+        self.names_outside(fl, &effect);
         // X2: `vocoder ... modulator=clip:NAME` takes a declared sample's name where it takes a clip id
         self.resolve_clip_names(&mut effect);
         // `vocal create ... preset=alto` asks for a voice: a neural one that is not installed falls back (sing.rs)
@@ -3096,6 +3114,20 @@ impl<'a> Compiler<'a> {
 
     /// X2: a `modulator=` or `carrier=` of the form `clip:NAME`, where NAME is a `sample` or `loop` of the program, is that clip
     /// by its asset (`clip:sha256:HEX`): the registry's `clip:ID` takes a clip id the program cannot know, a name it can.
+    /// Keep what a control line names that is not in the program (assets.rs). `row: clip NAME` names a declared sample: its line did.
+    fn names_outside(&mut self, fl: &FlatLine, effect: &Effect) {
+        let calls: Vec<(&str, &JsonValue)> = match effect.base() {
+            _ if matches!(fl.line.body, Body::Action(Action::Clip(_))) => return,
+            Effect::Calls(cs) => cs.iter().map(|c| (c.noun.as_str(), &c.params)).collect(),
+            Effect::Ramp(r) => vec![(r.noun.as_str(), &r.base)],
+            Effect::Lfo(l) => vec![(l.noun.as_str(), &l.base)],
+            _ => return,
+        };
+        let own = |v: &str| !v.is_empty() && (self.samples.contains_key(v) || self.clip_assets.contains_key(v) || self.clip_assets.values().any(|s| s == v) || self.speech.contains_key(v) || self.ace.contains_key(v));
+        let found: Vec<crate::assets::AssetUse> = calls.into_iter().flat_map(|(n, p)| crate::assets::outside_call(n, p, &own, fl.span, &self.env)).collect();
+        self.outside.extend(found);
+    }
+
     pub(crate) fn resolve_clip_names(&self, effect: &mut Effect) {
         let Effect::Calls(calls) = effect else { return };
         for c in calls.iter_mut().filter(|c| c.noun == "vocoder") {

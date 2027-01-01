@@ -3282,6 +3282,15 @@ deck A: bass riff inst=harp
   has no `else` stand-in (`substitute` refuses it), and beatscript.app refuses to store it (`restricted`). This is what a
   booth's activity tail writes for audio it played that is not a program (djrust-vevr-se, docs/BTW-ASSETS.md); a tail never
   holds a path or a file name.
+- **Anything else from outside the program makes it restricted too.** A control line may name material some other way: a file or a
+  folder (`path=`), an address (`url=`), or an item of the machine's own library, queue, recordings or playlists (`id=`). The control
+  registry holds the one list of these, and `check` applies it to the program as it is
+  written out, after every `def`, `let`, section and import, whichever spelling the line uses. Such a program is `restricted`: `check`
+  says so in a **warning** at the line, with what to write (`use restricted` at the top), it still plays on your own machine and goes
+  to your own devices, and it is never shared, made public or stored on beatscript.app. What the program makes itself, a generator's
+  `name:seed` and a deck's own sound are not outside material.
+- **A program is as restricted as what it draws on.** An `import`, a part borrowed by CID and a set's tracks bring their rights with
+  them: if one of them is restricted, or says `use restricted`, so is the program, and `check` says which.
 - **Reproducible where the files are:** the CID covers the asset hashes, so the same program on a machine that has the same
   files is the same program, and on one that does not it is a clear "missing asset" error.
 - **A stand-in for the public:** `else VOICE` names an original synthesized voice (checked like `inst=`: `bright-pluck` today,

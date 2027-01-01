@@ -4,7 +4,7 @@
 //! crate stays pure.
 
 use djengine::json::JsonValue;
-use djlive::env::{ActionSpec, Catalog, Env, NounSpec, ParamSpec, Registry, Snippets, Voices};
+use djlive::env::{ActionSpec, Catalog, Env, NounSpec, Outside, ParamSpec, Registry, Snippets, Voices};
 
 use crate::control_registry::{self, Noun};
 
@@ -51,6 +51,11 @@ fn schema_params(n: &Noun) -> Vec<ParamSpec> {
 }
 
 impl Registry for RegistryView {
+    fn outside(&self, noun: &str) -> Vec<Outside> {
+        let strs = |v: &[&str]| v.iter().map(|s| s.to_string()).collect();
+        control_registry::material::of(noun).map(|m| Outside { param: m.param.to_string(), verbs: strs(m.verbs), when: strs(m.when) }).collect()
+    }
+
     fn noun(&self, name: &str) -> Option<NounSpec> {
         let n = control_registry::noun(name)?;
         Some(NounSpec {
