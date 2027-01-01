@@ -26,7 +26,7 @@ UA = {"User-Agent": "beatscript-live-check"}
 PAGES = [
     "/", "/llms.txt", "/docs/", "/docs/cheatsheet.md", "/docs/BEATSCRIPT.md", "/docs/api.md", "/docs/forms.md",
     "/docs/found-phrases.md", "/schema", "/context/v1.jsonld", "/context/beatscript-v1.jsonld", "/feed.json", "/feed.xml",
-    "/atom.xml", "/feed.atom", "/sitemap.xml", "/radio", "/embed.js", "/authorship", "/privacy/", "/ontology/", "/api/info",
+    "/atom.xml", "/feed.atom", "/sitemap.xml", "/boxes/radio/", "/embed.js", "/authorship", "/privacy/", "/ontology/", "/api/info",
     "/llms-full.txt", "/schema.md", "/schema.jsonld", "/grammar", "/themes", "/themes.jsonld", "/phrasebook", "/phrasebook.jsonld",
     "/docs/embed.md", "/docs/radio.md", "/docs/open-data.md", "/.well-known/beatscript-site",
     "/ontology/genre/techno?format=html", "/ontology/genre/?format=html", "/ontology/concept/?format=html", "/ontology/program/?format=html",

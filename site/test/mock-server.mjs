@@ -456,6 +456,7 @@ async function route(req, res) {
 
   // static
   // as beatscript-serve: the shelf and its boxes go to the slash, and the radio's box is the radio's page
+  if (/^\/radio\/?$/.test(p)) { res.writeHead(307, { Location: `/boxes/radio/${url.search}` }); return res.end(); }
   if (/^\/boxes(\/[a-z]+)?$/.test(p)) { res.writeHead(307, { Location: `${p}/${url.search}` }); return res.end(); }
   // a box's embed page is its own page, marked, and the one page another site may frame (site.rs embed_page)
   const framed = (/^\/boxes\/(radio|acid|tropical|deep|dnb|bossa|likstatik)\/embed$/.exec(p) || [])[1];

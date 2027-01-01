@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#16213e">
 <meta name="color-scheme" content="dark">
 <title>Put a music box on your site · BeatScript</title>
-<meta name="description" content="One tag puts a BeatScript music box on any page: acid, tropical, deep, dnb, bossa, likstatik or the radio. An iframe and a linked picture for places that do not take the tag.">
+<meta name="description" content="One tag puts a BeatScript music box on any page: acid, tropical, deep, dnb, bossa, likstatik or the owl. An iframe and a linked picture for places that do not take the tag.">
 <link rel="canonical" href="https://beatscript.app/boxes/embed/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BeatScript">
@@ -46,8 +46,8 @@
 <pre tabindex="0" aria-label="The tag for Bossa"><code>&lt;beatscript-box name="bossa" seed="m4h8" warmth="70"&gt;&lt;/beatscript-box&gt;</code></pre></section>
 <section class="one"><h3>Likstatik</h3><beatscript-box name="likstatik" seed="snow" lick="60"><a href="/boxes/likstatik/">Likstatik music box</a></beatscript-box>
 <pre tabindex="0" aria-label="The tag for Likstatik"><code>&lt;beatscript-box name="likstatik" seed="snow" lick="60"&gt;&lt;/beatscript-box&gt;</code></pre></section>
-<section class="one"><h3>Radio</h3><beatscript-box name="radio" n="3"><a href="/boxes/radio/">Radio music box</a></beatscript-box>
-<pre tabindex="0" aria-label="The tag for the radio"><code>&lt;beatscript-box name="radio" n="3"&gt;&lt;/beatscript-box&gt;</code></pre></section>
+<section class="one"><h3>Owl</h3><beatscript-box name="radio" n="3"><a href="/boxes/radio/">Owl music box</a></beatscript-box>
+<pre tabindex="0" aria-label="The tag for the owl"><code>&lt;beatscript-box name="radio" n="3"&gt;&lt;/beatscript-box&gt;</code></pre></section>
 
 <h2>Attributes</h2>
 <div class="table-wrap"><table>
@@ -62,14 +62,14 @@
 <tr><td><code>roll</code>, <code>growl</code>, <code>swing</code>, <code>pace</code></td><td>DNB's knobs, 0 to 100; <code>pace</code> is 172 to 176</td><td>as the box has them; the pace and the swing are the song's</td></tr>
 <tr><td><code>breeze</code>, <code>warmth</code>, <code>spice</code>, <code>pace</code></td><td>Bossa's knobs, 0 to 100; <code>pace</code> is 120 to 145</td><td>as the box has them; the pace is the song's</td></tr>
 <tr><td><code>lick</code>, <code>static</code></td><td>Likstatik's knobs, 0 to 100</td><td>as the box has them</td></tr>
-<tr><td><code>station</code></td><td>the radio's station: its program text, or the CID of one stored here</td><td>the techno station</td></tr>
-<tr><td><code>n</code></td><td>the radio's position in its station, from 0</td><td>0</td></tr>
+<tr><td><code>station</code></td><td>the owl's station (<code>radio</code>): its program text, or the CID of one stored here</td><td>the techno station</td></tr>
+<tr><td><code>n</code></td><td>the owl's position in its station, from 0</td><td>0</td></tr>
 </tbody>
 </table></div>
 <p>A value that makes no sense is left out, and a number outside its range goes to the nearest end. Changing an attribute loads the box again, so it stops until it is pressed.</p>
 
 <h2>Without the tag</h2>
-<p>Where scripts are not allowed, use the frame itself. The attributes go in its address; for the radio, <code>station</code> is <code>s</code>.</p>
+<p>Where scripts are not allowed, use the frame itself. The attributes go in its address; for the owl, <code>station</code> is <code>s</code>.</p>
 <pre tabindex="0" aria-label="The iframe"><code>&lt;iframe src="https://beatscript.app/boxes/acid/embed?seed=k3x9q&amp;amp;cutoff=70" width="360" height="414"
   title="Acid music box, BeatScript" loading="lazy" frameborder="0" referrerpolicy="strict-origin-when-cross-origin"
   sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"&gt;&lt;/iframe&gt;</code></pre>

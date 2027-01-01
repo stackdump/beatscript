@@ -60,7 +60,7 @@ const CARDS = {
     // a copy, which the page's own script does not keep up to date
     js: `{const c=document.createElement('div');c.id='card';c.className='live';c.append(document.getElementById('box').cloneNode(true));document.body.append(c);const q=(k)=>c.querySelector(k);
       const lit='on,n,on,,n,on,n,,n,on,,n,on,n,,n'.split(',');c.querySelectorAll('.led').forEach((l,i)=>l.setAttribute('class','led '+lit[i]));
-      q('#shown').textContent='Deep house';q('#shown2').textContent='Slow Lantern · 122 bpm · am';${say('radio<small>the wise one:<br>knows every genre</small>')}c.append(d)}`,
+      q('#shown').textContent='Deep house';q('#shown2').textContent='Slow Lantern · 122 bpm · am';${say('owl<small>the wise one:<br>knows every genre</small>')}c.append(d)}`,
   },
 };
 const SHELF = {

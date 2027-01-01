@@ -858,6 +858,7 @@ fn shell_with(o: &Ontology, title: &str, path: &str, body: &str) -> String {
     <a href="/ontology/" aria-current="page">Ontology</a>
   </nav>
   <span class="spacer"></span>
+  {boxes}
   <a class="tb" href="/" title="Back to the editor"><span class="gl-ic" aria-hidden="true">←</span><span class="lbl">Editor</span></a>
 </header>
 <div class="layout">
@@ -869,6 +870,7 @@ fn shell_with(o: &Ontology, title: &str, path: &str, body: &str) -> String {
 </html>
 "##,
         footer = beatscript_serve::rights::FOOTER,
+        boxes = crate::docs::boxes_links(),
         title = e(title),
         cpath = e(path),
         alternates = alternates,

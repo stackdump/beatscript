@@ -49,7 +49,7 @@ const LISTEN = `(() => {
 
 const LAYOUT = `(() => {
   const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), b: Math.round(b.bottom), r: Math.round(b.right), shown: getComputedStyle(e).display !== 'none' && b.width > 0 }; };
-  return { hero: r('#hero'), play: r('#hero-play'), title: r('#hero-title'), another: r('#hero-another'), genre: r('#hero-genre'), radio: r('#hero-radio'), code: r('#hero-code'), transport: r('#transport'), ed: r('#ed'), hdr: r('#hdr'), top: r('#top'),
+  return { hero: r('#hero'), play: r('#hero-play'), title: r('#hero-title'), another: r('#hero-another'), genre: r('#hero-genre'), likstatik: r('#hero-likstatik'), code: r('#hero-code'), transport: r('#transport'), ed: r('#ed'), hdr: r('#hdr'), top: r('#top'),
     vw: innerWidth, vh: innerHeight, overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     heroScroll: (() => { const h = document.getElementById('hero'); return h ? h.scrollHeight > h.clientHeight + 1 : null; })() };
 })()`;
@@ -98,7 +98,7 @@ async function run(kind) {
     check(`${kind}: a new visitor on / sees the hero, not the editor`, await page.eval('getComputedStyle(document.getElementById("ed")).display === "none" && !document.getElementById("hero").hidden'));
     check(`${kind}: the hero names the curated track`, (await page.eval(text('#hero-title'))) === 'Trance 138, radio edit', await page.eval(text('#hero-title')));
     check(`${kind}: its genre line`, (await page.eval(text('#hero-line'))) === 'Trance · 138 BPM', await page.eval(text('#hero-line')));
-    check(`${kind}: the radio is one tap away`, (await page.eval('(document.getElementById("hero-radio") || {}).getAttribute("href")')) === '/radio' && /^Radio: pick a genre, press play$/.test(await page.eval(text('#hero-radio'))));
+    check(`${kind}: Likstatik and the boxes are one tap away`, (await page.eval("['hero-likstatik','hero-boxes'].map((i)=>document.getElementById(i).getAttribute('href')).join()")) === '/boxes/likstatik/,/boxes/');
     await page.waitFor('window.__app.wasmOk === true && window.__app.report && window.__app.report.ok', 30000);
     check(`${kind}: the curated track is checked, with no problems`, await page.eval('window.__app.report.errors === 0 && window.__app.report.warnings === 0 && window.__app.report.tempo === 138'));
     check(`${kind}: the examples picker names it, under Tracks`, await page.eval('(() => { const s = document.getElementById("examples"); const o = s.selectedOptions[0]; return s.value === "trance-138-radio-edit" && o.parentElement.label === "Tracks"; })()'));
@@ -109,7 +109,7 @@ async function run(kind) {
     check(`${kind}: nothing overflows sideways`, !lay.overflowX);
     check(`${kind}: the hero fits above the transport without scrolling`, lay.hero && !lay.heroScroll && lay.code.b <= lay.transport.y, `code button bottom ${lay.code && lay.code.b}, transport top ${lay.transport && lay.transport.y}`);
     check(`${kind}: the Play button is thumb-sized`, lay.play.w >= 96 && lay.play.h >= 96, `${lay.play.w} x ${lay.play.h}`);
-    for (const k of ['another', 'genre', 'radio', 'code']) check(`${kind}: ${k} is at least 44 px tall and on screen`, lay[k] && lay[k].shown && lay[k].h >= 40 && lay[k].r <= lay.vw && lay[k].x >= 0, JSON.stringify(lay[k]));
+    for (const k of ['another', 'genre', 'likstatik', 'code']) check(`${kind}: ${k} is at least 44 px tall and on screen`, lay[k] && lay[k].shown && lay[k].h >= 40 && lay[k].r <= lay.vw && lay[k].x >= 0, JSON.stringify(lay[k]));
     await shot('1-idle');
 
     // Play: the time to the first sound, and the transport's play in step

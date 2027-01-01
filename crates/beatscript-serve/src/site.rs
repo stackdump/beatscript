@@ -532,7 +532,7 @@ impl Static {
         if p == "/" || p == "/p" {
             p = "/index.html".into();
         }
-        // the radio is one page at two addresses: /radio, and its box on the shelf (site/BOXES.md)
+        // the owl's page is kept in radio/ (site/BOXES.md); /radio itself redirects to its box (main.rs `mux_redirect`)
         if p == "/boxes/radio" {
             p = "/radio".into();
         }
@@ -740,15 +740,19 @@ mod tests {
         }
     }
 
-    /// The music boxes (site/BOXES.md): the address without the slash goes to the one with it, query kept, and the radio is one
-    /// page at two addresses while its box's own files stay in their folder.
+    /// The music boxes (site/BOXES.md): the address without the slash goes to the one with it, query kept, and /radio goes to
+    /// the owl, query kept, while its box's own files stay in their folder.
     #[test]
-    fn the_boxes_have_a_slash_and_the_radio_two_addresses() {
+    fn the_boxes_have_a_slash_and_radio_goes_to_the_owl() {
         let to = |path: &str, q: Option<&str>| crate::mux_redirect(&Method::GET, path, q).map(|r| (r.status().as_u16(), r.headers()[header::LOCATION].to_str().unwrap().to_string()));
         assert_eq!(to("/boxes", None), Some((307, "/boxes/".into())));
         assert_eq!(to("/boxes/acid", None), Some((307, "/boxes/acid/".into())));
         assert_eq!(to("/boxes/radio", Some("s=abc&n=7")), Some((307, "/boxes/radio/?s=abc&n=7".into())));
-        for p in ["/boxes/", "/boxes/acid/", "/boxes/boxes.json", "/boxes/sw.js", "/boxes/acid/box.js", "/radio", "/radio/"] {
+        for p in ["/radio", "/radio/"] {
+            assert_eq!(to(p, Some("s=abc&n=7")), Some((307, "/boxes/radio/?s=abc&n=7".into())), "{p}");
+            assert_eq!(to(p, None), Some((307, "/boxes/radio/".into())), "{p}");
+        }
+        for p in ["/boxes/", "/boxes/acid/", "/boxes/boxes.json", "/boxes/sw.js", "/boxes/acid/box.js", "/radio/index.html", "/docs/radio"] {
             assert_eq!(to(p, None), None, "{p}");
         }
         let dir = tempfile::tempdir().unwrap();
@@ -759,7 +763,7 @@ mod tests {
         }
         let st = Static::new(Some(dir.path().to_path_buf()), "https://beatscript.app", false);
         let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
-        for (path, want) in [("/radio", "the radio"), ("/radio/", "the radio"), ("/boxes/radio/", "the radio"), ("/boxes/radio/sw.js", "its worker"), ("/boxes/acid/", "acid")] {
+        for (path, want) in [("/boxes/radio/", "the radio"), ("/boxes/radio/sw.js", "its worker"), ("/boxes/acid/", "acid")] {
             let r = st.serve_full(&Method::GET, path, Some("n=7"), &HeaderMap::new(), None);
             assert_eq!(r.status().as_u16(), 200, "{path}");
             assert_eq!(rt.block_on(axum::body::to_bytes(r.into_body(), 1 << 20)).unwrap(), want.as_bytes(), "{path}");

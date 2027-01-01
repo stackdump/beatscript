@@ -55,28 +55,28 @@ for i in $(seq 1 30); do command curl -s -m 5 $U/healthz | grep -qF "\"version\"
 # (shown on stderr without `tee /dev/stderr`, which reopens a redirected stderr file and truncates the log)
 HZ=$(curl -s -m 10 $U/healthz); printf '%s\n' "$HZ" >&2
 printf '%s' "$HZ" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("version") == sys.argv[1], d; assert d.get("name") == "beatscript", d' "$V"; echo "/healthz: name beatscript, version $V"
-for p in /grammar /grammar.ebnf /.well-known/btw-site /.well-known/beatscript-site /docs/cheatsheet /authorship /authorship.md /phrasebook /phrasebook.txt /phrasebook.jsonld /docs/found-phrases /docs/found-phrases.md /docs/forms /docs/forms.md /themes /themes.txt /themes.jsonld /docs/embed /docs/embed.md /docs/sdk /docs/sdk.md /docs/stems-and-ace /docs/stems-and-ace.md /embed.js /js/embed-player.js /radio /js/station.js /js/station-model.js; do
+for p in /grammar /grammar.ebnf /.well-known/btw-site /.well-known/beatscript-site /docs/cheatsheet /authorship /authorship.md /phrasebook /phrasebook.txt /phrasebook.jsonld /docs/found-phrases /docs/found-phrases.md /docs/forms /docs/forms.md /themes /themes.txt /themes.jsonld /docs/embed /docs/embed.md /docs/sdk /docs/sdk.md /docs/stems-and-ace /docs/stems-and-ace.md /embed.js /js/embed-player.js /boxes/radio/ /js/station.js /js/station-model.js; do
   c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' $U$p); echo "$p $c"; test "$c" = 200
 done
 for p in /grammar.css /lineage.css /mcp.css /card/card.css /css/beatscript.css /docs/assets/docs.css /css/embed.css /boxes/radio/front.css; do
   c=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U$p); echo "$p $c"
   case "$c" in '200 text/css'*) ;; *) echo "$p: want 200 text/css"; exit 1;; esac
 done
-for p in / /docs/ /docs/cheatsheet /docs/found-phrases /docs/forms /themes /phrasebook /schema /mcp /grammar /authorship /privacy /radio /boxes/ /boxes/radio/ /boxes/acid/ /boxes/tropical/ /boxes/deep/ /boxes/dnb/ /boxes/bossa/ /boxes/likstatik/; do
+for p in / /docs/ /docs/cheatsheet /docs/found-phrases /docs/forms /themes /phrasebook /schema /mcp /grammar /authorship /privacy /boxes/ /boxes/radio/ /boxes/acid/ /boxes/tropical/ /boxes/deep/ /boxes/dnb/ /boxes/bossa/ /boxes/likstatik/; do
   if curl -s -m 20 $U$p | grep -qiE '<style| style='; then echo "$p has an inline style"; exit 1; fi
 done
-echo 'no inline styles on / /docs/ /docs/cheatsheet /docs/found-phrases /docs/forms /themes /phrasebook /schema /mcp /grammar /authorship /privacy /radio /boxes/ and the seven boxes'
+echo 'no inline styles on / /docs/ /docs/cheatsheet /docs/found-phrases /docs/forms /themes /phrasebook /schema /mcp /grammar /authorship /privacy /boxes/ and the seven boxes'
 # the music boxes (site/BOXES.md), in a build that has them: the address without the slash goes to the one with it (the scope of the
-# box's app), the radio is one page at two addresses, and each box's worker and manifest are its own
+# box's app), /radio redirects to the owl, and each box's worker and manifest are its own
 if curl -s -o /dev/null -m 20 -w '%{http_code}' $U/boxes/ | grep -q 200; then
   curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "$U/boxes/radio?n=3" | grep -q '^307 .*/boxes/radio/?n=3$'
-  [ "$(curl -s -m 20 $U/radio | sha256sum)" = "$(curl -s -m 20 $U/boxes/radio/ | sha256sum)" ]
+  curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "$U/radio?n=3" | grep -q '^307 .*/boxes/radio/?n=3$' || { echo '/radio?n=3: does not redirect to the owl with its query'; exit 1; }
   for b in '' radio/ acid/ tropical/ deep/ dnb/ bossa/ likstatik/; do
     curl -s -m 20 $U/boxes/${b}manifest.webmanifest | grep -q "\"id\": \"/boxes/$b\"" || { echo "/boxes/$b: not its own manifest"; exit 1; }
     curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U/boxes/${b}sw.js | grep -q '^200 text/javascript' || { echo "/boxes/$b: no service worker"; exit 1; }
     curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' $U/boxes/${b}og.png | grep -q '^200 image/png' || { echo "/boxes/$b: no share card"; exit 1; }
   done
-  echo '/boxes/: the shelf, seven boxes, /radio the same page as /boxes/radio/'
+  echo '/boxes/: the shelf, seven boxes, /radio redirects to /boxes/radio/'
   # <beatscript-box>: the embed pages may be framed, the boxes themselves may not, and another site can load the tag
   if curl -s -o /dev/null -m 20 -w '%{http_code}' $U/js/box.js | grep -q 200; then
     for b in radio acid tropical deep dnb bossa likstatik; do
@@ -96,8 +96,8 @@ curl -s -o /dev/null -m 20 -w '%{content_type}' $U/authorship | grep -q '^text/h
 printf '%s' "$A" | grep -q "the prompts alone don't make you its author"; printf '%s' "$A" | grep -q 'href="https://www.copyright.gov/ai/"'; printf '%s' "$A" | grep -q 'This is plain language, not legal advice.'; echo '/authorship: the approved text, its source and the disclaimer'
 curl -s -m 20 $U/sitemap.xml | grep -q "<loc>$U/authorship</loc>"; echo 'sitemap lists /authorship'
 curl -s -m 20 $U/llms.txt | grep -q "$U/authorship"; echo 'llms.txt lists /authorship'
-for p in / /docs/ /grammar /schema /mcp /ontology/ /privacy /delete-account /radio; do curl -s -m 20 $U$p | grep -q 'href="/authorship"' || { echo "$p: no link to /authorship"; exit 1; }; done
-echo 'the footer links /authorship on / /docs/ /grammar /schema /mcp /ontology/ /privacy /delete-account /radio'
+for p in / /docs/ /grammar /schema /mcp /ontology/ /privacy /delete-account /boxes/radio/; do curl -s -m 20 $U$p | grep -q 'href="/authorship"' || { echo "$p: no link to /authorship"; exit 1; }; done
+echo 'the footer links /authorship on / /docs/ /grammar /schema /mcp /ontology/ /privacy /delete-account /boxes/radio/'
 # --- open source: the footer's source link and the site's JSON-LD codeRepository ---
 SRC=https://github.com/stackdump/beatscript
 for p in / /docs/ /authorship /privacy; do curl -s -m 20 $U$p | grep -qF "href=\"$SRC\"" || { echo "$p: no source link to $SRC"; exit 1; }; done

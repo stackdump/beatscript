@@ -1,6 +1,6 @@
 // The landing: what a new visitor sees in the stage in place of the editor. One big Play (the transport's play and stop, kept
 // in step), the track's name and its genre line, where the song is while it plays, Another one (the seeded generator, a random
-// seed, the picked genre), a genre picker that generates in the genre it is set to, the radio one tap away, and See the code.
+// seed, the picked genre), a genre picker that generates in the genre it is set to, Likstatik and the other music boxes one tap away, and See the code.
 // The editor stays behind See the code until it is chosen once (the `codeSeen` preference); `hide code` in the code view's
 // header comes back here. Links, shared programs, an assistant's eval or load and a draft or a mark open the code view
 // (app.js showCode).
@@ -44,18 +44,20 @@ export class Hero {
     const another = h('button', { type: 'button', class: 'tb hero-another', id: 'hero-another', title: 'A new track in this genre' }, 'Another one');
     const genre = h('select', { id: 'hero-genre', 'aria-label': 'Genre' }, ...SEEDED_GENRES.map((g) => h('option', { value: g }, genreLabel(g))));
     genre.value = this.lastGenre;
-    const radio = h('a', { class: 'tb hero-radio', id: 'hero-radio', href: '/radio' }, 'Radio: pick a genre, press play');
-    const boxes = h('a', { class: 'hero-code hero-boxes', id: 'hero-boxes', href: '/boxes/' }, 'Music boxes');
+    // a tab of their own, as the bar's: what is in the editor stays (the drawing is the bar's, index.html)
+    const tv = document.querySelector('.lk .lk-tv');
+    const lk = h('a', { class: 'tb hero-lk', id: 'hero-likstatik', href: '/boxes/likstatik/', target: '_blank', rel: 'noopener' }, tv ? tv.cloneNode(true) : null, 'Likstatik: press the tongue');
+    const boxes = h('a', { class: 'hero-code hero-boxes', id: 'hero-boxes', href: '/boxes/', target: '_blank', rel: 'noopener' }, 'All music boxes');
     const code = h('button', { type: 'button', class: 'hero-code', id: 'hero-code', 'aria-controls': 'ed', 'aria-expanded': 'false' }, 'See the code');
     const msg = h('p', { class: 'hero-msg', id: 'hero-msg', role: 'status', 'aria-live': 'polite' });
     this.root = h('section', { class: 'hero', id: 'hero', 'aria-label': 'Player', hidden: true },
       play,
       h('div', { class: 'hero-txt' }, title, line, prog, where),
       h('div', { class: 'hero-row' }, another, h('label', { class: 'hero-genre' }, h('span', { class: 'hero-genre-lbl' }, 'Genre'), genre)),
-      radio,
+      lk,
       h('div', { class: 'hero-row' }, boxes, code),
       msg);
-    this.el = { play, title, line, fill, where, another, genre, radio, boxes, code, msg };
+    this.el = { play, title, line, fill, where, another, genre, lk, boxes, code, msg };
     const stage = document.querySelector('main.stage');
     stage.prepend(this.root);
     this.hideBtn = document.getElementById('btn-hide-code');
@@ -97,8 +99,6 @@ export class Hero {
         else this.focusView();
       });
     }
-    // radio is another page: no drawer is left open behind it (as the top bar's radio link)
-    radio.addEventListener('click', () => this.app.closePanel());
     if (this.hideBtn) {
       this.hideBtn.addEventListener('click', () => {
         this.app.showHero();

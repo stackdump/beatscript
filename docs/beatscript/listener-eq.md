@@ -7,7 +7,7 @@ speaker, or the highs up for a car.
 the knobs anywhere.
 
 - **In the editor** they are in the sound settings (the gear), under the auto master. The player a new visitor sees has the same gear.
-- **On the radio** they are behind the owl's right wing, marked `eq`, which glows while the EQ is on.
+- **On the owl** they are behind its right wing, marked `eq`, which glows while the EQ is on.
 - **In the Android app** they are in the menu, under Sound.
 
 Each goes 9 dB up or down. Reset puts all three at 0. The setting is kept on the device: one for the site in this browser, one for the
@@ -55,7 +55,7 @@ master: high -2db
   ramp starts over on the next bar, and an `at bar` or a section's line that has gone by does not play twice, so the band sits at the
   slider's dB alone until then. Stop and Play has it as written.
 - **One undo takes it back**: the text is what it was, and the sliders have the setting again. Redo writes it again.
-- It is off while the sliders are flat and while the program has errors. The radio has no such key: there is no text to write into.
+- It is off while the sliders are flat and while the program has errors. The owl has no such key: there is no text to write into.
 
 ## Where it is
 

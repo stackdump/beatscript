@@ -2,7 +2,7 @@
   "id": "/boxes/",
   "name": "Music boxes",
   "short_name": "Boxes",
-  "description": "A shelf of endless music boxes: a wise owl of a radio that knows every genre, five boxes with one genre each, and an old TV that plays episodes.",
+  "description": "A shelf of endless music boxes: a wise owl that knows every genre, five boxes with one genre each, and an old TV that plays episodes.",
   "lang": "en",
   "start_url": "/boxes/",
   "scope": "/boxes/",

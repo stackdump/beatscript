@@ -31,8 +31,11 @@
       <select id="examples" aria-label="Examples"><option value="">examples</option></select>
     </label>
     <span class="spacer"></span>
-    <!-- the bar: generate and share (with the examples picker and the menu); on a narrow bar js/fit.js moves them to the menu -->
+    <!-- Likstatik's icon (boxes/icons/likstatik.svg), then the way to every box. Both open a tab of their own: the text here is not saved until it plays -->
+    <a class="lk" id="lnk-likstatik" href="/boxes/likstatik/" target="_blank" rel="noopener" aria-label="Likstatik, a music box (opens in a new tab)" title="Likstatik: press the tongue"><svg class="lk-tv" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="M15.6 8 10.8 3M16.4 8l5-5.4" stroke-width="1.8"/><path d="M10.2 26H8a4.5 4.5 0 0 1-4.5-4.5V12.5A4.5 4.5 0 0 1 8 8h16a4.5 4.5 0 0 1 4.5 4.5v9A4.5 4.5 0 0 1 24 26h-2.2" stroke-width="2.2"/><g fill="currentColor" stroke="none"><circle cx="10.6" cy="2.8" r="1.8"/><circle cx="21.6" cy="2.4" r="1.8"/><path class="lk-static" d="M7 11h2.5v2.5H7zM9.5 13.5H12V11h2.5v2.5H12V16H9.5zM17.5 11H20v2.5h-2.5zM20 13.5h2.5V11H25v2.5h-2.5V16H20z"/><path class="lk-tongue" d="M9 17.2h14v1.6h-1.5V25a5.5 5.5 0 0 1-11 0v-6.2H9z"/></g><path class="lk-bolt" d="M17.2 19.8 14.6 22l3 1.7-3 1.7 2.2 1.9" stroke="#16213e" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg></a>
+    <!-- the bar: the boxes, generate and share (with the examples picker and the menu); on a narrow bar js/fit.js moves them to the menu -->
     <div class="tools" id="tools">
+    <a class="tb" id="lnk-boxes" href="/boxes/" target="_blank" rel="noopener" title="Music boxes: small instruments that play without end (opens in a new tab)"><span class="gl-ic" aria-hidden="true">&#x25A3;</span><span class="lbl">music boxes</span></a>
     <button type="button" class="tb" id="btn-generate" title="Generate: a whole track from a genre and a seed, played at once; no model, no sign-in (G)" aria-expanded="false" aria-controls="drawer" aria-keyshortcuts="g"><span class="gl-ic" aria-hidden="true">✦</span><span class="lbl">generate</span></button>
     <button type="button" class="tb" id="btn-share" title="Share: a link that seals its own text"><span class="gl-ic" aria-hidden="true">↗</span><span class="lbl">share</span></button>
     </div>
@@ -58,10 +61,6 @@
     <a class="tb" id="lnk-start" href="/docs/start-here" target="_blank" rel="noopener" title="Start here: from the first sound to your own track (opens in a new tab)"><span class="gl-ic" aria-hidden="true">&#x2192;</span><span class="lbl">start here</span></a>
     <a class="tb" id="lnk-docs" href="/docs/cheatsheet" target="_blank" rel="noopener" title="The language on one page, and the full docs (opens in a new tab)"><span class="gl-ic" aria-hidden="true">?</span><span class="lbl">cheat sheet</span></a>
     <a class="tb" id="lnk-grammar" href="/grammar" target="_blank" rel="noopener" title="The grammar, every production as a railroad diagram (opens in a new tab)"><span class="gl-ic" aria-hidden="true">&#x2261;</span><span class="lbl">grammar</span></a>
-    </div>
-    <div class="tm-group">
-    <a class="tb" id="lnk-boxes" href="/boxes/" title="Music boxes: the radio, and boxes that each play one genre without end"><span class="gl-ic" aria-hidden="true">&#x25A3;</span><span class="lbl">music boxes</span></a>
-    <a class="tb" id="lnk-radio" href="/radio" title="Radio: endless stations, position N always the same track"><span class="gl-ic" aria-hidden="true">&#x25CE;</span><span class="lbl">radio</span></a>
     </div>
     <div class="tm-group" role="group" aria-labelledby="tm-dev-h">
     <span class="tm-h" id="tm-dev-h">for developers</span>

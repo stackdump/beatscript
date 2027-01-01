@@ -67,6 +67,19 @@ beatscript-view[data-editor] { display: none; }
   linear-gradient(var(--link), var(--link)) 8px 8px / 5px 2px no-repeat,
   linear-gradient(var(--line), var(--line)) 8px 13px / 8px 2px no-repeat,
   var(--stage); box-shadow: inset 0 0 0 1px var(--line); }
+/* Likstatik's icon and the words beside it, the way to the music boxes: the same on every bar. At rest it is the bar's own ink; under a
+   pointer or the keyboard the tongue is red and the static moves a little, twice a second at most, and not under reduced motion. */
+.lk { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 44px; border-radius: 4px; color: var(--ink); }
+.lk-bolt { stroke: var(--panel); }
+.lk:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.lk:focus-visible .lk-tongue, .lk:active .lk-tongue { fill: var(--accent); }
+.lk:focus-visible .lk-bolt, .lk:active .lk-bolt { stroke: #fff; }
+@media (hover: hover) { .lk:hover .lk-tongue { fill: var(--accent); } .lk:hover .lk-bolt { stroke: #fff; } }
+@media (prefers-reduced-motion: no-preference) {
+  .lk:focus-visible .lk-static { animation: lk-static 1.6s steps(1) infinite; }
+  @media (hover: hover) { .lk:hover .lk-static { animation: lk-static 1.6s steps(1) infinite; } }
+}
+@keyframes lk-static { 0%, 100% { transform: none; } 35% { transform: translateY(1px); } 70% { transform: translateY(-.6px); } }
 .pick { flex: 0 0 220px; min-width: 160px; max-width: 280px; } /* keeps its width: the tools go to the menu first (fit.js) */
 .top.tight .pick { flex-shrink: 1; } /* every tool is in the menu and it still does not fit: the picker gives way, to 160 px */
 .pick select { width: 100%; background: var(--stage); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
@@ -435,7 +448,8 @@ a.tb { text-decoration: none; color: inherit; }
   .top { min-height: 52px; gap: 2px; }
   .top .spacer { display: none; }
   .brand { gap: 6px; margin-right: 2px; flex: none; }
-  .pick { flex: 1 1 0; min-width: 160px; max-width: none; }
+  .pick { flex: 1 1 0; min-width: 150px; max-width: none; }
+  .lk { width: 44px; }
   .tb, .tb-sm { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 6px; }
   .pick select { min-height: 44px; }
   .hdr { min-height: 44px; gap: 8px; }
@@ -501,7 +515,7 @@ a.tb { text-decoration: none; color: inherit; }
   .tb-menu { padding: 0 10px; gap: 6px; }
 }
 @media (max-width: 400px) { .tb-menu .lbl-m { display: none; } }
-@media (max-width: 360px) { .brand-name, .tb-menu .lbl-m { display: none; } }
+@media (max-width: 360px) { .brand-name, .tb-menu .lbl-m, .tools > .tb .gl-ic { display: none; } } /* the words alone: generate stays in the bar beside Likstatik */
 
 /* ---- reduced motion: no spinners, nothing that sweeps ---------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) { .t-status.busy::before { animation: none; } }
@@ -891,7 +905,7 @@ html.blk-sheet-open, html.blk-sheet-open body { overscroll-behavior: none; }
 /* ---- the landing (js/landing.js): a new visitor's player, in the stage in place of the editor ----------------------------
    html.hero-on is set while it shows: the header row and every view of the editor (code, Blocks and its phone list, the Timeline,
    the problems strip) give it the stage. One big round Play (the transport's, kept in step), the track's name and genre line,
-   where the song is, Another one and the genre, the radio, See the code. A phone's Play is a thumb's size; nothing overflows. */
+   where the song is, Another one and the genre, Likstatik, the other boxes, See the code. A phone's Play is a thumb's size; nothing overflows. */
 html.hero-on .hdr, html.hero-on .stage > :not(.hero) { display: none !important; }
 .hero { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px 20px; text-align: center; background: radial-gradient(110% 70% at 50% 0%, #1d2748 0%, var(--stage) 72%); }
 .hero[hidden] { display: none; }
@@ -913,8 +927,12 @@ html.hero-on .hdr, html.hero-on .stage > :not(.hero) { display: none !important;
 .hero-genre { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
 .hero-genre select { min-height: 44px; padding: 0 10px; background: var(--stage); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-size: 15px; }
 .hero-genre select[aria-disabled="true"] { opacity: .45; cursor: default; }
-.hero-radio { min-height: 44px; padding: 0 20px; font-size: 15px; border-color: var(--link); background: rgba(136,170,255,.1); }
+.hero-lk { min-height: 44px; padding: 0 20px; font-size: 15px; border-color: var(--link); background: rgba(136,170,255,.1); }
 .hero-code { min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--link); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.hero-lk .lk-tv { margin: -4px 2px -4px -4px; }
+.hero-lk .lk-bolt { stroke: var(--stage); }
+.hero-lk:hover .lk-tongue, .hero-lk:focus-visible .lk-tongue { fill: var(--accent); }
+.hero-lk:hover .lk-bolt, .hero-lk:focus-visible .lk-bolt { stroke: #fff; }
 .hero-boxes { display: inline-flex; align-items: center; }
 .hero-code:hover { color: var(--ink); }
 .hero-msg { margin: 0; min-height: 18px; font-size: 13px; color: var(--warn); }
@@ -926,7 +944,7 @@ html.hero-on .hdr, html.hero-on .stage > :not(.hero) { display: none !important;
   .hero-row { width: 100%; }
   .hero-row .tb { flex: 1 1 auto; justify-content: center; }
   .hero-genre select { max-width: 52vw; }
-  .hero-radio { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+  .hero-lk { width: 100%; justify-content: center; white-space: normal; text-align: center; }
 }
 @media (max-height: 640px) and (min-width: 481px) { .hero { justify-content: flex-start; gap: 12px; } .hero-play { width: 104px; height: 104px; } }
 @media (prefers-reduced-motion: reduce) { .hero-play.busy::after { animation: none; border-right-color: var(--amber-2); opacity: .6; } }

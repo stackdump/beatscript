@@ -35,3 +35,6 @@ body.ontology ul.facts li { padding: .15em 0; }
 body.ontology table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 body.ontology th, body.ontology td { text-align: left; vertical-align: top; padding: .35em .6em; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
 body.ontology th:first-child, body.ontology td:first-child { width: 34%; }
+/* narrower than one row: the pages of the docs go under the name and the icon, as on the docs' own bar */
+@media (max-width: 1080px) { body.ontology .top .crumbs { order: 1; flex: 1 0 100%; } }
+@media (max-width: 430px) { body.ontology header.top { gap: 8px; padding: 6px 12px; } }
