@@ -27,7 +27,10 @@ function say(){const e=shown?shown.ep:ep;Shell.state({live,seed:e?e.seed.toStrin
   [...$("parts").children].forEach((l,i)=>{if(live&&shown&&i===shown.b.seg.i)l.setAttribute("aria-current","true");else l.removeAttribute("aria-current")})}
 /* ---------- playing ---------- */
 const fresh=()=>crypto.getRandomValues(new Uint32Array(1))[0]||1;
-const address=()=>{try{history.replaceState(null,"","#"+ep.seed.toString(36))}catch(e){}};
+/* The address holds the episode, to send to somebody. Once it has played, the address is marked as the box's own: a reload then gives a
+   new episode. A link, or an address typed by hand, has no mark and opens its episode. */
+let wild=false; /* a new episode was asked for before the words were here */
+const address=()=>{try{history.replaceState(live?{own:1}:null,"","#"+ep.seed.toString(36))}catch(e){}};
 function load(seed){ep=Score.Episode(seed,text);nb=0;st=0;B=ep.bar(0);if(rig)rig.warm(B,true);address();later()}
 /* the bar after this one, made ready while there is time */
 const after=()=>nb+1<ep.bars.length?{e:ep,n:nb+1}:{e:upNext&&upNext.seed===ep.next?upNext:upNext=Score.Episode(ep.next,text),n:0};
@@ -40,7 +43,7 @@ function pump(){if(!live||!ep||ctx.state!=="running")return;const far=document.h
     if(++st===16){st=0;const a=after(),same=ahead&&ahead.e===a.e&&ahead.n===a.n;B=same?ahead.b:a.e.bar(a.n);const over=a.e!==ep;ep=a.e;nb=a.n;if(over)address();later()}}}
 /* the tongue: on to the next part, now, through a breath of static */
 function skip(){const s=(shown&&shown.ep===ep?shown.b.seg:B.seg).i+1;const to=s<ep.segs.length?ep.segs[s].from:-1,t=ctx.currentTime+.02;q=[];if(to<0){load(ep.next)}else{nb=to;st=0;B=ep.bar(nb);rig.warm(B,true);later()}rig.jump(t);nextT=Math.max(ctx.currentTime,t)+.14;snowy=2;pump()}
-function anew(){if(!text)return;q=[];if(live)rig.jump(ctx.currentTime+.02);load(fresh());shown=null;if(live){nextT=ctx.currentTime+.2;snowy=3;pump()}else power(true);say();Shell.say(`Episode ${ep.number}: ${ep.title}`)}
+function anew(){if(!text){wild=true;power(true);return}q=[];const old=rig;engine();if(old)rig.jump(ctx.currentTime+.02);load(fresh());shown=null;if(live){nextT=ctx.currentTime+.2;snowy=3;pump()}else power(true);say();Shell.say(`Episode ${ep.number}: ${ep.title}`)}
 let clock;try{clock=new Worker("/boxes/likstatik/clock.js");clock.onmessage=pump}catch(e){}
 /* A phone lets a page play on behind the lock screen, with controls, when a media element is playing. Web Audio alone does not
    count, so this one loops ten seconds of silence. The music itself goes straight to the speaker, once. */
@@ -64,7 +67,7 @@ function engine(){if(ctx)return;ctx=new(window.AudioContext||webkitAudioContext)
   /* Rig() plays into ctx.destination. Give it a gain in front of the real one, so switching off also silences what is already booked. */
   bus=ctx.createGain();bus.connect(ctx.destination);Object.defineProperty(ctx,"destination",{value:bus});
   ctx.onstatechange=()=>{if(ctx.state==="interrupted")broke=true;else if(ctx.state==="running"){broke=false;pump()}};rig=Sound.Rig(ctx,Voice);feel()}
-function start(){if(!live||!text)return;if(!ep){const h=parseInt(location.hash.slice(1),36);load(h>0&&h<=4294967295?h:fresh())}
+function start(){if(!live||!text)return;if(ep)address();else{const s=history.state,h=wild||s&&s.own?0:parseInt(location.hash.slice(1),36);load(h>0&&h<=4294967295?h:fresh())}
   /* start after anything booked before the last switch-off, and open the gate there */
   nextT=Math.max(nextT,ctx.currentTime+.06);q=[];bus.gain.cancelScheduledValues(0);bus.gain.setValueAtTime(1,nextT-.005);
   if(clock)clock.postMessage(1);clearInterval(timer);timer=setInterval(pump,30);pump();say()}
@@ -94,17 +97,19 @@ function draw(ms){raf=0;const now=ms/1000;if(document.hidden)return;let c;
   /* off, the snow needs two pictures a second and no more: let the phone sleep in between */
   if(live)raf=requestAnimationFrame(draw);else if(!calm.matches)setTimeout(()=>{if(!raf)raf=requestAnimationFrame(draw)},120)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!raf)raf=requestAnimationFrame(draw)});
-/* the tongue: tap = start, then skip; hold = a new episode */
-const K=$("btn");let hT,did,bp=null;
-const down=()=>{K.classList.add("down");did=false;clearTimeout(hT);if(live)hT=setTimeout(()=>{did=true;K.classList.add("hold");anew();setTimeout(()=>K.classList.remove("hold"),400)},600)};
-const up=()=>{if(!K.classList.contains("down"))return;K.classList.remove("down");clearTimeout(hT);if(did)return;if(!live)power(true);else if(ep)skip()};
-const cancel=()=>{K.classList.remove("down");clearTimeout(hT)};
-K.onpointerdown=e=>{if(bp!==null||e.button)return;bp=e.pointerId;try{K.setPointerCapture(bp)}catch(_){}down()};
-K.onpointerup=e=>{if(e.pointerId===bp){bp=null;up()}};K.onpointercancel=K.onlostpointercapture=e=>{if(e.pointerId===bp){bp=null;cancel()}};
+/* the tongue: tap = start, then skip; hold = a new episode, on or off. Off, it starts when the finger lifts: a browser lets sound start
+   from a press or a release, not from a timer. The events' own times say which it was, so a slow phone does not take a tap for a hold. */
+const K=$("btn"),HOLD=600;let hT,did,t0=0,bp=null;
+const down=e=>{K.classList.add("down");did=false;t0=e.timeStamp;clearTimeout(hT);hT=setTimeout(()=>hT=setTimeout(held,80),HOLD-80)}; /* in two steps: a release that is waiting to be heard goes first */
+const held=()=>{K.classList.add("hold");if(live){did=true;anew();setTimeout(()=>K.classList.remove("hold"),400)}};
+const up=e=>{if(!K.classList.contains("down"))return;cancel();if(did)return;if(e.timeStamp-t0>=HOLD)anew();else if(!live)power(true);else if(ep)skip()};
+const cancel=()=>{K.classList.remove("down");clearTimeout(hT);if(!did)K.classList.remove("hold")};
+K.onpointerdown=e=>{if(bp!==null||e.button)return;bp=e.pointerId;try{K.setPointerCapture(bp)}catch(_){}down(e)};
+K.onpointerup=e=>{if(e.pointerId===bp){bp=null;up(e)}};K.onpointercancel=K.onlostpointercapture=e=>{if(e.pointerId===bp){bp=null;cancel()}};
 /* no scroll while pressing, no double-tap zoom on quick taps */
 for(const t of["touchmove","touchend"])K.addEventListener(t,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 $("box").oncontextmenu=e=>e.preventDefault();
-K.onkeydown=e=>{if((e.key===" "||e.key==="Enter")){e.preventDefault();if(!e.repeat)down()}};K.onkeyup=e=>{if(e.key===" "||e.key==="Enter")up()};K.onblur=cancel;
+K.onkeydown=e=>{if((e.key===" "||e.key==="Enter")){e.preventDefault();if(!e.repeat)down(e)}};K.onkeyup=e=>{if(e.key===" "||e.key==="Enter")up(e)};K.onblur=cancel;
 $("sw").onclick=()=>power(!live);$("sw").onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!e.repeat)power(!live)}};
 /* somebody opened another episode's address in this tab */
 addEventListener("hashchange",()=>{const h=parseInt(location.hash.slice(1),36);if(text&&h>0&&h<=4294967295&&(!ep||h!==ep.seed)){q=[];if(live)rig.jump(ctx.currentTime+.02);load(h);shown=null;if(live){nextT=ctx.currentTime+.2;pump()}say()}});

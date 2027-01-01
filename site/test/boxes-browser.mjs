@@ -144,6 +144,20 @@ async function aBox(base, b) {
         const e = await page.eval('ep.seed');
         await press(page, '#btn', 800);
         check(`${name}: held, it is a new episode, and says so`, (await page.eval('ep.seed')) !== e && /^Episode/.test(await page.eval("document.getElementById('note').textContent")) && (await page.eval('live')));
+        const two = await open(`${at}#snow`, size); // another tab: a link opens its episode, a reload after it played and a hold give a new one
+        try {
+          const ready = () => two.waitFor('!!text', 8000), seed = () => two.eval("live&&ctx.state==='running'&&ep.seed.toString(36)");
+          await ready(); await press(two, '#btn'); await sleep(400);
+          check(`${name}: a link opens its episode`, (await seed()) === 'snow', await seed());
+          await two.eval('location.reload()'); await sleep(800); await ready(); await press(two, '#btn'); await sleep(400);
+          const again = await seed();
+          check(`${name}: a reload after it played is a new one`, again && again !== 'snow', again);
+          await two.eval("location.hash='snow'"); await sleep(300);
+          check(`${name}: another address in the same tab opens it`, (await seed()) === 'snow', await seed());
+          await press(two, '#sw'); await sleep(200); await press(two, '#btn', 800); await sleep(300);
+          const held = await seed();
+          check(`${name}: held while off, it starts with a new episode`, held && held !== 'snow', held);
+        } finally { await two.close(); }
       } else {
         await press(page, '#btn', 600);
         check(`${name}: held, it stays, and says so`, (await page.eval('held')) && (await page.eval("document.getElementById('note').textContent")).length > 10);
