@@ -61,7 +61,7 @@ pub const MAX_SECTION_BARS: u32 = 128;
 /// How deep the reader follows `template(` inside `template(` before it stops (the nesting cap is said when it is written out).
 const MAX_READ_DEPTH: usize = 8;
 
-const BINDING: &str = "ROLE=SOURCE after the phrase: template(passacaglia, @eccl3_season, ground=gen@8 dubstep seed=54876 part=bass); a source is a gen call, a theme id (ode_to_joy), notes ([d2 ~ a1 ~]), a stored program's <cid>.drop.bass, a stored set's <cid>.track2, template(NAME, ROLE=SOURCE) or one section of it, template(cross).both";
+const BINDING: &str = "ROLE=SOURCE after the phrase: template(passacaglia, @eccl3_season, ground=gen@9 dubstep seed=54876 part=bass); a source is a gen call, a theme id (ode_to_joy), notes ([d2 ~ a1 ~]), a stored program's <cid>.drop.bass, a stored set's <cid>.track2, template(NAME, ROLE=SOURCE) or one section of it, template(cross).both";
 
 // ---------------------------------------------------------------- the reference
 

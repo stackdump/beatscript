@@ -21,7 +21,7 @@ inlay hints and the refactors (in the Alt+Enter list) come from the server.
 
 ## References
 
-A program's references (`gen@8 techno seed=42 section=drop part=bass`, `seed(techno, 42)`, `<cid>.drop.bass`, `template(...)`):
+A program's references (`gen@9 techno seed=42 section=drop part=bass`, `seed(techno, 42)`, `<cid>.drop.bass`, `template(...)`):
 
 - **Quick documentation** (Ctrl+Q, or the mouse) on one says what it is (an engine call or a structural import), the CID it
   resolves to, the generator and what it was fitted to, and its expansion (cut short for a long one).

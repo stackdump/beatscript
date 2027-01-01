@@ -134,7 +134,7 @@ CID.
 <a id="forkedFrom"></a>**forkedFrom**: the CID of the program this one was forked from.
 
 <a id="isBasedOn"></a>**isBasedOn**: what the program is based on, schema.org's term: one CreativeWork for each engine call and
-borrow its text makes (`gen@8 techno seed=42 section=drop part=bass`, a seed, a stored program's section by CID), for the BeatScript 1
+borrow its text makes (`gen@9 techno seed=42 section=drop part=bass`, a seed, a stored program's section by CID), for the BeatScript 1
 program a BeatScript 2 one was renamed from, and for each
 part an eject wrote out into it (its `# from: <call> -> <cid>` line; for a stored program, whose text is canonical, the lines its
 save kept as `meta.based_on`), each named by its call (`name`), with `resolves`, `pinnedGenerator` and `derivation`. Like the doc

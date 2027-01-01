@@ -2,7 +2,7 @@
 //
 //   <script type="module" src="https://cdn.jsdelivr.net/npm/<package>@<version>/beatscript-radio.js"></script>
 //   <beatscript-radio></beatscript-radio>                          the techno radio station (station-model.js DEFAULT_STATION)
-//   <beatscript-radio station="tempo 124&#10;station {&#10;  from gen@8 house seed=7&#10;}&#10;"></beatscript-radio>
+//   <beatscript-radio station="tempo 124&#10;station {&#10;  from gen@9 house seed=7&#10;}&#10;"></beatscript-radio>
 //   <beatscript-radio station="z4EBG9j…"><script type="text/beatscript">…the station's text…</script></beatscript-radio>
 //
 // A station is a BeatScript program (docs/beatscript/radio.md): position N of a station is always the same track. Its tracks

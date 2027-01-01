@@ -192,7 +192,7 @@ Write it: `arrange from template(theme-and-variations, @dickinson_chariot_death)
 ## Cross
 
 Two sources **take turns, overlap, and morph toward each other and back**: a quodlibet of two, made for crossing two seeds of
-the generator, in any genres (`a=gen@8 dubstep seed=54876, b=gen@8 house seed=7`).
+the generator, in any genres (`a=gen@9 dubstep seed=54876, b=gen@9 house seed=7`).
 
 - **Sections:** `a_leads` (a's tune over its own bass and chords), `b_leads`, `both` (b's tune over a's bass, a's tune under it
   as an arp), `sung` (the phrase over the crossing).
@@ -201,7 +201,7 @@ the generator, in any genres (`a=gen@8 dubstep seed=54876, b=gen@8 house seed=7`
   The morphs persist and compound pass on pass (loop 3).
 - **Themes** (unbound): `ode_to_joy` over `pachelbel_ground`, and `badinerie` over a bass in B minor, D major's relative minor.
 
-Write it: `arrange from template(cross, @psalm42_deep_calleth, a=gen@8 dubstep seed=54876, b=gen@8 house seed=7)`. Example:
+Write it: `arrange from template(cross, @psalm42_deep_calleth, a=gen@9 dubstep seed=54876, b=gen@9 house seed=7)`. Example:
 **cross two seeds** (`cross-two-seeds`, kept on `gen@1`, the generator it was made with).
 
 ## Roles: the form is the structure, sources fill it
@@ -209,8 +209,8 @@ Write it: `arrange from template(cross, @psalm42_deep_calleth, a=gen@8 dubstep s
 Every form names its **roles**, and any of them can be bound to a source after the phrase, `role=source`:
 
 ```text
-arrange from template(passacaglia, @eccl3_season, ground=gen@8 dubstep seed=54876 part=bass, upper=ode_to_joy)
-arrange from template(rondo, @shanty_drunken_sailor, refrain=gen@8 dubstep seed=54876 part=melody, episodes=template(passacaglia, ground=gen@8 dubstep seed=54876 part=bass))
+arrange from template(passacaglia, @eccl3_season, ground=gen@9 dubstep seed=54876 part=bass, upper=ode_to_joy)
+arrange from template(rondo, @shanty_drunken_sailor, refrain=gen@9 dubstep seed=54876 part=melody, episodes=template(passacaglia, ground=gen@9 dubstep seed=54876 part=bass))
 ```
 
 A role nobody binds keeps the form's own theme, so a template with no roles is the track it always was.
@@ -225,7 +225,7 @@ A role nobody binds keeps the form's own theme, so a template with no roles is t
 | theme and variations | `theme` | the one source every variation changes | Dvorak's New World Largo | `air` |
 | cross | `a`, `b` (and their parts alone, `a.bass` ...) | the two sources, each its melody, bass and chords | Ode to Joy over Pachelbel's ground; the Badinerie over a B minor bass | `a_melody` `a_bass` `a_harmony`, `b_...` |
 
-The sources: a **seed** (`gen@8 dubstep seed=54876`, with `section=` and `part=` or without: the form takes the role's part from
+The sources: a **seed** (`gen@9 dubstep seed=54876`, with `section=` and `part=` or without: the form takes the role's part from
 the first section that plays it, the drop first, and a whole seed in a role of sections is its sections); a **theme** of the
 library by id (`ode_to_joy`, moved into the key the role plays in); **notes**, a bar each (`[d2 ~ a1 ~]`, `<[d2 ~] [g1 ~]>`); a
 **stored program**'s part (`<cid>.drop.bass`), section (`<cid>.drop`) or whole (`<cid>`, its sections in its order); a **stored
@@ -284,7 +284,7 @@ as it always was.
 ### A section where a line goes
 
 A section is a source where a line is expected: the role takes **its own part of it** (a subject's is the melody, a ground's the
-bass, the episodes' line the arp), or the part it names. This was already so for a seed (`gen@8 dubstep seed=54876
+bass, the episodes' line the arp), or the part it names. This was already so for a seed (`gen@9 dubstep seed=54876
 section=drop` fills in the part); now it is so for a stored program's section (`subject=<cid>.both` is `<cid>.both.melody`) and
 for **one section of another form**, written after its `)`:
 
@@ -312,12 +312,12 @@ A seed role (the cross's `a` and `b`: melody, bass, chords) has its parts bound 
 default's bass and leaves its tune and chords; with the whole role bound, the part bound alone wins over what the whole gives it:
 
 ```text
-arrange from template(cross, @psalm42_deep_calleth, a=gen@8 dubstep seed=54876, a.bass=<[d2 ~ ~ ~ a1 ~ ~ ~] [g1 ~ ~ ~ a1 ~ ~ ~]>)
+arrange from template(cross, @psalm42_deep_calleth, a=gen@9 dubstep seed=54876, a.bass=<[d2 ~ ~ ~ a1 ~ ~ ~] [g1 ~ ~ ~ a1 ~ ~ ~]>)
 ```
 
 is the seed's melody and chords over a hand-written bass; the plan's `~ a_bass_* morph b_bass_1 0.2` reads the bound bass.
 
-- **Lowers to** the part's let (`a_bass`) under `# a.bass, bound: ...`; the header says `a: gen@8 ..., a.bass=<...>`.
+- **Lowers to** the part's let (`a_bass`) under `# a.bass, bound: ...`; the header says `a: gen@9 ..., a.bass=<...>`.
 - **Refuses**: a part the role does not have (`a.bas`: "did you mean `a.bass`?"); a part of a role that is one line
   (`ground.bass=`: "`ground` is one line"); a part bound twice, by `a.bass=` twice or by `a=... part=bass` and `a.bass=`; a whole
   role all of whose parts are bound alone ("`a=` gives nothing").
@@ -384,7 +384,7 @@ arrange from template(quodlibet, @psalm42_deep_calleth, a=badinerie, b=new_world
   has, so the canon's copy of it moves within the bar: `delay=` is 1 to 3 beats there, and the refusal says so. A subject of
   notes, a theme or a seed is a let a bar, and takes a delay of bars.
 - **The part a section gives is the role's own** (the same part a whole seed gives it), so `subject=<cid>.both` and
-  `subject=gen@8 ... section=both` mean the same thing; another part is named, as a stored program's is.
+  `subject=gen@9 ... section=both` mean the same thing; another part is named, as a stored program's is.
 - **A part bound alone wins over the whole.** `a=seed, a.bass=notes` is the reason to have parts: the seed for its tune and
   chords, your bass. Only two bindings of the very same part are an error.
 - **`delay` counts beats** (the canon's copies are "a bar and a beat behind": both in beats), and its beats wrap in the bar
@@ -418,7 +418,7 @@ A source can be named first, on a line of its own, and the name bound to the rol
 nested reference reads in lines:
 
 ```text
-use gen@8 dubstep seed=54876 section=drop part=bass as walk
+use gen@9 dubstep seed=54876 section=drop part=bass as walk
 use theme the_entertainer as tune
 use template(passacaglia, ground=walk) as episode_form
 arrange from template(rondo, @shanty_drunken_sailor, refrain=tune, episodes=episode_form)
@@ -468,7 +468,7 @@ its CID.
 2. `genre_template` with `genre` and `form` (and a `phrase`, else the form's own): the answer has the program, its `form`
    (shape, plan, themes, reference) and `expanded`, the written-out text to edit.
 3. Or write the reference yourself, `arrange from template(<form>, @<phrasebook id>)`, and `expand` it.
-4. To make a form your own music, bind its roles: `ground=gen@8 dubstep seed=54876 part=bass`, `subject=ode_to_joy`, notes, a
+4. To make a form your own music, bind its roles: `ground=gen@9 dubstep seed=54876 part=bass`, `subject=ode_to_joy`, notes, a
    stored program's part, a stored set, another form or one of its sections (`template(cross).both.arp`), one part of a seed
    role (`a.bass=[d2 ~ a1 ~]`), the canon's `delay=` and `interval=`. `check` says what each role got, in a note at it.
 5. For your own form, start from the plan: themes as lets a bar, `drm_*` for the drums that change, the vocal only moved or

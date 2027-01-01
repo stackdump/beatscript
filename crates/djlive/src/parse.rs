@@ -1640,7 +1640,7 @@ impl<'a> Parser<'a> {
                 Tok::Eof => return Err(Diagnostic::error(start, "the `{` of this `station` is never closed")),
                 Tok::Word(w) if w == "from" => {
                     let istart = self.bump().span;
-                    let what = self.word("the first track's generator call: gen@8 techno seed=42")?;
+                    let what = self.word("the first track's generator call: gen@9 techno seed=42")?;
                     items.push(StationItem::From(what, istart.to(self.prev_span())));
                 }
                 Tok::Word(w) if w == "next" => {
@@ -1659,7 +1659,7 @@ impl<'a> Parser<'a> {
                     }
                     items.push(StationItem::Forms(names, istart.to(self.prev_span())));
                 }
-                _ => return Err(self.expected(&["`from`", "`next`", "`forms`", "`}`"], &format!("a station holds `from`, `next` and `forms` lines, found {}", self.found())).help("station {\n  from gen@8 techno seed=42\n  next seed=~\n  forms seeded passacaglia rondo\n}")),
+                _ => return Err(self.expected(&["`from`", "`next`", "`forms`", "`}`"], &format!("a station holds `from`, `next` and `forms` lines, found {}", self.found())).help("station {\n  from gen@9 techno seed=42\n  next seed=~\n  forms seeded passacaglia rondo\n}")),
             }
             if !matches!(self.peek(), Tok::Newline | Tok::RBrace | Tok::Eof) {
                 return Err(self.expected(&["the end of the line"], &format!("expected the end of the line, found {}", self.found())));

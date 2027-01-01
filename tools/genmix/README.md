@@ -126,6 +126,29 @@ The mix is judged before the auto master, the loudness (-14 LUFS, 1 LU either wa
 `deploy/deploy.sh all` runs it when the generator, the language, the voices or the engine moved since the last deploy. CI runs
 only the fast tests: rendering 115 songs is for a machine of one's own.
 
+## The levels (seeded@9)
+
+seeded@6 to seeded@8 say `master: drive 0.4`. It is no mastering touch: it is the DJ's distortion, a wave shaper on each whole deck (djrust
+`tone_distortion`), which lifts a quiet signal by 13.6 dB and holds full scale to -9 dB. So every full section was flat on top, and the
+parts sat where the shaper put them, not where their velocities did: in seeded@8's dnb and funk the hats were the loudest stem of the
+drop. The auto master and the gate saw -14 LUFS, a tone inside the targets and a true peak under the ceiling.
+
+seeded@9 has no drive and its own levels, `Clean::of(genre)`. They were fitted, not picked: the drop (or chorus, or head) of
+seeds 1, 3 and 42 exported as stems (`beatscript export --format stems`), each stem's loudness against the kick's (drums) or the bass's
+(music), and the velocity factors moved until they sat at these offsets (LU), then corrected by hand until the gate passed:
+
+| | bass to kick | snare or clap to kick | hats to kick | chords to bass | hook to bass |
+|---|---|---|---|---|---|
+| club genres | -1.5 | -6 | -9 | -6.5 | -7.5 |
+| dnb | +0.5 | -1 | -4.5 | -8 | -8 |
+| dubstep, garage, trap | -1.5 | -3 | -7 | -5.5 | -7 |
+| country, funk, lofi, synthwave | -0.5 | -3 | -6 | -6 | -5.5 |
+| blues, bossa, jazz | 0 | -5 | -5.5 | -6 | -4.5 |
+
+The gate also holds each full section's true peak at least 10 dB over its loudness (`gate.rs`, `PEAK_ROOM`): seeded@8 fails it in most
+genres. (The targets' own bands are medians of seeded@7, distortion and all, so a clean mix sits near their edge in the sub: they are
+due to be measured again.)
+
 **A new generator version** passes the gate before it becomes the default: copy the constants under a new version, never edit a
 shipped one (its programs are pinned), run the gate with `--generator N`, then also with seeds it was not tuned on. After it, measure
 the `made` rows of `fx::master_targets` again.

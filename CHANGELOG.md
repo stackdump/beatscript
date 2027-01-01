@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+### Generator 9: the drums are not flattened any more (2026-12-31)
+- **Generated tracks and the Owl sounded too loud and cut off, techno and dnb most of all.** Generators 6 to 8 put a distortion on both
+  decks (`master: drive 0.4`). It cut the kick's and the snare's peaks flat and pulled the hats and the clap up over them, and the auto
+  master, which only looks at loudness and tone, had nothing to correct. `gen@9` has no distortion: a full section keeps 10 to 13 dB between its
+  loudness and its peaks, as the boxes' own songs do, where `gen@8` kept 7 to 9 in most genres.
+- Every part has a level of its own in each genre for the mix without it: the kick and the bass in front, then the snare or the clap, the hook and the chords, and
+  the hats. dnb's bass is an octave lower, under its kick, and a dnb or dubstep build is no louder than the drop after it.
+- The music is `gen@8`'s: the same patterns, chords, hook, voices and sections. **Versions 1 to 8 print what they printed**, so stored
+  programs, links and saved stations sound as they did; what starts new (the Owl, Generate) is on 9.
+- `beatscript balance` fails a song whose full section has less than 10 dB of room over its loudness (`squashed:drop`).
+
 ### A program that names outside material is restricted (2026-12-31)
 - **One rule, applied to the program as it is written out**: a control line that names material from outside the program (a file, a folder, an
   address, an item of the machine's library) makes the program restricted, as a content address and a `sample` already did. `check` says so at

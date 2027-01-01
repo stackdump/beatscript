@@ -58,7 +58,7 @@ stays off the keystroke path.
 | `inlayHint` | `inlay.rs` |
 | `beatscript/diagnostics` (not LSP: the diagnostics as a request) | `diagnostics.rs` |
 | `beatscript/numberAt` (not LSP: what an editor's scrubber needs) | `number.rs` |
-| `hover` on a reference (`gen@8 ...`, `seed(...)`, `<cid>.drop.bass`, `template(...)`), and on a `# from:` line | `refs.rs` + `djlive::refs` |
+| `hover` on a reference (`gen@9 ...`, `seed(...)`, `<cid>.drop.bass`, `template(...)`), and on a `# from:` line | `refs.rs` + `djlive::refs` |
 | `beatscript/expand` (not LSP: a document's references, their ranges and expansions) | `refs.rs` |
 | `codeLens` (`show expansion`, `eject` over each reference), `workspace/executeCommand` | `refs.rs` |
 | `codeAction` `refactor.inline` *Eject* (resolved and proved like the refactors) and *Copy the expansion* | `refs.rs`, `refactor.rs` |
@@ -102,7 +102,7 @@ Not done: semantic tokens (the editors colour from the TextMate grammar, `editor
 
 ## References: show, hide, copy, eject
 
-A program's references are what `djlive::refs::sites` lists: a call of the seeded generator (`gen@8 techno seed=42
+A program's references are what `djlive::refs::sites` lists: a call of the seeded generator (`gen@9 techno seed=42
 section=drop part=bass`, an engine call), a seed (`seed(techno, 42).bass[1..8]`, an engine call), a stored program's section
 or part (`<cid>.drop.bass`, a structural import), a template (`arrange from template(...)`, a structural import) and a `use`
 line (`use theme ode_to_joy as tune`: a name for a source, of the source's half; eject writes the line out as its definition, and a
@@ -123,14 +123,14 @@ text with something a reference starts with in its tokens, so a program with non
     "replaced": {...},       // what eject replaces: the reference, or the whole let, section or arrange line it stands in
     "kind": "gen",           // gen | seed | stored | template
     "half": "engine",        // engine | structure
-    "call": "gen@8 techno seed=42 section=drop part=bass",
+    "call": "gen@9 techno seed=42 section=drop part=bass",
     "resolved": "z4EB…",     // the pinned CID (a stored reference: the CID it names)
     "generator": "seeded@8", // null but for gen
     "fitted": ["key", "bpm"],// what a gen call took from the program
     "place": "let",          // part | let | section | arrange
     "name": "bed",           // the let's or section's name, the part's role
     "text": "let bed_1 = ...",// what eject writes in place of `replaced`
-    "from": "# from: gen@8 techno seed=42 section=drop part=bass -> z4EB…",
+    "from": "# from: gen@9 techno seed=42 section=drop part=bass -> z4EB…",
     "track": "...", "model": null, "lines": 5
   }]}
   ```
