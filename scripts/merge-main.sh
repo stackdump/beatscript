@@ -14,7 +14,8 @@ ref=${1:-origin/main}
 [ $# -gt 0 ] || git fetch -q origin main
 
 # the one list of generated paths is regenerate.sh's
-mapfile -t generated < <(sed -n '/^GENERATED=(/,/^)/p' scripts/regenerate.sh | sed '1d;$d;s/^ *//')
+generated=()
+while read -r p; do generated+=("$p"); done < <(sed -n '/^GENERATED=(/,/^)/p' scripts/regenerate.sh | sed '1d;$d') # (no mapfile: a Mac's bash is 3.2)
 [ "${#generated[@]}" -gt 0 ] || { echo "merge-main: no GENERATED list in scripts/regenerate.sh" >&2; exit 2; }
 attrs=$(mktemp)
 trap 'rm -f "$attrs"' EXIT
