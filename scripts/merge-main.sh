@@ -22,6 +22,8 @@ trap 'rm -f "$attrs"' EXIT
 for p in "${generated[@]}"; do
   if [ -d "$p" ]; then echo "/$p/** merge=generated"; else echo "/$p merge=generated"; fi
 done > "$attrs"
+# both branches add an entry at the top of the changelog: both are kept (.gitattributes has it too, for a plain merge of newer branches)
+echo "/CHANGELOG.md merge=union" >> "$attrs"
 
 # the driver `true` leaves this branch's copy as it is and calls it merged
 if ! git -c core.attributesFile="$attrs" -c merge.generated.driver=true merge --no-ff --no-commit "$ref"; then
