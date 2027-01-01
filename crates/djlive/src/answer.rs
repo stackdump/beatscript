@@ -106,6 +106,9 @@ fn steps_call(c: &Call, cycle: i64) -> Result<u64, Cannot> {
     Ok(match name {
         "e" | "euclid" => num(pos.get(1)).unwrap_or(1),
         "arp" => num(pos.get(2)).unwrap_or(8),
+        "comp" => of(1, cycle)?,
+        "fit" => of(0, cycle)?,
+        "pick" => crate::comp::picked(c).map_or(Ok(1), |a| steps(&pattern::pattern_arg(a), cycle))?,
         "every" => match num(pos.first()) {
             Some(n) if cycle.rem_euclid(n as i64) == n as i64 - 1 => of(1, cycle)?,
             Some(_) if pos.len() > 2 => of(2, cycle)?,

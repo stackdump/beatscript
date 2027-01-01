@@ -212,7 +212,7 @@ Needs a bearer token: it reads the tabs of the token's account, by default the m
 
 The sounds a program may name: voices (`inst=NAME`), families (a name that contains one plays that family's generic voice and check warns about it), drum kits (`kit=NAME`) and palettes.
 
-An unknown `inst=` is a check error with the nearest names. acid (a saw) and acid-square are a 303-style voice made in the engine: an accent ! is louder and opens its filter further, accents in a row build, a slide ^ glides into the next note (60 ms, or `glide=`), `decay=` is its filter's decay. resonator-string, resonator-bell, resonator-bar and resonator-membrane are a physical-modelling voice (a plucked string, struck bodies): `decay=` is its ring, `bright=`, `structure=` and `mix=` (0 to 100) and `exciter=noise|impulse` its knobs; the control line `deck A: resonator bell` then `deck A: resonator a2 0.4` rings a deck's own audio through the same bodies.
+An unknown `inst=` is a check error with the nearest names. acid (a saw) and acid-square are a 303-style voice made in the engine: an accent ! is louder and opens its filter further, accents in a row build, a slide ^ glides into the next note (60 ms, or `glide=`), `decay=` is its filter's decay. resonator-string, resonator-bell, resonator-bar and resonator-membrane are a physical-modelling voice (a plucked string, struck bodies; nylon-string a classical guitar and upright-bass a double bass, both held for the note's len=): `decay=` is its ring, `bright=`, `structure=` and `mix=` (0 to 100) and `exciter=noise|impulse` its knobs; the control line `deck A: resonator bell` then `deck A: resonator a2 0.4` rings a deck's own audio through the same bodies.
 
 Read-only, no sign-in, cached for five minutes.
 

@@ -777,8 +777,10 @@ fn play_chord(ctx: &mut Ctx, base: &[i32], bass: Option<usize>, led: bool) -> Ve
     }
     match ctx.scale.role {
         RoleKind::Arp => {
-            // four steps over the slot; a ninth chord drops its fifth to fit
-            let notes: Vec<i32> = if voiced.len() > ARP_STEPS { voiced.iter().enumerate().filter(|(i, _)| *i != 2).map(|(_, n)| *n).collect() } else { voiced };
+            // four steps over the slot; a ninth chord drops its fifth to fit, and one with more keeps its root, third, seventh and top
+            let notes: Vec<i32> = if voiced.len() > ARP_STEPS + 1 {
+                vec![voiced[0], voiced[1], voiced[3], voiced[voiced.len() - 1]]
+            } else if voiced.len() > ARP_STEPS { voiced.iter().enumerate().filter(|(i, _)| *i != 2).map(|(_, n)| *n).collect() } else { voiced };
             (0..ARP_STEPS).map(|k| ev(k as f64 / ARP_STEPS as f64, notes[k % notes.len()])).collect()
         }
         _ => voiced.into_iter().map(|n| ev(0.0, n)).collect(),
@@ -970,7 +972,7 @@ fn next_word_is_step(rest: &str) -> bool {
     let w: String = rest.chars().take(n).collect();
     let after = rest[w.len()..].chars().next();
     // (a part's param, `vel=90` or `voice-lead`, and a `when` guard follow a pattern too)
-    w == "x" || after == Some('(') || after == Some('=') || music::parse_note(&w).is_some() || music::Chord::parse(&w).is_some() || is_roman(w.trim_start_matches('#')) || w.starts_with('#') || w == "when" || w == "voice-lead"
+    w == "x" || after == Some('(') || after == Some('=') || music::parse_note(&w).is_some() || music::Chord::plain(&w).is_some() || is_roman(w.trim_start_matches('#')) || w.starts_with('#') || w == "when" || w == "voice-lead"
 }
 
 /// The hint for a word that is wrong where a comment may have been meant: on its line, after a sharp numeral (`#I`, a

@@ -1,0 +1,157 @@
+#! beatscript 2
+# The bossa box: a small band with no end. Four knobs, and a song number: the next song starts where this one stops, in a key near by.
+knob breeze = 0.5 in 0..1
+knob warmth = 0.5 in 0..1
+knob pace = 130 in 120..145
+knob spice = 0.5 in 0..1
+knob song = 0 in 0..99999
+tempo pace
+key c
+
+# breeze: steps that come in as it goes up
+let some = pick(breeze * 4, [~], x)
+let more = pick(breeze * 2, [~], x)
+let most = pick(breeze * 4 - 2, [~], x)
+let tap = pick(breeze * 4, [~], [rim.])
+let foot = pick(breeze * 4, [~], [x.])
+let heel = pick(breeze * 2, [~], [x.])
+let tick = pick(breeze * 2.5, [~], [x.])
+let shake = pick(breeze * 5, [~], [shaker.])
+let dust = pick(breeze * 1.5, [~], [shaker.])
+let fifth = pick(breeze * 4, [~], 5)
+let lean = pick(breeze * 2, [~], 5)
+
+# spice: `rich` colours every chord, and past the middle the last dominant gives way to the one a tritone off
+let five = pick(spice * 2.4 - 0.3, g7, [g7 c#9#11], c#9#11)
+let dark = pick(spice * 2.4 - 0.3, g7b9, [g7b9 c#9#11], c#9#11)
+
+# the changes, eight bars each, written from a home of c. An even song is major and an odd one minor, and each starts in a key next door
+# to the one before: `transpose` moves the row there, c, a, f, d, a#, g and on round
+let bright = pick(song % 12 / 2, <c c6 bm7b5 e7b9 am7 am7 dm7 five>, <c c6 g#maj7 g#6 dm7 dm7 g7sus4 g7>, <c c6 a#7 a7b9 dm7 dm7 g#7 g7>, <em7 d#dim7 dm7 g7 c am7 dm7 five>, <c c6 fmaj7 fm em7 a7b9 dm7 five>, <c c#dim7 dm7 d#dim7 em7 a7b9 dm7 five>)
+let dusk = pick(song % 8 / 2, <cm cm6 am7b5 g#7 fm7 a#7 dm7b5 dark>, <cm cm6 c#maj7 c#6 cm g#maj7 dm7b5 dark>, <cm cm6 gm7 c7b9 fm7 fm7 g#maj7 dark>, <cm cm6 d#maj7 dm7b5 c#maj7 g7b9 cm dark>)
+let away = pick(song % 10 / 2, <fm7 a#7 d#maj7 d#6 g#maj7 fm dm7 five>, <f#m7b5 b7b9 em7 em7 am7 d7 dm7 five>, <fmaj7 f6 fm7 a#7 em7 a7b9 dm7 five>, <a#m7 d#7 g#maj7 g#6 g#m7 c#7 dm7 five>, <f#m7 b7 fm7 a#7 em7 a7b9 dm7 five>)
+let far = pick(song % 6 / 2, <fm7 a#7 d#maj7 d#6 d#m7 g#7 c#maj7 dark>, <c c6 c#dim7 dm7 g7 em7 dm7b5 dark>, <fm7 fm7 a#7 a#7 g#maj7 f#dim7 g7b9 dark>)
+let verse = transpose(rich(pick(song % 2, bright, dusk), spice), (song * 5 + song % 2 * 13) / 2 % 12)
+let middle = transpose(rich(pick(song % 2, away, far), spice), (song * 5 + song % 2 * 13) / 2 % 12)
+let opening = transpose(rich(pick(song % 2, <c c6>, <cm cm6>), spice), (song * 5 + song % 2 * 13) / 2 % 12)
+let setting_out = transpose(rich(pick(song % 2, <dm7 g7>, <dm7b5 g7b9>), spice), (song * 5 + song % 2 * 13) / 2 % 12)
+let last = transpose(rich(pick(song % 4, <em7 a7b9 dm7 five>, <cm g#7 dm7b5 dark>, <c d#dim7 dm7 five>, <d#maj7 c7b9 fm7 dark>), spice), (song * 5 + song % 2 * 13) / 2 % 12)
+# home, left to ring; and the way into the next song's key
+let rest = transpose(rich(pick(song % 2, c, cm), spice), (song * 5 + song % 2 * 13) / 2 % 12)
+let way = transpose(rich(pick(song % 2, <bm7b5 e7b9>, <a#m7 d#7>), spice), (song * 5 + song % 2 * 13) / 2 % 12)
+let roll = pick(song % 6 / 2, <[x ~ ~ 3 ~ 5 7 ~] [x ~ ~ 5 ~ 7 3 ~]>, <[x ~ 3 ~ 5 ~ 7 ~] [x ~ ~ 7 ~ 5 ~ 3]>, <[x ~ ~ 5 ~ 7 ~ 3] [some ~ 5 ~ 7 ~ ~ 5]>)
+
+# five ways to say the bossa: the guitar's chords, and the stick that goes with them
+let hand1 = <[x ~ some some ~ ~ x ~] [more ~ x ~ ~ some ~ x] [x ~ ~ x ~ more x ~] [~ most x ~ some ~ ~ x]>
+let stick1 = <[rim ~ ~ rim ~ ~ tap ~] [~ ~ rim ~ ~ tap ~ ~]>
+let hand2 = <[x ~ some ~ ~ x ~ some] [~ ~ x ~ some ~ ~ x] [some ~ ~ x ~ ~ x ~] [more ~ x ~ some ~ most x]>
+let stick2 = <[rim ~ ~ tap ~ ~ rim ~] [~ ~ rim ~ ~ rim ~ ~]>
+let hand3 = <[~ ~ x ~ ~ some ~ x] [~ ~ x ~ more ~ some x] [x ~ some ~ ~ x ~ x] [~ more ~ x ~ ~ some more]>
+let stick3 = <[~ ~ rim ~ ~ tap ~ ~] [rim ~ ~ rim ~ ~ tap ~]>
+let hand4 = <[some ~ ~ x ~ some ~ x] [~ ~ x ~ ~ more ~ x] [~ ~ x ~ some ~ ~ x] [most ~ x ~ some ~ ~ x]>
+let stick4 = <[~ ~ tap ~ ~ rim ~ ~] [rim ~ ~ tap ~ ~ rim ~]>
+let hand5 = <[x ~ ~ x ~ some ~ x] [~ ~ some ~ ~ x ~ more] [x ~ more ~ some ~ ~ x] [~ ~ x ~ ~ some ~ x]>
+let stick5 = <[rim ~ ~ rim ~ ~ ~ tap] [~ ~ rim ~ ~ tap ~ ~]>
+let hand = pick(song % 5, hand1, hand2, hand3, hand4, hand5)
+let stick = pick(song % 5, stick1, stick2, stick3, stick4, stick5)
+
+# the tunes, in steps of the home scale; `fit` sends each note that lasts to one its chord can hold
+let tune1 = <[~ ~ 5~2 6~3 5] ~ [~ ~ 4~2 5~3 3] ~ [~ ~ 3~2 4~3 6] [~ ~ ~ 5~5] [~ ~ ~ 4~3 2~2] ~>
+let tune2 = <[7~3 6~3 5~2] ~ [6~3 5~3 4~2] ~ [5~3 4~3 3~2] [~ 5~7] [~ ~ ~ 4~2 2~2 3] ~>
+let tune3 = <[~ 3~2 3~2 5~3] [~ 7~7] [~ 3~2 3~2 4~3] [~ 6~7] [~ 2~2 2~2 4~3] [~ 5~4 6~3] 5 ~>
+let tune4 = <[~ ~ ~ 1~2 8~3] [~ ~ ~ ~ 7~4] 6 [~ ~ ~ 5~2 6~3] [~ ~ ~ deg(7,)~2 7~3] [~ ~ ~ ~ 6~4] 5 ~>
+let tune5 = <[~ ~ ~ ~ ~ ~ 5~2] [7~2 9~6] [~ ~ ~ ~ ~ ~ 8~2] 6 [~ ~ ~ ~ ~ ~ 4~2] [6~2 8~6] [~ ~ ~ ~ ~ ~ 7~2] 5>
+let tune6 = <[~ ~ 5 6 5~4] [~ ~ ~ 3~5] [~ ~ 4 5 4~4] [~ ~ ~ 2~5] [~ ~ 5 6 7~4] [~ ~ ~ 5~5] [~ ~ 4~3 3~3] ~>
+let tune7 = <[5~7 3] ~ [~ ~ ~ 4~3 6~2] ~ [4~7 2] ~ [~ ~ ~ 3~3 5~2] ~>
+let tune8 = <[~ ~ ~ ~ ~ 3~2 5] [~ ~ ~ ~ ~ 4~3] [~ ~ ~ ~ ~ 2~2 4] ~ [~ ~ ~ ~ ~ 3~2 5] [~ ~ 7~6] [~ ~ ~ 6~3 5~2] ~>
+let bridge1 = <8 [~ ~ ~ 7~5] 6 ~ 7 [~ ~ ~ 6~5] 5 6>
+let bridge2 = <[~ ~ ~ 3~5] 5 [~ ~ ~ 4~5] 7 [~ ~ ~ 5~5] 8 [~ ~ ~ 6~5] 4>
+let bridge3 = <[9~4 8~4] 6 ~ ~ [8~4 7~4] 5 [~ ~ ~ ~ ~ ~ 7~2] ~>
+let bridge4 = <[~ ~ ~ ~ 2~3 4] ~ [~ ~ ~ ~ 3~3 5] ~ [~ ~ ~ ~ 4~3 6] ~ [~ ~ ~ ~ 5~4] ~>
+let solo1 = <[~ ~ 5 6 7 8~3] [~ 7 5~6] [~ ~ ~ ~ ~ ~ 6~2] [5 3~7] [~ ~ 3 4 5 6 7~2] [~ ~ ~ ~ 5~4] [~ 6~2 5~5] ~>
+let solo2 = <[~ ~ ~ 8 7 6~2 5] ~ [~ ~ ~ 7 6 5~2 3] ~ [5~2 6 7~2 8 9~2] ~ [~ ~ ~ ~ ~ 8~2 6] ~>
+let solo3 = <[3 5 7~6] [6 5 6~6] [~ ~ ~ ~ 5~4] ~ [2 4 6~6] [5 4 3~6] [~ ~ ~ 4~2 5~3] ~>
+let solo4 = <[~ ~ ~ ~ ~ ~ 5 7] 9 [8~2 7~2 5~4] ~ [~ ~ ~ ~ ~ ~ 4 6] 8 [7~2 6~2 5~4] ~>
+let solo5 = <[~ 6~2 6~2 6~2 7] ~ [~ 5~2 5~2 5~2 3] ~ [~ ~ 4~2 6~2 7~2] 8 [~ ~ ~ ~ ~ 6~3] ~>
+let solo6 = <[~ ~ ~ 9~3 8 7] 6 ~ [~ ~ 5 4 6~4] [~ ~ ~ 8~3 7 6] 5 [~ ~ ~ ~ ~ ~ 3 5] ~>
+let tune = pick(song * 3 % 8, tune1, tune2, tune3, tune4, tune5, tune6, tune7, tune8)
+let bridge = pick(song % 4, bridge1, bridge2, bridge3, bridge4)
+let first = pick(song * 5 % 6, solo1, solo2, solo3, solo4, solo5, solo6)
+let second = pick((song * 5 + 1) % 6, solo1, solo2, solo3, solo4, solo5, solo6)
+
+# the guitar (the thumb is the arp), the double bass
+def band(row) {
+  deck B: harmony comp($row, hand, push=2, voices=3) voice-lead inst=nylon-string gain=1 bright=100 len=5 vel=88..100 late=-3..7 strum=3..9 tilt=16 | arp comp($row, [1 fifth], land=root, low=e2) inst=nylon-string gain=1 bright=0 len=7 vel=84..94 late=-3..3 | bass comp($row, [1 ~ ~ lean 5 ~ ~ 1], push=2, land=root, low=e1) inst=upright-bass gain=6 len=6 vel=78..96 late=-1..7
+}
+# in the middle part the hand opens the chords, and an electric piano holds them
+def open_band(row) {
+  deck B: harmony comp($row, roll, voices=3) voice-lead inst=nylon-string gain=1 bright=100 len=12 vel=78..90 late=-3..7 strum=16..26 tilt=16 | arp comp($row, [1 fifth], land=root, low=e2) inst=nylon-string gain=1 bright=0 len=7 vel=78..88 late=-3..3 | bass comp($row, [1 ~ ~ lean 5 ~ ~ 1], push=2, land=root, low=e1) inst=upright-bass gain=6 len=6 vel=78..96 late=-1..7
+  deck A: harmony comp($row, x, voices=3) voice-lead inst=electric-piano gain=-13 len=16 vel=70 late=2..14 strum=12
+}
+# the drums, very quiet: the stick has the pattern, a brush takes over in the middle part
+def drums(level) {
+  deck A: kick [x ~ ~ heel x ~ ~ foot] vel=$level late=-1..5 gain=-3 kit=drums-brushes | snare stick gain=-1 vel=$level late=1..9 | hihat [x tick x. tick x tick x. tick] gain=-3 vel=$level late=-2..8 | clap [shaker dust shake dust shaker. dust shake dust shaker dust shake dust shaker. dust shake dust] vel=$level late=-2..10 gain=-2
+}
+def brushes(level) {
+  deck A: kick [x ~ ~ heel x ~ ~ foot] vel=$level late=-1..5 gain=-3 kit=drums-brushes | snare [x tick x. tick x tick x. tick] vel=$level late=-2..8 | clap [shaker ~ shake ~]*2 vel=$level late=-2..10 gain=-2
+}
+# two lead voices a song, out of three
+def sings(line, row, flute1, flute2, horn1, horn2, keys1, keys2) {
+  deck B: melody fit(transpose($line, ((song * 5 + song % 2 * 13) / 2 + 10) % 12 + 2), $row) inst=flute gain=2 len=12 late=5..23 when song % 5 == $flute1 or song % 5 == $flute2
+  deck B: melody fit(transpose($line, ((song * 5 + song % 2 * 13) / 2 + 1) % 12 - 1), $row) inst=trumpet gain=2 len=12 late=5..23 when song % 5 == $horn1 or song % 5 == $horn2
+  deck B: melody fit(transpose($line, (song * 5 + song % 2 * 13) / 2 % 12), $row) inst=electric-piano len=12 late=2..14 when song % 5 == $keys1 or song % 5 == $keys2
+}
+
+section opening_bars 2 bars {
+  deck B: harmony comp(opening, hand, push=2, voices=3) voice-lead inst=nylon-string gain=1 bright=100 len=5 vel=88..100 late=-3..7 strum=3..9 tilt=16 | arp comp(opening, [1 fifth], land=root, low=e2) inst=nylon-string gain=1 bright=0 len=7 vel=84..94 late=-3..3
+  deck A: clap [shaker shake]*4 vel=60 late=-2..10 gain=-2 kit=drums-brushes
+}
+section intro 2 bars {
+  band(setting_out)
+  drums(60)
+}
+section verse_one 8 bars {
+  band(verse)
+  drums(100)
+  sings(tune, verse, 0, 2, 1, 4, 3, 3)
+}
+section middle_one 8 bars {
+  open_band(middle)
+  brushes(70)
+  sings(bridge, middle, 1, 3, 2, 2, 0, 4)
+}
+section solo_one 8 bars {
+  band(verse)
+  drums(100)
+  sings(first, verse, 1, 3, 2, 2, 0, 4)
+}
+section solo_two 8 bars {
+  band(verse)
+  drums(105)
+  sings(second, verse, 1, 3, 2, 2, 0, 4)
+}
+section middle_alone 8 bars {
+  open_band(middle)
+  brushes(70)
+}
+section tag 4 bars {
+  band(last)
+  drums(90)
+}
+section ring 2 bars {
+  deck B: harmony comp(rest, <x ~>, voices=3) voice-lead inst=nylon-string gain=1 bright=100 len=16 vel=90 strum=16..26 tilt=16 | arp comp(rest, <1 ~>, low=e2) inst=nylon-string gain=1 bright=0 len=16 | bass comp(rest, <1 ~>, low=e1) inst=upright-bass gain=6 len=16
+  deck A: harmony comp(rest, <x ~>, voices=3) voice-lead inst=electric-piano gain=-13 len=16 vel=70 late=2..14 strum=12 | clap [shaker shake]*4 vel=55 late=-2..10 gain=-2 kit=drums-brushes
+}
+section way_on 2 bars {
+  band(way)
+  drums(55)
+}
+arrange opening_bars intro verse_one verse_one middle_one verse_one solo_one solo_two middle_alone verse_one middle_one verse_one tag ring way_on
+
+# warmth: the balance of the whole band, and how much of the room is heard
+# the drums and the piano sit well under the guitar
+deck A: trim -2.5
+master: low -3.5 + 7 * warmth
+master: high 5 - 13 * warmth
+master: reverb 0.1 + 0.1 * warmth
+next song=+1

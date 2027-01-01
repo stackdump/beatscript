@@ -56,7 +56,7 @@ pub fn sample(class: &str, rng: &mut Rng) -> String {
         "NOTE" => pick(rng, &["c3", "f#2", "bb4", "a"]),
         "PITCH" => pick(rng, &["c4", "f#2"]),
         "KEY" => pick(rng, &["am", "c", "f#m", "d:dorian"]),
-        "CHORD" => pick(rng, &["am7", "cmaj7", "g7"]),
+        "CHORD" => pick(rng, &["am7", "cmaj7", "g7", "d13", "c69"]),
         "ROMAN" => pick(rng, &["i", "VI", "V7", "iv"]),
         "SDEG" => pick(rng, &["b3", "#4"]),
         "UNIT" => pick(rng, &["ms", "s"]),

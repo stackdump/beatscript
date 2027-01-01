@@ -76,7 +76,6 @@ const TAIL: &str = "## On beatscript.app
 - `import` and `<cid>` need the program (a link carries it). `sample` checks (a local file needs `use restricted`) but is never stored or rendered.
 - `loop`, the booth's lines (`move`, `swap pairs`, `load`, `sync`, `queue`, `crossfader`, `play`, `stop`, `mute`) and the sugar nouns (`wheel`, `trick`, `freeze`, `vocoder`, `vocal`) check. The browser engine plays `wheel`, `macro` and `move` (all but a seed-stepping `phrase_sync`); it does not play `duck`, `delay`, a deck's `crush` (`render` and `listen` do), `swap pairs`, `load`, `sync`, `queue` or the other sugar nouns: the page lists each as \"not played here\". The grammar above omits them and the DJ tier (`solo drums`, `loop 4 beats`, `jump -8 beats`, `cue`: `needs: booth`).
 - `inst=`, `kit=`: names from `/api/instruments`.
-- ✦generate (key G): seeded, no model; `[` `]` step the seed.
 ";
 
 #[derive(PartialEq)]
@@ -362,6 +361,11 @@ fn merged_grammar(secs: &[Section], missing: &mut Vec<String>) -> String {
             "cparam" | "hits" | "hit" => continue,
             // (and a generated sample's mode and source, ext-ace.md: `sample` is left out above, and it is the desktop booth's)
             "ace_mode" | "ace_src" => continue,
+            // (a control line's arithmetic and guard are `arith` and `expr` over again, rung by rung, with `input` for a primary: the sheet
+            // says so in two lines and is under its cap for it; BEATSCRIPT.md and the Grammar page have the rungs)
+            "csum" | "cproduct" | "cunary" | "cprimary" | "cor" | "cand" | "cnot" | "ccompare" | "coperand" => continue,
+            "carith" => lines = vec![("arith ;".to_string(), Some("(* or an input in it *)".to_string()))],
+            "cexpr" => lines = vec![("expr ;".to_string(), Some("(* or an input in it *)".to_string()))],
             "headed" => lines.retain(|(c, _)| !c.contains("\"row\" \":\" \"clip\"") && !c.contains("\":\" play")),
             // (`engine` is what the control deck takes: the booth's lines, and a timed `tempo`)
             "action" | "engine" => {

@@ -46,13 +46,27 @@ pub fn parse_note(s: &str) -> Option<(u8, Option<i32>)> {
 /// `D:Dorian` is `d:dorian`) or a chord (`Am7`, `BBMAJ7`): lower case, sharps for flats. A word that is
 /// none of those is left as it is. Where a name is both (`am`, `c`) the spelling is the same.
 pub fn canonical_pitch_word(w: &str) -> String {
-    const SHARP: [&str; 12] = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
     let lower = w.to_ascii_lowercase();
-    let is_pitch = parse_note(&lower).is_some() || Key::parse(&lower).is_some() || Chord::parse(&lower).is_some();
+    let is_pitch = parse_note(&lower).is_some() || Key::parse(&lower).is_some() || Chord::plain(&lower).is_some();
     if !is_pitch {
         return w.to_string();
     }
-    match tonic(&lower) {
+    sharps(w, &lower)
+}
+
+/// [`canonical_pitch_word`] where a chord is asked for: `Bbmaj9` is `a#maj9` too.
+pub fn canonical_chord_word(w: &str) -> String {
+    let lower = w.to_ascii_lowercase();
+    if Chord::parse(&lower).is_some() {
+        sharps(w, &lower)
+    } else {
+        canonical_pitch_word(w)
+    }
+}
+
+fn sharps(w: &str, lower: &str) -> String {
+    const SHARP: [&str; 12] = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
+    match tonic(lower) {
         Some((pc, rest)) => format!("{}{}", SHARP[usize::from(pc)], rest),
         None => w.to_string(),
     }
@@ -174,15 +188,83 @@ const QUALITIES: [(&str, &[i32]); 16] = [
     ("5", &[0, 7]),
 ];
 
+/// The richer chords. They came later than the programs that may have a `let` or a section of such a name (`a13`), so they are
+/// chords only where a chord is asked for ([`Chord::parse`]): they reserve no name and respell no word ([`Chord::plain`]).
+const RICH: [(&str, &[i32]); 24] = [
+    ("69", &[0, 4, 7, 9, 14]),
+    ("add9", &[0, 4, 7, 14]),
+    ("maj9", &[0, 4, 7, 11, 14]),
+    ("maj7#11", &[0, 4, 7, 11, 18]),
+    ("maj9#11", &[0, 4, 7, 11, 14, 18]),
+    ("m69", &[0, 3, 7, 9, 14]),
+    ("madd9", &[0, 3, 7, 14]),
+    ("m11", &[0, 3, 7, 10, 14, 17]),
+    ("mmaj7", &[0, 3, 7, 11]),
+    ("mmaj9", &[0, 3, 7, 11, 14]),
+    ("13", &[0, 4, 7, 10, 14, 21]),
+    ("7b5", &[0, 4, 6, 10]),
+    ("7#5", &[0, 4, 8, 10]),
+    ("7b9", &[0, 4, 7, 10, 13]),
+    ("7#9", &[0, 4, 7, 10, 15]),
+    ("7#11", &[0, 4, 7, 10, 18]),
+    ("7b13", &[0, 4, 7, 10, 20]),
+    ("9#11", &[0, 4, 7, 10, 14, 18]),
+    ("13#11", &[0, 4, 7, 10, 14, 18, 21]),
+    ("7sus4", &[0, 5, 7, 10]),
+    ("9sus4", &[0, 5, 7, 10, 14]),
+    ("13sus4", &[0, 5, 7, 10, 14, 21]),
+    ("dim7", &[0, 3, 6, 9]),
+    ("m9b5", &[0, 3, 6, 10, 14]),
+];
+
 impl Chord {
-    /// `am7`, `c`, `cmaj7`, `f#m7b5`, `g7`, `dsus4`.
+    /// A chord symbol where a chord is asked for: `am7`, `c`, `cmaj7`, `f#m7b5`, `g7`, `dsus4`, and the richer `c69`, `cmaj9#11`, `d13`.
     pub fn parse(s: &str) -> Option<Chord> {
+        Chord::of(s, QUALITIES.iter().chain(&RICH))
+    }
+
+    /// The chords that are words of the language wherever they stand: a name may not be one, and a flat in one is respelled.
+    pub fn plain(s: &str) -> Option<Chord> {
+        Chord::of(s, QUALITIES.iter())
+    }
+
+    fn of<'a>(s: &str, mut table: impl Iterator<Item = &'a (&'static str, &'static [i32])>) -> Option<Chord> {
         let lower = s.to_ascii_lowercase();
         let (root, rest) = tonic(&lower)?;
         if rest.is_empty() {
             return Some(Chord { root, intervals: vec![0, 4, 7] });
         }
-        QUALITIES.iter().find(|(q, _)| *q == rest).map(|(_, iv)| Chord { root, intervals: iv.to_vec() })
+        table.find(|(q, _)| *q == rest).map(|(_, iv)| Chord { root, intervals: iv.to_vec() })
+    }
+
+    /// Is `head`, then `tail` from its `#` on, a chord with a sharp tone (`c9`, `#11 ...`)?
+    pub fn sharp_tail(head: &str, tail: &str) -> bool {
+        let n = 1 + tail[1..].bytes().take_while(u8::is_ascii_alphanumeric).count();
+        Chord::parse(&format!("{head}{}", &tail[..n])).is_some()
+    }
+
+    /// Every quality a chord symbol may say after its root, the plain ones first.
+    pub fn qualities() -> impl Iterator<Item = &'static str> {
+        QUALITIES.iter().chain(&RICH).map(|(q, _)| *q)
+    }
+
+    /// The semitones from the root up to the chord's own `degree` (1 is the root, 3 its third, 9 its ninth): the tone it has, and
+    /// for one it has not the plain one of its kind (a ninth is 14, a seventh is minor unless the chord is a major one).
+    pub fn tone(&self, degree: u32) -> i32 {
+        let d = degree.max(1) as i32 - 1;
+        let pick = |among: &[i32], or: i32| among.iter().copied().find(|s| self.intervals.contains(s)).unwrap_or(or);
+        let minor = self.intervals.contains(&3);
+        let step = match d % 7 {
+            0 => 0,
+            1 => pick(&[13, 14, 15], 14) - 12,
+            // (a suspended chord has a fourth or a second where its third would be)
+            2 => pick(&[4, 3, 5, 2], 4),
+            3 => pick(&[17, 18, 5], 17) % 12,
+            4 => pick(&[7, 6, 8], 7),
+            5 => pick(&[21, 20, 9], if minor { 20 } else { 21 }) % 12,
+            _ => pick(&[10, 11], if self.intervals.contains(&6) && minor { 9 } else if minor { 10 } else { 11 }),
+        };
+        step + 12 * (d / 7)
     }
 
     /// The notes with the root in octave `oct`.
@@ -219,6 +301,45 @@ mod tests {
         assert_eq!(Chord::parse("c").unwrap().notes(4), vec![60, 64, 67]);
         assert_eq!(Chord::parse("f#m7b5").unwrap().root, 6);
         assert_eq!(Chord::parse("cx"), None);
+    }
+
+    #[test]
+    fn richer_chords_are_chords_only_where_one_is_asked_for() {
+        for (w, iv) in [
+            ("c69", vec![0, 4, 7, 9, 14]),
+            ("cmaj9", vec![0, 4, 7, 11, 14]),
+            ("am11", vec![0, 3, 7, 10, 14, 17]),
+            ("am69", vec![0, 3, 7, 9, 14]),
+            ("ammaj9", vec![0, 3, 7, 11, 14]),
+            ("g13", vec![0, 4, 7, 10, 14, 21]),
+            ("g7b9", vec![0, 4, 7, 10, 13]),
+            ("g7b13", vec![0, 4, 7, 10, 20]),
+            ("g9sus4", vec![0, 5, 7, 10, 14]),
+            ("bdim7", vec![0, 3, 6, 9]),
+            ("c9#11", vec![0, 4, 7, 10, 14, 18]),
+        ] {
+            assert_eq!(Chord::parse(w).unwrap().intervals, iv, "{w}");
+            assert_eq!(Chord::plain(w), None, "{w}");
+        }
+        // every quality is said once, and is made of a root and notes going up
+        let q: Vec<&str> = Chord::qualities().collect();
+        assert_eq!(q.len(), q.iter().collect::<std::collections::BTreeSet<_>>().len());
+        assert!(QUALITIES.iter().chain(&RICH).all(|(_, iv)| iv[0] == 0 && iv.windows(2).all(|w| w[0] < w[1])));
+        assert_eq!((canonical_pitch_word("Bb13"), canonical_chord_word("Bb13")), ("Bb13".into(), "a#13".into()));
+        assert_eq!((canonical_pitch_word("Bbm7"), canonical_chord_word("Bbm7")), ("a#m7".into(), "a#m7".into()));
+    }
+
+    #[test]
+    fn a_chord_knows_its_own_tones() {
+        let t = |c: &str| (1..=9).map(|d| Chord::parse(c).unwrap().tone(d)).collect::<Vec<_>>();
+        assert_eq!(t("cmaj9"), [0, 2, 4, 5, 7, 9, 11, 12, 14]);
+        assert_eq!(t("cm7"), [0, 2, 3, 5, 7, 8, 10, 12, 14]);
+        assert_eq!(t("c7b9"), [0, 1, 4, 5, 7, 9, 10, 12, 13]);
+        assert_eq!(t("cm7b5"), [0, 2, 3, 5, 6, 8, 10, 12, 14]);
+        assert_eq!(t("cdim7")[4..7], [6, 9, 9]);
+        assert_eq!(t("c9sus4")[2], 5);
+        assert_eq!(Chord::parse("c9#11").unwrap().tone(11), 18);
+        assert_eq!(Chord::parse("g13").unwrap().tone(13), 21);
     }
 
     #[test]

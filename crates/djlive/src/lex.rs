@@ -551,6 +551,9 @@ pub fn lex(src: &str) -> Lexed {
                     } else if ch == '#' && j > i && (b[j - 1] as char).is_ascii_alphabetic() {
                         // a sharp: f#, a#4 (a comment's `#` has a space before it)
                         j += 1;
+                    } else if ch == '#' && j > i && (!parens.is_empty() || in_brackets(&tokens)) && crate::music::Chord::sharp_tail(&src[i..j], &src[j..]) {
+                        // the sharp tone of a chord inside a call or a group: c9#11, g7#9 (elsewhere it is the comment it always was)
+                        j += 1;
                     } else if ch == '-' && j + 1 < b.len() && (b[j + 1] as char).is_ascii_alphanumeric() && j > i && (b[j - 1] as char).is_ascii_alphanumeric() {
                         j += 1;
                     } else {
@@ -588,6 +591,22 @@ pub fn lex(src: &str) -> Lexed {
     let eof = tokens.last().map_or(src.len(), |t| t.span.end);
     tokens.push(Token { tok: Tok::Eof, span: Span::new(eof, eof) });
     Lexed { tokens, comments, errors }
+}
+
+/// Is a `[` or a pattern's `<` still open on this line? A comment here would leave it so, and the program unreadable.
+fn in_brackets(tokens: &[Token]) -> bool {
+    let line_start = tokens.iter().rposition(|t| t.tok == Tok::Newline).map_or(0, |k| k + 1);
+    let mut open = 0i32;
+    for (k, t) in tokens.iter().enumerate().skip(line_start) {
+        match t.tok {
+            Tok::LBrack => open += 1,
+            // (`<` is less than, after a number, a name or a `)`)
+            Tok::Lt if k > line_start && matches!(tokens[k - 1].tok, Tok::Eq | Tok::LParen | Tok::LBrack | Tok::Lt | Tok::Comma) => open += 1,
+            Tok::RBrack | Tok::Gt => open -= 1,
+            _ => {}
+        }
+    }
+    open > 0
 }
 
 /// May a `#` here start a sharp numeral (`I #iv V`) rather than a comment? Only in a pattern of a pitched part (the nearest

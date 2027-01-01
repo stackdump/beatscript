@@ -101,6 +101,7 @@ impl Catalog for CatalogView {
         // beats' kits, and the engine's own
         let mut v: Vec<String> = djengine::wave::synth::synth_drum_kits().into_iter().map(str::to_string).collect();
         v.push(djengine::wave::synth::KIT_606.to_string());
+        v.push(djengine::wave::synth::KIT_BRUSHES.to_string());
         v.sort();
         v
     }
@@ -197,7 +198,7 @@ pub fn instruments_json() -> JsonValue {
         ("palettes", strs(c.palettes())),
         (
             "note",
-            JsonValue::str("inst=NAME takes a voice (its own sound) or contains a family word (it plays that family's generic voice, and says so); kit=NAME a drum kit; sound=OPTION a role option (own, synth, synth:NAME, inst:NAME); acid and acid-square are a 303-style voice: an accent (!) is louder and opens its filter further, a slide (^) glides into the next note without striking it again (60 ms, or glide=), and decay= is its filter's decay; resonator-string, resonator-bell, resonator-bar and resonator-membrane are a physical-modelling voice (a plucked string, struck bodies): decay= is its ring, bright= structure= mix= (0 to 100) and exciter=noise|impulse its knobs, and the line `deck A: resonator bell` then `deck A: resonator a2 0.4` rings a deck's own audio through the same bodies"),
+            JsonValue::str("inst=NAME takes a voice (its own sound) or contains a family word (it plays that family's generic voice, and says so); kit=NAME a drum kit; sound=OPTION a role option (own, synth, synth:NAME, inst:NAME); acid and acid-square are a 303-style voice: an accent (!) is louder and opens its filter further, a slide (^) glides into the next note without striking it again (60 ms, or glide=), and decay= is its filter's decay; resonator-string, resonator-bell, resonator-bar and resonator-membrane are a physical-modelling voice (a plucked string, struck bodies; nylon-string a classical guitar and upright-bass a double bass, both held for the note's len=): decay= is its ring, bright= structure= mix= (0 to 100) and exciter=noise|impulse its knobs, and the line `deck A: resonator bell` then `deck A: resonator a2 0.4` rings a deck's own audio through the same bodies"),
         ),
     ]))
 }

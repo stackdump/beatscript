@@ -23,6 +23,14 @@ deck B: bass a1 ~ ~ e1 inst=resonator-membrane decay=500 bright=30
 | `resonator-bar` | modal: the free-free bar's partials (1, 2.756, 5.404, 8.933, ...), a marimba's or a glockenspiel's |
 | `resonator-membrane` | modal: the ideal circular membrane's partials (1, 1.594, 2.136, 2.296, ...), a tom's or a tabla's |
 
+| `nylon-string` | the string with a guitar round it: a soft pulse and its echo from the bridge instead of noise, three resonances of the box (104, 212 and 430 Hz), the thud of the finger. Held |
+| `upright-bass` | modal: seven harmonics, the higher the sooner gone, as a plucked double bass. Held |
+
+**Held**: the note sounds for its `len=`, then the finger lifts (it is gone in about a fifth of a second), and the next note of the same
+string stops it in a few milliseconds. The notes of a chord are strings of their own. `len=` does not change the ring, `decay=` does; with
+none of it a higher note rings shorter, as a real string does. On `nylon-string` `bright=` goes from the thumb's flesh to a nail (default 80),
+`structure=` moves the finger along the string (30 its place), and every note is made as loud as the next.
+
 | param | does |
 |---|---|
 | `decay=1800` | the ring: ms to -60 dB (10 to 10000; default the instrument's, scaled by `len=`). High partials die sooner by `bright=` |

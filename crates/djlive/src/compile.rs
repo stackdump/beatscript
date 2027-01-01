@@ -91,6 +91,75 @@ pub struct PartExpr {
     /// `swing=0.2`: how late the part's off sixteenths play, in hundredths of a sixteenth (the swing / 2, as the program's
     /// `swing` reads), carried on those notes' bindings (`"late"`), only when set and not 0.
     pub late: Option<u8>,
+    /// `late=-5..12`, `strum=3..9`, `tilt=16`: how a hand plays the part ([`Hand`]).
+    pub hand: Hand,
+}
+
+/// How a hand plays a part (docs/BEATSCRIPT.md, "Playing like a hand"): where each step really falls (`late=`), how a chord's
+/// notes are spread (`strum=`) and how the last of them compares with the first (`tilt=`). Milliseconds, whatever the tempo, and
+/// drawn from the part's seed, the bar and the step, so a program plays the same way every time. Nothing set is a part exactly on
+/// the grid, as it always was.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hand {
+    /// `late=LO..HI`: how many ms after its place each step sounds, below 0 before it. The notes of a step move together.
+    pub late: Option<(i16, i16)>,
+    /// `strum=LO..HI`: the ms from each note of a chord to the next, from the lowest up; below 0 from the highest down.
+    pub strum: Option<(i16, i16)>,
+    /// `tilt=N`: how much louder (or, below 0, softer) the last note of a chord is than the first, percent.
+    pub tilt: Option<i8>,
+    /// What the draws are made from: the part's `seed=`, else its deck and role (so no other change to the part moves them).
+    pub seed: u32,
+}
+
+/// The hand's params of a part. Like the acid knobs and `gain=` they are no reserved words (`let late = ...` still names a value).
+pub const HAND_PARAMS: [&str; 3] = ["late", "strum", "tilt"];
+/// The range of `late=`, ms from the note's place: a step may come early by no more than this.
+pub const LATE_MS: (f64, f64) = (-50.0, 100.0);
+/// The range of `strum=`, ms from string to string.
+pub const STRUM_MS: (f64, f64) = (-60.0, 60.0);
+/// The range of `tilt=`, percent.
+pub const TILT: (f64, f64) = (-90.0, 100.0);
+
+impl Hand {
+    /// A draw from `lo` to `hi`, near the middle more often than at the ends, as hands are (the mean of two even draws).
+    fn draw(&self, what: &str, role: &str, bar: usize, step: u8, (lo, hi): (i16, i16)) -> i32 {
+        if lo == hi {
+            return i32::from(lo);
+        }
+        let h = fnv(&format!("{}:{role}:{bar}:{step}:{what}", self.seed));
+        let at = f64::from((h & 0xffff) + (h >> 16)) / 131_070.0;
+        i32::from(lo) + (at * f64::from(hi - lo)).round() as i32
+    }
+
+    /// The ms the note `h` of `bar` (whose hits are `hits`) sounds from its place, and its velocity.
+    fn play(&self, role: &str, bar: usize, hits: &[Hit], h: &Hit) -> (i32, u8) {
+        let mut ms = self.late.map_or(0, |r| self.draw("late", role, bar, h.step, r));
+        let mut vel = h.vel;
+        if self.strum.is_some() || self.tilt.is_some() {
+            // the note's place in its chord, from the lowest up
+            let chord = hits.iter().filter(|o| o.step == h.step && o.marks.offset == h.marks.offset);
+            let (mut n, mut k) = (0, 0);
+            for o in chord {
+                n += 1;
+                k += i32::from(o.note < h.note);
+            }
+            let gap = self.strum.map_or(0, |r| self.draw("strum", role, bar, h.step, r));
+            if gap < 0 {
+                k = n - 1 - k;
+            }
+            ms += gap.abs() * k;
+            if let (Some(t), true) = (self.tilt, n > 1) {
+                let by = 1.0 + f64::from(t) / 100.0 * f64::from(k) / f64::from(n - 1);
+                vel = (f64::from(vel) * by).round().clamp(1.0, 127.0) as u8;
+            }
+        }
+        (ms, vel)
+    }
+
+    /// How early the part's earliest step may sound, ms.
+    pub fn early(&self) -> u8 {
+        self.late.map_or(0, |(lo, _)| (-lo).max(0) as u8)
+    }
 }
 
 /// `gain=` on a part: its level, whole dB, on top of `vel=` (a pad louder than velocity 127 makes it, or a part turned
@@ -248,7 +317,8 @@ impl PartIr {
                     (at, sliding) = (step, false);
                 }
                 sliding |= h.slide;
-                let mut note = vec![JsonValue::int(step as i64), JsonValue::int(i64::from(h.note)), JsonValue::int(i64::from(h.dur)), JsonValue::int(i64::from(h.vel))];
+                let (nudge, vel) = self.expr.hand.play(&self.role, (bar + phase) % n, hits, h);
+                let mut note = vec![JsonValue::int(step as i64), JsonValue::int(i64::from(h.note)), JsonValue::int(i64::from(h.dur)), JsonValue::int(i64::from(vel))];
                 // how the note is played, only what is set: a part with none of it keeps its envelope and its CID
                 let mut x = JsonObject::new();
                 if let (Some(ms), true) = (glide, slid) {
@@ -275,6 +345,10 @@ impl PartIr {
                 }
                 if let Some(late) = self.expr.late.filter(|l| *l > 0 && h.step % 2 == 1) {
                     x.set("late", JsonValue::int(i64::from(late)));
+                }
+                // a hand's own timing, ms (djrust `NoteExpr::nudge`)
+                if nudge != 0 {
+                    x.set("nudge", JsonValue::int(i64::from(nudge)));
                 }
                 if let Some(r) = h.marks.ratchet {
                     x.set("ratchet", JsonValue::int(i64::from(r)));
@@ -325,6 +399,9 @@ pub struct DeckIr {
     pub tempo: Option<f64>,
     pub swing: Option<f64>,
     pub key: Option<Key>,
+    /// How long every note of the program is held back, ms, so that its earliest hand (`late=-8..5`) can come before the beat:
+    /// the same on every deck and in every section, 0 in a program where nothing is early.
+    pub ahead: u8,
 }
 
 impl DeckIr {
@@ -363,6 +440,9 @@ impl DeckIr {
             // (wave/runner.rs: swing / 100 * sixteenth * 0.5): `swing 0.6` is beats' 60, 0.3 of a sixteenth (BEATSCRIPT.md, Settings)
             // (rounded to 1e-9 so that 0.15 is 15, not 15.000000000000002, in the envelope and its CID)
             o.set("swing", JsonValue::Number((s * 100.0 * 1e9).round() / 1e9));
+        }
+        if self.ahead > 0 {
+            o.set("ahead", JsonValue::int(i64::from(self.ahead)));
         }
         if let Some(k) = self.key {
             o.set("key", JsonValue::str(k.text()));
@@ -690,6 +770,37 @@ impl EvolveRun {
     }
 }
 
+/// How early the earliest hand of a program may sound, ms: over every section, so that no two of them are held back differently.
+fn early(lw: &expand::Lowered) -> u8 {
+    let lines = lw.globals.iter().chain(lw.segments.iter().flat_map(|s| s.lines.iter()));
+    let parts = lines.filter_map(|fl| if let Body::Parts(ps) = &fl.line.body { Some(ps) } else { None }).flatten();
+    let least = parts.flat_map(|p| p.params.iter()).filter(|p| p.name.text == "late").map(|p| match &p.value {
+        ParamValue::Num(n) | ParamValue::Range(n, _) => n.value,
+        ParamValue::Word(_) => 0.0,
+    });
+    // (a number out of range is said where the part is compiled)
+    (-least.fold(0.0, f64::min)).min(-LATE_MS.0) as u8
+}
+
+/// Hold every deck of a timeline back `ms`, so that programs played as one (the tracks of a set, a song and its scenes) are on one beat.
+pub(crate) fn hold_back(segments: &mut [Segment], ms: u8) {
+    for ir in segments.iter_mut().flat_map(|s| s.decks.values_mut()) {
+        ir.ahead = ms;
+    }
+}
+
+impl Compiled {
+    /// How long its notes are held back, ms.
+    pub(crate) fn held_back(&self) -> u8 {
+        self.decks.values().chain(self.segments.iter().flat_map(|s| s.decks.values())).map(|ir| ir.ahead).max().unwrap_or(0)
+    }
+
+    fn hold_back(&mut self, ms: u8) {
+        self.decks.values_mut().for_each(|ir| ir.ahead = ms);
+        hold_back(&mut self.segments, ms);
+    }
+}
+
 impl Compiled {
     /// The key in force in the section `name` (the program's key where the section sets none; C major where the program
     /// has none). None: no such section on the timeline. `name` is a section's or a segment's (`intro+verse`, F10): a section
@@ -845,6 +956,9 @@ impl Compiled {
                             if f.vel_range != p.vel_range {
                                 return Err(format!("deck {} {role}: `vel` differs between sections", d.name()));
                             }
+                            if f.expr.hand != p.expr.hand {
+                                return Err(format!("deck {} {role}: how it is played by hand (`late`, `strum`, `tilt`) differs between sections", d.name()));
+                            }
                         }
                     }
                     for (copy, into, is_twin) in [(Some(p), &mut cycles, false), (p.twin.as_deref(), &mut twin_cycles, true)] {
@@ -875,7 +989,7 @@ impl Compiled {
                 parts.push(PartIr { cycles, may: MayGrid::default(), twin, ..f.clone() });
             }
             let any = self.segments.iter().find_map(|s| s.decks.get(&d)).expect("a deck comes from a section");
-            out.insert(d, DeckIr { deck: d, period: total, parts, tempo: any.tempo, swing: any.swing, key: self.key });
+            out.insert(d, DeckIr { deck: d, period: total, parts, tempo: any.tempo, swing: any.swing, key: self.key, ahead: any.ahead });
         }
         Ok(out)
     }
@@ -1228,7 +1342,7 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         crate::launch::enter_scene(&l.scene)
     });
     let lowered = expand::lower(&parsed, src, &mut diags);
-    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new(), cues: BTreeMap::new(), booth: false, clip_assets: rights.assets.iter().filter(|a| a.param.is_none()).map(|a| (a.name.clone(), a.src.clone())).collect(), clip_spans: BTreeMap::new(), speech: BTreeMap::new(), ace: BTreeMap::new(), section_chords: None };
+    let mut c = Compiler { src, env: *env, diags: Vec::new(), tempo: None, ahead: early(&lowered), swing: None, key: None, decks: BTreeMap::new(), controls: Vec::new(), samples: crate::assets::voices(&rights), chance_bars: crate::chance::DEFAULT_BARS, tempos: Vec::new(), tempo_map: Default::default(), seg_end: None, sing_into: None, sung: Vec::new(), sing_lines: Vec::new(), cues: BTreeMap::new(), booth: false, clip_assets: rights.assets.iter().filter(|a| a.param.is_none()).map(|a| (a.name.clone(), a.src.clone())).collect(), clip_spans: BTreeMap::new(), speech: BTreeMap::new(), ace: BTreeMap::new(), section_chords: None };
     c.settings(&parsed.program);
     let speech = c.spoken_samples(&parsed.program);
     let ace = c.ace_samples(&parsed.program);
@@ -1370,6 +1484,12 @@ fn check_mode_in(src: &str, env: &Env, enforce: bool, scene: Option<&crate::laun
         }
         diags.sort_by_key(|d| (d.span.start, d.severity != crate::diag::Severity::Error));
         compiled.warnings.sort_by_key(|d| (d.span.start, d.severity != crate::diag::Severity::Error));
+        // (the song and its scenes are one performance: a hand that is early in any of them holds all of them back alike)
+        let ahead = compiled.launches.scenes.values().map(|v| v.held_back()).fold(compiled.held_back(), u8::max);
+        if ahead > 0 {
+            compiled.hold_back(ahead);
+            compiled.launches.scenes.values_mut().for_each(|v| v.hold_back(ahead));
+        }
         if failed {
             return Check { compiled: None, diagnostics: diags };
         }
@@ -1425,6 +1545,8 @@ pub(crate) struct Compiler<'a> {
     pub(crate) env: Env<'a>,
     pub(crate) diags: Vec<Diagnostic>,
     pub(crate) tempo: Option<f64>,
+    /// What every deck's [`DeckIr::ahead`] is.
+    pub(crate) ahead: u8,
     pub(crate) swing: Option<f64>,
     pub(crate) key: Option<Key>,
     pub(crate) decks: BTreeMap<Deck, DeckIr>,
@@ -2021,7 +2143,7 @@ impl<'a> Compiler<'a> {
         let mut table = crate::pattern::SpanTable::default();
         let mut diags = Vec::new();
         let seed = fnv(&format!("chords:{}", print::part(&long)));
-        let mut ctx = Ctx { key, octave: 4, vel: 100, seed, hit_root: Some(music::midi(key.tonic, 4)), src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("harmony", false), reads: 0, over: false, chords: None };
+        let mut ctx = Ctx { key, octave: 4, vel: 100, seed, hit_root: Some(music::midi(key.tonic, 4)), src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("harmony", false), reads: 0, over: false, chords: None, reading: Default::default() };
         let mut out = crate::vary::SectionChords::default();
         for c in 0..bars {
             ctx.chance.bar = c;
@@ -2091,7 +2213,7 @@ impl<'a> Compiler<'a> {
                     match out.last_mut().filter(|_| r.part.right) {
                         Some(owner) => {
                             // a sampled voice plays on the sampler, which sits in the middle: both copies are heard there
-                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:") && !crate::seed::KITS.contains(&k) && k != pattern::CRASH_KIT) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
+                            let sampled = owner.kit.as_deref().is_some_and(|k| !k.starts_with("synth:") && !crate::seed::KITS.contains(&k) && k != pattern::CRASH_KIT && k != pattern::BRUSH_KIT) || owner.sound.as_deref().is_some_and(|s| s.starts_with("inst:") || s.starts_with("cat:") || s.starts_with("sf:") || s.starts_with("kit:"));
                             if sampled {
                                 let what = owner.kit.as_deref().map(|k| format!("kit={k}")).or_else(|| owner.sound.as_deref().map(|s| format!("sound={s}"))).unwrap_or_default();
                                 self.diags.push(
@@ -2120,7 +2242,7 @@ impl<'a> Compiler<'a> {
         if ok {
             self.one_kit(deck, parts);
         }
-        ok.then_some(DeckIr { deck, period: period as usize, parts: out, tempo: self.tempo, swing: self.swing, key: self.key })
+        ok.then_some(DeckIr { deck, period: period as usize, parts: out, tempo: self.tempo, swing: self.swing, key: self.key, ahead: self.ahead })
     }
 
     /// A deck has one drum kit (`setKit`, set once per part that names one, in [`DeckIr::sounds`]' order): where its parts name
@@ -2142,14 +2264,14 @@ impl<'a> Compiler<'a> {
                 }
             }
         }
-        // `crash` is a crash only on the kit that has one
+        // `crash` is a crash only on the kit that has one, and so are `rim` and `shaker`
         let kit = named.last().map(|(_, _, k)| *k);
-        if kit != Some(pattern::CRASH_KIT) {
+        for (word, own, else_plays) in pattern::KIT_WORDS.into_iter().filter(|(_, own, _)| kit != Some(*own)) {
             let drum = |r: &&RawPart| matches!(r.part.role.text.as_str(), "kick" | "snare" | "hihat" | "clap");
-            if let Some(at) = parts.iter().filter(drum).find_map(|r| pattern::finds_word(&r.part.pattern, "crash")) {
+            if let Some(at) = parts.iter().filter(drum).find_map(|r| pattern::finds_word(&r.part.pattern, word)) {
                 self.diags.push(
-                    Diagnostic::warning(at, format!("{} has no crash of its own: `crash` plays its open hat", kit.map_or_else(|| "the deck's own kit".to_string(), |k| format!("`{k}`"))))
-                        .help(format!("`kit={}` has one", pattern::CRASH_KIT)),
+                    Diagnostic::warning(at, format!("{} has no {word} of its own: `{word}` plays its {else_plays}", kit.map_or_else(|| "the deck's own kit".to_string(), |k| format!("`{k}`"))))
+                        .help(format!("`kit={own}` has one")),
                 );
             }
         }
@@ -2477,6 +2599,26 @@ impl<'a> Compiler<'a> {
                     }
                     None => bad = true,
                 },
+                "strum" | "tilt" if drum => {
+                    self.err(Diagnostic::error(pr.name.span, format!("`{name}` is for the notes of a chord, on a tonal part (bass, melody, harmony, arp)")).help("a drum part takes `late=`, and `vel=60..90` for hits that are not all alike"));
+                    bad = true;
+                }
+                "late" => match ranged(LATE_MS.0, LATE_MS.1, self) {
+                    Some((a, b)) => expr.hand.late = Some((a as i16, b as i16)),
+                    None => bad = true,
+                },
+                "strum" => match ranged(STRUM_MS.0, STRUM_MS.1, self) {
+                    Some((a, b)) => expr.hand.strum = Some((a as i16, b as i16)),
+                    None => bad = true,
+                },
+                "tilt" => match ranged(TILT.0, TILT.1, self) {
+                    Some((a, b)) if a == b => expr.hand.tilt = Some(a as i8),
+                    Some(_) => {
+                        self.err(Diagnostic::error(pr.span, "`tilt` is one number, not a range").help("tilt=20"));
+                        bad = true;
+                    }
+                    None => bad = true,
+                },
                 "swing" => match &pr.value {
                     ParamValue::Num(n) if (0.0..=1.0).contains(&n.value) => expr.late = Some((n.value * 50.0).round() as u8),
                     ParamValue::Num(n) => {
@@ -2494,7 +2636,7 @@ impl<'a> Compiler<'a> {
                 },
                 _ => {
                     let mut d = Diagnostic::error(pr.name.span, format!("`{name}` is not a parameter of a part")).expected(&PARAMS.map(|p| p)).found(format!("`{name}`"));
-                    if let Some(n) = parse::nearest(name, PARAMS.iter().copied().chain(ACID_PARAMS).chain(RES_PARAMS).chain(["voice-lead", GAIN_PARAM, SWING_PARAM])) {
+                    if let Some(n) = parse::nearest(name, PARAMS.iter().copied().chain(ACID_PARAMS).chain(RES_PARAMS).chain(HAND_PARAMS).chain(["voice-lead", GAIN_PARAM, SWING_PARAM])) {
                         d = d.help(format!("did you mean `{n}`?"));
                     }
                     self.err(d);
@@ -2530,6 +2672,9 @@ impl<'a> Compiler<'a> {
         // A generator's `shift=` (what `~ lead up 2` writes) is not in the text a part with no chance hashes: a `markov(...)`
         // with no seed of its own plays the same tune moved by degrees of the key, not another tune.
         let seed_text = if crate::chance::has_chance(&part.pattern) { print::part_pattern(part) } else { print::part(&pattern::unshifted(part)) };
+        if expr.hand != Hand::default() {
+            expr.hand.seed = seed.unwrap_or_else(|| fnv(&format!("{}:{role}", deck.name())));
+        }
         let seed = seed.unwrap_or_else(|| fnv(&format!("{}:{}", deck.name(), seed_text)));
         let base_vel = vel.map_or(100, |(a, b)| (a + b) / 2);
         let before = self.diags.len();
@@ -2542,7 +2687,7 @@ impl<'a> Compiler<'a> {
             let mut cycles: Vec<Vec<Hit>> = vec![Vec::new(); period];
             let mut snapped = false;
             let hit_root = (!drum).then(|| music::midi(key.tonic, octave));
-            let mut ctx = Ctx { key, octave, vel: base_vel, seed, hit_root, src: self.src, diags, spans: table, chance: crate::chance::ChanceCtx { all, ..Default::default() }, scale: crate::scale::ScaleCtx::new(role, lead), reads: 0, over: false, chords: self.section_chords.clone() };
+            let mut ctx = Ctx { key, octave, vel: base_vel, seed, hit_root, src: self.src, diags, spans: table, chance: crate::chance::ChanceCtx { all, ..Default::default() }, scale: crate::scale::ScaleCtx::new(role, lead), reads: 0, over: false, chords: self.section_chords.clone(), reading: Default::default() };
             // a part with a cycle of its own (`hihat/12`) says `period * 16 / N` cycles in the net, each `N` steps long
             for c in 0..crate::meter::cycles_in_net(period, cycle_steps) {
                 ctx.chance.bar = c as i64;
@@ -2621,6 +2766,12 @@ impl<'a> Compiler<'a> {
         if expr.glide_ms.is_some() && !cycles.iter().flatten().any(|h| h.slide) {
             if let Some(pr) = part.params.iter().find(|p| p.name.text == "glide") {
                 self.diags.push(Diagnostic::warning(pr.span, "`glide=` bends a slide into the next note, and this part has no slide").help("mark the note to glide from with `^`: f1^ f2"));
+            }
+        }
+        // `strum=` and `tilt=` are of a chord's notes: a part that never plays two at once has nothing to spread
+        if (expr.hand.strum.is_some() || expr.hand.tilt.is_some()) && !cycles.iter().any(|c| c.windows(2).any(|w| w[0].step == w[1].step)) {
+            if let Some(pr) = part.params.iter().find(|p| matches!(p.name.text.as_str(), "strum" | "tilt")) {
+                self.diags.push(Diagnostic::warning(pr.span, format!("`{}=` is of the notes of a chord, and this part never plays two at once", pr.name.text)).help("harmony chord(am9) plays one: harmony chord(am9) strum=3..9"));
             }
         }
         // a slide runs on into the next step: the note is held through it
@@ -2925,7 +3076,7 @@ impl<'a> Compiler<'a> {
         let mut diags = Vec::new();
         let mut bars = Vec::new();
         {
-            let mut ctx = Ctx { key, octave: 3, vel: 100, seed: fnv(&print::seq(p)), hit_root: None, src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("kick", false), reads: 0, over: false, chords: None };
+            let mut ctx = Ctx { key, octave: 3, vel: 100, seed: fnv(&print::seq(p)), hit_root: None, src: self.src, diags: &mut diags, spans: &mut table, chance: crate::chance::ChanceCtx::default(), scale: crate::scale::ScaleCtx::new("kick", false), reads: 0, over: false, chords: None, reading: Default::default() };
             for bar in 0..period {
                 ctx.chance.bar = bar as i64;
                 ctx.chance.slot = Some((crate::rat::Rat::ZERO, crate::rat::Rat::ONE));

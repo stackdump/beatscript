@@ -133,4 +133,9 @@ fn open_and_crash_are_sounds_of_a_hat() {
     let said = |src: &str| check(src).diagnostics.iter().any(|d| d.message.contains("has no crash of its own"));
     assert!(said("#! beatscript 2\ntempo 124\ndeck A: hihat crash ~ kit=drums-808\n"));
     assert!(!said("#! beatscript 2\ntempo 124\ndeck A: kick x ~ kit=drums-606 | hihat crash ~\n"));
+    // and so are the acoustic kit's stick and shaker, on any drum part
+    let b = bars("snare rim ~ rim! x kit=drums-brushes");
+    assert_eq!(b[0].iter().map(|h| h.1).collect::<Vec<_>>(), [37, 37, 38]);
+    let words = |kit: &str| check(&format!("#! beatscript 2\ntempo 124\ndeck A: snare rim ~ | clap shaker x {kit}\n")).diagnostics.iter().filter(|d| d.message.contains("of its own")).count();
+    assert_eq!((words("kit=drums-brushes"), words("kit=drums-808"), words("")), (0, 2, 2));
 }

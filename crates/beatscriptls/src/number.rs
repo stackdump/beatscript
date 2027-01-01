@@ -88,6 +88,9 @@ pub const LIMITS: &[Limit] = &[
     lim("drive", "acid drive", 0.0, 100.0, 1.0, "", true),
     lim("tone", "acid tone", 0.0, 100.0, 1.0, "", true),
     lim("gain", "part gain (dB)", -24.0, 24.0, 1.0, "db", true),
+    lim("late", "how late a step sounds (ms)", -50.0, 100.0, 1.0, "ms", true),
+    lim("strum", "strum (ms from note to note)", -60.0, 60.0, 1.0, "ms", true),
+    lim("tilt", "tilt of a chord (%)", -90.0, 100.0, 1.0, "%", true),
     lim("master-eq", "master EQ (dB)", -9.0, 9.0, 0.5, "db", false),
     lim("swing", "part swing", 0.0, 1.0, 0.01, "", false),
     lim("ratchet", "ratchet (strikes in the step)", 2.0, 8.0, 1.0, "", true),
@@ -517,6 +520,9 @@ fn classify(a: &Analysis, i: usize, reg: &dyn Registry) -> (Limit, String) {
                 "drive" => named("drive"),
                 "tone" => named("tone"),
                 "gain" => named("gain"),
+                "late" => named("late"),
+                "strum" => named("strum"),
+                "tilt" => named("tilt"),
                 "swing" => named("swing"),
                 "seed" => named("seed"),
                 "bars" => named("bars"),
@@ -566,6 +572,8 @@ fn classify(a: &Analysis, i: usize, reg: &dyn Registry) -> (Limit, String) {
             ("jam", 1) => Some("density"),
             ("jam", 2) => Some("seed"),
             ("jam", 4) => Some("from"),
+            ("pick", 0) => Some("from"),
+            ("rich", 1) => Some("share"),
             ("maybe", 1) => Some("chance"),
             ("maybe" | "degrade" | "humanize" | "vary", 2) => Some("seed"),
             ("vary", 1) => Some("share"),
@@ -699,7 +707,7 @@ pub fn number_at(a: &Analysis, at: usize, reg: &dyn Registry) -> Option<NumberAt
             {
                 return None;
             }
-            if djlive::parse::ROLES.contains(&w.as_str()) || djlive::parse::PARAMS.contains(&w.as_str()) || djlive::compile::ACID_PARAMS.contains(&w.as_str()) || djlive::compile::RES_PARAMS.contains(&w.as_str()) {
+            if djlive::parse::ROLES.contains(&w.as_str()) || djlive::parse::PARAMS.contains(&w.as_str()) || djlive::compile::ACID_PARAMS.contains(&w.as_str()) || djlive::compile::RES_PARAMS.contains(&w.as_str()) || djlive::compile::HAND_PARAMS.contains(&w.as_str()) {
                 return None;
             }
             // canonical notes are lower case; `A` and `B` are decks

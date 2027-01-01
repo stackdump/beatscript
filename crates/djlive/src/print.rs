@@ -340,6 +340,18 @@ pub fn ratio_text(v: f64) -> Option<String> {
     r.decimal6().is_none().then(|| format!("{} / {}", r.numer(), r.denom()))
 }
 
+/// Does an expression end in a knob's name (`5 - 13 * warmth`)? A unit glued to it would be part of the name.
+fn ends_in_name(t: &str) -> bool {
+    let word = t.rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-')).next().unwrap_or("");
+    word.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+}
+
+/// A number with the unit its place has.
+fn in_unit(n: &Num, unit: &str) -> String {
+    let t = numn(n);
+    if ends_in_name(&t) { t } else { t + unit }
+}
+
 /// A number of the tree as the canonical text has it: a literal in its shortest spelling, arithmetic as the
 /// expression's canonical text (`60 + 6`).
 pub fn numn(n: &Num) -> String {
@@ -634,7 +646,7 @@ pub fn part(p: &Part) -> String {
 /// `gain=0.8` is a factor, and prints as written.)
 pub(crate) fn part_param(p: &Param) -> String {
     match &p.value {
-        ParamValue::Num(n) if p.name.text == crate::compile::GAIN_PARAM => format!("{}={}{}db", p.name.text, if n.value >= 0.0 { "+" } else { "" }, numn(n)),
+        ParamValue::Num(n) if p.name.text == crate::compile::GAIN_PARAM => format!("{}={}{}", p.name.text, if n.value >= 0.0 && !ends_in_name(&numn(n)) { "+" } else { "" }, in_unit(n, "db")),
         _ => param(p),
     }
 }
@@ -663,7 +675,7 @@ pub(crate) fn term(t: &Term) -> String {
     let a = match &t.atom {
         Atom::Hit => "x".to_string(),
         Atom::Rest => "~".to_string(),
-        Atom::Note(w) => crate::scale::canonical_word(&w.text),
+        Atom::Note(w) => pattern_word(&w.text),
         Atom::Degree(d) => d.to_string(),
         Atom::Group(seqs) => format!("[{}]", seqs.iter().map(seq).collect::<Vec<_>>().join(", ")),
         Atom::Alt(ts) => format!("<{}>", ts.iter().map(term).collect::<Vec<_>>().join(" ")),
@@ -681,15 +693,28 @@ pub(crate) fn term(t: &Term) -> String {
     }
 }
 
+thread_local! {
+    /// Inside a call that takes chords ([`crate::pattern::CHORD_CALLS`]): a word there is spelled as a chord is, the richer ones too.
+    static CHORDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn pattern_word(w: &str) -> String {
+    let spelled = crate::scale::canonical_word(w);
+    if CHORDS.get() && spelled == w { crate::music::canonical_chord_word(w) } else { spelled }
+}
+
 pub(crate) fn call(c: &Call) -> String {
     let name = if c.name.text == "euclid" { "e" } else { c.name.text.as_str() };
-    format!("{}({})", name, c.args.iter().map(arg).collect::<Vec<_>>().join(", "))
+    let outer = CHORDS.replace(crate::pattern::CHORD_CALLS.contains(&name));
+    let s = format!("{}({})", name, c.args.iter().map(arg).collect::<Vec<_>>().join(", "));
+    CHORDS.set(outer);
+    s
 }
 
 fn arg(a: &Arg) -> String {
     match a {
         Arg::Num(n) => numn(n),
-        Arg::Word(w) => crate::scale::canonical_word(&w.text),
+        Arg::Word(w) => pattern_word(&w.text),
         Arg::Named(n, v) => format!("{}={}", n.text, arg(v)),
         Arg::Pat(sq) => seq(sq),
         Arg::Call(c) => call(c),
@@ -769,10 +794,10 @@ fn action_on(a: &Action, on: Option<Target>) -> String {
                 _ => "",
             };
             if let Some(f) = from {
-                s.push_str(&format!(" {}{unit}", numn(f)));
+                s.push_str(&format!(" {}", in_unit(f, unit)));
             }
             if let Some(t) = to {
-                s.push_str(&format!(" -> {}{unit}", numn(t)));
+                s.push_str(&format!(" -> {}", in_unit(t, unit)));
             }
             if let Some((o, _)) = over {
                 s.push_str(&format!(" over {}", o.canonical()));

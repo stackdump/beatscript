@@ -3,6 +3,20 @@
 
 ## Unreleased
 
+### Hands and changes: what a small band needs (2026-12-31)
+- **`late=-3..7`**: a part played by a hand, each step a few milliseconds early or late. Seeded, bounded (-50 to 100 ms), and another thing from `swing=`
+  and `vel=`. **`strum=3..9`** plays a chord's notes one after another, lowest first (below 0, highest first), and **`tilt=16`** makes the last one louder.
+- **The richer chords by name**: `c69`, `cadd9`, `cmaj9`, `am11`, `am69`, `ammaj9`, `g13`, `g7b9`, `g7#9`, `g7b13`, `g9sus4`, `bdim7` and more, with the sharp
+  eleventh: `cmaj9#11` inside `( )`, `[ ]` or a let's `< >`.
+- **`comp(changes, rhythm)`**: one rhythm over a row of chords. `push=2` takes the next chord two sixteenths early, `voices=3` leaves out what the bass has,
+  and a number in the rhythm is a tone of the chord, so it writes bass lines too (`land=root`, `low=e1`).
+- **`fit(tune, changes)`** bends a tune to the chords under it, **`rich(changes, spice)`** makes a row plainer or richer, **`pick(n, p, q, r)`** is the pattern
+  numbered `n`: with a `knob` for the number, a turn changes what is played.
+- **`inst=nylon-string`**, **`inst=upright-bass`** and **`kit=drums-brushes`**, with the drum words **`rim`** and **`shaker`**.
+- **`examples/beatscript/box-bossa.beatscript`**: a bossa band with no end, four knobs and a song number. `docs/beatscript/ext-hand.md`.
+- A knob may drive a level in dB (`master: low -3.5 + 7 * warmth`), which was an error.
+- Additive: no existing program changes its text, its CID or its sound, and the generators are as they were.
+
 ### Likstatik in the top bar, and the radio is the Owl (2026-12-31)
 - **A small television with its tongue out is in every top bar**: the editor, the home page, the docs, the ontology and the account pages. It opens
   Likstatik's music box, `/boxes/likstatik/`. Beside it, **music boxes** goes to the shelf; on a narrow editor bar that is the menu's first row.
