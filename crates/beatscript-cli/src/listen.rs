@@ -1993,10 +1993,13 @@ mod tests {
 
     /// The seeded generator's version 5 is written to sound like the programs assistants polish with listen: its standard song
     /// for a spread of genres warns no more than the median of 84 assistant-written programs (2 warnings), and no more than
-    /// version 4's song for the same genre and seed (the gate a new version passes before it is the default). Whole songs,
-    /// about ten seconds each in a release build: run with `cargo test --release`.
+    /// version 4's song for the same genre and seed (the gate a new version passes before it is the default). The
+    /// `balance:` warnings are not counted: listen has them since 2026-12-30, after the median was taken, so they were in neither
+    /// side of it, and versions 4 and 5 are frozen (a seed's text never changes), so neither can be written to them. The balance
+    /// targets hold the latest version, in scripts/balance-gate.sh. Whole songs, four CPU-minutes in all: ignored in a plain
+    /// `cargo test`, and a step of its own in CI.
     #[test]
-    #[cfg_attr(debug_assertions, ignore = "renders whole songs: cargo test --release")]
+    #[cfg_attr(debug_assertions, ignore = "renders whole songs (four CPU-minutes): CI runs it in a step of its own; here, cargo test -p beatscript-cli --bin beatscript -- --ignored seeded_5")]
     fn seeded_5_warns_no_more_than_the_assistants_median_or_seeded_4() {
         const ASSISTANTS_MEDIAN: usize = 2;
         let lo = ListenOptions { max_bars: 128, budget_seconds: 240.0, ..ListenOptions::default() };
@@ -2011,7 +2014,9 @@ mod tests {
                     Some(k) => format!("{}\nmaster: limit off{}", &g.text[..k], &g.text[k..]),
                     None => format!("{}\nmaster: limit off\n", g.text.trim_end()),
                 };
-                ids(&listen(&text, &lo).unwrap_or_else(|e| panic!("seeded@{v} {genre}: {e:?}")))
+                let mut w = ids(&listen(&text, &lo).unwrap_or_else(|e| panic!("seeded@{v} {genre}: {e:?}")));
+                w.retain(|id| !id.starts_with("balance:"));
+                w
             };
             let (v4, v5) = (heard(4), heard(5));
             assert!(v5.len() <= ASSISTANTS_MEDIAN, "seeded@5 {genre} seed 1 warns {v5:?}");
