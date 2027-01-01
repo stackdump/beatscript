@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# check-fast.sh: the checks that go stale when a feature, a page or a word changes, before a push. CI runs the same script as its
-# job `stale files`, so what it finds is known in a few minutes and not at the end of the whole test run.
+# check-fast.sh: the checks that go stale when a feature, a page or a word changes, before a push. CI runs the
+# same checks: --files in a job of seconds, the tests in its serve and serve-routes parts.
 #
 #   scripts/check-fast.sh [ARGS...]     ARGS go to cargo test before its `--` (--no-run)
 #   scripts/check-fast.sh --files       only what needs no compiler: a second
@@ -10,7 +10,6 @@
 #                                (scripts/regenerate.sh rebuilds them)
 #                                (--files: each release file and each source it was built from against release.lock, and
 #                                djhost's header terms against the release)
-#   the site's list of pages     the sitemap
 #
 # CI tests a pull request merged with main, not the branch: a branch behind main can pass here and fail there. It says so.
 # It compiles, so run it where builds run.
@@ -47,13 +46,12 @@ mcp::tools::tests::tools_list_matches_go_fixture
 ontology::tests::fork_integrity
 ontology::tests::mcp_tools_match_fixtures
 ontology::vocab::tests::ontology_matches_beatscript_serve
-opendata::tests::only_public_cc0_programs_are_listed
 every_feature_is_reachable_and_described_through_mcp"
 
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
 # shellcheck disable=SC2086
-cargo test --locked --no-fail-fast -p beatscript-serve --lib --bin beatscript-serve --test mcp_exposure "$@" -- --exact $MUST 2>&1 | tee "$out" || {
+cargo test --locked --no-fail-fast -p beatscript-serve --bin beatscript-serve --test mcp_exposure "$@" -- --exact $MUST 2>&1 | tee "$out" || {
   echo "check-fast: FAILED. A generated file that is stale: scripts/regenerate.sh. A row or a page: the message above names it." >&2
   exit 1
 }

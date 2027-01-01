@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ci-test.sh: the Rust tests, in parts that CI runs side by side (.github/workflows/ci.yml, job `test`).
 #
-#   scripts/ci-test.sh PART [ARGS...]   one part: render, render-more, api, serve, serve-routes, host, language (ARGS go to cargo test: --no-run)
+#   scripts/ci-test.sh PART [ARGS...]   one part: render, render-more, songs, api, serve, serve-routes, host, live,
+#                                       language (ARGS go to cargo test: --no-run)
 #   scripts/ci-test.sh all              every part, one after another: the same tests as CI
 #   scripts/ci-test.sh --list           each part's cargo arguments
 #
@@ -32,15 +33,17 @@ args() {
     api) echo "-p beatscript-api -p beatscript-round --features beatscript-api/wheel" ;;
     serve) echo "-p beatscript-serve --lib --bins --examples" ;;
     serve-routes) echo "-p beatscript-serve --test *" ;;
+    songs) echo "-p beatscript-cli --bin beatscript" ;; # one ignored test, run by name: see part()
     host) echo "-p djhost" ;;
+    live) echo "-p djlive" ;;
     language)
       for m in $(members); do
-        case " beatscript-cli beatscript-api beatscript-round beatscript-serve djhost $OUTSIDE " in *" $m "*) ;; *) printf -- '-p %s ' "$m" ;; esac
+        case " beatscript-cli beatscript-api beatscript-round beatscript-serve djhost djlive $OUTSIDE " in *" $m "*) ;; *) printf -- '-p %s ' "$m" ;; esac
       done; echo ;;
     *) echo "ci-test: no part $1" >&2; return 2 ;;
   esac
 }
-PARTS="render render-more api serve serve-routes host language"
+PARTS="render render-more songs api serve serve-routes host live language"
 
 part() {
   local p=$1 a
@@ -48,6 +51,18 @@ part() {
   a=$(args "$p") || return 2
   echo "ci-test: $p: cargo test --locked $a $*"
   set -f # `--test *` is for cargo
+  # the test that renders 24 whole songs, ignored in a plain `cargo test`; the grep: renamed, it would match nothing and pass
+  case "$p $*" in
+    songs*--no-run*) ;;
+    songs*)
+      local out rc=0
+      out=$(mktemp)
+      # shellcheck disable=SC2086
+      cargo test --locked $a "$@" -- --ignored seeded_5_warns | tee "$out" || rc=$?
+      [ $rc != 0 ] || grep -q ' 1 passed' "$out" || { echo "ci-test: seeded_5_warns did not run (renamed?)" >&2; rc=1; }
+      rm -f "$out"
+      return $rc ;;
+  esac
   # shellcheck disable=SC2086
   cargo test --locked $a "$@"
   # (--lib --bins leaves the doc tests out, and cargo takes --doc only alone and never with --no-run)

@@ -68,7 +68,7 @@ pull requests that both change the vocabulary no longer conflict on `generated/`
 and `tools-list.json`: whatever the rebase made of them, the script rebuilds them from the rebased tree.
 
 To bring main into a branch: `scripts/merge-main.sh` (it keeps the generated files out of the text merge, then runs the
-script above). Before a push: `scripts/check-fast.sh`, the same checks for stale files and tables as CI's first job;
+script above). Before a push: `scripts/check-fast.sh`, CI's checks for stale files and tables alone;
 `scripts/check-fast.sh --files` takes a second and needs no compiler.
 
 ## Changing it

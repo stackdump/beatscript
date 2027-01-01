@@ -35,22 +35,14 @@ jobs:
       - name: no production host literal in the page, no legacy host in the API reference
         run: bash site/scripts/beatscript-host-literals.sh
 
-  # what most red runs were: a table, a generated file or a list of pages that the change left behind. The same command as
-  # before a push, so it is known in the first minutes and not at the end
-  fast:
-    name: stale files (scripts/check-fast.sh)
+  # the generated files a change left behind, known in seconds. The feature tables and the rest of scripts/check-fast.sh (what to run
+  # before a push) are in the serve and serve-routes parts below, the first of the Rust jobs to finish
+  files:
+    name: stale files (scripts/check-fast.sh --files)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: scripts/check-fast.sh --files
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: test-serve # the serve part's dependencies, which saves them
-          save-if: false
-      - name: build
-        run: scripts/check-fast.sh --no-run
-      - run: scripts/check-fast.sh
 
   # The tests in parts side by side (scripts/ci-test.sh says what is in each, and that nothing is in none): one job took 20 to 25
   # minutes, 8 of compiling and 11 of running some 240 test binaries one after another.
@@ -60,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [render, render-more, api, serve, serve-routes, host, language]
+        part: [render, render-more, songs, api, serve, serve-routes, host, live, language]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -74,10 +66,6 @@ jobs:
         run: scripts/ci-test.sh ${{ matrix.part }} --no-run
       - name: cargo test
         run: scripts/ci-test.sh ${{ matrix.part }}
-      # ignored in a plain `cargo test` as it renders 24 whole songs; the grep: a renamed test would match nothing and pass
-      - name: seeded_5 against the assistants' median
-        if: matrix.part == 'render-more'
-        run: cargo test --locked -p beatscript-cli --bin beatscript -- --ignored seeded_5_warns | tee /dev/stderr | grep -q ' 1 passed'
       - name: djhost builds with its optional features
         if: matrix.part == 'host'
         run: cargo check --locked -p djhost --features windwheel,wallet
