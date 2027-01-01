@@ -1133,14 +1133,26 @@ fn app_router(app: &AppState, playlists: Arc<beatscript_serve::playlists::Playli
 
 /// The lineage index of the programs store and the examples: one per process, shared by `/p/<cid>/tree` and the
 /// MCP `lineage` tool.
+#[cfg(not(test))]
 fn lineage(app: &App) -> Arc<beatscript_serve::lineage::Lineage> {
-    beatscript_serve::lineage::shared(&app.cfg.programs, || {
-        app.examples
-            .list
-            .iter()
-            .filter_map(|e| Some(beatscript_serve::lineage::Example { cid: e.cid.clone(), name: e.name.clone(), license: e.license.clone(), text: app.examples.text.get(&e.name)?.clone() }))
-            .collect()
-    })
+    beatscript_serve::lineage::shared(&app.cfg.programs, || lineage_examples(app))
+}
+
+/// In the tests one process holds many Apps, each on a data dir of its own: one index a store directory. With the process's
+/// one index, the first test to ask made it, and every other test's stored programs were "not stored here".
+#[cfg(test)]
+fn lineage(app: &App) -> Arc<beatscript_serve::lineage::Lineage> {
+    static BY_DIR: Mutex<std::collections::BTreeMap<PathBuf, Arc<beatscript_serve::lineage::Lineage>>> = Mutex::new(std::collections::BTreeMap::new());
+    let mut m = BY_DIR.lock().unwrap_or_else(|e| e.into_inner());
+    m.entry(app.cfg.programs.clone()).or_insert_with(|| Arc::new(beatscript_serve::lineage::Lineage::new(&app.cfg.programs, lineage_examples(app)))).clone()
+}
+
+fn lineage_examples(app: &App) -> Vec<beatscript_serve::lineage::Example> {
+    app.examples
+        .list
+        .iter()
+        .filter_map(|e| Some(beatscript_serve::lineage::Example { cid: e.cid.clone(), name: e.name.clone(), license: e.license.clone(), text: app.examples.text.get(&e.name)?.clone() }))
+        .collect()
 }
 
 /// An App on a fresh data dir, with no web, docs, log or examples, as `main` builds one: for the tests of the routes'

@@ -43,7 +43,7 @@ fn read_wav(path: &std::path::Path) -> (Vec<f32>, f64) {
 }
 
 #[test]
-#[ignore]
+#[ignore = "a measurement over a folder of renders that is not in the repo: DJ_KEY_CORPUS=<folder of genre-seed.wav>"]
 fn detection_on_rendered_generated_tracks() {
     let dir = std::env::var("DJ_KEY_CORPUS").expect("DJ_KEY_CORPUS: a folder of <genre>-<seed>.wav renders");
     let mut files: Vec<_> = std::fs::read_dir(&dir)

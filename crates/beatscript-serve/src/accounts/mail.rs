@@ -308,7 +308,11 @@ mod tests {
         configured(&Settings { command: &c, from: "BeatScript <confirm@site.example>", ..Default::default() }).ok().unwrap().send(&m).unwrap();
         let got = std::fs::read_to_string(&out).unwrap();
         assert!(got.starts_with("From: BeatScript <confirm@site.example>\nTo: ada@site.example\nSubject: ") && got.contains("#TOKEN\n") && got.contains("ed25519:0123456789…"), "{got}");
-        let e = configured(&Settings { command: "/bin/false", from: "confirm@site.example", ..Default::default() }).ok().unwrap().send(&m).unwrap_err().log;
+        // (a script of its own: a Mac has no /bin/false)
+        let refuses = d.path().join("refuses.sh");
+        std::fs::write(&refuses, "exit 1\n").unwrap();
+        let c = format!("/bin/sh {}", refuses.display());
+        let e = configured(&Settings { command: &c, from: "confirm@site.example", ..Default::default() }).ok().unwrap().send(&m).unwrap_err().log;
         assert!(e.contains("failed") && !e.contains("ada") && !e.contains("TOKEN"), "{e}");
     }
 

@@ -190,23 +190,16 @@ fn every_registry_verb_checks_the_same_in_both_environments() {
 
 // ---------- the real djctl ----------
 
-/// target/debug/djctl, built if it is not there. None when it cannot be built (a note says so and the test passes).
-fn djctl() -> Option<std::path::PathBuf> {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let target = std::env::var("CARGO_TARGET_DIR").map(std::path::PathBuf::from).unwrap_or_else(|_| root.join("target"));
-    let bin = target.join("debug/djctl");
-    let built = Command::new(option_env!("CARGO").unwrap_or("cargo")).args(["build", "-q", "-p", "djctl"]).current_dir(&root).status().map(|s| s.success()).unwrap_or(false);
-    if built && bin.exists() {
-        Some(bin)
-    } else {
-        eprintln!("note: djctl could not be built here: the djctl parity test is skipped");
-        None
-    }
+/// The booth's djctl. Its source is not in this workspace (it was when this test was written), so the test cannot build it; it used
+/// to try, fail and pass without comparing anything.
+fn djctl() -> std::path::PathBuf {
+    std::env::var_os("DJCTL").expect("DJCTL: the path of a djctl built on the same djlive").into()
 }
 
 #[test]
+#[ignore = "needs the booth's djctl, whose source is not in this repo: DJCTL=<path> cargo test -p beatscript-api --test parity -- --ignored"]
 fn the_same_cids_as_djctl_btw_on_every_program() {
-    let Some(bin) = djctl() else { return };
+    let bin = djctl();
     let store = std::env::temp_dir().join(format!("beatscript-api-djctl-store-{}", std::process::id()));
     std::fs::create_dir_all(&store).unwrap();
     let run = |args: &[&str], file: &std::path::Path| {

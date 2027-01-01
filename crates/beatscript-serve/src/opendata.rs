@@ -491,7 +491,18 @@ mod tests {
         let es = scan(d.path());
         let sm = sitemap("https://beatscript.app", &es);
         assert!(sm.contains(&format!("<loc>https://beatscript.app/p/{a}</loc><lastmod>2026-11-20T10:00:00Z</lastmod>")));
-        assert_eq!(sm.matches("<url>").count(), 32 + 2);
+        // the two programs come on top of the site's own pages, each listed once. (No number of pages here: a literal one only
+        // said "a page was added", and failed every branch that added one or was merged with one.)
+        let own = sitemap("https://beatscript.app", &[]);
+        assert_eq!(sm.matches("<url>").count(), own.matches("<url>").count() + 2);
+        let locs: Vec<&str> = own.split("<loc>").skip(1).filter_map(|x| x.split("</loc>").next()).collect();
+        assert_eq!(locs.iter().collect::<std::collections::BTreeSet<_>>().len(), locs.len(), "a page is listed twice: {locs:?}");
+        // and every box of the shelf is one of them
+        let boxes: Value = serde_json::from_str(include_str!("../../../site/web/boxes/boxes.json")).unwrap();
+        for b in boxes.as_array().unwrap() {
+            let u = format!("https://beatscript.app{}", b["url"].as_str().unwrap());
+            assert!(locs.contains(&u.as_str()), "{u} is not in the sitemap");
+        }
         assert!(sm.contains("<url><loc>https://beatscript.app/boxes/</loc></url>") && sm.contains("<url><loc>https://beatscript.app/boxes/radio/</loc></url>"));
         assert!(sm.contains("<url><loc>https://beatscript.app/docs/listener-eq</loc></url>"));
         assert!(sm.contains("<url><loc>https://beatscript.app/docs/start-here</loc></url>"));

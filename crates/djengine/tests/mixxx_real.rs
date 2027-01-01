@@ -114,7 +114,7 @@ fn discovery_finds_the_mapping_a_real_port_name_asks_for() {
 /// `cargo test -p djengine --test mixxx_real survey -- --ignored --nocapture`: one line a
 /// mapping (controls, mapped, script, unsupported) and what the unsupported ones asked for.
 #[test]
-#[ignore]
+#[ignore = "prints a survey of Mixxx's own mapping files, which are not in the repo (MIXXX_CONTROLLERS_DIR)"]
 fn survey() {
     let mut reasons: std::collections::BTreeMap<String, usize> = Default::default();
     let mut rows = Vec::new();
