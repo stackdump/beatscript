@@ -2003,7 +2003,7 @@ mod tests {
     fn seeded_5_warns_no_more_than_the_assistants_median_or_seeded_4() {
         const ASSISTANTS_MEDIAN: usize = 2;
         let lo = ListenOptions { max_bars: 128, budget_seconds: 240.0, ..ListenOptions::default() };
-        for genre in ["house", "techno", "trance", "dnb", "dubstep", "synthwave", "lofi", "reggae", "jazz", "blues", "metal", "ambient"] {
+        let gate = |genre: &str| {
             let req = beatscript_api::GenRequest { genre: genre.into(), seed: "1".into(), ..Default::default() };
             let heard = |v: u32| {
                 let g = beatscript_api::generate::generate_version(v, &req).unwrap_or_else(|e| panic!("seeded@{v} {genre}: {e}"));
@@ -2021,7 +2021,19 @@ mod tests {
             let (v4, v5) = (heard(4), heard(5));
             assert!(v5.len() <= ASSISTANTS_MEDIAN, "seeded@5 {genre} seed 1 warns {v5:?}");
             assert!(v5.len() <= v4.len(), "seeded@5 {genre} seed 1 warns {v5:?}, more than seeded@4's {v4:?}");
-        }
+        };
+        // (a song is one core's work, so as many at a time as there are cores)
+        let genres = ["house", "techno", "trance", "dnb", "dubstep", "synthwave", "lofi", "reggae", "jazz", "blues", "metal", "ambient"];
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()).min(genres.len()) {
+                s.spawn(|| {
+                    while let Some(genre) = genres.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                        gate(genre);
+                    }
+                });
+            }
+        });
     }
 
     /// A switch of the control deck (`~ control off`, docs/beatscript/ext-control.md) changes the render: the section's `mix` that takes

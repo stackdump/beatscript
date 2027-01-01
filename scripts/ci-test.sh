@@ -22,16 +22,16 @@ args() {
   case $1 in
     render) echo "-p beatscript-cli $(printf -- '--test %s ' $RENDER)" ;;
     render-more)
-      printf -- '-p beatscript-cli --bins'
+      printf -- '-p beatscript-cli --bins --examples'
       for f in crates/beatscript-cli/tests/*.rs; do
         t=$(basename "$f" .rs)
         case " $RENDER " in *" $t "*) ;; *) printf -- ' --test %s' "$t" ;; esac
       done; echo ;;
     api) echo "-p beatscript-api -p beatscript-round" ;;
-    serve) echo "-p beatscript-serve -p djweb" ;;
+    serve) echo "-p beatscript-serve" ;;
     language)
       for m in $(members); do
-        case " beatscript-cli beatscript-api beatscript-round beatscript-serve djweb $OUTSIDE " in *" $m "*) ;; *) printf -- '-p %s ' "$m" ;; esac
+        case " beatscript-cli beatscript-api beatscript-round beatscript-serve $OUTSIDE " in *" $m "*) ;; *) printf -- '-p %s ' "$m" ;; esac
       done; echo ;;
     *) echo "ci-test: no part $1" >&2; return 2 ;;
   esac

@@ -35,6 +35,22 @@ jobs:
       - name: no production host literal in the page, no legacy host in the API reference
         run: bash site/scripts/beatscript-host-literals.sh
 
+  # what most red runs were: a table, a generated file or a list of pages that the change left behind. The same command as
+  # before a push, so it is known in the first minutes and not at the end
+  fast:
+    name: stale files (scripts/check-fast.sh)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-serve # the serve part's dependencies, which saves them
+          save-if: false
+      - name: build
+        run: scripts/check-fast.sh --no-run
+      - run: scripts/check-fast.sh
+
   # The tests in parts side by side (scripts/ci-test.sh says what is in each, and that nothing is in none): one job took 20 to 25
   # minutes, 8 of compiling and 11 of running some 240 test binaries one after another.
   test:
@@ -98,7 +114,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: for f in deploy/*.sh site/deploy/deploy.sh scripts/regenerate.sh scripts/balance-gate.sh; do bash -n "$f" || exit 1; done && sh -n scripts/build-linux.sh
+      - run: for f in deploy/*.sh site/deploy/deploy.sh scripts/regenerate.sh scripts/balance-gate.sh scripts/ci-test.sh scripts/check-fast.sh scripts/merge-main.sh; do bash -n "$f" || exit 1; done && sh -n scripts/build-linux.sh
       - run: bash deploy/test-host.sh
       - run: bash deploy/test-live-checks.sh
       # the ~/services steps against a synthetic host: the btw-rust -> beatscript cutover, its rollbacks, the steady state
