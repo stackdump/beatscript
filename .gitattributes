@@ -1,0 +1,2 @@
+# two branches that each add an entry keep both (git's own driver: nothing to set up)
+CHANGELOG.md merge=union

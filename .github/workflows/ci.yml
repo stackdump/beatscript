@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# a push to a pull request stops the run of the push before it; main's runs all finish
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
   # Many test binaries each linking their own debug info fill a runner's disk; panics still report file:line.
@@ -30,20 +35,52 @@ jobs:
       - name: no production host literal in the page, no legacy host in the API reference
         run: bash site/scripts/beatscript-host-literals.sh
 
-  test:
-    name: cargo test (BeatScript crates)
+  # what most red runs were: a table, a generated file or a list of pages that the change left behind. The same command as
+  # before a push, so it is known in the first minutes and not at the end
+  fast:
+    name: stale files (scripts/check-fast.sh)
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-fast.sh --files
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-serve # the serve part's dependencies, which saves them
+          save-if: false
+      - name: build
+        run: scripts/check-fast.sh --no-run
+      - run: scripts/check-fast.sh
+
+  # The tests in parts side by side (scripts/ci-test.sh says what is in each, and that nothing is in none): one job took 20 to 25
+  # minutes, 8 of compiling and 11 of running some 240 test binaries one after another.
+  test:
+    name: cargo test (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [render, render-more, api, serve, serve-routes, host, language]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ matrix.part }}
+          # a pull request reads main's caches and keeps none of its own: one a part for every branch is over GitHub's 10 GB, and
+          # then main's are the ones thrown out
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: build
+        run: scripts/ci-test.sh ${{ matrix.part }} --no-run
       - name: cargo test
-        run: cargo test --locked -p djlive -p djengine -p beatscript-api -p beatscriptls -p beatscript-seal -p beatscript-serve -p djweb -p beatscript-cli -p beatscript-round -p beatscript-blocks
+        run: scripts/ci-test.sh ${{ matrix.part }}
+      # ignored in a plain `cargo test` as it renders 24 whole songs; the grep: a renamed test would match nothing and pass
+      - name: seeded_5 against the assistants' median
+        if: matrix.part == 'render-more'
+        run: cargo test --locked -p beatscript-cli --bin beatscript -- --ignored seeded_5_warns | tee /dev/stderr | grep -q ' 1 passed'
       - name: djhost builds with its optional features
+        if: matrix.part == 'host'
         run: cargo check --locked -p djhost --features windwheel,wallet
-      - name: disk left on the runner
-        if: always()
-        run: df -h . && du -sh target
 
   wasm:
     name: browser module (wasm32)
@@ -54,6 +91,8 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build --locked --release --target wasm32-unknown-unknown -p djweb
       - run: cargo build --locked --release --target wasm32-unknown-unknown -p djengine --no-default-features
 
@@ -76,7 +115,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: for f in deploy/*.sh site/deploy/deploy.sh scripts/regenerate.sh scripts/balance-gate.sh; do bash -n "$f" || exit 1; done && sh -n scripts/build-linux.sh
+      - run: for f in deploy/*.sh site/deploy/deploy.sh scripts/regenerate.sh scripts/balance-gate.sh scripts/ci-test.sh scripts/check-fast.sh scripts/merge-main.sh; do bash -n "$f" || exit 1; done && sh -n scripts/build-linux.sh
       - run: bash deploy/test-host.sh
       - run: bash deploy/test-live-checks.sh
       # the ~/services steps against a synthetic host: the btw-rust -> beatscript cutover, its rollbacks, the steady state
