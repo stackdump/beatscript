@@ -125,7 +125,7 @@ text with something a reference starts with in its tokens, so a program with non
     "half": "engine",        // engine | structure
     "call": "gen@9 techno seed=42 section=drop part=bass",
     "resolved": "z4EB…",     // the pinned CID (a stored reference: the CID it names)
-    "generator": "seeded@8", // null but for gen
+    "generator": "seeded@9", // null but for gen
     "fitted": ["key", "bpm"],// what a gen call took from the program
     "place": "let",          // part | let | section | arrange
     "name": "bed",           // the let's or section's name, the part's role
@@ -160,7 +160,7 @@ text with something a reference starts with in its tokens, so a program with non
 - **Completion** in a `gen@N` call: after its head the installed generator's genres (`djlive::gen::generator().genres(v)`),
   then its names (`djlive::gen::PARAMS`, `seed=` first, each once; on a part line the line's own params after them), then a
   name's values: `length=` the lengths, `key=` the keys, `part=` the roles, `section=` the sections of the program the call
-  prints (generated and compiled there, a few ms). `arrange from`, `section NAME from` and `let NAME =` offer the latest, `gen@8`;
+  prints (generated and compiled there, a few ms). `arrange from`, `section NAME from` and `let NAME =` offer the latest, `gen@9`;
   `arrange from` also offers `seed(` and `seed@2(` (seeds v2: the track with its genre's swing), and a seed's hover says its
   version (`seeds v1`, `seeds v2`).
 

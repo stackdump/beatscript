@@ -177,7 +177,7 @@ A program's CID is of its text as written: the recipe, with its references in it
   expanded_cid the result; the same recipe always gives the same expanded_cid, and a program with no references has
   expanded_cid equal to cid.
 - resolution is the manifest: each reference once, with the CID it is pinned to and the generator and version that made it
-  (seeded@8), and for a gen call the key and bpm it was generated in. A reference written out inside another one's expansion
+  (seeded@9), and for a gen call the key and bpm it was generated in. A reference written out inside another one's expansion
   (a template's) is listed with `nested: true`, and its own pin: a gen call a role wrote is resolved in the key and tempo of the
   written-out program. And a template's entry in resolution has parts: each role its reference binds, at any depth (a role of a
   form bound to a role is a part of that part), as {path, role, kind, call, cid, resolves, generator, parts}: path is where it
@@ -1714,7 +1714,7 @@ arrange from gen@9 techno seed=42 bpm=128 key=am            the whole program
   mix without it, dnb's bass is an octave lower, under its kick, and a dnb or dubstep build is no louder than its drop. The tests pin what a sample of calls resolves to.
 - **It fits the program**: unless the call says its own `bpm=` or `key=`, it is generated at the program's `tempo` and in its
   `key`, so two seeds crossed with `morph` or `xfer` never clash. `check` says so at the call, with the CID: `gen@9 techno seed=42
-  section=drop part=bass -> z4EB... (seeded@8): generated in the program's key am and at its tempo 124`. The fitting is part of
+  section=drop part=bass -> z4EB... (seeded@9): generated in the program's key am and at its tempo 124`. The fitting is part of
   the resolution: the same program text is the same call, the same generated program and the same CID.
 - **What it is written out as**: a part line and `section X from` borrow from the generated program as from a stored one
   ("Borrow from a stored program": its parts and their params, never its control lines). A `let` is the notes the part plays
@@ -3107,7 +3107,7 @@ end
   of the CID of the track before. A `mix` may sit between. `next` after a saved program (a name or CID) is an error: there is
   no seed to step. The canonical text keeps `next seed=~` as written (it is structural: in the text, so in the CID); `check`
   reports the call each `next` resolved to and its CID (`set.tracks[i].call`, `.cid`), in a note at it: `next: gen@9 techno
-  seed=43 -> z4EB... (seeded@8)`.
+  seed=43 -> z4EB... (seeded@9)`.
 - **`mix N bars with TRANSITION [, tempo A -> B]`** sits between two tracks (a `play` or a `next`) and overlaps the last N
   bars of the outgoing track with the first N of the incoming one. Without a `mix` the next track starts where the last ends (a
   cut). `cut` is a mix of no bars (it takes no overlap: N is ignored and `check` says so).
